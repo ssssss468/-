@@ -2035,3 +2035,61 @@
     justify-content: flex-end;
   }
 }
+.ledger-toolbar {
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.ledger-toolbar .toolbar-right {
+  flex-wrap: wrap;
+}
+.ledger-filter-note {
+  padding: 0 24px 16px;
+  color: #64748b;
+  font-size: 14px;
+}
+.ledger-table {
+  width: 100%;
+  min-width: 1120px;
+  border-collapse: collapse;
+  font-size: 15px;
+  text-align: left;
+}
+.ledger-table th {
+  padding: 16px;
+  color: #64748b;
+  font-weight: 500;
+  background: #f5f8fc;
+  white-space: nowrap;
+}
+.ledger-table th:first-child {
+  width: 24%;
+}
+.ledger-table td {
+  padding: 18px 16px;
+  border-top: 1px solid #eef2f6;
+  max-width: 280px;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+.ledger-table tr:hover td {
+  background: #f8fbff;
+}
+.ledger-table small {
+  display: block;
+  margin-top: 7px;
+  font-size: 14px;
+  color: #64748b;
+  line-height: 1.6;
+}
+.ledger-name {
+  color: #0073e6;
+  text-align: left;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.ledger-name:hover {
+  text-decoration: underline;
+}
+.ledger-dates {
+  white-space: nowrap;
+}
