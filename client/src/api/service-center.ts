@@ -1,0 +1,51 @@
+import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import type {
+  AppMetadata,
+  BusinessRecord,
+  EntityKey,
+  HandoverRequest,
+  HandoverResult,
+  ListQuery,
+  ListResult,
+  SaveRecordRequest,
+} from '../../../shared/api.interface';
+async function request<T>(
+  url: string,
+  method: 'GET' | 'POST' | 'PATCH',
+  data?: unknown,
+  params?: object,
+): Promise<T> {
+  const response = await axiosForBackend({
+    url: '/api/service-center' + url,
+    method,
+    data,
+    params,
+  });
+  if (response.status === 403)
+    throw Object.assign(new Error('无操作权限'), { response });
+  return response.data;
+}
+export const metadata = (): Promise<AppMetadata> => request('/metadata', 'GET');
+export const list = (
+  key: EntityKey,
+  query: ListQuery = {},
+): Promise<ListResult> => request('/records/' + key, 'GET', undefined, query);
+export const get = (key: EntityKey, id: string): Promise<BusinessRecord> =>
+  request('/records/' + key + '/' + encodeURIComponent(id), 'GET');
+export const save = (
+  key: EntityKey,
+  body: SaveRecordRequest,
+  id?: string,
+  demo = false,
+): Promise<BusinessRecord> =>
+  request(
+    '/records/' + key + (id ? '/' + encodeURIComponent(id) : ''),
+    id ? 'PATCH' : 'POST',
+    body,
+    { demo },
+  );
+export const handover = (
+  id: string,
+  body: HandoverRequest,
+): Promise<HandoverResult> =>
+  request('/projects/' + encodeURIComponent(id) + '/handover', 'POST', body);

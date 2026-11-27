@@ -25,7 +25,13 @@ function getLinter() {
 
 function runCommand(command, args) {
   return new Promise(resolve => {
-    const child = spawn(command, args, {
+    // Windows cannot spawn npm.cmd/npx.cmd without a shell. Run their JS
+    // entrypoints through Node so file arguments never become shell syntax.
+    const useNode = process.platform === 'win32' && process.env.npm_execpath &&
+      (command === 'npm.cmd' || command === 'npx.cmd');
+    const entry = useNode ? path.join(path.dirname(process.env.npm_execpath),
+      command === 'npm.cmd' ? 'npm-cli.js' : 'npx-cli.js') : null;
+    const child = spawn(useNode ? process.execPath : command, useNode ? [entry, ...args] : args, {
       cwd,
       stdio: 'inherit',
       shell: false,
