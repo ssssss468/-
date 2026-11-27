@@ -34,6 +34,7 @@ import type {
 import { useService } from './service-context';
 import RecordEditor, { display } from './RecordEditor';
 import HandoverDialog from './HandoverDialog';
+import ProjectResourcesPanel from './ProjectResourcesPanel';
 
 export default function ProjectDetailPage() {
   const { id = '' } = useParams();
@@ -124,6 +125,9 @@ export default function ProjectDetailPage() {
   };
   const tabs = [
     { key: 'overview', name: '项目概览' },
+    { key: 'subsystems', name: '子系统' },
+    { key: 'contracts', name: '关联合同' },
+    { key: 'responsibilities', name: '服务责任' },
     { key: 'parties', name: '运营／使用方' },
     { key: 'contacts', name: '项目联系人' },
     { key: 'team', name: '服务团队' },
@@ -340,6 +344,11 @@ export default function ProjectDetailPage() {
             </Button>
           ))}
         </nav>
+        {(tab === 'subsystems' ||
+          tab === 'contracts' ||
+          tab === 'responsibilities') && (
+          <ProjectResourcesPanel key={id + tab} projectId={id} kind={tab} />
+        )}
         {tab === 'overview' && (
           <div className="project-overview">
             <div className="overview-primary">

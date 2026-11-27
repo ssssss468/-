@@ -4,7 +4,11 @@ import {
   ForbiddenException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import type { EntityKey, FieldValue } from '../../../shared/api.interface';
+import type {
+  EntityKey,
+  FieldValue,
+  ProjectResourceKey,
+} from '../../../shared/api.interface';
 import { callLarkJson } from '../../common/lark-openapi';
 import { BASE_TOKEN, TABLES, definition } from './service-center.config';
 import { ids, type BaseRow } from './base-value';
@@ -14,6 +18,13 @@ type SearchData = NonNullable<
   Parameters<Client['bitable']['appTableRecord']['search']>[0]
 >['data'];
 export type BaseFilter = NonNullable<SearchData>['filter'];
+export type BaseTableKey = EntityKey | ProjectResourceKey;
+const READ_TABLES: Record<BaseTableKey, string> = {
+  ...TABLES,
+  subsystems: 'tbloAMJfYOKuXrxI',
+  contracts: 'tbl8FkJyOBhBTfXl',
+  responsibilities: 'tblQ8cgaslPMSkuf',
+};
 export interface RowsResult {
   items?: BaseRow[];
   has_more?: boolean;
@@ -43,11 +54,11 @@ export class BaseRepository {
   demoWritesOnly(): boolean {
     return process.env.AISERVICE_DEMO_WRITES_ONLY === 'true';
   }
-  private path(key: EntityKey): { app_token: string; table_id: string } {
-    return { app_token: BASE_TOKEN, table_id: TABLES[key] };
+  private path(key: BaseTableKey): { app_token: string; table_id: string } {
+    return { app_token: BASE_TOKEN, table_id: READ_TABLES[key] };
   }
   async search(
-    key: EntityKey,
+    key: BaseTableKey,
     fields: string[],
     filter: BaseFilter,
     cursor?: string,
@@ -66,10 +77,10 @@ export class BaseRepository {
       throw new BadGatewayException('项目资料返回格式异常，请联系管理员');
     return result.data;
   }
-  async get(key: EntityKey, id: string): Promise<BaseRow | undefined> {
+  async get(key: BaseTableKey, id: string): Promise<BaseRow | undefined> {
     return (await this.batchGet(key, [id]))[0];
   }
-  async batchGet(key: EntityKey, ids: string[]): Promise<BaseRow[]> {
+  async batchGet(key: BaseTableKey, ids: string[]): Promise<BaseRow[]> {
     const unique: string[] = [...new Set(ids)];
     const rows: BaseRow[] = [];
     for (let offset = 0; offset < unique.length; offset += 100) {

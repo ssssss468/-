@@ -7,6 +7,8 @@ import type {
   HandoverResult,
   ListQuery,
   ListResult,
+  ProjectResourceKey,
+  ProjectResourceResult,
   SaveRecordRequest,
 } from '../../../shared/api.interface';
 async function request<T>(
@@ -26,6 +28,17 @@ async function request<T>(
   return response.data;
 }
 export const metadata = (): Promise<AppMetadata> => request('/metadata', 'GET');
+export const projectResources = (
+  id: string,
+  kind: ProjectResourceKey,
+  query: ListQuery = {},
+): Promise<ProjectResourceResult> =>
+  request(
+    '/projects/' + encodeURIComponent(id) + '/resources/' + kind,
+    'GET',
+    undefined,
+    query,
+  );
 export const list = (
   key: EntityKey,
   query: ListQuery = {},
