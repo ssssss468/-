@@ -1,0 +1,13 @@
+# 项目记忆
+
+## 飞书应用读 Base 报 91403 Forbidden
+
+- 现象：用应用 app_id/app_secret 换 tenant_access_token 成功（code=0），但调 bitable/v1/apps/{token} 返回 91403 Forbidden
+- 根因：应用未被加为该 Base 的协作者（与应用 scope、token 无关）；drive +member-list 里看不到应用成员
+- 修复：`lark-cli drive +member-add --token <base_token> --type bitable --member-type appid --member-id <cli_xxx> --perm view --as user --yes`，授权后需重新验证；注意 --member-type 支持 appid（多数文档只提 openid/email）
+
+## 本项目飞书环境约定
+
+- 应用凭证走应用环境变量：LARK_APP_ID / LARK_APP_SECRET（dev 已配置）；改完必须跑 `.agent/skills/lark-apps-ops/scripts/env-apply.sh KEY` 让预览进程重启生效，只写 +env-set 不生效
+- 目标 Base：艾服务｜项目与服务基础档案，token `BmOzb7BCTaqLOosyCTecMi2Enkh`（飞书域名 akeparking.feishu.cn）；同名 Base 有多份，以 token 为准不要凭标题猜
+- 线上（online）环境变量未配置，需要时单独 +env-set --environment online --yes
