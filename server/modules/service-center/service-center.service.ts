@@ -227,8 +227,13 @@ export class ServiceCenterService {
           text(linked?.fields['状态']) === '有效',
           today(),
         );
-        if (key === 'contactRelations')
+        if (key === 'contactRelations') {
           r.values['联系电话'] = text(rows[index].fields['联系电话']);
+          const sourceNote: string = text(rows[index].fields['变更说明']);
+          r.values['原系统职位'] = sourceNote.startsWith('历史车场联系人线索；')
+            ? sourceNote.match(/来源职位：([^；。]*)/)?.[1]?.trim() || ''
+            : '';
+        }
       }
     });
     if (key === 'projects' && rows.length)

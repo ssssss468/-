@@ -36,7 +36,7 @@ import { useService } from './service-context';
 import RecordEditor, { display } from './RecordEditor';
 import HandoverDialog from './HandoverDialog';
 import ProjectResourcesPanel from './ProjectResourcesPanel';
-import ProjectRelationGroups from './ProjectRelationGroups';
+import ProjectPeoplePanel from './ProjectPeoplePanel';
 
 export default function ProjectDetailPage() {
   const { id = '' } = useParams();
@@ -62,7 +62,7 @@ export default function ProjectDetailPage() {
     queryKey: ['project-units', id, version],
     queryFn: () =>
       serviceCenter.list('partyRelations', { projectId: id, all: true }),
-    enabled: Boolean(project.data) && (tab === 'overview' || tab === 'parties'),
+    enabled: Boolean(project.data),
   });
   const contacts = useQuery({
     queryKey: ['project-contacts', id, version],
@@ -138,8 +138,7 @@ export default function ProjectDetailPage() {
     { key: 'subsystems', name: '子系统' },
     { key: 'contracts', name: '关联合同' },
     { key: 'responsibilities', name: '服务责任' },
-    { key: 'parties', name: '运营／使用方' },
-    { key: 'contacts', name: '项目联系人' },
+    { key: 'parties', name: '运营／使用方与联系人' },
     { key: 'team', name: '服务团队' },
   ];
   const relationCard = (row: BusinessRecord, key: EntityKey) => {
@@ -199,6 +198,11 @@ export default function ProjectDetailPage() {
                     ? '项目职责待补充'
                     : display(row, '项目职责')}
                 </p>
+                {row.values['原系统职位'] && (
+                  <p className="source-position">
+                    原系统职位：{display(row, '原系统职位')}
+                  </p>
+                )}
               </>
             ) : (
               <p>
@@ -406,7 +410,6 @@ export default function ProjectDetailPage() {
                   '市',
                   '区／县',
                   '详细地址',
-                  '服务范围说明',
                 ].map((field: string) => (
                   <div key={field}>
                     <dt>{field}</dt>
@@ -449,27 +452,28 @@ export default function ProjectDetailPage() {
                   {pendingContacts.length} 位项目联系人待核实
                 </p>
               )}
-              <Button variant="outline" onClick={() => setTab('contacts')}>
+              <Button variant="outline" onClick={() => setTab('parties')}>
                 查看项目联系人
               </Button>
             </aside>
           </div>
         )}
-        {(tab === 'parties' || tab === 'contacts') && (
+        {tab === 'parties' && (
           <div className="relation-section">
             <div className="section-heading">
               <div>
-                <h2>{tab === 'parties' ? '运营／使用方' : '项目联系人'}</h2>
+                <h2>运营／使用方与项目联系人</h2>
               </div>
               <div className="heading-actions">
                 <Button
                   variant="ghost"
                   size="sm"
                   aria-label="刷新项目关系"
-                  disabled={(tab === 'parties' ? units : contacts).isFetching}
-                  onClick={() =>
-                    (tab === 'parties' ? units : contacts).refetch()
-                  }
+                  disabled={units.isFetching || contacts.isFetching}
+                  onClick={() => {
+                    units.refetch();
+                    contacts.refetch();
+                  }}
                 >
                   <RefreshCw size={16} />
                   刷新
@@ -493,35 +497,29 @@ export default function ProjectDetailPage() {
                 )}
               </div>
             </div>
-            {(tab === 'parties' ? units : contacts).isFetching && (
+            {(units.isFetching || contacts.isFetching) && (
               <div className="small-loading">
                 <LoaderCircle className="spin" size={16} />
                 正在查询关系
               </div>
             )}
-            {(tab === 'parties' ? units : contacts).error && (
+            {(units.error || contacts.error) && (
               <p className="inline-error">
-                {getApiErrorMessage(
-                  (tab === 'parties' ? units : contacts).error,
-                )}
+                {getApiErrorMessage(units.error || contacts.error)}
               </p>
             )}
-            {(tab === 'parties' ? units : contacts).data &&
-              !(tab === 'parties' ? units : contacts).error && (
-                <ProjectRelationGroups
-                  rows={
-                    tab === 'parties'
-                      ? (units.data?.items ?? [])
-                      : (contacts.data?.items ?? [])
-                  }
-                  renderCard={(relation: BusinessRecord) =>
-                    relationCard(
-                      relation,
-                      tab === 'parties' ? 'partyRelations' : 'contactRelations',
-                    )
-                  }
-                />
-              )}
+            {!units.error && !contacts.error && units.data && contacts.data && (
+              <ProjectPeoplePanel
+                operators={units.data.items}
+                contacts={contacts.data.items}
+                renderOperator={(relation: BusinessRecord) =>
+                  relationCard(relation, 'partyRelations')
+                }
+                renderContact={(relation: BusinessRecord) =>
+                  relationCard(relation, 'contactRelations')
+                }
+              />
+            )}
           </div>
         )}
         {tab === 'team' && (
