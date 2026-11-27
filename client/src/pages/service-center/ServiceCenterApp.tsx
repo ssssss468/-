@@ -12,6 +12,7 @@ import {
   PanelLeftClose,
   UsersRound,
   Wrench,
+  ShieldCheck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { serviceCenter } from '@/api';
@@ -65,6 +66,15 @@ export default function ServiceCenterApp() {
             <Layers3 size={18} />
             <span>项目档案</span>
           </NavLink>
+          <NavLink
+            to="/responsibilities"
+            className="service-nav"
+            aria-label="服务责任台账"
+            title="服务责任台账"
+          >
+            <ShieldCheck size={18} />
+            <span>服务责任台账</span>
+          </NavLink>
           <div className="nav-section-label nav-group-gap">基础资料</div>
           {navigation.map((item) => (
             <NavLink
@@ -98,7 +108,7 @@ export default function ServiceCenterApp() {
           <header className="service-topbar">
             <div>
               <Grid2X2 size={15} />
-              <strong>项目与基础资料</strong>
+              <strong>艾服务工作台</strong>
             </div>
             <span className="edition-tag">
               {meta.data?.writesEnabled ? '资料管理' : '只读浏览'}

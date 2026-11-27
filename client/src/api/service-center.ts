@@ -10,6 +10,7 @@ import type {
   ProjectResourceKey,
   ProjectResourceResult,
   SaveRecordRequest,
+  ResponsibilityQuery,
 } from '../../../shared/api.interface';
 async function request<T>(
   url: string,
@@ -28,6 +29,9 @@ async function request<T>(
   return response.data;
 }
 export const metadata = (): Promise<AppMetadata> => request('/metadata', 'GET');
+export const responsibilities = (
+  query: ResponsibilityQuery = {},
+): Promise<ListResult> => request('/responsibilities', 'GET', undefined, query);
 export const projectResources = (
   id: string,
   kind: ProjectResourceKey,

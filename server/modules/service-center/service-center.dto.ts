@@ -3,6 +3,7 @@ import {
   IsArray,
   IsBoolean,
   IsInt,
+  IsIn,
   IsObject,
   IsOptional,
   IsString,
@@ -16,6 +17,11 @@ import type {
   HandoverRequest,
   ListQuery,
   SaveRecordRequest,
+} from '../../../shared/api.interface';
+import {
+  RESPONSIBILITY_EXPIRIES,
+  RESPONSIBILITY_STATUSES,
+  RESPONSIBILITY_TYPES,
 } from '../../../shared/api.interface';
 export class ListQueryDto implements ListQuery {
   @IsOptional() @IsString() @MaxLength(200) search?: string;
@@ -38,6 +44,16 @@ export class ListQueryDto implements ListQuery {
   )
   @IsBoolean()
   all?: boolean;
+}
+export class ResponsibilityQueryDto extends ListQueryDto {
+  @IsOptional() @IsString() @IsIn(RESPONSIBILITY_TYPES) type?: string;
+  @IsOptional()
+  @IsString()
+  @IsIn(RESPONSIBILITY_STATUSES)
+  declare status?: string;
+  @IsOptional() @IsString() @IsIn(['待核实', '已核实']) verification?: string;
+  @IsOptional() @IsString() @IsIn(RESPONSIBILITY_EXPIRIES) expiry?:
+    'next30' | 'expired' | 'undated';
 }
 export class SaveRecordDto implements SaveRecordRequest {
   @IsObject() values!: Record<string, FieldValue>;

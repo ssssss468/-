@@ -17,7 +17,13 @@ import {
 } from '../../../shared/api.interface';
 import { ProjectResourcesService } from './project-resources.service';
 import { ServiceCenterService } from './service-center.service';
-import { HandoverDto, ListQueryDto, SaveRecordDto } from './service-center.dto';
+import {
+  HandoverDto,
+  ListQueryDto,
+  ResponsibilityQueryDto,
+  SaveRecordDto,
+} from './service-center.dto';
+import { ResponsibilityLedgerService } from './responsibility-ledger.service';
 const entity = (key: string): EntityKey => {
   if (!isEntityKey(key)) throw new BadRequestException('资料类型不存在');
   return key;
@@ -28,9 +34,15 @@ export class ServiceCenterController {
   constructor(
     private readonly service: ServiceCenterService,
     private readonly resources: ProjectResourcesService,
+    private readonly ledger: ResponsibilityLedgerService,
   ) {}
   @Get('metadata') metadata() {
     return this.service.metadata();
+  }
+  @Get('responsibilities') responsibilities(
+    @Query() query: ResponsibilityQueryDto,
+  ) {
+    return this.ledger.list(query);
   }
   @Get('projects/:id/resources/:kind') projectResources(
     @Param('id') id: string,

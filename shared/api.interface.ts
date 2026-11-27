@@ -64,6 +64,37 @@ export interface ListQuery {
   projectId?: string;
   all?: boolean;
 }
+export const RESPONSIBILITY_TYPES = [
+  '设备质保',
+  '维保服务',
+  '其他约定服务',
+] as const;
+export const RESPONSIBILITY_STATUSES = [
+  '服务中',
+  '待生效',
+  '已到期',
+  '已终止',
+  '状态待核实',
+] as const;
+export const RESPONSIBILITY_EXPIRIES = [
+  'next30',
+  'expired',
+  'undated',
+] as const;
+export type ResponsibilityExpiry = (typeof RESPONSIBILITY_EXPIRIES)[number];
+export const RESPONSIBILITY_EXPIRY_LABELS: Record<
+  ResponsibilityExpiry,
+  string
+> = {
+  next30: '30天内到期',
+  expired: '结束日期已过',
+  undated: '结束日期待补充',
+};
+export interface ResponsibilityQuery extends ListQuery {
+  type?: string;
+  verification?: string;
+  expiry?: ResponsibilityExpiry;
+}
 export interface AppMetadata {
   entities: EntityDefinition[];
   connected: boolean;
