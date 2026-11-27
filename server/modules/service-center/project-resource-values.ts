@@ -7,7 +7,10 @@ const field = (
 export const SUBSYSTEM_FIELDS: FieldDefinition[] = [
   field('业务系统名称'),
   field('业务系统parkcode'),
-  field('系统分类'),
+  field('软件类型'),
+  field('解决方案标签', 'multiSelect'),
+  field('来源parkcode'),
+  field('实例核实状态'),
   field('授权有效期', 'date'),
   field('备注'),
 ];

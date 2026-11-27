@@ -213,7 +213,12 @@ export default function ProjectResourcesPanel({
                 >
                   <div role="row" className="resource-table-head">
                     {(kind === 'subsystems'
-                      ? ['业务系统名称', 'ParkCode', '解决方案', '授权有效期']
+                      ? [
+                          '业务系统名称／软件类型',
+                          'ParkCode',
+                          '解决方案',
+                          '授权有效期',
+                        ]
                       : [
                           '服务责任',
                           '责任状态',
@@ -234,14 +239,18 @@ export default function ProjectResourcesPanel({
                         <>
                           <div role="cell">
                             <strong>{row.name || '系统名称未登记'}</strong>
-                            {row.values['备注'] && (
-                              <small>{display(row, '备注')}</small>
-                            )}
+                            <small>{display(row, '软件类型')}</small>
                           </div>
                           <div role="cell" className="resource-code">
                             {display(row, '业务系统parkcode')}
+                            {row.values['来源parkcode'] &&
+                              !row.values['业务系统parkcode'] && (
+                                <small>
+                                  来源：{display(row, '来源parkcode')}（待核实）
+                                </small>
+                              )}
                           </div>
-                          <div role="cell">{display(row, '系统分类')}</div>
+                          <div role="cell">{display(row, '解决方案标签')}</div>
                           <div role="cell">{display(row, '授权有效期')}</div>
                         </>
                       ) : (
