@@ -354,7 +354,6 @@ export default function ProjectDetailPage() {
             <div className="overview-primary">
               <div className="section-heading">
                 <h2>基本信息</h2>
-                <span>项目档案</span>
               </div>
               <dl className="details-grid">
                 {[
@@ -393,7 +392,6 @@ export default function ProjectDetailPage() {
                 <div className="compact-empty">
                   <ContactRound size={25} />
                   <p>当前联系人待补充</p>
-                  <small>添加项目联系人后，可在这里快速联系。</small>
                 </div>
               )}
               <Button variant="outline" onClick={() => setTab('contacts')}>
@@ -407,11 +405,6 @@ export default function ProjectDetailPage() {
             <div className="section-heading">
               <div>
                 <h2>{tab === 'parties' ? '运营／使用方' : '项目联系人'}</h2>
-                <p>
-                  {all
-                    ? '全部关系，包括未生效和已结束的记录'
-                    : '默认展示当前有效的服务对象与联系人'}
-                </p>
               </div>
               <div className="heading-actions">
                 <Button variant="ghost" size="sm" onClick={() => setAll(!all)}>
@@ -463,7 +456,6 @@ export default function ProjectDetailPage() {
                 <div className="empty-state">
                   <UsersRound size={32} />
                   <h3>{all ? '尚未建立项目关系' : '暂无当前有效关系'}</h3>
-                  <p>档案可以复用，负责范围、职责和有效期在本项目单独维护。</p>
                 </div>
               )}
           </div>

@@ -200,7 +200,7 @@ export default function RecordEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [requestId] = useState(() => crypto.randomUUID());
-  const readOnly: boolean = Boolean(def.readOnly);
+  const readOnly: boolean = Boolean(def.readOnly || !metadata.writesEnabled);
   const set = (key: string, value: FieldValue): void =>
     setValues((old) => ({ ...old, [key]: value }));
   const submit = async (): Promise<void> => {
@@ -233,7 +233,7 @@ export default function RecordEditor({
     >
       <Label htmlFor={'edit-' + f.key}>
         {f.label}
-        {f.required && <span className="required-mark"> *</span>}
+        {f.required && !readOnly && <span className="required-mark"> *</span>}
       </Label>
       {readOnly || f.readOnly ? (
         <div className="readonly-value">
@@ -335,7 +335,9 @@ export default function RecordEditor({
             {readOnly ? '查看' : record ? '编辑' : '新增'}
             {def.label}
           </DialogTitle>
-          <DialogDescription>{def.description}</DialogDescription>
+          <DialogDescription className="sr-only">
+            {def.label}详情
+          </DialogDescription>
         </DialogHeader>
         <div className="editor-body">
           <div className="editor-fields">

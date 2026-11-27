@@ -54,10 +54,8 @@ export default function ServiceCenterApp() {
             </span>
             <div>
               <strong>艾服务</strong>
-              <small>项目与服务管理</small>
             </div>
           </div>
-          <div className="nav-section-label">服务工作台</div>
           <NavLink
             to="/projects"
             className="service-nav"
@@ -81,10 +79,6 @@ export default function ServiceCenterApp() {
             </NavLink>
           ))}
           <div className="sidebar-bottom">
-            <div className="workspace-note">
-              <span className="live-dot" />
-              资料统一 · 服务有据
-            </div>
             {import.meta.env.DEV && (
               <Button variant="ghost" size="sm" onClick={() => setDemo(!demo)}>
                 {demo ? '退出演示验证' : '演示验证'}
@@ -104,8 +98,6 @@ export default function ServiceCenterApp() {
           <header className="service-topbar">
             <div>
               <Grid2X2 size={15} />
-              <span>艾服务工作台</span>
-              <span className="topbar-divider">/</span>
               <strong>项目与基础资料</strong>
             </div>
             <span className="edition-tag">

@@ -99,13 +99,11 @@ export class ProjectResourcesService {
           ],
           {
             conjunction: 'or',
-            conditions: allNumbers
-              .slice(offset, offset + 20)
-              .map((number) => ({
-                field_name: '合同号',
-                operator: 'contains',
-                value: [number],
-              })),
+            conditions: allNumbers.slice(offset, offset + 20).map((number) => ({
+              field_name: '合同号',
+              operator: 'contains',
+              value: [number],
+            })),
           },
           cursor,
           100,
@@ -154,9 +152,7 @@ export class ProjectResourcesService {
     result.warnings = rows.some(
       (row) => text(row.fields['责任状态']) === '状态待核实',
     )
-      ? [
-          '历史待核实记录用于追溯，不代表已确认的有效保障；服务内容与期限以核实后的合同条款为准。',
-        ]
+      ? ['部分责任待核实，以核实后的合同条款为准。']
       : [];
     return result;
   }

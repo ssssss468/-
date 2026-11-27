@@ -84,13 +84,6 @@ export default function ProjectResourcesPanel({
               </span>
             )}
           </h2>
-          <p>
-            {kind === 'contracts'
-              ? '合同列表与详情由合同管理系统直接提供'
-              : kind === 'subsystems'
-                ? '已关联的系统实例及授权信息'
-                : '查看服务内容、责任边界与服务有效期'}
-          </p>
         </div>
         <div className="heading-actions">
           {kind === 'responsibilities' && (
@@ -207,9 +200,6 @@ export default function ProjectResourcesPanel({
                   loading="lazy"
                   referrerPolicy="strict-origin-when-cross-origin"
                 />
-                <p className="embed-help">
-                  若页面提示登录或无法显示，请使用“新窗口打开”完成合同系统登录后刷新。访问权限沿用合同系统。
-                </p>
               </>
             ) : (
               <ResourceEmpty kind={kind} />
@@ -303,11 +293,6 @@ export default function ProjectResourcesPanel({
                   ))}
                 </div>
               </div>
-              {kind === 'subsystems' && (
-                <p className="resource-footnote">
-                  授权日期为空表示尚未登记。解决方案标签沿用底表“系统分类”，不作为软件类型或服务责任依据。
-                </p>
-              )}
               <div className="resource-pagination">
                 <span>共 {result.total ?? result.items.length} 条</span>
                 <div>
@@ -356,8 +341,8 @@ export default function ProjectResourcesPanel({
                 {display(selected, '责任类型')} ·{' '}
                 {display(selected, '服务责任编号')}
               </DialogTitle>
-              <DialogDescription>
-                服务责任只读档案；未填写的内容不代表默认包含或免费。
+              <DialogDescription className="sr-only">
+                服务责任详情
               </DialogDescription>
             </DialogHeader>
             <div className="responsibility-detail-body">
@@ -420,13 +405,6 @@ function ResourceEmpty({ kind }: { kind: ProjectResourceKey }) {
             ? '暂无可打开的关联合同'
             : '暂无匹配的服务责任'}
       </h3>
-      <p>
-        {kind === 'subsystems'
-          ? '当前项目尚未关联系统实例。'
-          : kind === 'contracts'
-            ? '请在项目—合同关系中登记准确的合同号。'
-            : '尚无记录不代表无需服务，也不代表已确认免费保障。'}
-      </p>
     </div>
   );
 }

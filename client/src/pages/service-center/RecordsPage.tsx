@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ArrowDownWideNarrow,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
@@ -114,9 +113,7 @@ export default function RecordsPage({
     <div className="business-page">
       <div className="page-heading">
         <div>
-          <div className="eyebrow">{projects ? '项目与服务' : '基础资料'}</div>
           <h1>{def.label}</h1>
-          <p>{def.description}</p>
         </div>
         <div className="heading-actions">
           {data.data?.total !== undefined && (
@@ -244,15 +241,6 @@ export default function RecordsPage({
             </Button>
           </div>
         )}
-        <div className="list-caption">
-          <span>
-            <ArrowDownWideNarrow size={14} />
-            {projects ? '项目清单' : def.label + '清单'}
-          </span>
-          <small>
-            {def.readOnly ? 'CRM统一维护 · 此处只读' : '点击档案查看详情'}
-          </small>
-        </div>
         <div
           className={
             'records-grid ' + (projects ? 'project-grid' : 'foundation-grid')
@@ -349,11 +337,6 @@ export default function RecordsPage({
           <div className="empty-state">
             <FileSearch size={34} />
             <h3>{metadata.connected ? '暂无匹配资料' : '等待连接项目资料'}</h3>
-            <p>
-              {metadata.connected
-                ? '可以调整搜索条件，或建立新的档案。'
-                : '连接完成后，这里将显示现有项目和基础资料。'}
-            </p>
           </div>
         )}
         <div className="directory-pagination">
