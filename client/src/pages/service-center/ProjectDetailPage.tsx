@@ -15,6 +15,7 @@ import {
   UserRound,
   UsersRound,
   XCircle,
+  RefreshCw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -35,12 +36,12 @@ import { useService } from './service-context';
 import RecordEditor, { display } from './RecordEditor';
 import HandoverDialog from './HandoverDialog';
 import ProjectResourcesPanel from './ProjectResourcesPanel';
+import ProjectRelationGroups from './ProjectRelationGroups';
 
 export default function ProjectDetailPage() {
   const { id = '' } = useParams();
   const { metadata, version, changed } = useService();
   const [tab, setTab] = useState('overview');
-  const [all, setAll] = useState(false);
   const [editor, setEditor] = useState<{
     entity: EntityKey;
     record?: BusinessRecord;
@@ -58,14 +59,15 @@ export default function ProjectDetailPage() {
     enabled: metadata.connected,
   });
   const units = useQuery({
-    queryKey: ['project-units', id, all, version],
-    queryFn: () => serviceCenter.list('partyRelations', { projectId: id, all }),
+    queryKey: ['project-units', id, version],
+    queryFn: () =>
+      serviceCenter.list('partyRelations', { projectId: id, all: true }),
     enabled: Boolean(project.data) && (tab === 'overview' || tab === 'parties'),
   });
   const contacts = useQuery({
-    queryKey: ['project-contacts', id, all, version],
+    queryKey: ['project-contacts', id, version],
     queryFn: () =>
-      serviceCenter.list('contactRelations', { projectId: id, all }),
+      serviceCenter.list('contactRelations', { projectId: id, all: true }),
     enabled: Boolean(project.data),
   });
   const customerContacts: BusinessRecord[] = (
@@ -89,6 +91,14 @@ export default function ProjectDetailPage() {
   );
   const activeContacts = customerContacts.filter(
     (r: BusinessRecord) => r.effectiveStatus === '当前有效',
+  );
+  const pendingUnits: BusinessRecord[] = (units.data?.items ?? []).filter(
+    (r: BusinessRecord) =>
+      r.effectiveStatus === '待核实' || r.effectiveStatus === '日期异常',
+  );
+  const pendingContacts: BusinessRecord[] = (contacts.data?.items ?? []).filter(
+    (r: BusinessRecord) =>
+      r.effectiveStatus === '待核实' || r.effectiveStatus === '日期异常',
   );
   const reload = (): void => {
     project.refetch();
@@ -141,7 +151,12 @@ export default function ProjectDetailPage() {
         key={row.id}
         className={
           'relation-card' +
-          (row.effectiveStatus !== '当前有效' ? ' archived-relation' : '')
+          (row.effectiveStatus === '待核实' ||
+          row.effectiveStatus === '日期异常'
+            ? ' pending-relation'
+            : row.effectiveStatus !== '当前有效'
+              ? ' archived-relation'
+              : '')
         }
       >
         <div className="relation-card-main">
@@ -160,7 +175,7 @@ export default function ProjectDetailPage() {
                   (row.effectiveStatus === '当前有效' ? 'active' : 'pending')
                 }
               >
-                {row.effectiveStatus}
+                {row.effectiveStatus || '待核实'}
               </span>
             </div>
             {isContact ? (
@@ -176,63 +191,73 @@ export default function ProjectDetailPage() {
                   )}
                 </p>
                 <p>
-                  {display(row, '对接运营／使用方')}
+                  {display(row, '对接运营／使用方') === '—'
+                    ? '运营／使用方未登记'
+                    : display(row, '对接运营／使用方')}
                   <span className="dot-separator">·</span>
-                  {display(row, '项目职责')}
+                  {display(row, '项目职责') === '—'
+                    ? '项目职责待补充'
+                    : display(row, '项目职责')}
                 </p>
               </>
             ) : (
-              <p>负责范围：{display(row, '负责范围')}</p>
+              <p>
+                负责范围：
+                {display(row, '负责范围') === '—'
+                  ? '待补充'
+                  : display(row, '负责范围')}
+              </p>
             )}
             <small>
-              有效期：
-              {display(row, '生效日期') === '—'
-                ? '起点未记录'
-                : display(row, '生效日期')}{' '}
-              至{' '}
-              {display(row, '结束日期') === '—'
-                ? '未设结束日期'
-                : display(row, '结束日期')}
+              {display(row, '生效日期') === '—' &&
+              display(row, '结束日期') === '—'
+                ? '有效期未记录'
+                : '有效期：' +
+                  display(row, '生效日期') +
+                  ' 至 ' +
+                  display(row, '结束日期')}
             </small>
           </div>
         </div>
-        <div className="relation-actions">
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={!metadata.writesEnabled}
-            onClick={() => setEditor({ entity: key, record: row })}
-          >
-            <Edit3 size={14} />
-            调整
-          </Button>
-          {row.effectiveStatus === '当前有效' && (
-            <>
-              {!isContact && (
+        {metadata.writesEnabled && (
+          <div className="relation-actions">
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!metadata.writesEnabled}
+              onClick={() => setEditor({ entity: key, record: row })}
+            >
+              <Edit3 size={14} />
+              调整
+            </Button>
+            {row.effectiveStatus === '当前有效' && (
+              <>
+                {!isContact && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!metadata.writesEnabled}
+                    onClick={() => setHandover(row)}
+                  >
+                    <ArrowRightLeft size={14} />
+                    办理交接
+                  </Button>
+                )}
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="ghost"
                   disabled={!metadata.writesEnabled}
-                  onClick={() => setHandover(row)}
+                  onClick={() => {
+                    setError('');
+                    setEnding({ key, record: row });
+                  }}
                 >
-                  <ArrowRightLeft size={14} />
-                  办理交接
+                  结束关系
                 </Button>
-              )}
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={!metadata.writesEnabled}
-                onClick={() => {
-                  setError('');
-                  setEnding({ key, record: row });
-                }}
-              >
-                结束关系
-              </Button>
-            </>
-          )}
-        </div>
+              </>
+            )}
+          </div>
+        )}
       </article>
     );
   };
@@ -323,8 +348,26 @@ export default function ProjectDetailPage() {
             当前运营／使用方
           </span>
           <strong>
-            {row.labels['当前运营／使用方']?.join('、') || '待补充'}
+            {units.error
+              ? '暂时无法加载'
+              : units.isPending
+                ? '正在查询'
+                : activeUnits
+                    .map((unit: BusinessRecord) =>
+                      display(unit, '运营／使用方'),
+                    )
+                    .join('、') || '暂无当前有效运营／使用方'}
           </strong>
+          {pendingUnits.length > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="relation-summary-link"
+              onClick={() => setTab('parties')}
+            >
+              {pendingUnits.length} 条待核实关联
+            </Button>
+          )}
         </div>
       </div>
       <section className="project-detail-surface">
@@ -337,7 +380,6 @@ export default function ProjectDetailPage() {
               aria-current={tab === item.key ? 'page' : undefined}
               onClick={() => {
                 setTab(item.key);
-                setAll(false);
               }}
             >
               {item.name}
@@ -388,11 +430,24 @@ export default function ProjectDetailPage() {
                   </span>
                 </div>
               ))}
-              {!activeContacts.length && (
-                <div className="compact-empty">
-                  <ContactRound size={25} />
-                  <p>当前联系人待补充</p>
-                </div>
+              {contacts.error ? (
+                <p className="inline-error">
+                  {getApiErrorMessage(contacts.error)}
+                </p>
+              ) : contacts.isPending ? (
+                <p>正在查询联系人</p>
+              ) : (
+                !activeContacts.length && (
+                  <div className="compact-empty">
+                    <ContactRound size={25} />
+                    <p>当前联系人待补充</p>
+                  </div>
+                )
+              )}
+              {pendingContacts.length > 0 && (
+                <p className="pending-contact-summary">
+                  {pendingContacts.length} 位项目联系人待核实
+                </p>
               )}
               <Button variant="outline" onClick={() => setTab('contacts')}>
                 查看项目联系人
@@ -407,24 +462,35 @@ export default function ProjectDetailPage() {
                 <h2>{tab === 'parties' ? '运营／使用方' : '项目联系人'}</h2>
               </div>
               <div className="heading-actions">
-                <Button variant="ghost" size="sm" onClick={() => setAll(!all)}>
-                  {all ? '只看当前有效' : '查看全部关系'}
-                </Button>
                 <Button
+                  variant="ghost"
                   size="sm"
-                  disabled={!metadata.writesEnabled}
+                  aria-label="刷新项目关系"
+                  disabled={(tab === 'parties' ? units : contacts).isFetching}
                   onClick={() =>
-                    setEditor({
-                      entity:
-                        tab === 'parties'
-                          ? 'partyRelations'
-                          : 'contactRelations',
-                    })
+                    (tab === 'parties' ? units : contacts).refetch()
                   }
                 >
-                  <Plus size={15} />
-                  {tab === 'parties' ? '关联运营／使用方' : '添加项目联系人'}
+                  <RefreshCw size={16} />
+                  刷新
                 </Button>
+                {metadata.writesEnabled && (
+                  <Button
+                    size="sm"
+                    disabled={!metadata.writesEnabled}
+                    onClick={() =>
+                      setEditor({
+                        entity:
+                          tab === 'parties'
+                            ? 'partyRelations'
+                            : 'contactRelations',
+                      })
+                    }
+                  >
+                    <Plus size={15} />
+                    {tab === 'parties' ? '关联运营／使用方' : '添加项目联系人'}
+                  </Button>
+                )}
               </div>
             </div>
             {(tab === 'parties' ? units : contacts).isFetching && (
@@ -440,23 +506,21 @@ export default function ProjectDetailPage() {
                 )}
               </p>
             )}
-            {(tab === 'parties'
-              ? (units.data?.items ?? [])
-              : customerContacts
-            ).map((relation: BusinessRecord) =>
-              relationCard(
-                relation,
-                tab === 'parties' ? 'partyRelations' : 'contactRelations',
-              ),
-            )}
-            {!(tab === 'parties'
-              ? units.data?.items.length
-              : customerContacts.length) &&
-              !(tab === 'parties' ? units : contacts).isFetching && (
-                <div className="empty-state">
-                  <UsersRound size={32} />
-                  <h3>{all ? '尚未建立项目关系' : '暂无当前有效关系'}</h3>
-                </div>
+            {(tab === 'parties' ? units : contacts).data &&
+              !(tab === 'parties' ? units : contacts).error && (
+                <ProjectRelationGroups
+                  rows={
+                    tab === 'parties'
+                      ? (units.data?.items ?? [])
+                      : (contacts.data?.items ?? [])
+                  }
+                  renderCard={(relation: BusinessRecord) =>
+                    relationCard(
+                      relation,
+                      tab === 'parties' ? 'partyRelations' : 'contactRelations',
+                    )
+                  }
+                />
               )}
           </div>
         )}

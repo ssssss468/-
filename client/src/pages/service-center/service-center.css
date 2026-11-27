@@ -2093,3 +2093,56 @@
 .ledger-dates {
   white-space: nowrap;
 }
+.project-relation-groups {
+  display: grid;
+  gap: 28px;
+}
+.relation-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.relation-group-heading h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: #1e293b;
+}
+.relation-group-heading > span {
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: #edf5ff;
+  color: #0073e6;
+  font-size: 14px;
+}
+.pending-group .relation-group-heading > span {
+  background: #fff4db;
+  color: #98641c;
+}
+.pending-relation {
+  border-left: 3px solid #e8bd66;
+}
+.relation-group-empty {
+  padding: 18px 20px;
+  color: #64748b;
+  background: #f8fafc;
+  border-radius: 7px;
+  font-size: 15px;
+}
+.relation-summary-link {
+  height: auto;
+  padding: 4px 0 0;
+  font-size: 14px;
+}
+.pending-contact-summary {
+  color: #98641c;
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+.other-relations > summary {
+  cursor: pointer;
+  font-size: 15px;
+  color: #64748b;
+  padding-bottom: 16px;
+}
