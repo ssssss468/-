@@ -151,6 +151,10 @@ export const ENTITIES: EntityDefinition[] = [
       link('网格负责人', 'staff', true),
       link('协作人员', 'staff', true),
       state(),
+      field('所属镇街'),
+      field('CRM同步状态'),
+      field('最近同步时间'),
+      field('CRM来源链接'),
     ],
   },
   {
