@@ -202,6 +202,22 @@ export class ServiceCenterService {
       ),
     );
     records.forEach((r: BusinessRecord, index: number) => {
+      if (key === 'grids') {
+        const stamp: unknown = rows[index].fields['最近同步时间'];
+        const ms: number = Number(stamp);
+        r.values['最近同步时间'] =
+          ms > 0 && Number.isFinite(ms)
+            ? new Intl.DateTimeFormat('zh-CN', {
+                timeZone: 'Asia/Shanghai',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+              }).format(new Date(ms))
+            : '';
+      }
       for (const f of def.fields.filter(
         (item: FieldDefinition) => item.type === 'link',
       )) {

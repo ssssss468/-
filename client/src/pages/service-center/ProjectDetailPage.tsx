@@ -37,6 +37,7 @@ import RecordEditor, { display } from './RecordEditor';
 import HandoverDialog from './HandoverDialog';
 import ProjectResourcesPanel from './ProjectResourcesPanel';
 import ProjectPeoplePanel from './ProjectPeoplePanel';
+import ProjectGridPanel from './ProjectGridPanel';
 
 export default function ProjectDetailPage() {
   const { id = '' } = useParams();
@@ -344,7 +345,13 @@ export default function ProjectDetailPage() {
             <ShieldCheck size={15} />
             所属服务网格
           </span>
-          <strong>{display(row, '所属服务网格')}</strong>
+          <Button
+            variant="ghost"
+            className="relation-summary-link"
+            onClick={() => setTab('team')}
+          >
+            {display(row, '所属服务网格')}
+          </Button>
         </div>
         <div>
           <span>
@@ -560,6 +567,13 @@ export default function ProjectDetailPage() {
                 ))}
               </div>
             </div>
+            <ProjectGridPanel
+              gridIds={
+                Array.isArray(row.values['所属服务网格'])
+                  ? row.values['所属服务网格']
+                  : []
+              }
+            />
           </div>
         )}
       </section>
