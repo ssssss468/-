@@ -1449,7 +1449,7 @@
 .service-workspace {
   --service-ink: #223047;
   --service-muted: #64748b;
-  --service-accent: #4561d4;
+  --service-accent: #0080ff;
   --service-border: #e2e8f0;
   background: #f7f9fc;
   letter-spacing: 0;
@@ -1469,26 +1469,26 @@
   color: #64748b;
 }
 .brand-symbol {
-  background: #f0f3ff;
-  color: #4561d4;
+  background: #edf5ff;
+  color: #0080ff;
   box-shadow: none;
 }
 .service-nav:hover {
   background: #e9f2fc;
-  color: #3c55bf;
+  color: #0073e6;
 }
 .service-nav.active {
-  background: #eef1fb;
-  color: #4561d4;
+  background: #e1eeff;
+  color: #0080ff;
 }
 .service-nav.active:after {
-  background: #4561d4;
+  background: #0080ff;
 }
 .sidebar-bottom {
   border-top-color: #dce5ef;
 }
 .live-dot {
-  background: #4561d4;
+  background: #0080ff;
 }
 .service-workspace .page-heading h1,
 .service-workspace .project-heading h1 {
@@ -1510,7 +1510,7 @@
 .service-workspace [data-slot='button'][data-variant='default'],
 .heading-actions > button:not([data-variant]),
 .business-dialog [data-slot='dialog-footer'] button:last-child {
-  background: #4561d4;
+  background: #0080ff;
   color: #fff;
 }
 .project-tabs {
@@ -1523,12 +1523,12 @@
   color: #64748b;
 }
 .project-tabs button.selected {
-  color: #4561d4;
-  border-bottom-color: #4561d4;
+  color: #0080ff;
+  border-bottom-color: #0080ff;
 }
 .edition-tag {
   background: #edf5ff;
-  color: #4561d4;
+  color: #0080ff;
   border-color: #d6e9ff;
 }
 .record-row:hover,
@@ -1552,7 +1552,7 @@
 .resource-count {
   font-size: 15px;
   font-weight: 500;
-  color: #4561d4;
+  color: #0080ff;
   background: #edf5ff;
   padding: 2px 9px;
   border-radius: 12px;
@@ -1665,7 +1665,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #4561d4;
+  color: #0080ff;
   text-decoration: none;
   font-size: 15px;
 }
@@ -1736,7 +1736,7 @@
 .service-workspace {
   --service-ink: #202a3a;
   --service-muted: #758094;
-  --service-accent: #4561d4;
+  --service-accent: #0080ff;
   --service-border: #e9edf3;
   background: #fff;
   font-size: 16px;
@@ -1756,8 +1756,8 @@
   color: #202a3a;
 }
 .brand-symbol {
-  background: #f0f3ff;
-  color: #4561d4;
+  background: #edf5ff;
+  color: #0080ff;
   border-radius: 12px;
 }
 .service-nav {
@@ -1767,15 +1767,15 @@
   color: #54617a;
 }
 .service-nav.active {
-  background: #eaeef7;
-  color: #4561d4;
+  background: #e6f1ff;
+  color: #0080ff;
 }
 .service-nav.active:after {
   display: none;
 }
 .service-nav:hover {
   background: #edf1f7;
-  color: #3c55bf;
+  color: #0073e6;
 }
 .service-topbar {
   border-bottom-color: #edf1f7;
@@ -1867,8 +1867,8 @@
   padding: 4px 9px;
 }
 .status-pill.active {
-  color: #4561d4;
-  background: #f0f3ff;
+  color: #0080ff;
+  background: #edf5ff;
 }
 .total-count,
 .directory-pagination > span {
@@ -1904,8 +1904,8 @@
 }
 .project-tabs button.selected {
   background: transparent;
-  color: #4561d4;
-  border-bottom-color: #4561d4;
+  color: #0080ff;
+  border-bottom-color: #0080ff;
 }
 .section-heading h2 {
   font-size: 18px;
@@ -1945,8 +1945,8 @@
 }
 .resource-count {
   font-size: 14px;
-  color: #4561d4;
-  background: #f0f3ff;
+  color: #0080ff;
+  background: #edf5ff;
 }
 .resource-open-link,
 .resource-pagination {
