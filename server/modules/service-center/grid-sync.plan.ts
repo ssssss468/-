@@ -103,6 +103,7 @@ function equal(a: unknown, b: unknown): boolean {
     return (
       JSON.stringify([...ids(a)].sort()) === JSON.stringify([...ids(b)].sort())
     );
+  if (typeof b === 'string') return text(a) === b;
   return a === b;
 }
 function change(
