@@ -1,0 +1,470 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type {
+  AppMetadata,
+  BusinessRecord,
+  EntityDefinition,
+  EntityKey,
+  FieldDefinition,
+  FieldValue,
+  HandoverRequest,
+  HandoverResult,
+  ListQuery,
+  ListResult,
+  SaveRecordRequest,
+} from '../../../shared/api.interface';
+import { BaseRepository, type BaseFilter } from './base.repository';
+import { ENTITIES, definition } from './service-center.config';
+import {
+  date,
+  effectiveStatus,
+  ids,
+  projectRow,
+  text,
+  validateValues,
+  type BaseRow,
+} from './base-value';
+
+function recordId(id: string): void {
+  if (!/^rec[a-zA-Z0-9]+$/.test(id))
+    throw new BadRequestException('档案标识无效');
+}
+const today = (): string => date(Date.now());
+@Injectable()
+export class ServiceCenterService {
+  constructor(private readonly base: BaseRepository) {}
+  metadata(): AppMetadata {
+    return {
+      entities: ENTITIES,
+      connected: this.base.configured(),
+      writesEnabled: this.base.writesEnabled(),
+    };
+  }
+  private isRelation(key: EntityKey): boolean {
+    return key === 'partyRelations' || key === 'contactRelations';
+  }
+  private names(key: EntityKey): string[] {
+    const def: EntityDefinition = definition(key);
+    return [
+      ...new Set([
+        def.nameField,
+        ...def.fields.map((f: FieldDefinition) => f.key),
+        '演示数据',
+        ...(key === 'projects' ? ['运营／使用方关系'] : []),
+        ...(key === 'contactRelations' ? ['联系电话'] : []),
+      ]),
+    ];
+  }
+  async list(key: EntityKey, query: ListQuery): Promise<ListResult> {
+    if (this.isRelation(key) && !query.projectId)
+      throw new BadRequestException('请先选择项目');
+    if (query.projectId) recordId(query.projectId);
+    const conditions: NonNullable<NonNullable<BaseFilter>['conditions']> = [];
+    // Relationship demo status follows its project; the client cannot insert this field.
+    if (!this.isRelation(key))
+      conditions.push({
+        field_name: '演示数据',
+        operator: 'is',
+        value: [query.demo ? 'true' : 'false'],
+      });
+    if (query.projectId)
+      conditions.push({
+        field_name: '所属项目',
+        operator: 'contains',
+        value: [query.projectId],
+      });
+    if (query.status)
+      conditions.push({
+        field_name:
+          key === 'projects'
+            ? '项目状态'
+            : key === 'providers'
+              ? '准入状态'
+              : '状态',
+        operator: 'is',
+        value: [query.status],
+      });
+    if (key === 'projects' && query.city)
+      conditions.push({
+        field_name: '市',
+        operator: 'contains',
+        value: [query.city],
+      });
+    if (key === 'projects' && query.grid)
+      conditions.push({
+        field_name: '所属服务网格',
+        operator: 'contains',
+        value: [query.grid],
+      });
+    if (key === 'projects' && query.owner)
+      conditions.push({
+        field_name: '默认接单负责人',
+        operator: 'contains',
+        value: [query.owner],
+      });
+    const filter: BaseFilter = { conjunction: 'and', conditions };
+    if (query.search?.trim()) {
+      const searchFields: string[] =
+        key === 'projects'
+          ? ['项目名称', '详细地址']
+          : [definition(key).nameField];
+      filter.children = [
+        {
+          conjunction: 'or',
+          conditions: searchFields.map((name: string) => ({
+            field_name: name,
+            operator: 'contains',
+            value: [query.search.trim()],
+          })),
+        },
+      ];
+    }
+    let source = await this.base.search(
+      key,
+      this.names(key),
+      filter,
+      query.cursor,
+      this.isRelation(key) ? 100 : (query.pageSize ?? 20),
+    );
+    if (this.isRelation(key)) {
+      let cursor: string | undefined = source.page_token;
+      const rows: BaseRow[] = [...(source.items ?? [])];
+      while (source.has_more) {
+        if (!cursor || rows.length >= 1000)
+          throw new ConflictException('本项目关系数量较多，请在底表核对后查看');
+        source = await this.base.search(
+          key,
+          this.names(key),
+          filter,
+          cursor,
+          100,
+        );
+        rows.push(...(source.items ?? []));
+        cursor = source.page_token;
+      }
+      const items: BusinessRecord[] = await this.decorate(key, rows);
+      const visible: BusinessRecord[] = query.all
+        ? items
+        : items.filter(
+            (row: BusinessRecord) => row.effectiveStatus === '当前有效',
+          );
+      return { items: visible, hasMore: false, total: visible.length };
+    }
+    return {
+      items: await this.decorate(key, source.items ?? []),
+      total: source.total,
+      hasMore: Boolean(source.has_more),
+      nextCursor: source.has_more ? source.page_token : undefined,
+    };
+  }
+  async get(key: EntityKey, id: string): Promise<BusinessRecord> {
+    recordId(id);
+    const row: BaseRow | undefined = await this.base.get(key, id);
+    if (!row) throw new NotFoundException('档案不存在或无权访问');
+    return (await this.decorate(key, [row]))[0];
+  }
+  private async decorate(
+    key: EntityKey,
+    rows: BaseRow[],
+  ): Promise<BusinessRecord[]> {
+    const def: EntityDefinition = definition(key);
+    const records: BusinessRecord[] = rows.map((row: BaseRow) =>
+      projectRow(row, def),
+    );
+    const targets: Map<EntityKey, Set<string>> = new Map();
+    for (const f of def.fields.filter(
+      (item: FieldDefinition) => item.type === 'link',
+    )) {
+      const set: Set<string> = targets.get(f.target) ?? new Set();
+      rows.forEach((r: BaseRow) =>
+        ids(r.fields[f.key]).forEach((id: string) => set.add(id)),
+      );
+      targets.set(f.target, set);
+    }
+    const resolved: Map<EntityKey, Map<string, BaseRow>> = new Map();
+    await Promise.all(
+      [...targets].map(
+        async ([target, targetIds]: [EntityKey, Set<string>]) => {
+          const linked: BaseRow[] = await this.base.batchGet(target, [
+            ...targetIds,
+          ]);
+          resolved.set(
+            target,
+            new Map(linked.map((r: BaseRow) => [r.record_id, r])),
+          );
+        },
+      ),
+    );
+    records.forEach((r: BusinessRecord, index: number) => {
+      for (const f of def.fields.filter(
+        (item: FieldDefinition) => item.type === 'link',
+      )) {
+        r.labels[f.key] = ids(rows[index].fields[f.key]).map(
+          (id: string) =>
+            text(
+              resolved.get(f.target)?.get(id)?.fields[
+                definition(f.target).nameField
+              ],
+            ) || '档案待核实',
+        );
+      }
+      if (this.isRelation(key)) {
+        const target: EntityKey =
+          key === 'partyRelations' ? 'parties' : 'contacts';
+        const name: string =
+          key === 'partyRelations' ? '运营／使用方' : '联系人';
+        const linked: BaseRow | undefined = resolved
+          .get(target)
+          ?.get(ids(rows[index].fields[name])[0]);
+        r.effectiveStatus = effectiveStatus(
+          rows[index].fields,
+          text(linked?.fields['状态']) === '有效',
+          today(),
+        );
+        if (key === 'contactRelations')
+          r.values['联系电话'] = text(rows[index].fields['联系电话']);
+      }
+    });
+    if (key === 'projects' && rows.length)
+      await this.projectParties(rows, records);
+    return records;
+  }
+  private async projectParties(
+    rows: BaseRow[],
+    records: BusinessRecord[],
+  ): Promise<void> {
+    const relationships: BaseRow[] = await this.base.batchGet(
+      'partyRelations',
+      rows.flatMap((r: BaseRow) => ids(r.fields['运营／使用方关系'])),
+    );
+    const units: BaseRow[] = await this.base.batchGet(
+      'parties',
+      relationships.flatMap((r: BaseRow) => ids(r.fields['运营／使用方'])),
+    );
+    const unitsById: Map<string, BaseRow> = new Map(
+      units.map((r: BaseRow) => [r.record_id, r]),
+    );
+    records.forEach((r: BusinessRecord) => {
+      r.labels['当前运营／使用方'] = relationships
+        .filter(
+          (rel: BaseRow) =>
+            ids(rel.fields['所属项目']).includes(r.id) &&
+            effectiveStatus(
+              rel.fields,
+              text(
+                unitsById.get(ids(rel.fields['运营／使用方'])[0])?.fields[
+                  '状态'
+                ],
+              ) === '有效',
+              today(),
+            ) === '当前有效',
+        )
+        .map((rel: BaseRow) =>
+          text(
+            unitsById.get(ids(rel.fields['运营／使用方'])[0])?.fields[
+              '主体名称'
+            ],
+          ),
+        );
+    });
+  }
+  async save(
+    key: EntityKey,
+    body: SaveRecordRequest,
+    id?: string,
+    demo = false,
+  ): Promise<BusinessRecord> {
+    const def: EntityDefinition = definition(key);
+    if (def.readOnly) throw new ForbiddenException('服务网格由CRM统一维护');
+    if (
+      !body ||
+      !body.values ||
+      Array.isArray(body.values) ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        body.requestId ?? '',
+      )
+    )
+      throw new BadRequestException('保存请求格式错误，请重新打开编辑窗口');
+    let previous: BaseRow | undefined;
+    if (id) {
+      recordId(id);
+      previous = await this.base.get(key, id);
+      if (!previous) throw new NotFoundException('档案不存在');
+    }
+    let values: Record<string, FieldValue>;
+    try {
+      values = validateValues(def, body.values, !id);
+    } catch (error: unknown) {
+      throw new BadRequestException(
+        error instanceof Error ? error.message : '资料格式错误',
+      );
+    }
+    const merged: Record<string, unknown> = { ...previous?.fields, ...values };
+    if (this.isRelation(key)) {
+      const projectIds: string[] = ids(merged['所属项目']);
+      if (projectIds.length !== 1)
+        throw new BadRequestException('每条关系必须属于一个项目');
+      const start: string = date(merged['生效日期']);
+      const end: string = date(merged['结束日期']);
+      if (start && end && end < start)
+        throw new BadRequestException('结束日期不能早于生效日期');
+      if (
+        id &&
+        ids(previous?.fields['所属项目']).length > 0 &&
+        ids(previous.fields['所属项目'])[0] !== projectIds[0]
+      )
+        throw new BadRequestException(
+          '不能把既有关系转移到其他项目，请新增关系',
+        );
+    }
+    for (const f of def.fields.filter(
+      (item: FieldDefinition) => item.type === 'link' && item.key in values,
+    )) {
+      const linkedIds: string[] = ids(values[f.key]);
+      const linkedRows: BaseRow[] = await this.base.batchGet(
+        f.target,
+        linkedIds,
+      );
+      if (linkedRows.length !== linkedIds.length)
+        throw new BadRequestException(f.label + '包含不存在的档案');
+    }
+    const payload: Record<string, FieldValue | null> = { ...values };
+    def.fields
+      .filter((f: FieldDefinition) => f.type === 'date' && f.key in values)
+      .forEach((f: FieldDefinition) => {
+        payload[f.key] = values[f.key]
+          ? Date.parse(String(values[f.key]) + 'T00:00:00+08:00')
+          : null;
+      });
+    if (!id) payload['演示数据'] = demo;
+    if (this.isRelation(key)) {
+      const target: EntityKey =
+        key === 'partyRelations' ? 'parties' : 'contacts';
+      const targetField: string =
+        target === 'parties' ? '运营／使用方' : '联系人';
+      const targetRow: BaseRow | undefined = await this.base.get(
+        target,
+        ids(merged[targetField])[0],
+      );
+      const project: BaseRow | undefined = await this.base.get(
+        'projects',
+        ids(merged['所属项目'])[0],
+      );
+      payload['关系名称'] =
+        text(targetRow?.fields[definition(target).nameField]) +
+        ' · ' +
+        text(project?.fields['项目名称']);
+      if (!id) payload['演示数据'] = project?.fields['演示数据'] === true;
+    }
+    const saved: BaseRow = await this.base.write(
+      key,
+      payload,
+      id,
+      body.requestId,
+    );
+    return this.get(key, saved.record_id);
+  }
+  async handover(
+    projectId: string,
+    body: HandoverRequest,
+  ): Promise<HandoverResult> {
+    recordId(projectId);
+    recordId(body.oldRelationId);
+    recordId(body.newPartyId);
+    const old: BusinessRecord = await this.get(
+      'partyRelations',
+      body.oldRelationId,
+    );
+    if (!ids(old.values['所属项目']).includes(projectId))
+      throw new ForbiddenException('关系不属于当前项目');
+    if (old.effectiveStatus !== '当前有效')
+      throw new BadRequestException('仅当前有效的运营关系可以办理交接');
+    if (ids(old.values['运营／使用方']).includes(body.newPartyId))
+      throw new BadRequestException('请选择不同的新运营／使用方');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(body.effectiveDate))
+      throw new BadRequestException('请填写有效交接日期');
+    const effectiveTime = Date.parse(body.effectiveDate + 'T00:00:00+08:00');
+    if (
+      !Number.isFinite(effectiveTime) ||
+      date(effectiveTime) !== body.effectiveDate
+    )
+      throw new BadRequestException('请填写有效交接日期');
+    const end: string = date(
+      Date.parse(body.effectiveDate + 'T00:00:00+08:00') - 86400000,
+    );
+    if (date(old.values['生效日期']) && end < date(old.values['生效日期']))
+      throw new BadRequestException('交接日期不能早于原关系生效日期');
+    const contactIds: string[] = body.contactRelationIds ?? [];
+    const contacts: BusinessRecord[] = await Promise.all(
+      contactIds.map((id: string) => this.get('contactRelations', id)),
+    );
+    if (
+      contacts.some(
+        (r: BusinessRecord) =>
+          !ids(r.values['所属项目']).includes(projectId) ||
+          !ids(r.values['对接运营／使用方']).some((id: string) =>
+            ids(old.values['运营／使用方']).includes(id),
+          ),
+      )
+    )
+      throw new BadRequestException('交接联系人必须属于本项目及原运营／使用方');
+    if (
+      contacts.some(
+        (r: BusinessRecord) =>
+          date(r.values['生效日期']) && date(r.values['生效日期']) > end,
+      )
+    )
+      throw new BadRequestException(
+        '交接日期早于所选联系人关系的生效日期，请调整日期或联系人',
+      );
+    const done: string[] = [];
+    let next: BusinessRecord;
+    try {
+      next = await this.save('partyRelations', {
+        requestId: body.requestId,
+        values: {
+          所属项目: [projectId],
+          '运营／使用方': [body.newPartyId],
+          负责范围: body.scope,
+          关系确认状态: '有效',
+          生效日期: body.effectiveDate,
+          变更说明: body.note,
+        },
+      });
+      done.push('新运营关系已建立');
+      for (const contact of contacts) {
+        await this.save(
+          'contactRelations',
+          {
+            requestId: body.requestId,
+            values: { 结束日期: end, 变更说明: body.note },
+          },
+          contact.id,
+        );
+        done.push('联系人关系已结束：' + contact.name);
+      }
+      await this.save(
+        'partyRelations',
+        {
+          requestId: body.requestId,
+          values: { 结束日期: end, 变更说明: body.note },
+        },
+        old.id,
+      );
+      done.push('原运营关系已结束');
+    } catch (error: unknown) {
+      if (!done.length) throw error;
+      throw new ConflictException(
+        '交接未全部完成：' +
+          done.join('；') +
+          '。请查看全部关系核对后继续，勿重复新建。',
+      );
+    }
+    return { newRelationId: next.id, completedSteps: done };
+  }
+}

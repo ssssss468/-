@@ -1,0 +1,121 @@
+import {
+  Injectable,
+  BadGatewayException,
+  ForbiddenException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import type { EntityKey, FieldValue } from '../../../shared/api.interface';
+import { callLarkJson } from '../../common/lark-openapi';
+import { BASE_TOKEN, TABLES } from './service-center.config';
+import type { BaseRow } from './base-value';
+import type { Client } from '@larksuiteoapi/node-sdk';
+
+type SearchData = NonNullable<
+  Parameters<Client['bitable']['appTableRecord']['search']>[0]
+>['data'];
+export type BaseFilter = NonNullable<SearchData>['filter'];
+export interface RowsResult {
+  items?: BaseRow[];
+  has_more?: boolean;
+  page_token?: string;
+  total?: number;
+}
+interface NativeResult {
+  code?: number;
+  msg?: string;
+  data?: {
+    items?: BaseRow[];
+    records?: BaseRow[];
+    record?: BaseRow;
+    has_more?: boolean;
+    page_token?: string;
+    total?: number;
+  };
+}
+@Injectable()
+export class BaseRepository {
+  configured(): boolean {
+    return Boolean(process.env.LARK_APP_ID && process.env.LARK_APP_SECRET);
+  }
+  writesEnabled(): boolean {
+    return this.configured() && process.env.AISERVICE_WRITES_ENABLED === 'true';
+  }
+  private path(key: EntityKey): { app_token: string; table_id: string } {
+    return { app_token: BASE_TOKEN, table_id: TABLES[key] };
+  }
+  async search(
+    key: EntityKey,
+    fields: string[],
+    filter: BaseFilter,
+    cursor?: string,
+    pageSize = 20,
+  ): Promise<RowsResult> {
+    const result = await callLarkJson(
+      { operation: 'bitable.appTableRecord.search' },
+      (client: Client) =>
+        client.bitable.appTableRecord.search({
+          path: this.path(key),
+          params: { page_size: pageSize, page_token: cursor || undefined },
+          data: { field_names: fields, filter, automatic_fields: false },
+        }),
+    );
+    if (!result.data || !Array.isArray(result.data.items))
+      throw new BadGatewayException('项目资料返回格式异常，请联系管理员');
+    return result.data;
+  }
+  async get(key: EntityKey, id: string): Promise<BaseRow | undefined> {
+    return (await this.batchGet(key, [id]))[0];
+  }
+  async batchGet(key: EntityKey, ids: string[]): Promise<BaseRow[]> {
+    const unique: string[] = [...new Set(ids)];
+    const rows: BaseRow[] = [];
+    for (let offset = 0; offset < unique.length; offset += 100) {
+      const result = await callLarkJson(
+        { operation: 'bitable.appTableRecord.batchGet' },
+        (client: Client) =>
+          client.bitable.appTableRecord.batchGet({
+            path: this.path(key),
+            data: {
+              record_ids: unique.slice(offset, offset + 100),
+              automatic_fields: false,
+            },
+          }),
+      );
+      rows.push(...(result.data?.records ?? []));
+    }
+    return rows;
+  }
+  async write(
+    key: EntityKey,
+    values: Record<string, FieldValue | null>,
+    id?: string,
+    requestId?: string,
+  ): Promise<BaseRow> {
+    if (!this.configured())
+      throw new ServiceUnavailableException(
+        '数据访问尚未连接，请联系管理员完成配置',
+      );
+    if (!this.writesEnabled())
+      throw new ForbiddenException('当前处于只读验证阶段，暂未开放保存');
+    const url: string = `/open-apis/bitable/v1/apps/${BASE_TOKEN}/tables/${TABLES[key]}/records${id ? '/' + id : '/batch_create'}`;
+    const result: NativeResult = await callLarkJson(
+      {
+        operation: id
+          ? 'bitable.appTableRecord.update'
+          : 'bitable.appTableRecord.batchCreate',
+      },
+      (client: Client) =>
+        client.request<NativeResult>({
+          url,
+          method: id ? 'PUT' : 'POST',
+          params: !id ? { client_token: requestId } : undefined,
+          data: id ? { fields: values } : { records: [{ fields: values }] },
+        }),
+    );
+    const row: BaseRow | undefined =
+      result.data?.record ?? result.data?.records?.[0];
+    if (!row?.record_id)
+      throw new BadGatewayException('保存结果不明确，请刷新核对后再操作');
+    return row;
+  }
+}
