@@ -108,7 +108,9 @@ export default function ServiceCenterApp() {
               <span className="topbar-divider">/</span>
               <strong>项目与基础资料</strong>
             </div>
-            <span className="edition-tag">第一期</span>
+            <span className="edition-tag">
+              {meta.data?.writesEnabled ? '资料管理' : '只读浏览'}
+            </span>
           </header>
           {demo && (
             <div className="demo-banner">

@@ -75,7 +75,7 @@ export function effectiveStatus(
 }
 export function projectRow(
   row: BaseRow,
-  def: EntityDefinition,
+  def: Pick<EntityDefinition, 'nameField' | 'fields'>,
 ): BusinessRecord {
   const values: Record<string, FieldValue> = {};
   for (const field of def.fields) {
@@ -84,7 +84,11 @@ export function projectRow(
     else if (field.type === 'checkbox') values[field.key] = raw === true;
     else if (field.type === 'date') values[field.key] = date(raw);
     else if (field.type === 'multiSelect')
-      values[field.key] = Array.isArray(raw) ? raw.map(text) : [];
+      values[field.key] = Array.isArray(raw)
+        ? raw.map(text)
+        : text(raw)
+          ? [text(raw)]
+          : [];
     else values[field.key] = text(raw);
   }
   return {

@@ -114,9 +114,7 @@ export default function RecordsPage({
     <div className="business-page">
       <div className="page-heading">
         <div>
-          <div className="eyebrow">
-            {projects ? 'PROJECT DIRECTORY' : 'FOUNDATION DIRECTORY'}
-          </div>
+          <div className="eyebrow">{projects ? '项目与服务' : '基础资料'}</div>
           <h1>{def.label}</h1>
           <p>{def.description}</p>
         </div>

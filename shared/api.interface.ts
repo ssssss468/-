@@ -77,6 +77,17 @@ export interface SaveRecordRequest {
 export interface ProjectDetail {
   project: BusinessRecord;
 }
+export const PROJECT_RESOURCE_KEYS = [
+  'subsystems',
+  'contracts',
+  'responsibilities',
+] as const;
+export type ProjectResourceKey = (typeof PROJECT_RESOURCE_KEYS)[number];
+export interface ProjectResourceResult extends ListResult {
+  contractUrls?: string[];
+  contractCount?: number;
+  warnings: string[];
+}
 export interface HandoverRequest {
   oldRelationId: string;
   newPartyId: string;

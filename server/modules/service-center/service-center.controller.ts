@@ -9,7 +9,13 @@ import {
   Query,
 } from '@nestjs/common';
 import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
-import { isEntityKey, type EntityKey } from '../../../shared/api.interface';
+import {
+  isEntityKey,
+  PROJECT_RESOURCE_KEYS,
+  type EntityKey,
+  type ProjectResourceKey,
+} from '../../../shared/api.interface';
+import { ProjectResourcesService } from './project-resources.service';
 import { ServiceCenterService } from './service-center.service';
 import { HandoverDto, ListQueryDto, SaveRecordDto } from './service-center.dto';
 const entity = (key: string): EntityKey => {
@@ -19,9 +25,21 @@ const entity = (key: string): EntityKey => {
 @Controller('api/service-center')
 @NeedLogin()
 export class ServiceCenterController {
-  constructor(private readonly service: ServiceCenterService) {}
+  constructor(
+    private readonly service: ServiceCenterService,
+    private readonly resources: ProjectResourcesService,
+  ) {}
   @Get('metadata') metadata() {
     return this.service.metadata();
+  }
+  @Get('projects/:id/resources/:kind') projectResources(
+    @Param('id') id: string,
+    @Param('kind') kind: string,
+    @Query() query: ListQueryDto,
+  ) {
+    if (!(PROJECT_RESOURCE_KEYS as readonly string[]).includes(kind))
+      throw new BadRequestException('项目资料类型不存在');
+    return this.resources.read(id, kind as ProjectResourceKey, query);
   }
   @Post('projects/:id/handover') handover(
     @Param('id') id: string,
