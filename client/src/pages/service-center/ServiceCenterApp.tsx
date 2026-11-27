@@ -115,6 +115,11 @@ export default function ServiceCenterApp() {
               演示验证模式：仅查询演示资料，新增记录也将标记为演示。
             </div>
           )}
+          {meta.data?.demoWritesOnly && meta.data.writesEnabled && (
+            <div className="demo-banner">
+              演示写入验证：仅可保存演示资料，正式记录及其关联禁止修改。
+            </div>
+          )}
           {meta.isPending ? (
             <div className="page-loading">
               <LoaderCircle className="spin" />

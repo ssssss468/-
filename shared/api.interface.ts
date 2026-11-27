@@ -68,6 +68,7 @@ export interface AppMetadata {
   entities: EntityDefinition[];
   connected: boolean;
   writesEnabled: boolean;
+  demoWritesOnly: boolean;
 }
 export interface SaveRecordRequest {
   values: Record<string, FieldValue>;

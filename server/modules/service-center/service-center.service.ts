@@ -43,6 +43,7 @@ export class ServiceCenterService {
       entities: ENTITIES,
       connected: this.base.configured(),
       writesEnabled: this.base.writesEnabled(),
+      demoWritesOnly: this.base.demoWritesOnly(),
     };
   }
   private isRelation(key: EntityKey): boolean {

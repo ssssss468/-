@@ -6,8 +6,8 @@ import {
 } from '@nestjs/common';
 import type { EntityKey, FieldValue } from '../../../shared/api.interface';
 import { callLarkJson } from '../../common/lark-openapi';
-import { BASE_TOKEN, TABLES } from './service-center.config';
-import type { BaseRow } from './base-value';
+import { BASE_TOKEN, TABLES, definition } from './service-center.config';
+import { ids, type BaseRow } from './base-value';
 import type { Client } from '@larksuiteoapi/node-sdk';
 
 type SearchData = NonNullable<
@@ -39,6 +39,9 @@ export class BaseRepository {
   }
   writesEnabled(): boolean {
     return this.configured() && process.env.AISERVICE_WRITES_ENABLED === 'true';
+  }
+  demoWritesOnly(): boolean {
+    return process.env.AISERVICE_DEMO_WRITES_ONLY === 'true';
   }
   private path(key: EntityKey): { app_token: string; table_id: string } {
     return { app_token: BASE_TOKEN, table_id: TABLES[key] };
@@ -97,6 +100,31 @@ export class BaseRepository {
       );
     if (!this.writesEnabled())
       throw new ForbiddenException('当前处于只读验证阶段，暂未开放保存');
+    if (this.demoWritesOnly()) {
+      const previous = id ? await this.get(key, id) : undefined;
+      if (
+        (id && previous?.fields['演示数据'] !== true) ||
+        (!id && values['演示数据'] !== true) ||
+        values['演示数据'] === false
+      )
+        throw new ForbiddenException(
+          '演示验证只允许写入演示记录，正式数据禁止修改',
+        );
+      const merged = { ...previous?.fields, ...values };
+      for (const field of definition(key).fields.filter(
+        (f) => f.type === 'link',
+      )) {
+        const linkedIds = ids(merged[field.key]);
+        const linked = await this.batchGet(field.target, linkedIds);
+        if (
+          linked.length !== linkedIds.length ||
+          linked.some((row) => row.fields['演示数据'] !== true)
+        )
+          throw new ForbiddenException(
+            '演示记录只能关联演示资料，禁止影响正式数据的反向关联',
+          );
+      }
+    }
     const url: string = `/open-apis/bitable/v1/apps/${BASE_TOKEN}/tables/${TABLES[key]}/records${id ? '/' + id : '/batch_create'}`;
     const result: NativeResult = await callLarkJson(
       {
