@@ -200,7 +200,10 @@ export default function DirectoryDetailPage() {
     entity === 'contacts' ? 'contacts' : 'parties';
   const { metadata, version } = useService();
   const [tab, setTab] = useState('projects');
-  useEffect(() => setTab('projects'), [entity, id]);
+  useEffect(() => {
+    setTab('projects');
+    window.scrollTo({ top: 0 });
+  }, [entity, id]);
   const data = useQuery({
     queryKey: ['directory-detail', key, id, version],
     queryFn: () => serviceCenter.get(key, id),
