@@ -4,6 +4,11 @@ import type { Client } from '@larksuiteoapi/node-sdk';
 import { callLarkJson } from '../../common/lark-openapi';
 import { BASE_TOKEN, TABLES } from './service-center.config';
 import type { BaseRow } from './base-value';
+import type { BaseFilter } from './base.repository';
+import {
+  PROJECT_DISPATCH_FIELDS,
+  planProjectDispatch,
+} from './project-dispatch.plan';
 import {
   CRM_BASE,
   CRM_GRID_TABLE,
@@ -22,6 +27,7 @@ interface SyncResult {
   staffUpdated: number;
   gridsCreated: number;
   gridsUpdated: number;
+  projectsUpdated: number;
 }
 interface WriteResponse {
   code?: number;
@@ -38,6 +44,8 @@ export class GridSyncService {
     appToken: string,
     tableId: string,
     fields: string[],
+    filter?: BaseFilter,
+    maxRows = 2000,
   ): Promise<BaseRow[]> {
     const rows: BaseRow[] = [];
     const cursors = new Set<string>();
@@ -53,13 +61,13 @@ export class GridSyncService {
               page_token: cursor,
               user_id_type: 'union_id',
             },
-            data: { field_names: fields, automatic_fields: false },
+            data: { field_names: fields, filter, automatic_fields: false },
           }),
       );
       if (!Array.isArray(result.data?.items))
         throw new Error('网格同步读取格式异常');
       rows.push(...result.data.items);
-      if (rows.length > 2000) throw new Error('网格同步读取数量超限');
+      if (rows.length > maxRows) throw new Error('网格同步读取数量超限');
       cursor = result.data.has_more ? result.data.page_token : undefined;
       if (result.data.has_more && (!cursor || cursors.has(cursor)))
         throw new Error('网格同步分页异常');
@@ -71,7 +79,7 @@ export class GridSyncService {
   }
 
   private async apply(
-    key: 'staff' | 'grids',
+    key: 'staff' | 'grids' | 'projects',
     changes: SyncChange[],
   ): Promise<{ created: number; updated: number; rows: BaseRow[] }> {
     const rows: BaseRow[] = [];
@@ -159,11 +167,75 @@ export class GridSyncService {
       );
       // 使用成功回执，不依赖Base异步链路立即读回新增人员。
       staffResult.rows.forEach((row: BaseRow) =>
-        staffById.set(row.record_id, row),
+        staffById.set(row.record_id, {
+          ...row,
+          fields: { ...staffById.get(row.record_id)?.fields, ...row.fields },
+        }),
       );
       const gridResult = await this.apply(
         'grids',
         planGrids(source, currentGrids, [...staffById.values()], Date.now()),
+      );
+      const gridById = new Map<string, BaseRow>(
+        currentGrids.map((row: BaseRow) => [row.record_id, row]),
+      );
+      gridResult.rows.forEach((row: BaseRow) =>
+        gridById.set(row.record_id, {
+          ...row,
+          fields: { ...gridById.get(row.record_id)?.fields, ...row.fields },
+        }),
+      );
+      const projects: BaseRow[] = await this.scan(
+        BASE_TOKEN,
+        TABLES.projects,
+        PROJECT_DISPATCH_FIELDS,
+        {
+          conjunction: 'and',
+          conditions: [
+            { field_name: '演示数据', operator: 'is', value: ['false'] },
+          ],
+          children: [
+            {
+              conjunction: 'or',
+              conditions: [
+                {
+                  field_name: '接单责任归属',
+                  operator: 'is',
+                  value: ['我方网格负责'],
+                },
+                {
+                  field_name: '项目指定接单负责人',
+                  operator: 'isNotEmpty',
+                  value: [],
+                },
+                {
+                  field_name: '默认接单负责人',
+                  operator: 'isNotEmpty',
+                  value: [],
+                },
+                {
+                  field_name: '接单负责人来源',
+                  operator: 'is',
+                  value: ['跟随网格'],
+                },
+                {
+                  field_name: '接单负责人来源',
+                  operator: 'is',
+                  value: ['项目指定'],
+                },
+              ],
+            },
+          ],
+        },
+        50000,
+      );
+      const dispatchResult = await this.apply(
+        'projects',
+        planProjectDispatch(
+          projects,
+          [...gridById.values()],
+          [...staffById.values()],
+        ),
       );
       const result: SyncResult = {
         sourceCount: source.length,
@@ -171,6 +243,7 @@ export class GridSyncService {
         staffUpdated: staffResult.updated,
         gridsCreated: gridResult.created,
         gridsUpdated: gridResult.updated,
+        projectsUpdated: dispatchResult.updated,
       };
       this.logger.log(
         JSON.stringify({ event: 'crm-grid-sync-complete', ...result }),

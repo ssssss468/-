@@ -132,11 +132,11 @@ export class ServiceCenterService {
       query.cursor,
       this.isRelation(key) ? 100 : (query.pageSize ?? 20),
     );
-    if (this.isRelation(key)) {
+    if (this.isRelation(key) || (key === 'grids' && query.all)) {
       let cursor: string | undefined = source.page_token;
       const rows: BaseRow[] = [...(source.items ?? [])];
       while (source.has_more) {
-        if (!cursor || rows.length >= 1000)
+        if (!cursor || rows.length >= (key === 'grids' ? 2000 : 1000))
           throw new ConflictException('本项目关系数量较多，请在底表核对后查看');
         source = await this.base.search(
           key,
