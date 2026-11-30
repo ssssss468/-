@@ -2340,3 +2340,11 @@
   flex-shrink: 0;
   text-align: right;
 }
+.master-profile { padding: 24px; margin-bottom: 20px; }
+.master-profile dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 32px; }
+.master-profile dt { color: #64748b; margin-bottom: 6px; font-size: 13px; }
+.master-profile dd { margin: 0; overflow-wrap: anywhere; }
+.master-projects { padding: 24px; }
+.master-tabs { display: flex; gap: 10px; margin-bottom: 24px; }
+.relation-information a { color: #1677ff; margin-right: 8px; }
+@media (max-width: 720px) { .master-profile dl { grid-template-columns: 1fr; } }

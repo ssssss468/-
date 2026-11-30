@@ -147,6 +147,8 @@ export default function ProjectDetailPage() {
     const isContact: boolean = key === 'contactRelations';
     const name: string = display(row, isContact ? '联系人' : '运营／使用方');
     const phone: string = isContact ? display(row, '联系电话') : '';
+    const linkedValue = row.values[isContact ? '联系人' : '运营／使用方'];
+    const archiveId: string = Array.isArray(linkedValue) ? linkedValue[0] : '';
     return (
       <article
         key={row.id}
@@ -166,7 +168,7 @@ export default function ProjectDetailPage() {
           </div>
           <div className="relation-information">
             <div className="relation-title">
-              <h3>{name}</h3>
+              <h3>{archiveId ? <Link to={'/directory/' + (isContact ? 'contacts' : 'parties') + '/' + archiveId}>{name}</Link> : name}</h3>
               {row.values['主要联系人'] === true && (
                 <span className="primary-tag">主要联系人</span>
               )}
