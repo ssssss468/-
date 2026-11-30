@@ -32,6 +32,7 @@ import {
 } from '../../../../shared/api.interface';
 import { useService } from './service-context';
 import RecordEditor, { display, LinkPicker } from './RecordEditor';
+import DispatchOwner from './DispatchOwner';
 
 export default function RecordsPage({
   projects = false,
@@ -273,7 +274,9 @@ export default function RecordsPage({
                 </div>
                 {columns.map((field: string) => (
                   <div className="record-cell" key={field}>
-                    {field.includes('状态') ? (
+                    {projects && field === '默认接单负责人' ? (
+                      <DispatchOwner record={row} />
+                    ) : field.includes('状态') ? (
                       <span
                         className={
                           'status-pill ' +

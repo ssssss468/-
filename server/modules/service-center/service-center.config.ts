@@ -59,7 +59,12 @@ export const ENTITIES: EntityDefinition[] = [
       field('市'),
       field('区／县'),
       link('所属服务网格', 'grids'),
-      link('默认接单负责人', 'staff'),
+      link('项目指定接单负责人', 'staff'),
+      field('默认接单负责人', 'link', { target: 'staff', readOnly: true }),
+      field('接单责任归属', 'select', {
+        options: ['我方网格负责', '服务商负责', '待核实'],
+      }),
+      field('接单负责人来源', 'text', { readOnly: true }),
       link('关联服务商', 'providers', true),
       field('服务范围说明', 'textarea'),
       field('备注', 'textarea', { secondary: true }),

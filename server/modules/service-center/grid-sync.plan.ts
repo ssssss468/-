@@ -29,7 +29,7 @@ export const GRID_SYNC_FIELDS = [
   '状态',
   '演示数据',
 ];
-export const STAFF_SYNC_FIELDS = ['姓名', 'CRM人员标识', '演示数据'];
+export const STAFF_SYNC_FIELDS = ['姓名', 'CRM人员标识', '状态', '演示数据'];
 export interface SyncChange {
   key: string;
   recordId?: string;

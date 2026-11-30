@@ -38,6 +38,7 @@ import HandoverDialog from './HandoverDialog';
 import ProjectResourcesPanel from './ProjectResourcesPanel';
 import ProjectPeoplePanel from './ProjectPeoplePanel';
 import ProjectGridPanel from './ProjectGridPanel';
+import DispatchOwner from './DispatchOwner';
 
 export default function ProjectDetailPage() {
   const { id = '' } = useParams();
@@ -338,7 +339,7 @@ export default function ProjectDetailPage() {
             <UserRound size={15} />
             默认接单负责人
           </span>
-          <strong>{display(row, '默认接单负责人')}</strong>
+          <DispatchOwner record={row} />
         </div>
         <div>
           <span>
@@ -548,7 +549,17 @@ export default function ProjectDetailPage() {
                 <h3>我方接单与网格</h3>
                 <dl>
                   <dt>默认接单负责人</dt>
-                  <dd>{display(row, '默认接单负责人')}</dd>
+                  <dd>
+                    <DispatchOwner record={row} />
+                  </dd>
+                  <dt>接单责任归属</dt>
+                  <dd>
+                    {display(row, '接单责任归属') === '—'
+                      ? '待核实'
+                      : display(row, '接单责任归属')}
+                  </dd>
+                  <dt>项目指定接单负责人</dt>
+                  <dd>{display(row, '项目指定接单负责人')}</dd>
                   <dt>服务网格</dt>
                   <dd>{display(row, '所属服务网格')}</dd>
                 </dl>
