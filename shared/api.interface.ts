@@ -62,6 +62,8 @@ export interface ListQuery {
   owner?: string;
   demo?: boolean;
   projectId?: string;
+  partyId?: string;
+  contactId?: string;
   all?: boolean;
 }
 export const RESPONSIBILITY_TYPES = [

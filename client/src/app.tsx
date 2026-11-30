@@ -5,6 +5,7 @@ import RecordsPage from './pages/service-center/RecordsPage';
 import ProjectDetailPage from './pages/service-center/ProjectDetailPage';
 import ResponsibilityLedgerPage from './pages/service-center/ResponsibilityLedgerPage';
 import GridDirectoryPage from './pages/service-center/GridDirectoryPage';
+import DirectoryDetailPage from './pages/service-center/DirectoryDetailPage';
 import { Navigate } from 'react-router-dom';
 
 const RoutesComponent = () => {
@@ -16,6 +17,9 @@ const RoutesComponent = () => {
         <Route path="projects/:id" element={<ProjectDetailPage />} />
         <Route path="responsibilities" element={<ResponsibilityLedgerPage />} />
         <Route path="directory/grids" element={<GridDirectoryPage />} />
+        <Route path="directory/:entity/:id" element={<DirectoryDetailPage />} />
+        <Route path="directory/partyRelations" element={<Navigate to="/projects" replace />} />
+        <Route path="directory/contactRelations" element={<Navigate to="/projects" replace />} />
         <Route path="directory/:entity" element={<RecordsPage />} />
       </Route>
       <Route path="*" element={<NotFound />} />

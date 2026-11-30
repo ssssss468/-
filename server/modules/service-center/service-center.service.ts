@@ -62,9 +62,15 @@ export class ServiceCenterService {
     ];
   }
   async list(key: EntityKey, query: ListQuery): Promise<ListResult> {
-    if (this.isRelation(key) && !query.projectId)
-      throw new BadRequestException('请先选择项目');
+    if (query.partyId && !this.isRelation(key))
+      throw new BadRequestException('运营方筛选仅用于项目关联资料');
+    if (query.contactId && key !== 'contactRelations')
+      throw new BadRequestException('联系人筛选仅用于项目联系资料');
+    if (this.isRelation(key) && !query.projectId && !query.partyId && !query.contactId)
+      throw new BadRequestException('请先选择项目或档案');
     if (query.projectId) recordId(query.projectId);
+    if (query.partyId) recordId(query.partyId);
+    if (query.contactId) recordId(query.contactId);
     const conditions: NonNullable<NonNullable<BaseFilter>['conditions']> = [];
     // Relationship demo status follows its project; the client cannot insert this field.
     if (!this.isRelation(key))
@@ -79,6 +85,14 @@ export class ServiceCenterService {
         operator: 'contains',
         value: [query.projectId],
       });
+    if (query.partyId)
+      conditions.push({
+        field_name: key === 'partyRelations' ? '运营／使用方' : '对接运营／使用方',
+        operator: 'contains',
+        value: [query.partyId],
+      });
+    if (query.contactId)
+      conditions.push({ field_name: '联系人', operator: 'contains', value: [query.contactId] });
     if (query.status)
       conditions.push({
         field_name:
@@ -130,9 +144,9 @@ export class ServiceCenterService {
       this.names(key),
       filter,
       query.cursor,
-      this.isRelation(key) ? 100 : (query.pageSize ?? 20),
+      this.isRelation(key) && query.projectId ? 100 : (query.pageSize ?? 20),
     );
-    if (this.isRelation(key) || (key === 'grids' && query.all)) {
+    if ((this.isRelation(key) && query.projectId) || (key === 'grids' && query.all)) {
       let cursor: string | undefined = source.page_token;
       const rows: BaseRow[] = [...(source.items ?? [])];
       while (source.has_more) {

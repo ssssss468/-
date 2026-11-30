@@ -123,7 +123,7 @@ export default function RecordsPage({
               {projects ? '项目' : '档案'}
             </span>
           )}
-          {!def.readOnly && (
+          {!def.readOnly && metadata.writesEnabled && (
             <Button
               onClick={() => setEditing('new')}
               disabled={!metadata.writesEnabled}
@@ -301,11 +301,11 @@ export default function RecordsPage({
                 <ArrowRight className="row-arrow" size={16} />
               </>
             );
-            return projects ? (
+            return projects || key === 'parties' || key === 'contacts' ? (
               <Link
                 className="record-row"
                 key={row.id}
-                to={'/projects/' + row.id}
+                to={projects ? '/projects/' + row.id : '/directory/' + key + '/' + row.id}
               >
                 {content}
               </Link>
