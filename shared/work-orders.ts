@@ -1,0 +1,45 @@
+export type WorkStatus = 'unassigned' | 'waiting' | 'accepted' | 'working' | 'closed';
+export type WorkMode = 'remote' | 'onsite';
+
+export const workStatuses: Record<WorkStatus, string> = {
+  unassigned: '待派单', waiting: '待接单', accepted: '已接单',
+  working: '处理中', closed: '已办结',
+};
+
+export interface WorkPerson { id: string; name: string; phone?: string }
+export interface WorkPhoto { id: string; name: string; url: string }
+export interface WorkHistory { id: string; label: string; actor: string; at: string; note?: string }
+export interface WorkListItem {
+  id: string;
+  number: string;
+  projectName: string;
+  category: string;
+  description: string;
+  status: WorkStatus;
+  historical: boolean;
+  assignee?: WorkPerson;
+  updatedAt: string;
+}
+
+export interface WorkOrderDetail extends WorkListItem {
+  address: string;
+  contact?: { name: string; phone: string };
+  mode?: WorkMode;
+  checkIn?: { at: string; distance: number; accuracy: number; pilot?: boolean };
+  resolution?: { cause: string; solution: string };
+  photos: WorkPhoto[];
+  customerPhotos: WorkPhoto[];
+  history: WorkHistory[];
+  candidates: WorkPerson[];
+  canAccept: boolean;
+  canAssign: boolean;
+  canHandle: boolean;
+  canCheckIn: boolean;
+  pilot?: boolean;
+  demo?: { latitude: number; longitude: number };
+}
+
+export type WorkAction = { type: 'accept' } |
+  { type: 'assign'; staffId: string; reason: string } |
+  { type: 'mode'; mode: WorkMode } |
+  { type: 'checkIn'; latitude: number; longitude: number; accuracy: number };

@@ -1,0 +1,15 @@
+import { Module } from '@nestjs/common';
+import { ServiceCenterModule } from '../service-center/service-center.module';
+import { CustomerAccess } from './customer-access';
+import { CustomerWorkOrdersController } from './customer-work-orders.controller';
+import { WorkDirectory } from './work-directory';
+import { WorkOrdersController } from './work-orders.controller';
+import { WorkOrdersService } from './work-orders.service';
+import { WorkStore } from './work-store';
+
+@Module({
+  imports: [ServiceCenterModule],
+  controllers: [WorkOrdersController, CustomerWorkOrdersController],
+  providers: [WorkStore, WorkDirectory, WorkOrdersService, CustomerAccess],
+})
+export class WorkOrdersModule {}

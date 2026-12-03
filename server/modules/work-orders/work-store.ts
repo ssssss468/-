@@ -1,0 +1,249 @@
+import { BadGatewayException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { callLarkFile, callLarkJson } from '../../common/lark-openapi';
+import { BASE_TOKEN } from '../service-center/service-center.config';
+import { ids, text, type BaseRow } from '../service-center/base-value';
+import { activeTask, demoMode, localWorkPilot, onlineWorkPilot, pilotProject, type StoredPhoto, type UploadedPhoto, type WorkOrder } from './work-order.model';
+import { randomUUID } from 'node:crypto';
+import { workStatuses } from '../../../shared/work-orders';
+
+type WorkTable = 'orders' | 'tasks' | 'history';
+type Fields = Record<string, unknown>;
+const tableKeys: Record<WorkTable, string> = {
+  orders: 'AISERVICE_WORK_ORDERS_TABLE', tasks: 'AISERVICE_WORK_TASKS_TABLE', history: 'AISERVICE_WORK_HISTORY_TABLE',
+};
+export const workEnabled = () => demoMode() || process.env.AISERVICE_TICKETS_ENABLED === 'true';
+
+@Injectable()
+export class WorkStore {
+  private readonly logger = new Logger(WorkStore.name);
+  private readonly memory = new Map<string, WorkOrder>();
+  private readonly images = new Map<string, Buffer>();
+
+  ensure() {
+    if ((onlineWorkPilot() && !process.env.AISERVICE_WORK_PILOT_STAFF?.match(/^rec[A-Za-z0-9]+$/)) || !workEnabled() || (!demoMode() && Object.values(tableKeys).some((key) => !process.env[key]?.match(/^tbl[A-Za-z0-9]+$/)))) {
+      throw new ServiceUnavailableException('员工工单尚未配置，请联系管理员。');
+    }
+  }
+
+  private path(table: WorkTable) {
+    return { app_token: BASE_TOKEN, table_id: process.env[tableKeys[table]]! };
+  }
+
+  private async search(table: WorkTable, field: string, value: string, limit = 100, operator: 'is' | 'contains' = 'is') {
+    const rows: BaseRow[] = [];
+    let cursor: string | undefined;
+    do {
+      const result = await callLarkJson({ operation: 'bitable.appTableRecord.search.workOrders' }, (client) =>
+        client.bitable.appTableRecord.search({
+          path: this.path(table), params: { page_size: Math.min(limit, 100), page_token: cursor },
+          data: { filter: { conjunction: 'and', conditions: [{ field_name: field, operator, value: [value] }] } },
+        }));
+      if (!Array.isArray(result.data?.items)) throw new BadGatewayException('工单表返回格式异常。');
+      rows.push(...result.data.items);
+      const next = result.data.has_more ? result.data.page_token : undefined;
+      if (result.data.has_more && (!next || next === cursor)) throw new BadGatewayException('工单表分页异常。');
+      cursor = next;
+    } while (cursor && rows.length < limit);
+    return rows;
+  }
+
+  private async put(table: WorkTable, fields: Fields, key: string, rowId?: string) {
+    const path = this.path(table);
+    const url = '/open-apis/bitable/v1/apps/' + path.app_token + '/tables/' + path.table_id + '/records';
+    const result = await callLarkJson({ operation: 'bitable.appTableRecord.write.workOrders' }, (client) =>
+      client.request<{ code?: number; msg?: string; data?: { record?: BaseRow; records?: BaseRow[] } }>({
+        url: rowId ? url + '/' + rowId : url + '/batch_create',
+        method: rowId ? 'PUT' : 'POST', params: rowId ? undefined : { client_token: key },
+        data: rowId ? { fields } : { records: [{ fields }] },
+      }));
+    const record = result.data?.record ?? result.data?.records?.[0];
+    if (!record?.record_id) throw new BadGatewayException('工单保存结果待核对，请重试。');
+    return record.record_id;
+  }
+
+  private decode(row: BaseRow): WorkOrder {
+    const data = JSON.parse(text(row.fields['工单数据'])) as WorkOrder;
+    return { ...data, rowId: row.record_id };
+  }
+
+  async list(field: '当前负责人ID' | '客户ID' | '工单ID' | '提单请求ID' | '同步状态' | '内部状态', value: string, limit = Infinity) {
+    this.ensure();
+    if (demoMode()) {
+      return [...this.memory.values()].filter((ticket) => {
+        switch (field) {
+          case '当前负责人ID': return activeTask(ticket)?.assignee.id === value;
+          case '客户ID': return ticket.customerId === value;
+          case '工单ID': return ticket.id === value;
+          case '提单请求ID': return ticket.requestId === value;
+          case '内部状态': return workStatuses[ticket.status] === value;
+          case '同步状态': return false;
+        }
+      }).slice(0, limit).map((ticket) => structuredClone(ticket));
+    }
+    const selected = pilotProject();
+    return (await this.search('orders', field, value, limit)).map((row) => this.decode(row))
+      .filter((ticket) => !selected || ticket.projectId === selected);
+  }
+
+  async handledBy(staffId: string): Promise<WorkOrder[]> {
+    this.ensure();
+    const handled = (ticket: WorkOrder) => ticket.tasks.some((task) =>
+      task.assignee.id === staffId && Boolean(task.acceptedAt) && task.status === 'transferred');
+    if (demoMode()) return [...this.memory.values()].filter(handled).map((order) => structuredClone(order));
+    const tasks = await this.search('tasks', '处理人', staffId, Infinity, 'contains');
+    const rowIds = [...new Set(tasks.filter((row) => text(row.fields['待办状态']) === '已转派')
+      .flatMap((row) => ids(row.fields['工单'])))];
+    const orders: WorkOrder[] = [];
+    for (let offset = 0; offset < rowIds.length; offset += 100) {
+      const result = await callLarkJson({ operation: 'bitable.appTableRecord.batchGet.workOrders' }, (client) =>
+        client.bitable.appTableRecord.batchGet({
+          path: this.path('orders'),
+          data: { record_ids: rowIds.slice(offset, offset + 100), automatic_fields: false },
+        }));
+      for (const row of result.data?.records ?? []) {
+        const ticket = this.decode(row);
+        if (handled(ticket) && (!pilotProject() || ticket.projectId === pilotProject())) orders.push(ticket);
+      }
+    }
+    return orders;
+  }
+
+  async get(id: string) {
+    return (await this.list('工单ID', id, 1))[0];
+  }
+
+  async save(ticket: WorkOrder) {
+    this.ensure();
+    if (demoMode()) {
+      this.memory.set(ticket.id, structuredClone(ticket));
+      return;
+    }
+    if (pilotProject() && ticket.projectId !== pilotProject()) throw new ServiceUnavailableException('仅试点项目可保存工单。');
+    const { rowId, ...snapshot } = ticket;
+    const task = activeTask(ticket);
+    ticket.rowId = await this.put('orders', {
+      工单ID: ticket.id, 工单号: ticket.number, 提单请求ID: ticket.requestId, 客户ID: ticket.customerId,
+      项目: [ticket.projectId], 客户联系人: [ticket.customerId],
+      当前负责人: task ? [task.assignee.id] : [], 当前负责人ID: task?.assignee.id ?? '',
+      内部状态: workStatuses[ticket.status], 同步状态: '待同步',
+      问题描述: ticket.description, 问题原因: ticket.resolution?.cause ?? '',
+      解决方式: ticket.resolution?.solution ?? '', 工单数据: JSON.stringify(snapshot),
+      报修附件: ticket.customerPhotos.map((photo) => ({ file_token: photo.token })),
+      处理照片: ticket.photos.map((photo) => ({ file_token: photo.token })),
+    }, ticket.id, rowId);
+  }
+
+  private async upsert(table: 'tasks' | 'history', key: string, fields: Fields) {
+    const rows = await this.search(table, '记录ID', key, 2);
+    if (rows.length > 1) throw new BadGatewayException('工单同步记录重复。');
+    await this.put(table, { 记录ID: key, ...fields }, key, rows[0]?.record_id);
+  }
+
+  async sync(ticket: WorkOrder) {
+    if (demoMode() || !ticket.rowId) return;
+    for (const task of ticket.tasks) {
+      await this.upsert('tasks', task.id, {
+        工单: [ticket.rowId], 处理人: [task.assignee.id], 待办状态: {
+          waiting: '待接单', accepted: '处理中', transferred: '已转派', completed: '已完成',
+        }[task.status],
+        派单时间: Date.parse(task.assignedAt), 接单时间: task.acceptedAt ? Date.parse(task.acceptedAt) : null,
+        结束时间: task.endedAt ? Date.parse(task.endedAt) : null, 飞书消息ID: task.messageId ?? '',
+      });
+    }
+    for (const event of ticket.history) {
+      await this.upsert('history', event.id, {
+        工单: [ticket.rowId], 操作: event.label, 操作人: event.actor,
+        操作时间: Date.parse(event.at), 说明: event.note ?? '',
+      });
+    }
+    const pending = activeTask(ticket);
+    if (pending?.status === 'waiting' && pending.notify && !pending.messageId) {
+      pending.messageId = await this.notify(ticket, pending.assignee.openId, pending.id);
+      await this.save(ticket);
+      await this.upsert('tasks', pending.id, { 飞书消息ID: pending.messageId });
+    }
+    await this.put('orders', { 同步状态: '已同步' }, ticket.id, ticket.rowId);
+  }
+
+  async reconcile() {
+    if (!workEnabled() || demoMode()) return;
+    this.ensure();
+    const pending = await this.list('同步状态', '待同步', 20);
+    for (const ticket of pending) {
+      const pilot = pilotProject();
+      if (pilot && ticket.projectId !== pilot) continue;
+      try { await this.sync(ticket); }
+      catch { this.logger.warn('工单待办、处理记录或飞书通知仍待同步。'); }
+    }
+  }
+
+  private async notify(ticket: WorkOrder, openId: string, uuid: string) {
+    const base = process.env.AISERVICE_EMPLOYEE_URL;
+    const endpoint = base ? new URL(base) : undefined;
+    const localPilot = localWorkPilot() && pilotProject() === ticket.projectId && endpoint?.protocol === 'http:' &&
+      endpoint.hostname === 'localhost';
+    if (!endpoint || (endpoint.protocol !== 'https:' && !localPilot))
+      throw new ServiceUnavailableException('员工工单访问地址尚未配置。');
+    const url = endpoint.toString().replace(/\/+$/, '') + '/my-work-orders/' + encodeURIComponent(ticket.id);
+    const mobile = localPilot ? url : 'https://applink.feishu.cn/client/web_url/open?url=' + encodeURIComponent(url);
+    const result = await callLarkJson({ operation: 'im.message.create.workOrders' }, (client) =>
+      client.im.message.create({
+        params: { receive_id_type: 'open_id' },
+        data: {
+          receive_id: openId, msg_type: 'interactive', uuid,
+          content: JSON.stringify({
+            schema: '2.0',
+            config: { width_mode: 'compact', enable_forward: false },
+            header: { template: 'blue', title: { tag: 'plain_text', content: pilotProject() ? '艾服务 · 测试待接单' : '艾服务 · 待接单' } },
+            body: { direction: 'vertical', elements: [
+              { tag: 'div', text: { tag: 'plain_text', content: ticket.projectName + '\n工单号 ' + ticket.number } },
+              { tag: 'button', text: { tag: 'plain_text', content: '查看工单' }, type: 'primary_filled', width: 'fill',
+                behaviors: [{ type: 'open_url', default_url: url, pc_url: url, ios_url: mobile, android_url: mobile }] },
+            ] },
+          }),
+        },
+      }));
+    if (!result.data?.message_id) throw new BadGatewayException('飞书派单通知待确认。');
+    return result.data.message_id;
+  }
+
+  async upload(files: UploadedPhoto[]): Promise<StoredPhoto[]> {
+    const photos: StoredPhoto[] = [];
+    for (const file of files) {
+      const id = randomUUID();
+      // Multer supplies browser multipart filenames as Latin-1. Decode UTF-8 when valid.
+      let filename = file.originalname;
+      try { filename = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.from(filename, 'latin1')); }
+      catch { /* Keep a filename that is already decoded or sent in Latin-1. */ }
+      const name = Array.from(filename.split(/[\\/]/).at(-1) || '照片').slice(0, 120).join('');
+      let token: string = id;
+      if (demoMode()) this.images.set(id, file.buffer);
+      else {
+        const response = await callLarkJson({
+          operation: 'drive.media.uploadAll.workOrders',
+          requiredScopes: ['docs:document.media:upload'],
+        }, async (client) => {
+          const data = await client.drive.media.uploadAll({
+            data: { file_name: name, parent_type: 'bitable_file', parent_node: BASE_TOKEN, size: file.size, file: file.buffer },
+          });
+          return { code: data?.file_token ? 0 : undefined, data };
+        });
+        if (!response.data?.file_token) throw new BadGatewayException('照片上传失败，请重试。');
+        token = response.data.file_token;
+      }
+      photos.push({ id, token, name, mime: file.mimetype });
+    }
+    return photos;
+  }
+
+  async download<T>(photo: StoredPhoto, consume: (data: Buffer | NodeJS.ReadableStream) => Promise<T>) {
+    if (demoMode()) {
+      const body = this.images.get(photo.token);
+      if (!body) throw new BadGatewayException('演示照片不可用。');
+      return consume(body);
+    }
+    return callLarkFile({ operation: 'drive.media.download.workOrders' }, (client) =>
+      client.drive.media.download({ path: { file_token: photo.token } }),
+    (file) => consume(file.getReadableStream()));
+  }
+}

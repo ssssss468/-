@@ -26,7 +26,12 @@
     "precommit": "node scripts/hooks/run-precommit.js",
     "oxlint": "oxlint . --quiet",
     "prepare": "chmod +x .githooks/pre-commit 2>/dev/null; git config core.hooksPath .githooks 2>/dev/null || true",
-    "postinstall": "fullstack-cli action-plugin init"
+    "postinstall": "fullstack-cli action-plugin init",
+    "h5:demo": "vite customer-h5 --mode h5-demo --port 5178 --strictPort",
+    "h5:demo:lan": "vite build customer-h5 --mode h5-demo --outDir build/demo --base=./ && vite preview customer-h5 --outDir build/demo --host 0.0.0.0 --port 5178 --strictPort",
+    "h5:integration": "vite customer-h5 --mode work-integration --port 5179 --strictPort",
+    "h5:build": "vite build customer-h5 --base=./",
+    "h5:check": "tsc -p customer-h5/tsconfig.json"
   },
   "dependencies": {
     "@lark-apaas/fullstack-nestjs-core": "^1.1.81",

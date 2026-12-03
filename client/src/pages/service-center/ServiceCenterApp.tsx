@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Building2,
+  ClipboardList,
   ContactRound,
   Grid2X2,
   Headset,
@@ -74,6 +75,10 @@ export default function ServiceCenterApp() {
           >
             <ShieldCheck size={18} />
             <span>服务责任台账</span>
+          </NavLink>
+          <NavLink to="/my-work-orders" className="service-nav" aria-label="我的工单" title="我的工单">
+            <ClipboardList size={18} />
+            <span>我的工单</span>
           </NavLink>
           <div className="nav-section-label nav-group-gap">基础资料</div>
           {navigation.map((item) => (
