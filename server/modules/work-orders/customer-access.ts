@@ -4,7 +4,7 @@ import {
 } from '@nestjs/common';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Request, Response } from 'express';
-import { demoMode, onlineWorkPilot, type CustomerIdentity } from './work-order.model';
+import { demoMode, onlineWorkPilot, pilotProject, type CustomerIdentity } from './work-order.model';
 import { WorkDirectory } from './work-directory';
 
 const cookieName = 'aiservice_customer';
@@ -102,6 +102,10 @@ export class CustomerAccess {
   }
 
   profile(customer: CustomerIdentity) {
-    return { maskedPhone: customer.phone.slice(0, 3) + '****' + customer.phone.slice(-4), phone: customer.phone, contactName: customer.name };
+    return {
+      maskedPhone: customer.phone.slice(0, 3) + '****' + customer.phone.slice(-4),
+      phone: customer.phone, contactName: customer.name,
+      workEnvironment: demoMode() ? 'demo' : pilotProject() ? 'pilot' : undefined,
+    };
   }
 }

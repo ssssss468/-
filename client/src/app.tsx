@@ -13,7 +13,8 @@ const RoutesComponent = () => {
   return (
     <Routes>
       <Route path="my-work-orders" element={<WorkOrdersPage />} />
-      <Route path="my-work-orders/schedule" element={<WorkOrdersPage />} />
+      <Route path="my-work-orders/schedule" element={<Navigate to="/my-work-orders" replace />} />
+      <Route path="my-work-orders/:id/project" element={<WorkOrdersPage />} />
       <Route path="my-work-orders/:id" element={<WorkOrdersPage />} />
       <Route path="work-orders" element={<WorkOrdersPage />} />
       <Route path="work-orders/:id" element={<WorkOrdersPage />} />

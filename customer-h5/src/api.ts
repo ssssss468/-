@@ -2,6 +2,7 @@ export interface Session {
   maskedPhone: string;
   phone: string;
   contactName?: string;
+  workEnvironment?: 'demo' | 'pilot';
 }
 
 export interface Contact {
@@ -79,6 +80,7 @@ const apiBase = (import.meta.env.VITE_CUSTOMER_API_BASE || '/api/customer').repl
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(apiBase + path, {
     ...init,
+    signal: AbortSignal.timeout(init?.method === 'POST' ? 45000 : 18000),
     credentials: 'include',
     cache: 'no-store',
     headers: {

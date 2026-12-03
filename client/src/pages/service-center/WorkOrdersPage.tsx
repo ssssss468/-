@@ -4,10 +4,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CalendarClock, Camera, ChevronRight, ClipboardCheck, ClipboardList, Headset, LocateFixed, Phone, RefreshCw, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getApiErrorMessage } from '@/lib/api-error';
-import { closeWork, downloadWorkPhoto, workAction, workDetail, workList } from '@/api/work-orders';
+import { closeWork, downloadWorkPhoto, workAction, workDetail, workList, workProjectProfile } from '@/api/work-orders';
 import { workStatuses, type WorkAction, type WorkListItem, type WorkOrderDetail, type WorkPhoto, type WorkStatus } from '../../../../shared/work-orders';
-import { serviceCenter } from '@/api';
-import { dateInChina, timeInChina, WorkSchedulePanel } from './WorkSchedulePanel';
+const chinaDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', dateStyle: 'short' });
+const chinaTime = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit' });
 import './work-orders.css';
 
 const format = new Intl.DateTimeFormat('zh-CN', {
@@ -54,31 +54,40 @@ function position(): Promise<GeolocationCoordinates> {
   });
 }
 
-function ProjectResponsibility({ projectId }: { projectId: string }) {
-  const demo = projectId === 'demo-project';
-  const records = useQuery({
-    queryKey: ['work-project-responsibility', projectId],
-    queryFn: () => serviceCenter.projectResources(projectId, 'responsibilities', { pageSize: 3 }),
-    enabled: !demo, retry: false, staleTime: 60000,
+function WorkProject({ id, staff, back }: { id: string; staff: string; back: string }) {
+  const query = useQuery({
+    queryKey: ['work-project', id, staff], queryFn: () => workProjectProfile(id, staff), retry: false, staleTime: 30000,
   });
-  return <section className="work-panel">
-    <div className="work-section-heading">
-      <h2>项目服务责任</h2>
-      {!demo && <Link className="work-inline-link" to={'/projects/' + encodeURIComponent(projectId)}>查看项目档案 <ChevronRight size={16} /></Link>}
-    </div>
-    <div className="work-responsibility">
-      {demo ? <p>演示项目 · 服务中 · 现场检查与故障处理。</p> : records.isPending ?
-        <p role="status">正在核对项目服务责任…</p> : records.isError ?
-        <p role="alert">暂时无法读取服务责任，请打开项目档案核对。</p> : records.data.items.length ?
-          <ul>{records.data.items.map((row) => <li key={row.id}>
-            <strong>{row.name}</strong>
-            <span>{row.values['责任状态'] || '状态待核实'}</span>
-            <p>{row.values['我方责任口径'] || '请到项目档案查看适用责任范围。'}</p>
-          </li>)}</ul> : <p>项目暂无可核对的服务责任记录，请查看项目档案。</p>}
-      {records.data?.warnings.map((warning) => <p key={warning}>{warning}</p>)}
-      {records.data?.hasMore && <p>完整责任范围可在项目档案查看。</p>}
-    </div>
-  </section>;
+  const project = query.data;
+  return <div className="work-page work-project">
+    <Link className="work-back" to={back}><ArrowLeft size={17} />返回工单</Link>
+    <header className="work-heading"><h1>项目档案</h1></header>
+    {project ? <div className="work-column">
+      <section className="work-panel">
+        <h2>{project.name}</h2>
+        <dl className="work-fields">
+          {project.number && <div><dt>项目编号</dt><dd>{project.number}</dd></div>}
+          {project.status && <div><dt>项目状态</dt><dd>{project.status}</dd></div>}
+          {project.address && <div><dt>项目地址</dt><dd>{project.address}</dd></div>}
+          {project.responsibility && <div><dt>接单责任</dt><dd>{project.responsibility}</dd></div>}
+          {project.serviceScope && <div><dt>服务范围</dt><dd>{project.serviceScope}</dd></div>}
+        </dl>
+      </section>
+      <section className="work-panel work-responsibility">
+        <h2>服务责任</h2>
+        {project.services.length ? <ul>{project.services.map((item) => <li key={item.id}>
+          <strong>{item.name}</strong>{item.status && <span>{item.status}</span>}
+          {item.scope && <p>{item.scope}</p>}
+        </li>)}</ul> : !project.serviceNote && <p className="work-muted">暂无服务责任记录。</p>}
+        {project.serviceNote && <p className="work-muted">{project.serviceNote}</p>}
+      </section>
+    </div> : <section className="work-panel">
+      {query.isPending ? <p role="status">正在加载项目档案…</p> : <>
+        <Feedback message={notice(query.error)} />
+        <Button variant="outline" onClick={() => query.refetch()}>重试</Button>
+      </>}
+    </section>}
+  </div>;
 }
 
 function WorkDetail({ id, staff, back }: { id: string; staff: string; back: string }) {
@@ -95,7 +104,8 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
   const [reason, setReason] = useState('');
   const [appointmentOpen, setAppointmentOpen] = useState(false);
   const [visitTime, setVisitTime] = useState('');
-  const [duration, setDuration] = useState(60);
+  const [remote, setRemote] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
   const [visitTarget, setVisitTarget] = useState('');
   const [visitReason, setVisitReason] = useState('');
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -112,7 +122,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
     try {
       const updated = await task();
       void client.invalidateQueries({ queryKey: ['work-list'] });
-      void client.invalidateQueries({ queryKey: ['work-schedule'] });
+
       if ('transferred' in updated) {
         client.removeQueries({ queryKey: ['work-detail', id, staff], exact: true });
         navigate(back, { replace: true, state: { transferred: true } });
@@ -126,6 +136,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
         if (label === '保存预约') {
           setAppointmentOpen(false);
           setVisitTarget('');
+          setTransferOpen(false);
           setVisitReason('');
           window.scrollTo(0, 0);
         }
@@ -171,13 +182,15 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
   </div>;
 
   const onsite = ticket.stage === 'visit';
-  const canFinish = ticket.canHandle && (onsite || (ticket.mode === 'remote' && ticket.contactedAt));
+  const remoteSelected = remote || ticket.mode === 'remote';
+  const canFinish = ticket.canHandle && (onsite || (remoteSelected && ticket.contactedAt));
+  const projectPath = myOrdersPath + '/' + id + '/project' + (back.includes('?') ? back.slice(back.indexOf('?')) : '');
   function saveAppointment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = Date.parse(visitTime + ':00+08:00');
     if (!Number.isFinite(value)) { setError('请选择预约上门时间。'); return; }
     void act('保存预约', {
-      type: 'schedule', start: new Date(value).toISOString(), durationMinutes: duration,
+      type: 'schedule', start: new Date(value).toISOString(),
       staffId: visitTarget || undefined, reason: visitReason || undefined,
     });
   }
@@ -211,7 +224,13 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
           <PhotoLinks files={ticket.customerPhotos} download={download} />
         </section>
 
-        {!ticket.historical && <ProjectResponsibility projectId={ticket.projectId} />}
+        {!ticket.historical && <section className="work-panel">
+          <div className="work-section-heading">
+            <h2>项目服务责任</h2>
+            <Link className="work-inline-link" to={projectPath}>查看项目档案 <ChevronRight size={16} /></Link>
+          </div>
+          {ticket.serviceResponsibility && <p className="work-muted">{ticket.serviceResponsibility}</p>}
+        </section>}
 
         {(ticket.canAssign || ticket.canHandle || ticket.appointment) && <section className="work-panel">
           <div className="work-section-heading">
@@ -234,7 +253,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
             </> : <p className="work-muted">暂无可指派的在岗服务人员。</p>}
           </form>}
           {ticket.appointment && <p className="work-appointment"><CalendarClock size={18} />
-            预约上门 · {time(ticket.appointment.start)} 至 {timeInChina(ticket.appointment.end)}
+            预约上门 · {time(ticket.appointment.start)}
           </p>}
           {ticket.canHandle && !onsite && <>
             <h3 className="work-step-title">先电话联系客户</h3>
@@ -245,8 +264,8 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
             </div>
             {ticket.contactedAt && <fieldset className="work-modes">
               <legend>处理方式</legend>
-              <Button variant={ticket.mode === 'remote' && !appointmentOpen ? 'default' : 'outline'}
-                disabled={!!busy} onClick={() => { setAppointmentOpen(false); void act('保存', { type: 'mode', mode: 'remote' }); }}>远程处理</Button>
+              <Button variant={remoteSelected && !appointmentOpen ? 'default' : 'outline'}
+                disabled={!!busy} onClick={() => { setAppointmentOpen(false); setRemote(true); }}>远程处理</Button>
               <Button variant={appointmentOpen ? 'default' : 'outline'} disabled={!!busy} onClick={() => setAppointmentOpen(true)}>预约上门</Button>
             </fieldset>}
           </>}
@@ -254,11 +273,11 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
             <Button variant="outline" disabled={!!busy} aria-expanded={appointmentOpen} onClick={() => {
               setCancelOpen(false);
               if (!appointmentOpen && ticket.appointment) {
-                const { start, end } = ticket.appointment;
-                setVisitTime(dateInChina(new Date(start)) + 'T' + timeInChina(start));
-                setDuration((Date.parse(end) - Date.parse(start)) / 60000);
+                const start = new Date(ticket.appointment.start);
+                setVisitTime(chinaDate.format(start) + 'T' + chinaTime.format(start));
               }
               setVisitTarget('');
+          setTransferOpen(false);
               setVisitReason('');
               setAppointmentOpen(!appointmentOpen);
             }}>{appointmentOpen ? '取消调整' : ticket.appointment ? '调整预约或转派' : '补登记预约'}</Button>
@@ -278,30 +297,26 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
             <Button type="submit" variant="destructive" disabled={!!busy || !cancelReason.trim()}>确认取消预约</Button>
           </form>}
           {ticket.canHandle && appointmentOpen && <form className="work-form work-resolution-form" onSubmit={saveAppointment}>
-            <div className="work-section-heading">
-              <h3>{onsite ? '调整上门时间' : '登记上门预约'}</h3>
-              <a className="work-inline-link" href="#my-visit-schedule"><CalendarClock size={16} />查看我的日程</a>
-            </div>
+            <h3>{onsite ? '调整上门时间' : '登记上门预约'}</h3>
             <label htmlFor="visit-time">预约上门时间（北京时间）</label>
             <input id="visit-time" type="datetime-local" required value={visitTime} disabled={!!busy} onChange={(event) => setVisitTime(event.target.value)} />
-            <label htmlFor="visit-duration">预计上门时长</label>
-            <select id="visit-duration" value={duration} disabled={!!busy} onChange={(event) => setDuration(Number(event.target.value))}>
-              {[30, 60, 90, 120].map((minutes) => <option key={minutes} value={minutes}>{minutes} 分钟</option>)}
-            </select>
-            <>
+            {ticket.candidates.length > 0 && <Button type="button" variant="outline" aria-expanded={transferOpen}
+              onClick={() => { setTransferOpen(!transferOpen); setVisitTarget(''); setVisitReason(''); }}>
+              {transferOpen ? '取消转派' : '转派给其他服务人员'}
+            </Button>}
+            {transferOpen && <>
               <label htmlFor="visit-target">上门人员</label>
               <select id="visit-target" value={visitTarget} disabled={!!busy} onChange={(event) => setVisitTarget(event.target.value)}>
                 <option value="">我自己上门</option>
                 {ticket.candidates.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
               </select>
-              {ticket.transferRestricted && <p className="work-muted">当前试点仅开放给此账号。</p>}
               {visitTarget && <>
                 <label htmlFor="visit-reason">转派原因</label>
                 <textarea id="visit-reason" required maxLength={300} rows={2} disabled={!!busy} value={visitReason}
                   onChange={(event) => setVisitReason(event.target.value)} />
               </>}
-            </>
-            <Button type="submit" disabled={!!busy || !visitTime}>{visitTarget ? '确认预约并转派' : '提交上门预约'}</Button>
+            </>}
+            <Button type="submit" disabled={!!busy || !visitTime || (transferOpen && !visitTarget)}>{visitTarget ? '确认预约并转派' : '提交上门预约'}</Button>
           </form>}
           {ticket.canHandle && <>
             {onsite && !appointmentOpen && !cancelOpen && <div className="work-checkin">
@@ -345,14 +360,16 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
         </section>}
       </div>
       <aside className="work-column">
-        {!ticket.historical && (ticket.canAccept || ticket.canHandle) && (!onsite || appointmentOpen) &&
-          <WorkSchedulePanel staff={staff} linkQuery={back.includes('?') ? back.slice(back.indexOf('?')) : ''} section />}
         <section className="work-panel">
           <h2>处理记录</h2>
           <ol className="work-history">
             {ticket.history.map((item) => <li key={item.id}>
               <strong>{item.label}</strong><time dateTime={item.at}>{time(item.at)}</time>
               <p>{item.actor}{item.note ? ' · ' + item.note : ''}</p>
+              {item.resolution && <dl className="work-fields work-result-entry">
+                <div><dt>问题原因</dt><dd>{item.resolution.cause}</dd></div>
+                <div><dt>解决方式</dt><dd>{item.resolution.solution}</dd></div>
+              </dl>}
             </li>)}
           </ol>
         </section>
@@ -370,7 +387,7 @@ export default function WorkOrdersPage() {
 
 function WorkOrdersContent() {
   const { id } = useParams();
-  const isSchedule = useMatch('/my-work-orders/schedule');
+  const isProject = useMatch('/my-work-orders/:id/project');
   const [params, setParams] = useSearchParams();
   const staff = params.get('demoStaff') === 'staff-li' ? 'staff-li' : 'staff-chen';
   const tab = params.get('view') === 'history' ? 'history' : 'pending';
@@ -379,12 +396,8 @@ function WorkOrdersContent() {
   if (import.meta.env.DEV && staff === 'staff-li') suffix.set('demoStaff', 'staff-li');
   const query = suffix.size ? '?' + suffix.toString() : '';
   const [search, setSearch] = useState('');
-  const list = useQuery({ queryKey: ['work-list', staff], queryFn: () => workList(staff), enabled: !id && !isSchedule, retry: false });
-  if (isSchedule) return <div className="work-page">
-    <Link className="work-back" to={myOrdersPath + query}><ArrowLeft size={17} />返回我的工单</Link>
-    <header className="work-heading"><h1>工单日程表</h1></header>
-    <WorkSchedulePanel staff={staff} linkQuery={query} />
-  </div>;
+  const list = useQuery({ queryKey: ['work-list', staff], queryFn: () => workList(staff), enabled: !id, retry: false });
+  if (id && isProject) return <WorkProject id={id} staff={staff} back={myOrdersPath + '/' + id + query} />;
   if (id) return <WorkDetail key={id + staff} id={id} staff={staff} back={myOrdersPath + query} />;
   const orders = list.data?.orders ?? [];
   const keyword = search.trim().toLowerCase();
@@ -395,7 +408,6 @@ function WorkOrdersContent() {
     <header className="work-heading">
       <div><h1>我的工单</h1></div>
       <div className="work-step-actions">
-        <Link className="work-inline-link" to={myOrdersPath + '/schedule' + query}><CalendarClock size={17} />工单日程表</Link>
         <Button variant="outline" onClick={() => list.refetch()} disabled={list.isFetching}><RefreshCw size={16} />刷新</Button>
       </div>
     </header>

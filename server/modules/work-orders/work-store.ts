@@ -142,29 +142,38 @@ export class WorkStore {
 
   async sync(ticket: WorkOrder) {
     if (demoMode() || !ticket.rowId) return;
-    for (const task of ticket.tasks) {
-      await this.upsert('tasks', task.id, {
+    const pending = activeTask(ticket);
+    if (pending?.status === 'waiting' && pending.notify && !pending.messageId) {
+      pending.messageId = await this.notify(ticket, pending.assignee.openId, pending.id);
+      await this.save(ticket);
+    }
+    await syncVisitCalendar(ticket, () => this.save(ticket));
+    const taskVersion = (task: WorkOrder['tasks'][number]) => task.status + ':' + (task.messageId ?? '');
+    const tasks = ticket.tasks.filter((task) => task.synced !== taskVersion(task));
+    const history = ticket.history.slice(ticket.syncedHistory ?? 0);
+    const writes = [
+      ...tasks.map((task) => () => this.upsert('tasks', task.id, {
         工单: [ticket.rowId], 处理人: [task.assignee.id], 待办状态: {
           waiting: '待接单', accepted: '处理中', transferred: '已转派', completed: '已完成', cancelled: '已取消',
         }[task.status],
         派单时间: Date.parse(task.assignedAt), 接单时间: task.acceptedAt ? Date.parse(task.acceptedAt) : null,
         结束时间: task.endedAt ? Date.parse(task.endedAt) : null, 飞书消息ID: task.messageId ?? '',
-      });
-    }
-    for (const event of ticket.history) {
-      await this.upsert('history', event.id, {
+      })),
+      ...history.map((event) => () => this.upsert('history', event.id, {
         工单: [ticket.rowId], 操作: event.label, 操作人: event.actor,
-        操作时间: Date.parse(event.at), 说明: event.note ?? '',
-      });
+        操作时间: Date.parse(event.at), 说明: event.resolution ?
+          '问题原因：' + event.resolution.cause + '\n解决方式：' + event.resolution.solution : event.note ?? '',
+      })),
+    ];
+    for (let offset = 0; offset < writes.length; offset += 5) {
+      const results = await Promise.allSettled(writes.slice(offset, offset + 5).map((write) => write()));
+      const failed = results.find((result) => result.status === 'rejected');
+      if (failed?.status === 'rejected') throw failed.reason;
     }
-    const pending = activeTask(ticket);
-    if (pending?.status === 'waiting' && pending.notify && !pending.messageId) {
-      pending.messageId = await this.notify(ticket, pending.assignee.openId, pending.id);
-      await this.save(ticket);
-      await this.upsert('tasks', pending.id, { 飞书消息ID: pending.messageId });
-    }
-    await syncVisitCalendar(ticket, () => this.save(ticket));
-    await this.put('orders', { 同步状态: '已同步' }, ticket.id, ticket.rowId);
+    for (const task of tasks) task.synced = taskVersion(task);
+    ticket.syncedHistory = ticket.history.length;
+    const { rowId, ...snapshot } = ticket;
+    await this.put('orders', { 同步状态: '已同步', 工单数据: JSON.stringify(snapshot) }, ticket.id, rowId);
   }
 
   async reconcile() {
