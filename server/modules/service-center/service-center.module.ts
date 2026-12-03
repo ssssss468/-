@@ -8,6 +8,7 @@ import { GridSyncService } from './grid-sync.service';
 import { GridSyncAutomation } from './grid-sync.automation';
 @Module({
   controllers: [ServiceCenterController],
+  exports: [BaseRepository],
   providers: [
     ServiceCenterService,
     BaseRepository,
