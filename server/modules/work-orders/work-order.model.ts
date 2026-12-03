@@ -1,4 +1,4 @@
-import type { WorkHistory, WorkMode, WorkPerson, WorkStatus } from '../../../shared/work-orders';
+import type { WorkHistory, WorkMode, WorkPerson, WorkStage, WorkStatus } from '../../../shared/work-orders';
 
 export interface StaffIdentity extends WorkPerson { userId: string; openId: string }
 export interface StoredPhoto { id: string; token: string; name: string; mime: string }
@@ -6,8 +6,10 @@ export interface UploadedPhoto { buffer: Buffer; originalname: string; mimetype:
 export interface WorkTask {
   id: string;
   assignee: StaffIdentity;
-  status: 'waiting' | 'accepted' | 'transferred' | 'completed';
+  status: 'waiting' | 'accepted' | 'transferred' | 'completed' | 'cancelled';
   assignedAt: string;
+  stage?: WorkStage;
+  contactedAt?: string;
   acceptedAt?: string;
   endedAt?: string;
   notify?: boolean;
@@ -39,6 +41,8 @@ export interface WorkOrder {
   checkIn?: SiteCheckIn;
   resolution?: { cause: string; solution: string };
   appointmentAt?: string;
+  appointmentEnd?: string;
+  calendar?: { requestId: string; pending: boolean; eventId?: string; calendarId?: string; creation?: { start: string; end: string }; applied?: { start: string; end: string; openId: string } };
   photos: StoredPhoto[];
   customerPhotos: StoredPhoto[];
   tasks: WorkTask[];
@@ -56,13 +60,21 @@ export interface WorkProject {
   name: string;
   address: string;
   owner?: StaffIdentity;
-  candidates: StaffIdentity[];
   site?: SiteLocation;
 }
 
 export const activeTask = (ticket: WorkOrder) => ticket.tasks.at(-1);
+export const taskStage = (ticket: WorkOrder): WorkStage => activeTask(ticket)?.stage ??
+  (ticket.mode === 'onsite' && (ticket.appointmentAt || ticket.checkIn) ? 'visit' : 'intake');
+
+export function appointment(ticket: WorkOrder) {
+  const start = ticket.appointmentAt;
+  if (!start || !Number.isFinite(Date.parse(start))) return undefined;
+  return { start, end: ticket.appointmentEnd ?? new Date(Date.parse(start) + 3600000).toISOString() };
+}
 export const localWorkPilot = () => process.env.NODE_ENV === 'development' &&
   process.env.MIAODA_LOCAL_DEV === '1' && (!process.env.SERVER_HOST || process.env.SERVER_HOST === 'localhost');
+export const pilotStaff = () => (process.env.AISERVICE_WORK_PILOT_STAFF ?? '').split(',').map((id) => id.trim()).filter((id) => /^rec[A-Za-z0-9]+$/.test(id));
 export const pilotProject = () => process.env.AISERVICE_WORK_PILOT_PROJECT?.trim();
 export const onlineWorkPilot = () => Boolean(pilotProject()) && !localWorkPilot();
 export const demoMode = () => process.env.NODE_ENV === 'development' &&

@@ -3,11 +3,13 @@ import {
   NotFoundException, type OnModuleDestroy, type OnModuleInit,
 } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
-import type { WorkAction, WorkOrderDetail, WorkPerson } from '../../../shared/work-orders';
+import type { WorkAction, WorkAppointment, WorkOrderDetail, WorkPerson, WorkSchedule, WorkStage } from '../../../shared/work-orders';
 import {
-  activeTask, demoMode, onlineWorkPilot, pilotProject, type CustomerIdentity, type StaffIdentity, type StoredPhoto,
+  activeTask, appointment, demoMode, onlineWorkPilot, pilotProject, pilotStaff, taskStage, type CustomerIdentity, type StaffIdentity, type StoredPhoto,
   type UploadedPhoto, type WorkOrder, type WorkTask,
 } from './work-order.model';
+import { callLarkJson } from '../../common/lark-openapi';
+import { markVisitCalendar } from './work-calendar';
 import { WorkStore, workEnabled } from './work-store';
 import { demoStaff, WorkDirectory } from './work-directory';
 
@@ -36,8 +38,13 @@ function checkPhotos(files: UploadedPhoto[]) {
 }
 const asPerson = (staff: StaffIdentity): WorkPerson => ({ id: staff.id, name: staff.name, phone: staff.phone });
 
-function newTask(staff: StaffIdentity, at: string): WorkTask {
-  return { id: randomUUID(), assignee: staff, status: 'waiting', assignedAt: at, notify: true };
+function newTask(staff: StaffIdentity, at: string, stage: WorkStage = 'intake'): WorkTask {
+  return { id: randomUUID(), assignee: staff, status: 'waiting', assignedAt: at, stage, notify: true };
+}
+const appointmentTime = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai',
+  month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+function overlaps(a: WorkAppointment, b: WorkAppointment) {
+  return Date.parse(a.start) < Date.parse(b.end) && Date.parse(a.end) > Date.parse(b.start);
 }
 function event(ticket: WorkOrder, label: string, actor: string, at: string, note?: string) {
   ticket.history.push({ id: randomUUID(), label, actor, at, note });
@@ -128,6 +135,95 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     return [...items.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
+  async schedule(actor: StaffIdentity, day?: string): Promise<WorkSchedule> {
+    const date = day ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', dateStyle: 'short' }).format(new Date());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BadRequestException('请选择有效的日程日期。');
+    const first = Date.parse(date + 'T00:00:00+08:00');
+    if (!Number.isFinite(first) || new Date(first + 28800000).toISOString().slice(0, 10) !== date)
+      throw new BadRequestException('请选择有效的日程日期。');
+    const from = new Date(first).toISOString();
+    const to = new Date(first + 7 * 86400000).toISOString();
+    const [orders, calendar] = await Promise.all([this.store.list('当前负责人ID', actor.id), this.calendarBusy(actor, from, to)]);
+    const visits = orders.flatMap((order) => {
+      const booked = appointment(order);
+      return booked && overlaps(booked, { start: from, end: to }) ?
+        [{ id: order.id, number: order.number, projectName: order.projectName, status: order.status, appointment: booked }] : [];
+    }).sort((a, b) => Date.parse(a.appointment.start) - Date.parse(b.appointment.start));
+    return { from, to, visits, busy: calendar ?? [], calendarAvailable: calendar !== null };
+  }
+
+  private async calendarBusy(actor: StaffIdentity, from: string, to: string): Promise<WorkAppointment[] | null> {
+    if (demoMode()) return null;
+    try {
+      const result = await callLarkJson({ operation: 'calendar.freebusy.list.workOrders' }, (client) =>
+        client.calendar.freebusy.list({
+          params: { user_id_type: 'open_id' },
+          data: { user_id: actor.openId, time_min: from, time_max: to, only_busy: true },
+        }));
+      return (result.data?.freebusy_list ?? []).map((entry) => ({ start: entry.start_time, end: entry.end_time }));
+    } catch {
+      return null;
+    }
+  }
+
+  private async scheduleVisit(ticket: WorkOrder, task: WorkTask, actor: StaffIdentity,
+    action: Extract<WorkAction, { type: 'schedule' }>, at: string) {
+    if (ticket.checkIn) throw new ConflictException('已经完成到场打卡，无法修改预约。');
+    const stage = taskStage(ticket);
+    if (stage === 'intake' && !task.contactedAt) throw new ConflictException('请先联系客户并登记。');
+
+    if (typeof action.start !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(action.start) ||
+        ![30, 60, 90, 120].includes(action.durationMinutes))
+      throw new BadRequestException('请填写有效的预约时间和时长。');
+    const from = Date.parse(action.start);
+    if (!Number.isFinite(from) || from <= Date.parse(at)) throw new BadRequestException('预约时间须晚于当前时间。');
+    const booked = { start: new Date(from).toISOString(), end: new Date(from + action.durationMinutes * 60000).toISOString() };
+    const transfer = Boolean(action.staffId && action.staffId !== actor.id);
+    const target = transfer ? await this.directory.transferTarget(required(action.staffId, 80, '上门人员')) : actor;
+    if (!target) throw new BadRequestException('请选择已绑定飞书账号的在岗服务人员。');
+    const reason = transfer ? required(action.reason, 300, '转派原因') : undefined;
+    const planned = await this.store.list('当前负责人ID', target.id);
+    if (planned.some((other) => {
+      const slot = appointment(other);
+      return other.id !== ticket.id && other.status !== 'closed' && slot && overlaps(booked, slot);
+    })) throw new ConflictException('该服务人员在这段时间已有上门预约，请更换时间。');
+    const applied = ticket.calendar?.applied;
+    const scan = applied?.openId === target.openId ?
+      { start: applied.start < booked.start ? applied.start : booked.start, end: applied.end > booked.end ? applied.end : booked.end } : booked;
+    const busy = await this.calendarBusy(target, scan.start, scan.end);
+    let oldSlotSkipped = false;
+    if (busy?.some((slot) => {
+      if (applied?.openId === target.openId && !oldSlotSkipped &&
+          Date.parse(slot.start) === Date.parse(applied.start) && Date.parse(slot.end) === Date.parse(applied.end)) {
+        oldSlotSkipped = true;
+        return false;
+      }
+      return overlaps(booked, slot);
+    })) throw new ConflictException('上门人员的飞书日历在这段时间有忙碌安排，请更换时间。');
+
+    ticket.mode = 'onsite';
+    ticket.appointmentAt = booked.start;
+    ticket.appointmentEnd = booked.end;
+    markVisitCalendar(ticket);
+    if (stage === 'intake' || transfer) {
+      task.status = transfer ? 'transferred' : 'completed';
+      task.endedAt = at;
+      const visit = newTask(target, at, 'visit');
+      if (!transfer) {
+        visit.status = 'accepted';
+        visit.acceptedAt = at;
+        visit.notify = false;
+      }
+      ticket.tasks.push(visit);
+    }
+    ticket.status = transfer ? 'waiting' : 'working';
+    const summary = appointmentTime.format(new Date(from));
+    event(ticket, transfer ? '预约上门并转派' : stage === 'visit' ? '调整上门预约' : '确认上门预约',
+      actor.name, at, reason ? summary + ' · ' + target.name + ' · ' + reason : summary);
+    ticket.timeline.push({ status: 'in_progress', at, message: '已预约上门，时间为 ' + summary + '。' });
+    return transfer;
+  }
+
   private photos(ticket: WorkOrder, photos: StoredPhoto[], client: 'staff' | 'customer') {
     const base = client === 'staff' ? '/api/work-orders/' : '/api/customer/tickets/';
     return photos.map(({ id, name }) => ({ id, name, url: base + ticket.id + '/photos/' + id }));
@@ -143,15 +239,23 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     if (!assigned && !canDispatch && !historical) throw new NotFoundException('工单不存在或已转派。');
     const canHandle = assigned && task.status === 'accepted';
     const canAccept = assigned && task.status === 'waiting';
-    const project = canHandle || canDispatch ? await this.directory.project(ticket.projectId) : undefined;
+    const stage = taskStage(ticket);
+    const [project, candidates] = await Promise.all([
+      canHandle && stage === 'visit' ? this.directory.project(ticket.projectId) : undefined,
+      canDispatch || (canHandle && (stage === 'intake' ? task?.contactedAt : !ticket.checkIn)) ? this.directory.transferCandidates() : [],
+    ]);
     return {
-      ...this.summary(ticket, historical), address: ticket.address, contact: historical ? undefined : ticket.contact,
+      ...this.summary(ticket, historical), address: ticket.address, projectId: ticket.projectId,
+      stage, contactedAt: task?.contactedAt, appointment: appointment(ticket),
+      transferRestricted: onlineWorkPilot() && pilotStaff().length === 1,
+      calendarSync: historical || !ticket.calendar ? undefined : ticket.calendar.pending ? 'pending' : 'synced',
+      contact: historical ? undefined : ticket.contact,
       mode: ticket.mode, checkIn: !historical && ticket.checkIn?.taskId === task?.id && ticket.checkIn ?
         { at: ticket.checkIn.at, distance: ticket.checkIn.distance, accuracy: ticket.checkIn.accuracy, pilot: ticket.checkIn.pilot } : undefined,
       resolution: ticket.resolution, photos: historical ? [] : this.photos(ticket, ticket.photos, 'staff'),
       customerPhotos: historical ? [] : this.photos(ticket, ticket.customerPhotos, 'staff'), history: ticket.history,
-      candidates: project?.candidates.filter((person) => person.id !== task?.assignee.id).map(asPerson) ?? [],
-      canAccept, canAssign: canDispatch || canHandle,
+      candidates: candidates.filter((person) => person.id !== task?.assignee.id).map(asPerson),
+      canAccept, canAssign: canDispatch,
       canHandle, canCheckIn: Boolean(project?.site),
       pilot: onlineWorkPilot() && ticket.projectId === pilotProject(),
       demo: demoMode() ? project?.site : undefined,
@@ -159,10 +263,11 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
   }
 
   async action(id: string, actor: StaffIdentity, action: WorkAction) {
-    await this.serial(async () => {
+    const transferred = await this.serial(async () => {
       const ticket = await this.forStaff(id, actor);
       const task = activeTask(ticket);
       const at = stamp();
+      let changedHandler = false;
       if (action.type === 'accept') {
         if (task?.status !== 'waiting') throw new ConflictException('工单已接单或不可接单。');
         task.status = 'accepted';
@@ -175,33 +280,56 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
           customerEvent(ticket, at, '服务人员已接单。');
         }
       } else if (action.type === 'assign') {
-        if (ticket.status !== 'unassigned' && task?.status !== 'accepted') throw new ConflictException('请先接单再转派。');
+        if (ticket.status !== 'unassigned') throw new ConflictException('请在预约上门时选择转派人员。');
         const reason = required(action.reason, 300, '派单原因');
-        const project = await this.directory.project(ticket.projectId);
-        const target = project.candidates.find((person) => person.id === action.staffId);
-        if (!target || target.id === task?.assignee.id) throw new BadRequestException('请选择项目可用的其他服务人员。');
-        if (task) { task.status = 'transferred'; task.endedAt = at; }
+        const target = await this.directory.transferTarget(required(action.staffId, 80, '处理人员'));
+        if (!target) throw new BadRequestException('请选择已绑定飞书账号的在岗服务人员。');
         ticket.tasks.push(newTask(target, at));
-        ticket.checkIn = undefined;
         ticket.status = 'waiting';
-        event(ticket, task ? '转派' : '人工派单', actor.name, at, target.name + ' · ' + reason);
-        // Keep the public timeline monotonic when an accepted order changes handler.
-        ticket.timeline.push({
-          status: task ? 'in_progress' : 'submitted', at,
-          message: task ? '已转交给其他服务人员，等待接单。' : '已安排服务人员，等待接单。',
-        });
+        changedHandler = target.id !== actor.id;
+        event(ticket, '人工派单', actor.name, at, target.name + ' · ' + reason);
+        customerEvent(ticket, at, '已安排服务人员，等待接单。');
       } else {
         if (task?.status !== 'accepted') throw new ConflictException('请先接单。');
-        if (action.type === 'mode') {
-          if (action.mode !== 'remote' && action.mode !== 'onsite') throw new BadRequestException('请选择处理方式。');
-          if (ticket.checkIn && ticket.mode !== action.mode) throw new ConflictException('已完成现场打卡，处理方式不能变更。');
-          if (ticket.mode === action.mode && ticket.status === 'working') return;
-          ticket.mode = action.mode;
+        if (action.type === 'contact') {
+          if (taskStage(ticket) !== 'intake') throw new ConflictException('当前工单已进入上门处理。');
+          if (task.contactedAt) return false;
+          task.contactedAt = at;
+          event(ticket, '电话联系客户', actor.name, at);
+        } else if (action.type === 'mode') {
+          if (taskStage(ticket) !== 'intake' || !task.contactedAt)
+            throw new ConflictException('请先联系客户并登记。');
+          if (action.mode !== 'remote') throw new BadRequestException('上门处理需要提交预约时间。');
+          if (ticket.mode === 'remote' && ticket.status === 'working') return false;
+          ticket.mode = 'remote';
           ticket.status = 'working';
-          event(ticket, '选择处理方式', actor.name, at, action.mode === 'onsite' ? '上门处理' : '远程处理');
-          customerEvent(ticket, at, action.mode === 'onsite' ? '服务人员将安排上门处理。' : '服务人员正在远程处理。');
+          event(ticket, '选择处理方式', actor.name, at, '远程处理');
+          customerEvent(ticket, at, '服务人员正在远程处理。');
+        } else if (action.type === 'schedule') {
+          changedHandler = await this.scheduleVisit(ticket, task, actor, action, at);
+        } else if (action.type === 'cancelVisit') {
+          if (taskStage(ticket) !== 'visit' || !appointment(ticket) || ticket.checkIn)
+            throw new ConflictException('仅未打卡的上门预约可以取消。');
+          const reason = required(action.reason, 300, '取消原因');
+          const lastIntake = ticket.tasks.filter((entry) => entry.stage === 'intake').at(-1);
+          task.status = 'cancelled';
+          task.endedAt = at;
+          const next = newTask(actor, at);
+          next.status = 'accepted';
+          next.acceptedAt = at;
+          next.notify = false;
+          next.contactedAt = lastIntake?.contactedAt;
+          ticket.tasks.push(next);
+          ticket.appointmentAt = undefined;
+          ticket.appointmentEnd = undefined;
+          ticket.mode = undefined;
+          ticket.status = 'accepted';
+          if (ticket.calendar) markVisitCalendar(ticket);
+          event(ticket, '取消上门预约', actor.name, at, reason);
+          customerEvent(ticket, at, '上门预约已取消，服务人员将继续跟进。');
         } else if (action.type === 'checkIn') {
-          if (ticket.mode !== 'onsite') throw new ConflictException('请选择上门处理后再打卡。');
+          if (ticket.mode !== 'onsite' || taskStage(ticket) !== 'visit' || !appointment(ticket))
+            throw new ConflictException('请先确认上门预约，再到场打卡。');
           if (ticket.checkIn?.taskId === task.id) throw new ConflictException('本次待办已完成上门打卡。');
           const { latitude, longitude, accuracy } = action;
           if (![latitude, longitude, accuracy].every(Number.isFinite) || Math.abs(latitude) > 90 ||
@@ -211,7 +339,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
           const meters = distance(latitude, longitude, site.latitude, site.longitude);
           if (accuracy > Math.min(100, site.radius)) throw new BadRequestException('定位精度不足，请在开阔处重试。');
           const pilot = onlineWorkPilot() && ticket.projectId === pilotProject();
-        if (!pilot && meters > site.radius) throw new BadRequestException('当前位置不在项目签到范围内。');
+          if (!pilot && meters > site.radius) throw new BadRequestException('当前位置不在项目签到范围内。');
           ticket.checkIn = { taskId: task.id, at, latitude, longitude, accuracy, distance: meters, pilot };
           event(ticket, '到场打卡', actor.name, at, pilot ? '试点打卡 · 已校验定位精度' : '距项目 ' + meters + ' 米');
           customerEvent(ticket, at, '服务人员已到场。');
@@ -221,8 +349,9 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
       }
       ticket.updatedAt = at;
       await this.save(ticket);
+      return changedHandler;
     });
-    if (action.type === 'assign') return { transferred: true as const };
+    if (transferred) return { transferred: true as const };
     return this.detail(id, actor);
   }
 
@@ -234,6 +363,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
       if (task?.status !== 'accepted' || !ticket.mode) throw new ConflictException('请先接单并选择处理方式。');
       if (ticket.mode === 'onsite' && (ticket.checkIn?.taskId !== task.id || !files.length))
         throw new ConflictException('上门工单需由当前处理人打卡并上传现场照片。');
+      if (ticket.mode === 'remote' && !task.contactedAt) throw new ConflictException('请先联系客户并登记。');
       const cause = required(body.cause, 500, '问题原因');
       const solution = required(body.solution, 1000, '解决方式');
       checkPhotos(files);

@@ -1,7 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { BaseRepository, type BaseFilter } from '../service-center/base.repository';
 import { effectiveStatus, ids, text, type BaseRow } from '../service-center/base-value';
-import { demoMode, onlineWorkPilot, pilotProject, type CustomerIdentity, type StaffIdentity, type WorkProject } from './work-order.model';
+import { demoMode, onlineWorkPilot, pilotProject, pilotStaff, type CustomerIdentity, type StaffIdentity, type WorkProject } from './work-order.model';
 
 export const demoStaff: StaffIdentity[] = [
   { id: 'staff-chen', userId: 'staff-chen', openId: 'demo-chen', name: '陈工', phone: '400-000-0000' },
@@ -10,7 +10,7 @@ export const demoStaff: StaffIdentity[] = [
 const demoCustomer: CustomerIdentity = { id: 'demo-customer', name: '陈晓', phone: '13800138000' };
 const demoProject: WorkProject = {
   id: 'demo-project', name: '科创中心停车场', address: '演示园区 · 北区',
-  owner: demoStaff[0], candidates: demoStaff,
+  owner: demoStaff[0],
   site: { latitude: 23.132, longitude: 113.264, radius: 200 },
 };
 
@@ -39,7 +39,7 @@ export class WorkDirectory {
     const rows = response.items ?? [];
     const identity = rows.length === 1 && !response.has_more ? staffFrom(rows[0]) : undefined;
     if (!identity) throw new ForbiddenException('当前飞书账号未绑定唯一在岗服务人员。');
-    if (onlineWorkPilot() && identity.id !== process.env.AISERVICE_WORK_PILOT_STAFF)
+    if (onlineWorkPilot() && !pilotStaff().includes(identity.id))
       throw new ForbiddenException('当前账号未加入工单试点。');
     return identity;
   }
@@ -80,6 +80,35 @@ export class WorkDirectory {
       [{ id: row.record_id, name: text(row.fields['项目名称']), address: text(row.fields['详细地址']) }] : []);
   }
 
+  async transferCandidates(): Promise<StaffIdentity[]> {
+    if (demoMode()) return demoStaff;
+    if (onlineWorkPilot()) {
+      const people = await Promise.all(pilotStaff().map((id) => this.transferTarget(id)));
+      return people.filter((person) => person !== undefined);
+    }
+    const people = new Map<string, StaffIdentity>();
+    let cursor: string | undefined;
+    do {
+      const result = await this.base.search('staff', [...staffFields, '演示数据'],
+        eq('状态', '在岗'), cursor, 100);
+      for (const row of result.items ?? []) {
+        const person = staffFrom(row);
+        if (person && row.fields['演示数据'] !== true) people.set(person.id, person);
+      }
+      const next = result.has_more ? result.page_token : undefined;
+      if (next === cursor) break;
+      cursor = next;
+    } while (cursor);
+    return [...people.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+  }
+
+  async transferTarget(id: string) {
+    if (demoMode()) return demoStaff.find((person) => person.id === id);
+    if (!/^rec[A-Za-z0-9]+$/.test(id) || (onlineWorkPilot() && !pilotStaff().includes(id))) return undefined;
+    const row = await this.base.get('staff', id);
+    return row?.fields['演示数据'] === true && !onlineWorkPilot() ? undefined : staffFrom(row);
+  }
+
   async project(id: string): Promise<WorkProject> {
     if (demoMode()) {
       if (id !== demoProject.id) throw new NotFoundException('项目不存在。');
@@ -88,34 +117,14 @@ export class WorkDirectory {
     const row = await this.base.get('projects', id);
     if (!row || (pilotProject() && (id !== pilotProject() || row.fields['演示数据'] !== true)))
       throw new NotFoundException('项目不存在。');
-    const gridId = ids(row.fields['所属服务网格'])[0];
-    const grid = gridId ? await this.base.get('grids', gridId) : undefined;
-    const gridStaff = grid && text(grid.fields['状态']) === '有效' ?
-      [...ids(grid.fields['网格负责人']), ...ids(grid.fields['协作人员'])] : [];
     const ownerIds = ids(row.fields['默认接单负责人']);
-    const staff = await this.base.batchGet('staff', [...ownerIds, ...gridStaff]);
-    const providers = await this.base.batchGet('providers', ids(row.fields['关联服务商']));
-    for (const provider of providers) {
-      if (!provider.record_id || text(provider.fields['准入状态']) !== '已准入') continue;
-      let cursor: string | undefined;
-      do {
-        const result = await this.base.search('staff', staffFields,
-          { conjunction: 'and', conditions: [{ field_name: '所属服务商', operator: 'contains', value: [provider.record_id] }] }, cursor, 100);
-        staff.push(...(result.items ?? []));
-        const next = result.has_more ? result.page_token : undefined;
-        if (next === cursor) break;
-        cursor = next;
-      } while (cursor);
-    }
-    const eligible = staff.map(staffFrom).filter((item): item is StaffIdentity => Boolean(item));
-    const people = [...new Map(eligible.map((item) => [item.id, item])).values()];
+    const owner = ownerIds.length === 1 ? staffFrom(await this.base.get('staff', ownerIds[0])) : undefined;
     const latitude = Number(text(row.fields['签到纬度']) || NaN);
     const longitude = Number(text(row.fields['签到经度']) || NaN);
     const radius = Number(text(row.fields['签到半径（米）']) || NaN);
     return {
       id, name: text(row.fields['项目名称']), address: text(row.fields['详细地址']),
-      owner: ownerIds.length === 1 ? people.find((person) => person.id === ownerIds[0]) : undefined,
-      candidates: people,
+      owner,
       site: Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 && radius > 0 ?
         { latitude, longitude, radius } : undefined,
     };
