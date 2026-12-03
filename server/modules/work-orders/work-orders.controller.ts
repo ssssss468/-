@@ -1,5 +1,5 @@
 import {
-  BadRequestException, Body, Controller, Get, Header, Param, Post, Req, Res, UploadedFiles,
+  BadRequestException, Body, Controller, Get, Header, Param, Post, Query, Req, Res, UploadedFiles,
   UseInterceptors,
 } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
@@ -41,6 +41,14 @@ export class WorkOrdersController {
     return { orders: await this.orders.list(await this.actor(req)), demo: demoMode() };
   }
 
+  @Get('schedule')
+  @Header('Cache-Control', 'private, no-store')
+  async schedule(@Req() req: Request, @Query('day') day?: string) {
+    this.orders.store.ensure();
+    if (day !== undefined && typeof day !== 'string') throw new BadRequestException('请选择有效的日程日期。');
+    return this.orders.schedule(await this.actor(req), day);
+  }
+
   @Get(':id')
   @Header('Cache-Control', 'private, no-store')
   async detail(@Req() req: Request, @Param('id') id: string) {
@@ -51,7 +59,7 @@ export class WorkOrdersController {
   @Post(':id/action')
   async action(@Req() req: Request, @Param('id') id: string, @Body() body: WorkAction) {
     this.orders.store.ensure();
-    if (!body || typeof body !== 'object' || !['accept', 'assign', 'mode', 'checkIn'].includes(body.type))
+    if (!body || typeof body !== 'object' || !['accept', 'assign', 'contact', 'schedule', 'cancelVisit', 'mode', 'checkIn'].includes(body.type))
       throw new BadRequestException('工单操作不受支持。');
     return this.orders.action(id, await this.actor(req), body);
   }

@@ -1,5 +1,19 @@
 export type WorkStatus = 'unassigned' | 'waiting' | 'accepted' | 'working' | 'closed';
 export type WorkMode = 'remote' | 'onsite';
+export type WorkStage = 'intake' | 'visit';
+
+export interface WorkAppointment {
+  start: string;
+  end: string;
+}
+
+export interface WorkSchedule {
+  from: string;
+  to: string;
+  visits: { id: string; number: string; projectName: string; status: WorkStatus; appointment: WorkAppointment }[];
+  busy: WorkAppointment[];
+  calendarAvailable: boolean;
+}
 
 export const workStatuses: Record<WorkStatus, string> = {
   unassigned: '待派单', waiting: '待接单', accepted: '已接单',
@@ -23,6 +37,12 @@ export interface WorkListItem {
 
 export interface WorkOrderDetail extends WorkListItem {
   address: string;
+  projectId: string;
+  stage: WorkStage;
+  contactedAt?: string;
+  appointment?: WorkAppointment;
+  transferRestricted?: boolean;
+  calendarSync?: 'pending' | 'synced';
   contact?: { name: string; phone: string };
   mode?: WorkMode;
   checkIn?: { at: string; distance: number; accuracy: number; pilot?: boolean };
@@ -41,5 +61,8 @@ export interface WorkOrderDetail extends WorkListItem {
 
 export type WorkAction = { type: 'accept' } |
   { type: 'assign'; staffId: string; reason: string } |
+  { type: 'contact' } |
+  { type: 'schedule'; start: string; durationMinutes: number; staffId?: string; reason?: string } |
+  { type: 'cancelVisit'; reason: string } |
   { type: 'mode'; mode: WorkMode } |
   { type: 'checkIn'; latitude: number; longitude: number; accuracy: number };

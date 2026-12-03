@@ -2,8 +2,9 @@ import { BadGatewayException, Injectable, Logger, ServiceUnavailableException } 
 import { callLarkFile, callLarkJson } from '../../common/lark-openapi';
 import { BASE_TOKEN } from '../service-center/service-center.config';
 import { ids, text, type BaseRow } from '../service-center/base-value';
-import { activeTask, demoMode, localWorkPilot, onlineWorkPilot, pilotProject, type StoredPhoto, type UploadedPhoto, type WorkOrder } from './work-order.model';
+import { activeTask, appointment, demoMode, localWorkPilot, onlineWorkPilot, pilotProject, pilotStaff, taskStage, type StoredPhoto, type UploadedPhoto, type WorkOrder } from './work-order.model';
 import { randomUUID } from 'node:crypto';
+import { syncVisitCalendar } from './work-calendar';
 import { workStatuses } from '../../../shared/work-orders';
 
 type WorkTable = 'orders' | 'tasks' | 'history';
@@ -20,7 +21,7 @@ export class WorkStore {
   private readonly images = new Map<string, Buffer>();
 
   ensure() {
-    if ((onlineWorkPilot() && !process.env.AISERVICE_WORK_PILOT_STAFF?.match(/^rec[A-Za-z0-9]+$/)) || !workEnabled() || (!demoMode() && Object.values(tableKeys).some((key) => !process.env[key]?.match(/^tbl[A-Za-z0-9]+$/)))) {
+    if ((onlineWorkPilot() && !pilotStaff().length) || !workEnabled() || (!demoMode() && Object.values(tableKeys).some((key) => !process.env[key]?.match(/^tbl[A-Za-z0-9]+$/)))) {
       throw new ServiceUnavailableException('员工工单尚未配置，请联系管理员。');
     }
   }
@@ -144,7 +145,7 @@ export class WorkStore {
     for (const task of ticket.tasks) {
       await this.upsert('tasks', task.id, {
         工单: [ticket.rowId], 处理人: [task.assignee.id], 待办状态: {
-          waiting: '待接单', accepted: '处理中', transferred: '已转派', completed: '已完成',
+          waiting: '待接单', accepted: '处理中', transferred: '已转派', completed: '已完成', cancelled: '已取消',
         }[task.status],
         派单时间: Date.parse(task.assignedAt), 接单时间: task.acceptedAt ? Date.parse(task.acceptedAt) : null,
         结束时间: task.endedAt ? Date.parse(task.endedAt) : null, 飞书消息ID: task.messageId ?? '',
@@ -162,6 +163,7 @@ export class WorkStore {
       await this.save(ticket);
       await this.upsert('tasks', pending.id, { 飞书消息ID: pending.messageId });
     }
+    await syncVisitCalendar(ticket, () => this.save(ticket));
     await this.put('orders', { 同步状态: '已同步' }, ticket.id, ticket.rowId);
   }
 
@@ -173,7 +175,7 @@ export class WorkStore {
       const pilot = pilotProject();
       if (pilot && ticket.projectId !== pilot) continue;
       try { await this.sync(ticket); }
-      catch { this.logger.warn('工单待办、处理记录或飞书通知仍待同步。'); }
+      catch { this.logger.warn('工单待办、处理记录、飞书通知或飞书日历仍待同步。'); }
     }
   }
 
@@ -185,6 +187,9 @@ export class WorkStore {
     if (!endpoint || (endpoint.protocol !== 'https:' && !localPilot))
       throw new ServiceUnavailableException('员工工单访问地址尚未配置。');
     const url = endpoint.toString().replace(/\/+$/, '') + '/my-work-orders/' + encodeURIComponent(ticket.id);
+    const booked = appointment(ticket);
+    const visit = taskStage(ticket) === 'visit' && booked;
+    const visitTime = visit ? new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(visit.start)) : '';
     const mobile = localPilot ? url : 'https://applink.feishu.cn/client/web_url/open?url=' + encodeURIComponent(url);
     const result = await callLarkJson({ operation: 'im.message.create.workOrders' }, (client) =>
       client.im.message.create({
@@ -196,7 +201,7 @@ export class WorkStore {
             config: { width_mode: 'compact', enable_forward: false },
             header: { template: 'blue', title: { tag: 'plain_text', content: pilotProject() ? '艾服务 · 测试待接单' : '艾服务 · 待接单' } },
             body: { direction: 'vertical', elements: [
-              { tag: 'div', text: { tag: 'plain_text', content: ticket.projectName + '\n工单号 ' + ticket.number } },
+              { tag: 'div', text: { tag: 'plain_text', content: ticket.projectName + '\n工单号 ' + ticket.number + (visitTime ? '\n预约上门 · ' + visitTime : '') } },
               { tag: 'button', text: { tag: 'plain_text', content: '查看工单' }, type: 'primary_filled', width: 'fill',
                 behaviors: [{ type: 'open_url', default_url: url, pc_url: url, ios_url: mobile, android_url: mobile }] },
             ] },
