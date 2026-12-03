@@ -54,8 +54,8 @@ export class WorkDirectory {
       { id: row.record_id, name: text(row.fields['姓名']), phone } : undefined;
   }
 
-  async projects(customer: CustomerIdentity) {
-    if (demoMode()) return [demoProject].map(({ id, name, address }) => ({ id, name, address }));
+  private async allowedProjects(customer: CustomerIdentity) {
+    if (demoMode()) return new Set([demoProject.id]);
     const allowed = new Set<string>();
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', dateStyle: 'short' }).format(new Date());
     const fields = ['联系人', '所属项目', '允许提单', '关系确认状态', '生效日期', '结束日期'];
@@ -72,6 +72,17 @@ export class WorkDirectory {
       if (next === cursor) break;
       cursor = next;
     } while (cursor);
+    return allowed;
+  }
+
+  async canReport(customer: CustomerIdentity, projectId: string) {
+    const selected = pilotProject();
+    return (!selected || selected === projectId) && (await this.allowedProjects(customer)).has(projectId);
+  }
+
+  async projects(customer: CustomerIdentity) {
+    if (demoMode()) return [demoProject].map(({ id, name, address }) => ({ id, name, address }));
+    const allowed = await this.allowedProjects(customer);
     const selected = pilotProject();
     if (selected) return allowed.has(selected) ? (await this.base.batchGet('projects', [selected])).flatMap((row) =>
       row.record_id && row.fields['演示数据'] === true ?
@@ -109,7 +120,7 @@ export class WorkDirectory {
     return row?.fields['演示数据'] === true && !onlineWorkPilot() ? undefined : staffFrom(row);
   }
 
-  async project(id: string): Promise<WorkProject> {
+  async project(id: string, includeOwner = true): Promise<WorkProject> {
     if (demoMode()) {
       if (id !== demoProject.id) throw new NotFoundException('项目不存在。');
       return demoProject;
@@ -118,13 +129,17 @@ export class WorkDirectory {
     if (!row || (pilotProject() && (id !== pilotProject() || row.fields['演示数据'] !== true)))
       throw new NotFoundException('项目不存在。');
     const ownerIds = ids(row.fields['默认接单负责人']);
-    const owner = ownerIds.length === 1 ? staffFrom(await this.base.get('staff', ownerIds[0])) : undefined;
+    const owner = includeOwner && ownerIds.length === 1 ? staffFrom(await this.base.get('staff', ownerIds[0])) : undefined;
     const latitude = Number(text(row.fields['签到纬度']) || NaN);
     const longitude = Number(text(row.fields['签到经度']) || NaN);
     const radius = Number(text(row.fields['签到半径（米）']) || NaN);
     return {
       id, name: text(row.fields['项目名称']), address: text(row.fields['详细地址']),
       owner,
+      profile: {
+        number: text(row.fields['项目编号']), status: text(row.fields['项目状态']),
+        responsibility: text(row.fields['接单责任归属']), serviceScope: text(row.fields['服务范围说明']),
+      },
       site: Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 && radius > 0 ?
         { latitude, longitude, radius } : undefined,
     };

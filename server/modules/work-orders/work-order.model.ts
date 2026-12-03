@@ -1,4 +1,4 @@
-import type { WorkHistory, WorkMode, WorkPerson, WorkStage, WorkStatus } from '../../../shared/work-orders';
+import type { WorkHistory, WorkMode, WorkPerson, WorkProjectProfile, WorkStage, WorkStatus } from '../../../shared/work-orders';
 
 export interface StaffIdentity extends WorkPerson { userId: string; openId: string }
 export interface StoredPhoto { id: string; token: string; name: string; mime: string }
@@ -13,6 +13,7 @@ export interface WorkTask {
   acceptedAt?: string;
   endedAt?: string;
   notify?: boolean;
+  synced?: string;
   messageId?: string;
 }
 export interface SiteCheckIn {
@@ -32,6 +33,7 @@ export interface WorkOrder {
   customerId: string;
   projectId: string;
   projectName: string;
+  serviceResponsibility?: string;
   address: string;
   category: string;
   description: string;
@@ -47,6 +49,7 @@ export interface WorkOrder {
   customerPhotos: StoredPhoto[];
   tasks: WorkTask[];
   history: WorkHistory[];
+  syncedHistory?: number;
   timeline: { status: 'submitted' | 'accepted' | 'in_progress' | 'completed'; at: string; message?: string }[];
   rating?: { score: number; comment: string };
   createdAt: string;
@@ -60,6 +63,7 @@ export interface WorkProject {
   name: string;
   address: string;
   owner?: StaffIdentity;
+  profile?: Pick<WorkProjectProfile, 'number' | 'status' | 'responsibility' | 'serviceScope'>;
   site?: SiteLocation;
 }
 

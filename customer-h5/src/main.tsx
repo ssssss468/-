@@ -22,8 +22,8 @@ const formatTime = new Intl.DateTimeFormat('zh-CN', {
 const time = (value: string) => formatTime.format(new Date(value));
 const errorText = (error: unknown) => error instanceof ApiError ? error.message : '连接暂时不可用，请稍后重试。';
 
-function useData<T>(load: () => Promise<T>, onExpired?: () => void) {
-  const [value, setValue] = useState<T>();
+function useData<T>(load: () => Promise<T>, onExpired?: () => void, initial?: T) {
+  const [value, setValue] = useState<T | undefined>(initial);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const loader = useRef(load);
@@ -192,7 +192,7 @@ function ServiceHome({ api, onExpired, logout, loggingOut }: {
 function TicketForm({ api, session, onCreated, onExpired }: {
   api: CustomerApi;
   session: Session;
-  onCreated: (id: string) => void;
+  onCreated: (ticket: Ticket) => void;
   onExpired: () => void;
 }) {
   const projects = useData<Project[]>(() => api.projects(), onExpired);
@@ -237,7 +237,7 @@ function TicketForm({ api, session, onCreated, onExpired }: {
         projectId, category, description: description.trim(),
         contact: { name, phone }, files, requestId: requestId.current,
       });
-      onCreated(ticket.id);
+      onCreated(ticket);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401 && onExpired) onExpired();
       else setError(errorText(error));
@@ -343,8 +343,10 @@ function isLocalDownload(value: string) {
   catch { return false; }
 }
 
-function TicketDetail({ api, id, onExpired, back, justCreated }: { api: CustomerApi; id: string; onExpired: () => void; back: () => void; justCreated: boolean }) {
-  const details = useData<Ticket>(() => api.ticket(id), onExpired);
+function TicketDetail({ api, id, onExpired, back, recent }: {
+  api: CustomerApi; id: string; onExpired: () => void; back: () => void; recent?: Ticket;
+}) {
+  const details = useData<Ticket>(() => api.ticket(id), onExpired, recent);
   const [ratingError, setRatingError] = useState('');
   const ticket = details.value;
   if (!ticket) return <><button className="back quiet" onClick={back}><ArrowLeft size={17} />返回工单列表</button><Loading label="正在获取工单详情…" error={details.error} retry={details.reload} /></>;
@@ -361,7 +363,7 @@ function TicketDetail({ api, id, onExpired, back, justCreated }: { api: Customer
   }
   return <>
     <button className="back quiet" onClick={back}><ArrowLeft size={17} />返回工单列表</button>
-    {justCreated && <p className="success" role="status"><Check size={19} />工单已提交，可在这里查看处理进度。</p>}
+    {recent && <p className="success" role="status"><Check size={19} />工单已提交，可在这里查看处理进度。</p>}
     <section className="panel page-panel">
       <div className="section-title spread"><span className="section-icon"><ClipboardList size={21} /></span><h1>工单详情</h1><span className={'badge ' + ticket.status}>{statuses[ticket.status]}</span></div>
       <div className="ticket-summary"><strong>{ticket.projectName}</strong><span>{ticket.number} · {ticket.category}</span><p className="break-text">{ticket.description}</p>
@@ -400,12 +402,12 @@ function TicketDetail({ api, id, onExpired, back, justCreated }: { api: Customer
 function App({ api }: { api: CustomerApi }) {
   const session = useData(() => api.session());
   const [route, setRoute] = useState(location.hash);
-  const [created, setCreated] = useState('');
+  const [created, setCreated] = useState<Ticket>();
   const [logoutError, setLogoutError] = useState('');
   const [loggingOut, setLoggingOut] = useState(false);
   const onExpired = useRef(() => {
     session.setValue(null);
-    setCreated('');
+    setCreated(undefined);
   }).current;
   useEffect(() => {
     const navigate = () => {
@@ -439,15 +441,17 @@ function App({ api }: { api: CustomerApi }) {
     <header className="header">
       <div className="brand"><span className="brand-icon"><Headset size={23} /></span><span><strong>艾服务</strong><small>客户服务</small></span></div>
     </header>
-    {demo && <div className="demo-banner">演示模式 · 数据保存在当前浏览器，不会发送短信或派单</div>}
+    {demo && <div className="demo-banner">浏览器演示 · 工单仅保存在当前浏览器</div>}
+    {session.value?.workEnvironment === 'demo' && <div className="demo-banner">演示工单 · 仅供本机体验 · 飞书卡片仅在真实联调入口发送</div>}
+    {session.value?.workEnvironment === 'pilot' && <div className="demo-banner">真实联调 · 测试工单会发给项目默认接单负责人</div>}
     <Message>{logoutError}</Message>
     {session.value === undefined ? <Loading label="正在检查登录状态…" error={session.error} retry={session.reload} /> :
       session.value === null ? <Login api={api} onLogin={(value) => { session.setValue(value); goto('home'); }} /> :
       <main className="workspace">
         {(list || newTicket) && <a className="back quiet" href="#home"><ArrowLeft size={17} />返回首页</a>}
-        {detail ? <TicketDetail key={detail} api={api} id={detail} onExpired={onExpired} back={() => goto('tickets')} justCreated={created === detail} /> :
+        {detail ? <TicketDetail key={detail} api={api} id={detail} onExpired={onExpired} back={() => goto('tickets')} recent={created?.id === detail ? created : undefined} /> :
           list ? <TicketList api={api} onExpired={onExpired} open={(id) => goto('tickets/' + id)} /> :
-          newTicket ? <TicketForm api={api} session={session.value} onExpired={onExpired} onCreated={(id) => { setCreated(id); goto('tickets/' + id); }} /> :
+          newTicket ? <TicketForm api={api} session={session.value} onExpired={onExpired} onCreated={(ticket) => { setCreated(ticket); goto('tickets/' + ticket.id); }} /> :
           <ServiceHome api={api} onExpired={onExpired} logout={logout} loggingOut={loggingOut} />}
       </main>}
   </div>;
