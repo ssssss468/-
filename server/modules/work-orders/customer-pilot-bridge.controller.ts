@@ -38,6 +38,8 @@ export class CustomerPilotBridge {
         return this.orders.customerDetail(id, identity);
       case 'create':
         return this.orders.create(identity, body, files);
+      case 'confirmVisit':
+        return this.orders.confirmVisit(id, identity, body);
       case 'rate':
         return this.orders.rate(id, identity, body);
       case 'photo': {

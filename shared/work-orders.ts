@@ -7,6 +7,9 @@ export interface WorkAppointment {
   end: string;
 }
 
+export interface VisitContact { name: string; phone: string; address: string }
+export interface WorkVisit { state: 'pending' | 'confirmed'; contact?: VisitContact; radius?: number }
+
 export interface WorkSchedule {
   from: string;
   to: string;
@@ -70,6 +73,7 @@ export interface WorkOrderDetail extends WorkListItem {
   contactedAt?: string;
   communication?: WorkCommunication;
   appointment?: WorkAppointment;
+  visit?: WorkVisit;
   transferRestricted?: boolean;
   calendarSync?: 'pending' | 'synced';
   contact?: { name: string; phone: string };
@@ -91,6 +95,7 @@ export interface WorkOrderDetail extends WorkListItem {
 
 export interface WorkArchiveDetail extends WorkListItem {
   createdAt: string;
+  visit?: WorkVisit;
   contact: { name: string; phone: string };
   appointment?: WorkAppointment;
   communication?: WorkCommunication;

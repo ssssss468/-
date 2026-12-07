@@ -37,6 +37,9 @@ export interface Ticket {
   createdAt: string;
   updatedAt: string;
   appointmentAt?: string;
+  visit?: { state: 'pending' | 'confirmed'; contact?: { name: string; phone: string; address: string }; radius?: number };
+  visitToken?: string;
+  visitAddresses?: { id: string; label: string; address: string; hasLocation: boolean }[];
   contact?: Contact;
   serviceContact?: ServiceContact;
   resolution?: {
@@ -58,6 +61,8 @@ export interface TicketInput {
   requestId: string;
 }
 
+export interface VisitConfirmation { token: string; choice: string; name: string; phone: string; address?: string; latitude?: number; longitude?: number; accuracy?: number }
+
 export interface CustomerApi {
   session(): Promise<Session | null>;
   sendCode(phone: string): Promise<{ retryAfterSeconds: number }>;
@@ -67,6 +72,7 @@ export interface CustomerApi {
   tickets(): Promise<Ticket[]>;
   ticket(id: string): Promise<Ticket>;
   createTicket(input: TicketInput): Promise<Ticket>;
+  confirmVisit(id: string, input: VisitConfirmation): Promise<Ticket>;
   rateTicket(id: string, score: number, comment: string): Promise<Ticket>;
 }
 
@@ -133,5 +139,6 @@ export const liveApi: CustomerApi = {
     input.files.forEach((file) => body.append('files', file));
     return request('/tickets', { method: 'POST', body });
   },
+  confirmVisit: (id, input) => request('/tickets/' + encodeURIComponent(id) + '/visit-confirmation', json(input)),
   rateTicket: (id, score, comment) => request('/tickets/' + encodeURIComponent(id) + '/rating', json({ score, comment })),
 };

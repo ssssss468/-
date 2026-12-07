@@ -186,6 +186,7 @@ export class WorkDirectory {
         number: text(row.fields['项目编号']), status: text(row.fields['项目状态']),
         responsibility: text(row.fields['接单责任归属']), serviceScope: text(row.fields['服务范围说明']),
       },
+      checkInRadius: Number.isFinite(radius) && radius > 0 ? radius : undefined,
       site: Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 && radius > 0 ?
         { latitude, longitude, radius } : undefined,
     };

@@ -41,7 +41,11 @@ function ArchiveDetail({ id, project }: { id: string; project: string }) {
           <div><dt>当前负责人</dt><dd>{item.assignee?.name ?? '待派单'}</dd></div>
           <div><dt>提交时间</dt><dd>{time(item.createdAt)}</dd></div>
           <div><dt>问题描述</dt><dd>{item.description}</dd></div>
-          {item.appointment && <div><dt>上门预约</dt><dd>{time(item.appointment.start)}</dd></div>}
+          {item.appointment && <div><dt>上门预约</dt><dd>{time(item.appointment.start)}{item.visit?.state === 'pending' && ' · 待客户确认'}</dd></div>}
+          {item.visit?.contact && <>
+            <div><dt>上门地址</dt><dd>{item.visit.contact.address}</dd></div>
+            <div><dt>上门联系人</dt><dd>{item.visit.contact.name} · {item.visit.contact.phone}</dd></div>
+          </>}
           {item.resolution && <>
             <div><dt>问题原因</dt><dd>{item.resolution.cause}</dd></div>
             <div><dt>解决方式</dt><dd>{item.resolution.solution}</dd></div>

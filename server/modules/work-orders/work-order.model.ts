@@ -1,4 +1,4 @@
-import type { WorkCommunication, WorkHistory, WorkMode, WorkPerson, WorkProjectProfile, WorkStage, WorkStatus } from '../../../shared/work-orders';
+import type { VisitContact, WorkCommunication, WorkHistory, WorkMode, WorkPerson, WorkProjectProfile, WorkStage, WorkStatus } from '../../../shared/work-orders';
 
 export interface StaffIdentity extends WorkPerson { userId: string; openId: string; providerId?: string }
 export interface StoredPhoto { id: string; token: string; name: string; mime: string }
@@ -45,6 +45,8 @@ export interface WorkOrder {
   resolution?: { cause: string; solution: string };
   appointmentAt?: string;
   appointmentEnd?: string;
+  visit?: { token: string; confirmed?: LocatedVisitContact };
+  previousVisit?: LocatedVisitContact;
   calendar?: { requestId: string; pending: boolean; eventId?: string; calendarId?: string; creation?: { start: string; end: string }; applied?: { start: string; end: string; openId: string } };
   photos: StoredPhoto[];
   customerPhotos: StoredPhoto[];
@@ -57,6 +59,7 @@ export interface WorkOrder {
   updatedAt: string;
 }
 
+type LocatedVisitContact = VisitContact & { site: SiteLocation; confirmedAt: string };
 export interface SiteLocation { latitude: number; longitude: number; radius: number }
 export interface CustomerIdentity { id: string; name: string; phone: string; projectScope?: string; excludeDemoProjects?: boolean }
 export interface WorkProject {
@@ -66,6 +69,7 @@ export interface WorkProject {
   owner?: StaffIdentity;
   profile?: Pick<WorkProjectProfile, 'number' | 'status' | 'responsibility' | 'serviceScope'>;
   site?: SiteLocation;
+  checkInRadius?: number;
 }
 
 export const activeTask = (ticket: WorkOrder) => ticket.tasks.at(-1);
