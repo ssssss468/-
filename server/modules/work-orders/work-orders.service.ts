@@ -129,6 +129,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     const { id, number, projectName, category, description, status, updatedAt } = ticket;
     const task = activeTask(ticket);
     return { id, number, projectName, category, description, status, updatedAt, historical,
+      awaitingVisit: !historical && task?.status === 'accepted' && taskStage(ticket) === 'visit' && !!appointment(ticket) && !ticket.checkIn,
       assignee: task ? asPerson(task.assignee) : undefined };
   }
 
@@ -187,22 +188,19 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     const from = Date.parse(action.start);
     if (!Number.isFinite(from) || from <= Date.parse(at)) throw new BadRequestException('预约时间须晚于当前时间。');
     const booked = { start: new Date(from).toISOString(), end: new Date(from + duration * 60000).toISOString() };
-    const transfer = Boolean(action.staffId && action.staffId !== actor.id);
-    const target = transfer ? await this.directory.transferTarget(required(action.staffId, 80, '上门人员')) : actor;
-    if (!target) throw new BadRequestException('请选择已绑定飞书账号的在岗服务人员。');
-    const reason = transfer ? required(action.reason, 300, '转派原因') : undefined;
-    const planned = await this.store.list('当前负责人ID', target.id);
+    if ('staffId' in action) throw new BadRequestException('请刷新页面，使用转派上门功能。');
+    const planned = await this.store.list('当前负责人ID', actor.id);
     if (planned.some((other) => {
       const slot = appointment(other);
       return other.id !== ticket.id && other.status !== 'closed' && slot && overlaps(booked, slot);
     })) throw new ConflictException('该服务人员在这段时间已有上门预约，请更换时间。');
     const applied = ticket.calendar?.applied;
-    const scan = applied?.openId === target.openId ?
+    const scan = applied?.openId === actor.openId ?
       { start: applied.start < booked.start ? applied.start : booked.start, end: applied.end > booked.end ? applied.end : booked.end } : booked;
-    const busy = await this.calendarBusy(target, scan.start, scan.end);
+    const busy = await this.calendarBusy(actor, scan.start, scan.end);
     let oldSlotSkipped = false;
     if (busy?.some((slot) => {
-      if (applied?.openId === target.openId && !oldSlotSkipped &&
+      if (applied?.openId === actor.openId && !oldSlotSkipped &&
           Date.parse(slot.start) === Date.parse(applied.start) && Date.parse(slot.end) === Date.parse(applied.end)) {
         oldSlotSkipped = true;
         return false;
@@ -214,23 +212,45 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     ticket.appointmentAt = booked.start;
     ticket.appointmentEnd = booked.end;
     markVisitCalendar(ticket);
-    if (stage === 'intake' || transfer) {
-      task.status = transfer ? 'transferred' : 'completed';
+    if (stage === 'intake') {
+      task.status = 'completed';
       task.endedAt = at;
-      const visit = newTask(target, at, 'visit');
-      if (!transfer) {
-        visit.status = 'accepted';
-        visit.acceptedAt = at;
-        visit.notify = false;
-      }
+      const visit = newTask(actor, at, 'visit');
+      visit.status = 'accepted';
+      visit.acceptedAt = at;
+      visit.notify = false;
       ticket.tasks.push(visit);
     }
-    ticket.status = transfer ? 'waiting' : 'working';
+    ticket.status = 'working';
     const summary = appointmentTime.format(new Date(from));
-    event(ticket, transfer ? '预约上门并转派' : stage === 'visit' ? '调整上门预约' : '确认上门预约',
-      actor.name, at, reason ? summary + ' · ' + target.name + ' · ' + reason : summary);
+    event(ticket, previous ? '调整上门预约' : '确认上门预约', actor.name, at, summary);
     ticket.timeline.push({ status: 'in_progress', at, message: '已预约上门，时间为 ' + summary + '。' });
-    return transfer;
+  }
+
+  private async transferVisit(ticket: WorkOrder, task: WorkTask, actor: StaffIdentity,
+    action: Extract<WorkAction, { type: 'transferVisit' }>, at: string) {
+    if (ticket.checkIn) throw new ConflictException('到场打卡后无法转派。');
+    const staffId = required(action.staffId, 80, '上门人员');
+    const providerId = required(action.providerId, 80, '转派服务商');
+    const reason = required(action.reason, 300, '转派原因');
+    const target = await this.directory.transferTarget(staffId);
+    if (!target || target.id === actor.id || target.providerId !== providerId)
+      throw new BadRequestException('请选择该服务商下已绑定飞书账号的其他在岗人员。');
+    const [provider] = await this.directory.transferProviders([target]);
+    if (!provider) throw new BadRequestException('转派服务商不存在，请刷新后重试。');
+    if (taskStage(ticket) === 'intake') this.recordCommunication(ticket, task, actor, action.communication, at);
+    const previous = appointment(ticket);
+    ticket.appointmentAt = undefined;
+    ticket.appointmentEnd = undefined;
+    if (ticket.calendar) markVisitCalendar(ticket);
+    ticket.mode = 'onsite';
+    task.status = 'transferred';
+    task.endedAt = at;
+    ticket.tasks.push(newTask(target, at, 'visit'));
+    ticket.status = 'waiting';
+    event(ticket, '转派上门', actor.name, at, provider.name + ' · ' + target.name + ' · ' + reason);
+    customerEvent(ticket, at, previous ?
+      '原预约已取消，新的服务人员接单后将与您重新预约。' : '已转派上门服务，新的服务人员接单后将与您预约。');
   }
 
   private photos(ticket: WorkOrder, photos: StoredPhoto[], client: 'staff' | 'customer' | 'archive') {
@@ -310,6 +330,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
       canHandle && stage === 'visit' && !ticket.checkIn ? this.directory.project(ticket.projectId, false) : undefined,
       canDispatch || (canHandle && (stage === 'intake' || !ticket.checkIn)) && !(onlineWorkPilot() && pilotStaff().length === 1 && !canDispatch) ? this.directory.transferCandidates() : [],
     ]);
+    const otherStaff = candidates.filter((person) => person.id !== task?.assignee.id);
     return {
       ...this.summary(ticket, historical), address: ticket.address, projectId: ticket.projectId,
       stage, contactedAt: task?.contactedAt, appointment: appointment(ticket),
@@ -324,7 +345,8 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
       customerPhotos: historical ? [] : this.photos(ticket, ticket.customerPhotos, 'staff'),
       history: ticket.history.filter((entry) => entry.label !== '选择处理方式').map((entry) =>
         entry.label === '提交结果并办结' && !entry.resolution ? { ...entry, resolution: ticket.resolution } : entry),
-      candidates: candidates.filter((person) => person.id !== task?.assignee.id).map(asPerson),
+      candidates: canDispatch ? otherStaff.map(asPerson) : [],
+      transferProviders: canHandle ? await this.directory.transferProviders(otherStaff) : [],
       canAccept, canAssign: canDispatch,
       canHandle, canCheckIn: Boolean(project?.site),
       pilot: onlineWorkPilot() && ticket.projectId === pilotProject(),
@@ -351,7 +373,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
           customerEvent(ticket, at, '服务人员已接单。');
         }
       } else if (action.type === 'assign') {
-        if (ticket.status !== 'unassigned') throw new ConflictException('请在预约上门时选择转派人员。');
+        if (ticket.status !== 'unassigned') throw new ConflictException('请在工单处理页选择转派上门。');
         const reason = required(action.reason, 300, '派单原因');
         const target = await this.directory.transferTarget(required(action.staffId, 80, '处理人员'));
         if (!target) throw new BadRequestException('请选择已绑定飞书账号的在岗服务人员。');
@@ -371,7 +393,10 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
           if (action.mode !== 'remote') throw new BadRequestException('上门处理需要提交预约时间。');
           return { ticket, transferred: false };
         } else if (action.type === 'schedule') {
-          changedHandler = await this.scheduleVisit(ticket, task, actor, action, at);
+          await this.scheduleVisit(ticket, task, actor, action, at);
+        } else if (action.type === 'transferVisit') {
+          await this.transferVisit(ticket, task, actor, action, at);
+          changedHandler = true;
         } else if (action.type === 'cancelVisit') {
           if (taskStage(ticket) !== 'visit' || !appointment(ticket) || ticket.checkIn)
             throw new ConflictException('仅未打卡的上门预约可以取消。');

@@ -21,6 +21,7 @@ export const workStatuses: Record<WorkStatus, string> = {
 };
 
 export interface WorkPerson { id: string; name: string; phone?: string }
+export interface WorkTransferProvider { id: string; name: string; staff: Pick<WorkPerson, 'id' | 'name'>[] }
 export interface WorkPhoto { id: string; name: string; url: string }
 export interface WorkCommunication {
   situation: string;
@@ -56,6 +57,7 @@ export interface WorkListItem {
   description: string;
   status: WorkStatus;
   historical: boolean;
+  awaitingVisit?: boolean;
   assignee?: WorkPerson;
   updatedAt: string;
 }
@@ -78,6 +80,7 @@ export interface WorkOrderDetail extends WorkListItem {
   customerPhotos: WorkPhoto[];
   history: WorkHistory[];
   candidates: WorkPerson[];
+  transferProviders?: WorkTransferProvider[];
   canAccept: boolean;
   canAssign: boolean;
   canHandle: boolean;
@@ -101,7 +104,8 @@ export interface WorkArchiveDetail extends WorkListItem {
 export type WorkAction = { type: 'accept' } |
   { type: 'assign'; staffId: string; reason: string } |
   { type: 'contact'; communication?: WorkCommunication } |
-  { type: 'schedule'; start: string; durationMinutes?: number; staffId?: string; reason?: string; communication?: WorkCommunication } |
+  { type: 'schedule'; start: string; durationMinutes?: number; communication?: WorkCommunication } |
+  { type: 'transferVisit'; providerId: string; staffId: string; reason: string; communication?: WorkCommunication } |
   { type: 'cancelVisit'; reason: string } |
   { type: 'mode'; mode: WorkMode } |
   { type: 'checkIn'; latitude: number; longitude: number; accuracy: number };

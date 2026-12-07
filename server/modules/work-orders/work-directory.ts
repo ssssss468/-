@@ -1,11 +1,12 @@
 import { ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { BaseRepository, type BaseFilter } from '../service-center/base.repository';
 import { effectiveStatus, ids, text, type BaseRow } from '../service-center/base-value';
+import type { WorkTransferProvider } from '../../../shared/work-orders';
 import { demoMode, onlineWorkPilot, pilotProject, pilotStaff, type CustomerIdentity, type StaffIdentity, type WorkProject } from './work-order.model';
 
 export const demoStaff: StaffIdentity[] = [
-  { id: 'staff-chen', userId: 'staff-chen', openId: 'demo-chen', name: '陈工', phone: '400-000-0000' },
-  { id: 'staff-li', userId: 'staff-li', openId: 'demo-li', name: '李工', phone: '400-000-0000' },
+  { id: 'staff-chen', providerId: 'demo-provider', userId: 'staff-chen', openId: 'demo-chen', name: '陈工', phone: '400-000-0000' },
+  { id: 'staff-li', providerId: 'demo-provider', userId: 'staff-li', openId: 'demo-li', name: '李工', phone: '400-000-0000' },
 ];
 const demoCustomer: CustomerIdentity = { id: 'demo-customer', name: '陈晓', phone: '13800138000' };
 const demoProject: WorkProject = {
@@ -17,7 +18,7 @@ const demoProject: WorkProject = {
 const eq = (field_name: string, value: string): BaseFilter => ({
   conjunction: 'and', conditions: [{ field_name, operator: 'is', value: [value] }],
 });
-const staffFields = ['姓名', '状态', '妙搭用户ID', '飞书OpenID', '对外服务电话'];
+const staffFields = ['姓名', '状态', '妙搭用户ID', '飞书OpenID', '对外服务电话', '所属服务商'];
 
 function staffFrom(row?: BaseRow): StaffIdentity | undefined {
   if (!row?.record_id || text(row.fields['状态']) !== '在岗') return undefined;
@@ -25,7 +26,7 @@ function staffFrom(row?: BaseRow): StaffIdentity | undefined {
   const openId = text(row.fields['飞书OpenID']);
   const name = text(row.fields['姓名']);
   if (!userId || !openId || !name) return undefined;
-  return { id: row.record_id, userId, openId, name, phone: text(row.fields['对外服务电话']) || undefined };
+  return { id: row.record_id, userId, openId, name, providerId: ids(row.fields['所属服务商'])[0], phone: text(row.fields['对外服务电话']) || undefined };
 }
 
 @Injectable()
@@ -143,6 +144,19 @@ export class WorkDirectory {
       cursor = next;
     } while (cursor);
     return [...people.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+  }
+
+  async transferProviders(candidates: StaffIdentity[]): Promise<WorkTransferProvider[]> {
+    const providerIds = [...new Set(candidates.flatMap((person) => person.providerId ? [person.providerId] : []))];
+    if (!providerIds.length) return [];
+    const providers = demoMode() ? [{ record_id: 'demo-provider', fields: { 服务商名称: '艾科智泊' } }] :
+      await this.base.batchGet('providers', providerIds);
+    return providers.flatMap((row) => {
+      const id = row.record_id;
+      const name = text(row.fields['服务商名称']);
+      return id && name ? [{ id, name, staff: candidates.filter((person) => person.providerId === id)
+        .map(({ id, name }) => ({ id, name })) }] : [];
+    }).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
   }
 
   async transferTarget(id: string) {
