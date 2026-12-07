@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import { configurableRoles } from '../../../../shared/admin-access';
+import { administratorRole, adminSections, adminSectionNames, editableAdminSections, type AdminSection, type ConfigurableRole } from '../../../../shared/admin-access';
 import { Button } from '@/components/ui/button';
 import { getApiErrorMessage } from '@/lib/api-error';
 import './after-sales.css';
@@ -16,7 +16,13 @@ async function request<T>(path: string, params?: object, data?: object): Promise
 }
 
 export default function PermissionsPage() {
-  const [role, setRole] = useState('aiservice_workArchive_read');
+  const [role, setRole] = useState(administratorRole);
+  const [creating, setCreating] = useState(false);
+  const [roleName, setRoleName] = useState('');
+  const [grants, setGrants] = useState<Partial<Record<AdminSection, 'read' | 'write'>>>({});
+  const roles = useQuery({
+    queryKey: ['access-roles'], queryFn: () => request<ConfigurableRole[]>('/roles'), retry: false,
+  });
   const [name, setName] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -48,6 +54,31 @@ export default function PermissionsPage() {
     }
   }
 
+  async function createRole(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const created = await request<ConfigurableRole>('/roles', undefined, {
+        name: roleName.trim(),
+        read: adminSections.filter((section) => grants[section]),
+        write: adminSections.filter((section) => grants[section] === 'write'),
+      });
+      await roles.refetch();
+      setRole(created.id);
+      setPage(1);
+      setCreating(false);
+      setRoleName('');
+      setGrants({});
+      setMessage('已创建 ' + created.label);
+    } catch (error) {
+      setError(getApiErrorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function find(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setQuery(name.trim());
@@ -59,10 +90,33 @@ export default function PermissionsPage() {
       <div className="permission-picker">
         <label><span>后台角色</span><select disabled={busy} value={role} onChange={(event) => {
           setRole(event.target.value); setPage(1); setRemoving(undefined); setMessage(''); setError('');
-        }}>{configurableRoles.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+        }}>{(roles.data ?? [{ id: administratorRole, label: '管理员' }]).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+        <Button variant="outline" disabled={busy} onClick={() => setCreating(!creating)}>{creating ? '取消新建' : '新建自定义角色'}</Button>
         <a className="after-back" href="https://miaoda.feishu.cn/" target="_blank" rel="noreferrer">妙搭应用角色管理</a>
       </div>
-      <p>可按模块给飞书账号分配查看或维护权限。管理员角色和群组授权在妙搭应用角色管理中配置。</p>
+      {roles.error && <p role="alert">{getApiErrorMessage(roles.error)}</p>}
+      <p>{role === administratorRole ? '管理员可访问全部后台模块，并维护支持编辑的数据。' :
+        '已授权模块：' + (roles.data?.find((item) => item.id === role)?.read.map((section) => adminSectionNames[section]).join('、') ?? '')}</p>
+      {creating && <form className="permission-form" onSubmit={createRole}>
+        <label htmlFor="new-role-name">角色名称</label>
+        <input id="new-role-name" value={roleName} maxLength={40} onChange={(event) => setRoleName(event.target.value)} />
+        <div className="after-table-wrap">
+          <table className="after-table">
+            <thead><tr><th>模块</th><th>权限</th></tr></thead>
+            <tbody>{adminSections.map((section) => <tr key={section}>
+              <td><label htmlFor={'grant-' + section}>{adminSectionNames[section]}</label></td>
+              <td><select id={'grant-' + section} value={grants[section] ?? ''} onChange={(event) => {
+                const level = event.target.value;
+                setGrants({ ...grants, [section]: level === 'read' || level === 'write' ? level : undefined });
+              }}>
+                <option value="">无权限</option><option value="read">查看</option>
+                {editableAdminSections.includes(section) && <option value="write">查看和维护</option>}
+              </select></td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        <div><Button type="submit" disabled={busy || !roleName.trim() || !Object.values(grants).some(Boolean)}>保存角色</Button></div>
+      </form>}
       <form className="permission-picker" onSubmit={find}>
         <label><span>搜索飞书账号</span><input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="姓名或邮箱" /></label>
         <Button type="submit" disabled={!name.trim() || busy}>搜索</Button>
@@ -70,7 +124,9 @@ export default function PermissionsPage() {
       {search.error && <p role="alert">{getApiErrorMessage(search.error)}</p>}
       {search.data && (search.data.length ? <ul className="permission-members">
         {search.data.map((user) => <li key={user.id}><span>{user.name}{user.department && ' · ' + user.department}</span>
-          <Button variant="outline" disabled={busy || members.data?.users.some((member) => member.id === user.id)} onClick={() => change(user, 'add')}>授权</Button>
+          <Button variant="outline" disabled={busy || members.data?.users.some((member) => member.id === user.id)} onClick={() => {
+            if (role !== administratorRole || window.confirm('确认把艾服务后台管理员权限授予 ' + user.name + '？')) void change(user, 'add');
+          }}>授权</Button>
         </li>)}
       </ul> : <p>未找到匹配的账号。</p>)}
       {message && <p role="status">{message}</p>}
@@ -82,10 +138,10 @@ export default function PermissionsPage() {
         members.error ? <p role="alert">{getApiErrorMessage(members.error)}</p> :
         members.data.users.length ? <ul className="permission-members">{members.data.users.map((user) =>
           <li key={user.id}><span>{user.name}{user.department && ' · ' + user.department}</span>
-            {removing === user.id ? <div>
+            {role !== administratorRole && (removing === user.id ? <div>
               <Button variant="ghost" disabled={busy} onClick={() => setRemoving(undefined)}>取消</Button>
               <Button variant="destructive" disabled={busy} onClick={() => change(user, 'remove')}>确认移除</Button>
-            </div> : <Button variant="ghost" disabled={busy} onClick={() => setRemoving(user.id)}>移除</Button>}
+            </div> : <Button variant="ghost" disabled={busy} onClick={() => setRemoving(user.id)}>移除</Button>)}
           </li>)}</ul> : <p>当前角色暂无直接授权的账号。</p>}
       <div className="after-pagination">
         {page > 1 && <Button variant="outline" onClick={() => setPage(page - 1)}>上一页</Button>}

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { workStatuses, type WorkArchiveDetail, type WorkListItem } from '../../../../shared/work-orders';
 import { Button } from '@/components/ui/button';
@@ -24,14 +24,14 @@ async function read<T>(url: string, params?: object): Promise<T> {
   return response.data;
 }
 
-function ArchiveDetail({ id }: { id: string }) {
+function ArchiveDetail({ id, project }: { id: string; project: string }) {
   const result = useQuery({
     queryKey: ['work-archive', id], queryFn: () => read<WorkArchiveDetail>(endpoint + '/' + encodeURIComponent(id)), retry: false,
   });
   const [error, setError] = useState('');
   const item = result.data;
   return <>
-    <Link className="after-back" to="/work-archive">返回售后工单</Link>
+    <Link className="after-back" to={project ? '/work-archive?project=' + encodeURIComponent(project) : '/work-archive'}>返回售后工单</Link>
     {!item ? <p role="status">{result.error ? getApiErrorMessage(result.error) : '正在读取工单…'}</p> : <div className="after-detail">
       <section className="after-panel after-summary">
         <h1>{item.number}</h1>
@@ -75,9 +75,11 @@ function ArchiveDetail({ id }: { id: string }) {
   </>;
 }
 
-function ArchiveList() {
-  const [draft, setDraft] = useState(initial);
-  const [filters, setFilters] = useState(initial);
+function ArchiveList({ project }: { project: string }) {
+  const startingFilters = { ...initial, project };
+  const [draft, setDraft] = useState(startingFilters);
+  const [filters, setFilters] = useState(startingFilters);
+  const projectQuery = project ? '?project=' + encodeURIComponent(project) : '';
   const [pages, setPages] = useState<string[]>([]);
   const cursor = pages.at(-1);
   const choices = useQuery({
@@ -98,7 +100,8 @@ function ArchiveList() {
     setPages([]);
   }
   return <>
-    <header className="page-heading"><h1>售后工单</h1></header>
+    {project && <Link className="after-back" to={'/projects/' + encodeURIComponent(project)}>返回项目档案</Link>}
+    <header className="page-heading"><h1>{project ? '项目售后工单' : '售后工单'}</h1></header>
     <section className="after-panel">
       <form className="after-filters" onSubmit={search}>
         <div><label htmlFor="archive-number">工单号</label>
@@ -109,9 +112,9 @@ function ArchiveList() {
           {Object.entries(workStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></div>
         <div><label htmlFor="archive-project">项目</label>
-        <select id="archive-project" value={draft.project} onChange={(event) => setDraft({ ...draft, project: event.target.value })}>
-          <option value="">全部项目</option>
-          {choices.data?.projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        <select id="archive-project" disabled={!!project} value={draft.project} onChange={(event) => setDraft({ ...draft, project: event.target.value })}>
+          {project ? <option value={project}>{choices.data?.projects.find((item) => item.id === project)?.name ?? '当前项目'}</option> : <option value="">全部项目</option>}
+          {!project && choices.data?.projects.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
         </select></div>
         <div><label htmlFor="archive-handler">当前处理人</label>
         <select id="archive-handler" value={draft.handler} onChange={(event) => setDraft({ ...draft, handler: event.target.value })}>
@@ -130,11 +133,11 @@ function ArchiveList() {
           <table className="after-table">
             <thead><tr><th>工单号</th><th>项目</th><th>问题类型</th><th>状态</th><th>当前处理人</th><th>最后更新</th><th>操作</th></tr></thead>
             <tbody>{result.data.orders.map((order) => <tr key={order.id}>
-              <td><Link to={'/work-archive/' + order.id}>{order.number}</Link></td>
+              <td><Link to={'/work-archive/' + order.id + projectQuery}>{order.number}</Link></td>
               <td>{order.projectName}</td><td>{order.category}</td>
               <td><span className={'after-status ' + order.status}>{workStatuses[order.status]}</span></td>
               <td>{order.assignee?.name ?? '待派单'}</td><td>{time(order.updatedAt)}</td>
-              <td><Link to={'/work-archive/' + order.id} aria-label={'查看 ' + order.number}>查看详情</Link></td>
+              <td><Link to={'/work-archive/' + order.id + projectQuery} aria-label={'查看 ' + order.number}>查看详情</Link></td>
             </tr>)}</tbody>
           </table>
         </div> : <p>本页暂无符合条件的工单。</p>}
@@ -149,5 +152,7 @@ function ArchiveList() {
 
 export default function WorkArchivePage() {
   const { id } = useParams();
-  return <div className="after-sales">{id ? <ArchiveDetail key={id} id={id} /> : <ArchiveList />}</div>;
+  const [params] = useSearchParams();
+  const project = params.get('project') ?? '';
+  return <div className="after-sales">{id ? <ArchiveDetail key={id} id={id} project={project} /> : <ArchiveList key={project} project={project} />}</div>;
 }
