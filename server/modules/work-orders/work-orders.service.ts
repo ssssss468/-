@@ -120,7 +120,8 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
 
   private async forCustomer(id: string, customer: CustomerIdentity) {
     const ticket = await this.get(id);
-    if (ticket.customerId !== customer.id) throw new NotFoundException('工单不存在。');
+    if (ticket.customerId !== customer.id || (customer.projectScope && ticket.projectId !== customer.projectScope))
+      throw new NotFoundException('工单不存在。');
     return ticket;
   }
 
@@ -467,7 +468,8 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
 
   async customerList(customer: CustomerIdentity) {
     const items = await this.store.list('客户ID', customer.id);
-    return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((item) => this.publicTicket(item));
+    return items.filter((item) => !customer.projectScope || item.projectId === customer.projectScope)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map((item) => this.publicTicket(item));
   }
 
   async customerDetail(id: string, customer: CustomerIdentity) {
@@ -482,9 +484,10 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
       const digest = createHash('sha256').update(customer.id + ':' + requestId).digest('hex');
       const id = digest.slice(0, 8) + '-' + digest.slice(8, 12) + '-4' + digest.slice(13, 16) +
         '-8' + digest.slice(17, 20) + '-' + digest.slice(20, 32);
-      const existing = await this.store.get(id);
-      if (existing) return this.publicTicket(existing);
       const projectId = required(body.projectId, 80, '报修项目');
+      if (customer.projectScope && customer.projectScope !== projectId) throw new ForbiddenException('没有该项目的报修权限。');
+      const existing = await this.store.get(id);
+      if (existing) return this.publicTicket(await this.forCustomer(id, customer));
       if (!await this.directory.canReport(customer, projectId))
         throw new ForbiddenException('没有该项目的报修权限。');
       const project = await this.directory.project(projectId);

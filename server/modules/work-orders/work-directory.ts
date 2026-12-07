@@ -44,14 +44,14 @@ export class WorkDirectory {
     return identity;
   }
 
-  async customer(phone: string): Promise<CustomerIdentity | undefined> {
+  async customer(phone: string, formal = false): Promise<CustomerIdentity | undefined> {
     if (demoMode()) return phone === demoCustomer.phone ? demoCustomer : undefined;
-    const response = await this.base.search('contacts', ['姓名', '电话', '状态'], eq('电话', phone), undefined, 10);
+    const response = await this.base.search('contacts', ['姓名', '电话', '状态', '演示数据'], eq('电话', phone), undefined, 10);
     const rows = (response.items ?? []).filter((row) =>
       text(row.fields['状态']) === '有效' && text(row.fields['电话']).trim() === phone);
     const row = rows[0];
-    return rows.length === 1 && !response.has_more && row.record_id ?
-      { id: row.record_id, name: text(row.fields['姓名']), phone } : undefined;
+    return rows.length === 1 && !response.has_more && row.record_id && (!formal || row.fields['演示数据'] !== true) ?
+      { id: row.record_id, name: text(row.fields['姓名']), phone, excludeDemoProjects: formal } : undefined;
   }
 
   private async allowedProjects(customer: CustomerIdentity) {
@@ -76,18 +76,22 @@ export class WorkDirectory {
   }
 
   async canReport(customer: CustomerIdentity, projectId: string) {
-    const selected = pilotProject();
-    return (!selected || selected === projectId) && (await this.allowedProjects(customer)).has(projectId);
+    const selected = customer.projectScope ?? pilotProject();
+    if (selected && selected !== projectId || !(await this.allowedProjects(customer)).has(projectId)) return false;
+    if (!customer.excludeDemoProjects) return true;
+    const project = await this.base.get('projects', projectId);
+    return Boolean(project && project.fields['演示数据'] !== true);
   }
 
   async projects(customer: CustomerIdentity) {
     if (demoMode()) return [demoProject].map(({ id, name, address }) => ({ id, name, address }));
     const allowed = await this.allowedProjects(customer);
-    const selected = pilotProject();
+    const selected = customer.projectScope ?? pilotProject();
     if (selected) return allowed.has(selected) ? (await this.base.batchGet('projects', [selected])).flatMap((row) =>
       row.record_id && row.fields['演示数据'] === true ?
         [{ id: row.record_id, name: text(row.fields['项目名称']), address: text(row.fields['详细地址']) }] : []) : [];
-    return (await this.base.batchGet('projects', [...allowed])).flatMap((row) => row.record_id ?
+    return (await this.base.batchGet('projects', [...allowed])).flatMap((row) => row.record_id &&
+      (!customer.excludeDemoProjects || row.fields['演示数据'] !== true) ?
       [{ id: row.record_id, name: text(row.fields['项目名称']), address: text(row.fields['详细地址']) }] : []);
   }
 
