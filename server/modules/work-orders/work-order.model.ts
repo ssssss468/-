@@ -1,4 +1,4 @@
-import type { WorkHistory, WorkMode, WorkPerson, WorkProjectProfile, WorkStage, WorkStatus } from '../../../shared/work-orders';
+import type { WorkCommunication, WorkHistory, WorkMode, WorkPerson, WorkProjectProfile, WorkStage, WorkStatus } from '../../../shared/work-orders';
 
 export interface StaffIdentity extends WorkPerson { userId: string; openId: string }
 export interface StoredPhoto { id: string; token: string; name: string; mime: string }
@@ -10,6 +10,7 @@ export interface WorkTask {
   assignedAt: string;
   stage?: WorkStage;
   contactedAt?: string;
+  communication?: WorkCommunication;
   acceptedAt?: string;
   endedAt?: string;
   notify?: boolean;

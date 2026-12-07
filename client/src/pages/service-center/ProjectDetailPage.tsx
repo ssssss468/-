@@ -40,9 +40,12 @@ import ProjectPeoplePanel from './ProjectPeoplePanel';
 import ProjectGridPanel from './ProjectGridPanel';
 import DispatchOwner from './DispatchOwner';
 
-export default function ProjectDetailPage() {
-  const { id = '' } = useParams();
+export default function ProjectDetailPage({ projectId, returnTo }: { projectId?: string; returnTo?: string }) {
+  const params = useParams();
+  const id = projectId ?? params.id ?? '';
   const { metadata, version, changed } = useService();
+  const connected = Boolean(projectId || metadata?.connected);
+  const writesEnabled = !returnTo && Boolean(metadata?.writesEnabled);
   const [tab, setTab] = useState('overview');
   const [editor, setEditor] = useState<{
     entity: EntityKey;
@@ -58,7 +61,7 @@ export default function ProjectDetailPage() {
   const project = useQuery({
     queryKey: ['project', id, version],
     queryFn: () => serviceCenter.get('projects', id),
-    enabled: metadata.connected,
+    enabled: connected,
   });
   const units = useQuery({
     queryKey: ['project-units', id, version],
@@ -168,7 +171,7 @@ export default function ProjectDetailPage() {
           </div>
           <div className="relation-information">
             <div className="relation-title">
-              <h3>{archiveId ? <Link to={'/directory/' + (isContact ? 'contacts' : 'parties') + '/' + archiveId}>{name}</Link> : name}</h3>
+              <h3>{archiveId && !returnTo ? <Link to={'/directory/' + (isContact ? 'contacts' : 'parties') + '/' + archiveId}>{name}</Link> : name}</h3>
               {row.values['主要联系人'] === true && (
                 <span className="primary-tag">主要联系人</span>
               )}
@@ -227,12 +230,12 @@ export default function ProjectDetailPage() {
             </small>
           </div>
         </div>
-        {metadata.writesEnabled && (
+        {writesEnabled && (
           <div className="relation-actions">
             <Button
               size="sm"
               variant="ghost"
-              disabled={!metadata.writesEnabled}
+              disabled={!writesEnabled}
               onClick={() => setEditor({ entity: key, record: row })}
             >
               <Edit3 size={14} />
@@ -244,7 +247,7 @@ export default function ProjectDetailPage() {
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={!metadata.writesEnabled}
+                    disabled={!writesEnabled}
                     onClick={() => setHandover(row)}
                   >
                     <ArrowRightLeft size={14} />
@@ -254,7 +257,7 @@ export default function ProjectDetailPage() {
                 <Button
                   size="sm"
                   variant="ghost"
-                  disabled={!metadata.writesEnabled}
+                  disabled={!writesEnabled}
                   onClick={() => {
                     setError('');
                     setEnding({ key, record: row });
@@ -269,7 +272,7 @@ export default function ProjectDetailPage() {
       </article>
     );
   };
-  if (project.isPending && metadata.connected)
+  if (project.isPending && connected)
     return (
       <div className="page-loading">
         <LoaderCircle className="spin" />
@@ -279,9 +282,9 @@ export default function ProjectDetailPage() {
   if (project.error || !project.data)
     return (
       <div className="business-page">
-        <Link to="/projects" className="back-link">
+        <Link to={returnTo ?? '/projects'} className="back-link">
           <ArrowLeft size={16} />
-          返回项目清单
+          {returnTo ? '返回工单' : '返回项目清单'}
         </Link>
         <div className="empty-state">
           <Building2 size={32} />
@@ -300,9 +303,9 @@ export default function ProjectDetailPage() {
   const row: BusinessRecord = project.data;
   return (
     <div className="business-page project-detail">
-      <Link to="/projects" className="back-link">
+      <Link to={returnTo ?? '/projects'} className="back-link">
         <ArrowLeft size={16} />
-        返回项目清单
+        {returnTo ? '返回工单' : '返回项目清单'}
       </Link>
       <div className="project-heading">
         <div className="project-building">
@@ -325,14 +328,14 @@ export default function ProjectDetailPage() {
           >
             {display(row, '项目状态')}
           </span>
-          <Button
+          {!returnTo && <Button
             variant="outline"
-            disabled={!metadata.writesEnabled}
+            disabled={!writesEnabled}
             onClick={() => setEditor({ entity: 'projects', record: row })}
           >
             <Edit3 size={15} />
             编辑项目
-          </Button>
+          </Button>}
         </div>
       </div>
       <div className="project-at-a-glance">
@@ -488,10 +491,10 @@ export default function ProjectDetailPage() {
                   <RefreshCw size={16} />
                   刷新
                 </Button>
-                {metadata.writesEnabled && (
+                {writesEnabled && (
                   <Button
                     size="sm"
-                    disabled={!metadata.writesEnabled}
+                    disabled={!writesEnabled}
                     onClick={() =>
                       setEditor({
                         entity:
@@ -539,7 +542,7 @@ export default function ProjectDetailPage() {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={!metadata.writesEnabled}
+                disabled={!writesEnabled}
                 onClick={() => setEditor({ entity: 'projects', record: row })}
               >
                 调整配置

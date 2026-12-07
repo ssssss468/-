@@ -162,7 +162,8 @@ export class WorkStore {
       ...history.map((event) => () => this.upsert('history', event.id, {
         工单: [ticket.rowId], 操作: event.label, 操作人: event.actor,
         操作时间: Date.parse(event.at), 说明: event.resolution ?
-          '问题原因：' + event.resolution.cause + '\n解决方式：' + event.resolution.solution : event.note ?? '',
+          '问题原因：' + event.resolution.cause + '\n解决方式：' + event.resolution.solution : event.communication ?
+          '联系后了解的情况：' + event.communication.situation + '\n后续安排：' + event.communication.arrangement : event.note ?? '',
       })),
     ];
     for (let offset = 0; offset < writes.length; offset += 5) {
