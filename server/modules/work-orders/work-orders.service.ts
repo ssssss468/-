@@ -3,7 +3,7 @@ import {
   NotFoundException, type OnModuleDestroy, type OnModuleInit,
 } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
-import type { WorkAction, WorkAppointment, WorkCommunication, WorkOrderDetail, WorkPerson, WorkProjectProfile, WorkSchedule, WorkStage } from '../../../shared/work-orders';
+import type { WorkAction, WorkAppointment, WorkArchiveDetail, WorkStatus, WorkCommunication, WorkOrderDetail, WorkPerson, WorkProjectProfile, WorkSchedule, WorkStage } from '../../../shared/work-orders';
 import {
   activeTask, appointment, demoMode, onlineWorkPilot, pilotProject, pilotStaff, taskStage, type CustomerIdentity, type StaffIdentity, type StoredPhoto,
   type UploadedPhoto, type WorkOrder, type WorkTask,
@@ -132,13 +132,12 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
   }
 
   async list(actor: StaffIdentity) {
-    const [own, waiting, handled] = await Promise.all([
+    const [own, handled] = await Promise.all([
       this.store.list('当前负责人ID', actor.id),
-      this.dispatchPermission(actor) ? this.store.list('内部状态', '待派单') : [],
       this.store.handledBy(actor.id),
     ]);
     const items = new Map(handled.map((ticket) => [ticket.id, this.summary(ticket, true)]));
-    for (const ticket of [...own, ...waiting]) items.set(ticket.id, this.summary(ticket));
+    for (const ticket of own) items.set(ticket.id, this.summary(ticket));
     return [...items.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
@@ -233,8 +232,9 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     return transfer;
   }
 
-  private photos(ticket: WorkOrder, photos: StoredPhoto[], client: 'staff' | 'customer') {
-    const base = client === 'staff' ? '/api/work-orders/' : '/api/customer/tickets/';
+  private photos(ticket: WorkOrder, photos: StoredPhoto[], client: 'staff' | 'customer' | 'archive') {
+    const paths = { staff: '/api/work-orders/', customer: '/api/customer/tickets/', archive: '/api/work-archive/' };
+    const base = paths[client];
     return photos.map(({ id, name }) => ({ id, name, url: base + ticket.id + '/photos/' + id }));
   }
 
@@ -242,15 +242,42 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     return this.staffDetail(await this.get(id), actor);
   }
 
-  async projectProfile(id: string, actor: StaffIdentity): Promise<WorkProjectProfile | { projectId: string }> {
+  async archive(cursor?: string, status?: WorkStatus, keyword?: string, handler?: string, projectId?: string, day?: string) {
+    const page = await this.store.archive(cursor, status, keyword, handler, projectId, day);
+    return { next: page.next, orders: page.orders.map((ticket) => this.summary(ticket)) };
+  }
+
+  async archiveDetail(id: string): Promise<WorkArchiveDetail> {
+    const ticket = await this.get(id);
+    return {
+      ...this.summary(ticket), createdAt: ticket.createdAt, contact: ticket.contact,
+      appointment: appointment(ticket), resolution: ticket.resolution,
+      communication: ticket.history.filter((entry) => entry.communication).at(-1)?.communication,
+      history: ticket.history.filter((entry) => entry.label !== '选择处理方式'),
+      tasks: ticket.tasks.map(({ id, assignee, stage, status, assignedAt, acceptedAt, endedAt }) =>
+        ({ id, assignee: assignee.name, stage, status, assignedAt, acceptedAt, endedAt })),
+      customerPhotos: this.photos(ticket, ticket.customerPhotos, 'archive'),
+      photos: this.photos(ticket, ticket.photos, 'archive'),
+    };
+  }
+
+  async archivePhoto(id: string, photoId: string) {
+    const ticket = await this.get(id);
+    const photo = [...ticket.customerPhotos, ...ticket.photos].find((entry) => entry.id === photoId);
+    if (!photo) throw new NotFoundException('照片不存在。');
+    return photo;
+  }
+
+  async projectProfile(id: string, actor: StaffIdentity, fullProfile = false): Promise<WorkProjectProfile | { projectId: string }> {
     const ticket = await this.forStaff(id, actor);
-    if (!demoMode()) return { projectId: ticket.projectId };
+    if (!demoMode() && fullProfile) return { projectId: ticket.projectId };
     const project = await this.directory.project(ticket.projectId, false);
     return {
       projectId: project.id, name: project.name, address: project.address,
       number: project.profile?.number ?? '', status: project.profile?.status ?? '',
       responsibility: project.profile?.responsibility ?? '', serviceScope: project.profile?.serviceScope ?? '',
-      services: [{ id: 'demo', name: '现场检查与故障处理', status: '服务中', scope: '' }],
+      services: demoMode() ? [{ id: 'demo', name: '现场检查与故障处理', status: '服务中', scope: '' }] : [],
+      serviceNote: project.profile?.serviceScope,
     };
   }
 

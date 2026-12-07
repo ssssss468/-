@@ -41,3 +41,11 @@ npm run h5:integration
 - `AISERVICE_CUSTOMER_ORIGIN` 填客户站点的准确 origin，`AISERVICE_CUSTOMER_SESSION_SECRET` 设为至少 32 字符的随机密钥。短信对接通过 `AISERVICE_SMS_PROVIDER_URL` 和 `AISERVICE_SMS_PROVIDER_TOKEN`。适配服务接收 `POST /send` 的 `{ phone }` 和 `POST /verify` 的 `{ phone, code }`，以 Bearer token 验证请求，成功返回 `{ "ok": true }`。短信适配服务负责限流、验证码有效期、错误次数限制和一次性校验。
 
 上线前以实际账号验证 Base 关联字段、短信和卡片可达性，以及飞书移动端的定位授权。局域网 HTTP 的客户页面可体验报修，员工真实定位需要安全上下文。
+
+## 小范围验收
+
+在妙搭的应用角色里按账号分配「工单档案查看员」或各资料模块的查看员、维护员。现有「艾服务后台管理员」可访问所有后台模块，工单档案和服务责任台账为只读。授予业务角色后，账号还需在员工应用可见范围内。普通员工从原飞书卡片和「我的工单」进入，使用服务人员表中的账号绑定。
+
+归档列表和附件共用原有工单表及工单照片。配置了试点项目时，档案只能返回这个项目。项目档案相关的编辑需要项目档案维护角色和原有资料写入开关。查看及编辑其他资料按模块授权。
+
+客户 H5 真短信试点要求员工端和客户端都设置 AISERVICE_CUSTOMER_SMS_PILOT=true。员工端配置 AISERVICE_CUSTOMER_SESSION_SECRET、AISERVICE_SMS_PROVIDER_URL 和 AISERVICE_SMS_PROVIDER_TOKEN。短信网关通过 HTTPS 提供 POST /send 和 POST /verify，接收 bearer token、手机号以及校验时的验证码，并返回 { "ok": true }。网关负责有效期、一次性消费、防刷及发送上限。验收时仍通过原邀请入口，测试号码需在底表有有效联系人记录及原测试项目的允许提单关系。切换后须重新登录。

@@ -1,11 +1,12 @@
 import { BadGatewayException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { callLarkFile, callLarkJson } from '../../common/lark-openapi';
+import type { BaseFilter } from '../service-center/base.repository';
 import { BASE_TOKEN } from '../service-center/service-center.config';
 import { ids, text, type BaseRow } from '../service-center/base-value';
 import { activeTask, appointment, demoMode, localWorkPilot, onlineWorkPilot, pilotProject, pilotStaff, taskStage, type StoredPhoto, type UploadedPhoto, type WorkOrder } from './work-order.model';
 import { randomUUID } from 'node:crypto';
 import { syncVisitCalendar } from './work-calendar';
-import { workStatuses } from '../../../shared/work-orders';
+import { workStatuses, type WorkStatus } from '../../../shared/work-orders';
 
 type WorkTable = 'orders' | 'tasks' | 'history';
 type Fields = Record<string, unknown>;
@@ -107,6 +108,37 @@ export class WorkStore {
       }
     }
     return orders;
+  }
+
+  async archive(cursor?: string, status?: WorkStatus, keyword?: string, handler?: string, projectId?: string, day?: string) {
+    this.ensure();
+    const project = pilotProject() || projectId;
+    if (pilotProject() && projectId && projectId !== project) return { orders: [] };
+    const first = day ? Date.parse(day + 'T00:00:00+08:00') : undefined;
+    const inDay = (order: WorkOrder) => first === undefined ||
+      (Date.parse(order.createdAt) >= first && Date.parse(order.createdAt) < first + 86_400_000);
+    if (demoMode()) {
+      const orders = [...this.memory.values()].filter((order) =>
+        inDay(order) && (!status || order.status === status) && (!project || order.projectId === project) &&
+        (!keyword || order.number.includes(keyword.toUpperCase())) &&
+        (!handler || activeTask(order)?.assignee.id === handler));
+      return { orders: orders.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
+    }
+    const conditions: NonNullable<BaseFilter['conditions']> = [];
+    if (project) conditions.push({ field_name: '项目', operator: 'contains', value: [project] });
+    if (status) conditions.push({ field_name: '内部状态', operator: 'is', value: [workStatuses[status]] });
+    if (keyword) conditions.push({ field_name: '工单号', operator: 'contains', value: [keyword.toUpperCase()] });
+    if (handler) conditions.push({ field_name: '当前负责人ID', operator: 'is', value: [handler] });
+    const result = await callLarkJson({ operation: 'bitable.appTableRecord.search.workArchive' }, (client) =>
+      client.bitable.appTableRecord.search({
+        path: this.path('orders'), params: { page_size: 30, page_token: cursor },
+        data: { field_names: ['工单数据'], filter: conditions.length ? { conjunction: 'and', conditions } : undefined },
+      }));
+    if (!Array.isArray(result.data?.items)) throw new BadGatewayException('工单档案暂不可用。');
+    const orders = result.data.items.map((row) => this.decode(row))
+      .filter((order) => inDay(order) && (!project || order.projectId === project))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return { orders, next: result.data.has_more ? result.data.page_token : undefined };
   }
 
   async get(id: string) {

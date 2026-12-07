@@ -91,6 +91,34 @@ export class WorkDirectory {
       [{ id: row.record_id, name: text(row.fields['项目名称']), address: text(row.fields['详细地址']) }] : []);
   }
 
+  async archiveFilters() {
+    if (demoMode()) return {
+      projects: [{ id: demoProject.id, name: demoProject.name }],
+      staff: demoStaff.map(({ id, name }) => ({ id, name })),
+    };
+    const pilot = pilotProject();
+    const load = async (table: 'staff' | 'projects', nameField: string) => {
+      const entries: { id: string; name: string }[] = [];
+      let cursor: string | undefined;
+      do {
+        const response = await this.base.search(table, [nameField], { conjunction: 'and', conditions: [] }, cursor, 100);
+        for (const row of response.items ?? []) {
+          if (row.record_id) entries.push({ id: row.record_id, name: text(row.fields[nameField]) });
+        }
+        const next = response.has_more ? response.page_token : undefined;
+        if (next === cursor) break;
+        cursor = next;
+      } while (cursor);
+      return entries.filter((entry) => entry.name).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+    };
+    if (pilot) {
+      const [project, staff] = await Promise.all([this.project(pilot, false), this.transferCandidates()]);
+      return { projects: [{ id: project.id, name: project.name }], staff: staff.map(({ id, name }) => ({ id, name })) };
+    }
+    const [projects, staff] = await Promise.all([load('projects', '项目名称'), load('staff', '姓名')]);
+    return { projects, staff };
+  }
+
   async transferCandidates(): Promise<StaffIdentity[]> {
     if (demoMode()) return demoStaff;
     if (onlineWorkPilot()) {

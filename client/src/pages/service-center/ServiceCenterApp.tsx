@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Building2,
@@ -15,6 +15,7 @@ import {
   Wrench,
   ShieldCheck,
 } from 'lucide-react';
+import type { AdminSection } from '../../../../shared/admin-access';
 import { Button } from '@/components/ui/button';
 import { serviceCenter } from '@/api';
 import { getApiErrorMessage } from '@/lib/api-error';
@@ -22,13 +23,14 @@ import { ServiceContext } from './service-context';
 import './service-center.css';
 
 export default function ServiceCenterApp() {
+  const location = useLocation();
   const [demo, setDemo] = useState(false);
   const [version, setVersion] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const meta = useQuery({
     queryKey: ['service-center-metadata'],
     queryFn: serviceCenter.metadata,
-    staleTime: 60000,
+    staleTime: 0,
   });
   const navigation = [
     { to: '/directory/parties', title: '运营／使用方', icon: Building2 },
@@ -37,6 +39,18 @@ export default function ServiceCenterApp() {
     { to: '/directory/staff', title: '服务人员', icon: UsersRound },
     { to: '/directory/grids', title: '服务网格', icon: MapPinned },
   ];
+  const allowed = meta.data?.access?.read ?? [];
+  const sectionByPath = (path: string): AdminSection | undefined => {
+    const [, module, entity] = path.split('/');
+    if (module === 'directory') return entity as AdminSection;
+    if (module === 'work-archive') return 'workArchive';
+    if (module === 'projects' || module === 'responsibilities') return module;
+    return undefined;
+  };
+  const current = sectionByPath(location.pathname);
+  const home = [
+    '/projects', '/work-archive', '/responsibilities', ...navigation.map((item) => item.to),
+  ].find((path) => allowed.includes(sectionByPath(path)!));
   return (
     <ServiceContext.Provider
       value={{
@@ -58,7 +72,7 @@ export default function ServiceCenterApp() {
               <strong>艾服务</strong>
             </div>
           </div>
-          <NavLink
+          {allowed.includes('projects') && <NavLink
             to="/projects"
             className="service-nav"
             aria-label="项目档案"
@@ -66,8 +80,8 @@ export default function ServiceCenterApp() {
           >
             <Layers3 size={18} />
             <span>项目档案</span>
-          </NavLink>
-          <NavLink
+          </NavLink>}
+          {allowed.includes('responsibilities') && <NavLink
             to="/responsibilities"
             className="service-nav"
             aria-label="服务责任台账"
@@ -75,13 +89,17 @@ export default function ServiceCenterApp() {
           >
             <ShieldCheck size={18} />
             <span>服务责任台账</span>
-          </NavLink>
+          </NavLink>}
           <NavLink to="/my-work-orders" className="service-nav" aria-label="我的工单" title="我的工单">
             <ClipboardList size={18} />
             <span>我的工单</span>
           </NavLink>
-          <div className="nav-section-label nav-group-gap">基础资料</div>
-          {navigation.map((item) => (
+          {allowed.includes('workArchive') && <NavLink to="/work-archive" className="service-nav">
+            <ClipboardList size={18} /><span>工单档案</span>
+          </NavLink>}
+          {navigation.some((item) => allowed.includes(sectionByPath(item.to)!)) &&
+            <div className="nav-section-label nav-group-gap">基础资料</div>}
+          {navigation.filter((item) => allowed.includes(sectionByPath(item.to)!)).map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -155,7 +173,10 @@ export default function ServiceCenterApp() {
                   </div>
                 </div>
               )}
-              <Outlet />
+              {location.pathname === '/' ? <Navigate to={home ?? '/my-work-orders'} replace /> :
+                current && allowed.includes(current) ? <Outlet /> : <section className="connection-panel">
+                  <h2>无权访问此页面</h2><p>管理员可在妙搭中配置你的后台角色。</p>
+                </section>}
             </>
           )}
         </main>
