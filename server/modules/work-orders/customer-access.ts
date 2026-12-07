@@ -58,31 +58,45 @@ export class CustomerAccess {
     return typeof result === 'object' && result !== null && 'ok' in result && result.ok === true;
   }
 
-  async send(value: unknown) {
+  private async eligible(phone: string, audience: 'customer' | 'bridge') {
+    const customer = await this.directory.customer(phone);
+    if (customer && audience === 'bridge' && !(await this.directory.projects(customer)).length) return undefined;
+    return customer;
+  }
+
+  async send(value: unknown, audience: 'customer' | 'bridge' = 'customer') {
     const phone = this.phone(value);
-    if (!demoMode() && await this.directory.customer(phone)) {
+    if (!demoMode() && await this.eligible(phone, audience)) {
       if (!await this.sms('send', phone)) throw new BadRequestException('验证码暂时无法发送，请稍后重试。');
     }
     return { retryAfterSeconds: 60 };
   }
 
-  async login(value: unknown, code: unknown, res: Response) {
+  async verify(value: unknown, code: unknown, audience: 'customer' | 'bridge' = 'customer') {
     const phone = this.phone(value);
     if (typeof code !== 'string' || !/^\d{6}$/.test(code)) throw new BadRequestException('请输入六位验证码。');
-    const customer = await this.directory.customer(phone);
-    if (!customer || !(demoMode() ? code === '123456' : await this.sms('verify', phone, code)))
+    const customer = await this.eligible(phone, audience);
+    if (!customer || !(demoMode() && audience === 'customer' ? code === '123456' : await this.sms('verify', phone, code)))
       throw new BadRequestException('手机号或验证码有误。');
     const maxAge = sessionHours * 3600000;
-    const data = Buffer.from(JSON.stringify({ id: customer.id, phone, expiry: Date.now() + maxAge })).toString('base64url');
-    res.cookie(cookieName, data + '.' + signature(data).toString('base64url'), {
-      httpOnly: true, secure: !demoMode(), sameSite: 'strict', path: '/', maxAge,
+    const data = Buffer.from(JSON.stringify({ id: customer.id, phone, aud: audience, expiry: Date.now() + maxAge })).toString('base64url');
+    return { session: data + '.' + signature(data).toString('base64url'), profile: this.profile(customer) };
+  }
+
+  async login(value: unknown, code: unknown, res: Response) {
+    const verified = await this.verify(value, code);
+    res.cookie(cookieName, verified.session, {
+      httpOnly: true, secure: !demoMode(), sameSite: 'strict', path: '/', maxAge: sessionHours * 3600000,
     });
-    return this.profile(customer);
+    return verified.profile;
   }
 
   async customer(req: Request): Promise<CustomerIdentity> {
     if (onlineWorkPilot()) throw new UnauthorizedException('客户 H5 未加入本次员工试点。');
-    const cookie = req.cookies?.[cookieName] as unknown;
+    return this.fromSession(req.cookies?.[cookieName]);
+  }
+
+  async fromSession(cookie: unknown, audience: 'customer' | 'bridge' = 'customer'): Promise<CustomerIdentity> {
     if (typeof cookie !== 'string' || cookie.length > 512) throw new UnauthorizedException('请先登录。');
     const [data, mac, ...trailing] = cookie.split('.');
     if (!data || !mac || trailing.length) throw new UnauthorizedException('请重新登录。');
@@ -90,9 +104,10 @@ export class CustomerAccess {
     const expected = signature(data);
     if (provided.length !== expected.length || !timingSafeEqual(provided, expected))
       throw new UnauthorizedException('请重新登录。');
-    const saved = JSON.parse(Buffer.from(data, 'base64url').toString('utf8')) as { id: string; phone: string; expiry: number };
-    if (saved.expiry <= Date.now()) throw new UnauthorizedException('登录已过期，请重新登录。');
-    const customer = await this.directory.customer(saved.phone);
+    const saved = JSON.parse(Buffer.from(data, 'base64url').toString('utf8')) as { id: string; phone: string; expiry: number; aud?: string };
+    if ((saved.aud ?? 'customer') !== audience || !Number.isFinite(saved.expiry) || saved.expiry <= Date.now())
+      throw new UnauthorizedException('登录已过期，请重新登录。');
+    const customer = await this.eligible(saved.phone, audience);
     if (customer?.id !== saved.id) throw new UnauthorizedException('当前联系人信息已变更，请重新登录。');
     return customer;
   }

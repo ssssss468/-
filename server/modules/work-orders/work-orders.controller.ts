@@ -9,6 +9,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { WorkAction } from '../../../shared/work-orders';
 import { demoMode, type StoredPhoto, type UploadedPhoto } from './work-order.model';
+import { adminAccess } from '../service-center/admin-access';
 import { WorkOrdersService } from './work-orders.service';
 import type { WorkStore } from './work-store';
 
@@ -60,7 +61,7 @@ export class WorkOrdersController {
   @Header('Cache-Control', 'private, no-store')
   async project(@Req() req: Request, @Param('id') id: string) {
     this.orders.store.ensure();
-    return this.orders.projectProfile(id, await this.actor(req));
+    return this.orders.projectProfile(id, await this.actor(req), adminAccess(req).read.includes('projects'));
   }
 
   @Post(':id/action')

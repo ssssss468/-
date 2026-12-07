@@ -1,33 +1,19 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  Get,
-  Param,
-  Patch,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
-import {
-  isEntityKey,
-  PROJECT_RESOURCE_KEYS,
-  type EntityKey,
-  type ProjectResourceKey,
-} from '../../../shared/api.interface';
+import type { Request } from 'express';
+import { isEntityKey, PROJECT_RESOURCE_KEYS, type EntityKey, type ProjectResourceKey } from '../../../shared/api.interface';
+import { adminAccess, requireAdminAccess, sectionForEntity } from './admin-access';
 import { ProjectResourcesService } from './project-resources.service';
 import { ServiceCenterService } from './service-center.service';
-import {
-  HandoverDto,
-  ListQueryDto,
-  ResponsibilityQueryDto,
-  SaveRecordDto,
-} from './service-center.dto';
+import { HandoverDto, ListQueryDto, ResponsibilityQueryDto, SaveRecordDto } from './service-center.dto';
 import { ResponsibilityLedgerService } from './responsibility-ledger.service';
-const entity = (key: string): EntityKey => {
-  if (!isEntityKey(key)) throw new BadRequestException('资料类型不存在');
-  return key;
-};
+
+function authorizedEntity(req: Request, value: string, action: 'read' | 'write' = 'read'): EntityKey {
+  if (!isEntityKey(value)) throw new BadRequestException('资料类型不存在');
+  requireAdminAccess(req, sectionForEntity(value), action);
+  return value;
+}
+
 @Controller('api/service-center')
 @NeedLogin()
 export class ServiceCenterController {
@@ -36,53 +22,58 @@ export class ServiceCenterController {
     private readonly resources: ProjectResourcesService,
     private readonly ledger: ResponsibilityLedgerService,
   ) {}
-  @Get('metadata') metadata() {
-    return this.service.metadata();
+
+  @Get('metadata')
+  metadata(@Req() req: Request) {
+    const access = adminAccess(req);
+    const data = this.service.metadata();
+    return {
+      ...data,
+      access,
+      writesEnabled: data.writesEnabled && access.write.length > 0,
+      entities: data.entities.filter((item) => access.read.includes(sectionForEntity(item.key))).map((item) => ({
+        ...item, readOnly: item.readOnly || !access.write.includes(sectionForEntity(item.key)),
+      })),
+    };
   }
-  @Get('responsibilities') responsibilities(
-    @Query() query: ResponsibilityQueryDto,
-  ) {
+
+  @Get('responsibilities')
+  responsibilities(@Req() req: Request, @Query() query: ResponsibilityQueryDto) {
+    requireAdminAccess(req, 'responsibilities');
     return this.ledger.list(query);
   }
-  @Get('projects/:id/resources/:kind') projectResources(
-    @Param('id') id: string,
-    @Param('kind') kind: string,
-    @Query() query: ListQueryDto,
-  ) {
+
+  @Get('projects/:id/resources/:kind')
+  projectResources(@Req() req: Request, @Param('id') id: string, @Param('kind') kind: string, @Query() query: ListQueryDto) {
+    requireAdminAccess(req, 'projects');
     if (!(PROJECT_RESOURCE_KEYS as readonly string[]).includes(kind))
       throw new BadRequestException('项目资料类型不存在');
     return this.resources.read(id, kind as ProjectResourceKey, query);
   }
-  @Post('projects/:id/handover') handover(
-    @Param('id') id: string,
-    @Body() body: HandoverDto,
-  ) {
+
+  @Post('projects/:id/handover')
+  handover(@Req() req: Request, @Param('id') id: string, @Body() body: HandoverDto) {
+    requireAdminAccess(req, 'projects', 'write');
     return this.service.handover(id, body);
   }
-  @Get('records/:key') list(
-    @Param('key') key: string,
-    @Query() query: ListQueryDto,
-  ) {
-    return this.service.list(entity(key), query);
+
+  @Get('records/:key')
+  list(@Req() req: Request, @Param('key') key: string, @Query() query: ListQueryDto) {
+    return this.service.list(authorizedEntity(req, key), query);
   }
-  @Get('records/:key/:id') get(
-    @Param('key') key: string,
-    @Param('id') id: string,
-  ) {
-    return this.service.get(entity(key), id);
+
+  @Get('records/:key/:id')
+  get(@Req() req: Request, @Param('key') key: string, @Param('id') id: string) {
+    return this.service.get(authorizedEntity(req, key), id);
   }
-  @Post('records/:key') create(
-    @Param('key') key: string,
-    @Query() query: ListQueryDto,
-    @Body() body: SaveRecordDto,
-  ) {
-    return this.service.save(entity(key), body, undefined, query.demo);
+
+  @Post('records/:key')
+  create(@Req() req: Request, @Param('key') key: string, @Query() query: ListQueryDto, @Body() body: SaveRecordDto) {
+    return this.service.save(authorizedEntity(req, key, 'write'), body, undefined, query.demo);
   }
-  @Patch('records/:key/:id') update(
-    @Param('key') key: string,
-    @Param('id') id: string,
-    @Body() body: SaveRecordDto,
-  ) {
-    return this.service.save(entity(key), body, id);
+
+  @Patch('records/:key/:id')
+  update(@Req() req: Request, @Param('key') key: string, @Param('id') id: string, @Body() body: SaveRecordDto) {
+    return this.service.save(authorizedEntity(req, key, 'write'), body, id);
   }
 }

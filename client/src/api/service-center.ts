@@ -1,3 +1,4 @@
+import type { AdminAccess } from '../../../shared/admin-access';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import type {
   AppMetadata,
@@ -28,7 +29,7 @@ async function request<T>(
     throw Object.assign(new Error('无操作权限'), { response });
   return response.data;
 }
-export const metadata = (): Promise<AppMetadata> => request('/metadata', 'GET');
+export const metadata = (): Promise<AppMetadata & { access: AdminAccess }> => request('/metadata', 'GET');
 export const responsibilities = (
   query: ResponsibilityQuery = {},
 ): Promise<ListResult> => request('/responsibilities', 'GET', undefined, query);

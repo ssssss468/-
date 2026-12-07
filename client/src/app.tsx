@@ -5,6 +5,7 @@ import RecordsPage from './pages/service-center/RecordsPage';
 import ProjectDetailPage from './pages/service-center/ProjectDetailPage';
 import ResponsibilityLedgerPage from './pages/service-center/ResponsibilityLedgerPage';
 import GridDirectoryPage from './pages/service-center/GridDirectoryPage';
+import WorkArchivePage from './pages/service-center/WorkArchivePage';
 import WorkOrdersPage from './pages/service-center/WorkOrdersPage';
 import DirectoryDetailPage from './pages/service-center/DirectoryDetailPage';
 import { Navigate } from 'react-router-dom';
@@ -19,7 +20,9 @@ const RoutesComponent = () => {
       <Route path="work-orders" element={<WorkOrdersPage />} />
       <Route path="work-orders/:id" element={<WorkOrdersPage />} />
       <Route element={<ServiceCenterApp />}>
-        <Route index element={<Navigate to="/projects" replace />} />
+        <Route index element={null} />
+        <Route path="work-archive" element={<WorkArchivePage />} />
+        <Route path="work-archive/:id" element={<WorkArchivePage />} />
         <Route path="projects" element={<RecordsPage projects />} />
         <Route path="projects/:id" element={<ProjectDetailPage />} />
         <Route path="responsibilities" element={<ResponsibilityLedgerPage />} />

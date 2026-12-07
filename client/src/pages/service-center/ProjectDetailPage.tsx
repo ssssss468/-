@@ -45,7 +45,8 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
   const id = projectId ?? params.id ?? '';
   const { metadata, version, changed } = useService();
   const connected = Boolean(projectId || metadata?.connected);
-  const writesEnabled = !returnTo && Boolean(metadata?.writesEnabled);
+  const projectDefinition = metadata?.entities.find((item) => item.key === 'projects');
+  const writesEnabled = !returnTo && Boolean(metadata?.writesEnabled && projectDefinition && !projectDefinition.readOnly);
   const [tab, setTab] = useState('overview');
   const [editor, setEditor] = useState<{
     entity: EntityKey;

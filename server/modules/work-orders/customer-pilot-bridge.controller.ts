@@ -3,26 +3,31 @@ import { FilesInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { photoLimits, sendWorkPhoto } from './work-orders.controller';
 import { onlineWorkPilot, type UploadedPhoto } from './work-order.model';
+import { CustomerAccess } from './customer-access';
 import { WorkOrdersService } from './work-orders.service';
 
 // The platform OpenAPI gateway grants the customer runtime this single endpoint.
 @Controller('openapi/customer-pilot')
 export class CustomerPilotBridge {
-  constructor(private readonly orders: WorkOrdersService) {}
+  constructor(private readonly orders: WorkOrdersService, private readonly access: CustomerAccess) {}
 
   @Post()
   @UseInterceptors(FilesInterceptor('files', 3, photoLimits))
   async handle(@Body() body: Record<string, unknown>, @Res({ passthrough: true }) res: Response,
     @UploadedFiles() files: UploadedPhoto[] = []) {
-    const phone = process.env.AISERVICE_PILOT_H5_CONTACT_PHONE;
-    if (!onlineWorkPilot() || !phone) throw new NotFoundException();
+    if (!onlineWorkPilot()) throw new NotFoundException();
     res.setHeader('Cache-Control', 'private, no-store');
-    const customer = await this.orders.directory.customer(phone);
+    const smsEnabled = process.env.AISERVICE_CUSTOMER_SMS_PILOT === 'true';
+    if (smsEnabled && body.operation === 'sms') return this.access.send(body.phone, 'bridge');
+    if (smsEnabled && body.operation === 'login') return this.access.verify(body.phone, body.code, 'bridge');
+    const pilotPhone = process.env.AISERVICE_PILOT_H5_CONTACT_PHONE;
+    const customer = smsEnabled ? await this.access.fromSession(body.session, 'bridge') :
+      pilotPhone ? await this.orders.directory.customer(pilotPhone) : undefined;
     if (!customer) throw new NotFoundException('试点联系人不可用。');
     const id = typeof body.id === 'string' ? body.id : '';
     switch (body.operation) {
       case 'profile':
-        return { phone, contactName: customer.name, workEnvironment: 'pilot' };
+        return this.access.profile(customer);
       case 'projects':
         return this.orders.directory.projects(customer);
       case 'list':

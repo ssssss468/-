@@ -86,6 +86,18 @@ export interface WorkOrderDetail extends WorkListItem {
   demo?: { latitude: number; longitude: number };
 }
 
+export interface WorkArchiveDetail extends WorkListItem {
+  createdAt: string;
+  contact: { name: string; phone: string };
+  appointment?: WorkAppointment;
+  communication?: WorkCommunication;
+  history: WorkHistory[];
+  tasks: { id: string; assignee: string; stage?: WorkStage; status: string; assignedAt: string; acceptedAt?: string; endedAt?: string }[];
+  resolution?: { cause: string; solution: string };
+  customerPhotos: WorkPhoto[];
+  photos: WorkPhoto[];
+}
+
 export type WorkAction = { type: 'accept' } |
   { type: 'assign'; staffId: string; reason: string } |
   { type: 'contact'; communication?: WorkCommunication } |
