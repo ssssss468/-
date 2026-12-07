@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, NotFoundException, Post, Res, Up
 import { FilesInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { photoLimits, sendWorkPhoto } from './work-orders.controller';
-import { onlineWorkPilot, type UploadedPhoto } from './work-order.model';
+import { configuredPilotProject, onlineWorkPilot, productionWork, type UploadedPhoto } from './work-order.model';
 import { CustomerAccess } from './customer-access';
 import { WorkOrdersService } from './work-orders.service';
 
@@ -15,32 +15,34 @@ export class CustomerPilotBridge {
   @UseInterceptors(FilesInterceptor('files', 3, photoLimits))
   async handle(@Body() body: Record<string, unknown>, @Res({ passthrough: true }) res: Response,
     @UploadedFiles() files: UploadedPhoto[] = []) {
-    if (!onlineWorkPilot()) throw new NotFoundException();
+    if (!onlineWorkPilot() && !productionWork()) throw new NotFoundException();
     res.setHeader('Cache-Control', 'private, no-store');
     const smsEnabled = process.env.AISERVICE_CUSTOMER_SMS_PILOT === 'true';
     if (smsEnabled && body.operation === 'sms') return this.access.send(body.phone, 'bridge');
     if (smsEnabled && body.operation === 'login') return this.access.verify(body.phone, body.code, 'bridge');
     const pilotPhone = process.env.AISERVICE_PILOT_H5_CONTACT_PHONE;
+    const pilotProject = configuredPilotProject();
     const customer = smsEnabled ? await this.access.fromSession(body.session, 'bridge') :
-      pilotPhone ? await this.orders.directory.customer(pilotPhone) : undefined;
+      pilotPhone && pilotProject ? await this.orders.directory.customer(pilotPhone) : undefined;
     if (!customer) throw new NotFoundException('试点联系人不可用。');
+    const identity = smsEnabled ? customer : { ...customer, projectScope: pilotProject };
     const id = typeof body.id === 'string' ? body.id : '';
     switch (body.operation) {
       case 'profile':
-        return this.access.profile(customer);
+        return { ...this.access.profile(identity), workEnvironment: smsEnabled && productionWork() ? undefined : 'pilot' };
       case 'projects':
-        return this.orders.directory.projects(customer);
+        return this.orders.directory.projects(identity);
       case 'list':
-        return this.orders.customerList(customer);
+        return this.orders.customerList(identity);
       case 'detail':
-        return this.orders.customerDetail(id, customer);
+        return this.orders.customerDetail(id, identity);
       case 'create':
-        return this.orders.create(customer, body, files);
+        return this.orders.create(identity, body, files);
       case 'rate':
-        return this.orders.rate(id, customer, body);
+        return this.orders.rate(id, identity, body);
       case 'photo': {
         const photoId = typeof body.photoId === 'string' ? body.photoId : '';
-        const photo = await this.orders.photo(id, photoId, customer);
+        const photo = await this.orders.photo(id, photoId, identity);
         await sendWorkPhoto(this.orders.store, photo, res);
         return;
       }

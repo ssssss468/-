@@ -14,6 +14,7 @@ import {
   UsersRound,
   Wrench,
   ShieldCheck,
+  Settings2,
 } from 'lucide-react';
 import type { AdminSection } from '../../../../shared/admin-access';
 import { Button } from '@/components/ui/button';
@@ -40,6 +41,7 @@ export default function ServiceCenterApp() {
     { to: '/directory/grids', title: '服务网格', icon: MapPinned },
   ];
   const allowed = meta.data?.access?.read ?? [];
+  const managePermissions = meta.data?.access?.managePermissions === true;
   const sectionByPath = (path: string): AdminSection | undefined => {
     const [, module, entity] = path.split('/');
     if (module === 'directory') return entity as AdminSection;
@@ -48,6 +50,7 @@ export default function ServiceCenterApp() {
     return undefined;
   };
   const current = sectionByPath(location.pathname);
+  const canOpenPage = location.pathname === '/permissions' ? managePermissions : current && allowed.includes(current);
   const home = [
     '/projects', '/work-archive', '/responsibilities', ...navigation.map((item) => item.to),
   ].find((path) => allowed.includes(sectionByPath(path)!));
@@ -95,7 +98,7 @@ export default function ServiceCenterApp() {
             <span>我的工单</span>
           </NavLink>
           {allowed.includes('workArchive') && <NavLink to="/work-archive" className="service-nav">
-            <ClipboardList size={18} /><span>工单档案</span>
+            <ClipboardList size={18} /><span>售后工单</span>
           </NavLink>}
           {navigation.some((item) => allowed.includes(sectionByPath(item.to)!)) &&
             <div className="nav-section-label nav-group-gap">基础资料</div>}
@@ -111,8 +114,11 @@ export default function ServiceCenterApp() {
               <span>{item.title}</span>
             </NavLink>
           ))}
+          {managePermissions && <NavLink to="/permissions" className="service-nav" aria-label="权限配置" title="权限配置">
+            <Settings2 size={18} /><span>权限配置</span>
+          </NavLink>}
           <div className="sidebar-bottom">
-            {import.meta.env.DEV && (
+            {allowed.includes('projects') && (
               <Button variant="ghost" size="sm" onClick={() => setDemo(!demo)}>
                 {demo ? '退出演示验证' : '演示验证'}
               </Button>
@@ -174,7 +180,7 @@ export default function ServiceCenterApp() {
                 </div>
               )}
               {location.pathname === '/' ? <Navigate to={home ?? '/my-work-orders'} replace /> :
-                current && allowed.includes(current) ? <Outlet /> : <section className="connection-panel">
+                canOpenPage ? <Outlet /> : <section className="connection-panel">
                   <h2>无权访问此页面</h2><p>管理员可在妙搭中配置你的后台角色。</p>
                 </section>}
             </>

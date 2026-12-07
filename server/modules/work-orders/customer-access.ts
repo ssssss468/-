@@ -4,7 +4,7 @@ import {
 } from '@nestjs/common';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Request, Response } from 'express';
-import { demoMode, onlineWorkPilot, pilotProject, type CustomerIdentity } from './work-order.model';
+import { demoMode, onlineWorkPilot, pilotProject, productionWork, type CustomerIdentity } from './work-order.model';
 import { WorkDirectory } from './work-directory';
 
 const cookieName = 'aiservice_customer';
@@ -59,7 +59,7 @@ export class CustomerAccess {
   }
 
   private async eligible(phone: string, audience: 'customer' | 'bridge') {
-    const customer = await this.directory.customer(phone);
+    const customer = await this.directory.customer(phone, productionWork());
     if (customer && audience === 'bridge' && !(await this.directory.projects(customer)).length) return undefined;
     return customer;
   }

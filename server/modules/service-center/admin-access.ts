@@ -4,6 +4,11 @@ import { adminSections, type AdminAccess, type AdminSection } from '../../../sha
 import type { EntityKey } from '../../../shared/api.interface';
 import { localWorkPilot } from '../work-orders/work-order.model';
 
+export function canManageAdminAccess(req: Request) {
+  const user = req.userContext;
+  return Boolean(user?.userId && !user.isSystemAccount && user.roles?.includes('aiservice_admin'));
+}
+
 export function adminAccess(req: Request): AdminAccess {
   const user = req.userContext;
   const roles = new Set(user?.userId && !user.isSystemAccount ? user.roles : []);
@@ -13,7 +18,7 @@ export function adminAccess(req: Request): AdminAccess {
     (administrator || roles.has('aiservice_' + section + '_write')));
   const read = adminSections.filter((section) =>
     administrator || write.includes(section) || roles.has('aiservice_' + section + '_read'));
-  return { read, write };
+  return { read, write, managePermissions: canManageAdminAccess(req) };
 }
 
 export function requireAdminAccess(req: Request, section: AdminSection, action: 'read' | 'write' = 'read') {

@@ -58,7 +58,7 @@ export interface WorkOrder {
 }
 
 export interface SiteLocation { latitude: number; longitude: number; radius: number }
-export interface CustomerIdentity { id: string; name: string; phone: string }
+export interface CustomerIdentity { id: string; name: string; phone: string; projectScope?: string; excludeDemoProjects?: boolean }
 export interface WorkProject {
   id: string;
   name: string;
@@ -80,7 +80,9 @@ export function appointment(ticket: WorkOrder) {
 export const localWorkPilot = () => process.env.NODE_ENV === 'development' &&
   process.env.MIAODA_LOCAL_DEV === '1' && (!process.env.SERVER_HOST || process.env.SERVER_HOST === 'localhost');
 export const pilotStaff = () => (process.env.AISERVICE_WORK_PILOT_STAFF ?? '').split(',').map((id) => id.trim()).filter((id) => /^rec[A-Za-z0-9]+$/.test(id));
-export const pilotProject = () => process.env.AISERVICE_WORK_PILOT_PROJECT?.trim();
+export const configuredPilotProject = () => process.env.AISERVICE_WORK_PILOT_PROJECT?.trim();
+export const productionWork = () => process.env.AISERVICE_WORK_MODE === 'production';
+export const pilotProject = () => productionWork() ? undefined : configuredPilotProject();
 export const onlineWorkPilot = () => Boolean(pilotProject()) && !localWorkPilot();
 export const demoMode = () => process.env.NODE_ENV === 'development' &&
   process.env.MIAODA_LOCAL_DEV === '1' && process.env.AISERVICE_TICKETS_DEMO === 'true';
