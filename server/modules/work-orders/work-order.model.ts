@@ -1,0 +1,88 @@
+import type { WorkCommunication, WorkHistory, WorkMode, WorkPerson, WorkProjectProfile, WorkStage, WorkStatus } from '../../../shared/work-orders';
+
+export interface StaffIdentity extends WorkPerson { userId: string; openId: string }
+export interface StoredPhoto { id: string; token: string; name: string; mime: string }
+export interface UploadedPhoto { buffer: Buffer; originalname: string; mimetype: string; size: number }
+export interface WorkTask {
+  id: string;
+  assignee: StaffIdentity;
+  status: 'waiting' | 'accepted' | 'transferred' | 'completed' | 'cancelled';
+  assignedAt: string;
+  stage?: WorkStage;
+  contactedAt?: string;
+  communication?: WorkCommunication;
+  acceptedAt?: string;
+  endedAt?: string;
+  notify?: boolean;
+  synced?: string;
+  messageId?: string;
+}
+export interface SiteCheckIn {
+  taskId: string;
+  at: string;
+  latitude: number;
+  longitude: number;
+  distance: number;
+  accuracy: number;
+  pilot?: boolean;
+}
+export interface WorkOrder {
+  rowId?: string;
+  id: string;
+  requestId: string;
+  number: string;
+  customerId: string;
+  projectId: string;
+  projectName: string;
+  serviceResponsibility?: string;
+  address: string;
+  category: string;
+  description: string;
+  contact: { name: string; phone: string };
+  status: WorkStatus;
+  mode?: WorkMode;
+  checkIn?: SiteCheckIn;
+  resolution?: { cause: string; solution: string };
+  appointmentAt?: string;
+  appointmentEnd?: string;
+  calendar?: { requestId: string; pending: boolean; eventId?: string; calendarId?: string; creation?: { start: string; end: string }; applied?: { start: string; end: string; openId: string } };
+  photos: StoredPhoto[];
+  customerPhotos: StoredPhoto[];
+  tasks: WorkTask[];
+  history: WorkHistory[];
+  syncedHistory?: number;
+  timeline: { status: 'submitted' | 'accepted' | 'in_progress' | 'completed'; at: string; message?: string }[];
+  rating?: { score: number; comment: string };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SiteLocation { latitude: number; longitude: number; radius: number }
+export interface CustomerIdentity { id: string; name: string; phone: string; projectScope?: string; excludeDemoProjects?: boolean }
+export interface WorkProject {
+  id: string;
+  name: string;
+  address: string;
+  owner?: StaffIdentity;
+  profile?: Pick<WorkProjectProfile, 'number' | 'status' | 'responsibility' | 'serviceScope'>;
+  site?: SiteLocation;
+}
+
+export const activeTask = (ticket: WorkOrder) => ticket.tasks.at(-1);
+export const taskStage = (ticket: WorkOrder): WorkStage => activeTask(ticket)?.stage ??
+  (ticket.mode === 'onsite' && (ticket.appointmentAt || ticket.checkIn) ? 'visit' : 'intake');
+
+export function appointment(ticket: WorkOrder) {
+  const start = ticket.appointmentAt;
+  if (!start || !Number.isFinite(Date.parse(start))) return undefined;
+  return { start, end: ticket.appointmentEnd ?? new Date(Date.parse(start) + 3600000).toISOString() };
+}
+export const localWorkPilot = () => process.env.NODE_ENV === 'development' &&
+  process.env.MIAODA_LOCAL_DEV === '1' && (!process.env.SERVER_HOST || process.env.SERVER_HOST === 'localhost');
+export const pilotStaff = () => (process.env.AISERVICE_WORK_PILOT_STAFF ?? '').split(',').map((id) => id.trim()).filter((id) => /^rec[A-Za-z0-9]+$/.test(id));
+export const configuredPilotProject = () => process.env.AISERVICE_WORK_PILOT_PROJECT?.trim();
+export const productionWork = () => process.env.AISERVICE_WORK_MODE === 'production';
+export const pilotProject = () => productionWork() ? undefined : configuredPilotProject();
+export const onlineWorkPilot = () => Boolean(pilotProject()) && !localWorkPilot();
+export const demoMode = () => process.env.NODE_ENV === 'development' &&
+  process.env.MIAODA_LOCAL_DEV === '1' && process.env.AISERVICE_TICKETS_DEMO === 'true';

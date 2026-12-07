@@ -1,0 +1,160 @@
+import {
+  Injectable,
+  BadGatewayException,
+  ForbiddenException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import type {
+  EntityKey,
+  FieldValue,
+  ProjectResourceKey,
+} from '../../../shared/api.interface';
+import { callLarkJson } from '../../common/lark-openapi';
+import { BASE_TOKEN, TABLES, definition } from './service-center.config';
+import { ids, type BaseRow } from './base-value';
+import type { Client } from '@larksuiteoapi/node-sdk';
+
+type SearchData = NonNullable<
+  Parameters<Client['bitable']['appTableRecord']['search']>[0]
+>['data'];
+export type BaseFilter = NonNullable<SearchData>['filter'];
+export type BaseTableKey = EntityKey | ProjectResourceKey;
+const READ_TABLES: Record<BaseTableKey, string> = {
+  ...TABLES,
+  subsystems: 'tbloAMJfYOKuXrxI',
+  contracts: 'tbl8FkJyOBhBTfXl',
+  responsibilities: 'tblQ8cgaslPMSkuf',
+};
+export interface RowsResult {
+  items?: BaseRow[];
+  has_more?: boolean;
+  page_token?: string;
+  total?: number;
+}
+interface NativeResult {
+  code?: number;
+  msg?: string;
+  data?: {
+    items?: BaseRow[];
+    records?: BaseRow[];
+    record?: BaseRow;
+    has_more?: boolean;
+    page_token?: string;
+    total?: number;
+  };
+}
+@Injectable()
+export class BaseRepository {
+  configured(): boolean {
+    return Boolean(process.env.LARK_APP_ID && process.env.LARK_APP_SECRET);
+  }
+  writesEnabled(): boolean {
+    return this.configured() && process.env.AISERVICE_WRITES_ENABLED === 'true';
+  }
+  demoWritesOnly(): boolean {
+    return process.env.AISERVICE_DEMO_WRITES_ONLY === 'true';
+  }
+  private path(key: BaseTableKey): { app_token: string; table_id: string } {
+    return { app_token: BASE_TOKEN, table_id: READ_TABLES[key] };
+  }
+  async search(
+    key: BaseTableKey,
+    fields: string[],
+    filter: BaseFilter,
+    cursor?: string,
+    pageSize = 20,
+  ): Promise<RowsResult> {
+    const result = await callLarkJson(
+      { operation: 'bitable.appTableRecord.search' },
+      (client: Client) =>
+        client.bitable.appTableRecord.search({
+          path: this.path(key),
+          params: { page_size: pageSize, page_token: cursor || undefined },
+          data: { field_names: fields, filter, automatic_fields: false },
+        }),
+    );
+    if (!result.data || !Array.isArray(result.data.items))
+      throw new BadGatewayException('项目资料返回格式异常，请联系管理员');
+    return result.data;
+  }
+  async get(key: BaseTableKey, id: string): Promise<BaseRow | undefined> {
+    return (await this.batchGet(key, [id]))[0];
+  }
+  async batchGet(key: BaseTableKey, ids: string[]): Promise<BaseRow[]> {
+    const unique: string[] = [...new Set(ids)];
+    const rows: BaseRow[] = [];
+    for (let offset = 0; offset < unique.length; offset += 100) {
+      const result = await callLarkJson(
+        { operation: 'bitable.appTableRecord.batchGet' },
+        (client: Client) =>
+          client.bitable.appTableRecord.batchGet({
+            path: this.path(key),
+            data: {
+              record_ids: unique.slice(offset, offset + 100),
+              automatic_fields: false,
+            },
+          }),
+      );
+      rows.push(...(result.data?.records ?? []));
+    }
+    return rows;
+  }
+  async write(
+    key: EntityKey,
+    values: Record<string, FieldValue | null>,
+    id?: string,
+    requestId?: string,
+  ): Promise<BaseRow> {
+    if (!this.configured())
+      throw new ServiceUnavailableException(
+        '数据访问尚未连接，请联系管理员完成配置',
+      );
+    if (!this.writesEnabled())
+      throw new ForbiddenException('当前处于只读验证阶段，暂未开放保存');
+    if (this.demoWritesOnly()) {
+      const previous = id ? await this.get(key, id) : undefined;
+      if (
+        (id && previous?.fields['演示数据'] !== true) ||
+        (!id && values['演示数据'] !== true) ||
+        values['演示数据'] === false
+      )
+        throw new ForbiddenException(
+          '演示验证只允许写入演示记录，正式数据禁止修改',
+        );
+      const merged = { ...previous?.fields, ...values };
+      for (const field of definition(key).fields.filter(
+        (f) => f.type === 'link',
+      )) {
+        const linkedIds = ids(merged[field.key]);
+        const linked = await this.batchGet(field.target, linkedIds);
+        if (
+          linked.length !== linkedIds.length ||
+          linked.some((row) => row.fields['演示数据'] !== true)
+        )
+          throw new ForbiddenException(
+            '演示记录只能关联演示资料，禁止影响正式数据的反向关联',
+          );
+      }
+    }
+    const url: string = `/open-apis/bitable/v1/apps/${BASE_TOKEN}/tables/${TABLES[key]}/records${id ? '/' + id : '/batch_create'}`;
+    const result: NativeResult = await callLarkJson(
+      {
+        operation: id
+          ? 'bitable.appTableRecord.update'
+          : 'bitable.appTableRecord.batchCreate',
+      },
+      (client: Client) =>
+        client.request<NativeResult>({
+          url,
+          method: id ? 'PUT' : 'POST',
+          params: !id ? { client_token: requestId } : undefined,
+          data: id ? { fields: values } : { records: [{ fields: values }] },
+        }),
+    );
+    const row: BaseRow | undefined =
+      result.data?.record ?? result.data?.records?.[0];
+    if (!row?.record_id)
+      throw new BadGatewayException('保存结果不明确，请刷新核对后再操作');
+    return row;
+  }
+}

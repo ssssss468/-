@@ -1,0 +1,179 @@
+import { ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BaseRepository, type BaseFilter } from '../service-center/base.repository';
+import { effectiveStatus, ids, text, type BaseRow } from '../service-center/base-value';
+import { demoMode, onlineWorkPilot, pilotProject, pilotStaff, type CustomerIdentity, type StaffIdentity, type WorkProject } from './work-order.model';
+
+export const demoStaff: StaffIdentity[] = [
+  { id: 'staff-chen', userId: 'staff-chen', openId: 'demo-chen', name: '陈工', phone: '400-000-0000' },
+  { id: 'staff-li', userId: 'staff-li', openId: 'demo-li', name: '李工', phone: '400-000-0000' },
+];
+const demoCustomer: CustomerIdentity = { id: 'demo-customer', name: '陈晓', phone: '13800138000' };
+const demoProject: WorkProject = {
+  id: 'demo-project', name: '科创中心停车场', address: '演示园区 · 北区',
+  owner: demoStaff[0],
+  site: { latitude: 23.132, longitude: 113.264, radius: 200 },
+};
+
+const eq = (field_name: string, value: string): BaseFilter => ({
+  conjunction: 'and', conditions: [{ field_name, operator: 'is', value: [value] }],
+});
+const staffFields = ['姓名', '状态', '妙搭用户ID', '飞书OpenID', '对外服务电话'];
+
+function staffFrom(row?: BaseRow): StaffIdentity | undefined {
+  if (!row?.record_id || text(row.fields['状态']) !== '在岗') return undefined;
+  const userId = text(row.fields['妙搭用户ID']);
+  const openId = text(row.fields['飞书OpenID']);
+  const name = text(row.fields['姓名']);
+  if (!userId || !openId || !name) return undefined;
+  return { id: row.record_id, userId, openId, name, phone: text(row.fields['对外服务电话']) || undefined };
+}
+
+@Injectable()
+export class WorkDirectory {
+  constructor(private readonly base: BaseRepository) {}
+
+  async staff(userId: string | undefined, demoChoice?: string) {
+    if (demoMode()) return demoStaff.find((person) => person.id === demoChoice) ?? demoStaff[0];
+    if (!userId) throw new UnauthorizedException('请通过飞书登录。');
+    const response = await this.base.search('staff', staffFields, eq('妙搭用户ID', userId), undefined, 2);
+    const rows = response.items ?? [];
+    const identity = rows.length === 1 && !response.has_more ? staffFrom(rows[0]) : undefined;
+    if (!identity) throw new ForbiddenException('当前飞书账号未绑定唯一在岗服务人员。');
+    if (onlineWorkPilot() && !pilotStaff().includes(identity.id))
+      throw new ForbiddenException('当前账号未加入工单试点。');
+    return identity;
+  }
+
+  async customer(phone: string, formal = false): Promise<CustomerIdentity | undefined> {
+    if (demoMode()) return phone === demoCustomer.phone ? demoCustomer : undefined;
+    const response = await this.base.search('contacts', ['姓名', '电话', '状态', '演示数据'], eq('电话', phone), undefined, 10);
+    const rows = (response.items ?? []).filter((row) =>
+      text(row.fields['状态']) === '有效' && text(row.fields['电话']).trim() === phone);
+    const row = rows[0];
+    return rows.length === 1 && !response.has_more && row.record_id && (!formal || row.fields['演示数据'] !== true) ?
+      { id: row.record_id, name: text(row.fields['姓名']), phone, excludeDemoProjects: formal } : undefined;
+  }
+
+  private async allowedProjects(customer: CustomerIdentity) {
+    if (demoMode()) return new Set([demoProject.id]);
+    const allowed = new Set<string>();
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', dateStyle: 'short' }).format(new Date());
+    const fields = ['联系人', '所属项目', '允许提单', '关系确认状态', '生效日期', '结束日期'];
+    let cursor: string | undefined;
+    do {
+      const result = await this.base.search('contactRelations', fields, { conjunction: 'and', conditions: [{ field_name: '联系人', operator: 'contains', value: [customer.id] }] }, cursor, 100);
+      for (const row of result.items ?? []) {
+        if (row.fields['允许提单'] === true && ids(row.fields['联系人']).includes(customer.id) &&
+            effectiveStatus(row.fields, true, today) === '当前有效') {
+          allowed.add(ids(row.fields['所属项目'])[0]);
+        }
+      }
+      const next = result.has_more ? result.page_token : undefined;
+      if (next === cursor) break;
+      cursor = next;
+    } while (cursor);
+    return allowed;
+  }
+
+  async canReport(customer: CustomerIdentity, projectId: string) {
+    const selected = customer.projectScope ?? pilotProject();
+    if (selected && selected !== projectId || !(await this.allowedProjects(customer)).has(projectId)) return false;
+    if (!customer.excludeDemoProjects) return true;
+    const project = await this.base.get('projects', projectId);
+    return Boolean(project && project.fields['演示数据'] !== true);
+  }
+
+  async projects(customer: CustomerIdentity) {
+    if (demoMode()) return [demoProject].map(({ id, name, address }) => ({ id, name, address }));
+    const allowed = await this.allowedProjects(customer);
+    const selected = customer.projectScope ?? pilotProject();
+    if (selected) return allowed.has(selected) ? (await this.base.batchGet('projects', [selected])).flatMap((row) =>
+      row.record_id && row.fields['演示数据'] === true ?
+        [{ id: row.record_id, name: text(row.fields['项目名称']), address: text(row.fields['详细地址']) }] : []) : [];
+    return (await this.base.batchGet('projects', [...allowed])).flatMap((row) => row.record_id &&
+      (!customer.excludeDemoProjects || row.fields['演示数据'] !== true) ?
+      [{ id: row.record_id, name: text(row.fields['项目名称']), address: text(row.fields['详细地址']) }] : []);
+  }
+
+  async archiveFilters() {
+    if (demoMode()) return {
+      projects: [{ id: demoProject.id, name: demoProject.name }],
+      staff: demoStaff.map(({ id, name }) => ({ id, name })),
+    };
+    const pilot = pilotProject();
+    const load = async (table: 'staff' | 'projects', nameField: string) => {
+      const entries: { id: string; name: string }[] = [];
+      let cursor: string | undefined;
+      do {
+        const response = await this.base.search(table, [nameField], { conjunction: 'and', conditions: [] }, cursor, 100);
+        for (const row of response.items ?? []) {
+          if (row.record_id) entries.push({ id: row.record_id, name: text(row.fields[nameField]) });
+        }
+        const next = response.has_more ? response.page_token : undefined;
+        if (next === cursor) break;
+        cursor = next;
+      } while (cursor);
+      return entries.filter((entry) => entry.name).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+    };
+    if (pilot) {
+      const [project, staff] = await Promise.all([this.project(pilot, false), this.transferCandidates()]);
+      return { projects: [{ id: project.id, name: project.name }], staff: staff.map(({ id, name }) => ({ id, name })) };
+    }
+    const [projects, staff] = await Promise.all([load('projects', '项目名称'), load('staff', '姓名')]);
+    return { projects, staff };
+  }
+
+  async transferCandidates(): Promise<StaffIdentity[]> {
+    if (demoMode()) return demoStaff;
+    if (onlineWorkPilot()) {
+      const people = await Promise.all(pilotStaff().map((id) => this.transferTarget(id)));
+      return people.filter((person) => person !== undefined);
+    }
+    const people = new Map<string, StaffIdentity>();
+    let cursor: string | undefined;
+    do {
+      const result = await this.base.search('staff', [...staffFields, '演示数据'],
+        eq('状态', '在岗'), cursor, 100);
+      for (const row of result.items ?? []) {
+        const person = staffFrom(row);
+        if (person && row.fields['演示数据'] !== true) people.set(person.id, person);
+      }
+      const next = result.has_more ? result.page_token : undefined;
+      if (next === cursor) break;
+      cursor = next;
+    } while (cursor);
+    return [...people.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+  }
+
+  async transferTarget(id: string) {
+    if (demoMode()) return demoStaff.find((person) => person.id === id);
+    if (!/^rec[A-Za-z0-9]+$/.test(id) || (onlineWorkPilot() && !pilotStaff().includes(id))) return undefined;
+    const row = await this.base.get('staff', id);
+    return row?.fields['演示数据'] === true && !onlineWorkPilot() ? undefined : staffFrom(row);
+  }
+
+  async project(id: string, includeOwner = true): Promise<WorkProject> {
+    if (demoMode()) {
+      if (id !== demoProject.id) throw new NotFoundException('项目不存在。');
+      return demoProject;
+    }
+    const row = await this.base.get('projects', id);
+    if (!row || (pilotProject() && (id !== pilotProject() || row.fields['演示数据'] !== true)))
+      throw new NotFoundException('项目不存在。');
+    const ownerIds = ids(row.fields['默认接单负责人']);
+    const owner = includeOwner && ownerIds.length === 1 ? staffFrom(await this.base.get('staff', ownerIds[0])) : undefined;
+    const latitude = Number(text(row.fields['签到纬度']) || NaN);
+    const longitude = Number(text(row.fields['签到经度']) || NaN);
+    const radius = Number(text(row.fields['签到半径（米）']) || NaN);
+    return {
+      id, name: text(row.fields['项目名称']), address: text(row.fields['详细地址']),
+      owner,
+      profile: {
+        number: text(row.fields['项目编号']), status: text(row.fields['项目状态']),
+        responsibility: text(row.fields['接单责任归属']), serviceScope: text(row.fields['服务范围说明']),
+      },
+      site: Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 && radius > 0 ?
+        { latitude, longitude, radius } : undefined,
+    };
+  }
+}

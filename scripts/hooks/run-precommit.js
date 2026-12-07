@@ -19,7 +19,9 @@ function failAndExit(step, body) {
 
 function runLint() {
   const cwd = process.cwd();
-  const res = spawnSync('npm', ['run', 'lint'], {
+  const useNode = process.platform === 'win32' && process.env.npm_execpath;
+  const res = spawnSync(useNode ? process.execPath : 'npm', useNode ?
+    [process.env.npm_execpath, 'run', 'lint'] : ['run', 'lint'], {
     cwd,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: process.env,
