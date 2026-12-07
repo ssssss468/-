@@ -45,7 +45,7 @@ function notice(error: unknown) {
 const actionConfirmation: Record<string, string> = {
   派单: '工单已派单',
   保存沟通进展: '沟通进展已保存，客户可查看',
-  保存预约: '上门预约已保存',
+  保存预约: '上门时间已保存',
   取消预约: '上门预约已取消',
   定位打卡: '到场打卡成功',
   办结: '工单已办结，客户可查看处理结果',
@@ -114,7 +114,8 @@ function WorkProject({ id, staff, back }: { id: string; staff: string; back: str
 function WorkDetail({ id, staff, back }: { id: string; staff: string; back: string }) {
   const query = useQuery({
     queryKey: ['work-detail', id, staff], queryFn: () => workDetail(id, staff), retry: false,
-    refetchInterval: (state) => state.state.data?.calendarSync === 'pending' ? 5000 : false,
+    refetchInterval: (state) => state.state.data?.calendarSync === 'pending' ? 5000 :
+      state.state.data?.visit?.state === 'pending' ? 15000 : false,
   });
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -187,8 +188,8 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
           id: feedbackId,
           duration: 5000,
           closeButton: true,
-          description: (label === '保存预约' || label === '取消预约') && updated.calendarSync === 'pending'
-            ? '飞书日历正在同步。' : undefined,
+          description: label === '保存预约' && updated.visit?.state === 'pending' ? '等待客户确认上门信息。' :
+            (label === '保存预约' || label === '取消预约') && updated.calendarSync === 'pending' ? '飞书日历正在同步。' : undefined,
         });
         if (label === '取消预约') {
           setCancelOpen(false);
@@ -246,7 +247,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
 
   const onsite = ticket.stage === 'visit';
   const remoteSelected = remote || ticket.mode === 'remote';
-  const canFinish = ticket.canHandle && (onsite ? !!ticket.appointment : remoteSelected);
+  const canFinish = ticket.canHandle && (onsite ? !!ticket.appointment && ticket.visit?.state !== 'pending' : remoteSelected);
   const providers = ticket.transferProviders ?? [];
   const transferPeople = providers.find((provider) => provider.id === visitProvider)?.staff ?? [];
   const projectPath = myOrdersPath + '/' + id + '/project' + (back.includes('?') ? back.slice(back.indexOf('?')) : '');
@@ -339,8 +340,13 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
             </> : <p className="work-muted">暂无可指派的在岗服务人员。</p>}
           </form>}
           {ticket.appointment && <p className="work-appointment"><CalendarClock size={18} />
-            预约上门 · {time(ticket.appointment.start)}
+            预约上门 · {time(ticket.appointment.start)}{ticket.visit?.state === 'pending' && ' · 待客户确认'}
           </p>}
+          {ticket.visit?.contact && <dl className="work-fields">
+            <div><dt>上门地址</dt><dd>{ticket.visit.contact.address}</dd></div>
+            <div><dt>上门联系人</dt><dd>{ticket.visit.contact.name} · <a href={'tel:' + ticket.visit.contact.phone.replace(/[^+\d]/g, '')}>{ticket.visit.contact.phone}</a></dd></div>
+            <div><dt>签到范围</dt><dd>距确认地址 {ticket.visit.radius} 米以内</dd></div>
+          </dl>}
           {ticket.canHandle && !onsite && <>
             <div className="work-section-heading">
               <h3 className="work-step-title">联系客户</h3>
@@ -434,9 +440,9 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
           </form>}
           {ticket.canHandle && <>
             {onsite && !!ticket.appointment && !appointmentOpen && !cancelOpen && <div className="work-checkin">
-              {ticket.checkIn ? <p><ClipboardCheck size={19} />已到场打卡 · {time(ticket.checkIn.at)}{ticket.checkIn.pilot ? ' · 试点定位' : ' · 距项目 ' + ticket.checkIn.distance + ' 米'}</p> :
+              {ticket.checkIn ? <p><ClipboardCheck size={19} />已到场打卡 · {time(ticket.checkIn.at)}{ticket.checkIn.pilot ? ' · 试点定位' : ' · 距签到地址 ' + ticket.checkIn.distance + ' 米'}</p> :
                 <><Button variant="outline" disabled={!!busy || !ticket.canCheckIn || !ticket.appointment} onClick={checkIn}><LocateFixed size={17} />{ticket.demo ? '使用演示位置打卡' : '上门打卡'}</Button>
-                  {!ticket.canCheckIn && <p className="work-muted">项目尚未配置签到位置及范围。</p>}</>}
+                  {!ticket.canCheckIn && <p className="work-muted">{ticket.visit?.state === 'pending' ? '客户确认上门地址后可打卡。' : '项目尚未配置签到位置及范围。'}</p>}</>}
             </div>}
             {canFinish && !appointmentOpen && !cancelOpen && <form className="work-form work-resolution-form" onSubmit={submit}>
               <h3>填写处理结果</h3>
