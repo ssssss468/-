@@ -387,6 +387,14 @@ function TicketDetail({ api, id, onExpired, back, recent }: {
         </div>
         <ol className="timeline">{ticket.timeline.map((event, index) => <li key={index}><div><strong>{statuses[event.status]}</strong><time dateTime={event.at}>{time(event.at)}</time></div>{event.message && <p className="break-text">{event.message}</p>}</li>)}</ol>
       </section>
+
+      {Boolean(ticket.communications?.length) && <section className="detail-section" aria-labelledby="communications-title">
+        <h2 id="communications-title">沟通记录和后续安排</h2>
+        {ticket.communications?.map((entry, index) => <dl className="resolution" key={index}>
+          <div><dt>联系后了解的情况 · {time(entry.at)}</dt><dd className="break-text">{entry.situation}</dd></div>
+          <div><dt>后续安排</dt><dd className="break-text">{entry.arrangement}</dd></div>
+        </dl>)}
+      </section>}
       {(cause || solution) && <section className="detail-section" aria-labelledby="resolution-title">
         <h2 id="resolution-title">处理结果</h2>
         <dl className="resolution">

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useMatch, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CalendarClock, Camera, ChevronRight, ClipboardCheck, ClipboardList, Headset, LocateFixed, Phone, RefreshCw, Search, X } from 'lucide-react';
@@ -8,6 +8,8 @@ import { closeWork, downloadWorkPhoto, workAction, workDetail, workList, workPro
 import { workStatuses, type WorkAction, type WorkListItem, type WorkOrderDetail, type WorkPhoto, type WorkStatus } from '../../../../shared/work-orders';
 const chinaDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', dateStyle: 'short' });
 const chinaTime = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit' });
+import ProjectDetailPage from './ProjectDetailPage';
+import './service-center.css';
 import './work-orders.css';
 
 const format = new Intl.DateTimeFormat('zh-CN', {
@@ -58,7 +60,9 @@ function WorkProject({ id, staff, back }: { id: string; staff: string; back: str
   const query = useQuery({
     queryKey: ['work-project', id, staff], queryFn: () => workProjectProfile(id, staff), retry: false, staleTime: 30000,
   });
-  const project = query.data;
+  const result = query.data;
+  if (result && !('services' in result)) return <ProjectDetailPage projectId={result.projectId} returnTo={back} />;
+  const project = result && 'services' in result ? result : undefined;
   return <div className="work-page work-project">
     <Link className="work-back" to={back}><ArrowLeft size={17} />返回工单</Link>
     <header className="work-heading"><h1>项目档案</h1></header>
@@ -113,7 +117,27 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
   const [cause, setCause] = useState('');
   const [solution, setSolution] = useState('');
   const [files, setFiles] = useState<File[]>([]);
+  const [situation, setSituation] = useState<string>();
+  const [arrangement, setArrangement] = useState<string>();
+  const [acceptError, setAcceptError] = useState('');
+  const acceptanceRequested = useRef(false);
   const ticket = query.data;
+  const canAccept = ticket?.canAccept ?? false;
+  const communication = {
+    situation: situation ?? ticket?.communication?.situation ?? '',
+    arrangement: arrangement ?? ticket?.communication?.arrangement ?? '',
+  };
+  const communicationReady = Boolean(communication.situation.trim() && communication.arrangement.trim());
+
+  useEffect(() => {
+    if (!canAccept || acceptanceRequested.current) return;
+    acceptanceRequested.current = true;
+    void workAction(id, staff, { type: 'accept' }).then((accepted) => {
+      if ('transferred' in accepted) return;
+      client.setQueryData(['work-detail', id, staff], accepted);
+      void client.invalidateQueries({ queryKey: ['work-list'] });
+    }).catch((error) => setAcceptError(notice(error)));
+  }, [canAccept, acceptError, client, id, staff]);
 
   async function run(label: string, task: () => Promise<WorkOrderDetail | { transferred: true }>) {
     if (busy) return;
@@ -171,7 +195,9 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!cause.trim() || !solution.trim()) { setError('请填写问题原因和解决方式。'); return; }
-    void run('办结', () => closeWork(id, staff, cause.trim(), solution.trim(), files));
+    if (ticket?.stage !== 'visit' && !communicationReady) { setError('请填写沟通情况和后续安排。'); return; }
+    void run('办结', () => closeWork(id, staff, cause.trim(), solution.trim(), files,
+      ticket?.stage === 'visit' ? undefined : communication));
   }
 
   if (!ticket) return <div className="work-page">
@@ -183,15 +209,17 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
 
   const onsite = ticket.stage === 'visit';
   const remoteSelected = remote || ticket.mode === 'remote';
-  const canFinish = ticket.canHandle && (onsite || (remoteSelected && ticket.contactedAt));
+  const canFinish = ticket.canHandle && (onsite || remoteSelected);
   const projectPath = myOrdersPath + '/' + id + '/project' + (back.includes('?') ? back.slice(back.indexOf('?')) : '');
   function saveAppointment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = Date.parse(visitTime + ':00+08:00');
     if (!Number.isFinite(value)) { setError('请选择预约上门时间。'); return; }
+    if (!onsite && !communicationReady) { setError('请填写沟通情况和后续安排。'); return; }
     void act('保存预约', {
       type: 'schedule', start: new Date(value).toISOString(),
       staffId: visitTarget || undefined, reason: visitReason || undefined,
+      communication: onsite ? undefined : communication,
     });
   }
   return <div className="work-page">
@@ -201,9 +229,12 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
         <p>{ticket.number} · {ticket.projectName}</p></div>
       <Status status={ticket.status} historical={ticket.historical} />
     </header>
-    {ticket.canAccept && <div className="work-accept">
-      <Button disabled={!!busy} onClick={() => act('接单', { type: 'accept' })}>{busy === '接单' ? '正在接单…' : '接单'}</Button>
-    </div>}
+    {canAccept && <section className="work-panel">
+      {acceptError ? <>
+        <Feedback message={acceptError} />
+        <Button variant="outline" onClick={() => { acceptanceRequested.current = false; setAcceptError(''); }}>重试自动接单</Button>
+      </> : <p role="status">正在接单…</p>}
+    </section>}
     {ticket.pilot && !ticket.historical && <p className="work-feedback">试点工单。上门打卡会读取手机当前定位，试点期间可在任意地点完成。</p>}
     {ticket.historical && <p className="work-feedback" role="status">工单已转派，此处可回看处理记录。</p>}
     {ticket.calendarSync === 'pending' && <p className="work-feedback" role="status">飞书日历待同步，系统会自动重试。</p>}
@@ -256,19 +287,32 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
             预约上门 · {time(ticket.appointment.start)}
           </p>}
           {ticket.canHandle && !onsite && <>
-            <h3 className="work-step-title">先电话联系客户</h3>
-            <div className="work-step-actions">
+            <div className="work-section-heading">
+              <h3 className="work-step-title">联系客户</h3>
               {ticket.contact && <a className="work-inline-link" href={'tel:' + ticket.contact.phone.replace(/[^+\d]/g, '')}><Phone size={16} />拨打客户电话</a>}
-              {ticket.contactedAt ? <span>已联系 · {time(ticket.contactedAt)}</span> :
-                <Button disabled={!!busy} onClick={() => act('登记联系', { type: 'contact' })}>已联系客户</Button>}
             </div>
-            {ticket.contactedAt && <fieldset className="work-modes">
+            <div className="work-form">
+              <p className="work-muted">提交后，这两项会显示在客户 H5，也可先保存沟通进展。</p>
+              <label htmlFor="contact-situation">联系后了解的情况</label>
+              <textarea id="contact-situation" rows={3} maxLength={500} value={communication.situation}
+                onChange={(event) => setSituation(event.target.value)} disabled={!!busy} />
+              <label htmlFor="contact-arrangement">后续安排</label>
+              <textarea id="contact-arrangement" rows={3} maxLength={500} value={communication.arrangement}
+                onChange={(event) => setArrangement(event.target.value)} disabled={!!busy} />
+              <Button type="button" variant="outline" disabled={!!busy || !communicationReady}
+                onClick={() => act('保存沟通进展', { type: 'contact', communication })}>保存沟通进展</Button>
+            </div>
+            <fieldset className="work-modes">
               <legend>处理方式</legend>
               <Button variant={remoteSelected && !appointmentOpen ? 'default' : 'outline'}
                 disabled={!!busy} onClick={() => { setAppointmentOpen(false); setRemote(true); }}>远程处理</Button>
               <Button variant={appointmentOpen ? 'default' : 'outline'} disabled={!!busy} onClick={() => setAppointmentOpen(true)}>预约上门</Button>
-            </fieldset>}
+            </fieldset>
           </>}
+          {onsite && ticket.communication && <dl className="work-fields work-result-entry">
+            <div><dt>联系情况</dt><dd>{ticket.communication.situation}</dd></div>
+            <div><dt>后续安排</dt><dd>{ticket.communication.arrangement}</dd></div>
+          </dl>}
           {ticket.canHandle && onsite && !ticket.checkIn && <div className="work-step-actions work-reschedule">
             <Button variant="outline" disabled={!!busy} aria-expanded={appointmentOpen} onClick={() => {
               setCancelOpen(false);
@@ -316,7 +360,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
                   onChange={(event) => setVisitReason(event.target.value)} />
               </>}
             </>}
-            <Button type="submit" disabled={!!busy || !visitTime || (transferOpen && !visitTarget)}>{visitTarget ? '确认预约并转派' : '提交上门预约'}</Button>
+            <Button type="submit" disabled={!!busy || !visitTime || (!onsite && !communicationReady) || (transferOpen && !visitTarget)}>{visitTarget ? '确认预约并转派' : '提交上门预约'}</Button>
           </form>}
           {ticket.canHandle && <>
             {onsite && !appointmentOpen && !cancelOpen && <div className="work-checkin">
@@ -346,7 +390,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
                 <span>{file.name}</span><button type="button" disabled={!!busy} aria-label={'移除 ' + file.name} onClick={() =>
                   setFiles((current) => current.filter((_, position) => index !== position))}><X size={15} /></button>
               </li>)}</ul>}
-              <Button type="submit" disabled={!!busy || (onsite && (!ticket.checkIn || !files.length))}>提交结果并办结</Button>
+              <Button type="submit" disabled={!!busy || (onsite ? !ticket.checkIn || !files.length : !communicationReady)}>提交结果并办结</Button>
             </form>}
           </>}
         </section>}
@@ -366,6 +410,10 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
             {ticket.history.map((item) => <li key={item.id}>
               <strong>{item.label}</strong><time dateTime={item.at}>{time(item.at)}</time>
               <p>{item.actor}{item.note ? ' · ' + item.note : ''}</p>
+              {item.communication && <dl className="work-fields work-result-entry">
+                <div><dt>联系情况</dt><dd>{item.communication.situation}</dd></div>
+                <div><dt>后续安排</dt><dd>{item.communication.arrangement}</dd></div>
+              </dl>}
               {item.resolution && <dl className="work-fields work-result-entry">
                 <div><dt>问题原因</dt><dd>{item.resolution.cause}</dd></div>
                 <div><dt>解决方式</dt><dd>{item.resolution.solution}</dd></div>

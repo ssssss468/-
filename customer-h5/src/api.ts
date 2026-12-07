@@ -43,6 +43,7 @@ export interface Ticket {
     cause?: string;
     solution?: string;
   };
+  communications?: { at: string; situation: string; arrangement: string }[];
   attachments: Attachment[];
   timeline: { status: Status; at: string; message?: string }[];
   rating?: { score: number; comment: string };

@@ -22,16 +22,23 @@ export const workStatuses: Record<WorkStatus, string> = {
 
 export interface WorkPerson { id: string; name: string; phone?: string }
 export interface WorkPhoto { id: string; name: string; url: string }
+export interface WorkCommunication {
+  situation: string;
+  arrangement: string;
+}
+
 export interface WorkHistory {
   id: string;
   label: string;
   actor: string;
   at: string;
   note?: string;
+  communication?: WorkCommunication;
   resolution?: { cause: string; solution: string };
 }
 
 export interface WorkProjectProfile {
+  projectId: string;
   name: string;
   address: string;
   number: string;
@@ -59,6 +66,7 @@ export interface WorkOrderDetail extends WorkListItem {
   serviceResponsibility?: string;
   stage: WorkStage;
   contactedAt?: string;
+  communication?: WorkCommunication;
   appointment?: WorkAppointment;
   transferRestricted?: boolean;
   calendarSync?: 'pending' | 'synced';
@@ -80,8 +88,8 @@ export interface WorkOrderDetail extends WorkListItem {
 
 export type WorkAction = { type: 'accept' } |
   { type: 'assign'; staffId: string; reason: string } |
-  { type: 'contact' } |
-  { type: 'schedule'; start: string; durationMinutes?: number; staffId?: string; reason?: string } |
+  { type: 'contact'; communication?: WorkCommunication } |
+  { type: 'schedule'; start: string; durationMinutes?: number; staffId?: string; reason?: string; communication?: WorkCommunication } |
   { type: 'cancelVisit'; reason: string } |
   { type: 'mode'; mode: WorkMode } |
   { type: 'checkIn'; latitude: number; longitude: number; accuracy: number };
