@@ -1,0 +1,29 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "艾服务客户试点接口", "version": "1.0.0" },
+  "paths": {
+    "/openapi/customer-pilot": {
+      "post": {
+        "summary": "处理原试点客户的报修和查询",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["operation"],
+                "properties": {
+                  "operation": { "type": "string", "enum": ["profile", "projects", "list", "detail", "create", "rate", "photo"] },
+                  "id": { "type": "string" },
+                  "photoId": { "type": "string" }
+                }
+              }
+            },
+            "multipart/form-data": { "schema": { "type": "object", "additionalProperties": true } }
+          }
+        },
+        "responses": { "201": { "description": "客户试点操作成功" } }
+      }
+    }
+  }
+}
