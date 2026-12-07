@@ -240,11 +240,24 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
   const remoteSelected = remote || ticket.mode === 'remote';
   const canFinish = ticket.canHandle && (onsite || remoteSelected);
   const projectPath = myOrdersPath + '/' + id + '/project' + (back.includes('?') ? back.slice(back.indexOf('?')) : '');
+  function openAppointment(transfer: boolean) {
+    setAppointmentOpen(true);
+    setTransferOpen(transfer);
+    if (!transfer) {
+      setVisitTarget('');
+      setVisitReason('');
+    }
+  }
+
   function saveAppointment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = Date.parse(visitTime + ':00+08:00');
     if (!Number.isFinite(value)) { showError('请选择预约上门时间。'); return; }
     if (!onsite && !communicationReady) { showError('请填写沟通情况和后续安排。'); return; }
+    if (transferOpen && (!visitTarget || !visitReason.trim())) {
+      showError('请选择上门人员并填写转派原因。');
+      return;
+    }
     void act('保存预约', {
       type: 'schedule', start: new Date(value).toISOString(),
       staffId: visitTarget || undefined, reason: visitReason || undefined,
@@ -333,7 +346,10 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
               <legend>处理方式</legend>
               <Button variant={remoteSelected && !appointmentOpen ? 'default' : 'outline'}
                 disabled={!!busy} onClick={() => { setAppointmentOpen(false); setRemote(true); }}>远程处理</Button>
-              <Button variant={appointmentOpen ? 'default' : 'outline'} disabled={!!busy} onClick={() => setAppointmentOpen(true)}>预约上门</Button>
+              <Button variant={appointmentOpen && !transferOpen ? 'default' : 'outline'}
+                disabled={!!busy} onClick={() => openAppointment(false)}>预约上门</Button>
+              <Button variant={appointmentOpen && transferOpen ? 'default' : 'outline'}
+                disabled={!!busy} onClick={() => openAppointment(true)}>转派上门</Button>
             </fieldset>
           </>}
           {onsite && ticket.communication && <dl className="work-fields work-result-entry">
@@ -348,7 +364,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
                 setVisitTime(chinaDate.format(start) + 'T' + chinaTime.format(start));
               }
               setVisitTarget('');
-          setTransferOpen(false);
+              setTransferOpen(false);
               setVisitReason('');
               setAppointmentOpen(!appointmentOpen);
             }}>{appointmentOpen ? '取消调整' : ticket.appointment ? '调整预约或转派' : '补登记预约'}</Button>
@@ -368,17 +384,18 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
             <Button type="submit" variant="destructive" disabled={!!busy || !cancelReason.trim()}>确认取消预约</Button>
           </form>}
           {ticket.canHandle && appointmentOpen && <form className="work-form work-resolution-form" onSubmit={saveAppointment}>
-            <h3>{onsite ? '调整上门时间' : '登记上门预约'}</h3>
+            <h3>{transferOpen ? '转派上门处理' : onsite ? '调整上门时间' : '登记上门预约'}</h3>
             <label htmlFor="visit-time">预约上门时间（北京时间）</label>
             <input id="visit-time" type="datetime-local" required value={visitTime} disabled={!!busy} onChange={(event) => setVisitTime(event.target.value)} />
-            {ticket.candidates.length > 0 && <Button type="button" variant="outline" aria-expanded={transferOpen}
+            {onsite && <Button type="button" variant="outline" aria-expanded={transferOpen}
               onClick={() => { setTransferOpen(!transferOpen); setVisitTarget(''); setVisitReason(''); }}>
               {transferOpen ? '取消转派' : '转派给其他服务人员'}
             </Button>}
-            {transferOpen && <>
+            {transferOpen && (ticket.candidates.length > 0 ? <>
+              <p className="work-muted">提交后，飞书会向新处理人发送工单卡片，由对方接单并上门处理。</p>
               <label htmlFor="visit-target">上门人员</label>
               <select id="visit-target" value={visitTarget} disabled={!!busy} onChange={(event) => setVisitTarget(event.target.value)}>
-                <option value="">我自己上门</option>
+                <option value="">请选择上门人员</option>
                 {ticket.candidates.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
               </select>
               {visitTarget && <>
@@ -386,8 +403,10 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
                 <textarea id="visit-reason" required maxLength={300} rows={2} disabled={!!busy} value={visitReason}
                   onChange={(event) => setVisitReason(event.target.value)} />
               </>}
-            </>}
-            <Button type="submit" disabled={!!busy || !visitTime || (!onsite && !communicationReady) || (transferOpen && !visitTarget)}>{visitTarget ? '确认预约并转派' : '提交上门预约'}</Button>
+            </> : <p className="work-muted">暂无其他可接单的服务人员，请联系管理员核对人员名单和飞书账号绑定。</p>)}
+            <Button type="submit" disabled={!!busy || !visitTime || (!onsite && !communicationReady) || (transferOpen && (!visitTarget || !visitReason.trim()))}>
+              {transferOpen ? '确认预约并转派' : '提交上门预约'}
+            </Button>
           </form>}
           {ticket.canHandle && <>
             {onsite && !appointmentOpen && !cancelOpen && <div className="work-checkin">
