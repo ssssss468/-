@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useMatch, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { ArrowLeft, CalendarClock, Camera, ChevronRight, ClipboardCheck, ClipboardList, Headset, LocateFixed, Phone, RefreshCw, Search, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getApiErrorMessage } from '@/lib/api-error';
@@ -33,6 +34,15 @@ function notice(error: unknown) {
   return getApiErrorMessage(error, error instanceof Error && !('response' in error) ?
     error.message : '操作失败，请稍后重试。');
 }
+
+const actionConfirmation: Record<string, string> = {
+  派单: '工单已派单',
+  保存沟通进展: '沟通进展已保存，客户可查看',
+  保存预约: '上门预约已保存',
+  取消预约: '上门预约已取消',
+  定位打卡: '到场打卡成功',
+  办结: '工单已办结，客户可查看处理结果',
+};
 
 function Feedback({ message }: { message?: string }) {
   return message ? <p className="work-error" role="alert">{message}</p> : null;
@@ -123,6 +133,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
   const acceptanceRequested = useRef(false);
   const ticket = query.data;
   const canAccept = ticket?.canAccept ?? false;
+  const feedbackId = 'work-action-' + id;
   const communication = {
     situation: situation ?? ticket?.communication?.situation ?? '',
     arrangement: arrangement ?? ticket?.communication?.arrangement ?? '',
@@ -134,24 +145,43 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
     acceptanceRequested.current = true;
     void workAction(id, staff, { type: 'accept' }).then((accepted) => {
       if ('transferred' in accepted) return;
+      toast.dismiss('work-accept-' + id);
       client.setQueryData(['work-detail', id, staff], accepted);
       void client.invalidateQueries({ queryKey: ['work-list'] });
-    }).catch((error) => setAcceptError(notice(error)));
+    }).catch((error) => {
+      const message = notice(error);
+      setAcceptError(message);
+      toast.error('自动接单失败', { id: 'work-accept-' + id, description: message, duration: Infinity, closeButton: true });
+    });
   }, [canAccept, acceptError, client, id, staff]);
+
+  function showError(message: string) {
+    setError(message);
+    toast.error(message, { id: feedbackId, duration: Infinity, closeButton: true });
+  }
 
   async function run(label: string, task: () => Promise<WorkOrderDetail | { transferred: true }>) {
     if (busy) return;
     setError('');
     setBusy(label);
+    toast.loading('正在' + label + '…', { id: feedbackId, closeButton: false });
     try {
       const updated = await task();
       void client.invalidateQueries({ queryKey: ['work-list'] });
 
       if ('transferred' in updated) {
+        toast.success(label === '派单' ? '工单已派单' : '预约已保存，工单已转派', { id: feedbackId, duration: 5000, closeButton: true });
         client.removeQueries({ queryKey: ['work-detail', id, staff], exact: true });
         navigate(back, { replace: true, state: { transferred: true } });
       } else {
         client.setQueryData(['work-detail', id, staff], updated);
+        toast.success(actionConfirmation[label] ?? '操作成功', {
+          id: feedbackId,
+          duration: 5000,
+          closeButton: true,
+          description: (label === '保存预约' || label === '取消预约') && updated.calendarSync === 'pending'
+            ? '飞书日历正在同步。' : undefined,
+        });
         if (label === '取消预约') {
           setCancelOpen(false);
           setCancelReason('');
@@ -162,10 +192,9 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
           setVisitTarget('');
           setTransferOpen(false);
           setVisitReason('');
-          window.scrollTo(0, 0);
         }
       }
-    } catch (error) { setError(notice(error)); }
+    } catch (error) { showError(notice(error)); }
     finally { setBusy(''); }
   }
 
@@ -182,20 +211,20 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
     setError('');
     const selected = Array.from(selection);
     if (files.length + selected.length > 3 || selected.some((file) => file.size > 10 * 1024 * 1024)) {
-      setError('最多上传 3 张照片，每张不超过 10 MB。');
+      showError('最多上传 3 张照片，每张不超过 10 MB。');
       return;
     }
     setFiles((current) => [...current, ...selected]);
   }
 
   function download(file: WorkPhoto) {
-    void downloadWorkPhoto(file.url, file.name, staff).catch((err) => setError(notice(err)));
+    void downloadWorkPhoto(file.url, file.name, staff).catch((err) => showError(notice(err)));
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!cause.trim() || !solution.trim()) { setError('请填写问题原因和解决方式。'); return; }
-    if (ticket?.stage !== 'visit' && !communicationReady) { setError('请填写沟通情况和后续安排。'); return; }
+    if (!cause.trim() || !solution.trim()) { showError('请填写问题原因和解决方式。'); return; }
+    if (ticket?.stage !== 'visit' && !communicationReady) { showError('请填写沟通情况和后续安排。'); return; }
     void run('办结', () => closeWork(id, staff, cause.trim(), solution.trim(), files,
       ticket?.stage === 'visit' ? undefined : communication));
   }
@@ -214,8 +243,8 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
   function saveAppointment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = Date.parse(visitTime + ':00+08:00');
-    if (!Number.isFinite(value)) { setError('请选择预约上门时间。'); return; }
-    if (!onsite && !communicationReady) { setError('请填写沟通情况和后续安排。'); return; }
+    if (!Number.isFinite(value)) { showError('请选择预约上门时间。'); return; }
+    if (!onsite && !communicationReady) { showError('请填写沟通情况和后续安排。'); return; }
     void act('保存预约', {
       type: 'schedule', start: new Date(value).toISOString(),
       staffId: visitTarget || undefined, reason: visitReason || undefined,
@@ -239,8 +268,6 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
     {ticket.historical && <p className="work-feedback" role="status">工单已转派，此处可回看处理记录。</p>}
     {ticket.calendarSync === 'pending' && <p className="work-feedback" role="status">飞书日历待同步，系统会自动重试。</p>}
     {ticket.calendarSync === 'synced' && ticket.appointment && <p className="work-feedback">上门预约已同步到飞书日历。</p>}
-    <Feedback message={error} />
-    {busy && <p className="work-feedback" role="status">正在{busy}…</p>}
     <div className="work-detail-grid">
       <div className="work-column">
         <section className="work-panel">
@@ -394,6 +421,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
             </form>}
           </>}
         </section>}
+        <Feedback message={error} />
         {ticket.resolution && <section className="work-panel">
           <h2>处理结果</h2>
           <dl className="work-fields">

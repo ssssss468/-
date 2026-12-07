@@ -1,5 +1,6 @@
 import { StrictMode, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { toast, Toaster } from 'sonner';
 import { ArrowLeft, ArrowRight, CalendarClock, Check, ChevronRight, ClipboardList, Clock3, Headset, MapPin, MessageSquareWarning, PackageCheck, Paperclip, Phone, Plus, ShieldCheck, Wrench, X } from 'lucide-react';
 import { ApiError, categories, liveApi, statuses, type Category, type CustomerApi, type Project, type Session, type Ticket } from './api';
 import { v4 as uuid } from 'uuid';
@@ -206,15 +207,21 @@ function TicketForm({ api, session, onCreated, onExpired }: {
   const [busy, setBusy] = useState(false);
   const requestId = useRef<string | undefined>(undefined);
   const submitting = useRef(false);
+  const feedbackId = 'customer-ticket-submit';
+
+  function reportError(message: string) {
+    setError(message);
+    toast.error(message, { id: feedbackId, duration: Infinity, closeButton: true });
+  }
 
   function addFiles(selection: FileList) {
     setError('');
     const added = Array.from(selection);
-    if (files.length + added.length > maxFiles) { setError('最多上传 3 张照片。'); return; }
+    if (files.length + added.length > maxFiles) { reportError('最多上传 3 张照片。'); return; }
     if (added.some((file) => !imageTypes.includes(file.type) && !(file.type === '' && /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)))) {
-      setError('请选择 JPG、PNG、WebP 或 HEIC/HEIF 格式的照片。'); return;
+      reportError('请选择 JPG、PNG、WebP 或 HEIC/HEIF 格式的照片。'); return;
     }
-    if (added.some((file) => file.size > maxSize)) { setError('每张照片须在 10 MB 以内。'); return; }
+    if (added.some((file) => file.size > maxSize)) { reportError('每张照片须在 10 MB 以内。'); return; }
     setFiles((current) => [...current, ...added]);
   }
 
@@ -222,25 +229,33 @@ function TicketForm({ api, session, onCreated, onExpired }: {
     event.preventDefault();
     if (submitting.current) return;
     setError('');
-    if (!projectId || !description.trim()) { setError('请选择项目并填写故障描述。'); return; }
+    if (!projectId || !description.trim()) { reportError('请选择项目并填写故障描述。'); return; }
     const name = contactName.trim();
     const phone = contactPhone.trim();
     if (!name || !dialablePhone(phone)) {
-      setError('请填写联系人，并输入有效的手机号或座机号码（包含区号）。');
+      reportError('请填写联系人，并输入有效的手机号或座机号码（包含区号）。');
       return;
     }
     submitting.current = true;
     setBusy(true);
+    toast.loading('正在提交工单…', { id: feedbackId, closeButton: false });
     try {
       requestId.current ??= uuid();
       const ticket = await api.createTicket({
         projectId, category, description: description.trim(),
         contact: { name, phone }, files, requestId: requestId.current,
       });
+      toast.success('工单已提交', {
+        id: feedbackId, description: '工单号 ' + ticket.number, duration: 5000, closeButton: true,
+      });
       onCreated(ticket);
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401 && onExpired) onExpired();
-      else setError(errorText(error));
+      if (error instanceof ApiError && error.status === 401 && onExpired) {
+        reportError('登录已过期，请重新登录。');
+        onExpired();
+      } else {
+        reportError(errorText(error));
+      }
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -355,10 +370,17 @@ function TicketDetail({ api, id, onExpired, back, recent }: {
   const solution = ticket.resolution?.solution?.trim();
   async function saveRating(score: number, comment: string) {
     setRatingError('');
-    try { details.setValue(await api.rateTicket(id, score, comment)); }
-    catch (error) {
-      if (error instanceof ApiError && error.status === 401) onExpired();
-      else setRatingError(errorText(error));
+    const feedbackId = 'customer-rating-' + id;
+    toast.loading('正在提交评价…', { id: feedbackId, closeButton: false });
+    try {
+      details.setValue(await api.rateTicket(id, score, comment));
+      toast.success('评价已提交', { id: feedbackId, duration: 5000, closeButton: true });
+    } catch (error) {
+      const expired = error instanceof ApiError && error.status === 401;
+      const message = expired ? '登录已过期，请重新登录。' : errorText(error);
+      toast.error(message, { id: feedbackId, duration: Infinity, closeButton: true });
+      if (expired) onExpired();
+      else setRatingError(message);
     }
   }
   return <>
@@ -446,6 +468,8 @@ function App({ api }: { api: CustomerApi }) {
   const list = route === '#tickets';
   const detail = route.match(/^#tickets\/([a-zA-Z0-9_-]+)$/)?.[1];
   return <div className="shell">
+    <Toaster position="top-center" theme="light" richColors closeButton
+      mobileOffset={{ top: 'max(16px, env(safe-area-inset-top))', left: 16, right: 16 }} />
     <header className="header">
       <div className="brand"><span className="brand-icon"><Headset size={23} /></span><span><strong>艾服务</strong><small>客户服务</small></span></div>
     </header>
