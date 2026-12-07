@@ -1,6 +1,6 @@
 import type { WorkCommunication, WorkHistory, WorkMode, WorkPerson, WorkProjectProfile, WorkStage, WorkStatus } from '../../../shared/work-orders';
 
-export interface StaffIdentity extends WorkPerson { userId: string; openId: string }
+export interface StaffIdentity extends WorkPerson { userId: string; openId: string; providerId?: string }
 export interface StoredPhoto { id: string; token: string; name: string; mime: string }
 export interface UploadedPhoto { buffer: Buffer; originalname: string; mimetype: string; size: number }
 export interface WorkTask {
