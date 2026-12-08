@@ -1,5 +1,5 @@
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import type { WorkAction, WorkCommunication, WorkListItem, WorkOrderDetail, WorkProjectProfile } from '../../../shared/work-orders';
+import type { WorkAction, WorkCommunication, WorkListItem, WorkOrderDetail, WorkProjectProfile, WorkTransferResult } from '../../../shared/work-orders';
 
 const options = (staff: string) => import.meta.env.DEV ? { 'x-aiservice-demo-staff': staff } : undefined;
 const path = (id: string) => '/api/work-orders/' + encodeURIComponent(id);
@@ -16,7 +16,7 @@ export async function workDetail(id: string, staff: string): Promise<WorkOrderDe
   return (await axiosForBackend({ url: path(id), headers: options(staff) })).data;
 }
 
-export async function workAction(id: string, staff: string, data: WorkAction): Promise<WorkOrderDetail | { transferred: true }> {
+export async function workAction(id: string, staff: string, data: WorkAction): Promise<WorkOrderDetail | WorkTransferResult> {
   return (await axiosForBackend({ url: path(id) + '/action', method: 'POST', data, headers: options(staff) })).data;
 }
 

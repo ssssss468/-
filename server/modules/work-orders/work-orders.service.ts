@@ -3,9 +3,9 @@ import {
   NotFoundException, type OnModuleDestroy, type OnModuleInit,
 } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
-import type { WorkAction, WorkAppointment, WorkArchiveDetail, WorkStatus, WorkCommunication, WorkOrderDetail, WorkPerson, WorkProjectProfile, WorkSchedule, WorkStage } from '../../../shared/work-orders';
+import type { WorkAction, WorkAppointment, WorkArchiveDetail, WorkStatus, WorkCommunication, WorkOrderDetail, WorkPerson, WorkProjectProfile, WorkSchedule, WorkStage, WorkTransferResult } from '../../../shared/work-orders';
 import {
-  activeTask, appointment, demoMode, onlineWorkPilot, pilotProject, pilotStaff, taskStage, type CustomerIdentity, type StaffIdentity, type StoredPhoto,
+  activeTask, appointment, demoMode, onlineWorkPilot, pilotProject, pilotStaff, taskStage, transferMessage, type CustomerIdentity, type StaffIdentity, type StoredPhoto,
   type UploadedPhoto, type WorkOrder, type WorkTask,
 } from './work-order.model';
 import { callLarkJson } from '../../common/lark-openapi';
@@ -38,6 +38,13 @@ function checkPhotos(files: UploadedPhoto[]) {
   }
 }
 const asPerson = (staff: StaffIdentity): WorkPerson => ({ id: staff.id, name: staff.name, phone: staff.phone });
+
+function outgoingTransfer(ticket: WorkOrder, actor: StaffIdentity) {
+  const pending = activeTask(ticket);
+  const previous = ticket.tasks.at(-2);
+  return !demoMode() && pending?.status === 'waiting' && pending.notify && previous?.status === 'transferred' &&
+    previous.assignee.id === actor.id ? pending : undefined;
+}
 
 function newTask(staff: StaffIdentity, at: string, stage: WorkStage = 'intake'): WorkTask {
   return { id: randomUUID(), assignee: staff, status: 'waiting', assignedAt: at, stage, notify: true };
@@ -76,9 +83,11 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     if (!workEnabled() || demoMode()) return;
-    this.syncTimer = setInterval(() => {
+    const reconcile = () => {
       void this.serial(() => this.store.reconcile()).catch(() => this.logger.warn('工单同步暂不可用。'));
-    }, 30000);
+    };
+    reconcile();
+    this.syncTimer = setInterval(reconcile, 30000);
     this.syncTimer.unref();
   }
   onModuleDestroy() {
@@ -91,14 +100,16 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     return next;
   }
 
-  private async save(ticket: WorkOrder) {
+  private async save(ticket: WorkOrder, sendAssignment = false) {
     await this.store.save(ticket);
+    const notification = sendAssignment ? await this.store.sendAssignment(ticket) : undefined;
     if (!demoMode()) {
       void this.serial(async () => {
         const current = await this.store.get(ticket.id);
         if (current) await this.store.sync(current);
       }).catch(() => this.logger.warn('工单同步将自动重试。'));
     }
+    return notification;
   }
 
   private dispatchPermission(actor: StaffIdentity) {
@@ -241,7 +252,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     if (ticket.checkIn) throw new ConflictException('到场打卡后无法转派。');
     const staffId = required(action.staffId, 80, '上门人员');
     const providerId = required(action.providerId, 80, '转派服务商');
-    const reason = required(action.reason, 300, '转派原因');
+    const note = required(action.note ?? ('reason' in action ? action.reason : undefined), 300, '转派说明');
     const target = await this.directory.transferTarget(staffId);
     if (!target || target.id === actor.id || target.providerId !== providerId)
       throw new BadRequestException('请选择该服务商下已绑定飞书账号的其他在岗人员。');
@@ -257,9 +268,9 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     ticket.mode = 'onsite';
     task.status = 'transferred';
     task.endedAt = at;
-    ticket.tasks.push(newTask(target, at, 'visit'));
+    ticket.tasks.push({ ...newTask(target, at, 'visit'), transferMessage: { from: actor.name, note } });
     ticket.status = 'waiting';
-    event(ticket, '转派上门', actor.name, at, provider.name + ' · ' + target.name + ' · ' + reason);
+    event(ticket, '转派上门', actor.name, at, provider.name + ' · ' + target.name + ' · ' + note);
     customerEvent(ticket, at, previous ?
       '原预约已取消，新的服务人员接单后将与您重新预约。' : '已转派上门服务，新的服务人员接单后将与您预约。');
   }
@@ -348,6 +359,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
       canDispatch || (canHandle && (stage === 'intake' || !ticket.checkIn)) && !(onlineWorkPilot() && pilotStaff().length === 1 && !canDispatch) ? this.directory.transferCandidates() : [],
     ]);
     const otherStaff = candidates.filter((person) => person.id !== task?.assignee.id);
+    const outgoing = outgoingTransfer(ticket, actor);
     return {
       ...this.summary(ticket, historical), address: ticket.address, projectId: ticket.projectId,
       stage, contactedAt: task?.contactedAt, appointment: appointment(ticket),
@@ -365,6 +377,8 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
         entry.label === '提交结果并办结' && !entry.resolution ? { ...entry, resolution: ticket.resolution } : entry),
       candidates: canDispatch ? otherStaff.map(asPerson) : [],
       transferProviders: canHandle ? await this.directory.transferProviders(otherStaff) : [],
+      transferMessage: assigned ? transferMessage(ticket) : undefined,
+      transferNotification: outgoing ? { assignee: outgoing.assignee.name, status: outgoing.messageId ? 'sent' : 'pending' } : undefined,
       canAccept, canAssign: canDispatch,
       canHandle, canCheckIn: !!ticket.visit?.confirmed,
       pilot: onlineWorkPilot() && ticket.projectId === pilotProject(),
@@ -372,7 +386,15 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  async action(id: string, actor: StaffIdentity, action: WorkAction) {
+  async action(id: string, actor: StaffIdentity, action: WorkAction): Promise<WorkOrderDetail | WorkTransferResult> {
+    if (action.type === 'retryTransferNotification') {
+      return this.serial(async () => {
+        const ticket = await this.get(id);
+        if (!outgoingTransfer(ticket, actor)) throw new ConflictException('当前工单没有可重发的转派卡片。');
+        await this.store.sendAssignment(ticket);
+        return this.staffDetail(ticket, actor);
+      });
+    }
     const result = await this.serial(async () => {
       const ticket = await this.forStaff(id, actor);
       const task = activeTask(ticket);
@@ -459,10 +481,10 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
         }
       }
       ticket.updatedAt = at;
-      await this.save(ticket);
-      return { ticket, transferred: changedHandler };
+      const notification = await this.save(ticket, action.type === 'transferVisit' || action.type === 'assign');
+      return { ticket, transferred: changedHandler, notification };
     });
-    if (result.transferred) return { transferred: true as const };
+    if (result.transferred) return { transferred: true, notification: result.notification };
     return this.staffDetail(result.ticket, actor);
   }
 
