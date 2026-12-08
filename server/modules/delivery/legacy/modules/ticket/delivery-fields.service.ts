@@ -52,7 +52,7 @@ export class DeliveryFieldsService {
       ? await this.db.select().from(contract).where(eq(contract.id, row.contractId)).limit(1)
       : [];
     const sourceContract = contracts[0] ?? null;
-    const projectId: string | null = row.projectId ?? sourceContract?.projectId ?? null;
+    const projectId: string | null = row.status==='pending_project'?null:(row.projectId ?? sourceContract?.projectId ?? null);
     const projects = projectId
       ? await this.db.select().from(serviceProject).where(eq(serviceProject.id, projectId)).limit(1)
       : [];

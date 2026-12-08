@@ -1,3 +1,4 @@
+import {ProjectAssociationService} from '../../../project-association.service';
 import {
   BadRequestException,
   ConflictException,
@@ -106,6 +107,7 @@ export class TicketFlowService {
     private readonly db: PostgresJsDatabase,
     private readonly support: TicketSupportService,
     private readonly deliveryFields: DeliveryFieldsService,
+    private readonly association: ProjectAssociationService,
   ) {}
 
   async updateInfo(
@@ -211,16 +213,11 @@ export class TicketFlowService {
     if (!parsed.success)
       throw new BadRequestException(parsed.error.issues[0]?.message ?? '创建字段不完整');
     const value = parsed.data;
-    const [contractRow, project] = await Promise.all([
-      this.loadContract(value.contractId),
-      this.loadProject(value.projectId),
-    ]);
-    if (!contractRow) throw new NotFoundException('销售合同不存在');
-    if (!project) throw new NotFoundException('项目不存在');
-    if (contractRow.projectId && contractRow.projectId !== project.id)
-      throw new BadRequestException('所选销售合同不属于当前项目');
-    if (!['active','effective','executing'].includes(contractRow.status) || project.status === 'disabled')
-      throw new BadRequestException('请选择启用中的销售合同和项目');
+    if(value.projectId&&output!=='record')throw new BadRequestException('建单时不能关联项目，请由指定人员办理');
+    const contractRow=await this.loadContract(value.contractId);
+    const project=output==='record'&&value.projectId?await this.loadProject(value.projectId):null;
+    if(!contractRow)throw new NotFoundException('销售合同不存在');
+    if(!['active','effective','executing'].includes(contractRow.status))throw new BadRequestException('请选择有效销售合同');
     const manager = await this.deliveryFields.resolveManager(
       value.values.province,
       value.values.city,
@@ -264,13 +261,13 @@ export class TicketFlowService {
       .where(
         and(
           eq(ticket.ticketType, 'delivery'),
-          eq(ticket.projectId, project.id),
+          eq(ticket.contractId, contractRow.id),
           sql`${ticket.deliveryFields}->>'orderNo' = ${value.orderNo}`,
         ),
       )
       .limit(1);
     if (duplicate.length)
-      throw new ConflictException('同一项目、同一订单已存在交付工单');
+      throw new ConflictException('同一销售合同、同一订单已存在交付工单');
     const currentNode: DeliveryNode = value.needConstruction
       ? 'construction'
       : value.debugMode !== 'none'
@@ -288,13 +285,13 @@ export class TicketFlowService {
       try {
         return await this.insertTicket({
           ticketNo,
-          title: project.name + ' 交付服务',
+          title: (project?.name || contractRow.title) + ' 交付服务',
           ticketType: 'delivery',
           source: 'manual',
-          status,
-          projectId: project.id,
+          status: output==='record'?status:'pending_project',
+          projectId: project?.id ?? null,
           contractId: contractRow.id,
-          customerId: contractRow.customerId ?? project.customerId,
+          customerId: contractRow.customerId ?? project?.customerId ?? null,
           contactName: values.parkingContact,
           contactPhone: values.parkingContactPhone,
           province: values.province,
@@ -302,9 +299,9 @@ export class TicketFlowService {
           district: values.district,
           serviceAddress: values.serviceAddress,
           needConstruction: value.needConstruction,
-          currentNode,
+          currentNode: output==='record'?currentNode:null,
           dispatchMode: value.debugMode,
-          handlerStaffId: currentNode === 'debugging' ? values.debugStaffId || null : null,
+          handlerStaffId: output==='record'&&currentNode === 'debugging' ? values.debugStaffId || null : null,
           gridId: manager.gridId,
           deliveryFields: values,
           deliveryRevision: 0,
@@ -312,7 +309,7 @@ export class TicketFlowService {
           isDirect: true,
           createdBy: operatorId,
           updatedBy: operatorId,
-          ...(skipped ? { closedAt: new Date() } : {}),
+          ...(output==='record'&&skipped ? { closedAt: new Date() } : {}),
         });
       } catch (error) {
         let cause: unknown = error;
@@ -320,13 +317,13 @@ export class TicketFlowService {
           if (
             typeof cause === 'object' &&
             'constraint_name' in cause &&
-            ['idx_delivery_project_order_material','idx_delivery_project_order_whole'].includes(String(cause.constraint_name))
+            ['idx_delivery_project_order_material','idx_delivery_project_order_whole','dly_contract_order'].includes(String(cause.constraint_name))
           )
             throw new ConflictException('同一项目、同一订单已存在交付工单');
           if (
             typeof cause === 'object' &&
             'constraint' in cause &&
-            ['idx_delivery_project_order_material','idx_delivery_project_order_whole'].includes(String(cause.constraint))
+            ['idx_delivery_project_order_material','idx_delivery_project_order_whole','dly_contract_order'].includes(String(cause.constraint))
           )
             throw new ConflictException('同一项目、同一订单已存在交付工单');
           cause = typeof cause === 'object' && 'cause' in cause ? cause.cause : null;
@@ -340,6 +337,7 @@ export class TicketFlowService {
       `销售在艾服务手动创建交付工单；销售合同：${contractRow.docNo}；关联订单：${value.orderNo}；物料明细按关联订单读取`,
       operatorId,
     );
+    if(output!=='record')await this.association.queue(row.id,operatorId);
     return output==='record'?row:this.support.getTicketDetail(row.id);
   }
 

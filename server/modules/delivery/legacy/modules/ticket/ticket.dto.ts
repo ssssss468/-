@@ -184,7 +184,7 @@ export class CreateSurveyTicketDto implements CreateSurveyTicketRequest {
 
 export class CreateDeliveryTicketDto implements CreateDeliveryTicketRequest {
   @IsUUID() contractId!: string;
-  @IsUUID() projectId!: string;
+  @IsOptional() @IsString() projectId?: string;
   @IsString() @IsNotEmpty() @MaxLength(100) orderNo!: string;
   @IsBoolean() needConstruction!: boolean;
   @IsIn(['onsite', 'remote', 'none']) debugMode!: 'onsite' | 'remote' | 'none';

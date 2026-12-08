@@ -1,7 +1,7 @@
 import {getTicketStatusLabel} from '@shared/delivery-source/api.interface';
 import {readDeliveryFieldValues} from '@shared/delivery-source/delivery-fields';
 import type {TicketRow} from './ticket-support.service';
-export function mobileTasks(row:TicketRow,actor:string){const v=readDeliveryFieldValues(row.deliveryFields??{}),tasks:{id:string;label:string;complete?:boolean;progress?:string}[]=[];if(row.ticketType!=='delivery')return tasks;
+export function mobileTasks(row:TicketRow,actor:string){const v=readDeliveryFieldValues(row.deliveryFields??{}),tasks:{id:string;label:string;complete?:boolean;progress?:string}[]=[];if(row.ticketType!=='delivery'||['pending_project','pending_dispatch'].includes(row.status)||!row.projectId)return tasks;
  const trainer=v.debugStaffId===actor,worker=(v.constructionStaffId||(row.currentNode==='construction'?row.handlerStaffId:null))===actor;
  if(row.needConstruction&&trainer)tasks.push({id:'briefing',label:'项目交底'});
  if(row.needConstruction&&worker&&!trainer)tasks.push({id:'signature',label:'交底签字确认'},{id:'construction',label:'施工任务'});
