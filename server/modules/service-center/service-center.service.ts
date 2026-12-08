@@ -21,6 +21,7 @@ import type {
 import { BaseRepository, type BaseFilter } from './base.repository';
 import { ENTITIES, definition } from './service-center.config';
 import { loadProjectDispatch } from './project-dispatch.plan';
+import { StaffAccountsService } from './staff-accounts.service';
 import {
   date,
   effectiveStatus,
@@ -38,7 +39,10 @@ function recordId(id: string): void {
 const today = (): string => date(Date.now());
 @Injectable()
 export class ServiceCenterService {
-  constructor(private readonly base: BaseRepository) {}
+  constructor(
+    private readonly base: BaseRepository,
+    private readonly staffAccounts: StaffAccountsService,
+  ) {}
   metadata(): AppMetadata {
     return {
       entities: ENTITIES,
@@ -347,14 +351,20 @@ export class ServiceCenterService {
       previous = await this.base.get(key, id);
       if (!previous) throw new NotFoundException('档案不存在');
     }
+    const bindStaff = key === 'staff' && !id && !demo;
+    if (!bindStaff && body.feishuUserId !== undefined)
+      throw new BadRequestException('只能在新增正式服务人员时绑定飞书账号。');
+    const account = bindStaff ? await this.staffAccounts.resolve(body.feishuUserId) : undefined;
     let values: Record<string, FieldValue>;
     try {
-      values = validateValues(def, body.values, !id);
+      values = validateValues(def, account ? { ...body.values, 姓名: account.name } : body.values, !id);
     } catch (error: unknown) {
       throw new BadRequestException(
         error instanceof Error ? error.message : '资料格式错误',
       );
     }
+    if (account && ids(values['所属服务商']).length !== 1)
+      throw new BadRequestException('请选择所属服务商，方便转派时找到该人员。');
     const merged: Record<string, unknown> = { ...previous?.fields, ...values };
     if (this.isRelation(key)) {
       const projectIds: string[] = ids(merged['所属项目']);
@@ -383,8 +393,14 @@ export class ServiceCenterService {
       );
       if (linkedRows.length !== linkedIds.length)
         throw new BadRequestException(f.label + '包含不存在的档案');
+      if (account && f.key === '所属服务商' && linkedRows.some((row) => row.fields['演示数据'] === true))
+        throw new BadRequestException('请选择正式服务商。');
     }
     const payload: Record<string, FieldValue | null> = { ...values };
+    if (account) {
+      payload['妙搭用户ID'] = account.userId;
+      payload['飞书OpenID'] = account.openId;
+    }
     def.fields
       .filter((f: FieldDefinition) => f.type === 'date' && f.key in values)
       .forEach((f: FieldDefinition) => {
@@ -424,7 +440,7 @@ export class ServiceCenterService {
       key,
       payload,
       id,
-      body.requestId,
+      account?.requestId ?? body.requestId,
     );
     return this.get(key, saved.record_id);
   }

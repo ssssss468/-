@@ -7,6 +7,7 @@ import { ProjectResourcesService } from './project-resources.service';
 import { ResponsibilityLedgerService } from './responsibility-ledger.service';
 import { GridSyncService } from './grid-sync.service';
 import { GridSyncAutomation } from './grid-sync.automation';
+import { StaffAccountsService } from './staff-accounts.service';
 @Module({
   controllers: [ServiceCenterController, AdminPermissionsController],
   exports: [BaseRepository],
@@ -17,6 +18,7 @@ import { GridSyncAutomation } from './grid-sync.automation';
     ResponsibilityLedgerService,
     GridSyncService,
     GridSyncAutomation,
+    StaffAccountsService,
   ],
 })
 export class ServiceCenterModule {}
