@@ -1,0 +1,1 @@
+地区数据来自 https://github.com/modood/Administrative-divisions-of-China/blob/master/dist/pca-code.json ，WTFPL许可；2023-06-30统计用区划快照，2026-12-07取得。并非2026实时行政区划；后续需随CRM/地图权威数据更新。市辖区在直辖市显示为对应直辖市名称，保留重庆县级分组。地图/来源地址不在字典内时保留来源值，不自动替换成其他地址。

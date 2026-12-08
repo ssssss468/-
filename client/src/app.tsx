@@ -1,3 +1,14 @@
+import DeliveryOrdersPage from './delivery/DeliveryOrdersPage';
+import DeliveryProjectSummary from './delivery/DeliveryProjectSummary';
+import DeliveryDetail from './delivery/legacy/pages/ticket-detail/TicketDetailPage';
+import DeliveryMobile from './delivery/legacy/pages/m/MyWorkPage';
+import DeliveryLegacyMobile from './delivery/legacy/pages/m/MTicketPage';
+import DeliveryReview from './delivery/legacy/pages/m/ReviewScenesPage';
+import DeliveryCustomerAcceptance from './delivery/legacy/pages/m/ConstructionAcceptancePage';
+import DeliveryDebugAcceptance from './delivery/legacy/pages/m/DebuggingAcceptancePage';
+import DeliveryArchives from './delivery/legacy/pages/archives/ArchivesPage';
+import DeliverySubsystems from './delivery/legacy/pages/subsystems/SubsystemsPage';
+import DeliveryLicenses from './delivery/legacy/pages/licenses/LicensePage';
 import { Route, Routes } from 'react-router-dom';
 import NotFound from './pages/NotFound/NotFound';
 import ServiceCenterApp from './pages/service-center/ServiceCenterApp';
@@ -14,6 +25,12 @@ import { Navigate } from 'react-router-dom';
 const RoutesComponent = () => {
   return (
     <Routes>
+      <Route path="delivery/m" element={<DeliveryMobile/>}/>
+      <Route path="delivery/m/work/:id" element={<DeliveryMobile/>}/>
+      <Route path="delivery/m/tickets/:id" element={<DeliveryLegacyMobile/>}/>
+      <Route path="delivery/m/review" element={<DeliveryReview/>}/>
+      <Route path="delivery/construction-acceptance/:id/:token" element={<DeliveryCustomerAcceptance/>}/>
+      <Route path="delivery/m/debugging-acceptance/:id/:token" element={<DeliveryDebugAcceptance/>}/>
       <Route path="my-work-orders" element={<WorkOrdersPage />} />
       <Route path="my-work-orders/schedule" element={<Navigate to="/my-work-orders" replace />} />
       <Route path="my-work-orders/:id/project" element={<WorkOrdersPage />} />
@@ -21,6 +38,13 @@ const RoutesComponent = () => {
       <Route path="work-orders" element={<WorkOrdersPage />} />
       <Route path="work-orders/:id" element={<WorkOrdersPage />} />
       <Route element={<ServiceCenterApp />}>
+        <Route path="delivery/tickets/delivery" element={<DeliveryOrdersPage/>}/>
+        <Route path="delivery/tickets/:id" element={<DeliveryDetail/>}/>
+        <Route path="delivery/projects/:id" element={<DeliveryProjectSummary/>}/>
+        <Route path="delivery/review-scenes" element={<DeliveryReview pc/>}/>
+        <Route path="delivery/archives" element={<DeliveryArchives/>}/>
+        <Route path="delivery/subsystems" element={<DeliverySubsystems/>}/>
+        <Route path="delivery/licenses" element={<DeliveryLicenses/>}/>
         <Route index element={null} />
         <Route path="work-archive" element={<WorkArchivePage />} />
         <Route path="work-archive/:id" element={<WorkArchivePage />} />

@@ -1,0 +1,173 @@
+import {useState} from 'react';
+import TicketEditDialog from './TicketEditDialog';
+import { LifeBuoy } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Table, type TableColumnsType } from '@lark-apaas/client-toolkit/antd-table';
+import { DELIVERY_NODE_LABELS, type TicketItem } from '@shared/delivery-source/api.interface';
+import { UserDisplay } from '@client/src/delivery/legacy/components/business-ui/user-display';
+import { TicketStatusBadge } from '@client/src/delivery/legacy/components/ticket/badges';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@client/src/delivery/legacy/components/ui/empty';
+import { formatDateTime } from './format';
+
+interface TicketTableProps {
+  items: TicketItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  loading: boolean;
+  delivery?: boolean;
+  onPageChange: (page: number) => void;
+}
+
+const columns: TableColumnsType<TicketItem> = [
+  {
+    title: '工单号',
+    dataIndex: 'ticketNo',
+    width: 160,
+    fixed: 'left',
+    render: (_value: unknown, record: TicketItem) => (
+      <Link to={`/delivery/tickets/${record.id}`} className="font-medium text-primary hover:underline">
+        {record.ticketNo}
+      </Link>
+    ),
+  },
+  {
+    title: '创建时间',
+    dataIndex: 'createdAt',
+    width: 150,
+    render: (_value: unknown, record: TicketItem) => formatDateTime(record.createdAt),
+  },
+];
+
+const deliveryColumns = (onEdit:(id:string)=>void):TableColumnsType<TicketItem> => [
+  columns[0],
+  {
+    title: '项目名称',
+    key: 'projectName',
+    width: 220,
+    render: (_value: unknown, record: TicketItem) =>
+      record.projectId ? (
+        <Link
+          to={`/delivery/projects/${record.projectId}`}
+          onClick={(event) => event.stopPropagation()}
+          className="text-primary hover:underline"
+        >
+          {record.projectName ?? '待补齐'}
+        </Link>
+      ) : (
+        '待关联'
+      ),
+  },
+  {
+    title: '项目负责人',
+    dataIndex: 'projectManagerName',
+    width: 130,
+    render: (value: string | null) => value || '待补齐',
+  },
+  {
+    title: '销售负责人',
+    key: 'salesUserId',
+    width: 140,
+    render: (_value: unknown, record: TicketItem) =>
+      record.salesUserId ? (
+        <span onClick={(event) => event.stopPropagation()}>
+          <UserDisplay value={[record.salesUserId]} size="small" />
+        </span>
+      ) : (
+        '待补齐'
+      ),
+  },
+  {
+    title: '销售合同',
+    dataIndex: 'contractNo',
+    width: 180,
+    render: (value: string | null) => value || '待关联',
+  },
+  {
+    title: '当前节点',
+    key: 'currentNode',
+    width: 100,
+    render: (_value: unknown, record: TicketItem) =>
+      record.currentNode ? DELIVERY_NODE_LABELS[record.currentNode] : '—',
+  },
+  {
+    title: '节点状态',
+    key: 'status',
+    width: 120,
+    render: (_value: unknown, record: TicketItem) => (
+      <TicketStatusBadge
+        status={record.status}
+        ticketType={record.ticketType}
+        currentNode={record.currentNode}
+      />
+    ),
+  },
+  columns[columns.length - 1],
+  {
+    title: '操作',
+    key: 'actions',
+    width: 180,
+    fixed: 'right',
+    align: 'center',
+    render: (_value: unknown, record: TicketItem) => (
+      <div className="flex justify-center gap-4"><Link to={`/delivery/tickets/${record.id}`} onClick={event=>event.stopPropagation()} className="text-primary hover:underline">查看详情</Link><button type="button" aria-label={`编辑工单 ${record.ticketNo}`} onClick={event=>{event.stopPropagation();onEdit(record.id)}} className="text-primary hover:underline">编辑</button></div>
+    ),
+  },
+];
+
+const emptyState = (
+  <Empty className="py-10">
+    <EmptyHeader>
+      <EmptyMedia variant="icon">
+        <LifeBuoy />
+      </EmptyMedia>
+      <EmptyTitle>暂无工单</EmptyTitle>
+      <EmptyDescription>调整筛选条件或新建工单后再试</EmptyDescription>
+    </EmptyHeader>
+  </Empty>
+);
+
+export const TicketTable = ({
+  items,
+  total,
+  page,
+  pageSize,
+  loading,
+  onPageChange,
+}: TicketTableProps) => {
+  const navigate = useNavigate();
+  const [editId,setEditId]=useState<string|null>(null);
+
+  return (
+    <>
+    <Table
+      columns={deliveryColumns(setEditId)}
+      dataSource={items}
+      rowKey="id"
+      loading={loading}
+      size="middle"
+      scroll={{ x: 1400, y: 500 }}
+      locale={{ emptyText: emptyState }}
+      onRow={(record: TicketItem) => ({
+        onClick: () => navigate(`/delivery/tickets/${record.id}`),
+        className: 'cursor-pointer',
+      })}
+      pagination={{
+        current: page,
+        pageSize,
+        total,
+        showSizeChanger: false,
+        showTotal: (count: number) => `共 ${count} 条`,
+        onChange: (nextPage: number) => onPageChange(nextPage),
+      }}
+    />
+    {editId&&<TicketEditDialog ticketId={editId} onClose={()=>setEditId(null)}/>}
+    </>
+  );
+};

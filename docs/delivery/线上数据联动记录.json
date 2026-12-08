@@ -1,0 +1,12 @@
+{
+  "mode": "通过PC/H5实际业务服务与新应用线上数据库验证；CLI传输，非页面黑盒，未测试真实GPS或文件上传",
+  "checks": [
+    "线上PC修改计划时间，线上H5业务读取同一工单同一值",
+    "线上H5评审任务保存后，线上PC执行记录回显相同内容",
+    "stage-debugging-remote-basic有本人任务",
+    "stage-debugging-onsite-basic有本人任务",
+    "stage-acceptance-online-basic有本人任务"
+  ],
+  "ticketNo": "SC-202612-001",
+  "ticketId": "6f6781ba-4467-42fb-a46c-7b7a182d7cbc"
+}

@@ -1,3 +1,4 @@
+import DeliveryNavEntry from '../../delivery/DeliveryNavEntry';
 import { useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -50,7 +51,7 @@ export default function ServiceCenterApp() {
     return undefined;
   };
   const current = sectionByPath(location.pathname);
-  const canOpenPage = location.pathname === '/permissions' ? managePermissions : current && allowed.includes(current);
+  const canOpenPage = location.pathname.startsWith('/delivery') || (location.pathname === '/permissions' ? managePermissions : current && allowed.includes(current));
   const home = [
     '/projects', '/work-archive', '/responsibilities', ...navigation.map((item) => item.to),
   ].find((path) => allowed.includes(sectionByPath(path)!));
@@ -100,6 +101,7 @@ export default function ServiceCenterApp() {
           {allowed.includes('workArchive') && <NavLink to="/work-archive" className="service-nav">
             <ClipboardList size={18} /><span>售后工单</span>
           </NavLink>}
+          <DeliveryNavEntry/>
           {navigation.some((item) => allowed.includes(sectionByPath(item.to)!)) &&
             <div className="nav-section-label nav-group-gap">基础资料</div>}
           {navigation.filter((item) => allowed.includes(sectionByPath(item.to)!)).map((item) => (
