@@ -29,7 +29,7 @@ export class CustomerPilotBridge {
     const id = typeof body.id === 'string' ? body.id : '';
     switch (body.operation) {
       case 'profile':
-        return { ...this.access.profile(identity), workEnvironment: smsEnabled && productionWork() ? undefined : 'pilot' };
+        return this.access.profile(identity);
       case 'projects':
         return this.orders.directory.projects(identity);
       case 'list':

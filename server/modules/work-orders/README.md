@@ -49,3 +49,5 @@ npm run h5:integration
 归档列表和附件共用原有工单表及工单照片。配置了试点项目时，档案只能返回这个项目。项目档案相关的编辑需要项目档案维护角色和原有资料写入开关。查看及编辑其他资料按模块授权。
 
 客户 H5 真短信试点要求员工端和客户端都设置 AISERVICE_CUSTOMER_SMS_PILOT=true。员工端配置 AISERVICE_CUSTOMER_SESSION_SECRET、AISERVICE_SMS_PROVIDER_URL 和 AISERVICE_SMS_PROVIDER_TOKEN。短信网关通过 HTTPS 提供 POST /send 和 POST /verify，接收 bearer token、手机号以及校验时的验证码，并返回 { "ok": true }。网关负责有效期、一次性消费、防刷及发送上限。验收时仍通过原邀请入口，测试号码需在底表有有效联系人记录及原测试项目的允许提单关系。切换后须重新登录。
+
+使用阿里云直连时，在员工端的妙搭应用数据库执行 [`customer-sms.sql`](../../database/customer-sms.sql)，并配置 `AISERVICE_SMS_PROVIDER=aliyun`、`AISERVICE_SMS_ACCESS_KEY_ID`、`AISERVICE_SMS_ACCESS_KEY_SECRET`、`AISERVICE_SMS_SIGN` 和 `AISERVICE_SMS_TEMPLATE`。一点停的 `SMS_109370005` 模板通过 `name` 传入验证码。验证码存储为带密钥的摘要，五分钟过期，每码最多尝试五次，校验成功即失效。每个手机号一分钟最多发送一次，每小时最多五次。云端两应用保留原有邀请和联系人校验。阿里云凭证仅配置在员工端的服务端环境变量里。`AISERVICE_CUSTOMER_SMS_TEST_PHONES` 用逗号分隔已授权的测试手机号，仍需底表中的有效联系人和原测试项目提单关系。这些号码的会话仅可访问该测试项目。

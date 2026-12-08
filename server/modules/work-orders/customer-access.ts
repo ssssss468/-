@@ -4,8 +4,9 @@ import {
 } from '@nestjs/common';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Request, Response } from 'express';
-import { demoMode, onlineWorkPilot, pilotProject, productionWork, type CustomerIdentity } from './work-order.model';
+import { configuredPilotProject, demoMode, onlineWorkPilot, pilotProject, productionWork, type CustomerIdentity } from './work-order.model';
 import { WorkDirectory } from './work-directory';
+import { CustomerSms } from './customer-sms';
 
 const cookieName = 'aiservice_customer';
 const sessionHours = 8;
@@ -23,7 +24,7 @@ function signature(data: string) { return createHmac('sha256', key()).update(dat
 
 @Injectable()
 export class CustomerAccess {
-  constructor(private readonly directory: WorkDirectory) {}
+  constructor(private readonly directory: WorkDirectory, private readonly customerSms: CustomerSms) {}
 
   mutationOrigin(req: Request) {
     if (onlineWorkPilot()) throw new ForbiddenException('客户 H5 未加入本次员工试点。');
@@ -58,16 +59,26 @@ export class CustomerAccess {
     return typeof result === 'object' && result !== null && 'ok' in result && result.ok === true;
   }
 
+  private verifyCode(phone: string, code: string, audience: 'customer' | 'bridge') {
+    return process.env.AISERVICE_SMS_PROVIDER === 'aliyun'
+      ? this.customerSms.verify(phone, code, audience) : this.sms('verify', phone, code);
+  }
+
   private async eligible(phone: string, audience: 'customer' | 'bridge') {
-    const customer = await this.directory.customer(phone, productionWork());
-    if (customer && audience === 'bridge' && !(await this.directory.projects(customer)).length) return undefined;
-    return customer;
+    const testPhones = process.env.AISERVICE_CUSTOMER_SMS_TEST_PHONES?.split(',').map((value) => value.trim());
+    const projectScope = audience === 'bridge' && testPhones?.includes(phone) ? configuredPilotProject() : undefined;
+    const customer = await this.directory.customer(phone, productionWork() && !projectScope);
+    if (!customer) return undefined;
+    const identity = projectScope ? { ...customer, projectScope } : customer;
+    if (audience === 'bridge' && !(await this.directory.projects(identity)).length) return undefined;
+    return identity;
   }
 
   async send(value: unknown, audience: 'customer' | 'bridge' = 'customer') {
     const phone = this.phone(value);
     if (!demoMode() && await this.eligible(phone, audience)) {
-      if (!await this.sms('send', phone)) throw new BadRequestException('验证码暂时无法发送，请稍后重试。');
+      if (process.env.AISERVICE_SMS_PROVIDER === 'aliyun') await this.customerSms.send(phone, audience);
+      else if (!await this.sms('send', phone)) throw new BadRequestException('验证码暂时无法发送，请稍后重试。');
     }
     return { retryAfterSeconds: 60 };
   }
@@ -76,7 +87,7 @@ export class CustomerAccess {
     const phone = this.phone(value);
     if (typeof code !== 'string' || !/^\d{6}$/.test(code)) throw new BadRequestException('请输入六位验证码。');
     const customer = await this.eligible(phone, audience);
-    if (!customer || !(demoMode() && audience === 'customer' ? code === '123456' : await this.sms('verify', phone, code)))
+    if (!customer || !(demoMode() && audience === 'customer' ? code === '123456' : await this.verifyCode(phone, code, audience)))
       throw new BadRequestException('手机号或验证码有误。');
     const maxAge = sessionHours * 3600000;
     const data = Buffer.from(JSON.stringify({ id: customer.id, phone, aud: audience, expiry: Date.now() + maxAge })).toString('base64url');
@@ -120,7 +131,7 @@ export class CustomerAccess {
     return {
       maskedPhone: customer.phone.slice(0, 3) + '****' + customer.phone.slice(-4),
       phone: customer.phone, contactName: customer.name,
-      workEnvironment: demoMode() ? 'demo' : pilotProject() ? 'pilot' : undefined,
+      workEnvironment: demoMode() ? 'demo' : customer.projectScope || pilotProject() ? 'pilot' : undefined,
     };
   }
 }
