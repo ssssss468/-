@@ -47,7 +47,7 @@ const TicketsPage = ({ ticketType: activeType = 'survey' }: { ticketType?: Ticke
   const {data,isLoading,isFetching,isError,error,refetch}=useTicketList(params);
 
   return (
-    <div className="mx-auto max-w-5xl p-8">
+    <div className={activeType === 'delivery' ? 'w-full min-w-0' : 'mx-auto max-w-5xl p-8'}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">{TICKET_TYPE_LABELS[activeType]}</h1>
