@@ -20,6 +20,7 @@ import type {
 } from '../../../shared/api.interface';
 import { BaseRepository, type BaseFilter } from './base.repository';
 import { ENTITIES, definition } from './service-center.config';
+import { loadProjectDispatch } from './project-dispatch.plan';
 import {
   date,
   effectiveStatus,
@@ -195,6 +196,7 @@ export class ServiceCenterService {
     for (const f of def.fields.filter(
       (item: FieldDefinition) => item.type === 'link',
     )) {
+      if (key === 'projects' && (f.target === 'staff' || f.target === 'grids')) continue;
       const set: Set<string> = targets.get(f.target) ?? new Set();
       rows.forEach((r: BaseRow) =>
         ids(r.fields[f.key]).forEach((id: string) => set.add(id)),
@@ -202,8 +204,9 @@ export class ServiceCenterService {
       targets.set(f.target, set);
     }
     const resolved: Map<EntityKey, Map<string, BaseRow>> = new Map();
-    await Promise.all(
-      [...targets].map(
+    const [dispatch] = await Promise.all([
+      key === 'projects' && rows.length ? loadProjectDispatch(this.base, rows) : undefined,
+      ...[...targets].map(
         async ([target, targetIds]: [EntityKey, Set<string>]) => {
           const linked: BaseRow[] = await this.base.batchGet(target, [
             ...targetIds,
@@ -214,7 +217,11 @@ export class ServiceCenterService {
           );
         },
       ),
-    );
+    ]);
+    if (dispatch) {
+      resolved.set('staff', dispatch.staff);
+      resolved.set('grids', dispatch.grids);
+    }
     records.forEach((r: BusinessRecord, index: number) => {
       if (key === 'grids') {
         const stamp: unknown = rows[index].fields['最近同步时间'];
@@ -235,7 +242,9 @@ export class ServiceCenterService {
       for (const f of def.fields.filter(
         (item: FieldDefinition) => item.type === 'link',
       )) {
-        r.labels[f.key] = ids(rows[index].fields[f.key]).map(
+        const result = dispatch?.results.get(r.id);
+        const linkedIds = result && f.key === '默认接单负责人' ? result.defaultPersonIds : ids(rows[index].fields[f.key]);
+        r.labels[f.key] = linkedIds.map(
           (id: string) =>
             text(
               resolved.get(f.target)?.get(id)?.fields[
@@ -243,6 +252,12 @@ export class ServiceCenterService {
               ],
             ) || '档案待核实',
         );
+      }
+      const projectDispatch = dispatch?.results.get(r.id);
+      if (projectDispatch) {
+        r.values['默认接单负责人'] = projectDispatch.defaultPersonIds;
+        r.values['接单负责人来源'] = projectDispatch.source;
+        r.labels['实际接单负责人'] = projectDispatch.personIds.map(id => text(dispatch?.staff.get(id)?.fields['姓名']));
       }
       if (this.isRelation(key)) {
         const target: EntityKey =
@@ -378,6 +393,14 @@ export class ServiceCenterService {
           : null;
       });
     if (!id) payload['演示数据'] = demo;
+    if (key === 'projects') {
+      const project = { record_id: id ?? '', fields: { ...merged, ...payload } };
+      const result = (await loadProjectDispatch(this.base, [project])).results.get(project.record_id);
+      if (result) {
+        payload['默认接单负责人'] = result.defaultPersonIds;
+        payload['接单负责人来源'] = result.source;
+      }
+    }
     if (this.isRelation(key)) {
       const target: EntityKey =
         key === 'partyRelations' ? 'parties' : 'contacts';

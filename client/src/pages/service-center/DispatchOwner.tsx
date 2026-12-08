@@ -8,22 +8,15 @@ export default function DispatchOwner({
   record: BusinessRecord;
   showSource?: boolean;
 }) {
-  const name: string = display(record, '默认接单负责人');
+  const name: string = display(record, '实际接单负责人');
   const assigned: boolean = name !== '—';
   return (
     <span className="dispatch-owner">
       <strong>{assigned ? name : '待配置'}</strong>
       {showSource && (
         <small>
-          {assigned
-            ? display(record, '接单负责人来源') === '—'
-              ? '项目指定'
-              : display(record, '接单负责人来源')
-            : display(record, '接单责任归属') === '服务商负责'
-              ? '服务商负责人待指定'
-              : display(record, '接单责任归属') === '我方网格负责'
-                ? '网格或人员待配置'
-                : '接单责任归属待核实'}
+          {assigned ? display(record, '接单负责人来源') : display(record, '项目指定接单负责人') !== '—'
+            ? '指定人员待核实' : '网格或人员待配置'}
         </small>
       )}
     </span>

@@ -108,7 +108,7 @@ export default function RecordsPage({
       (projects ? '项目状态' : key === 'providers' ? '准入状态' : '状态'),
   );
   const columns: string[] = projects
-    ? ['当前运营／使用方', '默认接单负责人', '所属服务网格', '项目状态']
+    ? ['当前运营／使用方', '实际接单负责人', '默认接单负责人', '所属服务网格', '项目状态']
     : def.columns;
   return (
     <div className="business-page">
@@ -274,7 +274,7 @@ export default function RecordsPage({
                 </div>
                 {columns.map((field: string) => (
                   <div className="record-cell" key={field}>
-                    {projects && field === '默认接单负责人' ? (
+                    {projects && field === '实际接单负责人' ? (
                       <DispatchOwner record={row} />
                     ) : field.includes('状态') ? (
                       <span
