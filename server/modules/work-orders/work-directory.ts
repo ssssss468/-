@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { BaseRepository, type BaseFilter } from '../service-center/base.repository';
 import { effectiveStatus, ids, text, type BaseRow } from '../service-center/base-value';
+import { loadProjectDispatch, resolveDispatch } from '../service-center/project-dispatch.plan';
 import type { WorkTransferProvider } from '../../../shared/work-orders';
 import { demoMode, onlineWorkPilot, pilotProject, pilotStaff, type CustomerIdentity, type StaffIdentity, type WorkProject } from './work-order.model';
 
@@ -11,8 +12,13 @@ export const demoStaff: StaffIdentity[] = [
 const demoCustomer: CustomerIdentity = { id: 'demo-customer', name: '陈晓', phone: '13800138000' };
 const demoProject: WorkProject = {
   id: 'demo-project', name: '科创中心停车场', address: '演示园区 · 北区',
-  owner: demoStaff[0],
   site: { latitude: 23.132, longitude: 113.264, radius: 200 },
+};
+const demoGrid: BaseRow = {
+  record_id: 'demo-grid', fields: { 网格名称: '演示园区服务网格', 状态: '有效', 网格负责人: [{ id: demoStaff[0].id }], 演示数据: true },
+};
+const demoProjectRow: BaseRow = {
+  record_id: demoProject.id, fields: { 所属服务网格: [{ id: demoGrid.record_id }], 演示数据: true },
 };
 
 const eq = (field_name: string, value: string): BaseFilter => ({
@@ -169,19 +175,23 @@ export class WorkDirectory {
   async project(id: string, includeOwner = true): Promise<WorkProject> {
     if (demoMode()) {
       if (id !== demoProject.id) throw new NotFoundException('项目不存在。');
-      return demoProject;
+      const staffRows = new Map(demoStaff.map(({ id }) => [id, { record_id: id, fields: { 状态: '在岗', 演示数据: true } }]));
+      const dispatch = resolveDispatch(demoProjectRow, new Map([[demoGrid.record_id, demoGrid]]), staffRows);
+      return { ...demoProject, owner: includeOwner ? demoStaff.find(person => person.id === dispatch.personIds[0]) : undefined,
+        ownerSource: dispatch.source };
     }
     const row = await this.base.get('projects', id);
     if (!row || (pilotProject() && (id !== pilotProject() || row.fields['演示数据'] !== true)))
       throw new NotFoundException('项目不存在。');
-    const ownerIds = ids(row.fields['默认接单负责人']);
-    const owner = includeOwner && ownerIds.length === 1 ? staffFrom(await this.base.get('staff', ownerIds[0])) : undefined;
+    const roster = includeOwner ? await loadProjectDispatch(this.base, [row]) : undefined;
+    const dispatch = roster?.results.get(row.record_id);
+    const owner = dispatch ? staffFrom(roster?.staff.get(dispatch.personIds[0])) : undefined;
     const latitude = Number(text(row.fields['签到纬度']) || NaN);
     const longitude = Number(text(row.fields['签到经度']) || NaN);
     const radius = Number(text(row.fields['签到半径（米）']) || NaN);
     return {
       id, name: text(row.fields['项目名称']), address: text(row.fields['详细地址']),
-      owner,
+      owner, ownerSource: dispatch?.source,
       profile: {
         number: text(row.fields['项目编号']), status: text(row.fields['项目状态']),
         responsibility: text(row.fields['接单责任归属']), serviceScope: text(row.fields['服务范围说明']),

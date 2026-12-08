@@ -39,10 +39,11 @@ async function run() {
   const provider = await create('providers', { 服务商名称: prefix + '协作服务商', 承接类型: ['施工', '维保'], 准入状态: '已准入' });
   const staff = await create('staff', { 姓名: prefix + '服务人员', 人员类型: '外部', 所属服务商: [provider.id], 状态: '在岗' });
   const project = await create('projects', { 项目名称: prefix + '交接测试项目', 详细地址: '虚构测试地址，不用于正式业务', 项目状态: '状态待核实' });
-  await service.save('projects', { requestId: randomUUID(), values: { 服务范围说明: '演示修改已保存', 默认接单负责人: [staff.id], 关联服务商: [provider.id] } }, project.id);
+  await service.save('projects', { requestId: randomUUID(), values: { 服务范围说明: '演示修改已保存', 项目指定接单负责人: [staff.id], 关联服务商: [provider.id] } }, project.id);
   assert.equal((await service.get('projects', project.id)).values['服务范围说明'], '演示修改已保存');
-  assert.deepEqual((await service.get('projects', project.id)).labels['默认接单负责人'], [staff.name]);
-  evidence.checks.push('项目、运营方、联系人、服务商及人员新增，项目修改及默认负责人关联回读通过');
+  assert.deepEqual((await service.get('projects', project.id)).labels['实际接单负责人'], [staff.name]);
+  assert.deepEqual((await service.get('projects', project.id)).labels['默认接单负责人'], []);
+  evidence.checks.push('项目、运营方、联系人、服务商及人员新增，项目指定负责人关联回读通过');
   const relation = await create('partyRelations', { 所属项目: [project.id], '运营／使用方': [a.id], 负责范围: '演示停车场', 关系确认状态: '有效', 生效日期: yesterday });
   const cr = await create('contactRelations', { 所属项目: [project.id], 联系人: [contact.id], '对接运营／使用方': [a.id], 项目职责: ['运营联系人', '报修联系人'], 主要联系人: true, 允许提单: true, 关系确认状态: '有效', 生效日期: yesterday });
   assert.equal((await service.list('partyRelations', { projectId: project.id })).items.length, 1);

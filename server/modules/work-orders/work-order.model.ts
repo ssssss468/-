@@ -67,6 +67,7 @@ export interface WorkProject {
   name: string;
   address: string;
   owner?: StaffIdentity;
+  ownerSource?: '项目指定' | '跟随网格' | '待配置';
   profile?: Pick<WorkProjectProfile, 'number' | 'status' | 'responsibility' | 'serviceScope'>;
   site?: SiteLocation;
   checkInRadius?: number;
