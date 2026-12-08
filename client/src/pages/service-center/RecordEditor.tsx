@@ -35,6 +35,7 @@ import type {
   EntityKey,
   FieldDefinition,
   FieldValue,
+  StaffFeishuUser,
 } from '../../../../shared/api.interface';
 import { useService } from './service-context';
 
@@ -174,6 +175,77 @@ interface EditorProps {
   onClose: () => void;
   onSaved: () => void;
 }
+
+function StaffAccountPicker({
+  value,
+  onChange,
+}: {
+  value: StaffFeishuUser | null;
+  onChange: (user: StaffFeishuUser | null) => void;
+}) {
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const results = useQuery({
+    queryKey: ['staff-feishu-users', query],
+    queryFn: () => serviceCenter.searchStaffAccounts(query),
+    enabled: !value && Boolean(query),
+    retry: false,
+  });
+  return (
+    <div className="editor-field full-span">
+      <Label htmlFor={value ? undefined : 'staff-feishu-user'}>
+        飞书用户<span className="required-mark"> *</span>
+      </Label>
+      {value ? (
+        <div className="link-picker-value">
+          <div className="readonly-value">
+            {value.name}{value.department ? ' · ' + value.department : ''}
+          </div>
+          <Button type="button" variant="outline" onClick={() => onChange(null)}>更换</Button>
+        </div>
+      ) : (
+        <div className="link-picker">
+          <form className="search-box" onSubmit={(event) => {
+            event.preventDefault();
+            const keyword = search.trim();
+            if (keyword && keyword === query) void results.refetch();
+            else setQuery(keyword);
+          }}>
+            <Input
+              id="staff-feishu-user"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setQuery('');
+              }}
+              maxLength={80}
+              placeholder="输入姓名或飞书邮箱"
+            />
+            <Button type="submit" variant="outline" disabled={!search.trim() || results.isFetching}>
+              <Search size={15} />搜索
+            </Button>
+          </form>
+          {query && (
+            <div className="picker-options" aria-live="polite">
+              {results.isFetching && <p className="picker-empty">正在搜索飞书通讯录…</p>}
+              {results.isError && (
+                <p className="inline-error" role="alert">{getApiErrorMessage(results.error, '飞书通讯录搜索失败，请重试')}</p>
+              )}
+              {results.isSuccess && !results.isFetching && (
+                results.data.length ? results.data.map((user) => (
+                  <Button key={user.id} type="button" variant="ghost" className="picker-option" onClick={() => onChange(user)}>
+                    {user.name}{user.department ? ' · ' + user.department : ''}
+                  </Button>
+                )) : <p className="picker-empty">未找到飞书用户，请核对姓名或邮箱。</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function RecordEditor({
   entity,
   record,
@@ -183,6 +255,8 @@ export default function RecordEditor({
 }: EditorProps) {
   const { metadata, demo, changed } = useService();
   const def = metadata.entities.find((e) => e.key === entity);
+  const bindStaff = entity === 'staff' && !record && !demo;
+  const [feishuUser, setFeishuUser] = useState<StaffFeishuUser | null>(null);
   const [values, setValues] = useState<Record<string, FieldValue>>(() => ({
     ...(record?.values ?? {}),
     ...fixed,
@@ -201,6 +275,8 @@ export default function RecordEditor({
   const [error, setError] = useState('');
   const [requestId] = useState(() => crypto.randomUUID());
   const readOnly: boolean = Boolean(def.readOnly || !metadata.writesEnabled);
+  const providerIds = values['所属服务商'];
+  const staffReady = !bindStaff || (feishuUser && Array.isArray(providerIds) && providerIds.length === 1);
   const set = (key: string, value: FieldValue): void =>
     setValues((old) => ({ ...old, [key]: value }));
   const submit = async (): Promise<void> => {
@@ -208,12 +284,12 @@ export default function RecordEditor({
     setBusy(true);
     const allowed: Record<string, FieldValue> = {};
     for (const f of def.fields)
-      if (!f.readOnly && values[f.key] !== undefined)
+      if (!f.readOnly && values[f.key] !== undefined && !(bindStaff && f.key === '姓名'))
         allowed[f.key] = values[f.key];
     try {
       await serviceCenter.save(
         entity,
-        { values: allowed, requestId },
+        { values: allowed, requestId, feishuUserId: feishuUser?.id },
         record?.id,
         demo,
       );
@@ -233,7 +309,7 @@ export default function RecordEditor({
     >
       <Label htmlFor={'edit-' + f.key}>
         {f.label}
-        {f.required && !readOnly && <span className="required-mark"> *</span>}
+        {(f.required || (bindStaff && f.key === '所属服务商')) && !readOnly && <span className="required-mark"> *</span>}
       </Label>
       {readOnly || f.readOnly ? (
         <div className="readonly-value">
@@ -341,10 +417,12 @@ export default function RecordEditor({
         </DialogHeader>
         <div className="editor-body">
           <div className="editor-fields">
+            {bindStaff && !readOnly && <StaffAccountPicker value={feishuUser} onChange={setFeishuUser} />}
             {def.fields
               .filter(
                 (f) =>
-                  !f.secondary && !(f.key in fixed) && !(f.readOnly && !record),
+                  !f.secondary && !(f.key in fixed) && !(f.readOnly && !record) &&
+                  !(bindStaff && f.key === '姓名'),
               )
               .map(render)}
           </div>
@@ -367,7 +445,10 @@ export default function RecordEditor({
             {readOnly ? '关闭' : '取消'}
           </Button>
           {!readOnly && (
-            <Button onClick={submit} disabled={busy || !metadata.writesEnabled}>
+            <Button
+              onClick={submit}
+              disabled={busy || !metadata.writesEnabled || !staffReady}
+            >
               {busy ? (
                 <LoaderCircle className="spin" size={15} />
               ) : (

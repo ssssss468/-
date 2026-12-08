@@ -106,6 +106,12 @@ export interface AppMetadata {
 export interface SaveRecordRequest {
   values: Record<string, FieldValue>;
   requestId: string;
+  feishuUserId?: string;
+}
+export interface StaffFeishuUser {
+  id: string;
+  name: string;
+  department?: string;
 }
 export interface ProjectDetail {
   project: BusinessRecord;
