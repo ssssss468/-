@@ -5,7 +5,7 @@ import type {TicketListParams} from '@shared/delivery-source/api.interface';
 const pattern=(v:string)=>'%'+v.trim().replace(/[\\%_]/g,'\\$&')+'%';
 export function ticketColumnConditions(q:TicketListParams):SQL[]{
  const result:SQL[]=[];
- const project=sql`COALESCE(${ticket.projectId},(SELECT ${contract.projectId} FROM ${contract} WHERE ${contract.id}=${ticket.contractId}))`;
+ const project=sql`CASE WHEN ${ticket.status}='pending_project' THEN NULL ELSE COALESCE(${ticket.projectId},(SELECT ${contract.projectId} FROM ${contract} WHERE ${contract.id}=${ticket.contractId})) END`;
  if(q.ticketNo?.trim())result.push(ilike(ticket.ticketNo,pattern(q.ticketNo)));
  if(q.projectName?.trim())result.push(sql`EXISTS(SELECT 1 FROM ${serviceProject} WHERE ${serviceProject.id}=${project} AND ${serviceProject.name} ILIKE ${pattern(q.projectName)})`);
  if(q.projectManagerName?.trim())result.push(sql`EXISTS(SELECT 1 FROM ${staff} WHERE ${staff.id}::text=COALESCE(NULLIF(${ticket.deliveryFields}->>'projectManagerStaffId',''),(SELECT ${serviceProject.gridStaffId}::text FROM ${serviceProject} WHERE ${serviceProject.id}=${project})) AND ${staff.name} ILIKE ${pattern(q.projectManagerName)})`);
