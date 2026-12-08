@@ -168,7 +168,7 @@ function ServiceHome({ api, onExpired, logout, loggingOut }: {
           <span className={'badge ' + latest.status}>{statuses[latest.status]}</span>
         </div>
         <p className="latest-ticket-update">{update?.message || latest.description}</p>
-        {latest.appointmentAt && <p className="latest-appointment"><CalendarClock size={15} />预约上门 · {time(latest.appointmentAt)}</p>}
+        {latest.appointmentAt && <p className="latest-appointment"><CalendarClock size={15} />预约上门 · {time(latest.appointmentAt)}{latest.visit?.state === 'pending' && ' · 待确认上门信息'}</p>}
         <div className="latest-ticket-meta">
           <span>{latest.number} · {time(latest.updatedAt)} 更新</span>
           <span className="latest-ticket-link">查看详情<ChevronRight size={15} /></span>
@@ -358,6 +358,80 @@ function isLocalDownload(value: string) {
   catch { return false; }
 }
 
+function VisitConfirmationForm({ api, ticket, updated, onExpired }: {
+  api: CustomerApi; ticket: Ticket; updated: (ticket: Ticket) => void; onExpired: () => void;
+}) {
+  const options = ticket.visitAddresses ?? [];
+  const [choice, setChoice] = useState(options.find((entry) => entry.id === 'last')?.id ?? options[0]?.id ?? 'new');
+  const [name, setName] = useState(ticket.contact?.name ?? '');
+  const [phone, setPhone] = useState(ticket.contact?.phone ?? '');
+  const [address, setAddress] = useState('');
+  const [location, setLocation] = useState<{ latitude: number; longitude: number; accuracy: number }>();
+  const [busy, setBusy] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [error, setError] = useState('');
+  const needsLocation = !options.find((option) => option.id === choice)?.hasLocation;
+  const feedbackId = 'confirm-visit-' + ticket.id;
+  function report(message: string) {
+    setError(message);
+    toast.error(message, { id: feedbackId, duration: Infinity, closeButton: true });
+  }
+  function locate() {
+    if (!navigator.geolocation) { report('当前浏览器无法定位，请用支持定位的手机打开。'); return; }
+    setError('');
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(({ coords: { latitude, longitude, accuracy } }) => {
+      setLocation({ latitude, longitude, accuracy });
+      setLocating(false);
+    }, () => {
+      setLocating(false);
+      report('无法获取现场位置，请开启定位后重试。');
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  }
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !ticket.visitToken) return;
+    if (!name.trim() || !dialablePhone(phone.trim())) { report('请填写联系人和有效的联系电话。'); return; }
+    if (choice === 'new' && !address.trim()) { report('请填写完整的上门地址。'); return; }
+    if (needsLocation && !location) { report('请在上门地址获取现场定位。'); return; }
+    setBusy(true);
+    setError('');
+    toast.loading('正在确认上门信息…', { id: feedbackId });
+    try {
+      updated(await api.confirmVisit(ticket.id, { token: ticket.visitToken, choice, name: name.trim(), phone: phone.trim(),
+        address: choice === 'new' ? address.trim() : undefined, ...(needsLocation ? location : undefined) }));
+      toast.success('上门信息已确认', { id: feedbackId, duration: 5000, closeButton: true });
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 401) { onExpired(); report('登录已过期，请重新登录。'); }
+      else report(errorText(failure));
+    } finally { setBusy(false); }
+  }
+
+  return <form className="detail-section" onSubmit={submit}>
+    <h2>确认上门信息</h2>
+    <fieldset disabled={busy || locating}>
+      <div className="contact-fields">
+        <label>上门联系人<input required maxLength={40} value={name} onChange={(event) => setName(event.target.value)} /></label>
+        <label>联系电话<input required type="tel" maxLength={24} value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
+      </div>
+      <label htmlFor="visit-address-choice">选择上门地址</label>
+      <select id="visit-address-choice" value={choice} onChange={(event) => { setChoice(event.target.value); setLocation(undefined); }}>
+        {options.map((option) => <option key={option.id} value={option.id}>{option.label} · {option.address}</option>)}
+        <option value="new">填写其他地址</option>
+      </select>
+      {choice === 'new' && <label>详细上门地址<input required maxLength={200} value={address}
+        onChange={(event) => { setAddress(event.target.value); setLocation(undefined); }} /></label>}
+      {needsLocation && <>
+        <p className="field-hint">请在上门地址现场获取定位，服务人员到场后会按此位置打卡。</p>
+        <button type="button" className="secondary" onClick={locate}>{locating ? '正在定位…' : location ? '重新获取现场定位' : '获取现场定位'}</button>
+        {location && <p className="success" role="status">已获取现场定位</p>}
+      </>}
+      <Message>{error}</Message>
+      <button type="submit" className="primary submit" disabled={busy || locating}>确认上门信息</button>
+    </fieldset>
+  </form>;
+}
+
 function TicketDetail({ api, id, onExpired, back, recent }: {
   api: CustomerApi; id: string; onExpired: () => void; back: () => void; recent?: Ticket;
 }) {
@@ -392,7 +466,11 @@ function TicketDetail({ api, id, onExpired, back, recent }: {
         {ticket.contact && <p className="customer-contact">报修联系人 · {ticket.contact.name} · {ticket.contact.phone}</p>}
         {ticket.attachments.length > 0 && <ul className="file-list">{ticket.attachments.map((file, index) => <li key={index}><Paperclip size={15} />{file.url && isLocalDownload(file.url) ? <a href={file.url}>{file.name}</a> : <span>{file.name}</span>}</li>)}</ul>}
       </div>
-      {ticket.appointmentAt && <p className="appointment"><CalendarClock size={18} />预约上门 · {time(ticket.appointmentAt)}</p>}
+      {ticket.appointmentAt && <p className="appointment"><CalendarClock size={18} />预约上门 · {time(ticket.appointmentAt)}{ticket.visit?.state === 'pending' && ' · 待确认'}</p>}
+      {ticket.visitToken && <VisitConfirmationForm key={ticket.visitToken} api={api} ticket={ticket} updated={details.setValue} onExpired={onExpired} />}
+      {ticket.visit?.contact && <section className="detail-section"><h2>已确认上门信息</h2>
+        <p>{ticket.visit.contact.address}</p><p>{ticket.visit.contact.name} · {ticket.visit.contact.phone}</p>
+      </section>}
       <section className="detail-section">
         <div className="spread"><h2>处理进度</h2><button className="quiet" onClick={details.reload}>刷新</button></div>
         <Message>{details.error}</Message>

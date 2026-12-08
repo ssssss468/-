@@ -321,6 +321,9 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
           </p>
         </div>
         <div className="project-heading-actions">
+          {!returnTo && metadata?.access?.read.includes('workArchive') && <Link className="after-back" to={'/work-archive?project=' + encodeURIComponent(id)}>
+            查看售后工单
+          </Link>}
           <span
             className={
               'status-pill ' +

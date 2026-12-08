@@ -81,6 +81,12 @@ export class CustomerWorkOrdersController {
     return this.orders.create(await this.access.customer(req), body, files);
   }
 
+  @Post('tickets/:id/visit-confirmation')
+  async confirmVisit(@Req() req: Request, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+    this.access.mutationOrigin(req);
+    return this.orders.confirmVisit(id, await this.access.customer(req), body);
+  }
+
   @Post('tickets/:id/rating')
   async rate(@Req() req: Request, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     this.access.mutationOrigin(req);

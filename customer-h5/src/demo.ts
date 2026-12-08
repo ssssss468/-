@@ -119,6 +119,7 @@ export const demoApi: CustomerApi = {
     saveTickets([ticket, ...tickets]);
     return ticket;
   },
+  async confirmVisit() { throw new ApiError('请使用工单联调入口确认上门信息。', 400); },
   async rateTicket(id, score, comment) {
     requireSession();
     const tickets = loadTickets();

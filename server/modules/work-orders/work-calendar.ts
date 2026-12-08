@@ -15,7 +15,7 @@ const toTime = (value: string) => ({ timestamp: String(Math.floor(Date.parse(val
 export async function syncVisitCalendar(ticket: WorkOrder, persist: () => Promise<void>) {
   const state = ticket.calendar;
   if (!state?.pending) return;
-  const slot = appointment(ticket);
+  const slot = ticket.visit && !ticket.visit.confirmed ? undefined : appointment(ticket);
   const ownerId = activeTask(ticket)?.assignee.openId;
   if (!slot && !state.calendarId) {
     delete ticket.calendar;

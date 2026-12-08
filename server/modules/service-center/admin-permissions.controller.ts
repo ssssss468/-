@@ -1,7 +1,8 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Header, Param, Post, Query, Req } from '@nestjs/common';
 import { AuthorizationSDK, NeedLogin, type UserSimpleDTO } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
-import { configurableRoles } from '../../../shared/admin-access';
+import { randomUUID } from 'node:crypto';
+import { administratorRole, adminSections, customRoleId, customRolePermissions, editableAdminSections, type AdminSection } from '../../../shared/admin-access';
 import { canManageAdminAccess } from './admin-access';
 
 function requireManager(req: Request) {
@@ -9,7 +10,7 @@ function requireManager(req: Request) {
 }
 
 function roleId(id: string) {
-  if (!configurableRoles.some((item) => item.id === id)) throw new BadRequestException('角色不可在此配置。');
+  if (id !== administratorRole && !customRolePermissions(id)) throw new BadRequestException('角色不可在此配置。');
   return id;
 }
 
@@ -24,6 +25,37 @@ function account(user: UserSimpleDTO) {
 @NeedLogin()
 export class AdminPermissionsController {
   constructor(private readonly platform: AuthorizationSDK) {}
+
+  @Get('roles')
+  @Header('Cache-Control', 'private, no-store')
+  async roles(@Req() req: Request) {
+    requireManager(req);
+    const entries = await this.platform.roles.list();
+    return [
+      { id: administratorRole, label: '管理员', read: adminSections, write: editableAdminSections },
+      ...entries.flatMap(({ bizID, name }) => {
+        const allowed = bizID && customRolePermissions(bizID);
+        return allowed && name ? [{ id: bizID, label: name, ...allowed }] : [];
+      }),
+    ];
+  }
+
+  @Post('roles')
+  async create(@Req() req: Request, @Body() body: { name?: string; read?: AdminSection[]; write?: AdminSection[] }) {
+    requireManager(req);
+    const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    if (!name || name.length > 40 || ['管理员', '艾服务后台管理员'].includes(name) ||
+      !Array.isArray(body.read) || !Array.isArray(body.write) ||
+      body.read.some((section) => !adminSections.includes(section)) ||
+      body.write.some((section) => !editableAdminSections.includes(section)) ||
+      !body.read.length && !body.write.length) throw new BadRequestException('请填写角色名称和至少一项模块权限。');
+    const roles = await this.platform.roles.list();
+    if (roles.some((role) => role.name === name)) throw new BadRequestException('已有同名角色。');
+    const permissions = { read: [...new Set([...body.read, ...body.write])], write: [...new Set(body.write)] };
+    const id = customRoleId(permissions, randomUUID().replace(/-/g, '').slice(0, 16));
+    await this.platform.roles.create({ role: { name, bizID: id } });
+    return { id, label: name, ...permissions };
+  }
 
   @Get('users')
   @Header('Cache-Control', 'private, no-store')
@@ -52,6 +84,8 @@ export class AdminPermissionsController {
     const id = roleId(role);
     if (typeof body?.id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(body.id) ||
       (body.operation !== 'add' && body.operation !== 'remove')) throw new BadRequestException('请选择飞书账号。');
+    if (id === administratorRole && body.operation === 'remove')
+      throw new BadRequestException('管理员移除请在妙搭应用角色管理中操作。');
     const request = { members: { userList: [{ userID: body.id }] } };
     if (body.operation === 'add') await this.platform.members.add(id, request);
     else await this.platform.members.remove(id, request);
