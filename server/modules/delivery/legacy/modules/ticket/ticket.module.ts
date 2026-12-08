@@ -1,0 +1,29 @@
+import {ReviewScenesController} from './review-scenes.controller';
+import {ReviewScenesService} from './review-scenes.service';
+import {ArchiveModule} from '../archive/archive.module';
+import {ProjectModule} from '../project/project.module';
+import { MobileWorkController } from './mobile-work.controller';
+import { DebuggingExecutionController } from './debugging-execution.controller';
+import { DebuggingExecutionService } from './debugging-execution.service';
+import { BriefingController } from './briefing.controller';
+import { BriefingService } from './briefing.service';
+import { DeliveryDispatchOpenapiController } from './delivery-dispatch.openapi.controller';
+import { ConstructionExecutionController, ConstructionCustomerController } from './construction-execution.controller';
+import { ConstructionExecutionService } from './construction-execution.service';
+import { Module } from '@nestjs/common';
+
+import { TicketController } from './ticket.controller';
+import { TicketFlowController } from './ticket-flow.controller';
+import { TicketFlowService } from './ticket-flow.service';
+import { TicketService } from './ticket.service';
+import { TicketSupportService } from './ticket-support.service';
+import { DeliveryFieldsController } from './delivery-fields.controller';
+import { DeliveryFieldsService } from './delivery-fields.service';
+
+@Module({
+  imports:[ArchiveModule,ProjectModule],
+  controllers: [ReviewScenesController,MobileWorkController,DebuggingExecutionController,BriefingController,ConstructionExecutionController, ConstructionCustomerController, DeliveryDispatchOpenapiController, TicketController, TicketFlowController, DeliveryFieldsController],
+  providers: [ReviewScenesService,DebuggingExecutionService,BriefingService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
+  exports: [TicketService],
+})
+export class TicketModule {}

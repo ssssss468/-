@@ -1,3 +1,4 @@
+import {DeliveryModule} from './modules/delivery/delivery.module';
 import { APP_FILTER } from '@nestjs/core';
 import { Module } from '@nestjs/common';
 import { PlatformModule } from '@lark-apaas/fullstack-nestjs-core';
@@ -14,6 +15,7 @@ import { ServiceCenterModule } from './modules/service-center/service-center.mod
     // ====== @route-section: business-modules START ======
     ServiceCenterModule,
     WorkOrdersModule,
+    DeliveryModule,
     // Place all business modules here.Do NOT add fallback modules here.
     // ====== @route-section: business-modules END ======
 
