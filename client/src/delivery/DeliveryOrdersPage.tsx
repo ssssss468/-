@@ -5,6 +5,7 @@ import {Link} from 'react-router-dom';
 import TicketsPage from './legacy/pages/tickets/TicketsPage';
 import {Button} from '@/components/ui/button';
 import {getApiErrorMessage} from '@/lib/api-error';
+import './delivery-layout.css';
 interface DirectoryStatus {state:'syncing'|'ready'|'error'|'idle';message:string|null;updatedAt:number|null}
 export default function DeliveryOrdersPage() {
   const cache=useQueryClient();
@@ -12,9 +13,9 @@ export default function DeliveryOrdersPage() {
   useEffect(()=>{if(q.data?.state==='ready')for(const key of ['delivery-create-contracts','delivery-create-projects','archive-options'])void cache.invalidateQueries({queryKey:[key]});},[cache,q.data?.state,q.data?.updatedAt]);
   const retry=async()=>{await http.post('/api/delivery-migrated/directory/refresh',{retry:true});await q.refetch();};
   return <div className="delivery-module">
-    {(q.isLoading||q.data?.state==='syncing')&&<p className="px-8 pt-4 text-sm text-muted-foreground">正在更新交付项目与人员目录…</p>}
-    {(q.isError||q.data?.state==='error')&&<section className="flex items-center gap-4 px-8 pt-4 text-sm"><p role="alert">{q.data?.message||getApiErrorMessage(q.error,'交付基础资料读取失败，已保存的工单仍可查看')}</p><Button variant="outline" onClick={()=>void retry().catch(()=>q.refetch())}>重新读取目录</Button></section>}
-    <nav className="flex justify-end gap-5 px-8 pt-4 text-sm text-primary" aria-label="交付模块入口"><button disabled={q.data?.state==='syncing'} onClick={()=>void retry().catch(()=>q.refetch())}>更新基础资料</button><Link to="/delivery/review-scenes">评审场景</Link><Link to="/delivery/m">执行人员入口</Link></nav>
+    {(q.isLoading||q.data?.state==='syncing')&&<p className="text-sm text-muted-foreground">正在更新交付项目与人员目录…</p>}
+    {(q.isError||q.data?.state==='error')&&<section className="flex items-center gap-4 text-sm"><p role="alert">{q.data?.message||getApiErrorMessage(q.error,'交付基础资料读取失败，已保存的工单仍可查看')}</p><Button variant="outline" onClick={()=>void retry().catch(()=>q.refetch())}>重新读取目录</Button></section>}
+    <nav className="flex justify-end gap-5 text-sm text-primary" aria-label="交付模块入口"><button disabled={q.data?.state==='syncing'} onClick={()=>void retry().catch(()=>q.refetch())}>更新基础资料</button><Link to="/delivery/review-scenes">评审场景</Link><Link to="/delivery/m">执行人员入口</Link></nav>
     <TicketsPage ticketType="delivery"/>
   </div>;
 }
