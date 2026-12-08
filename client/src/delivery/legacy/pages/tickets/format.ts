@@ -19,6 +19,7 @@ const SURVEY_STATUSES: TicketStatus[] = [
 ];
 
 const DELIVERY_STATUSES: TicketStatus[] = [
+  'pending_project',
   'pending_dispatch',
   'pending_construction',
   'in_progress',

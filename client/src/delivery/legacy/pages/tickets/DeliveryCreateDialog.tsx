@@ -12,12 +12,10 @@ import {
   readDeliveryFieldValues,
   ACCEPTANCE_REQUIREMENT_LABELS,
   type Contract,
-  type Project,
   type DeliveryCreateContext,
   type DeliveryProjectManager,
 } from '@shared/delivery-source/api.interface';
 import { listContracts } from '@client/src/delivery/legacy/api/archive';
-import { listProjects } from '@client/src/delivery/legacy/api/project';
 import { UserDisplay } from '@client/src/delivery/legacy/components/business-ui/user-display';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { Input } from '@client/src/delivery/legacy/components/ui/input';
@@ -86,11 +84,8 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
   const create = useCreateDeliveryTicket();
   const [mapOpen, setMapOpen] = useState(false),
     [contractSearch, setContractSearch] = useState(''),
-    [projectSearch, setProjectSearch] = useState(''),
-    [contractPage, setContractPage] = useState(1),
-    [projectPage, setProjectPage] = useState(1);
-  const [selectedContract, setSelectedContract] = useState<Contract | null>(null),
-    [selectedProject, setSelectedProject] = useState<Project | null>(null);
+    [contractPage, setContractPage] = useState(1);
+  const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
   const contracts = useQuery({
     queryKey: ['delivery-create-contracts', contractSearch, contractPage],
     queryFn: () =>
@@ -100,11 +95,6 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
         keyword: contractSearch,
         status: 'effective',
       }),
-    retry: false,
-  });
-  const projects = useQuery({
-    queryKey: ['delivery-create-projects', projectSearch, projectPage],
-    queryFn: () => listProjects({ page: projectPage, pageSize: 30, keyword: projectSearch }),
     retry: false,
   });
   const form = useForm<Values, unknown, Result>({
@@ -171,31 +161,8 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
       surveyTicketNo: data.source.surveyTicketNo,
       acceptanceRequirement: data.source.acceptanceRequirement,
     });
-    if (data.projectId) {
-      form.setValue('projectId', data.projectId);
-      setSelectedProject(null);
-    }
+    form.setValue('projectId', '');
   }, [context.data, contractId, form]);
-  const projectId = form.watch('projectId');
-  const projectDetail = useQuery({
-    queryKey: ['delivery-create-project', projectId],
-    queryFn: async () =>
-      (await axiosForBackend<Project>({ url: `/api/delivery-migrated/projects/${projectId}`, method: 'GET' })).data,
-    enabled: !!projectId && !selectedProject,
-    retry: false,
-  });
-  const project = selectedProject ?? projectDetail.data;
-  const addressApplied = useRef('');
-  useEffect(() => {
-    if (!project || project.id !== projectId || addressApplied.current === project.id) return;
-    addressApplied.current = project.id;
-    form.setValue('values.province', project.province || '');
-    form.setValue('values.city', project.city || '');
-    form.setValue('values.district', project.district || '');
-    form.setValue('values.serviceAddress', project.address || '');
-    form.setValue('values.longitude', null);
-    form.setValue('values.latitude', null);
-  }, [project, projectId, form]);
   type TextName =
     | 'values.parkingContact'
     | 'values.parkingContactPhone'
@@ -352,78 +319,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                     </FormItem>
                   )}
                 />
-                <FormField
-                  control={form.control}
-                  name="projectId"
-                  render={() => (
-                    <FormItem>
-                      <FormLabel>项目名称 *</FormLabel>
-                      <Picker
-                        label="项目名称"
-                        disabled={!!context.data?.projectId}
-                        valueLabel={project?.name}
-                      >
-                        <Input
-                          aria-label="搜索项目名称"
-                          placeholder="输入项目名称"
-                          value={projectSearch}
-                          onChange={(event) => {
-                            setProjectSearch(event.target.value);
-                            setProjectPage(1);
-                          }}
-                        />
-                        {projects.isLoading ? (
-                          <Skeleton className="h-24 w-full" />
-                        ) : projects.isError ? (
-                          <p className="text-sm text-destructive">
-                            {getErrorMessage(projects.error, '项目读取失败')}
-                          </p>
-                        ) : (
-                          <div className="max-h-52 overflow-y-auto">
-                            {projects.data?.items
-                              .filter((item) => item.status !== 'disabled')
-                              .map((item) => (
-                                <Button
-                                  key={item.id}
-                                  type="button"
-                                  variant="ghost"
-                                  className="h-auto w-full justify-start whitespace-normal text-left"
-                                  onClick={() => {
-                                    setSelectedProject(item);
-                                    form.setValue('projectId', item.id, { shouldValidate: true });
-                                  }}
-                                >
-                                  {item.name}
-                                </Button>
-                              ))}
-                          </div>
-                        )}
-                        <div className="flex items-center justify-between gap-2">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            disabled={projectPage === 1}
-                            onClick={() => setProjectPage((page) => page - 1)}
-                          >
-                            上一页
-                          </Button>
-                          <span className="text-xs">第 {projectPage} 页</span>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            disabled={projectPage * 30 >= (projects.data?.total ?? 0)}
-                            onClick={() => setProjectPage((page) => page + 1)}
-                          >
-                            下一页
-                          </Button>
-                        </div>
-                      </Picker>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                <FormItem><FormLabel>项目名称</FormLabel><Input disabled value="" placeholder="创建后由指定人员关联项目"/></FormItem>
                 <FormField
                   control={form.control}
                   name="orderNo"

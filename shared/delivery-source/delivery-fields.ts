@@ -153,7 +153,7 @@ export type DeliveryFieldValues = z.infer<typeof deliveryFieldValuesSchema>;
 export const manualDeliveryCreateSchema = z
   .object({
     contractId: z.uuid('请选择销售合同'),
-    projectId: z.uuid('请选择项目名称'),
+    projectId: z.union([z.uuid(),z.literal('')]).optional(),
     orderNo: z.string().trim().min(1, '请选择关联订单').max(100),
     needConstruction: z.boolean(),
     debugMode: z.enum(['onsite', 'remote', 'none']),

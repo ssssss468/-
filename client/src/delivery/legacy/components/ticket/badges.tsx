@@ -10,6 +10,7 @@ import {
 } from '@shared/delivery-source/api.interface';
 
 const STATUS_TONE: Record<TicketStatus, string> = {
+  pending_project: 'bg-amber-100 text-amber-700',
   pending_subsystem: 'bg-blue-100 text-blue-700',
   pending_debugging: 'bg-blue-100 text-blue-700',
   pending_internal_acceptance: 'bg-amber-100 text-amber-700',

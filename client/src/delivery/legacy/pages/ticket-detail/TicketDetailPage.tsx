@@ -125,6 +125,7 @@ const TicketDetailPage = () => {
             <TicketActionBar ticket={ticket} />
           </header>
 
+          {ticket.status==='pending_project'&&<div className="mb-4 rounded border p-4"><p>待指定人员关联合同与项目，完成后自动回填工单并启动执行节点。</p><Link className="text-primary" to={'/delivery/associate/'+ticket.id}>查看项目关联任务</Link></div>}
           <Tabs defaultValue="info" className="gap-5">
             <TabsList
               aria-label="工单详情"
