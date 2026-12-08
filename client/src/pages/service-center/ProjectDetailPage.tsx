@@ -346,7 +346,7 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
         <div>
           <span>
             <UserRound size={15} />
-            默认接单负责人
+            实际接单负责人
           </span>
           <DispatchOwner record={row} />
         </div>
@@ -557,10 +557,12 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
                 <ShieldCheck size={23} />
                 <h3>我方接单与网格</h3>
                 <dl>
-                  <dt>默认接单负责人</dt>
+                  <dt>实际接单负责人</dt>
                   <dd>
                     <DispatchOwner record={row} />
                   </dd>
+                  <dt>默认接单负责人</dt>
+                  <dd>{display(row, '默认接单负责人')}</dd>
                   <dt>接单责任归属</dt>
                   <dd>
                     {display(row, '接单责任归属') === '—'

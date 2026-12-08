@@ -614,7 +614,8 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
         history: [], timeline: [], createdAt: at, updatedAt: at,
       };
       event(ticket, '提交报修', customer.name, at);
-      if (project.owner) event(ticket, '按默认接单负责人派单', '系统', at, project.owner.name);
+      if (project.owner) event(ticket, project.ownerSource === '项目指定' ? '按项目指定负责人派单' : '按网格默认负责人派单',
+        '系统', at, project.owner.name);
       customerEvent(ticket, at, '报修申请已提交。');
       await this.save(ticket);
       return this.publicTicket(ticket);
