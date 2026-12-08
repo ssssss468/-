@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -39,15 +39,23 @@ import ProjectResourcesPanel from './ProjectResourcesPanel';
 import ProjectPeoplePanel from './ProjectPeoplePanel';
 import ProjectGridPanel from './ProjectGridPanel';
 import DispatchOwner from './DispatchOwner';
+import { WorkArchiveList } from './WorkArchivePage';
 
 export default function ProjectDetailPage({ projectId, returnTo }: { projectId?: string; returnTo?: string }) {
   const params = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const id = projectId ?? params.id ?? '';
   const { metadata, version, changed } = useService();
   const connected = Boolean(projectId || metadata?.connected);
   const projectDefinition = metadata?.entities.find((item) => item.key === 'projects');
   const writesEnabled = !returnTo && Boolean(metadata?.writesEnabled && projectDefinition && !projectDefinition.readOnly);
-  const [tab, setTab] = useState('overview');
+  const canReadWorkArchive = !returnTo && Boolean(metadata?.access?.read.includes('workArchive'));
+  const setTab = (next: string) => setSearchParams((current) => {
+    const params = new URLSearchParams(current);
+    if (next === 'overview') params.delete('tab');
+    else params.set('tab', next);
+    return params;
+  }, { replace: true });
   const [editor, setEditor] = useState<{
     entity: EntityKey;
     record?: BusinessRecord;
@@ -146,7 +154,9 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
     { key: 'responsibilities', name: '服务责任' },
     { key: 'parties', name: '运营／使用方与联系人' },
     { key: 'team', name: '服务团队' },
+    ...(canReadWorkArchive ? [{ key: 'work-orders', name: '售后工单' }] : []),
   ];
+  const tab = tabs.find((item) => item.key === searchParams.get('tab'))?.key ?? 'overview';
   const relationCard = (row: BusinessRecord, key: EntityKey) => {
     const isContact: boolean = key === 'contactRelations';
     const name: string = display(row, isContact ? '联系人' : '运营／使用方');
@@ -321,9 +331,6 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
           </p>
         </div>
         <div className="project-heading-actions">
-          {!returnTo && metadata?.access?.read.includes('workArchive') && <Link className="after-back" to={'/work-archive?project=' + encodeURIComponent(id)}>
-            查看售后工单
-          </Link>}
           <span
             className={
               'status-pill ' +
@@ -407,6 +414,11 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
             </Button>
           ))}
         </nav>
+        {tab === 'work-orders' && canReadWorkArchive && (
+          <div className="after-sales project-work-orders">
+            <WorkArchiveList key={id} project={id} embedded />
+          </div>
+        )}
         {(tab === 'subsystems' ||
           tab === 'contracts' ||
           tab === 'responsibilities') && (
