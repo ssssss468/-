@@ -1,3 +1,4 @@
+import { ProviderAssignmentService } from './provider-assignment.service';
 import { associationGroupConfigSchema } from '@shared/delivery-association';
 import { DeliveryBotService } from './delivery-bot.service';
 import {
@@ -108,6 +109,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     private readonly base: DeliveryBaseReader,
     private readonly bot: DeliveryBotService,
     private readonly auth: AuthNPaasService,
+    private readonly providers: ProviderAssignmentService,
   ) {}
   async config() {
     const [r] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, CONFIG));
@@ -429,6 +431,11 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       });
     });
     await this.refreshCard(id);
+    try {
+      await this.providers.queue(id, user);
+    } catch {
+      /* Persisted association permits background recovery. */
+    }
     return { success: true, projectId };
   }
   async refreshCard(id: string) {

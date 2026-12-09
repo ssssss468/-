@@ -32,6 +32,8 @@ const ACTION_LABELS: Record<string, string> = {review_operation:'评审执行操
   construction_briefing_save:'保存交底资料',
   construction_briefing_submit:'提交交底签字',
   construction_briefing_confirm:'施工人员签字确认',
+  provider_assignment_card:'服务商确认通知',
+  provider_assignment_completed:'服务商确认回填',
   create: '创建工单',
   dispatch: '派单',
   transfer: '转派',

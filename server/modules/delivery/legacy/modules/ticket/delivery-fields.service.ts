@@ -1,5 +1,5 @@
-import {Optional} from '@nestjs/common';
-import {DeliveryDirectoryService} from '../../../directory.service';
+import { Optional } from '@nestjs/common';
+import { DeliveryDirectoryService } from '../../../directory.service';
 import {
   BadRequestException,
   ConflictException,
@@ -34,6 +34,7 @@ import {
   staff,
   ticket,
   ticketLog,
+  sysParam,
 } from '../../database/schema';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { describeContractSourceChanges, describeDeliveryChanges } from './delivery-change-log';
@@ -45,7 +46,7 @@ export class DeliveryFieldsService {
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
     private readonly support: TicketSupportService,
-    @Optional()private readonly directory?:DeliveryDirectoryService,
+    @Optional() private readonly directory?: DeliveryDirectoryService,
   ) {}
 
   private async context(id: string) {
@@ -55,7 +56,10 @@ export class DeliveryFieldsService {
       ? await this.db.select().from(contract).where(eq(contract.id, row.contractId)).limit(1)
       : [];
     const sourceContract = contracts[0] ?? null;
-    const projectId: string | null = row.status==='pending_project'?null:(row.projectId ?? sourceContract?.projectId ?? null);
+    const projectId: string | null =
+      row.status === 'pending_project'
+        ? null
+        : (row.projectId ?? sourceContract?.projectId ?? null);
     const projects = projectId
       ? await this.db.select().from(serviceProject).where(eq(serviceProject.id, projectId)).limit(1)
       : [];
@@ -96,11 +100,17 @@ export class DeliveryFieldsService {
         : readDeliveryFieldValues(row.deliveryFields);
     if (!values.parkingContactPhone && row.contactPhone)
       values.parkingContactPhone = row.contactPhone;
-    const source: ContractDeliverySource =
-      {...(values.manualSource ?? readContractDeliverySource(sourceContract?.deliverySource)),...(values.serviceLevel?{serviceLevel:values.serviceLevel}:{})};
-    const matchedManager=await this.resolveManager(values.province||row.province||'',values.city||row.city||'',values.district||row.district||'');
+    const source: ContractDeliverySource = {
+      ...(values.manualSource ?? readContractDeliverySource(sourceContract?.deliverySource)),
+      ...(values.serviceLevel ? { serviceLevel: values.serviceLevel } : {}),
+    };
+    const matchedManager = await this.resolveManager(
+      values.province || row.province || '',
+      values.city || row.city || '',
+      values.district || row.district || '',
+    );
     const managerId = matchedManager.staffId;
-    values.projectManagerStaffId=managerId||'';
+    values.projectManagerStaffId = managerId || '';
     const managerRows = managerId
       ? await this.db
           .select({ name: staff.name })
@@ -213,6 +223,15 @@ export class DeliveryFieldsService {
       values.serviceMaterialCode !== current.values.serviceMaterialCode
     )
       throw new BadRequestException('项目、订单和服务物料来源不能通过普通资料保存修改');
+    if (values.debugStaffId !== current.values.debugStaffId) {
+      const managed = await this.db
+        .select({ id: sysParam.id })
+        .from(sysParam)
+        .where(eq(sysParam.paramKey, 'delivery-provider-assignment:' + id))
+        .limit(1);
+      if (managed.length)
+        throw new BadRequestException('调试服务商由群内确认待办回填，不能通过普通编辑修改');
+    }
     if (values.constructionStaffId !== current.values.constructionStaffId) {
       throw new BadRequestException('施工服务商由外部系统回填，不能在艾服务中修改');
     }
@@ -304,6 +323,13 @@ export class DeliveryFieldsService {
     id: string,
     body: ConstructionDispatchResultRequest,
   ): Promise<ConstructionDispatchResultResponse> {
+    const managed = await this.db
+      .select({ id: sysParam.id })
+      .from(sysParam)
+      .where(eq(sysParam.paramKey, 'delivery-provider-assignment:' + id))
+      .limit(1);
+    if (managed.length)
+      throw new BadRequestException('此工单的服务商由群内确认回填，不能由外部回调覆盖');
     const { row, sourceContract } = await this.context(id);
     const current = await this.get(id);
     const status = row.status as TicketStatus;
@@ -370,18 +396,16 @@ export class DeliveryFieldsService {
       )
       .returning({ id: ticket.id });
     if (!updated.length) throw new ConflictException('工单已变化，请重新核对派单结果');
-    await this.db
-      .insert(ticketLog)
-      .values({
-        ticketId: id,
-        action: 'construction_dispatch_received',
-        content: JSON.stringify({
-          source: 'service_provider_system',
-          constructionStaffId: body.constructionStaffId,
-          status: 'pending_construction',
-          revision: nextRevision,
-        }),
-      });
+    await this.db.insert(ticketLog).values({
+      ticketId: id,
+      action: 'construction_dispatch_received',
+      content: JSON.stringify({
+        source: 'service_provider_system',
+        constructionStaffId: body.constructionStaffId,
+        status: 'pending_construction',
+        revision: nextRevision,
+      }),
+    });
     return response(true, 'pending_construction', nextRevision);
   }
 
