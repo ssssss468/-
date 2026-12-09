@@ -32,7 +32,6 @@ import './service-center.css';
 export default function ServiceCenterApp() {
   const location = useLocation();
   const delivery = useDeliveryAccess();
-  const [demo, setDemo] = useState(false);
   const [version, setVersion] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const meta = useQuery({
@@ -65,7 +64,7 @@ export default function ServiceCenterApp() {
     <ServiceContext.Provider
       value={{
         metadata: meta.data ?? null,
-        demo,
+        demo: false,
         version,
         changed: () => setVersion((v: number) => v + 1),
       }}
@@ -110,11 +109,6 @@ export default function ServiceCenterApp() {
             <Settings2 size={18} /><span>权限配置</span>
           </NavLink>}
           <div className="sidebar-bottom">
-            {allowed.includes('projects') && (
-              <Button variant="ghost" size="sm" onClick={() => setDemo(!demo)}>
-                {demo ? '退出演示验证' : '演示验证'}
-              </Button>
-            )}
             <Button
               variant="ghost"
               size="icon"
@@ -135,16 +129,6 @@ export default function ServiceCenterApp() {
               {meta.data?.writesEnabled ? '资料管理' : '只读浏览'}
             </span>
           </header>
-          {demo && (
-            <div className="demo-banner">
-              演示验证模式：仅查询演示资料，新增记录也将标记为演示。
-            </div>
-          )}
-          {meta.data?.demoWritesOnly && meta.data.writesEnabled && (
-            <div className="demo-banner">
-              演示写入验证：仅可保存演示资料，正式记录及其关联禁止修改。
-            </div>
-          )}
           {meta.isPending ? (
             <div className="page-loading">
               <LoaderCircle className="spin" />
