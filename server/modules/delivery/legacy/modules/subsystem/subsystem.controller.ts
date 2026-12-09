@@ -4,19 +4,20 @@ import type { Request } from 'express';
 import { eq, desc } from 'drizzle-orm';
 import { subsystemInput } from '@shared/delivery-source/subsystem-rules';
 import { serviceSubsystem, serviceProject, contract } from '../../database/schema';
+import { DeliveryDirectoryService } from '../../../directory.service';
 const input = subsystemInput;
 @Controller('api/delivery-migrated/subsystem-management')
 @NeedLogin()
 export class SubsystemController {
     constructor(
     @Inject(DRIZZLE_DATABASE)
-    private readonly db: PostgresJsDatabase) { }
+    private readonly db: PostgresJsDatabase, private readonly directory: DeliveryDirectoryService) { }
     @CanRole(['aiservice_admin', 'delivery_manager'])
     @Get()
     async list() { return this.db.select().from(serviceSubsystem).orderBy(desc(serviceSubsystem.createdAt)); }
     @CanRole(['aiservice_admin', 'delivery_manager'])
     @Get('options')
-    async options() { return { projects: await this.db.select({ id: serviceProject.id, name: serviceProject.name }).from(serviceProject), contracts: await this.db.select({ id: contract.id, name: contract.docNo }).from(contract) }; }
+    async options() { const directory = this.directory.start(); return { directory, projects: await this.db.select({ id: serviceProject.id, name: serviceProject.name }).from(serviceProject), contracts: await this.db.select({ id: contract.id, name: contract.docNo }).from(contract) }; }
     async validate(body: unknown) { const result = input.safeParse(body); if (!result.success)
         throw new BadRequestException('请完整填写子系统名称、关联项目、销售合同、软件系统、所属平台'); const value = result.data; if (value.productType === '人行门禁系统')
         value.parkingSpaceCount = null; if (value.productType !== '停车收费系统')
