@@ -1,4 +1,4 @@
-import type { BusinessRecord } from '../../../../shared/api.interface';
+import type { BusinessRecord } from '@shared/api.interface';
 
 export interface GridTreeNode {
   id: string;

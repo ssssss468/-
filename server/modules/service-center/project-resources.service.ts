@@ -9,7 +9,7 @@ import type {
   ListQuery,
   ProjectResourceKey,
   ProjectResourceResult,
-} from '../../../shared/api.interface';
+} from '@shared/api.interface';
 import { BaseRepository } from './base.repository';
 import { ids, projectRow, text } from './base-value';
 import {

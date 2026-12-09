@@ -1,7 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { Request } from 'express';
 import { administratorRole, adminSections, customRolePermissions, editableAdminSections, type AdminAccess, type AdminSection } from '../../../shared/admin-access';
-import type { EntityKey } from '../../../shared/api.interface';
+import type { EntityKey } from '@shared/api.interface';
 import { localWorkPilot } from '../work-orders/work-order.model';
 
 export function canManageAdminAccess(req: Request) {

@@ -49,6 +49,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@client/src/delivery/legacy/components/ui/tabs';
 import DeliveryLocationPicker from './DeliveryLocationPicker';
 import DeliverySubsystemDialog from './DeliverySubsystemDialog';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 type FormInput = z.input<typeof deliveryFieldValuesSchema>;
 type TextName =
@@ -308,15 +309,15 @@ function DeliveryFieldsForm({
                 <p className="text-sm font-medium">勘察清单</p>
                 {document.surveyAttachments.length ? (
                   document.surveyAttachments.map((file, index) => (
-                    <a
+                    <UniversalLink
                       key={index}
-                      href={file.url}
+                      to={file.url}
                       target="_blank"
                       rel="noreferrer"
                       className="block break-all text-sm text-primary underline"
                     >
                       {file.name}
-                    </a>
+                    </UniversalLink>
                   ))
                 ) : (
                   <p className="text-sm text-muted-foreground">暂未同步勘察清单</p>
@@ -675,14 +676,14 @@ function DeliveryFieldsForm({
                       key={file.filePath}
                       className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm"
                     >
-                      <a
-                        href={file.url}
+                      <UniversalLink
+                        to={file.url}
                         target="_blank"
                         rel="noreferrer"
                         className="break-all text-primary underline"
                       >
                         {file.name}
-                      </a>
+                      </UniversalLink>
                       {editing ? (
                         <Button
                           type="button"

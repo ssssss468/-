@@ -12,6 +12,7 @@ const chinaTime = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', 
 import ProjectDetailPage from './ProjectDetailPage';
 import './service-center.css';
 import './work-orders.css';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 const format = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -335,7 +336,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
           <dl className="work-fields">
             <div><dt>项目</dt><dd>{ticket.projectName}</dd></div>
             {ticket.address && <div><dt>项目地址</dt><dd>{ticket.address}</dd></div>}
-            {ticket.contact && <div><dt>报修联系人</dt><dd>{ticket.contact.name} · <a href={'tel:' + ticket.contact.phone.replace(/[^+\d]/g, '')}>{ticket.contact.phone}</a></dd></div>}
+            {ticket.contact && <div><dt>报修联系人</dt><dd>{ticket.contact.name} · <UniversalLink to={'tel:' + ticket.contact.phone.replace(/[^+\d]/g, '')}>{ticket.contact.phone}</UniversalLink></dd></div>}
             <div><dt>问题类型</dt><dd>{ticket.category}</dd></div>
             <div><dt>故障描述</dt><dd>{ticket.description}</dd></div>
           </dl>
@@ -375,13 +376,13 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
           </p>}
           {ticket.visit?.contact && <dl className="work-fields">
             <div><dt>上门地址</dt><dd>{ticket.visit.contact.address}</dd></div>
-            <div><dt>上门联系人</dt><dd>{ticket.visit.contact.name} · <a href={'tel:' + ticket.visit.contact.phone.replace(/[^+\d]/g, '')}>{ticket.visit.contact.phone}</a></dd></div>
+            <div><dt>上门联系人</dt><dd>{ticket.visit.contact.name} · <UniversalLink to={'tel:' + ticket.visit.contact.phone.replace(/[^+\d]/g, '')}>{ticket.visit.contact.phone}</UniversalLink></dd></div>
             <div><dt>签到范围</dt><dd>距确认地址 {ticket.visit.radius} 米以内</dd></div>
           </dl>}
           {ticket.canHandle && !onsite && <>
             <div className="work-section-heading">
               <h3 className="work-step-title">联系客户</h3>
-              {ticket.contact && <a className="work-inline-link" href={'tel:' + ticket.contact.phone.replace(/[^+\d]/g, '')}><Phone size={16} />拨打客户电话</a>}
+              {ticket.contact && <UniversalLink className="work-inline-link" to={'tel:' + ticket.contact.phone.replace(/[^+\d]/g, '')}><Phone size={16} />拨打客户电话</UniversalLink>}
             </div>
             <div className="work-form">
               <p className="work-muted">提交后，这两项会显示在客户 H5，也可先保存沟通进展。</p>

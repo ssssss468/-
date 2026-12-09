@@ -46,6 +46,7 @@ import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import DeliveryLocationPicker from '../ticket-detail/DeliveryLocationPicker';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { useCreateDeliveryTicket } from './useTickets';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 type Values = z.input<typeof manualDeliveryCreateSchema>;
 type Result = z.output<typeof manualDeliveryCreateSchema>;
@@ -363,15 +364,15 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                       source?.surveyAttachments.length ? (
                       <div className="space-y-1">
                         {source.surveyAttachments.map((file) => (
-                          <a
+                          <UniversalLink
                             key={file.url}
-                            href={file.url}
+                            to={file.url}
                             target="_blank"
                             rel="noreferrer"
                             className="block text-primary underline"
                           >
                             {file.name}
-                          </a>
+                          </UniversalLink>
                         ))}
                       </div>
                     ) : null,

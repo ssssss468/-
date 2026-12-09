@@ -31,7 +31,7 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import type {
   BusinessRecord,
   EntityKey,
-} from '../../../../shared/api.interface';
+} from '@shared/api.interface';
 import { useService } from './service-context';
 import RecordEditor, { display } from './RecordEditor';
 import HandoverDialog from './HandoverDialog';
@@ -39,6 +39,7 @@ import ProjectResourcesPanel from './ProjectResourcesPanel';
 import ProjectPeoplePanel from './ProjectPeoplePanel';
 import ProjectGridPanel from './ProjectGridPanel';
 import DispatchOwner from './DispatchOwner';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { WorkArchiveList } from './WorkArchivePage';
 
 export default function ProjectDetailPage({ projectId, returnTo }: { projectId?: string; returnTo?: string }) {
@@ -202,7 +203,7 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
                 <p className="contact-phone">
                   <Phone size={14} />
                   {phone !== '—' && /^[+\d\s-]{6,}$/.test(phone) ? (
-                    <a href={'tel:' + phone.replace(/\s/g, '')}>{phone}</a>
+                    <UniversalLink to={'tel:' + phone.replace(/\s/g, '')}>{phone}</UniversalLink>
                   ) : phone === '—' ? (
                     '电话待补充'
                   ) : (

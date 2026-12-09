@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { AdminAccess } from '../../../../shared/admin-access';
-import type { AppMetadata } from '../../../../shared/api.interface';
+import type { AppMetadata } from '@shared/api.interface';
 
 interface AppState {
   metadata: (AppMetadata & { access?: AdminAccess }) | null;

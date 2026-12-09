@@ -59,6 +59,8 @@ export interface ListQuery {
   status?: string;
   city?: string;
   grid?: string;
+  /** Comma-separated grid record IDs for an administrative area. */
+  gridIds?: string;
   owner?: string;
   demo?: boolean;
   projectId?: string;

@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Get, Header, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
-import { isEntityKey, PROJECT_RESOURCE_KEYS, type EntityKey, type ProjectResourceKey } from '../../../shared/api.interface';
+import { isEntityKey, PROJECT_RESOURCE_KEYS, type EntityKey, type ProjectResourceKey } from '@shared/api.interface';
 import { adminAccess, requireAdminAccess, sectionForEntity } from './admin-access';
 import { ProjectResourcesService } from './project-resources.service';
 import { ServiceCenterService } from './service-center.service';
@@ -68,7 +68,9 @@ export class ServiceCenterController {
 
   @Get('records/:key')
   list(@Req() req: Request, @Param('key') key: string, @Query() query: ListQueryDto) {
-    return this.service.list(authorizedEntity(req, key), query);
+    const entity = authorizedEntity(req, key);
+    if (query.gridIds !== undefined) requireAdminAccess(req, 'grids');
+    return this.service.list(entity, query);
   }
 
   @Get('records/:key/:id')

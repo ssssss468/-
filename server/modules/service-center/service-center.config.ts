@@ -2,7 +2,7 @@ import type {
   EntityDefinition,
   EntityKey,
   FieldDefinition,
-} from '../../../shared/api.interface';
+} from '@shared/api.interface';
 const field = (
   key: string,
   type: FieldDefinition['type'] = 'text',

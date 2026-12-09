@@ -1,4 +1,4 @@
-import type { FieldDefinition } from '../../../shared/api.interface';
+import type { FieldDefinition } from '@shared/api.interface';
 import { ids, text, type BaseRow } from './base-value';
 const field = (
   key: string,

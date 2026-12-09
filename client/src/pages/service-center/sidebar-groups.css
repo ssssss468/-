@@ -2,6 +2,13 @@
   min-height: 0;
   overflow-y: auto;
   flex: 1;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.service-module-navigation::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 .service-nav-group-toggle {
   width: 100%;

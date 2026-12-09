@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { BusinessRecord } from '../../../../shared/api.interface';
+import type { BusinessRecord } from '@shared/api.interface';
 import ProjectRelationGroups from './ProjectRelationGroups';
 
 interface Props {

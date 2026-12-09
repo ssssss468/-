@@ -19,12 +19,12 @@ import type {
   HandoverRequest,
   ListQuery,
   SaveRecordRequest,
-} from '../../../shared/api.interface';
+} from '@shared/api.interface';
 import {
   RESPONSIBILITY_EXPIRIES,
   RESPONSIBILITY_STATUSES,
   RESPONSIBILITY_TYPES,
-} from '../../../shared/api.interface';
+} from '@shared/api.interface';
 export class ListQueryDto implements ListQuery {
   @IsOptional() @IsString() @MaxLength(200) search?: string;
   @IsOptional() @IsString() @MaxLength(2000) cursor?: string;
@@ -32,6 +32,7 @@ export class ListQueryDto implements ListQuery {
   @IsOptional() @IsString() @MaxLength(80) status?: string;
   @IsOptional() @IsString() @MaxLength(80) city?: string;
   @IsOptional() @IsString() @MaxLength(80) grid?: string;
+  @IsOptional() @IsString() @MaxLength(12000) gridIds?: string;
   @IsOptional() @IsString() @MaxLength(80) owner?: string;
   @IsOptional() @IsString() @MaxLength(80) projectId?: string;
   @IsOptional() @IsString() @MaxLength(80) partyId?: string;

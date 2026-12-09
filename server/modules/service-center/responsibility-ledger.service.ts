@@ -3,7 +3,7 @@ import type {
   BusinessRecord,
   ListResult,
   ResponsibilityQuery,
-} from '../../../shared/api.interface';
+} from '@shared/api.interface';
 import { BaseRepository, type BaseFilter } from './base.repository';
 import { date, ids, projectRow, text } from './base-value';
 import { RESPONSIBILITY_FIELDS } from './project-resource-values';

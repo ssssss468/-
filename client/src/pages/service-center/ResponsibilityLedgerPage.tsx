@@ -26,7 +26,7 @@ import {
   RESPONSIBILITY_EXPIRY_LABELS,
   type BusinessRecord,
   type ResponsibilityQuery,
-} from '../../../../shared/api.interface';
+} from '@shared/api.interface';
 import { display } from './RecordEditor';
 import { useService } from './service-context';
 import ResponsibilityDetail from './ResponsibilityDetail';

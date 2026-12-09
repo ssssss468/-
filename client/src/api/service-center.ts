@@ -13,7 +13,7 @@ import type {
   SaveRecordRequest,
   StaffFeishuUser,
   ResponsibilityQuery,
-} from '../../../shared/api.interface';
+} from '@shared/api.interface';
 async function request<T>(
   url: string,
   method: 'GET' | 'POST' | 'PATCH',
