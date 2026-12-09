@@ -66,6 +66,7 @@ export class TicketListQueryDto implements TicketListParams {
   @IsOptional() @Transform(emptyToUndefined) @IsString() @MaxLength(200) projectName?:string;
   @IsOptional() @Transform(emptyToUndefined) @IsString() @MaxLength(100) projectManagerName?:string;
   @IsOptional() @Transform(emptyToUndefined) @IsString() @MaxLength(100) salesUserId?:string;
+  @IsOptional() @Transform(emptyToUndefined) @IsString() @MaxLength(100) salesName?:string;
   @IsOptional() @Transform(emptyToUndefined) @IsString() @MaxLength(100) contractNo?:string;
   @IsOptional() @Transform(emptyToUndefined) @IsIn(['construction','debugging','acceptance']) currentNode?:string;
   @IsOptional() @Transform(emptyToUndefined) @IsISO8601() createdFrom?:string;
