@@ -27,6 +27,8 @@
   width: 232px;
   flex: 0 0 232px;
   padding: 31px 18px 20px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   background: #18232e;
   color: #c4cad0;
   min-height: 100vh;
@@ -130,6 +132,11 @@
   width: 5px;
   background: #91b0cf;
   border-radius: 50%;
+}
+.service-sidebar::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
 }
 .service-sidebar .sidebar-bottom button {
   color: #9da6af;

@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
-import { isEntityKey, PROJECT_RESOURCE_KEYS, type EntityKey, type ProjectResourceKey } from '../../../shared/api.interface';
+import { isEntityKey, PROJECT_RESOURCE_KEYS, type EntityKey, type ProjectResourceKey } from '@shared/api.interface';
 import { adminAccess, requireAdminAccess, sectionForEntity } from './admin-access';
 import { ProjectResourcesService } from './project-resources.service';
 import { ServiceCenterService } from './service-center.service';

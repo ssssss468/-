@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { serviceCenter } from '@/api';
 import { getApiErrorMessage } from '@/lib/api-error';
-import type { BusinessRecord } from '../../../../shared/api.interface';
+import type { BusinessRecord } from '@shared/api.interface';
 import { useService } from './service-context';
 import { buildGridTree, findGridNode, type GridTreeNode } from './grid-tree';
 import { display } from './RecordEditor';

@@ -4,8 +4,9 @@ import { serviceCenter } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getApiErrorMessage } from '@/lib/api-error';
-import type { BusinessRecord } from '../../../../shared/api.interface';
+import type { BusinessRecord } from '@shared/api.interface';
 import { display } from './RecordEditor';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 export default function ProjectGridPanel({ gridIds }: { gridIds: string[] }) {
   const query = useQuery({
@@ -81,15 +82,15 @@ export default function ProjectGridPanel({ gridIds }: { gridIds: string[] }) {
               )}
             </dl>
             {safeSource && (
-              <a
-                href={source}
+              <UniversalLink
+                to={source}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-sm text-blue-600 hover:underline"
               >
                 <ExternalLink size={14} />
                 在CRM查看网格
-              </a>
+              </UniversalLink>
             )}
           </section>
         );

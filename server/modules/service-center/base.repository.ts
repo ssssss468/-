@@ -8,7 +8,7 @@ import type {
   EntityKey,
   FieldValue,
   ProjectResourceKey,
-} from '../../../shared/api.interface';
+} from '@shared/api.interface';
 import { callLarkJson } from '../../common/lark-openapi';
 import { BASE_TOKEN, TABLES, definition } from './service-center.config';
 import { ids, type BaseRow } from './base-value';

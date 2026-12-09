@@ -35,7 +35,7 @@ import type {
   EntityKey,
   FieldDefinition,
   FieldValue,
-} from '../../../../shared/api.interface';
+} from '@shared/api.interface';
 import { useService } from './service-context';
 
 export function display(record: BusinessRecord, field: string): string {

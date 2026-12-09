@@ -11,7 +11,7 @@ import type {
   EntityKey,
   FieldDefinition,
   ListQuery,
-} from '../../../../shared/api.interface';
+} from '@shared/api.interface';
 import { useService } from './service-context';
 import { display } from './RecordEditor';
 import ProjectRelationGroups from './ProjectRelationGroups';

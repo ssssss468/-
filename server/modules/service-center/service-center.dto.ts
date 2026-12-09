@@ -17,12 +17,12 @@ import type {
   HandoverRequest,
   ListQuery,
   SaveRecordRequest,
-} from '../../../shared/api.interface';
+} from '@shared/api.interface';
 import {
   RESPONSIBILITY_EXPIRIES,
   RESPONSIBILITY_STATUSES,
   RESPONSIBILITY_TYPES,
-} from '../../../shared/api.interface';
+} from '@shared/api.interface';
 export class ListQueryDto implements ListQuery {
   @IsOptional() @IsString() @MaxLength(200) search?: string;
   @IsOptional() @IsString() @MaxLength(2000) cursor?: string;

@@ -29,7 +29,7 @@ import {
   type BusinessRecord,
   type EntityKey,
   type FieldDefinition,
-} from '../../../../shared/api.interface';
+} from '@shared/api.interface';
 import { useService } from './service-context';
 import RecordEditor, { display, LinkPicker } from './RecordEditor';
 import DispatchOwner from './DispatchOwner';

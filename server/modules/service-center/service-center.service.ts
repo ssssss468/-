@@ -17,7 +17,7 @@ import type {
   ListQuery,
   ListResult,
   SaveRecordRequest,
-} from '../../../shared/api.interface';
+} from '@shared/api.interface';
 import { BaseRepository, type BaseFilter } from './base.repository';
 import { ENTITIES, definition } from './service-center.config';
 import {
