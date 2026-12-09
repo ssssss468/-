@@ -12,6 +12,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import type {
   FieldValue,
@@ -58,10 +59,16 @@ export class ResponsibilityQueryDto extends ListQueryDto {
   @IsOptional() @IsString() @IsIn(RESPONSIBILITY_EXPIRIES) expiry?:
     'next30' | 'expired' | 'undated';
 }
+class ProjectContactDto {
+  @IsOptional() @IsString() @MaxLength(100) name?: string;
+  @IsString() @MaxLength(40) phone!: string;
+}
 export class SaveRecordDto implements SaveRecordRequest {
   @IsObject() values!: Record<string, FieldValue>;
   @IsUUID('4') requestId!: string;
   @IsOptional() @IsString() @Matches(/^\d{1,30}$/) feishuUserId?: string;
+  @IsOptional() @IsObject() @ValidateNested() @Type(() => ProjectContactDto)
+  projectContact?: ProjectContactDto;
 }
 export class HandoverDto implements HandoverRequest {
   @IsString() @MaxLength(80) oldRelationId!: string;

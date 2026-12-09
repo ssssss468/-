@@ -107,6 +107,7 @@ export interface SaveRecordRequest {
   values: Record<string, FieldValue>;
   requestId: string;
   feishuUserId?: string;
+  projectContact?: { name?: string; phone: string };
 }
 export interface StaffFeishuUser {
   id: string;
