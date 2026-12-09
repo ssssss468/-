@@ -36,7 +36,7 @@ import type {
   FieldDefinition,
   FieldValue,
   StaffFeishuUser,
-} from '../../../../shared/api.interface';
+} from '@shared/api.interface';
 import { useService } from './service-context';
 
 export function display(record: BusinessRecord, field: string): string {
@@ -119,10 +119,10 @@ export function LinkPicker({
           <div className="search-box">
             <Search size={16} />
             <Input
-              aria-label="搜索关联档案"
+              aria-label={target === 'contacts' ? '搜索联系人姓名或手机号' : '搜索关联档案'}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="输入名称查找"
+              placeholder={target === 'contacts' ? '输入姓名或手机号' : '输入名称查找'}
               autoFocus
             />
           </div>
@@ -144,7 +144,7 @@ export function LinkPicker({
                 className="picker-option"
                 onClick={() => selected(row)}
               >
-                <span>{row.name}</span>
+                <span>{row.name}{target === 'contacts' && row.values['电话'] ? ' · ' + display(row, '电话') : ''}</span>
                 {value.includes(row.id) && <Check size={15} />}
               </Button>
             ))}
@@ -152,7 +152,7 @@ export function LinkPicker({
               <p className="picker-empty">未找到档案，请先在基础资料中建立。</p>
             )}
             {data.data?.hasMore && (
-              <p className="picker-empty">还有更多结果，请输入更具体的名称。</p>
+              <p className="picker-empty">{target === 'contacts' ? '还有更多结果，请输入更完整的姓名或手机号。' : '还有更多结果，请输入更具体的名称。'}</p>
             )}
           </div>
           <Button
@@ -172,6 +172,7 @@ interface EditorProps {
   entity: EntityKey;
   record?: BusinessRecord;
   fixed?: Record<string, FieldValue>;
+  newProjectContact?: boolean;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -250,6 +251,7 @@ export default function RecordEditor({
   entity,
   record,
   fixed = {},
+  newProjectContact = false,
   onClose,
   onSaved,
 }: EditorProps) {
@@ -257,6 +259,9 @@ export default function RecordEditor({
   const def = metadata.entities.find((e) => e.key === entity);
   const bindStaff = entity === 'staff' && !record && !demo;
   const [feishuUser, setFeishuUser] = useState<StaffFeishuUser | null>(null);
+  const originalPhone = String(record?.values['联系电话'] ?? '');
+  const [contactPhone, setContactPhone] = useState(originalPhone);
+  const [contactName, setContactName] = useState('');
   const [values, setValues] = useState<Record<string, FieldValue>>(() => ({
     ...(record?.values ?? {}),
     ...fixed,
@@ -275,6 +280,10 @@ export default function RecordEditor({
   const [error, setError] = useState('');
   const [requestId] = useState(() => crypto.randomUUID());
   const readOnly: boolean = Boolean(def.readOnly || !metadata.writesEnabled);
+  const contactId = Array.isArray(values['联系人']) ? values['联系人'][0] : undefined;
+  const originalContactId = Array.isArray(record?.values['联系人']) ? record.values['联系人'][0] : undefined;
+  const canEditContactPhone = entity === 'contactRelations' && !readOnly &&
+    metadata.access?.write.includes('contacts') && (newProjectContact || Boolean(contactId && originalContactId === contactId));
   const providerIds = values['所属服务商'];
   const staffReady = !bindStaff || (feishuUser && Array.isArray(providerIds) && providerIds.length === 1);
   const set = (key: string, value: FieldValue): void =>
@@ -287,9 +296,17 @@ export default function RecordEditor({
       if (!f.readOnly && values[f.key] !== undefined && !(bindStaff && f.key === '姓名'))
         allowed[f.key] = values[f.key];
     try {
+      const projectContact = canEditContactPhone && (newProjectContact || contactPhone !== originalPhone)
+        ? { name: newProjectContact ? contactName.trim() : undefined, phone: contactPhone.trim() }
+        : undefined;
+      if (projectContact && (!/^1[3-9]\d{9}$/.test(projectContact.phone.replace(/[\s()-]/g, '')) ||
+        (newProjectContact && !projectContact.name))) {
+        setError(newProjectContact ? '请填写姓名和有效的 11 位手机号。' : '请输入有效的 11 位手机号。');
+        return;
+      }
       await serviceCenter.save(
         entity,
-        { values: allowed, requestId, feishuUserId: feishuUser?.id },
+        { values: allowed, requestId, feishuUserId: feishuUser?.id, projectContact },
         record?.id,
         demo,
       );
@@ -302,6 +319,14 @@ export default function RecordEditor({
       setBusy(false);
     }
   };
+  const phoneField = canEditContactPhone && (
+    <div className="editor-field" key="contact-phone">
+      <Label htmlFor="edit-project-contact-phone">手机号{newProjectContact && <span className="required-mark"> *</span>}</Label>
+      <Input id="edit-project-contact-phone" type="tel" maxLength={40} value={contactPhone}
+        onChange={(event) => setContactPhone(event.target.value)} />
+      {!newProjectContact && <p className="work-muted">更新联系人档案，关联该联系人的其他项目也会使用新号码。</p>}
+    </div>
+  );
   const render = (f: FieldDefinition) => (
     <div
       className={'editor-field' + (f.type === 'textarea' ? ' full-span' : '')}
@@ -408,8 +433,7 @@ export default function RecordEditor({
       <DialogContent className="business-dialog">
         <DialogHeader>
           <DialogTitle>
-            {readOnly ? '查看' : record ? '编辑' : '新增'}
-            {def.label}
+            {newProjectContact ? '新增项目联系人' : (readOnly ? '查看' : record ? '编辑' : '新增') + def.label}
           </DialogTitle>
           <DialogDescription className="sr-only">
             {def.label}详情
@@ -418,13 +442,19 @@ export default function RecordEditor({
         <div className="editor-body">
           <div className="editor-fields">
             {bindStaff && !readOnly && <StaffAccountPicker value={feishuUser} onChange={setFeishuUser} />}
+            {newProjectContact && <div className="editor-field">
+              <Label htmlFor="edit-project-contact-name">联系人姓名<span className="required-mark"> *</span></Label>
+              <Input id="edit-project-contact-name" maxLength={100} value={contactName}
+                onChange={(event) => setContactName(event.target.value)} />
+            </div>}
+            {newProjectContact && phoneField}
             {def.fields
               .filter(
                 (f) =>
                   !f.secondary && !(f.key in fixed) && !(f.readOnly && !record) &&
-                  !(bindStaff && f.key === '姓名'),
+                  !(bindStaff && f.key === '姓名') && !(newProjectContact && f.key === '联系人'),
               )
-              .map(render)}
+              .flatMap((f) => f.key === '联系人' && entity === 'contactRelations' ? [render(f), phoneField] : [render(f)])}
           </div>
           {def.fields.some((f) => f.secondary) && (
             <details className="secondary-details">

@@ -12,18 +12,19 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
 import type {
   FieldValue,
   HandoverRequest,
   ListQuery,
   SaveRecordRequest,
-} from '../../../shared/api.interface';
+} from '@shared/api.interface';
 import {
   RESPONSIBILITY_EXPIRIES,
   RESPONSIBILITY_STATUSES,
   RESPONSIBILITY_TYPES,
-} from '../../../shared/api.interface';
+} from '@shared/api.interface';
 export class ListQueryDto implements ListQuery {
   @IsOptional() @IsString() @MaxLength(200) search?: string;
   @IsOptional() @IsString() @MaxLength(2000) cursor?: string;
@@ -31,6 +32,7 @@ export class ListQueryDto implements ListQuery {
   @IsOptional() @IsString() @MaxLength(80) status?: string;
   @IsOptional() @IsString() @MaxLength(80) city?: string;
   @IsOptional() @IsString() @MaxLength(80) grid?: string;
+  @IsOptional() @IsString() @MaxLength(12000) gridIds?: string;
   @IsOptional() @IsString() @MaxLength(80) owner?: string;
   @IsOptional() @IsString() @MaxLength(80) projectId?: string;
   @IsOptional() @IsString() @MaxLength(80) partyId?: string;
@@ -58,10 +60,16 @@ export class ResponsibilityQueryDto extends ListQueryDto {
   @IsOptional() @IsString() @IsIn(RESPONSIBILITY_EXPIRIES) expiry?:
     'next30' | 'expired' | 'undated';
 }
+class ProjectContactDto {
+  @IsOptional() @IsString() @MaxLength(100) name?: string;
+  @IsString() @MaxLength(40) phone!: string;
+}
 export class SaveRecordDto implements SaveRecordRequest {
   @IsObject() values!: Record<string, FieldValue>;
   @IsUUID('4') requestId!: string;
   @IsOptional() @IsString() @Matches(/^\d{1,30}$/) feishuUserId?: string;
+  @IsOptional() @IsObject() @ValidateNested() @Type(() => ProjectContactDto)
+  projectContact?: ProjectContactDto;
 }
 export class HandoverDto implements HandoverRequest {
   @IsString() @MaxLength(80) oldRelationId!: string;

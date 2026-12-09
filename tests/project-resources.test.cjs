@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { contractNumbers, contractUrls, responsibilityMatches } = require('../dist/server/modules/service-center/project-resource-values.js');
 const { ProjectResourcesService } = require('../dist/server/modules/service-center/project-resources.service.js');
+const { SubsystemCatalogService } = require('../dist/server/modules/service-center/subsystem-catalog.service.js');
 const row = (id, fields) => ({record_id:id,fields});
 const link = (...ids) => ({link_record_ids:ids});
 test('合同号保持完整字符，去重排序，固定合同系统域名，不采用底表任意链接', () => {
@@ -32,8 +33,9 @@ test('有明确项目合同关系时仅按关系匹配，无关系时合同号�
   assert.equal(responsibilityMatches(row('recR',{'合同号':'C-1、C-2'}),'recP',new Set(),new Set(['C-2'])),true);
 });
 test('读取子系统排除错误反向关系，不能仅凭项目名称归集', async () => {
-  const service=new ProjectResourcesService({get:async()=>row('recP',{'子系统清单':link('recA','recB')}),batchGet:async()=>[
-    row('recA',{'业务系统名称':'同名系统','所属项目':link('recP')}),row('recB',{'业务系统名称':'同名系统','所属项目':link('recOther')})]});
+  const base={get:async()=>row('recP',{}),search:async()=>({items:[
+    row('recA',{'业务系统名称':'同名系统','所属项目':link('recP')}),row('recB',{'业务系统名称':'同名系统','所属项目':link('recOther')})],has_more:false}),batchGet:async()=>[]};
+  const service=new ProjectResourcesService(base,new SubsystemCatalogService(base));
   const result=await service.read('recP','subsystems',{});
   assert.deepEqual(result.items.map(r=>r.id),['recA']);
 });

@@ -31,7 +31,7 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import type {
   BusinessRecord,
   EntityKey,
-} from '../../../../shared/api.interface';
+} from '@shared/api.interface';
 import { useService } from './service-context';
 import RecordEditor, { display } from './RecordEditor';
 import HandoverDialog from './HandoverDialog';
@@ -39,6 +39,7 @@ import ProjectResourcesPanel from './ProjectResourcesPanel';
 import ProjectPeoplePanel from './ProjectPeoplePanel';
 import ProjectGridPanel from './ProjectGridPanel';
 import DispatchOwner from './DispatchOwner';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { WorkArchiveList } from './WorkArchivePage';
 
 export default function ProjectDetailPage({ projectId, returnTo }: { projectId?: string; returnTo?: string }) {
@@ -49,6 +50,7 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
   const connected = Boolean(projectId || metadata?.connected);
   const projectDefinition = metadata?.entities.find((item) => item.key === 'projects');
   const writesEnabled = !returnTo && Boolean(metadata?.writesEnabled && projectDefinition && !projectDefinition.readOnly);
+  const canAddContact = writesEnabled && Boolean(metadata?.access?.write.includes('contacts'));
   const canReadWorkArchive = !returnTo && Boolean(metadata?.access?.read.includes('workArchive'));
   const setTab = (next: string) => setSearchParams((current) => {
     const params = new URLSearchParams(current);
@@ -59,6 +61,7 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
   const [editor, setEditor] = useState<{
     entity: EntityKey;
     record?: BusinessRecord;
+    newProjectContact?: boolean;
   } | null>(null);
   const [handover, setHandover] = useState<BusinessRecord | null>(null);
   const [ending, setEnding] = useState<{
@@ -200,7 +203,7 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
                 <p className="contact-phone">
                   <Phone size={14} />
                   {phone !== '—' && /^[+\d\s-]{6,}$/.test(phone) ? (
-                    <a href={'tel:' + phone.replace(/\s/g, '')}>{phone}</a>
+                    <UniversalLink to={'tel:' + phone.replace(/\s/g, '')}>{phone}</UniversalLink>
                   ) : phone === '—' ? (
                     '电话待补充'
                   ) : (
@@ -481,9 +484,14 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
                   {pendingContacts.length} 位项目联系人待核实
                 </p>
               )}
-              <Button variant="outline" onClick={() => setTab('parties')}>
-                查看项目联系人
-              </Button>
+              <div className="heading-actions">
+                <Button variant="outline" onClick={() => setTab('parties')}>
+                  查看项目联系人
+                </Button>
+                {canAddContact && <Button onClick={() => setEditor({ entity: 'contactRelations', newProjectContact: true })}>
+                  <Plus size={15} />新增项目联系人
+                </Button>}
+              </div>
             </aside>
           </div>
         )}
@@ -511,19 +519,18 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
                   <Button
                     size="sm"
                     disabled={!writesEnabled}
-                    onClick={() =>
-                      setEditor({
-                        entity:
-                          tab === 'parties'
-                            ? 'partyRelations'
-                            : 'contactRelations',
-                      })
-                    }
+                    onClick={() => setEditor({ entity: 'partyRelations' })}
                   >
                     <Plus size={15} />
-                    {tab === 'parties' ? '关联运营／使用方' : '添加项目联系人'}
+                    关联运营／使用方
                   </Button>
                 )}
+                {writesEnabled && <Button size="sm" variant="outline"
+                  onClick={() => setEditor({ entity: 'contactRelations' })}>关联已有联系人</Button>}
+                {canAddContact && <Button size="sm"
+                  onClick={() => setEditor({ entity: 'contactRelations', newProjectContact: true })}>
+                  <Plus size={15} />新增项目联系人
+                </Button>}
               </div>
             </div>
             {(units.isFetching || contacts.isFetching) && (
@@ -615,6 +622,7 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
         <RecordEditor
           entity={editor.entity}
           record={editor.record}
+          newProjectContact={editor.newProjectContact}
           fixed={
             editor.entity === 'partyRelations' ||
             editor.entity === 'contactRelations'
@@ -622,7 +630,10 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
               : {}
           }
           onClose={() => setEditor(null)}
-          onSaved={reload}
+          onSaved={() => {
+            if (editor.newProjectContact) setTab('parties');
+            reload();
+          }}
         />
       )}
       {handover && (

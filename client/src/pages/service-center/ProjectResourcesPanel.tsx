@@ -25,8 +25,9 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import type {
   BusinessRecord,
   ProjectResourceKey,
-} from '../../../../shared/api.interface';
+} from '@shared/api.interface';
 import { display } from './RecordEditor';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 const TITLES: Record<ProjectResourceKey, string> = {
   subsystems: '子系统',
@@ -112,15 +113,15 @@ export default function ProjectResourcesPanel({
             </Select>
           )}
           {url && (
-            <a
+            <UniversalLink
               className="resource-open-link"
-              href={url}
+              to={url}
               target="_blank"
               rel="noopener noreferrer"
             >
               <ExternalLink size={14} />
               新窗口打开
-            </a>
+            </UniversalLink>
           )}
           <Button
             variant="outline"

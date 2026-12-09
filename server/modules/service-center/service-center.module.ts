@@ -8,13 +8,15 @@ import { ResponsibilityLedgerService } from './responsibility-ledger.service';
 import { GridSyncService } from './grid-sync.service';
 import { GridSyncAutomation } from './grid-sync.automation';
 import { StaffAccountsService } from './staff-accounts.service';
+import { SubsystemCatalogService } from './subsystem-catalog.service';
 @Module({
   controllers: [ServiceCenterController, AdminPermissionsController],
-  exports: [BaseRepository],
+  exports: [BaseRepository, SubsystemCatalogService],
   providers: [
     ServiceCenterService,
     BaseRepository,
     ProjectResourcesService,
+    SubsystemCatalogService,
     ResponsibilityLedgerService,
     GridSyncService,
     GridSyncAutomation,

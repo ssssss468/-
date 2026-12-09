@@ -692,6 +692,8 @@ export interface TicketItem {
   inWarranty: WarrantyState | null;
   closedAt: string | null;
   createdAt: string;
+  /** 创建人，dly_ticket._created_by 解析出的用户 ID */
+  createdBy?: string | null;
 }
 
 export interface TicketDetail extends TicketItem {

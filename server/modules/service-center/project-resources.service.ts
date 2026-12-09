@@ -9,19 +9,19 @@ import type {
   ListQuery,
   ProjectResourceKey,
   ProjectResourceResult,
-} from '../../../shared/api.interface';
+} from '@shared/api.interface';
 import { BaseRepository } from './base.repository';
+import { SubsystemCatalogService } from './subsystem-catalog.service';
 import { ids, projectRow, text } from './base-value';
 import {
   contractNumbers,
   contractUrls,
   responsibilityMatches,
   RESPONSIBILITY_FIELDS,
-  SUBSYSTEM_FIELDS,
 } from './project-resource-values';
 @Injectable()
 export class ProjectResourcesService {
-  constructor(private readonly base: BaseRepository) {}
+  constructor(private readonly base: BaseRepository, private readonly subsystems: SubsystemCatalogService) {}
   async read(
     projectId: string,
     key: ProjectResourceKey,
@@ -32,21 +32,7 @@ export class ProjectResourcesService {
     const project = await this.base.get('projects', projectId);
     if (!project) throw new NotFoundException('项目不存在或无权访问');
     if (key === 'subsystems') {
-      const rows = (
-        await this.base.batchGet(
-          'subsystems',
-          ids(project.fields['子系统清单']),
-        )
-      ).filter((row) => ids(row.fields['所属项目']).includes(projectId));
-      return this.page(
-        rows.map((row) =>
-          projectRow(row, {
-            nameField: '业务系统名称',
-            fields: SUBSYSTEM_FIELDS,
-          }),
-        ),
-        query,
-      );
+      return this.subsystems.list({ ...query, projectId, demo: project.fields['演示数据'] === true });
     }
     const contracts = (
       await this.base.batchGet('contracts', ids(project.fields['项目合同关联']))

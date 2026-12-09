@@ -3,7 +3,7 @@ import type {
   EntityDefinition,
   FieldDefinition,
   FieldValue,
-} from '../../../shared/api.interface';
+} from '@shared/api.interface';
 
 export interface BaseRow {
   record_id?: string;

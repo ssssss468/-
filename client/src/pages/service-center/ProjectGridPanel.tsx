@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { ShieldCheck } from 'lucide-react';
+import { ExternalLink, ShieldCheck } from 'lucide-react';
 import { serviceCenter } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getApiErrorMessage } from '@/lib/api-error';
-import type { BusinessRecord } from '../../../../shared/api.interface';
+import type { BusinessRecord } from '@shared/api.interface';
 import { display } from './RecordEditor';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 export default function ProjectGridPanel({ gridIds }: { gridIds: string[] }) {
   const query = useQuery({
@@ -33,7 +34,10 @@ export default function ProjectGridPanel({ gridIds }: { gridIds: string[] }) {
     );
   return (
     <div className="project-grid-details">
-      {query.data.map((row: BusinessRecord) => (
+      {query.data.map((row: BusinessRecord) => {
+        const source: string = String(row.values['CRM来源链接'] ?? '');
+        const safeSource: boolean = source.startsWith('http://') || source.startsWith('https://');
+        return (
         <section
           key={row.id}
           className="rounded-lg border border-border bg-white p-4 space-y-3"
@@ -54,7 +58,7 @@ export default function ProjectGridPanel({ gridIds }: { gridIds: string[] }) {
               <dd>{display(row, '地域范围')}</dd>
             </div>
             <div>
-              <dt>网格员</dt>
+              <dt>CRM网格员</dt>
               <dd>{display(row, '网格负责人')}</dd>
             </div>
             {row.values['CRM同步状态'] && (
@@ -70,8 +74,20 @@ export default function ProjectGridPanel({ gridIds }: { gridIds: string[] }) {
               </div>
             )}
           </dl>
+          {safeSource && (
+            <UniversalLink
+              to={source}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-sm text-blue-600 hover:underline"
+            >
+              <ExternalLink size={14} />
+              在CRM查看网格
+            </UniversalLink>
+          )}
         </section>
-      ))}
+        );
+      })}
     </div>
   );
 }

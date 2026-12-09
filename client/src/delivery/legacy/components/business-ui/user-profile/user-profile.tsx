@@ -34,6 +34,8 @@ import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { Card, CardContent } from '@client/src/delivery/legacy/components/ui/card';
 import { Spinner } from '@client/src/delivery/legacy/components/ui/spinner';
 import { UserInput } from '@client/src/delivery/legacy/components/business-ui/types/user';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+import { Image } from '@client/src/components/ui/image';
 
 type WebComponentAPI = {
   config(params: {
@@ -562,7 +564,7 @@ function SimpleUserProfile(props: {
   return (
     <Card className="flex w-80 flex-col gap-0 overflow-hidden border-0 p-0">
       <div className="relative h-34 w-full">
-        <img
+        <Image
           src={getAssetsUrl(
             '/obj/eden-cn/lm-zhhwh/ljhwZthlaukjlkulzlp/ui/bg.png',
           )}
@@ -602,12 +604,12 @@ function SimpleUserProfile(props: {
               <div className="mt-6 grid grid-cols-[84px_1fr] gap-y-3 text-sm">
                 <div className="text-muted-foreground">邮箱</div>
                 <div>
-                  <a
+                  <UniversalLink
                     className="break-all text-primary underline-offset-4 hover:underline"
-                    href={`mailto:${userProfileInfo.email ?? ''}`}
+                    to={`mailto:${userProfileInfo.email ?? ''}`}
                   >
                     {userProfileInfo.email}
-                  </a>
+                  </UniversalLink>
                 </div>
               </div>
             )}

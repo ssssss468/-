@@ -5,6 +5,8 @@ import { administratorRole, adminSections, adminSectionNames, editableAdminSecti
 import { Button } from '@/components/ui/button';
 import { getApiErrorMessage } from '@/lib/api-error';
 import './after-sales.css';
+import { showConfirm } from '@lark-apaas/client-toolkit';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 interface User { id: string; name: string; department?: string }
 const api = '/api/service-center/permissions';
@@ -92,7 +94,7 @@ export default function PermissionsPage() {
           setRole(event.target.value); setPage(1); setRemoving(undefined); setMessage(''); setError('');
         }}>{(roles.data ?? [{ id: administratorRole, label: '管理员' }]).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
         <Button variant="outline" disabled={busy} onClick={() => setCreating(!creating)}>{creating ? '取消新建' : '新建自定义角色'}</Button>
-        <a className="after-back" href="https://miaoda.feishu.cn/" target="_blank" rel="noreferrer">妙搭应用角色管理</a>
+        <UniversalLink className="after-back" to="https://miaoda.feishu.cn/" target="_blank" rel="noreferrer">妙搭应用角色管理</UniversalLink>
       </div>
       {roles.error && <p role="alert">{getApiErrorMessage(roles.error)}</p>}
       <p>{role === administratorRole ? '管理员可访问全部后台模块，并维护支持编辑的数据。' :
@@ -124,8 +126,8 @@ export default function PermissionsPage() {
       {search.error && <p role="alert">{getApiErrorMessage(search.error)}</p>}
       {search.data && (search.data.length ? <ul className="permission-members">
         {search.data.map((user) => <li key={user.id}><span>{user.name}{user.department && ' · ' + user.department}</span>
-          <Button variant="outline" disabled={busy || members.data?.users.some((member) => member.id === user.id)} onClick={() => {
-            if (role !== administratorRole || window.confirm('确认把艾服务后台管理员权限授予 ' + user.name + '？')) void change(user, 'add');
+          <Button variant="outline" disabled={busy || members.data?.users.some((member) => member.id === user.id)} onClick={async () => {
+            if (role !== administratorRole || await showConfirm('确认把艾服务后台管理员权限授予 ' + user.name + '？')) void change(user, 'add');
           }}>授权</Button>
         </li>)}
       </ul> : <p>未找到匹配的账号。</p>)}

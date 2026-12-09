@@ -17,7 +17,7 @@ import type {
   ListQuery,
   ListResult,
   SaveRecordRequest,
-} from '../../../shared/api.interface';
+} from '@shared/api.interface';
 import { BaseRepository, type BaseFilter } from './base.repository';
 import { ENTITIES, definition } from './service-center.config';
 import { loadProjectDispatch } from './project-dispatch.plan';
@@ -71,6 +71,8 @@ export class ServiceCenterService {
       throw new BadRequestException('运营方筛选仅用于项目关联资料');
     if (query.contactId && key !== 'contactRelations')
       throw new BadRequestException('联系人筛选仅用于项目联系资料');
+    if (query.gridIds !== undefined && key !== 'projects')
+      throw new BadRequestException('行政区域筛选仅用于项目档案');
     if (this.isRelation(key) && !query.projectId && !query.partyId && !query.contactId)
       throw new BadRequestException('请先选择项目或档案');
     if (query.projectId) recordId(query.projectId);
@@ -121,28 +123,41 @@ export class ServiceCenterService {
         operator: 'contains',
         value: [query.grid],
       });
+    const filter: BaseFilter = { conjunction: 'and', conditions };
+    if (query.gridIds !== undefined) {
+      const gridIds = [...new Set(query.gridIds.split(','))];
+      gridIds.forEach(recordId);
+      const gridConditions: typeof conditions = [];
+      for (let offset = 0; offset < gridIds.length; offset += 10) {
+        gridConditions.push({
+          field_name: '所属服务网格',
+          operator: 'contains',
+          value: gridIds.slice(offset, offset + 10),
+        });
+      }
+      filter.children = [{ conjunction: 'or', conditions: gridConditions }];
+    }
     if (key === 'projects' && query.owner)
       conditions.push({
         field_name: '默认接单负责人',
         operator: 'contains',
         value: [query.owner],
       });
-    const filter: BaseFilter = { conjunction: 'and', conditions };
     if (query.search?.trim()) {
       const searchFields: string[] =
         key === 'projects'
           ? ['项目名称', '详细地址']
-          : [definition(key).nameField];
-      filter.children = [
-        {
+          : key === 'contacts'
+            ? ['姓名', '电话']
+            : [definition(key).nameField];
+      (filter.children ??= []).push({
           conjunction: 'or',
           conditions: searchFields.map((name: string) => ({
             field_name: name,
             operator: 'contains',
             value: [query.search.trim()],
           })),
-        },
-      ];
+      });
     }
     let source = await this.base.search(
       key,
@@ -277,7 +292,7 @@ export class ServiceCenterService {
           today(),
         );
         if (key === 'contactRelations') {
-          r.values['联系电话'] = text(rows[index].fields['联系电话']);
+          r.values['联系电话'] = linked ? text(linked.fields['电话']) : text(rows[index].fields['联系电话']);
           const sourceNote: string = text(rows[index].fields['变更说明']);
           r.values['原系统职位'] = sourceNote.startsWith('历史车场联系人线索；')
             ? sourceNote.match(/来源职位：([^；。]*)/)?.[1]?.trim() || ''
@@ -351,13 +366,22 @@ export class ServiceCenterService {
       previous = await this.base.get(key, id);
       if (!previous) throw new NotFoundException('档案不存在');
     }
+    const contact = body.projectContact;
+    const creatingContact = Boolean(contact && !id);
+    if (contact && (key !== 'contactRelations' || (creatingContact && '联系人' in body.values)))
+      throw new BadRequestException('项目联系人资料与当前操作不匹配。');
+    const contactName = contact?.name?.trim() ?? '';
+    const phone = contact?.phone?.replace(/[\s()-]/g, '') ?? '';
+    if (contact && (!/^1[3-9]\d{9}$/.test(phone) || (creatingContact && !contactName)))
+      throw new BadRequestException(creatingContact ? '请填写姓名和有效的 11 位手机号。' : '请输入有效的 11 位手机号。');
     const bindStaff = key === 'staff' && !id && !demo;
     if (!bindStaff && body.feishuUserId !== undefined)
       throw new BadRequestException('只能在新增正式服务人员时绑定飞书账号。');
     const account = bindStaff ? await this.staffAccounts.resolve(body.feishuUserId) : undefined;
     let values: Record<string, FieldValue>;
     try {
-      values = validateValues(def, account ? { ...body.values, 姓名: account.name } : body.values, !id);
+      const fields = creatingContact ? def.fields.filter((field) => field.key !== '联系人') : def.fields;
+      values = validateValues(creatingContact ? { ...def, fields } : def, account ? { ...body.values, 姓名: account.name } : body.values, !id);
     } catch (error: unknown) {
       throw new BadRequestException(
         error instanceof Error ? error.message : '资料格式错误',
@@ -422,16 +446,56 @@ export class ServiceCenterService {
         key === 'partyRelations' ? 'parties' : 'contacts';
       const targetField: string =
         target === 'parties' ? '运营／使用方' : '联系人';
-      const targetRow: BaseRow | undefined = await this.base.get(
-        target,
-        ids(merged[targetField])[0],
-      );
       const project: BaseRow | undefined = await this.base.get(
         'projects',
         ids(merged['所属项目'])[0],
       );
+      const targetId = ids(merged[targetField])[0];
+      let targetName: string;
+      if (contact) {
+        if (!project) throw new BadRequestException('项目档案不存在。');
+        if (id && (!targetId || targetId !== ids(previous?.fields['联系人'])[0]))
+          throw new BadRequestException('请先保存更换的联系人，再修改其手机号。');
+        const duplicates = await this.base.search('contacts', ['姓名', '电话', '状态'], {
+          conjunction: 'and',
+          conditions: [{ field_name: '电话', operator: 'is', value: [phone] }],
+        }, undefined, 50);
+        const matching = duplicates.items ?? [];
+        if (duplicates.has_more || matching.some((entry) => entry.record_id !== targetId &&
+          (!creatingContact || text(entry.fields['姓名']) !== contactName || text(entry.fields['状态']) !== '有效')) ||
+          (creatingContact && matching.length > 1))
+          throw new ConflictException('该手机号已用于其他联系人，请核对后选择已有档案。');
+        const targetRow = targetId ? await this.base.get('contacts', targetId) : matching[0];
+        if (id && !targetRow) throw new NotFoundException('联系人档案不存在。');
+        if (targetRow) {
+          if (!id) {
+            const relations = await this.base.search('contactRelations', ['联系人'], {
+              conjunction: 'and',
+              conditions: [
+                { field_name: '所属项目', operator: 'contains', value: [project.record_id] },
+                { field_name: '联系人', operator: 'contains', value: [targetRow.record_id] },
+              ],
+            }, undefined, 1);
+            if (relations.items?.length)
+              throw new ConflictException('该联系人已关联当前项目，请调整已有的项目联系人。');
+          } else if (text(targetRow.fields['电话']) !== phone) {
+            await this.base.write('contacts', { 电话: phone }, targetRow.record_id);
+          }
+          payload['联系人'] = [targetRow.record_id];
+          targetName = text(targetRow.fields['姓名']);
+        } else {
+          const created = await this.base.write('contacts', {
+            姓名: contactName, 电话: phone, 状态: '有效', 演示数据: project.fields['演示数据'] === true,
+          }, undefined, body.requestId);
+          payload['联系人'] = [created.record_id];
+          targetName = contactName;
+        }
+      } else {
+        const targetRow = targetId ? await this.base.get(target, targetId) : undefined;
+        targetName = text(targetRow?.fields[definition(target).nameField]);
+      }
       payload['关系名称'] =
-        text(targetRow?.fields[definition(target).nameField]) +
+        targetName +
         ' · ' +
         text(project?.fields['项目名称']);
       if (!id) payload['演示数据'] = project?.fields['演示数据'] === true;

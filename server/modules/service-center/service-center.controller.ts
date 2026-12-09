@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Get, Header, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
-import { isEntityKey, PROJECT_RESOURCE_KEYS, type EntityKey, type ProjectResourceKey } from '../../../shared/api.interface';
+import { isEntityKey, PROJECT_RESOURCE_KEYS, type EntityKey, type ProjectResourceKey } from '@shared/api.interface';
 import { adminAccess, requireAdminAccess, sectionForEntity } from './admin-access';
 import { ProjectResourcesService } from './project-resources.service';
 import { ServiceCenterService } from './service-center.service';
@@ -68,7 +68,9 @@ export class ServiceCenterController {
 
   @Get('records/:key')
   list(@Req() req: Request, @Param('key') key: string, @Query() query: ListQueryDto) {
-    return this.service.list(authorizedEntity(req, key), query);
+    const entity = authorizedEntity(req, key);
+    if (query.gridIds !== undefined) requireAdminAccess(req, 'grids');
+    return this.service.list(entity, query);
   }
 
   @Get('records/:key/:id')
@@ -78,11 +80,18 @@ export class ServiceCenterController {
 
   @Post('records/:key')
   create(@Req() req: Request, @Param('key') key: string, @Query() query: ListQueryDto, @Body() body: SaveRecordDto) {
-    return this.service.save(authorizedEntity(req, key, 'write'), body, undefined, query.demo);
+    const entity = authorizedEntity(req, key, 'write');
+    if (body.projectContact) requireAdminAccess(req, 'contacts', 'write');
+    if (query.demo && !this.service.metadata().demoWritesOnly) {
+      throw new BadRequestException('当前使用正式资料管理，请在正式模式下新增。');
+    }
+    return this.service.save(entity, body, undefined, query.demo);
   }
 
   @Patch('records/:key/:id')
   update(@Req() req: Request, @Param('key') key: string, @Param('id') id: string, @Body() body: SaveRecordDto) {
-    return this.service.save(authorizedEntity(req, key, 'write'), body, id);
+    const entity = authorizedEntity(req, key, 'write');
+    if (body.projectContact) requireAdminAccess(req, 'contacts', 'write');
+    return this.service.save(entity, body, id);
   }
 }

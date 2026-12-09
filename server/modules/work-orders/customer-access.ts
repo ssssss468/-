@@ -66,7 +66,7 @@ export class CustomerAccess {
 
   private async eligible(phone: string, audience: 'customer' | 'bridge') {
     const testPhones = process.env.AISERVICE_CUSTOMER_SMS_TEST_PHONES?.split(',').map((value) => value.trim());
-    const projectScope = audience === 'bridge' && testPhones?.includes(phone) ? configuredPilotProject() : undefined;
+    const projectScope = !productionWork() && audience === 'bridge' && testPhones?.includes(phone) ? configuredPilotProject() : undefined;
     const customer = await this.directory.customer(phone, productionWork() && !projectScope);
     if (!customer) return undefined;
     const identity = projectScope ? { ...customer, projectScope } : customer;

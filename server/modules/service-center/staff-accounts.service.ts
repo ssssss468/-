@@ -1,7 +1,7 @@
 import { AuthNPaasService, AuthorizationSDK } from '@lark-apaas/fullstack-nestjs-core';
 import { BadRequestException, ConflictException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import type { StaffFeishuUser } from '../../../shared/api.interface';
+import type { StaffFeishuUser } from '@shared/api.interface';
 import { callLarkJson } from '../../common/lark-openapi';
 import { text } from './base-value';
 import { BaseRepository } from './base.repository';
