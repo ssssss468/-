@@ -1,3 +1,4 @@
+import ProviderAssignmentPage from './delivery/ProviderAssignmentPage';
 import ProjectAssociationPage,{AssociationSettings} from './delivery/ProjectAssociationPage';
 import DeliveryOrdersPage from './delivery/DeliveryOrdersPage';
 import DeliveryProjectSummary from './delivery/DeliveryProjectSummary';
@@ -39,6 +40,7 @@ const RoutesComponent = () => {
       <Route path="work-orders" element={<WorkOrdersPage />} />
       <Route path="work-orders/:id" element={<WorkOrdersPage />} />
       <Route element={<ServiceCenterApp />}>
+        <Route path="delivery/provider-assignment/:id" element={<ProviderAssignmentPage/>}/>
         <Route path="delivery/associate/:id" element={<ProjectAssociationPage/>}/>
         <Route path="delivery/association-settings" element={<AssociationSettings/>}/>
         <Route path="delivery/tickets/delivery" element={<DeliveryOrdersPage/>}/>

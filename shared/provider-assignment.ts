@@ -1,0 +1,20 @@
+import { z } from 'zod';
+export const providerAssignmentSchema = z
+  .object({
+    constructionStaffId: z.uuid('请选择施工服务商'),
+    debugStaffId: z.union([z.uuid(), z.literal('')]).default(''),
+    revision: z.number().int().nonnegative(),
+  })
+  .strict();
+export type ProviderAssignmentRequest = z.infer<typeof providerAssignmentSchema>;
+export interface ProviderAssignmentDocument {
+  selectedStaff: {id:string;name:string}[];
+  ticketNo: string;
+  projectName: string;
+  revision: number;
+  needsDebug: boolean;
+  constructionStaffId: string;
+  debugStaffId: string;
+  canComplete: boolean;
+  job: { state: string; card: string; cardError?: string; name: string };
+}

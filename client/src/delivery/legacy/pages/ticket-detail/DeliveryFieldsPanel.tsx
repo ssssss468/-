@@ -27,7 +27,12 @@ import { listStaffOptions } from '@client/src/delivery/legacy/api/archive';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { UserDisplay } from '@client/src/delivery/legacy/components/business-ui/user-display';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@client/src/delivery/legacy/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@client/src/delivery/legacy/components/ui/card';
 import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import { Input } from '@client/src/delivery/legacy/components/ui/input';
 import { Checkbox } from '@client/src/delivery/legacy/components/ui/checkbox';
@@ -46,7 +51,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@client/src/delivery/legacy/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@client/src/delivery/legacy/components/ui/tabs';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@client/src/delivery/legacy/components/ui/tabs';
 import DeliveryLocationPicker from './DeliveryLocationPicker';
 import DeliverySubsystemDialog from './DeliverySubsystemDialog';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
@@ -97,15 +107,21 @@ function FieldsSkeleton() {
 function DeliveryFieldsForm({
   document,
   ticket,
-  initiallyEditing = false, onSaved, onCancel,
+  initiallyEditing = false,
+  onSaved,
+  onCancel,
 }: {
-  initiallyEditing?: boolean; onSaved?:()=>void; onCancel?:()=>void;
+  initiallyEditing?: boolean;
+  onSaved?: () => void;
+  onCancel?: () => void;
   document: DeliveryFieldDocument;
   ticket: TicketDetail;
 }) {
   const cache = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [editing, setEditing] = useState(() => initiallyEditing || searchParams.get('edit') === '1');
+  const [editing, setEditing] = useState(
+    () => initiallyEditing || searchParams.get('edit') === '1',
+  );
   useEffect(() => {
     if (searchParams.get('edit') !== '1') return;
     setEditing(true);
@@ -117,7 +133,12 @@ function DeliveryFieldsForm({
   const [subsystemOpen, setSubsystemOpen] = useState(false);
   const form = useForm<FormInput, unknown, DeliveryFieldValues>({
     resolver: zodResolver(deliveryFieldValuesSchema),
-    defaultValues: {...document.values,serviceLevel:document.values.serviceLevel||(SERVICE_LEVELS.find(level=>level===document.source.serviceLevel)??'')},
+    defaultValues: {
+      ...document.values,
+      serviceLevel:
+        document.values.serviceLevel ||
+        (SERVICE_LEVELS.find((level) => level === document.source.serviceLevel) ?? ''),
+    },
   });
   const people = useQuery({
     queryKey: ['archive-options', 'staffs'],
@@ -141,7 +162,7 @@ function DeliveryFieldsForm({
       await cache.invalidateQueries({ queryKey: ['delivery-subsystems', ticket.id] });
       await cache.invalidateQueries({ queryKey: ['ticket', ticket.id] });
       await cache.invalidateQueries({ queryKey: ['m-ticket', ticket.id] });
-      await cache.invalidateQueries({queryKey:['tickets','list']});
+      await cache.invalidateQueries({ queryKey: ['tickets', 'list'] });
       toast.success('交付工单字段已保存');
       onSaved?.();
     },
@@ -290,7 +311,34 @@ function DeliveryFieldsForm({
                 }
               />
               <ReadField label="销售合同 *" value={document.contractNo} />
-              {editing?<FormField control={form.control} name="serviceLevel" render={({field})=>(<FormItem><FormLabel>服务等级</FormLabel><Select value={field.value||undefined} onValueChange={field.onChange}><FormControl><SelectTrigger aria-label="服务等级"><SelectValue placeholder="请选择服务等级"/></SelectTrigger></FormControl><SelectContent>{SERVICE_LEVELS.map(level=><SelectItem key={level} value={level}>{level}</SelectItem>)}</SelectContent></Select><FormMessage/></FormItem>)}/>:<ReadField label="服务等级" value={document.source.serviceLevel} />}
+              {editing ? (
+                <FormField
+                  control={form.control}
+                  name="serviceLevel"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>服务等级</FormLabel>
+                      <Select value={field.value || undefined} onValueChange={field.onChange}>
+                        <FormControl>
+                          <SelectTrigger aria-label="服务等级">
+                            <SelectValue placeholder="请选择服务等级" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {SERVICE_LEVELS.map((level) => (
+                            <SelectItem key={level} value={level}>
+                              {level}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : (
+                <ReadField label="服务等级" value={document.source.serviceLevel} />
+              )}
               <ReadField label="关联订单" value={document.erpOrderNo} />
               <ReadField
                 label="销售员 *"
@@ -505,9 +553,18 @@ function DeliveryFieldsForm({
                       }
                     />
                   }
-                  {document.needConstruction
-                    ? personInput('debugStaffId', '调试服务商（负责项目交底）')
-                    : null}
+                  {document.needConstruction ? (
+                    document.debugMode !== 'none' ? (
+                      <ReadField
+                        label="调试服务商"
+                        value={
+                          (people.data ?? []).find(
+                            (p: Staff) => p.id === document.values.debugStaffId,
+                          )?.name
+                        }
+                      />
+                    ) : null
+                  ) : null}
                   {document.needConstruction === false ? (
                     <p className="text-sm text-muted-foreground sm:col-span-2">
                       按合同要求无需施工，仍保留施工节点信息。
@@ -754,7 +811,17 @@ function DeliveryFieldsForm({
   );
 }
 
-export default function DeliveryFieldsPanel({ ticket, initiallyEditing, onSaved, onCancel }: { ticket: TicketDetail; initiallyEditing?:boolean; onSaved?:()=>void; onCancel?:()=>void }) {
+export default function DeliveryFieldsPanel({
+  ticket,
+  initiallyEditing,
+  onSaved,
+  onCancel,
+}: {
+  ticket: TicketDetail;
+  initiallyEditing?: boolean;
+  onSaved?: () => void;
+  onCancel?: () => void;
+}) {
   const query = useQuery({
     queryKey: ['delivery-fields', ticket.id],
     queryFn: () => getDeliveryFields(ticket.id),
@@ -781,7 +848,9 @@ export default function DeliveryFieldsPanel({ ticket, initiallyEditing, onSaved,
         key={`${ticket.id}-${query.data.revision}-${JSON.stringify(query.data.source)}`}
         document={query.data}
         ticket={ticket}
-        initiallyEditing={initiallyEditing} onSaved={onSaved} onCancel={onCancel}
+        initiallyEditing={initiallyEditing}
+        onSaved={onSaved}
+        onCancel={onCancel}
       />
     </div>
   );
