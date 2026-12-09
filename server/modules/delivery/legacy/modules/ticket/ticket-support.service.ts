@@ -1,3 +1,6 @@
+import {Optional} from '@nestjs/common';
+import {DeliveryDirectoryService} from '../../../directory.service';
+import {gridManagerId} from './grid-manager';
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { desc, eq, inArray, like, sql } from 'drizzle-orm';
@@ -69,6 +72,7 @@ export class TicketSupportService {
   constructor(
     @Inject(DRIZZLE_DATABASE)
     private readonly db: PostgresJsDatabase,
+    @Optional()private readonly directory?:DeliveryDirectoryService,
   ) {}
 
   async getTicketOrThrow(id: string): Promise<TicketRow> {
@@ -184,6 +188,7 @@ export class TicketSupportService {
     if (rows.length === 0) {
       return [];
     }
+    if(rows.some(r=>r.ticketType==='delivery'))await this.directory?.refreshGridReferences();
     const maps = await this.loadNameMaps(rows);
     const items = rows.map((row: TicketRow) => this.toTicketItem(row, maps));
     const deliveryIds = rows.map((row) => row.id);
@@ -202,11 +207,11 @@ export class TicketSupportService {
       .leftJoin(contract, eq(contract.id, ticket.contractId))
       .leftJoin(
         serviceProject,
-        sql`${serviceProject.id} = COALESCE(${ticket.projectId}, ${contract.projectId})`,
+        sql`${serviceProject.id} = CASE WHEN ${ticket.status}='pending_project' THEN NULL ELSE COALESCE(${ticket.projectId}, ${contract.projectId}) END`,
       )
       .leftJoin(
         staff,
-        sql`${staff.id} = COALESCE(NULLIF(${ticket.deliveryFields}->>'projectManagerStaffId','')::uuid, ${serviceProject.gridStaffId})`,
+        sql`${staff.id} = ${gridManagerId}`,
       )
       .where(inArray(ticket.id, deliveryIds));
     const contexts = new Map(contextRows.map((value) => [value.ticketId, value]));

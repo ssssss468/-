@@ -218,7 +218,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
   );
   const submit = async (values: Result) => {
     if (!manager.data?.staffId) {
-      form.setError('values.province', { message: '请先匹配到有效的服务网格负责人' });
+      form.setError('values.province', { message: '请先在服务网格中明确该地址的网格员' });
       return;
     }
     try {
@@ -428,7 +428,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                   manager.isFetching ? (
                     <Skeleton className="h-5 w-24" />
                   ) : (
-                    manager.data?.staffName || '尚未匹配到网格负责人'
+                    manager.data?.staffName || '尚未匹配到服务网格的网格员'
                   ),
                 )}
               </div>

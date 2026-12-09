@@ -1,3 +1,5 @@
+import {Optional} from '@nestjs/common';
+import {DeliveryDirectoryService} from '../../../directory.service';
 import {
   BadRequestException,
   ConflictException,
@@ -43,6 +45,7 @@ export class DeliveryFieldsService {
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
     private readonly support: TicketSupportService,
+    @Optional()private readonly directory?:DeliveryDirectoryService,
   ) {}
 
   private async context(id: string) {
@@ -95,7 +98,9 @@ export class DeliveryFieldsService {
       values.parkingContactPhone = row.contactPhone;
     const source: ContractDeliverySource =
       {...(values.manualSource ?? readContractDeliverySource(sourceContract?.deliverySource)),...(values.serviceLevel?{serviceLevel:values.serviceLevel}:{})};
-    const managerId = values.projectManagerStaffId || project?.gridStaffId;
+    const matchedManager=await this.resolveManager(values.province||row.province||'',values.city||row.city||'',values.district||row.district||'');
+    const managerId = matchedManager.staffId;
+    values.projectManagerStaffId=managerId||'';
     const managerRows = managerId
       ? await this.db
           .select({ name: staff.name })
@@ -443,10 +448,11 @@ export class DeliveryFieldsService {
     district: string,
   ): Promise<DeliveryProjectManager> {
     if (!province || !city || !district) return { gridId: null, staffId: null, staffName: null };
+    await this.directory?.refreshGridReferences();
     const rows = await this.db
       .select({ gridId: serviceGrid.id, staffId: staff.id, staffName: staff.name })
       .from(serviceGrid)
-      .innerJoin(staff, and(eq(staff.id, serviceGrid.staffId), eq(staff.status, 'active')))
+      .innerJoin(staff, eq(staff.id, serviceGrid.staffId))
       .where(
         and(
           eq(serviceGrid.province, province),
@@ -457,7 +463,7 @@ export class DeliveryFieldsService {
       )
       .limit(2);
     if (rows.length > 1)
-      throw new BadRequestException('服务地址匹配到多个网格，请先明确唯一的服务网格负责人');
+      throw new BadRequestException('服务地址匹配到多个网格，请先在服务网格中明确唯一网格员');
     return rows[0] ?? { gridId: null, staffId: null, staffName: null };
   }
 
