@@ -255,19 +255,6 @@ export class TicketFlowService {
       debugStaffId:
         value.values.debugStaffId || (value.debugMode !== 'none' ? manager.staffId : ''),
     };
-    const duplicate = await this.db
-      .select({ id: ticket.id })
-      .from(ticket)
-      .where(
-        and(
-          eq(ticket.ticketType, 'delivery'),
-          eq(ticket.contractId, contractRow.id),
-          sql`${ticket.deliveryFields}->>'orderNo' = ${value.orderNo}`,
-        ),
-      )
-      .limit(1);
-    if (duplicate.length)
-      throw new ConflictException('同一销售合同、同一订单已存在交付工单');
     const currentNode: DeliveryNode = value.needConstruction
       ? 'construction'
       : value.debugMode !== 'none'
@@ -317,13 +304,13 @@ export class TicketFlowService {
           if (
             typeof cause === 'object' &&
             'constraint_name' in cause &&
-            ['idx_delivery_project_order_material','idx_delivery_project_order_whole','dly_contract_order'].includes(String(cause.constraint_name))
+            ['idx_delivery_project_order_material','idx_delivery_project_order_whole'].includes(String(cause.constraint_name))
           )
             throw new ConflictException('同一项目、同一订单已存在交付工单');
           if (
             typeof cause === 'object' &&
             'constraint' in cause &&
-            ['idx_delivery_project_order_material','idx_delivery_project_order_whole','dly_contract_order'].includes(String(cause.constraint))
+            ['idx_delivery_project_order_material','idx_delivery_project_order_whole'].includes(String(cause.constraint))
           )
             throw new ConflictException('同一项目、同一订单已存在交付工单');
           cause = typeof cause === 'object' && 'cause' in cause ? cause.cause : null;
