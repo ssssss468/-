@@ -24,14 +24,16 @@ async function read<T>(url: string, params?: object): Promise<T> {
   return response.data;
 }
 
-function ArchiveDetail({ id, project }: { id: string; project: string }) {
+function ArchiveDetail({ id, project, fromProject }: { id: string; project: string; fromProject: boolean }) {
   const result = useQuery({
     queryKey: ['work-archive', id], queryFn: () => read<WorkArchiveDetail>(endpoint + '/' + encodeURIComponent(id)), retry: false,
   });
   const [error, setError] = useState('');
   const item = result.data;
+  const back = project && fromProject ? '/projects/' + encodeURIComponent(project) + '?tab=work-orders'
+    : project ? '/work-archive?project=' + encodeURIComponent(project) : '/work-archive';
   return <>
-    <Link className="after-back" to={project ? '/work-archive?project=' + encodeURIComponent(project) : '/work-archive'}>返回售后工单</Link>
+    <Link className="after-back" to={back}>{project && fromProject ? '返回项目售后工单' : '返回售后工单'}</Link>
     {!item ? <p role="status">{result.error ? getApiErrorMessage(result.error) : '正在读取工单…'}</p> : <div className="after-detail">
       <section className="after-panel after-summary">
         <h1>{item.number}</h1>
@@ -79,16 +81,16 @@ function ArchiveDetail({ id, project }: { id: string; project: string }) {
   </>;
 }
 
-function ArchiveList({ project }: { project: string }) {
+export function WorkArchiveList({ project, embedded = false }: { project: string; embedded?: boolean }) {
   const startingFilters = { ...initial, project };
   const [draft, setDraft] = useState(startingFilters);
   const [filters, setFilters] = useState(startingFilters);
-  const projectQuery = project ? '?project=' + encodeURIComponent(project) : '';
+  const projectQuery = project ? '?project=' + encodeURIComponent(project) + (embedded ? '&from=project' : '') : '';
   const [pages, setPages] = useState<string[]>([]);
   const cursor = pages.at(-1);
   const choices = useQuery({
     queryKey: ['work-archive-filters'],
-    queryFn: () => read<{ projects: Choice[]; staff: Choice[] }>(endpoint + '/filters'), retry: false,
+    queryFn: () => read<{ projects: Choice[]; staff: Choice[] }>(endpoint + '/filters'), enabled: !embedded, retry: false,
   });
   const result = useQuery({
     queryKey: ['work-archive', filters, cursor],
@@ -104,9 +106,9 @@ function ArchiveList({ project }: { project: string }) {
     setPages([]);
   }
   return <>
-    {project && <Link className="after-back" to={'/projects/' + encodeURIComponent(project)}>返回项目档案</Link>}
-    <header className="page-heading"><h1>{project ? '项目售后工单' : '售后工单'}</h1></header>
-    <section className="after-panel">
+    {!embedded && project && <Link className="after-back" to={'/projects/' + encodeURIComponent(project)}>返回项目档案</Link>}
+    {!embedded && <header className="page-heading"><h1>{project ? '项目售后工单' : '售后工单'}</h1></header>}
+    {!embedded && <section className="after-panel">
       <form className="after-filters" onSubmit={search}>
         <div><label htmlFor="archive-number">工单号</label>
         <input id="archive-number" maxLength={40} value={draft.number} onChange={(event) => setDraft({ ...draft, number: event.target.value })} /></div>
@@ -130,21 +132,21 @@ function ArchiveList({ project }: { project: string }) {
         {choices.error && <p role="alert">项目及处理人筛选项暂不可用。</p>}
         <Button type="submit">查询工单</Button>
       </form>
-    </section>
+    </section>}
     <section className="after-panel">
       {result.isPending ? <p role="status">正在读取售后工单…</p> : result.error ? <p role="alert">{getApiErrorMessage(result.error)}</p> : <>
         {result.data.orders.length ? <div className="after-table-wrap">
           <table className="after-table">
-            <thead><tr><th>工单号</th><th>项目</th><th>问题类型</th><th>状态</th><th>当前处理人</th><th>最后更新</th><th>操作</th></tr></thead>
+            <thead><tr><th>工单号</th>{!embedded && <th>项目</th>}<th>问题类型</th><th>状态</th><th>当前处理人</th><th>最后更新</th><th>操作</th></tr></thead>
             <tbody>{result.data.orders.map((order) => <tr key={order.id}>
               <td><Link to={'/work-archive/' + order.id + projectQuery}>{order.number}</Link></td>
-              <td>{order.projectName}</td><td>{order.category}</td>
+              {!embedded && <td>{order.projectName}</td>}<td>{order.category}</td>
               <td><span className={'after-status ' + order.status}>{workStatuses[order.status]}</span></td>
               <td>{order.assignee?.name ?? '待派单'}</td><td>{time(order.updatedAt)}</td>
               <td><Link to={'/work-archive/' + order.id + projectQuery} aria-label={'查看 ' + order.number}>查看详情</Link></td>
             </tr>)}</tbody>
           </table>
-        </div> : <p>本页暂无符合条件的工单。</p>}
+        </div> : <p>{embedded ? '该项目暂无售后工单。' : '本页暂无符合条件的工单。'}</p>}
         <div className="after-pagination">
           {pages.length > 0 && <Button variant="outline" onClick={() => setPages(pages.slice(0, -1))}>上一页</Button>}
           {result.data.next && <Button variant="outline" onClick={() => setPages([...pages, result.data.next!])}>下一页</Button>}
@@ -158,5 +160,5 @@ export default function WorkArchivePage() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const project = params.get('project') ?? '';
-  return <div className="after-sales">{id ? <ArchiveDetail key={id} id={id} project={project} /> : <ArchiveList key={project} project={project} />}</div>;
+  return <div className="after-sales">{id ? <ArchiveDetail key={id} id={id} project={project} fromProject={params.get('from') === 'project'} /> : <WorkArchiveList key={project} project={project} />}</div>;
 }

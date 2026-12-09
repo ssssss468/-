@@ -36,63 +36,56 @@ export default function ProjectGridPanel({ gridIds }: { gridIds: string[] }) {
     <div className="project-grid-details">
       {query.data.map((row: BusinessRecord) => {
         const source: string = String(row.values['CRM来源链接'] ?? '');
-        const safeSource: boolean = source.startsWith(
-          'https://akeparking.feishu.cn/base/Ltr8bojQVasP7lscpSdchdwZndg?',
-        );
+        const safeSource: boolean = source.startsWith('http://') || source.startsWith('https://');
         return (
-          <section
-            key={row.id}
-            className="rounded-lg border border-border bg-white p-4 space-y-3"
-            aria-label={'服务网格 ' + row.name}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="flex items-center gap-2 text-base font-semibold">
-                <ShieldCheck size={18} />
-                {row.name}
-              </h3>
-              <span
-                className={
-                  'status-pill ' +
-                  (row.values['状态'] === '停用' ? 'inactive' : 'active')
-                }
-              >
-                {display(row, '状态')}
-              </span>
+        <section
+          key={row.id}
+          className="rounded-lg border border-border bg-white p-4 space-y-3"
+          aria-label={'服务网格 ' + row.name}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="flex items-center gap-2 text-base font-semibold">
+              <ShieldCheck size={18} />
+              {row.name}
+            </h3>
+            <span className={'status-pill ' + (row.values['状态'] === '停用' ? 'inactive' : 'active')}>
+              {display(row, '状态')}
+            </span>
+          </div>
+          <dl className="details-grid">
+            <div>
+              <dt>覆盖地域</dt>
+              <dd>{display(row, '地域范围')}</dd>
             </div>
-            <dl className="details-grid">
+            <div>
+              <dt>CRM网格员</dt>
+              <dd>{display(row, '网格负责人')}</dd>
+            </div>
+            {row.values['CRM同步状态'] && (
               <div>
-                <dt>覆盖地域</dt>
-                <dd>{display(row, '地域范围')}</dd>
+                <dt>同步状态</dt>
+                <dd>{display(row, 'CRM同步状态')}</dd>
               </div>
-              <div>
-                <dt>CRM网格员</dt>
-                <dd>{display(row, '网格负责人')}</dd>
-              </div>
-              {row.values['CRM同步状态'] && (
-                <div>
-                  <dt>同步状态</dt>
-                  <dd>{display(row, 'CRM同步状态')}</dd>
-                </div>
-              )}
-              {row.values['最近同步时间'] && (
-                <div>
-                  <dt>最近同步</dt>
-                  <dd>{display(row, '最近同步时间')}</dd>
-                </div>
-              )}
-            </dl>
-            {safeSource && (
-              <UniversalLink
-                to={source}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-sm text-blue-600 hover:underline"
-              >
-                <ExternalLink size={14} />
-                在CRM查看网格
-              </UniversalLink>
             )}
-          </section>
+            {row.values['最近同步时间'] && (
+              <div>
+                <dt>最近同步</dt>
+                <dd>{display(row, '最近同步时间')}</dd>
+              </div>
+            )}
+          </dl>
+          {safeSource && (
+            <UniversalLink
+              to={source}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-sm text-blue-600 hover:underline"
+            >
+              <ExternalLink size={14} />
+              在CRM查看网格
+            </UniversalLink>
+          )}
+        </section>
         );
       })}
     </div>

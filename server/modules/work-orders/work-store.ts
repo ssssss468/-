@@ -3,7 +3,7 @@ import { callLarkFile, callLarkJson } from '../../common/lark-openapi';
 import type { BaseFilter } from '../service-center/base.repository';
 import { BASE_TOKEN } from '../service-center/service-center.config';
 import { ids, text, type BaseRow } from '../service-center/base-value';
-import { activeTask, appointment, demoMode, localWorkPilot, onlineWorkPilot, pilotProject, pilotStaff, taskStage, type StoredPhoto, type UploadedPhoto, type WorkOrder } from './work-order.model';
+import { activeTask, appointment, demoMode, localWorkPilot, onlineWorkPilot, pilotProject, pilotStaff, taskStage, transferMessage, type StoredPhoto, type UploadedPhoto, type WorkOrder } from './work-order.model';
 import { randomUUID } from 'node:crypto';
 import { syncVisitCalendar } from './work-calendar';
 import { workStatuses, type WorkStatus } from '../../../shared/work-orders';
@@ -172,13 +172,29 @@ export class WorkStore {
     await this.put(table, { 记录ID: key, ...fields }, key, rows[0]?.record_id);
   }
 
+  async sendAssignment(ticket: WorkOrder): Promise<'sent' | 'pending' | undefined> {
+    const pending = activeTask(ticket);
+    if (demoMode() || !ticket.rowId || pending?.status !== 'waiting' || !pending.notify) return;
+    if (pending.messageId) return 'sent';
+    try {
+      const messageId = await this.notify(ticket, pending.assignee.openId, pending.id);
+      pending.messageId = messageId;
+      try {
+        await this.save(ticket);
+      } catch (error) {
+        delete pending.messageId;
+        throw error;
+      }
+      return 'sent';
+    } catch {
+      this.logger.warn('工单 ' + ticket.number + ' 的飞书待接单卡片尚未确认发送。');
+      return 'pending';
+    }
+  }
+
   async sync(ticket: WorkOrder) {
     if (demoMode() || !ticket.rowId) return;
-    const pending = activeTask(ticket);
-    if (pending?.status === 'waiting' && pending.notify && !pending.messageId) {
-      pending.messageId = await this.notify(ticket, pending.assignee.openId, pending.id);
-      await this.save(ticket);
-    }
+    const notification = await this.sendAssignment(ticket);
     await syncVisitCalendar(ticket, () => this.save(ticket));
     const taskVersion = (task: WorkOrder['tasks'][number]) => task.status + ':' + (task.messageId ?? '');
     const tasks = ticket.tasks.filter((task) => task.synced !== taskVersion(task));
@@ -206,7 +222,7 @@ export class WorkStore {
     for (const task of tasks) task.synced = taskVersion(task);
     ticket.syncedHistory = ticket.history.length;
     const { rowId, ...snapshot } = ticket;
-    await this.put('orders', { 同步状态: '已同步', 工单数据: JSON.stringify(snapshot) }, ticket.id, rowId);
+    await this.put('orders', { 同步状态: notification === 'pending' ? '待同步' : '已同步', 工单数据: JSON.stringify(snapshot) }, ticket.id, rowId);
   }
 
   async reconcile() {
@@ -233,6 +249,7 @@ export class WorkStore {
     const visit = taskStage(ticket) === 'visit' && booked;
     const visitTime = visit ? new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(visit.start)) : '';
     const mobile = localPilot ? url : 'https://applink.feishu.cn/client/web_url/open?url=' + encodeURIComponent(url);
+    const handoff = transferMessage(ticket);
     const result = await callLarkJson({ operation: 'im.message.create.workOrders' }, (client) =>
       client.im.message.create({
         params: { receive_id_type: 'open_id' },
@@ -244,6 +261,7 @@ export class WorkStore {
             header: { template: 'blue', title: { tag: 'plain_text', content: pilotProject() ? '艾服务 · 测试待接单' : '艾服务 · 待接单' } },
             body: { direction: 'vertical', elements: [
               { tag: 'div', text: { tag: 'plain_text', content: ticket.projectName + '\n工单号 ' + ticket.number + (visitTime ? '\n预约上门 · ' + visitTime : '') } },
+              ...(handoff ? [{ tag: 'div', text: { tag: 'plain_text', content: handoff.from + ' 的转派说明\n' + handoff.note } }] : []),
               { tag: 'button', text: { tag: 'plain_text', content: '查看工单' }, type: 'primary_filled', width: 'fill',
                 behaviors: [{ type: 'open_url', default_url: url, pc_url: url, ios_url: mobile, android_url: mobile }] },
             ] },

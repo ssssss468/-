@@ -1,7 +1,13 @@
+import { useDeliveryAccess } from '../../delivery/DeliveryNavEntry';
+import SidebarGroup from './SidebarGroup';
 import { useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Archive,
+  Database,
+  FileKey2,
+  FolderKanban,
   Building2,
   ClipboardList,
   ContactRound,
@@ -25,7 +31,7 @@ import './service-center.css';
 
 export default function ServiceCenterApp() {
   const location = useLocation();
-  const [demo, setDemo] = useState(false);
+  const delivery = useDeliveryAccess();
   const [version, setVersion] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
   const meta = useQuery({
@@ -50,7 +56,7 @@ export default function ServiceCenterApp() {
     return undefined;
   };
   const current = sectionByPath(location.pathname);
-  const canOpenPage = location.pathname === '/permissions' ? managePermissions : current && allowed.includes(current);
+  const canOpenPage = location.pathname === '/delivery/licenses' ? delivery.data?.canManageLicenses === true : location.pathname === '/delivery/subsystems' ? delivery.data?.canManage === true : location.pathname.startsWith('/delivery') || (location.pathname === '/permissions' ? managePermissions : current && allowed.includes(current));
   const home = [
     '/projects', '/work-archive', '/responsibilities', ...navigation.map((item) => item.to),
   ].find((path) => allowed.includes(sectionByPath(path)!));
@@ -58,7 +64,7 @@ export default function ServiceCenterApp() {
     <ServiceContext.Provider
       value={{
         metadata: meta.data ?? null,
-        demo,
+        demo: false,
         version,
         changed: () => setVersion((v: number) => v + 1),
       }}
@@ -75,54 +81,34 @@ export default function ServiceCenterApp() {
               <strong>艾服务</strong>
             </div>
           </div>
-          {allowed.includes('projects') && <NavLink
-            to="/projects"
-            className="service-nav"
-            aria-label="项目档案"
-            title="项目档案"
-          >
-            <Layers3 size={18} />
-            <span>项目档案</span>
-          </NavLink>}
-          {allowed.includes('responsibilities') && <NavLink
-            to="/responsibilities"
-            className="service-nav"
-            aria-label="服务责任台账"
-            title="服务责任台账"
-          >
-            <ShieldCheck size={18} />
-            <span>服务责任台账</span>
-          </NavLink>}
-          <NavLink to="/my-work-orders" className="service-nav" aria-label="我的工单" title="我的工单">
-            <ClipboardList size={18} />
-            <span>我的工单</span>
-          </NavLink>
-          {allowed.includes('workArchive') && <NavLink to="/work-archive" className="service-nav">
-            <ClipboardList size={18} /><span>售后工单</span>
-          </NavLink>}
-          {navigation.some((item) => allowed.includes(sectionByPath(item.to)!)) &&
-            <div className="nav-section-label nav-group-gap">基础资料</div>}
-          {navigation.filter((item) => allowed.includes(sectionByPath(item.to)!)).map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className="service-nav"
-              aria-label={item.title}
-              title={item.title}
-            >
-              <item.icon size={18} />
-              <span>{item.title}</span>
-            </NavLink>
-          ))}
+          <nav aria-label="系统模块" className="service-module-navigation">
+            {(allowed.includes('projects') || delivery.data?.canManage) && (
+              <SidebarGroup title="项目管理" icon={FolderKanban} active={location.pathname.startsWith('/projects') || ['/delivery/subsystems', '/delivery/licenses'].includes(location.pathname)}>
+                {allowed.includes('projects') && <NavLink to="/projects" className="service-nav" title="项目列表" aria-label="项目列表"><Layers3 size={18}/><span>项目列表</span></NavLink>}
+                {delivery.data?.canManage && <NavLink to="/delivery/subsystems" className="service-nav" title="子系统管理" aria-label="子系统管理"><Database size={18}/><span>子系统管理</span></NavLink>}
+                {delivery.data?.canManageLicenses && <NavLink to="/delivery/licenses" className="service-nav" title="软件授权申请" aria-label="软件授权申请"><FileKey2 size={18}/><span>软件授权申请</span></NavLink>}
+              </SidebarGroup>
+            )}
+            {allowed.includes('responsibilities') && <NavLink to="/responsibilities" className="service-nav" aria-label="服务责任台账" title="服务责任台账"><ShieldCheck size={18}/><span>服务责任台账</span></NavLink>}
+            <SidebarGroup title="工单管理" icon={ClipboardList} active={location.pathname.startsWith('/work-archive') || location.pathname.startsWith('/delivery/tickets')}>
+              <NavLink to="/my-work-orders" className="service-nav" title="我的工单" aria-label="我的工单"><ClipboardList size={18}/><span>我的工单</span></NavLink>
+              {delivery.data && <NavLink to={delivery.data.canManage ? '/delivery/tickets/delivery' : '/delivery/m'} className="service-nav" title="交付工单" aria-label="交付工单"><ClipboardList size={18}/><span>交付工单</span></NavLink>}
+              {allowed.includes('workArchive') && <NavLink to="/work-archive" className="service-nav" title="售后工单" aria-label="售后工单"><ClipboardList size={18}/><span>售后工单</span></NavLink>}
+            </SidebarGroup>
+            {navigation.some((item) => allowed.includes(sectionByPath(item.to)!)) && (
+              <SidebarGroup title="档案管理" icon={Archive} active={location.pathname.startsWith('/directory/')}>
+                {navigation.filter((item) => allowed.includes(sectionByPath(item.to)!)).map((item) => (
+                  <NavLink key={item.to} to={item.to} className="service-nav" aria-label={item.title} title={item.title}>
+                    <item.icon size={18}/><span>{item.title}</span>
+                  </NavLink>
+                ))}
+              </SidebarGroup>
+            )}
+          </nav>
           {managePermissions && <NavLink to="/permissions" className="service-nav" aria-label="权限配置" title="权限配置">
             <Settings2 size={18} /><span>权限配置</span>
           </NavLink>}
           <div className="sidebar-bottom">
-            {allowed.includes('projects') && (
-              <Button variant="ghost" size="sm" onClick={() => setDemo(!demo)}>
-                {demo ? '退出演示验证' : '演示验证'}
-              </Button>
-            )}
             <Button
               variant="ghost"
               size="icon"
@@ -143,16 +129,6 @@ export default function ServiceCenterApp() {
               {meta.data?.writesEnabled ? '资料管理' : '只读浏览'}
             </span>
           </header>
-          {demo && (
-            <div className="demo-banner">
-              演示验证模式：仅查询演示资料，新增记录也将标记为演示。
-            </div>
-          )}
-          {meta.data?.demoWritesOnly && meta.data.writesEnabled && (
-            <div className="demo-banner">
-              演示写入验证：仅可保存演示资料，正式记录及其关联禁止修改。
-            </div>
-          )}
           {meta.isPending ? (
             <div className="page-loading">
               <LoaderCircle className="spin" />
@@ -180,7 +156,7 @@ export default function ServiceCenterApp() {
                 </div>
               )}
               {location.pathname === '/' ? <Navigate to={home ?? '/my-work-orders'} replace /> :
-                canOpenPage ? <Outlet /> : <section className="connection-panel">
+                delivery.isPending && ['/delivery/subsystems', '/delivery/licenses'].includes(location.pathname) ? <div className="page-loading">正在核对模块权限</div> : canOpenPage ? <Outlet /> : <section className="connection-panel">
                   <h2>无权访问此页面</h2><p>管理员可在妙搭中配置你的后台角色。</p>
                 </section>}
             </>

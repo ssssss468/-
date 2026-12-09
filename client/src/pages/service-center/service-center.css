@@ -2210,6 +2210,50 @@
 .grid-area-sidebar > .search-box {
   margin: 0 4px 18px;
 }
+.project-grid-workspace {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.project-grid-workspace > .directory-surface {
+  min-width: 0;
+}
+.project-grid-sidebar {
+  border: 1px solid #dce6f3;
+  border-radius: 12px;
+  background: #fff;
+  min-height: 0;
+  max-height: max(260px, calc(100vh - 170px));
+}
+.project-grid-sidebar .search-box {
+  margin-bottom: 10px;
+  min-width: 0;
+}
+.project-grid-sidebar-feedback {
+  margin: 10px 8px;
+  font-size: 13px;
+  color: #536780;
+}
+.project-grid-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 16px;
+  border-bottom: 1px solid #e3eaf3;
+  color: #435672;
+  font-size: 13px;
+}
+@media (max-width: 1120px) {
+  .project-grid-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .project-grid-sidebar {
+    max-height: 280px;
+  }
+}
 .grid-area-total {
   display: flex;
   justify-content: space-between;

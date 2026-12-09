@@ -1,0 +1,51 @@
+import { useParams } from 'react-router-dom';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import type { CustomerAcceptanceView } from '@shared/delivery-source/api.interface';
+import { Button } from '@client/src/delivery/legacy/components/ui/button';
+import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
+import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
+
+export default function ConstructionAcceptancePage() {
+  const { id, token } = useParams(),
+    url = `/api/delivery-migrated/construction-customer/${id}/${token}`;
+  const query = useQuery({
+    queryKey: ['construction-customer', id, token],
+    queryFn: async () =>
+      (await axiosForBackend<CustomerAcceptanceView>({ url, method: 'GET' })).data,
+    retry: false,
+  });
+  const mutation = useMutation({
+    mutationFn: async () =>
+      (await axiosForBackend<CustomerAcceptanceView>({ url, method: 'POST', data: {} })).data,
+    retry: false,
+    onSuccess: () => void query.refetch(),
+  });
+  return (
+    <main className="mx-auto max-w-md space-y-4 p-6">
+      <h1 className="text-lg font-semibold">客户验收</h1>
+      {query.isLoading ? (
+        <Skeleton className="h-40 w-full" />
+      ) : query.data ? (
+        <>
+          <p>工单号：{query.data.ticketNo}</p>
+          <p>项目名称：{query.data.projectName ?? '—'}</p>
+          {query.data.receivedAt ? (
+            <p>验收信息已提交</p>
+          ) : (
+            <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+              确认验收
+            </Button>
+          )}
+        </>
+      ) : (
+        <p className="text-sm text-destructive">{getErrorMessage(query.error, '验收链接无效')}</p>
+      )}
+      {mutation.isError ? (
+        <p className="text-sm text-destructive">
+          {getErrorMessage(mutation.error, '提交失败，请重试')}
+        </p>
+      ) : null}
+    </main>
+  );
+}

@@ -1,0 +1,303 @@
+import { z } from 'zod';
+
+export const SERVICE_LEVELS = ['SLA-A', 'SLA-B', 'SLA-C'] as const;
+
+export const ACCEPTANCE_REQUIREMENTS = [
+  'online',
+  'offline_customer',
+  'offline_ours',
+  'none',
+] as const;
+export type AcceptanceRequirement = (typeof ACCEPTANCE_REQUIREMENTS)[number];
+export const ACCEPTANCE_REQUIREMENT_LABELS: Record<AcceptanceRequirement, string> = {
+  online: '线上验收',
+  offline_customer: '线下验收-客户模板',
+  offline_ours: '线下验收-我方模板',
+  none: '无需验收',
+};
+
+const optionalId = z.union([z.uuid(), z.literal('')]);
+const optionalTime = z
+  .string()
+  .refine((value: string) => value === '' || Number.isFinite(Date.parse(value)), '时间格式不正确');
+
+export const contractDeliverySourceSchema = z
+  .object({
+    salesUserId: z.string().trim().max(100).default(''),
+    serviceLevel: z.string().trim().max(100).default(''),
+    surveyTicketNo: z.string().trim().max(64).default(''),
+    acceptanceRequirement: z.enum(ACCEPTANCE_REQUIREMENTS).nullable().default(null),
+    materialList: z.string().max(40000).default(''),
+    materialOrderNo: z.string().trim().max(100).default(''),
+    materialRows: z
+      .array(
+        z
+          .object({
+            serviceMaterialCode: z.string().trim().max(100).default(''),
+            materialList: z.string().trim().min(1).max(4000),
+          })
+          .strict(),
+      )
+      .max(5000)
+      .default([]),
+    surveyAttachmentNo: z.string().trim().max(64).default(''),
+    surveyAttachments: z
+      .array(
+        z
+          .object({
+            name: z.string().min(1).max(255),
+            url: z
+              .url()
+              .refine((value) => /^https?:\/\//i.test(value), '附件地址必须为HTTP或HTTPS'),
+          })
+          .strict(),
+      )
+      .max(100)
+      .default([]),
+  })
+  .strict();
+export type ContractDeliverySource = z.infer<typeof contractDeliverySourceSchema>;
+
+export const deliveryFieldValuesSchema = z
+  .object({
+    manualSource: contractDeliverySourceSchema.optional(),
+    serviceLevel: z.enum(['', ...SERVICE_LEVELS]).default(''),
+    orderNo: z.string().trim().max(100).default(''),
+    projectManagerStaffId: optionalId.default(''),
+    province: z.string().trim().max(32).default(''),
+    city: z.string().trim().max(32).default(''),
+    district: z.string().trim().max(32).default(''),
+    serviceAddress: z.string().trim().max(255).default(''),
+    longitude: z.number().finite().min(-180).max(180).nullable().default(null),
+    latitude: z.number().finite().min(-90).max(90).nullable().default(null),
+    operatorInfo: z.string().trim().max(2000).default(''),
+    operatorPhone: z.string().trim().max(100).default(''),
+    parkingContact: z.string().trim().max(100).default(''),
+    parkingContactPhone: z.string().trim().max(100).default(''),
+    plannedConstructionStart: optionalTime.default(''),
+    plannedConstructionEnd: optionalTime.default(''),
+    constructionStaffId: optionalId.default(''),
+    debugStaffId: optionalId.default(''),
+    constructionDraft: z
+      .object({
+        procedureName: z.string().max(200).optional(),
+        actionName: z.string().max(500).optional(),
+        actionResult: z.string().max(50).optional(),
+        workMinutes: z.string().max(20).optional(),
+        photos: z.string().max(40000).optional(),
+        note: z.string().max(4000).optional(),
+      })
+      .strict()
+      .optional(),
+    serviceMaterialCode: z.string().trim().max(100).default(''),
+    subsystemIds: z.array(z.uuid()).max(100).default([]),
+    subsystemCounts: z
+      .array(
+        z
+          .object({
+            subsystemId: z.uuid(),
+            carparkCount: z.number().int().nonnegative().nullable(),
+            channelCount: z.number().int().nonnegative().nullable(),
+          })
+          .strict(),
+      )
+      .max(100)
+      .default([]),
+    acceptanceFiles: z
+      .array(
+        z
+          .object({
+            name: z.string().min(1).max(255),
+            url: z
+              .string()
+              .min(1)
+              .max(3000)
+              .refine(
+                (value: string) =>
+                  /^https?:\/\//i.test(value) || (value.startsWith('/') && !value.startsWith('//')),
+                '附件地址格式不正确',
+              ),
+            filePath: z.string().max(2000),
+          })
+          .strict(),
+      )
+      .max(30)
+      .default([]),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    if (
+      value.plannedConstructionStart &&
+      value.plannedConstructionEnd &&
+      Date.parse(value.plannedConstructionEnd) < Date.parse(value.plannedConstructionStart)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['plannedConstructionEnd'],
+        message: '预期施工结束时间不能早于开始时间',
+      });
+    }
+    if ((value.latitude === null) !== (value.longitude === null)) {
+      context.addIssue({ code: 'custom', path: ['longitude'], message: '经纬度需要同时填写' });
+    }
+    if (new Set(value.subsystemIds).size !== value.subsystemIds.length) {
+      context.addIssue({
+        code: 'custom',
+        path: ['subsystemIds'],
+        message: '不能重复关联同一子系统',
+      });
+    }
+  });
+export type DeliveryFieldValues = z.infer<typeof deliveryFieldValuesSchema>;
+
+export const manualDeliveryCreateSchema = z
+  .object({
+    contractId: z.uuid('请选择销售合同'),
+    projectId: z.union([z.uuid(),z.literal('')]).optional(),
+    orderNo: z.string().trim().min(1, '请选择关联订单').max(100),
+    needConstruction: z.boolean(),
+    debugMode: z.enum(['onsite', 'remote', 'none']),
+    source: contractDeliverySourceSchema.pick({
+      salesUserId: true,
+      serviceLevel: true,
+      surveyTicketNo: true,
+      acceptanceRequirement: true,
+    }).extend({serviceLevel:z.enum(['', ...SERVICE_LEVELS]).default('')}),
+    values: deliveryFieldValuesSchema,
+  })
+  .strict()
+  .superRefine((body, context) => {
+    const required: Array<[string, string, Array<string>]> = [
+      [body.source.salesUserId, '销售员', ['source', 'salesUserId']],
+      [body.source.surveyTicketNo, '勘察单号', ['source', 'surveyTicketNo']],
+      [body.values.province, '省', ['values', 'province']],
+      [body.values.city, '市', ['values', 'city']],
+      [body.values.district, '区', ['values', 'district']],
+      [body.values.serviceAddress, '详细地址', ['values', 'serviceAddress']],
+      [body.values.parkingContact, '车场联系人', ['values', 'parkingContact']],
+      [body.values.parkingContactPhone, '车场联系人联系方式', ['values', 'parkingContactPhone']],
+    ];
+    for (const [value, label, path] of required)
+      if (!value.trim()) context.addIssue({ code: 'custom', path, message: '请填写' + label });
+    if (!body.source.acceptanceRequirement)
+      context.addIssue({
+        code: 'custom',
+        path: ['source', 'acceptanceRequirement'],
+        message: '请选择流程图中的验收要求',
+      });
+    if (body.values.longitude === null || body.values.latitude === null)
+      context.addIssue({
+        code: 'custom',
+        path: ['values', 'longitude'],
+        message: '请通过地图选择服务地址经纬度',
+      });
+    if (body.needConstruction) {
+      for (const key of ['plannedConstructionStart', 'plannedConstructionEnd'] as const)
+        if (!body.values[key])
+          context.addIssue({
+            code: 'custom',
+            path: ['values', key],
+            message:
+              key === 'plannedConstructionStart'
+                ? '请填写预期施工开始时间'
+                : '请填写预期施工结束时间',
+          });
+    }
+    if (body.values.constructionStaffId)
+      context.addIssue({
+        code: 'custom',
+        path: ['values', 'constructionStaffId'],
+        message: '施工服务商由外部派单后回填，不能在创建时指定',
+      });
+    if (
+      body.values.subsystemIds.length ||
+      body.values.subsystemCounts.length ||
+      body.values.acceptanceFiles.length ||
+      body.values.constructionDraft
+    )
+      context.addIssue({
+        code: 'custom',
+        path: ['values', 'subsystemIds'],
+        message: '请创建工单后再填写节点执行资料',
+      });
+  });
+export type ManualDeliveryCreate = z.infer<typeof manualDeliveryCreateSchema>;
+export interface DeliveryCreateContext {
+  contractId: string;
+  contractNo: string;
+  projectId: string | null;
+  orderNo: string | null;
+  needConstruction: boolean;
+  debugMode: 'onsite' | 'remote' | 'none';
+  source: ContractDeliverySource;
+}
+export interface DeliveryProjectManager {
+  gridId: string | null;
+  staffId: string | null;
+  staffName: string | null;
+}
+
+export interface DeliverySubsystem {
+  createdAt: string;
+  id: string;
+  name: string;
+  projectId: string;
+  contractId: string;
+  productType: string;
+  systemSoftware: string;
+  parkcode: string | null;
+  authorizationTime: string | null;
+  carparkCount: number | null;
+  channelCount: number | null;
+  address: string | null;
+}
+
+export const createDeliverySubsystemSchema = z
+  .object({
+    name: z.string().trim().min(1, '子系统名称不能为空').max(200),
+    productType: z.string().trim().min(1, '请选择产品类型').max(100),
+    systemSoftware: z.string().trim().min(1, '请填写系统软件').max(100),
+    parkcode: z.string().trim().max(100).default(''),
+    authorizationTime: z.string().trim().max(200).default(''),
+  })
+  .strict();
+export type CreateDeliverySubsystemRequest = z.infer<typeof createDeliverySubsystemSchema>;
+
+export interface DeliveryFieldDocument {
+  ticketId: string;
+  revision: number;
+  contractId: string | null;
+  contractNo: string | null;
+  projectId: string | null;
+  projectName: string | null;
+  projectAddress: string | null;
+  projectManagerName: string | null;
+  erpOrderNo: string | null;
+  needConstruction: boolean | null;
+  debugMode: string | null;
+  surveyTicketNo: string | null;
+  materialRows: ContractDeliverySource['materialRows'];
+  surveyAttachments: ContractDeliverySource['surveyAttachments'];
+  source: ContractDeliverySource;
+  values: DeliveryFieldValues;
+  subsystems: DeliverySubsystem[];
+  missingFields: string[];
+}
+
+export interface SaveDeliveryFieldsRequest {
+  revision: number;
+  values: DeliveryFieldValues;
+}
+
+/** Read-time conversion only; empty legacy rows remain visibly incomplete. */
+export function readContractDeliverySource(value: unknown): ContractDeliverySource {
+  const parsed = contractDeliverySourceSchema.safeParse(value ?? {});
+  if (!parsed.success) throw new Error('合同交付来源字段格式不正确');
+  return parsed.data;
+}
+
+export function readDeliveryFieldValues(value: unknown): DeliveryFieldValues {
+  const parsed = deliveryFieldValuesSchema.safeParse(value ?? {});
+  if (!parsed.success) throw new Error('交付工单字段格式不正确');
+  return parsed.data;
+}

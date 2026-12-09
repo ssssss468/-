@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX IF NOT EXISTS dly_contract_order ON dly_ticket(contract_id,(delivery_fields->>'orderNo')) WHERE ticket_type='delivery' AND COALESCE(delivery_fields->>'orderNo','')<>'' AND COALESCE(delivery_fields->>'serviceMaterialCode','')='';

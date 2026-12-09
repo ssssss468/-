@@ -11,6 +11,7 @@ import type {
   ProjectResourceKey,
   ProjectResourceResult,
   SaveRecordRequest,
+  StaffFeishuUser,
   ResponsibilityQuery,
 } from '@shared/api.interface';
 async function request<T>(
@@ -50,6 +51,8 @@ export const list = (
 ): Promise<ListResult> => request('/records/' + key, 'GET', undefined, query);
 export const get = (key: EntityKey, id: string): Promise<BusinessRecord> =>
   request('/records/' + key + '/' + encodeURIComponent(id), 'GET');
+export const searchStaffAccounts = (query: string): Promise<StaffFeishuUser[]> =>
+  request('/staff/feishu-users', 'GET', undefined, { query });
 export const save = (
   key: EntityKey,
   body: SaveRecordRequest,

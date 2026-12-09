@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Header, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import { isEntityKey, PROJECT_RESOURCE_KEYS, type EntityKey, type ProjectResourceKey } from '@shared/api.interface';
@@ -7,6 +7,7 @@ import { ProjectResourcesService } from './project-resources.service';
 import { ServiceCenterService } from './service-center.service';
 import { HandoverDto, ListQueryDto, ResponsibilityQueryDto, SaveRecordDto } from './service-center.dto';
 import { ResponsibilityLedgerService } from './responsibility-ledger.service';
+import { StaffAccountsService } from './staff-accounts.service';
 
 function authorizedEntity(req: Request, value: string, action: 'read' | 'write' = 'read'): EntityKey {
   if (!isEntityKey(value)) throw new BadRequestException('资料类型不存在');
@@ -21,7 +22,15 @@ export class ServiceCenterController {
     private readonly service: ServiceCenterService,
     private readonly resources: ProjectResourcesService,
     private readonly ledger: ResponsibilityLedgerService,
+    private readonly staffAccounts: StaffAccountsService,
   ) {}
+
+  @Get('staff/feishu-users')
+  @Header('Cache-Control', 'private, no-store')
+  searchStaffAccounts(@Req() req: Request, @Query('query') query?: string) {
+    requireAdminAccess(req, 'staff', 'write');
+    return this.staffAccounts.search(query);
+  }
 
   @Get('metadata')
   metadata(@Req() req: Request) {
@@ -59,7 +68,9 @@ export class ServiceCenterController {
 
   @Get('records/:key')
   list(@Req() req: Request, @Param('key') key: string, @Query() query: ListQueryDto) {
-    return this.service.list(authorizedEntity(req, key), query);
+    const entity = authorizedEntity(req, key);
+    if (query.gridIds !== undefined) requireAdminAccess(req, 'grids');
+    return this.service.list(entity, query);
   }
 
   @Get('records/:key/:id')
@@ -69,11 +80,18 @@ export class ServiceCenterController {
 
   @Post('records/:key')
   create(@Req() req: Request, @Param('key') key: string, @Query() query: ListQueryDto, @Body() body: SaveRecordDto) {
-    return this.service.save(authorizedEntity(req, key, 'write'), body, undefined, query.demo);
+    const entity = authorizedEntity(req, key, 'write');
+    if (body.projectContact) requireAdminAccess(req, 'contacts', 'write');
+    if (query.demo && !this.service.metadata().demoWritesOnly) {
+      throw new BadRequestException('当前使用正式资料管理，请在正式模式下新增。');
+    }
+    return this.service.save(entity, body, undefined, query.demo);
   }
 
   @Patch('records/:key/:id')
   update(@Req() req: Request, @Param('key') key: string, @Param('id') id: string, @Body() body: SaveRecordDto) {
-    return this.service.save(authorizedEntity(req, key, 'write'), body, id);
+    const entity = authorizedEntity(req, key, 'write');
+    if (body.projectContact) requireAdminAccess(req, 'contacts', 'write');
+    return this.service.save(entity, body, id);
   }
 }

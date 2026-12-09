@@ -1,0 +1,9 @@
+{
+  "sourceApp": "app_17h00q28ktg",
+  "targetApp": "app_17jva2s4uvj",
+  "sourceCommit": "0ddbd0cd8ea9f9bf5ff96e7be790d4e6a81b056a",
+  "files": 328,
+  "apiPrefix": "/api/delivery-migrated",
+  "tablePrefix": "dly_",
+  "targetBaseMode": "read-only directory adapter; isolated transactional delivery state"
+}

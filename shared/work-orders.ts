@@ -85,12 +85,19 @@ export interface WorkOrderDetail extends WorkListItem {
   history: WorkHistory[];
   candidates: WorkPerson[];
   transferProviders?: WorkTransferProvider[];
+  transferMessage?: { from: string; note: string };
+  transferNotification?: { assignee: string; status: 'sent' | 'pending' };
   canAccept: boolean;
   canAssign: boolean;
   canHandle: boolean;
   canCheckIn: boolean;
   pilot?: boolean;
   demo?: { latitude: number; longitude: number };
+}
+
+export interface WorkTransferResult {
+  transferred: true;
+  notification?: 'sent' | 'pending';
 }
 
 export interface WorkArchiveDetail extends WorkListItem {
@@ -110,7 +117,8 @@ export type WorkAction = { type: 'accept' } |
   { type: 'assign'; staffId: string; reason: string } |
   { type: 'contact'; communication?: WorkCommunication } |
   { type: 'schedule'; start: string; durationMinutes?: number; communication?: WorkCommunication } |
-  { type: 'transferVisit'; providerId: string; staffId: string; reason: string; communication?: WorkCommunication } |
+  { type: 'transferVisit'; providerId: string; staffId: string; note: string; communication?: WorkCommunication } |
+  { type: 'retryTransferNotification' } |
   { type: 'cancelVisit'; reason: string } |
   { type: 'mode'; mode: WorkMode } |
   { type: 'checkIn'; latitude: number; longitude: number; accuracy: number };

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -40,18 +40,28 @@ import ProjectPeoplePanel from './ProjectPeoplePanel';
 import ProjectGridPanel from './ProjectGridPanel';
 import DispatchOwner from './DispatchOwner';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+import { WorkArchiveList } from './WorkArchivePage';
 
 export default function ProjectDetailPage({ projectId, returnTo }: { projectId?: string; returnTo?: string }) {
   const params = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const id = projectId ?? params.id ?? '';
   const { metadata, version, changed } = useService();
   const connected = Boolean(projectId || metadata?.connected);
   const projectDefinition = metadata?.entities.find((item) => item.key === 'projects');
   const writesEnabled = !returnTo && Boolean(metadata?.writesEnabled && projectDefinition && !projectDefinition.readOnly);
-  const [tab, setTab] = useState('overview');
+  const canAddContact = writesEnabled && Boolean(metadata?.access?.write.includes('contacts'));
+  const canReadWorkArchive = !returnTo && Boolean(metadata?.access?.read.includes('workArchive'));
+  const setTab = (next: string) => setSearchParams((current) => {
+    const params = new URLSearchParams(current);
+    if (next === 'overview') params.delete('tab');
+    else params.set('tab', next);
+    return params;
+  }, { replace: true });
   const [editor, setEditor] = useState<{
     entity: EntityKey;
     record?: BusinessRecord;
+    newProjectContact?: boolean;
   } | null>(null);
   const [handover, setHandover] = useState<BusinessRecord | null>(null);
   const [ending, setEnding] = useState<{
@@ -147,7 +157,9 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
     { key: 'responsibilities', name: '服务责任' },
     { key: 'parties', name: '运营／使用方与联系人' },
     { key: 'team', name: '服务团队' },
+    ...(canReadWorkArchive ? [{ key: 'work-orders', name: '售后工单' }] : []),
   ];
+  const tab = tabs.find((item) => item.key === searchParams.get('tab'))?.key ?? 'overview';
   const relationCard = (row: BusinessRecord, key: EntityKey) => {
     const isContact: boolean = key === 'contactRelations';
     const name: string = display(row, isContact ? '联系人' : '运营／使用方');
@@ -322,9 +334,6 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
           </p>
         </div>
         <div className="project-heading-actions">
-          {!returnTo && metadata?.access?.read.includes('workArchive') && <Link className="after-back" to={'/work-archive?project=' + encodeURIComponent(id)}>
-            查看售后工单
-          </Link>}
           <span
             className={
               'status-pill ' +
@@ -347,7 +356,7 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
         <div>
           <span>
             <UserRound size={15} />
-            默认接单负责人
+            实际接单负责人
           </span>
           <DispatchOwner record={row} />
         </div>
@@ -408,6 +417,11 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
             </Button>
           ))}
         </nav>
+        {tab === 'work-orders' && canReadWorkArchive && (
+          <div className="after-sales project-work-orders">
+            <WorkArchiveList key={id} project={id} embedded />
+          </div>
+        )}
         {(tab === 'subsystems' ||
           tab === 'contracts' ||
           tab === 'responsibilities') && (
@@ -470,9 +484,14 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
                   {pendingContacts.length} 位项目联系人待核实
                 </p>
               )}
-              <Button variant="outline" onClick={() => setTab('parties')}>
-                查看项目联系人
-              </Button>
+              <div className="heading-actions">
+                <Button variant="outline" onClick={() => setTab('parties')}>
+                  查看项目联系人
+                </Button>
+                {canAddContact && <Button onClick={() => setEditor({ entity: 'contactRelations', newProjectContact: true })}>
+                  <Plus size={15} />新增项目联系人
+                </Button>}
+              </div>
             </aside>
           </div>
         )}
@@ -500,19 +519,18 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
                   <Button
                     size="sm"
                     disabled={!writesEnabled}
-                    onClick={() =>
-                      setEditor({
-                        entity:
-                          tab === 'parties'
-                            ? 'partyRelations'
-                            : 'contactRelations',
-                      })
-                    }
+                    onClick={() => setEditor({ entity: 'partyRelations' })}
                   >
                     <Plus size={15} />
-                    {tab === 'parties' ? '关联运营／使用方' : '添加项目联系人'}
+                    关联运营／使用方
                   </Button>
                 )}
+                {writesEnabled && <Button size="sm" variant="outline"
+                  onClick={() => setEditor({ entity: 'contactRelations' })}>关联已有联系人</Button>}
+                {canAddContact && <Button size="sm"
+                  onClick={() => setEditor({ entity: 'contactRelations', newProjectContact: true })}>
+                  <Plus size={15} />新增项目联系人
+                </Button>}
               </div>
             </div>
             {(units.isFetching || contacts.isFetching) && (
@@ -558,10 +576,12 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
                 <ShieldCheck size={23} />
                 <h3>我方接单与网格</h3>
                 <dl>
-                  <dt>默认接单负责人</dt>
+                  <dt>实际接单负责人</dt>
                   <dd>
                     <DispatchOwner record={row} />
                   </dd>
+                  <dt>默认接单负责人</dt>
+                  <dd>{display(row, '默认接单负责人')}</dd>
                   <dt>接单责任归属</dt>
                   <dd>
                     {display(row, '接单责任归属') === '—'
@@ -602,6 +622,7 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
         <RecordEditor
           entity={editor.entity}
           record={editor.record}
+          newProjectContact={editor.newProjectContact}
           fixed={
             editor.entity === 'partyRelations' ||
             editor.entity === 'contactRelations'
@@ -609,7 +630,10 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
               : {}
           }
           onClose={() => setEditor(null)}
-          onSaved={reload}
+          onSaved={() => {
+            if (editor.newProjectContact) setTab('parties');
+            reload();
+          }}
         />
       )}
       {handover && (

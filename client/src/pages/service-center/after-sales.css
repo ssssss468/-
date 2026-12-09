@@ -6,6 +6,8 @@
 
 .after-sales h1, .after-sales h2 { margin: 0; color: var(--service-ink); }
 .after-sales h2 { font-size: 17px; }
+.after-sales.project-work-orders { padding: 0; }
+.project-work-orders .after-table { min-width: 610px; }
 .after-panel { min-width: 0; background: #fff; border: 1px solid var(--service-border); border-radius: 10px; padding: 18px 20px; }
 .after-back, .after-table a { color: var(--service-accent); font-weight: 600; }
 .after-filters { display: grid; grid-template-columns: repeat(5, minmax(105px, 1fr)) auto; align-items: end; gap: 14px; }

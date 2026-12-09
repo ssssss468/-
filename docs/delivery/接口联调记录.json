@@ -1,0 +1,17 @@
+{
+  "mode": "Actual HTTP against new app development database; real pulled admin context; explicit admin review roles. No real GPS or uploaded file claimed.",
+  "checks": [
+    "PC修改计划时间，H5同一工单读取一致",
+    "调试角色不能办理施工任务",
+    "非法坐标被拒绝且不产生签到",
+    "项目交底未完成仍可预约和签到（评审虚拟坐标）",
+    "过期版本写入冲突被拒绝",
+    "H5进度保存回显PC执行记录和操作日志",
+    "同一施工节点调试人员与施工人员权限分离",
+    "施工人员不能填写项目交底",
+    "PC独立列表筛选生效",
+    "施工、调试、验收场景均读取PC创建的工单",
+    "线上调试禁止线下出发打卡",
+    "未登录请求不能读取交付工单"
+  ]
+}

@@ -59,6 +59,8 @@ export interface ListQuery {
   status?: string;
   city?: string;
   grid?: string;
+  /** Comma-separated grid record IDs for an administrative area. */
+  gridIds?: string;
   owner?: string;
   demo?: boolean;
   projectId?: string;
@@ -106,6 +108,13 @@ export interface AppMetadata {
 export interface SaveRecordRequest {
   values: Record<string, FieldValue>;
   requestId: string;
+  feishuUserId?: string;
+  projectContact?: { name?: string; phone: string };
+}
+export interface StaffFeishuUser {
+  id: string;
+  name: string;
+  department?: string;
 }
 export interface ProjectDetail {
   project: BusinessRecord;

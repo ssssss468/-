@@ -1,0 +1,59 @@
+.service-module-navigation {
+  min-height: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+.service-nav-group-toggle {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.service-nav-group-toggle .group-chevron {
+  margin-left: auto;
+  flex-shrink: 0;
+  transform: rotate(-90deg);
+}
+.service-nav-group-toggle .group-chevron.open {
+  transform: rotate(0);
+}
+.service-nav-children {
+  margin: 0 0 8px 20px;
+  padding-left: 8px;
+  border-left: 1px solid #e0e6ef;
+}
+.service-nav-children[hidden] {
+  display: none;
+}
+.service-nav-children .service-nav {
+  padding-left: 10px;
+  font-size: 14px;
+}
+.service-nav-group-toggle:focus-visible {
+  outline: 2px solid #0080ff;
+  outline-offset: -2px;
+}
+.compact-sidebar .service-nav-children {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: 0;
+}
+.compact-sidebar .service-nav-group-toggle .group-chevron {
+  display: none;
+}
+.compact-sidebar .service-nav-children .service-nav {
+  padding-left: 0;
+}
+@media (max-width: 760px) {
+  .service-nav-children {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
+  .service-nav-group-toggle .group-chevron {
+    display: none;
+  }
+  .service-nav-children .service-nav {
+    padding-left: 0;
+  }
+}

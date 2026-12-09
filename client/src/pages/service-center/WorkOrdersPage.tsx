@@ -6,7 +6,7 @@ import { ArrowLeft, CalendarClock, Camera, ChevronRight, ClipboardCheck, Clipboa
 import { Button } from '@/components/ui/button';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { closeWork, downloadWorkPhoto, workAction, workDetail, workList, workProjectProfile } from '@/api/work-orders';
-import { workStatuses, type WorkAction, type WorkListItem, type WorkOrderDetail, type WorkPhoto, type WorkStatus } from '../../../../shared/work-orders';
+import { workStatuses, type WorkAction, type WorkListItem, type WorkOrderDetail, type WorkPhoto, type WorkStatus, type WorkTransferResult } from '../../../../shared/work-orders';
 const chinaDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', dateStyle: 'short' });
 const chinaTime = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit' });
 import ProjectDetailPage from './ProjectDetailPage';
@@ -116,7 +116,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
   const query = useQuery({
     queryKey: ['work-detail', id, staff], queryFn: () => workDetail(id, staff), retry: false,
     refetchInterval: (state) => state.state.data?.calendarSync === 'pending' ? 5000 :
-      state.state.data?.visit?.state === 'pending' ? 15000 : false,
+      state.state.data?.visit?.state === 'pending' || state.state.data?.transferNotification?.status === 'pending' ? 15000 : false,
   });
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -131,7 +131,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
   const [transferOpen, setTransferOpen] = useState(false);
   const [visitProvider, setVisitProvider] = useState('');
   const [visitTarget, setVisitTarget] = useState('');
-  const [visitReason, setVisitReason] = useState('');
+  const [visitNote, setVisitNote] = useState('');
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [cause, setCause] = useState('');
@@ -170,7 +170,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
     toast.error(message, { id: feedbackId, duration: Infinity, closeButton: true });
   }
 
-  async function run(label: string, task: () => Promise<WorkOrderDetail | { transferred: true }>) {
+  async function run(label: string, task: () => Promise<WorkOrderDetail | WorkTransferResult>) {
     if (busy) return;
     setError('');
     setBusy(label);
@@ -180,11 +180,32 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
       void client.invalidateQueries({ queryKey: ['work-list'] });
 
       if ('transferred' in updated) {
-        toast.success(label === '派单' ? '工单已派单' : '工单已转派，等待对方接单', { id: feedbackId, duration: 5000, closeButton: true });
+        if (updated.notification === 'pending') {
+          toast.warning(label === '派单' ? '工单已派单，飞书卡片待发送' : '工单已转派，飞书卡片待发送', {
+            id: feedbackId, description: '系统会自动重试，接单人也可从「我的工单」打开。', duration: 10000, closeButton: true,
+          });
+          if (label === '转派') {
+            await query.refetch();
+            return;
+          }
+        } else {
+          const title = label === '派单' ? '工单已派单' : '工单已转派';
+          toast.success(title + (updated.notification === 'sent' ? '，飞书已受理卡片发送' : ''), {
+            id: feedbackId, duration: 5000, closeButton: true,
+          });
+        }
         client.removeQueries({ queryKey: ['work-detail', id, staff], exact: true });
         navigate(back, { replace: true, state: { transferred: true } });
       } else {
         client.setQueryData(['work-detail', id, staff], updated);
+        if (label === '重试发送') {
+          if (updated.transferNotification?.status === 'sent') {
+            toast.success('飞书已受理卡片发送', { id: feedbackId, duration: 5000, closeButton: true });
+          } else {
+            toast.warning('飞书卡片仍待发送', { id: feedbackId, duration: 8000, closeButton: true });
+          }
+          return;
+        }
         toast.success(actionConfirmation[label] ?? '操作成功', {
           id: feedbackId,
           duration: 5000,
@@ -201,7 +222,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
           setAppointmentOpen(false);
           setVisitTarget('');
           setTransferOpen(false);
-          setVisitReason('');
+          setVisitNote('');
         }
       }
     } catch (error) { showError(notice(error)); }
@@ -258,7 +279,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
     if (!transfer) {
       setVisitProvider('');
       setVisitTarget('');
-      setVisitReason('');
+      setVisitNote('');
     }
   }
 
@@ -275,9 +296,9 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
 
   function submitTransfer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!visitProvider || !visitTarget || !visitReason.trim()) return;
+    if (!visitProvider || !visitTarget || !visitNote.trim()) return;
     void act('转派', {
-      type: 'transferVisit', providerId: visitProvider, staffId: visitTarget, reason: visitReason,
+      type: 'transferVisit', providerId: visitProvider, staffId: visitTarget, note: visitNote,
       communication: onsite ? undefined : communication,
     });
   }
@@ -296,10 +317,20 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
     </section>}
     {ticket.pilot && !ticket.historical && <p className="work-feedback">试点工单。上门打卡会读取手机当前定位，试点期间可在任意地点完成。</p>}
     {ticket.historical && <p className="work-feedback" role="status">工单已转派，此处可回看处理记录。</p>}
+    {ticket.transferNotification && <section className="work-panel">
+      <p role="status">{ticket.transferNotification.assignee} 的飞书派单卡片{ticket.transferNotification.status === 'sent' ? '已由飞书受理' : '待发送'}</p>
+      {ticket.transferNotification.status === 'pending' && <Button type="button" variant="outline" disabled={!!busy}
+        onClick={() => void act('重试发送', { type: 'retryTransferNotification' })}>重试发送飞书卡片</Button>}
+    </section>}
     {ticket.calendarSync === 'pending' && <p className="work-feedback" role="status">飞书日历待同步，系统会自动重试。</p>}
     {ticket.calendarSync === 'synced' && ticket.appointment && <p className="work-feedback">上门预约已同步到飞书日历。</p>}
     <div className="work-detail-grid">
       <div className="work-column">
+        {ticket.transferMessage && <section className="work-panel">
+          <h2>转派说明</h2>
+          <p className="work-muted">来自 {ticket.transferMessage.from}</p>
+          <p className="whitespace-pre-wrap break-words">{ticket.transferMessage.note}</p>
+        </section>}
         <section className="work-panel">
           <h2>报修信息</h2>
           <dl className="work-fields">
@@ -387,7 +418,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
               }
               setVisitTarget('');
               setTransferOpen(false);
-              setVisitReason('');
+              setVisitNote('');
               setAppointmentOpen(!appointmentOpen || transferOpen);
             }}>{appointmentOpen && !transferOpen ? '取消调整' : ticket.appointment ? '调整预约' : '预约上门'}</Button>
             <Button variant="outline" disabled={!!busy} aria-expanded={appointmentOpen && transferOpen}
@@ -431,10 +462,11 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
                 <option value="">{visitProvider ? '请选择上门人员' : '请先选择服务商'}</option>
                 {transferPeople.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
               </select>
-              <label htmlFor="visit-reason">转派原因</label>
-              <textarea id="visit-reason" required maxLength={300} rows={2} disabled={!!busy} value={visitReason}
-                onChange={(event) => setVisitReason(event.target.value)} />
-              <Button type="submit" disabled={!!busy || !visitProvider || !visitTarget || !visitReason.trim() || (!onsite && !communicationReady)}>
+              <label htmlFor="visit-note">转派说明</label>
+              <textarea id="visit-note" required maxLength={300} rows={3} disabled={!!busy} value={visitNote}
+                placeholder="给接单人留言，例如现场情况、待处理事项或注意事项"
+                onChange={(event) => setVisitNote(event.target.value)} />
+              <Button type="submit" disabled={!!busy || !visitProvider || !visitTarget || !visitNote.trim() || (!onsite && !communicationReady)}>
                 确认转派
               </Button>
             </> : <p className="work-muted">暂无可转派人员，请联系管理员核对服务商归属和飞书账号绑定。</p>}

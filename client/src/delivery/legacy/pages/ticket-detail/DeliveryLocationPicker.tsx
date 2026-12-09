@@ -1,0 +1,35 @@
+import { useEffect, useRef, useState } from 'react';
+import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import { Button } from '@client/src/delivery/legacy/components/ui/button';
+import { Input } from '@client/src/delivery/legacy/components/ui/input';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@client/src/delivery/legacy/components/ui/dialog';
+import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
+
+type Point = [number, number];
+interface LngLat { getLng(): number; getLat(): number }
+interface MapEvent { lnglat: LngLat }
+interface MapInstance { on(name: string, callback: (event: MapEvent) => void): void; add(marker: Marker): void; setZoomAndCenter(zoom: number, center: Point): void; destroy(): void }
+interface Marker { on(name: string, callback: (event: MapEvent) => void): void; setPosition(point: Point): void }
+interface AddressComponent { province?: string; city?: string | string[]; district?: string }
+interface GeocodeResult { geocodes?: Array<{location: LngLat}>; regeocode?: { formattedAddress?: string; addressComponent?: AddressComponent } }
+interface Geocoder { getLocation(keyword: string, callback: (status: string, result: GeocodeResult) => void): void; getAddress(point: Point, callback: (status: string, result: GeocodeResult) => void): void }
+interface MapSdk { Map: new(element: HTMLElement, options: {zoom: number;center?: Point}) => MapInstance; Marker: new(options:{position?:Point;draggable:boolean})=>Marker; Geocoder: new()=>Geocoder; plugin(names:string[], callback:()=>void):void }
+interface MapWindow extends Window { AMap?: MapSdk; _AMapSecurityConfig?: {serviceHost?:string;securityJsCode?:string} }
+export interface PickedLocation {longitude:number;latitude:number;province:string;city:string;district:string;serviceAddress:string}
+interface Props {longitude:number|null;latitude:number|null;address:string;onClose:()=>void;onSelect:(location:PickedLocation)=>void}
+interface MapConfig {key:string|null;securityJsCode:string|null;serviceHost:string|null}
+let sdkLoading:Promise<MapSdk>|null=null;
+async function loadMap():Promise<MapSdk> {
+ const win=window as MapWindow;if(win.AMap)return win.AMap;
+ if(!sdkLoading)sdkLoading=(async()=>{const {data}=await axiosForBackend<MapConfig>({url:'/api/delivery-migrated/delivery/map-config',method:'GET'});if(!data.key)throw new Error('地图未配置，请联系管理员接入高德地图配置');win._AMapSecurityConfig=data.serviceHost?{serviceHost:data.serviceHost}:data.securityJsCode?{securityJsCode:data.securityJsCode}:{};return new Promise<MapSdk>((resolve,reject)=>{const script=document.createElement('script');const timer=setTimeout(()=>{script.remove();reject(new Error('地图加载超时，请重试'))},20000);script.src='https://webapi.amap.com/maps?v=2.0&key='+encodeURIComponent(data.key);script.onload=()=>{clearTimeout(timer);if(win.AMap){resolve(win.AMap)}else{reject(new Error('地图加载失败'))}};script.onerror=()=>{clearTimeout(timer);script.remove();reject(new Error('地图加载失败，请检查配置和网络'))};document.head.appendChild(script)})})().catch(error=>{sdkLoading=null;throw error});
+ return sdkLoading;
+}
+export default function DeliveryLocationPicker({longitude,latitude,address,onClose,onSelect}:Props){
+ const element=useRef<HTMLDivElement>(null),map=useRef<MapInstance|null>(null),marker=useRef<Marker|null>(null),geocoder=useRef<Geocoder|null>(null),sequence=useRef(0);
+ const [keyword,setKeyword]=useState(address),[selected,setSelected]=useState<PickedLocation|null>(null),[error,setError]=useState(''),[ready,setReady]=useState(false),[locating,setLocating]=useState(false),[attempt,setAttempt]=useState(0);
+ const pickRef=useRef<(point:Point)=>void>(()=>{});
+ pickRef.current=(point:Point)=>{const request=++sequence.current;setSelected(null);setLocating(true);setError('');marker.current?.setPosition(point);geocoder.current?.getAddress(point,(status,result)=>{if(request!==sequence.current)return;setLocating(false);if(status!=='complete'||!result.regeocode?.formattedAddress){setError('地址解析失败，请重新选点');return}const component=result.regeocode.addressComponent||{};const city=typeof component.city==='string'&&component.city?component.city:component.province||'';setSelected({longitude:point[0],latitude:point[1],province:component.province||'',city,district:component.district||'',serviceAddress:result.regeocode.formattedAddress})})};
+ useEffect(()=>{let cancelled=false;setError('');setReady(false);loadMap().then(sdk=>{if(cancelled||!element.current)return;sdk.plugin(['AMap.Geocoder'],()=>{if(cancelled||!element.current)return;const center:Point|undefined=longitude!==null&&latitude!==null?[longitude,latitude]:undefined;map.current=new sdk.Map(element.current,{zoom:center?16:11,center});marker.current=new sdk.Marker({position:center,draggable:true});map.current.add(marker.current);geocoder.current=new sdk.Geocoder();map.current.on('click',event=>pickRef.current([event.lnglat.getLng(),event.lnglat.getLat()]));marker.current.on('dragend',event=>pickRef.current([event.lnglat.getLng(),event.lnglat.getLat()]));setReady(true);if(center)pickRef.current(center)})}).catch((cause:unknown)=>{if(!cancelled)setError(cause instanceof Error ? cause.message : getErrorMessage(cause,'地图加载失败'))});return()=>{cancelled=true;sequence.current++;map.current?.destroy();map.current=null;marker.current=null;geocoder.current=null}},[attempt,longitude,latitude]);
+ const search=()=>{if(!keyword.trim()||!geocoder.current)return;const request=++sequence.current;setSelected(null);setLocating(true);geocoder.current.getLocation(keyword.trim(),(status,result)=>{if(request!==sequence.current)return;const location=result.geocodes?.[0]?.location;if(status!=='complete'||!location){setLocating(false);setError('未找到该地址，请补充地区或调整关键词');return}const point:Point=[location.getLng(),location.getLat()];map.current?.setZoomAndCenter(17,point);pickRef.current(point)})};
+ return <Dialog open onOpenChange={open=>{if(!open)onClose()}}><DialogContent className="sm:max-w-4xl"><DialogHeader><DialogTitle>选择位置</DialogTitle><DialogDescription>搜索位置，点击地图或拖动标记后确认。</DialogDescription></DialogHeader><div className="flex gap-2"><Input aria-label="搜索位置" value={keyword} onChange={e=>setKeyword(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();search()}}}/><Button type="button" onClick={search} disabled={!ready||locating}>搜索定位</Button></div>{error?<p className="text-sm text-destructive">{error} <Button type="button" variant="ghost" onClick={()=>setAttempt(v=>v+1)}>重新加载</Button></p>:null}<div ref={element} className="h-[420px] w-full rounded-md border bg-muted" />{!ready&&!error?<p className="text-sm text-muted-foreground">地图加载中…</p>:null}<p className="text-sm">{locating?'正在解析地址…':selected?`${selected.serviceAddress}（${selected.longitude}, ${selected.latitude}）`:'请在地图上选择位置'}</p><div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>取消</Button><Button type="button" disabled={!selected||locating} onClick={()=>{if(selected){onSelect(selected);onClose()}}}>使用该位置</Button></div></DialogContent></Dialog>;
+}

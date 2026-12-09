@@ -199,9 +199,9 @@ export class GridSyncService {
               conjunction: 'or',
               conditions: [
                 {
-                  field_name: '接单责任归属',
-                  operator: 'is',
-                  value: ['我方网格负责'],
+                  field_name: '所属服务网格',
+                  operator: 'isNotEmpty',
+                  value: [],
                 },
                 {
                   field_name: '项目指定接单负责人',

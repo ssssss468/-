@@ -1,0 +1,7 @@
+.delivery-module {
+  width: 100%;
+  min-width: 0;
+  padding: 28px clamp(16px, 3vw, 48px) 48px;
+  display: grid;
+  gap: 16px;
+}

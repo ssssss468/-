@@ -11,6 +11,7 @@ export interface WorkTask {
   stage?: WorkStage;
   contactedAt?: string;
   communication?: WorkCommunication;
+  transferMessage?: { from: string; note: string };
   acceptedAt?: string;
   endedAt?: string;
   notify?: boolean;
@@ -67,12 +68,21 @@ export interface WorkProject {
   name: string;
   address: string;
   owner?: StaffIdentity;
+  ownerSource?: '项目指定' | '跟随网格' | '待配置';
   profile?: Pick<WorkProjectProfile, 'number' | 'status' | 'responsibility' | 'serviceScope'>;
   site?: SiteLocation;
   checkInRadius?: number;
 }
 
 export const activeTask = (ticket: WorkOrder) => ticket.tasks.at(-1);
+export function transferMessage(ticket: WorkOrder) {
+  const task = activeTask(ticket);
+  if (task?.transferMessage) return task.transferMessage;
+  // Recover the handoff from the history of work orders transferred before it was stored on the task.
+  const event = ticket.history.find((entry) => entry.at === task?.assignedAt && entry.label === '转派上门');
+  const note = event?.note?.split(' · ').slice(2).join(' · ');
+  return note ? { from: event.actor, note } : undefined;
+}
 export const taskStage = (ticket: WorkOrder): WorkStage => activeTask(ticket)?.stage ??
   (ticket.mode === 'onsite' && (ticket.appointmentAt || ticket.checkIn) ? 'visit' : 'intake');
 
