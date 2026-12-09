@@ -33,7 +33,7 @@ const configSchema = z
     email: z.email(),
   })
   .strict();
-const initial = { target: 'group' as const, chatId: '', name: '待配置机器人群' };
+const initial = { userId: '1879439246345450', name: '苏柳方', email: 'suliufang@akeparking.cn' };
 type Job = {
   attempts?: number;
   nextAttemptAt?: string;
@@ -68,7 +68,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     this.running = true;
     try {
       const c = await this.config();
-      if (c.target !== 'group' || !c.chatId) return;
+      if (c.target === 'group' ? !c.chatId : !c.email) return;
       const missing = await this.db
         .select()
         .from(ticket)
@@ -81,11 +81,12 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         .select()
         .from(sysParam)
         .where(
-          sql`${sysParam.paramKey} LIKE ${'delivery-project-association:%'} AND ${sysParam.paramValue}::jsonb->>'target'='group' AND ((${sysParam.paramValue}::jsonb->>'state'='pending' AND ${sysParam.paramValue}::jsonb->>'card'<>'sent') OR (${sysParam.paramValue}::jsonb->>'state'='complete' AND COALESCE(${sysParam.paramValue}::jsonb->>'completionCard','')<>'sent' AND ${sysParam.paramValue}::jsonb->>'messageId' IS NOT NULL))`,
+          sql`${sysParam.paramKey} LIKE ${'delivery-project-association:%'} AND ((${sysParam.paramValue}::jsonb->>'state'='pending' AND ${sysParam.paramValue}::jsonb->>'card'<>'sent') OR (${sysParam.paramValue}::jsonb->>'state'='complete' AND COALESCE(${sysParam.paramValue}::jsonb->>'completionCard','')<>'sent' AND ${sysParam.paramValue}::jsonb->>'messageId' IS NOT NULL))`,
         )
         .limit(100);
       for (const row of rows) {
         const job = JSON.parse(row.paramValue) as Job;
+        if (job.target === 'group' && c.target !== 'group') continue;
         if (job.state === 'complete') {
           if (job.completionCard !== 'sent') await this.refreshCard(row.paramKey.slice(29));
         } else if (
@@ -114,8 +115,9 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     return value.target === 'group' ? value : configSchema.parse(value);
   }
   async setConfig(input: unknown, userId: string) {
-    const value = associationGroupConfigSchema.safeParse(input);
-    if (!value.success) throw new BadRequestException('请填写机器人群名称与有效群ID');
+    const value = configSchema.safeParse(input);
+    if (!value.success)
+      throw new BadRequestException('请填写指定办理人的姓名、妙搭用户ID和飞书邮箱');
     await this.db
       .insert(sysParam)
       .values({ paramKey: CONFIG, paramValue: JSON.stringify(value.data), createdBy: userId })
@@ -127,13 +129,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
   }
   async queue(id: string, operator: string) {
     const config = await this.config();
-    const job: Job = {
-      target: 'group',
-      chatId: config.target === 'group' ? config.chatId : '',
-      name: config.target === 'group' ? config.name : '待配置机器人群',
-      state: 'pending',
-      card: 'pending',
-    };
+    const job: Job = { ...config, state: 'pending', card: 'pending' };
     await this.db
       .insert(sysParam)
       .values({ paramKey: key(id), paramValue: JSON.stringify(job), createdBy: operator })
@@ -304,17 +300,15 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         await this.refreshCard(id);
       }
     }
-    await this.db
-      .insert(ticketLog)
-      .values({
-        ticketId: id,
-        action: 'project_association_card',
-        content:
-          job.card === 'sent'
-            ? '已推送项目关联飞书卡片到' + job.name
-            : '项目关联卡片发送失败，请检查飞书消息权限后重试',
-        operator,
-      });
+    await this.db.insert(ticketLog).values({
+      ticketId: id,
+      action: 'project_association_card',
+      content:
+        job.card === 'sent'
+          ? '已推送项目关联飞书卡片到' + job.name
+          : '项目关联卡片发送失败，请检查飞书消息权限后重试',
+      operator,
+    });
     return job;
   }
   async complete(id: string, input: unknown, user: string) {
@@ -427,14 +421,12 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         .update(sysParam)
         .set({ paramValue: JSON.stringify(completed), updatedBy: user, updatedAt: new Date() })
         .where(eq(sysParam.paramKey, key(id)));
-      await tx
-        .insert(ticketLog)
-        .values({
-          ticketId: id,
-          action: 'project_association_completed',
-          content: '办理人员完成合同与项目关联，已自动回填工单：' + text(f['项目名称']),
-          operator: user,
-        });
+      await tx.insert(ticketLog).values({
+        ticketId: id,
+        action: 'project_association_completed',
+        content: '办理人员完成合同与项目关联，已自动回填工单：' + text(f['项目名称']),
+        operator: user,
+      });
     });
     await this.refreshCard(id);
     return { success: true, projectId };

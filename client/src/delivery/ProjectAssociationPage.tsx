@@ -7,8 +7,8 @@ import { Input } from '@/components/ui/input';
 import { getApiErrorMessage } from '@/lib/api-error';
 const api = '/api/delivery-migrated/project-association';
 interface Config {
-  target?: 'group';
-  chatId?: string;
+  userId: string;
+  email: string;
   name: string;
 }
 export function AssociationSettings() {
@@ -22,32 +22,33 @@ export function AssociationSettings() {
   return (
     <main className="p-8 space-y-4">
       <Link to="/delivery/tickets/delivery">返回交付工单</Link>
-      <h1>项目关联机器人群设置</h1>
-      <p>新建工单推送到配置群；已有任务保留原接收群，群成员登录后办理关联。</p>
+      <h1>项目关联接收人设置</h1>
+      <p>新建工单通过艾服务助手私聊通知指定办理人，提交关联后自动回填原工单。</p>
       {q.isError && <p role="alert">{getApiErrorMessage(q.error)}</p>}
       {c && (
         <>
           <label className="block">
-            群名称
+            办理人姓名
+            <Input value={c.name} onChange={(e) => setValue({ ...c, name: e.target.value })} />
+          </label>
+          <label className="block">
+            妙搭用户ID
             <Input
-              value={c.name}
-              onChange={(e) =>
-                setValue({ target: 'group', chatId: c.chatId ?? '', name: e.target.value })
-              }
+              value={c.userId || ''}
+              onChange={(e) => setValue({ ...c, userId: e.target.value })}
             />
           </label>
           <label className="block">
-            飞书群ID
+            飞书邮箱
             <Input
-              placeholder="oc_ 开头的群ID"
-              value={c.chatId ?? ''}
-              onChange={(e) => setValue({ target: 'group', name: c.name, chatId: e.target.value })}
+              value={c.email || ''}
+              onChange={(e) => setValue({ ...c, email: e.target.value })}
             />
           </label>
           <Button
             onClick={() =>
               void http
-                .post(api + '/config', { target: 'group', name: c.name, chatId: c.chatId ?? '' })
+                .post(api + '/config', { userId: c.userId, name: c.name, email: c.email })
                 .then(() => setMessage('配置已保存'))
                 .catch((e) => setMessage(getApiErrorMessage(e)))
             }
@@ -105,7 +106,7 @@ export default function ProjectAssociationPage() {
       {q.data && (
         <>
           <p>
-            {q.data.ticketNo} · 接收群/办理人：{q.data.job.name}
+            {q.data.ticketNo} · 办理人：{q.data.job.name}
           </p>
           <p>
             销售合同：{q.data.contractNo} · {q.data.contractName}
@@ -210,7 +211,7 @@ export default function ProjectAssociationPage() {
               </Button>
             </>
           ) : (
-            <p>请由目标群成员登录后完成关联。</p>
+            <p>请由指定办理人登录后完成关联。</p>
           )}
           <p role="status">{message}</p>
         </>
