@@ -519,7 +519,18 @@ function ticketsFromUrl(){
 /* ---------- 妙搭环境与归档库接口 ---------- */
 var MIAODA_APP_BASE = '/app/app_17jva2s4uvj';
 var CONTRACTS_API = MIAODA_APP_BASE + '/api/delivery-migrated/archive/contracts?page=1&pageSize=50&status=effective';
-var IS_MIAODA_ORIGIN = /(^|\.)feishuapp\.com$/.test(location.hostname) || /(^|\.)miaoda\.feishu\.cn$/.test(location.hostname);
+function detectMiaodaOrigin(){
+  var h = location.hostname || '';
+  if (/(^|\.)feishuapp\.com$/.test(h) || /(^|\.)miaoda\.feishu\.cn$/.test(h)) return true;
+  if (!h && window.parent !== window) {
+    try {
+      var ph = window.parent.location.hostname || '';
+      if (/(^|\.)feishuapp\.com$/.test(ph) || /(^|\.)miaoda\.feishu\.cn$/.test(ph)) return true;
+    } catch(e) {}
+  }
+  return false;
+}
+var IS_MIAODA_ORIGIN = detectMiaodaOrigin();
 var contractsLoadState = 'demo'; /* demo | loading | live | failed */
 
 /* 自动发现应用 CSRF token（x-suda-csrf-token）：
