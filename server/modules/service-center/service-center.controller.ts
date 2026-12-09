@@ -78,7 +78,11 @@ export class ServiceCenterController {
 
   @Post('records/:key')
   create(@Req() req: Request, @Param('key') key: string, @Query() query: ListQueryDto, @Body() body: SaveRecordDto) {
-    return this.service.save(authorizedEntity(req, key, 'write'), body, undefined, query.demo);
+    const entity = authorizedEntity(req, key, 'write');
+    if (query.demo && !this.service.metadata().demoWritesOnly) {
+      throw new BadRequestException('当前使用正式资料管理，请在正式模式下新增。');
+    }
+    return this.service.save(entity, body, undefined, query.demo);
   }
 
   @Patch('records/:key/:id')
