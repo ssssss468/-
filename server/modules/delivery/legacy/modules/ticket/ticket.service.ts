@@ -1,3 +1,5 @@
+import {Optional} from '@nestjs/common';
+import {DeliveryDirectoryService} from '../../../directory.service';
 import { Inject, Injectable } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
@@ -55,9 +57,11 @@ export class TicketService {
     @Inject(DRIZZLE_DATABASE)
     private readonly db: PostgresJsDatabase,
     private readonly support: TicketSupportService,
+    @Optional()private readonly directory?:DeliveryDirectoryService,
   ) {}
 
   async listTickets(query: TicketListQueryDto): Promise<PageResponse<TicketItem>> {
+    if(query.ticketType==='delivery')await this.directory?.refreshGridReferences();
     const page = query.page ?? DEFAULT_PAGE;
     const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
     const conditions: SQL[] = ticketColumnConditions(query);

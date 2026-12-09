@@ -1,6 +1,6 @@
 import {Inject, Injectable, ServiceUnavailableException} from '@nestjs/common';
 import {DRIZZLE_DATABASE, type PostgresJsDatabase} from '@lark-apaas/fullstack-nestjs-core';
-import {eq, sql} from 'drizzle-orm';
+import {eq, sql, and, like, notInArray} from 'drizzle-orm';
 import {createHash} from 'node:crypto';
 import {DeliveryBaseReader} from './base-reader.service';
 import {ids, text, type BaseRow} from '../service-center/base-value';
@@ -26,6 +26,22 @@ export class DeliveryDirectoryService {
   }
   private async people(rows: BaseRow[]) {
     for (const part of chunks(rows.map(r=>this.person(r)))) await this.db.insert(staff).values(part).onConflictDoUpdate({target:staff.id,set:{name:excluded('name'),phone:excluded('phone'),staffType:excluded('staff_type'),status:excluded('status'),platformUserId:excluded('platform_user_id'),providerId:excluded('provider_id'),department:excluded('department'),updatedAt:new Date()}});
+  }
+  private gridAt=0;
+  private gridPending:Promise<void>|null=null;
+  async refreshGridReferences(){
+    if(this.gridPending)return this.gridPending;
+    if(Date.now()-this.gridAt<15000)return;
+    this.gridPending=(async()=>{
+      const people=await this.all('staff','姓名'),grids=await this.all('grids','网格名称');
+      if(!grids.length)throw new ServiceUnavailableException('系统服务网格为空，请先维护网格员');
+      await this.people(people);
+      const known=new Set(people.map(r=>r.record_id));
+      for(const part of chunks(grids.map(r=>{const f=r.fields,owners=ids(f['网格负责人']);return {id:uuid('grids',r.record_id!),gridNo:'BASE-'+r.record_id,name:text(f['网格名称']),province:text(f['省']),city:text(f['市']),district:text(f['区／县']),staffId:owners.length===1&&known.has(owners[0])?uuid('staff',owners[0]):null,status:text(f['状态'])==='有效'?'active':'inactive'}})))await this.db.insert(serviceGrid).values(part).onConflictDoUpdate({target:serviceGrid.id,set:{name:excluded('name'),province:excluded('province'),city:excluded('city'),district:excluded('district'),staffId:excluded('staff_id'),status:excluded('status'),updatedAt:new Date()}});
+      await this.db.update(serviceGrid).set({status:'inactive'}).where(and(like(serviceGrid.gridNo,'BASE-%'),notInArray(serviceGrid.id,grids.map(r=>uuid('grids',r.record_id!)))));
+      this.gridAt=Date.now();
+    })().finally(()=>{this.gridPending=null});
+    return this.gridPending;
   }
   async syncIdentity(userId:string) {
     const page=await this.base.search('staff',['姓名'],{conjunction:'and',conditions:[{field_name:'妙搭用户ID',operator:'is',value:[userId]}]},undefined,2);
