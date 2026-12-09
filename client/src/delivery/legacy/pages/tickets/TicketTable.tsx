@@ -43,6 +43,19 @@ const columns: TableColumnsType<TicketItem> = [
     width: 150,
     render: (_value: unknown, record: TicketItem) => formatDateTime(record.createdAt),
   },
+  {
+    title: '创建人',
+    key: 'createdBy',
+    width: 120,
+    render: (_value: unknown, record: TicketItem) =>
+      record.createdBy ? (
+        <span onClick={(event) => event.stopPropagation()}>
+          <UserDisplay value={[record.createdBy]} size="small" />
+        </span>
+      ) : (
+        '—'
+      ),
+  },
 ];
 
 const deliveryColumns = (onEdit:(id:string)=>void):TableColumnsType<TicketItem> => [
@@ -108,7 +121,7 @@ const deliveryColumns = (onEdit:(id:string)=>void):TableColumnsType<TicketItem> 
       />
     ),
   },
-  columns[columns.length - 1],
+  columns[1],
   {
     title: '操作',
     key: 'actions',

@@ -440,6 +440,7 @@ export class TicketSupportService {
       inWarranty: (row.inWarranty as WarrantyState | null) ?? null,
       closedAt: toIsoString(row.closedAt),
       createdAt: row.createdAt.toISOString(),
+      createdBy: row.createdBy ?? null,
     };
   }
 
