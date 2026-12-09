@@ -32,6 +32,7 @@ export class ListQueryDto implements ListQuery {
   @IsOptional() @IsString() @MaxLength(80) status?: string;
   @IsOptional() @IsString() @MaxLength(80) city?: string;
   @IsOptional() @IsString() @MaxLength(80) grid?: string;
+  @IsOptional() @IsString() @MaxLength(12000) gridIds?: string;
   @IsOptional() @IsString() @MaxLength(80) owner?: string;
   @IsOptional() @IsString() @MaxLength(80) projectId?: string;
   @IsOptional() @IsString() @MaxLength(80) partyId?: string;

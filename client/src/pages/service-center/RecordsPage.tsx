@@ -8,6 +8,8 @@ import {
   FileSearch,
   LoaderCircle,
   MapPin,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   RefreshCw,
   Search,
@@ -33,6 +35,8 @@ import {
 import { useService } from './service-context';
 import RecordEditor, { display, LinkPicker } from './RecordEditor';
 import DispatchOwner from './DispatchOwner';
+import ProjectGridSidebar from './ProjectGridSidebar';
+import type { GridTreeNode } from './grid-tree';
 
 export default function RecordsPage({
   projects = false,
@@ -56,9 +60,21 @@ export default function RecordsPage({
   const [owner, setOwner] = useState<string[]>([]);
   const [ownerLabels, setOwnerLabels] = useState<string[]>([]);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [gridSidebarOpen, setGridSidebarOpen] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(min-width: 900px)').matches,
+  );
+  const [gridArea, setGridArea] = useState<GridTreeNode>();
   const [cursor, setCursor] = useState<string | undefined>();
   const [previous, setPrevious] = useState<(string | undefined)[]>([]);
   const [editing, setEditing] = useState<BusinessRecord | 'new' | null>(null);
+  const canViewGridSidebar = projects && metadata.access?.read.includes('grids');
+  const showGridSidebar = canViewGridSidebar && gridSidebarOpen;
+  const areaGridIds = canViewGridSidebar ? gridArea?.grids.map((row) => row.id).join(',') : undefined;
+  const selectGridArea = (node: GridTreeNode | undefined) => {
+    setGridArea(node);
+    setCursor(undefined);
+    setPrevious([]);
+  };
   useEffect(() => {
     const timer = setTimeout(() => setSearch(input.trim()), 350);
     return () => clearTimeout(timer);
@@ -85,6 +101,7 @@ export default function RecordsPage({
       status,
       city,
       grid,
+      areaGridIds,
       owner,
       cursor,
       version,
@@ -95,6 +112,7 @@ export default function RecordsPage({
         status: status || undefined,
         city: city || undefined,
         grid: grid[0],
+        gridIds: areaGridIds,
         owner: owner[0],
         cursor,
         demo,
@@ -117,6 +135,11 @@ export default function RecordsPage({
           <h1>{def.label}</h1>
         </div>
         <div className="heading-actions">
+          {canViewGridSidebar && <Button type="button" variant="outline" aria-expanded={Boolean(showGridSidebar)}
+            aria-controls="project-grid-sidebar" onClick={() => setGridSidebarOpen((open) => !open)}>
+            {showGridSidebar ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
+            {showGridSidebar ? '隐藏行政区域' : '显示行政区域'}
+          </Button>}
           {data.data?.total !== undefined && (
             <span className="total-count">
               <strong>{data.data.total.toLocaleString()}</strong> 个
@@ -134,6 +157,8 @@ export default function RecordsPage({
           )}
         </div>
       </div>
+      <div className={showGridSidebar ? 'project-grid-workspace' : undefined}>
+      {canViewGridSidebar && <ProjectGridSidebar selection={gridArea} visible={Boolean(showGridSidebar)} onSelect={selectGridArea} />}
       <section className="directory-surface">
         <div className="directory-toolbar">
           <div className="search-box">
@@ -190,6 +215,12 @@ export default function RecordsPage({
             </Button>
           </div>
         </div>
+        {canViewGridSidebar && gridArea && (
+          <div className="project-grid-selection">
+            <span>行政区域／网格 · <strong>{gridArea.label}</strong></span>
+            <Button type="button" variant="ghost" size="sm" onClick={() => selectGridArea(undefined)}>清除区域筛选</Button>
+          </div>
+        )}
         {filterOpen && (
           <div className="advanced-filters">
             <label>
@@ -236,6 +267,7 @@ export default function RecordsPage({
                 setOwner([]);
                 setOwnerLabels([]);
                 setStatus('');
+                selectGridArea(undefined);
               }}
             >
               清除筛选
@@ -378,6 +410,7 @@ export default function RecordsPage({
           </div>
         </div>
       </section>
+      </div>
       {editing && (
         <RecordEditor
           entity={key}

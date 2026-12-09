@@ -71,6 +71,8 @@ export class ServiceCenterService {
       throw new BadRequestException('运营方筛选仅用于项目关联资料');
     if (query.contactId && key !== 'contactRelations')
       throw new BadRequestException('联系人筛选仅用于项目联系资料');
+    if (query.gridIds !== undefined && key !== 'projects')
+      throw new BadRequestException('行政区域筛选仅用于项目档案');
     if (this.isRelation(key) && !query.projectId && !query.partyId && !query.contactId)
       throw new BadRequestException('请先选择项目或档案');
     if (query.projectId) recordId(query.projectId);
@@ -121,13 +123,26 @@ export class ServiceCenterService {
         operator: 'contains',
         value: [query.grid],
       });
+    const filter: BaseFilter = { conjunction: 'and', conditions };
+    if (query.gridIds !== undefined) {
+      const gridIds = [...new Set(query.gridIds.split(','))];
+      gridIds.forEach(recordId);
+      const gridConditions: typeof conditions = [];
+      for (let offset = 0; offset < gridIds.length; offset += 10) {
+        gridConditions.push({
+          field_name: '所属服务网格',
+          operator: 'contains',
+          value: gridIds.slice(offset, offset + 10),
+        });
+      }
+      filter.children = [{ conjunction: 'or', conditions: gridConditions }];
+    }
     if (key === 'projects' && query.owner)
       conditions.push({
         field_name: '默认接单负责人',
         operator: 'contains',
         value: [query.owner],
       });
-    const filter: BaseFilter = { conjunction: 'and', conditions };
     if (query.search?.trim()) {
       const searchFields: string[] =
         key === 'projects'
@@ -135,16 +150,14 @@ export class ServiceCenterService {
           : key === 'contacts'
             ? ['姓名', '电话']
             : [definition(key).nameField];
-      filter.children = [
-        {
+      (filter.children ??= []).push({
           conjunction: 'or',
           conditions: searchFields.map((name: string) => ({
             field_name: name,
             operator: 'contains',
             value: [query.search.trim()],
           })),
-        },
-      ];
+      });
     }
     let source = await this.base.search(
       key,

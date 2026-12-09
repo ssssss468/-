@@ -68,7 +68,9 @@ export class ServiceCenterController {
 
   @Get('records/:key')
   list(@Req() req: Request, @Param('key') key: string, @Query() query: ListQueryDto) {
-    return this.service.list(authorizedEntity(req, key), query);
+    const entity = authorizedEntity(req, key);
+    if (query.gridIds !== undefined) requireAdminAccess(req, 'grids');
+    return this.service.list(entity, query);
   }
 
   @Get('records/:key/:id')
