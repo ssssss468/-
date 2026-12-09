@@ -122,6 +122,7 @@ const deliveryColumns = (onEdit:(id:string)=>void):TableColumnsType<TicketItem> 
     ),
   },
   columns[1],
+  columns[2],
   {
     title: '操作',
     key: 'actions',
