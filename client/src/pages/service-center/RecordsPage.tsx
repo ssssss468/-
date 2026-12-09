@@ -139,11 +139,11 @@ export default function RecordsPage({
           <div className="search-box">
             <Search size={17} />
             <Input
-              aria-label={projects ? '搜索项目名称或地址' : '搜索' + def.label}
+              aria-label={projects ? '搜索项目名称或地址' : key === 'contacts' ? '搜索联系人姓名或手机号' : '搜索' + def.label}
               placeholder={
                 projects
                   ? '搜索项目名称、详细地址…'
-                  : '搜索' + def.label + '名称…'
+                  : key === 'contacts' ? '搜索姓名或手机号…' : '搜索' + def.label + '名称…'
               }
               value={input}
               onChange={(event) => setInput(event.target.value)}

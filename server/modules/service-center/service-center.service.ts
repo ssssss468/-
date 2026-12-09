@@ -132,7 +132,9 @@ export class ServiceCenterService {
       const searchFields: string[] =
         key === 'projects'
           ? ['项目名称', '详细地址']
-          : [definition(key).nameField];
+          : key === 'contacts'
+            ? ['姓名', '电话']
+            : [definition(key).nameField];
       filter.children = [
         {
           conjunction: 'or',

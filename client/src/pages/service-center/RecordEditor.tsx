@@ -119,10 +119,10 @@ export function LinkPicker({
           <div className="search-box">
             <Search size={16} />
             <Input
-              aria-label="搜索关联档案"
+              aria-label={target === 'contacts' ? '搜索联系人姓名或手机号' : '搜索关联档案'}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="输入名称查找"
+              placeholder={target === 'contacts' ? '输入姓名或手机号' : '输入名称查找'}
               autoFocus
             />
           </div>
@@ -144,7 +144,7 @@ export function LinkPicker({
                 className="picker-option"
                 onClick={() => selected(row)}
               >
-                <span>{row.name}</span>
+                <span>{row.name}{target === 'contacts' && row.values['电话'] ? ' · ' + display(row, '电话') : ''}</span>
                 {value.includes(row.id) && <Check size={15} />}
               </Button>
             ))}
@@ -152,7 +152,7 @@ export function LinkPicker({
               <p className="picker-empty">未找到档案，请先在基础资料中建立。</p>
             )}
             {data.data?.hasMore && (
-              <p className="picker-empty">还有更多结果，请输入更具体的名称。</p>
+              <p className="picker-empty">{target === 'contacts' ? '还有更多结果，请输入更完整的姓名或手机号。' : '还有更多结果，请输入更具体的名称。'}</p>
             )}
           </div>
           <Button
