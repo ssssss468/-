@@ -95,8 +95,8 @@ body{
 /* 工单详情浮层 */
 .detail-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:110;opacity:0;pointer-events:none;transition:opacity .2s;}
 .detail-mask.show{opacity:1;pointer-events:auto;}
-.detail-sheet{position:fixed;left:0;right:0;bottom:0;z-index:111;background:#fff;border-radius:16px 16px 0 0;max-height:82vh;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .25s ease-out;}
-.detail-sheet.show{transform:translateY(0);}
+.detail-sheet{position:fixed;left:0;right:0;bottom:0;z-index:111;background:#fff;border-radius:16px 16px 0 0;max-height:82vh;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .25s ease-out;pointer-events:none;}
+.detail-sheet.show{transform:translateY(0);pointer-events:auto;}
 .detail-sheet .dt-head{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 12px;border-bottom:1px solid #f0f2f5;flex-shrink:0;}
 .detail-sheet .dt-head-l{display:flex;align-items:center;gap:10px;min-width:0;}
 .detail-sheet .dt-no{font-size:17px;font-weight:600;color:var(--primary);}
@@ -165,8 +165,9 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
   max-height:72vh;display:flex;flex-direction:column;
   transform:translateY(100%);transition:transform .25s ease-out;
   padding-bottom:var(--safe-bottom);
+  pointer-events:none;
 }
-.sheet.show{transform:translateY(0);}
+.sheet.show{transform:translateY(0);pointer-events:auto;}
 .sheet .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px;border-bottom:1px solid #f0f2f5;flex-shrink:0;}
 .sheet .sheet-head .t{font-size:16px;font-weight:600;color:var(--text-title);}
 .sheet .sheet-head .close{width:32px;height:32px;border:none;background:#f0f2f5;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-muted);font-size:16px;}
