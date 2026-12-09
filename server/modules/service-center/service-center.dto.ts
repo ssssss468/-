@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -60,6 +61,7 @@ export class ResponsibilityQueryDto extends ListQueryDto {
 export class SaveRecordDto implements SaveRecordRequest {
   @IsObject() values!: Record<string, FieldValue>;
   @IsUUID('4') requestId!: string;
+  @IsOptional() @IsString() @Matches(/^\d{1,30}$/) feishuUserId?: string;
 }
 export class HandoverDto implements HandoverRequest {
   @IsString() @MaxLength(80) oldRelationId!: string;

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Header, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import { isEntityKey, PROJECT_RESOURCE_KEYS, type EntityKey, type ProjectResourceKey } from '../../../shared/api.interface';
@@ -7,6 +7,7 @@ import { ProjectResourcesService } from './project-resources.service';
 import { ServiceCenterService } from './service-center.service';
 import { HandoverDto, ListQueryDto, ResponsibilityQueryDto, SaveRecordDto } from './service-center.dto';
 import { ResponsibilityLedgerService } from './responsibility-ledger.service';
+import { StaffAccountsService } from './staff-accounts.service';
 
 function authorizedEntity(req: Request, value: string, action: 'read' | 'write' = 'read'): EntityKey {
   if (!isEntityKey(value)) throw new BadRequestException('资料类型不存在');
@@ -21,7 +22,15 @@ export class ServiceCenterController {
     private readonly service: ServiceCenterService,
     private readonly resources: ProjectResourcesService,
     private readonly ledger: ResponsibilityLedgerService,
+    private readonly staffAccounts: StaffAccountsService,
   ) {}
+
+  @Get('staff/feishu-users')
+  @Header('Cache-Control', 'private, no-store')
+  searchStaffAccounts(@Req() req: Request, @Query('query') query?: string) {
+    requireAdminAccess(req, 'staff', 'write');
+    return this.staffAccounts.search(query);
+  }
 
   @Get('metadata')
   metadata(@Req() req: Request) {
