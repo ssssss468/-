@@ -10,7 +10,7 @@ import MyWorkPage from './MyWorkPage';
 export default function ReviewScenesPage({pc=false}:{pc?:boolean}){
  const [params]=useSearchParams();
  if(pc)return <PCReviewScenesPage/>;
- const sceneId=params.get('scene')||REVIEW_SCENES[0].id,role=params.get('role')==='trainer'?'trainer':'worker';
+ const sceneId=params.get('scene')||'all',role=params.get('role')==='trainer'?'trainer':'worker';
  return <MyWorkPage key={sceneId+role} review={{sceneId,role,gps:params.get('gps')==='failure'?'failure':'success'}}/>;
 }
 function PCReviewScenesPage(){
