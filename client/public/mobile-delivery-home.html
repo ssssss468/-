@@ -324,7 +324,7 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
       </div>
 
       <div class="field">
-        <div class="lab"><span class="req">*</span> 销售员 <span class="hint">选合同后自动带出</span></div>
+        <div class="lab"><span class="req">*</span> 销售员 <span class="hint">以合同记录为准，PC 端按合同编号查</span></div>
         <button type="button" class="trigger" id="fSalesman" readonly-ctx="1">
           <span class="val placeholder">待选择合同</span>
         </button>
@@ -609,7 +609,8 @@ function loadContractContext(c){
       c.acceptReq = AR_MAP[s.acceptanceRequirement] || c.acceptReq;
       /* UI 回填（若用户当前还选着这份合同） */
       if (state.contract === c) {
-        setTriggerVal($('fSalesman'), c.salesman, true);
+        /* 实时合同的销售员保持「以合同记录为准」提示，不用空的 salesman 覆盖 */
+        if (!c.live) setTriggerVal($('fSalesman'), c.salesman, true);
         var ar = $('fAcceptReq');
         if (c.acceptReq) { ar.value = c.acceptReq; $('fAcceptReqHint').textContent = '已自动带出'; }
         setTriggerVal($('fSurveyNo'), c.surveyNo, true);
@@ -933,8 +934,13 @@ function applyContract(c){
   clearTrigger($('fOrder'), '请先选择销售合同');
   setTriggerVal($('fContract'), c.id + ' · ' + c.name);
   $('fContract').classList.remove('invalid');
-  // 自动带出：销售员 / 验收要求 / 勘察单号 / 施工要求 / 勘察清单
-  setTriggerVal($('fSalesman'), c.salesman, true);
+  // 自动带出：验收要求 / 勘察单号 / 施工要求 / 勘察清单（实时合同的销售员接口只有员工ID无姓名，见下方提示）
+  if (c.live) {
+    /* 归档库合同：create-context 仅返回 salesUserId（无姓名），不显示无意义的ID，提示去 PC 端按合同编号查 */
+    clearTrigger($('fSalesman'), '以合同记录为准（PC 端按合同编号查）');
+  } else {
+    setTriggerVal($('fSalesman'), c.salesman, true);
+  }
   $('fSalesman').classList.remove('invalid');
   var ar = $('fAcceptReq');
   ar.value = c.acceptReq; ar.disabled = false; ar.style.background = '#fff';
@@ -943,7 +949,7 @@ function applyContract(c){
   $('fSurveyNo').classList.remove('invalid');
   $('fBuildReq').value = c.buildReq;
   $('fSurveyList').value = c.surveyList || '';
-  showToast('已带出销售员、验收要求、勘察单号');
+  showToast('已选择合同，请补充关联订单与服务等级');
   /* 实时合同：异步拉 create-context 补全 source（提交真实接口必需） */
   loadContractContext(c);
 }
