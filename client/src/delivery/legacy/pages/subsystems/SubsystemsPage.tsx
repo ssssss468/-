@@ -1,67 +1,239 @@
 import { useEffect, useState } from 'react';
-import { Table, Modal, Form, Input, InputNumber, Select, Button, Alert, message } from 'antd';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Table, Modal, Input, Select, Alert, Button } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import { SOFTWARE_SYSTEMS, type SoftwareSystem } from '@shared/delivery-source/subsystem-rules';
-interface Row {
-    id: string;
-    name: string;
-    projectId: string;
-    contractId: string;
-    productType: string;
-    systemSoftware: string;
-    parkcode: string | null;
-    authorizationTime: string | null;
-    createdAt: string;
-    parkingSpaceCount: number | null;
-    channelCount: number | null;
-}
-interface Option {
-    id: string;
-    name: string;
-}
+import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import type {
+  BusinessRecord,
+  ListQuery,
+  ProjectResourceResult,
+} from '@shared/api.interface';
+import { display } from '@/pages/service-center/RecordEditor';
+import { getApiErrorMessage } from '@/lib/api-error';
+
 export default function SubsystemsPage() {
-    const [rows, setRows] = useState<Row[]>([]), [projects, setProjects] = useState<Option[]>([]), [contracts, setContracts] = useState<Option[]>([]), [error, setError] = useState(''), [keyword, setKeyword] = useState(''), [loading, setLoading] = useState(false), [mode, setMode] = useState(''), [selected, setSelected] = useState<Row | null>(null);
-    const [directoryState, setDirectoryState] = useState('idle');
-    const [form] = Form.useForm();
-    const category = Form.useWatch('productType', form) as SoftwareSystem | undefined;
-    const showSpaces = !!category && category !== '人行门禁系统';
-    const showChannels = category === '停车收费系统';
-    async function load() { setLoading(true); try {
-        const [r, o] = await Promise.all([http.get<Row[]>('/api/delivery-migrated/subsystem-management'), http.get<{
-                directory?: { state: string; message?: string };
-                projects: Option[];
-                contracts: Option[];
-            }>('/api/delivery-migrated/subsystem-management/options')]);
-        setDirectoryState(o.data.directory?.state ?? 'ready');
-        setRows(r.data);
-        setProjects(o.data.projects);
-        setContracts(o.data.contracts);
-        setError(o.data.directory?.state === 'error' ? o.data.directory.message || '项目与合同选项同步失败，请重试' : '');
-    }
-    catch {
-        setError('子系统数据加载失败，请检查权限或重试');
-    }
-    finally {
-        setLoading(false);
-    } }
-    useEffect(() => { void load(); }, []);
-    useEffect(() => { if (directoryState !== 'syncing') return; const timer = setInterval(() => void load(), 5000); return () => clearInterval(timer); }, [directoryState]);
-    function open(value: Row | null, next: string) { setSelected(value); form.resetFields(); if (value)
-        form.setFieldsValue({ ...value, parkcode: value.parkcode ?? '', authorizationTime: value.authorizationTime ?? '' }); setMode(next); }
-    async function save() { try {
-        const value = await form.validateFields();
-        if (selected)
-            await http.put('/api/delivery-migrated/subsystem-management/' + selected.id, value);
-        else
-            await http.post('/api/delivery-migrated/subsystem-management', { ...value, parkcode: '' });
-        message.success('已保存');
-        setMode('');
-        await load();
-    }
-    catch {
-        message.error('未保存成功，请检查必填字段、权限或网络');
-    } }
-    const columns: TableColumnsType<Row> = [{ title: '子系统名称', dataIndex: 'name', width: 200, fixed: 'left', render: (_, r) => <Button type="link" onClick={() => open(r, '查看')}>{r.name}</Button> }, { title: '关联项目', dataIndex: 'projectId', width: 200, render: v => projects.find(p => p.id === v)?.name || '项目资料不可用' }, { title: '软件系统', dataIndex: 'productType', width: 150 }, { title: '所属平台', dataIndex: 'systemSoftware', width: 150 }, { title: '车场编码', dataIndex: 'parkcode', width: 160 }, { title: '车位数', dataIndex: 'parkingSpaceCount', width: 100 }, { title: '通道数', dataIndex: 'channelCount', width: 100 }, { title: '创建时间', dataIndex: 'createdAt', width: 190, render: v => new Date(v).toLocaleString() }, { title: '操作', width: 170, fixed: 'right', render: (_, r) => <><Button type="link" onClick={() => open(r, '编辑')}>编辑</Button><Button type="link" onClick={() => open(r, '关联项目')}>关联项目</Button></> }];
-    return <div className="space-y-6 p-8"><div className="flex justify-between"><h1 className="text-2xl font-semibold">子系统管理</h1><Button type="primary" onClick={() => open(null, '创建')}>创建子系统</Button></div>{directoryState === 'syncing' && <Alert type="info" message="正在更新本系统项目与合同选项"/>}{error && <Alert type="error" message={error} action={<Button onClick={load}>重试</Button>}/>}<div className="flex gap-3"><Input value={keyword} onChange={e => setKeyword(e.target.value)} placeholder="搜索子系统名称" style={{ width: 280 }}/><Button onClick={load}>刷新</Button></div><Table rowKey="id" loading={loading} columns={columns} dataSource={rows.filter(r => r.name.includes(keyword))} scroll={{ x: 1250 }} pagination={{ pageSize: 20, showSizeChanger: false }}/><Modal open={!!mode} title={mode + '子系统'} onCancel={() => setMode('')} onOk={save} okButtonProps={{ disabled: mode === '查看' }} width={760}><Form form={form} layout="vertical" disabled={mode === '查看'}><div className="grid grid-cols-2 gap-x-5">{['name', 'projectId', 'contractId', 'productType', 'systemSoftware', 'authorizationTime'].map((key, i) => <Form.Item key={key} name={key} label={['子系统名称', '关联项目', '销售合同', '软件系统', '所属平台', '授权时间'][i]} rules={i < 5 ? [{ required: true, message: '请填写此项' }] : []}>{key === 'projectId' || key === 'contractId' ? <Select disabled={mode === '关联项目' && key !== 'projectId'} options={(key === 'projectId' ? projects : contracts).map(o => ({ label: o.name, value: o.id }))} showSearch optionFilterProp="label"/> : key === 'productType' ? <Select disabled={mode === '关联项目'} options={Object.keys(SOFTWARE_SYSTEMS).map(v => ({ label: v, value: v }))} onChange={() => form.setFieldsValue({ systemSoftware: undefined, parkingSpaceCount: null, channelCount: null })}/> : key === 'systemSoftware' ? <Select disabled={!category || mode === '关联项目'} options={(category ? SOFTWARE_SYSTEMS[category] : []).map(v => ({ label: v, value: v }))}/> : <Input disabled={mode === '关联项目'}/>}</Form.Item>)}<Form.Item name="parkcode" label="车场编码"><Input disabled={!selected || mode === '关联项目'} placeholder={!selected ? '创建时为空，授权上线后回填' : '仅支持云车场同步，接口待接入'}/></Form.Item>{showSpaces && <Form.Item name="parkingSpaceCount" label="车位数" rules={[{ required: true, message: '请填写车位数' }]} preserve={false}><InputNumber min={0} precision={0} disabled={mode === '关联项目'}/></Form.Item>}{showChannels && <Form.Item name="channelCount" label="通道数" rules={[{ required: true, message: '请填写通道数' }]} preserve={false}><InputNumber min={0} precision={0} disabled={mode === '关联项目'}/></Form.Item>}</div><Alert type="info" message="软件授权接口及跨系统子系统ID映射尚未配置。当前保存子系统不会冒充已发起授权；授权补充字段和申请入口见软件授权模块。"/></Form></Modal></div>;
+  const [input, setInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<string | undefined>();
+  const [cursor, setCursor] = useState<string | undefined>();
+  const [previous, setPrevious] = useState<(string | undefined)[]>([]);
+  const [selected, setSelected] = useState<BusinessRecord | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(input.trim());
+      setCursor(undefined);
+      setPrevious([]);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [input]);
+  const data = useQuery({
+    queryKey: ['base-subsystem-catalog', search, status, cursor],
+    queryFn: async (): Promise<ProjectResourceResult> => {
+      const params: ListQuery = { search, status, cursor, pageSize: 20 };
+      const response = await axiosForBackend({
+        url: '/api/delivery-migrated/subsystem-management',
+        method: 'GET',
+        params,
+      });
+      return response.data;
+    },
+  });
+  const projects = (row: BusinessRecord) => {
+    const ids = row.values['所属项目'];
+    return Array.isArray(ids) && ids.length
+      ? ids.map((id: string, index: number) => (
+          <Link key={id} to={'/projects/' + id}>
+            {row.labels['所属项目']?.[index] || '项目名称待补充'}
+          </Link>
+        ))
+      : '—';
+  };
+  const parkcode = (row: BusinessRecord) => (
+    <div>
+      {display(row, '业务系统parkcode')}
+      {!row.values['业务系统parkcode'] && row.values['来源parkcode'] && (
+        <small style={{ display: 'block', color: '#737a80' }}>
+          来源：{display(row, '来源parkcode')}（待核实）
+        </small>
+      )}
+    </div>
+  );
+  const columns: TableColumnsType<BusinessRecord> = [
+    {
+      title: '业务系统名称／所属项目',
+      key: 'name',
+      width: 310,
+      render: (_value, row) => (
+        <div>
+          <strong>{row.name || '系统名称未登记'}</strong>
+          <div>{projects(row)}</div>
+        </div>
+      ),
+    },
+    {
+      title: '软件类型',
+      key: 'software',
+      width: 150,
+      render: (_value, row) => display(row, '软件类型'),
+    },
+    {
+      title: 'ParkCode',
+      key: 'parkcode',
+      width: 210,
+      render: (_value, row) => parkcode(row),
+    },
+    {
+      title: '解决方案',
+      key: 'solution',
+      width: 140,
+      render: (_value, row) => display(row, '解决方案标签'),
+    },
+    {
+      title: '关联合同',
+      key: 'contract',
+      width: 110,
+      render: (_value, row) => display(row, '关联合同'),
+    },
+    {
+      title: '授权有效期',
+      key: 'authorization',
+      width: 140,
+      render: (_value, row) => display(row, '授权有效期'),
+    },
+    {
+      title: '核实状态',
+      key: 'status',
+      width: 110,
+      render: (_value, row) => display(row, '实例核实状态'),
+    },
+    {
+      title: '',
+      key: 'view',
+      width: 80,
+      render: (_value, row) => (
+        <Button type="link" onClick={() => setSelected(row)}>
+          查看
+        </Button>
+      ),
+    },
+  ];
+  return (
+    <div className="business-page">
+      <div className="page-heading">
+        <div>
+          <h1>子系统管理</h1>
+        </div>
+        <div className="heading-actions">
+          {data.data?.total !== undefined && (
+            <span>共 {data.data.total.toLocaleString()} 条</span>
+          )}
+          <span className="edition-tag">只读浏览</span>
+        </div>
+      </div>
+      <section className="directory-panel" style={{ padding: 20 }}>
+        <div
+          className="directory-toolbar"
+          style={{ display: 'flex', gap: 12, marginBottom: 20 }}
+        >
+          <Input
+            aria-label="搜索子系统"
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            placeholder="搜索系统名称、软件类型或ParkCode"
+            style={{ width: 360 }}
+            allowClear
+          />
+          <Select
+            aria-label="子系统核实状态"
+            value={status}
+            onChange={(value: string | undefined) => {
+              setStatus(value);
+              setCursor(undefined);
+              setPrevious([]);
+            }}
+            allowClear
+            placeholder="全部核实状态"
+            style={{ width: 160 }}
+            options={['待核实', '已核实'].map((value: string) => ({
+              label: value,
+              value,
+            }))}
+          />
+          <Button onClick={() => data.refetch()} loading={data.isFetching}>
+            刷新
+          </Button>
+        </div>
+        {data.error ? (
+          <Alert
+            type="error"
+            message={getApiErrorMessage(data.error)}
+            action={<Button onClick={() => data.refetch()}>重试</Button>}
+          />
+        ) : (
+          <Table<BusinessRecord>
+            rowKey="id"
+            loading={data.isFetching}
+            columns={columns}
+            dataSource={data.data?.items ?? []}
+            scroll={{ x: 1250 }}
+            pagination={false}
+          />
+        )}
+        <div className="directory-pagination">
+          <span>第 {previous.length + 1} 页</span>
+          <div>
+            <Button
+              disabled={!previous.length || data.isFetching}
+              onClick={() => {
+                setCursor(previous[previous.length - 1]);
+                setPrevious(previous.slice(0, -1));
+              }}
+            >
+              上一页
+            </Button>
+            <Button
+              disabled={!data.data?.hasMore || data.isFetching}
+              onClick={() => {
+                setPrevious([...previous, cursor]);
+                setCursor(data.data?.nextCursor);
+              }}
+            >
+              下一页
+            </Button>
+          </div>
+        </div>
+      </section>
+      <Modal
+        title={selected?.name || '子系统档案'}
+        open={Boolean(selected)}
+        footer={null}
+        onCancel={() => setSelected(null)}
+        width={760}
+      >
+        {selected && (
+          <dl className="master-profile">
+            <dt>所属项目</dt>
+            <dd>{projects(selected)}</dd>
+            {[
+              '软件类型',
+              '解决方案标签',
+              '业务系统parkcode',
+              '来源parkcode',
+              '关联合同',
+              '授权有效期',
+              '实例核实状态',
+            ].map((field: string) => (
+              <div key={field}>
+                <dt>
+                  {field === '来源parkcode' ? '来源ParkCode（待核实）' : field}
+                </dt>
+                <dd>{display(selected, field)}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </Modal>
+    </div>
+  );
 }
