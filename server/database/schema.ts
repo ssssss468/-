@@ -467,11 +467,9 @@ export const dlyTicket = pgTable("dly_ticket", {
   updatedBy: userProfile("_updated_by"),
 }, (table) => [
   uniqueIndex("dly_ticket_ticket_no_key").on(table.ticketNo),
-  // Complex index: CREATE UNIQUE INDEX dly_whole_order ON dly_ticket USING btree (project_id, ((delivery_fields ->> 'orderNo'::text))) WHERE (((ticket_type)::text = 'delivery'::text) AND (COALESCE((delivery_fields ->> 'orderNo'::text), ''::text) <> ''::text) AND (COALESCE((delivery_fields ->> 'serviceMaterialCode'::text), ''::text) = ''::text)),
   index("dly_ticket_type_status_idx").on(table.ticketType, table.status),
   index("dly_ticket_project_idx").on(table.projectId),
   index("dly_ticket_handler_idx").on(table.handlerStaffId),
-  // Complex index: CREATE UNIQUE INDEX dly_contract_order ON dly_ticket USING btree (contract_id, ((delivery_fields ->> 'orderNo'::text))) WHERE (((ticket_type)::text = 'delivery'::text) AND (COALESCE((delivery_fields ->> 'orderNo'::text), ''::text) <> ''::text) AND (COALESCE((delivery_fields ->> 'serviceMaterialCode'::text), ''::text) = ''::text)),
 ]);
 
 export const dlyTicketExecRecord = pgTable("dly_ticket_exec_record", {

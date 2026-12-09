@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>交付工单 · 艾服务</title>
+<style>
+:root{
+  --primary:#0080ff;
+  --primary-bg:#e6f1ff;
+  --text-title:#202a3a;
+  --text-body:rgba(31,34,41,.88);
+  --text-muted:#8f949e;
+  --text-label:#64739b;
+  --border-input:#dfe2e7;
+  --border-btn:rgba(0,0,0,.1);
+  --danger:#e34d59;
+  --font-base:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --radius-input:6px;
+  --radius-btn:10px;
+  --m-control-h:44px;
+  --m-btn-h:44px;
+  --safe-bottom:env(safe-area-inset-bottom, 0px);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;}
+body{
+  font-family:var(--font-base);color:var(--text-body);
+  background:#f5f7fa;font-size:15px;line-height:22px;
+  -webkit-font-smoothing:antialiased;min-height:100vh;
+}
+/* ===== 顶栏 ===== */
+.topbar{
+  position:sticky;top:0;z-index:50;
+  display:flex;align-items:center;gap:8px;
+  height:52px;padding:0 8px;
+  background:#fff;border-bottom:1px solid var(--border-input);
+}
+.topbar .back{
+  width:40px;height:40px;border:none;background:none;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;flex-shrink:0;border-radius:8px;color:var(--text-title);
+}
+.topbar .back:active{background:#f0f2f5;}
+.topbar .back svg{width:22px;height:22px;}
+.topbar h1{
+  flex:1;font-size:17px;font-weight:600;color:var(--text-title);
+  text-align:center;margin-right:40px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+/* ===== 列表视图 ===== */
+.home-wrap{max-width:560px;margin:0 auto;padding:24px 16px calc(24px + var(--safe-bottom));}
+.home-hello{font-size:14px;color:var(--text-label);margin:4px 2px 16px;}
+.home-hello b{color:var(--text-title);font-weight:600;}
+.mod-card{
+  display:flex;align-items:center;gap:14px;
+  background:#fff;border-radius:14px;
+  padding:20px 18px;margin-bottom:14px;
+  box-shadow:0 1px 3px rgba(16,24,40,.06);
+  cursor:pointer;user-select:none;
+  transition:transform .1s, box-shadow .15s;
+  border:1px solid transparent;
+  width:100%;text-align:left;font-family:var(--font-base);
+}
+.mod-card:active{transform:scale(.985);box-shadow:0 1px 2px rgba(16,24,40,.08);}
+.mod-card .icon{
+  width:52px;height:52px;border-radius:12px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+}
+.mod-card .icon.create{background:var(--primary-bg);color:var(--primary);}
+.mod-card .icon svg{width:26px;height:26px;}
+.mod-card .body{flex:1;min-width:0;}
+.mod-card .t{font-size:17px;font-weight:600;color:var(--text-title);line-height:24px;display:flex;align-items:center;gap:8px;}
+.mod-card .d{font-size:13px;color:var(--text-label);margin-top:3px;line-height:18px;}
+.mod-card .chev{color:#c1c7d0;flex-shrink:0;}
+.list-title{font-size:14px;font-weight:600;color:var(--text-muted);letter-spacing:.5px;margin:22px 2px 10px;}
+.t-card{
+  background:#fff;border-radius:12px;padding:14px 16px;margin-bottom:12px;
+  box-shadow:0 1px 2px rgba(16,24,40,.05);
+}
+.t-card .row1{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+.t-card .no{font-size:15px;font-weight:600;color:var(--primary);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.badge{display:inline-block;padding:1px 8px;border-radius:4px;font-size:12px;line-height:20px;flex-shrink:0;}
+.badge-blue{background:var(--primary-bg);color:var(--primary);}
+.badge-green{background:#edf8f0;color:#1b9a56;}
+.badge-orange{background:#fff6e8;color:#dc8a00;}
+.t-card .row2{font-size:13px;color:var(--text-body);line-height:20px;margin-bottom:4px;display:flex;gap:6px;}
+.t-card .row2 .k{color:var(--text-muted);flex-shrink:0;}
+.t-card .row2 .v{flex:1;min-width:0;word-break:break-all;}
+.t-card .time{font-size:12px;color:var(--text-label);margin-top:6px;}
+.t-card .foot{display:flex;align-items:center;justify-content:space-between;margin-top:8px;}
+.t-card .foot .time{margin-top:0;}
+.link-btn{border:none;background:none;padding:4px 8px;margin:-4px -8px;font-size:13px;color:var(--primary);cursor:pointer;font-family:var(--font-base);border-radius:6px;}
+.link-btn:active{background:var(--primary-bg);}
+/* 工单详情浮层 */
+.detail-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:110;opacity:0;pointer-events:none;transition:opacity .2s;}
+.detail-mask.show{opacity:1;pointer-events:auto;}
+.detail-sheet{position:fixed;left:0;right:0;bottom:0;z-index:111;background:#fff;border-radius:16px 16px 0 0;max-height:82vh;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .25s ease-out;}
+.detail-sheet.show{transform:translateY(0);}
+.detail-sheet .dt-head{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 12px;border-bottom:1px solid #f0f2f5;flex-shrink:0;}
+.detail-sheet .dt-head-l{display:flex;align-items:center;gap:10px;min-width:0;}
+.detail-sheet .dt-no{font-size:17px;font-weight:600;color:var(--primary);}
+.detail-sheet .dt-close{width:32px;height:32px;border:none;background:#f0f2f5;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-muted);font-size:16px;flex-shrink:0;}
+.detail-sheet .dt-body{flex:1;overflow-y:auto;padding:6px 16px 12px;-webkit-overflow-scrolling:touch;}
+.detail-sheet .dt-row{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #f7f8fa;font-size:14px;line-height:20px;}
+.detail-sheet .dt-row:last-child{border-bottom:none;}
+.detail-sheet .dt-k{color:var(--text-muted);flex-shrink:0;width:96px;}
+.detail-sheet .dt-v{flex:1;min-width:0;color:var(--text-title);word-break:break-all;}
+.detail-sheet .dt-empty{padding:36px 0;text-align:center;color:var(--text-muted);font-size:14px;}
+.detail-sheet .dt-foot{flex-shrink:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #f0f2f5;font-size:12px;color:var(--text-label);}
+.t-card .hint-sync{font-size:12px;color:#dc8a00;margin-top:4px;}
+.empty{text-align:center;padding:36px 20px;color:var(--text-muted);}
+.empty .icon{font-size:40px;margin-bottom:12px;opacity:.4;}
+.empty .t{font-size:15px;color:var(--text-title);margin-bottom:4px;}
+.empty .d{font-size:13px;line-height:20px;}
+.foot-note{margin-top:26px;text-align:center;font-size:12px;color:var(--text-muted);line-height:20px;padding:0 12px;}
+.foot-note .tag-live{color:#1b9a56;}
+.foot-note .tag-demo{color:#dc8a00;}
+/* ===== 创建视图（表单） ===== */
+.form-scroll{padding:12px 16px calc(86px + var(--safe-bottom));max-width:560px;margin:0 auto;}
+.group-title{font-size:14px;font-weight:600;color:var(--text-muted);letter-spacing:.5px;margin:18px 0 4px;}
+.group-title:first-child{margin-top:4px;}
+.field-card{background:#fff;border-radius:12px;padding:2px 16px;margin-top:8px;box-shadow:0 1px 2px rgba(16,24,40,.04);}
+.field{padding:12px 0;border-bottom:1px solid #f0f2f5;}
+.field:last-child{border-bottom:none;}
+.field .lab{display:flex;align-items:center;gap:2px;font-size:14px;color:var(--text-title);line-height:20px;margin-bottom:8px;}
+.field .lab .req{color:var(--danger);font-weight:600;}
+.field .lab .hint{margin-left:auto;font-size:12px;color:var(--text-label);}
+.control{
+  display:flex;align-items:center;gap:8px;
+  min-height:var(--m-control-h);
+  border:1px solid var(--border-input);border-radius:var(--radius-input);
+  padding:0 12px;background:#fff;
+  transition:border-color .15s, box-shadow .15s;
+  font-size:15px;
+}
+.control:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px rgba(0,128,255,.12);}
+.control input{flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:16px;font-family:var(--font-base);color:var(--text-title);line-height:24px;}
+.control input::placeholder{color:#9aa3b2;font-size:15px;}
+.control.invalid{border-color:var(--danger);}
+textarea.control{padding:10px 12px;resize:none;font-size:16px;font-family:var(--font-base);color:var(--text-title);line-height:22px;min-height:88px;}
+textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
+.trigger{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  min-height:var(--m-control-h);
+  border:1px solid var(--border-input);border-radius:var(--radius-input);
+  padding:0 12px;background:#fff;font-size:15px;
+  cursor:pointer;user-select:none;
+  transition:border-color .15s, box-shadow .15s;
+  width:100%;text-align:left;font-family:var(--font-base);
+}
+.trigger:active{border-color:var(--primary);background:#fafcff;}
+.trigger .val{flex:1;min-width:0;color:var(--text-title);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:20px;}
+.trigger .val.placeholder{color:#9aa3b2;}
+.trigger .arrow{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid #9aa3b2;flex-shrink:0;}
+.trigger.invalid{border-color:var(--danger);}
+.trigger[readonly-ctx="1"]{background:#f8f9fb;}
+.trigger[readonly-ctx="1"] .val{color:var(--text-muted);font-size:14px;}
+.trigger[readonly-ctx="1"] .val.filled{color:var(--text-body);}
+.sheet-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:100;opacity:0;pointer-events:none;transition:opacity .2s;}
+.sheet-mask.show{opacity:1;pointer-events:auto;}
+.sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:101;
+  background:#fff;border-radius:16px 16px 0 0;
+  max-height:72vh;display:flex;flex-direction:column;
+  transform:translateY(100%);transition:transform .25s ease-out;
+  padding-bottom:var(--safe-bottom);
+}
+.sheet.show{transform:translateY(0);}
+.sheet .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px;border-bottom:1px solid #f0f2f5;flex-shrink:0;}
+.sheet .sheet-head .t{font-size:16px;font-weight:600;color:var(--text-title);}
+.sheet .sheet-head .close{width:32px;height:32px;border:none;background:#f0f2f5;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-muted);font-size:16px;}
+.sheet .sheet-search{padding:10px 16px 4px;flex-shrink:0;}
+.sheet .sheet-search input{width:100%;height:40px;border:1px solid var(--border-input);border-radius:8px;padding:0 12px;font-size:15px;font-family:var(--font-base);outline:none;color:var(--text-title);}
+.sheet .sheet-search input:focus{border-color:var(--primary);}
+.sheet .sheet-list{flex:1;overflow-y:auto;padding:6px 8px 12px;-webkit-overflow-scrolling:touch;}
+.sheet .opt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 12px;border-radius:8px;font-size:15px;color:var(--text-title);cursor:pointer;line-height:21px;}
+.sheet .opt:active{background:#f5f7fa;}
+.sheet .opt.selected{background:var(--primary-bg);color:var(--primary);font-weight:500;}
+.sheet .opt .sub{display:block;font-size:12px;color:var(--text-label);margin-top:2px;line-height:16px;}
+.sheet .opt .check{color:var(--primary);font-weight:700;flex-shrink:0;}
+.sheet .sheet-empty{padding:36px 0;text-align:center;color:var(--text-muted);font-size:14px;}
+.geo-cascade{display:flex;gap:8px;}
+.geo-cascade .trigger{flex:1;min-width:0;padding:0 8px;}
+.geo-cascade .trigger .arrow{display:none;}
+.geo-row{display:flex;gap:8px;align-items:stretch;}
+.geo-row .control{flex:1;min-width:0;}
+.geo-row .pick-btn{
+  flex-shrink:0;min-height:var(--m-control-h);
+  border:1px solid var(--border-btn);border-radius:var(--radius-input);
+  background:#fff;color:var(--primary);font-size:14px;font-weight:500;
+  padding:0 14px;cursor:pointer;font-family:var(--font-base);
+  display:flex;align-items:center;justify-content:center;gap:4px;
+}
+.geo-row .pick-btn:active{background:var(--primary-bg);}
+.submit-bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:60;
+  display:flex;gap:10px;align-items:center;
+  padding:10px 16px calc(10px + var(--safe-bottom));
+  background:#fff;border-top:1px solid var(--border-input);
+  box-shadow:0 -2px 10px rgba(16,24,40,.06);
+  max-width:560px;margin:0 auto;
+}
+.submit-bar .btn{
+  flex:1;height:var(--m-btn-h);border-radius:var(--radius-btn);
+  font-size:16px;font-weight:500;cursor:pointer;border:none;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-base);
+}
+.submit-bar .btn-cancel{flex:0 0 88px;background:#fff;border:1px solid var(--border-btn);color:var(--text-title);}
+.submit-bar .btn-submit{background:var(--primary);color:#f9fafb;}
+.submit-bar .btn-submit:active{background:#006fe0;}
+.submit-bar .btn-submit:disabled{opacity:.5;}
+.success-overlay{
+  position:fixed;inset:0;z-index:200;background:#fff;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity .25s;
+  padding:0 32px;text-align:center;
+}
+.success-overlay.show{opacity:1;pointer-events:auto;}
+.success-overlay .icon{width:72px;height:72px;border-radius:50%;background:#edf8f0;display:flex;align-items:center;justify-content:center;margin-bottom:20px;}
+.success-overlay .icon svg{width:36px;height:36px;}
+.success-overlay h2{font-size:19px;font-weight:600;color:var(--text-title);margin-bottom:8px;}
+.success-overlay .order-no{font-size:15px;color:var(--primary);font-weight:600;margin-bottom:6px;}
+.success-overlay .desc{font-size:14px;color:var(--text-label);line-height:22px;margin-bottom:32px;}
+.success-overlay .btn{
+  width:100%;max-width:320px;height:var(--m-btn-h);border-radius:var(--radius-btn);
+  font-size:16px;font-weight:500;border:none;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;font-family:var(--font-base);
+}
+.success-overlay .btn-primary{background:var(--primary);color:#f9fafb;margin-bottom:12px;}
+.success-overlay .btn-plain{background:#fff;border:1px solid var(--border-btn);color:var(--text-title);}
+.toast{
+  position:fixed;left:50%;bottom:calc(120px + var(--safe-bottom));transform:translateX(-50%);
+  background:rgba(23,30,42,.9);color:#fff;font-size:14px;
+  padding:9px 18px;border-radius:8px;z-index:300;
+  opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;max-width:86vw;
+}
+.toast.show{opacity:1;}
+/* PC 浏览（宽视口）：居中收窄模拟手机 */
+@media (min-width:600px){
+  body{background:#eef1f5;}
+  .topbar{max-width:560px;left:0;right:0;margin:0 auto;}
+  .submit-bar{max-width:560px;}
+  /* 宽视口：弹窗整体居中（移动端仍保持底部弹出） */
+  .sheet,.detail-sheet{
+    left:50%;right:auto;top:50%;bottom:auto;
+    width:calc(100% - 32px);max-width:560px;
+    border-radius:16px;
+    transform:translate(-50%,calc(-50% + 24px));
+    opacity:0;transition:transform .25s ease-out,opacity .25s ease-out;
+  }
+  .sheet.show,.detail-sheet.show{transform:translate(-50%,-50%);opacity:1;}
+}
+</style>
+</head>
+<body>
+
+<!-- ========== 视图一：工单列表（首页） ========== -->
+<div id="viewList">
+  <header class="topbar">
+    <button class="back" id="btnHomeBack" aria-label="返回" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <h1>交付工单</h1>
+  </header>
+
+  <div class="home-wrap">
+    <div class="home-hello">你好，<b id="helloUser">移动端用户</b></div>
+
+    <!-- 创建工单 -->
+    <button class="mod-card" id="cardCreate" type="button">
+      <span class="icon create">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+      </span>
+      <span class="body">
+        <span class="t">创建工单</span>
+        <span class="d">新建交付工单，提交后流转至 PC 端列表</span>
+      </span>
+      <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+    </button>
+
+    <div class="list-title" id="listTitle" style="display:none;">已提交工单</div>
+    <div id="ticketList"></div>
+
+    <div class="foot-note" id="footNote"></div>
+  </div>
+</div>
+
+<!-- ========== 视图二：新建交付工单（表单） ========== -->
+<div id="viewForm" style="display:none;">
+  <header class="topbar">
+    <button class="back" id="btnBack" aria-label="返回" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <h1>新建交付工单</h1>
+  </header>
+
+  <form id="ticketForm" novalidate>
+  <div class="form-scroll">
+
+    <div class="group-title">基础信息</div>
+    <div class="field-card">
+
+      <div class="field">
+        <div class="lab"><span class="req">*</span> 销售合同</div>
+        <button type="button" class="trigger" id="fContract" data-required="1">
+          <span class="val placeholder">请选择销售合同</span><span class="arrow"></span>
+        </button>
+      </div>
+
+      <div class="field">
+        <div class="lab">项目名称 <span class="hint">创建后由指定人员关联项目</span></div>
+        <div class="control" style="background:#f8f9fb;border-style:dashed;">
+          <input type="text" id="fProjectName" placeholder="自动关联，无需填写" disabled />
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="lab"><span class="req">*</span> 关联订单</div>
+        <button type="button" class="trigger" id="fOrder" data-required="1">
+          <span class="val placeholder">请先选择销售合同</span><span class="arrow"></span>
+        </button>
+      </div>
+
+      <div class="field">
+        <div class="lab"><span class="req">*</span> 销售员 <span class="hint">选合同后自动带出</span></div>
+        <button type="button" class="trigger" id="fSalesman" readonly-ctx="1">
+          <span class="val placeholder">待选择合同</span>
+        </button>
+      </div>
+
+      <div class="field">
+        <div class="lab">服务等级</div>
+        <button type="button" class="trigger" id="fSla">
+          <span class="val placeholder">请选择服务等级</span><span class="arrow"></span>
+        </button>
+      </div>
+
+      <div class="field">
+        <div class="lab">施工要求</div>
+        <textarea class="control" id="fBuildReq" rows="2" placeholder="选合同后自动带出，可修改"></textarea>
+      </div>
+
+      <div class="field">
+        <div class="lab">调试要求</div>
+        <textarea class="control" id="fDebugReq" rows="2" placeholder="请输入调试要求"></textarea>
+      </div>
+
+      <div class="field">
+        <div class="lab"><span class="req">*</span> 验收要求 <span class="hint" id="fAcceptReqHint">选合同后自动带出</span></div>
+        <textarea class="control" id="fAcceptReq" rows="2" placeholder="待选择合同" disabled style="background:#f8f9fb;"></textarea>
+      </div>
+
+      <div class="field">
+        <div class="lab"><span class="req">*</span> 勘察单号 <span class="hint">选合同后自动带出</span></div>
+        <button type="button" class="trigger" id="fSurveyNo" readonly-ctx="1">
+          <span class="val placeholder">待选择合同</span>
+        </button>
+      </div>
+
+      <div class="field">
+        <div class="lab">勘察清单</div>
+        <textarea class="control" id="fSurveyList" rows="2" placeholder="选合同后自动带出，可修改"></textarea>
+      </div>
+
+    </div>
+
+    <div class="group-title">服务信息</div>
+    <div class="field-card">
+
+      <div class="field">
+        <div class="lab"><span class="req">*</span> 所在地区</div>
+        <div class="geo-cascade">
+          <button type="button" class="trigger" id="fProvince" data-required="1"><span class="val placeholder">选择省</span><span class="arrow"></span></button>
+          <button type="button" class="trigger" id="fCity" data-required="1"><span class="val placeholder">选择市</span><span class="arrow"></span></button>
+          <button type="button" class="trigger" id="fDistrict" data-required="1"><span class="val placeholder">选择区</span><span class="arrow"></span></button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="lab"><span class="req">*</span> 经纬度</div>
+        <div class="geo-row">
+          <div class="control">
+            <input type="text" id="fLatLng" placeholder="请选择位置" readonly />
+          </div>
+          <button type="button" class="pick-btn" id="btnPickLocation">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            选择位置
+          </button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="lab"><span class="req">*</span> 详细地址</div>
+        <div class="control"><input type="text" id="fAddress" placeholder="请输入详细地址" data-required="1" /></div>
+      </div>
+
+      <div class="field">
+        <div class="lab"><span class="req">*</span> 车场联系人</div>
+        <div class="control"><input type="text" id="fContact" placeholder="请输入车场联系人" data-required="1" /></div>
+      </div>
+
+      <div class="field">
+        <div class="lab"><span class="req">*</span> 联系方式</div>
+        <div class="control"><input type="tel" id="fContactPhone" placeholder="请输入手机号码" data-required="1" inputmode="numeric" maxlength="11" /></div>
+      </div>
+
+      <div class="field">
+        <div class="lab">运营方/使用方信息</div>
+        <div class="control"><input type="text" id="fOperator" placeholder="请输入运营方/使用方信息" /></div>
+      </div>
+
+      <div class="field">
+        <div class="lab">运营方/使用方联系方式</div>
+        <div class="control"><input type="tel" id="fOperatorPhone" placeholder="请输入联系方式" inputmode="numeric" maxlength="20" /></div>
+      </div>
+
+      <div class="field">
+        <div class="lab">项目负责人 <span class="hint">按服务网格自动匹配</span></div>
+        <button type="button" class="trigger" id="fManager" readonly-ctx="1">
+          <span class="val placeholder">尚未匹配到服务网格的网格员</span>
+        </button>
+      </div>
+
+    </div>
+
+  </div>
+
+  <div class="submit-bar">
+    <button type="button" class="btn btn-cancel" id="btnCancel">取消</button>
+    <button type="submit" class="btn btn-submit" id="btnSubmit">提交工单</button>
+  </div>
+  </form>
+</div>
+
+<!-- 底部弹出选择面板 -->
+<div class="sheet-mask" id="sheetMask"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true">
+  <div class="sheet-head">
+    <span class="t" id="sheetTitle">请选择</span>
+    <button type="button" class="close" id="sheetClose">✕</button>
+  </div>
+  <div class="sheet-search" id="sheetSearchWrap" style="display:none;">
+    <input type="text" id="sheetSearch" placeholder="输入合同号或名称" />
+  </div>
+  <div class="sheet-list" id="sheetList"></div>
+</div>
+
+<!-- 提交成功浮层 -->
+<div class="success-overlay" id="successOverlay">
+  <div class="icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#1b9a56" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+  </div>
+  <h2>工单提交成功</h2>
+  <div class="order-no" id="successOrderNo"></div>
+  <div class="desc">工单已提交并流转至 PC 端「交付工单」列表<br/>可在下方列表中查看</div>
+  <button type="button" class="btn btn-primary" id="btnGoList">返回工单列表</button>
+  <button type="button" class="btn btn-plain" id="btnGoPc">前往 PC 端列表查看</button>
+</div>
+
+<!-- 工单详情浮层 -->
+<div class="detail-mask" id="detailMask"></div>
+<div class="detail-sheet" id="detailSheet" role="dialog" aria-modal="true">
+  <div class="dt-head">
+    <div class="dt-head-l">
+      <div class="dt-no" id="dtNo">—</div>
+      <span class="badge" id="dtBadge">—</span>
+    </div>
+    <button type="button" class="dt-close" id="dtClose" aria-label="关闭">✕</button>
+  </div>
+  <div class="dt-body" id="dtBody"></div>
+  <div class="dt-foot" id="dtSource"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+ * 艾服务 · 交付工单（单文件应用：列表视图 + 创建表单视图）
+ * 字段契约来源：妙搭 PC 端创建弹窗实测（2026-12-09）
+ * 销售合同数据源：妙搭合同归档库 archive/contracts（同源实时），
+ *   非妙搭环境自动回退演示数据。
+ * 单文件双视图：视图切换不换页，沙箱 iframe（预览面板，opaque origin，
+ *   localStorage 抛 SecurityError）下内存数据全程存活，提交后列表立即展示。
+ * 真实态：submitTicketToApi() 中接入妙搭/后端 API（见 TODO 标记）。
+ * ========================================================= */
+
+/* ---------- 安全存储：localStorage 被禁用（沙箱 iframe）时回退内存 ---------- */
+var safeStorage = (function(){
+  var mem = {}, ok = false;
+  try {
+    var tk = '__aiservice_probe__';
+    localStorage.setItem(tk, '1'); localStorage.removeItem(tk);
+    ok = true;
+  } catch(e){ ok = false; }
+  return {
+    available: ok,
+    get: function(k){
+      if (ok) { try { return localStorage.getItem(k); } catch(e){} }
+      return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null;
+    },
+    set: function(k, v){
+      if (ok) { try { localStorage.setItem(k, v); return; } catch(e){} }
+      mem[k] = String(v);
+    },
+    remove: function(k){
+      if (ok) { try { localStorage.removeItem(k); return; } catch(e){} }
+      delete mem[k];
+    }
+  };
+})();
+
+/* 沙箱下从其它页面带过来的工单（URL 参数），合并进本页数据 */
+function ticketsFromUrl(){
+  try {
+    var m = /[?&]tickets=([^&]+)/.exec(location.search);
+    if (!m) return [];
+    var arr = JSON.parse(decodeURIComponent(m[1]));
+    return Array.isArray(arr) ? arr : [];
+  } catch(e){ return []; }
+}
+
+/* ---------- 妙搭环境与归档库接口 ---------- */
+var MIAODA_APP_BASE = '/app/app_17jva2s4uvj';
+var CONTRACTS_API = MIAODA_APP_BASE + '/api/delivery-migrated/archive/contracts?page=1&pageSize=50&status=effective';
+function detectMiaodaOrigin(){
+  var h = location.hostname || '';
+  if (/(^|\.)feishuapp\.com$/.test(h) || /(^|\.)miaoda\.feishu\.cn$/.test(h)) return true;
+  if (!h && window.parent !== window) {
+    try {
+      var ph = window.parent.location.hostname || '';
+      if (/(^|\.)feishuapp\.com$/.test(ph) || /(^|\.)miaoda\.feishu\.cn$/.test(ph)) return true;
+    } catch(e) {}
+  }
+  return false;
+}
+var IS_MIAODA_ORIGIN = detectMiaodaOrigin();
+var contractsLoadState = 'demo'; /* demo | loading | live | failed */
+
+/* 自动发现应用 CSRF token（x-suda-csrf-token）：
+   妙搭为 cookie 双提交模式——cookie suda-csrf-token 即 token，直接读；
+   cookie 缺失时 hook XHR setRequestHeader 兜底抓应用自身请求。 */
+function discoverSudaCsrf(){
+  return new Promise(function(resolve){
+    if (window.__sudaCsrfToken) return resolve(window.__sudaCsrfToken);
+    var m = /(?:^|;\s*)suda-csrf-token=([^;]+)/.exec(document.cookie);
+    if (m && /^[0-9a-f]{16,}$/i.test(m[1])) { window.__sudaCsrfToken = m[1]; return resolve(m[1]); }
+    var token = null;
+    try {
+      var origSet = XMLHttpRequest.prototype.setRequestHeader;
+      XMLHttpRequest.prototype.setRequestHeader = function(name, value){
+        if (name && String(name).toLowerCase() === 'x-suda-csrf-token' && value && !token) token = value;
+        return origSet.apply(this, arguments);
+      };
+      var x = new XMLHttpRequest();
+      x.open('GET', MIAODA_APP_BASE + '/api/service-center/metadata', true);
+      x.withCredentials = true;
+      x.send();
+    } catch(e){ /* ignore */ }
+    var tries = 0;
+    var timer = setInterval(function(){
+      tries++;
+      if (token || tries >= 8) {
+        clearInterval(timer);
+        if (token) window.__sudaCsrfToken = token;
+        resolve(token || '');
+      }
+    }, 250);
+  });
+}
+
+/* 归档库记录 → 页面合同对象（归档库不含销售员/验收要求/勘察单号，选中时异步拉 create-context 补全） */
+function mapLiveContract(it){
+  return {
+    id: it.docNo, name: it.title,
+    recordId: it.id || '',
+    salesman: '', acceptReq: '', surveyNo: '', buildReq: '', surveyList: '',
+    acceptReqCode: '', salesUserId: '', /* create-context 回填（提交真实接口用） */
+    ctxLoaded: false,
+    orderNo: it.orderNo || '',
+    debugMode: it.debugMode || '',
+    needConstruction: !!it.needConstruction,
+    warrantyStartRule: it.warrantyStartRule || '',
+    warrantyMonths: it.warrantyMonths,
+    remark: it.remark || '',
+    projectName: it.projectName || '',
+    live: true
+  };
+}
+
+/* 选中实时合同后拉 create-context 补全 source（销售员/服务等级/勘察单号/验收要求枚举） */
+function loadContractContext(c){
+  if (!c || !c.live || c.ctxLoaded) return;
+  c.ctxLoaded = true; /* 防重复拉取 */
+  var token = miaodaCsrfToken();
+  var url = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/contracts/' + encodeURIComponent(c.recordId) + '/create-context';
+  fetch(url, {credentials:'include', headers:{'accept':'application/json', 'x-suda-csrf-token': token}})
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(ctx){
+      if (!ctx) return;
+      var s = ctx.source || {};
+      c.salesUserId = s.salesUserId || '';
+      c.acceptReqCode = s.acceptanceRequirement || '';
+      c.surveyNo = s.surveyTicketNo || c.surveyNo;
+      c.serviceLevel = s.serviceLevel || '';
+      /* 映射表：枚举 → 中文展示（与 PC 端 i2 映射一致） */
+      var AR_MAP = {online:'线上验收', offline_customer:'线下验收-客户模板', offline_ours:'线下验收-我方模板', none:'无需验收'};
+      c.acceptReq = AR_MAP[s.acceptanceRequirement] || c.acceptReq;
+      /* UI 回填（若用户当前还选着这份合同） */
+      if (state.contract === c) {
+        setTriggerVal($('fSalesman'), c.salesman, true);
+        var ar = $('fAcceptReq');
+        if (c.acceptReq) { ar.value = c.acceptReq; $('fAcceptReqHint').textContent = '已自动带出'; }
+        setTriggerVal($('fSurveyNo'), c.surveyNo, true);
+      }
+    })
+    .catch(function(){ c.ctxLoaded = false; /* 失败允许重试 */ });
+}
+
+function loadContractsLive(){
+  if (!IS_MIAODA_ORIGIN) { return; /* 非妙搭环境保持演示数据 */ }
+  contractsLoadState = 'loading';
+  discoverSudaCsrf().then(function(token){
+    var headers = token ? {'x-suda-csrf-token': token} : {};
+    return fetch(CONTRACTS_API, {credentials:'include', headers: headers})
+      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(j){
+        var items = (j.items || []).filter(function(x){ return x.docType === 'sales_contract'; });
+        if (!items.length) throw new Error('归档库无有效合同');
+        CONTRACTS = items.map(mapLiveContract);
+        contractsLoadState = 'live';
+        showToast('已加载 ' + CONTRACTS.length + ' 份有效合同（归档库实时）');
+      });
+  }).catch(function(e){
+    contractsLoadState = 'failed';
+    showToast('归档合同加载失败(' + (e.message || e) + ')，使用演示数据');
+  });
+}
+
+/* 关联订单：实时合同取记录自带 orderNo；演示合同走演示映射 */
+function ordersFor(cid){
+  var c = CONTRACTS.filter(function(x){ return x.id === cid; })[0];
+  if (c && c.live) return c.orderNo ? [{id:c.orderNo, name:c.orderNo}] : [];
+  return ORDERS_BY_CONTRACT[cid] || [];
+}
+
+/* ---------- 演示数据（归档库加载失败/非妙搭环境时兜底） ---------- */
+var CONTRACTS = [
+  {id:'DOC-202612-004', name:'【评审测试20261207】stage-acceptance-online-basic', salesman:'苏柳方', acceptReq:'按合同验收标准执行线上验收', surveyNo:'KC-202612-004', buildReq:'含 2 次现场勘察与 1 次联合调试', surveyList:'1. 出入口道闸 2. 收费系统 3. 监控点位'},
+  {id:'DOC-202612-003', name:'【评审测试20261207】stage-debugging-onsite-basic',  salesman:'苏柳方', acceptReq:'现场调试完成后出具调试报告', surveyNo:'KC-202612-003', buildReq:'设备上电联调，含旧系统切换', surveyList:'1. 服务器机房 2. 网络拓扑 3. 前端设备'},
+  {id:'DOC-202612-002', name:'【评审测试20261207】stage-debugging-remote-basic',  salesman:'苏柳方', acceptReq:'远程调试验收，截图留存',     surveyNo:'KC-202612-002', buildReq:'远程接入调试，无需到场', surveyList:'1. 远程接入账号 2. 带宽检测'},
+  {id:'DOC-202612-001', name:'【评审测试20261207】none-online-basic',             salesman:'苏柳方', acceptReq:'按乙方交付清单逐项验收',     surveyNo:'KC-202612-001', buildReq:'标准交付流程', surveyList:'1. 交付清单核对'}
+];
+var ORDERS_BY_CONTRACT = {
+  'DOC-202612-004':[{id:'REVIEW-stage-acceptance-online-basic',name:'REVIEW-stage-acceptance-online-basic'}],
+  'DOC-202612-003':[{id:'REVIEW-stage-debugging-onsite-basic',name:'REVIEW-stage-debugging-onsite-basic'}],
+  'DOC-202612-002':[{id:'REVIEW-stage-debugging-remote-basic',name:'REVIEW-stage-debugging-remote-basic'}],
+  'DOC-202612-001':[{id:'REVIEW-none-online-basic',name:'REVIEW-none-online-basic'}]
+};
+var SLA_OPTIONS = ['SLA-A','SLA-B','SLA-C'];
+/* 省市区演示数据：覆盖常用省市；真实接入后替换为完整行政区划接口 */
+var GEO = {
+  '北京市':['北京市'], '天津市':['天津市'], '上海市':['上海市'], '重庆市':['重庆市'],
+  '广东省':['广州市','深圳市','珠海市','佛山市','东莞市'],
+  '江苏省':['南京市','苏州市','无锡市','常州市'],
+  '浙江省':['杭州市','宁波市','温州市'],
+  '山东省':['济南市','青岛市','烟台市'],
+  '四川省':['成都市','绵阳市'],
+  '湖北省':['武汉市','宜昌市'],
+  '湖南省':['长沙市','株洲市'],
+  '河南省':['郑州市','洛阳市'],
+  '福建省':['福州市','厦门市'],
+  '安徽省':['合肥市'],
+  '河北省':['石家庄市'],
+  '辽宁省':['沈阳市','大连市']
+};
+var DISTRICTS = {
+  '广州市':['天河区','海珠区','越秀区','白云区','番禺区','黄埔区'],
+  '深圳市':['南山区','福田区','罗湖区','宝安区','龙岗区'],
+  '珠海市':['香洲区','斗门区','金湾区'],
+  '佛山市':['禅城区','南海区','顺德区'],
+  '东莞市':['东城街道','南城街道'],
+  '南京市':['玄武区','秦淮区','鼓楼区','建邺区'],
+  '苏州市':['姑苏区','虎丘区','吴中区','工业园区'],
+  '无锡市':['梁溪区','滨湖区','新吴区'],
+  '常州市':['天宁区','钟楼区','新北区'],
+  '杭州市':['上城区','拱墅区','西湖区','滨江区','余杭区'],
+  '宁波市':['海曙区','江北区','鄞州区'],
+  '温州市':['鹿城区','龙湾区'],
+  '济南市':['历下区','市中区','槐荫区'],
+  '青岛市':['市南区','市北区','崂山区'],
+  '烟台市':['芝罘区','福山区'],
+  '成都市':['锦江区','青羊区','金牛区','武侯区','高新区'],
+  '绵阳市':['涪城区','游仙区'],
+  '武汉市':['江岸区','江汉区','硚口区','汉阳区','洪山区'],
+  '宜昌市':['西陵区','伍家岗区'],
+  '长沙市':['岳麓区','芙蓉区','天心区','雨花区'],
+  '株洲市':['荷塘区','芦淞区'],
+  '郑州市':['中原区','二七区','金水区'],
+  '洛阳市':['老城区','西工区'],
+  '福州市':['鼓楼区','台江区','仓山区'],
+  '厦门市':['思明区','湖里区'],
+  '合肥市':['蜀山区','庐阳区','包河区'],
+  '石家庄市':['长安区','桥西区'],
+  '沈阳市':['和平区','沈河区','铁西区'],
+  '大连市':['中山区','西岗区','沙河口区'],
+  '北京市':['东城区','西城区','朝阳区','海淀区','丰台区','石景山区'],
+  '天津市':['和平区','河东区','河西区','南开区'],
+  '上海市':['黄浦区','徐汇区','静安区','浦东新区','闵行区'],
+  '重庆市':['渝中区','江北区','南岸区','沙坪坝区']
+};
+
+/* ---------- 状态 ---------- */
+/* 当前用户（演示态）：真实接入后替换为妙搭登录态返回的 user_info */
+var CURRENT_USER = (function(){
+  try {
+    var u = JSON.parse(safeStorage.get('aiservice_current_user') || 'null');
+    if (u && u.id) return u;
+  } catch(e){}
+  return {id:'u_mobile_demo', name:'移动端用户'};
+})();
+
+/* 工单数据中枢：safeStorage 起始 + URL 参数合并 + 本次会话新提交，全视图共享 */
+var sessionTickets = (function(){
+  var list = [];
+  try { list = JSON.parse(safeStorage.get('aiservice_delivery_tickets') || '[]'); } catch(e){}
+  var extra = ticketsFromUrl();
+  if (extra.length){
+    var seen = {}, merged = [];
+    extra.concat(list).forEach(function(t){
+      if (t && t.ticketNo && !seen[t.ticketNo]){ merged.push(t); seen[t.ticketNo] = 1; }
+    });
+    list = merged;
+  }
+  return list;
+})();
+
+var state = {
+  contract:null, order:null, sla:null,
+  province:null, city:null, district:null,
+  ticketSeq: (function(){
+    try { return Number(safeStorage.get('aiservice_ticket_seq') || 4); }
+    catch(e){ return 4; }
+  })() /* 演示：与 PC 端 SC-202612-00x 序号衔接 */
+};
+
+/* ---------- 工具 ---------- */
+function $(id){ return document.getElementById(id); }
+function showToast(msg){
+  var t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._timer); t._timer = setTimeout(function(){ t.classList.remove('show'); }, 2200);
+}
+function setTriggerVal(btn, text, asFilled){
+  var val = btn.querySelector('.val');
+  val.textContent = text || '';
+  val.classList.toggle('placeholder', !text);
+  if (btn.getAttribute('readonly-ctx') === '1') val.classList.toggle('filled', !!asFilled && !!text);
+}
+function clearTrigger(btn, placeholderText){
+  var val = btn.querySelector('.val');
+  val.textContent = placeholderText;
+  val.classList.add('placeholder');
+  val.classList.remove('filled');
+}
+function escapeHtml(s){
+  return String(s||'').replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function formatNow(){
+  var d = new Date();
+  function p(n){ return n < 10 ? '0' + n : '' + n; }
+  return d.getFullYear() + '/' + p(d.getMonth()+1) + '/' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
+/* ---------- 视图切换（单文件内，不换页） ---------- */
+function showView(name){
+  $('viewList').style.display = name === 'list' ? '' : 'none';
+  $('viewForm').style.display = name === 'form' ? '' : 'none';
+  window.scrollTo(0, 0);
+}
+function renderTickets(){
+  var box = $('ticketList');
+  var title = $('listTitle');
+  if (!sessionTickets.length){
+    title.style.display = 'none';
+    box.innerHTML = '<div class="empty"><div class="icon">📋</div>' +
+      '<div class="t">还没有已提交的工单</div>' +
+      '<div class="d">点击上方「创建工单」提交后，工单会展示在这里</div></div>';
+    return;
+  }
+  title.style.display = 'block';
+  box.innerHTML = sessionTickets.map(function(t, idx){
+    return '<div class="t-card">' +
+      '<div class="row1"><span class="no">' + escapeHtml(t.ticketNo) + '</span>' +
+        '<span class="badge ' + badgeClass(t.currentNode) + '">' + escapeHtml(t.currentNode) + '</span></div>' +
+      '<div class="row2"><span class="k">合同</span><span class="v">' + escapeHtml(t.contract) + '</span></div>' +
+      (t.address ? '<div class="row2"><span class="k">地址</span><span class="v">' + escapeHtml((t.province||'') + (t.city||'') + (t.district||'') + ' ' + t.address) + '</span></div>' : '') +
+      '<div class="row2"><span class="k">联系人</span><span class="v">' + escapeHtml(t.contact + ' ' + t.contactPhone) + '</span></div>' +
+      '<div class="foot"><span class="time">创建于 ' + escapeHtml(t.createdAt) + '</span>' +
+        '<button type="button" class="link-btn view-ticket" data-idx="' + idx + '">查看工单</button></div>' +
+      (t.contractLive ? '' : '<div class="hint-sync">演示数据工单</div>') +
+    '</div>';
+  }).join('');
+  /* 卡片「查看工单」按钮 → 打开详情浮层 */
+  Array.prototype.forEach.call(document.querySelectorAll('.view-ticket'), function(btn){
+    btn.addEventListener('click', function(e){
+      e.stopPropagation();
+      openTicketDetail(sessionTickets[Number(this.getAttribute('data-idx'))]);
+    });
+  });
+}
+/* 工单详情浮层 */
+function openTicketDetail(t){
+  if (!t) return;
+  $('dtNo').textContent = t.ticketNo || '—';
+  var b = $('dtBadge');
+  b.textContent = t.currentNode || '—';
+  b.className = 'badge ' + badgeClass(t.currentNode);
+  /* 字段清单：与移动端表单字段契约一致 */
+  var rows = [
+    ['销售合同', t.contract],
+    ['关联订单', t.order],
+    ['销售员', t.salesman],
+    ['服务等级', t.sla],
+    ['施工要求', t.buildReq],
+    ['调试要求', t.debugReq],
+    ['验收要求', t.acceptReq],
+    ['勘察单号', t.surveyNo],
+    ['勘察清单', t.surveyList],
+    ['省/市/区', [t.province, t.city, t.district].filter(Boolean).join(' / ')],
+    ['经纬度', t.latlng],
+    ['详细地址', t.address],
+    ['车场联系人', t.contact],
+    ['联系方式', t.contactPhone],
+    ['运营方信息', t.operator],
+    ['运营方联系方式', t.operatorPhone],
+    ['项目负责人', t.manager],
+    ['当前节点', t.currentNode],
+    ['节点状态', t.nodeStatus],
+    ['提交人', t.creatorName],
+    ['创建时间', t.createdAt]
+  ];
+  var html = rows.filter(function(r){ return r[1] && String(r[1]).length; }).map(function(r){
+    return '<div class="dt-row"><div class="dt-k">' + escapeHtml(r[0]) + '</div><div class="dt-v">' + escapeHtml(String(r[1])) + '</div></div>';
+  }).join('');
+  $('dtBody').innerHTML = html || '<div class="dt-empty">暂无详细信息</div>';
+  $('dtSource').textContent = t.contractLive ? '来源：归档库实时合同提交' : '来源：演示数据工单（未提交真实接口）';
+  $('detailMask').classList.add('show');
+  $('detailSheet').classList.add('show');
+}
+function closeTicketDetail(){
+  $('detailMask').classList.remove('show');
+  $('detailSheet').classList.remove('show');
+}
+function badgeClass(node){
+  if (node==='已完成') return 'badge-green';
+  if (node==='待关联项目' || node==='待派单') return 'badge-orange';
+  return 'badge-blue';
+}
+
+/* ---------- 底部弹出面板（通用选择器） ---------- */
+var sheet = {
+  el:null, mask:null, listEl:null, searchEl:null, searchWrap:null, titleEl:null,
+  items:[], onSelect:null, searchable:false,
+  init:function(){
+    var self = this;
+    this.el = $('sheet'); this.mask = $('sheetMask');
+    this.listEl = $('sheetList'); this.searchEl = $('sheetSearch');
+    this.searchWrap = $('sheetSearchWrap'); this.titleEl = $('sheetTitle');
+    $('sheetClose').addEventListener('click', function(){ self.close(); });
+    this.mask.addEventListener('click', function(){ self.close(); });
+    this.searchEl.addEventListener('input', function(){ self.render(this.value); });
+  },
+  open:function(opts){
+    this.items = opts.items; this.onSelect = opts.onSelect;
+    this.searchable = !!opts.searchable;
+    this.titleEl.textContent = opts.title || '请选择';
+    this.searchWrap.style.display = this.searchable ? 'block' : 'none';
+    this.searchEl.value = '';
+    this.render('');
+    this.mask.classList.add('show');
+    this.el.classList.add('show');
+  },
+  close:function(){
+    this.mask.classList.remove('show');
+    this.el.classList.remove('show');
+  },
+  render:function(kw){
+    var self = this;
+    var kwLower = (kw||'').toLowerCase();
+    var list = this.items.filter(function(it){
+      if (!kwLower) return true;
+      return ((it.text||'') + ' ' + (it.sub||'')).toLowerCase().indexOf(kwLower) >= 0;
+    });
+    this.listEl.innerHTML = '';
+    if (!list.length){
+      this.listEl.innerHTML = '<div class="sheet-empty">无匹配结果</div>';
+      return;
+    }
+    list.forEach(function(it){
+      var div = document.createElement('div');
+      div.className = 'opt' + (it.selected ? ' selected' : '');
+      div.innerHTML = '<span style="flex:1;min-width:0;">' + escapeHtml(it.text) +
+        (it.sub ? '<span class="sub">' + escapeHtml(it.sub) + '</span>' : '') + '</span>' +
+        (it.selected ? '<span class="check">✓</span>' : '');
+      div.addEventListener('click', function(){
+        self.close();
+        self.onSelect && self.onSelect(it);
+      });
+      self.listEl.appendChild(div);
+    });
+  }
+};
+
+/* ---------- 字段交互 ---------- */
+// 销售合同（搜索选择；妙搭环境实时取归档库，否则演示数据）
+$('fContract').addEventListener('click', function(){
+  if (contractsLoadState === 'loading'){ showToast('合同加载中，请稍候…'); return; }
+  sheet.open({
+    title: contractsLoadState === 'live' ? '选择销售合同（归档库）' : '选择销售合同（演示数据）',
+    searchable:true,
+    items: CONTRACTS.map(function(c){
+      return {text:c.id + ' · ' + c.name, raw:c, selected: state.contract && state.contract.id===c.id};
+    }),
+    onSelect:function(it){ applyContract(it.raw); }
+  });
+});
+function applyContract(c){
+  state.contract = c;
+  state.order = null; /* 换合同则重置关联订单 */
+  clearTrigger($('fOrder'), '请先选择销售合同');
+  setTriggerVal($('fContract'), c.id + ' · ' + c.name);
+  $('fContract').classList.remove('invalid');
+  // 自动带出：销售员 / 验收要求 / 勘察单号 / 施工要求 / 勘察清单
+  setTriggerVal($('fSalesman'), c.salesman, true);
+  $('fSalesman').classList.remove('invalid');
+  var ar = $('fAcceptReq');
+  ar.value = c.acceptReq; ar.disabled = false; ar.style.background = '#fff';
+  $('fAcceptReqHint').textContent = '已自动带出';
+  setTriggerVal($('fSurveyNo'), c.surveyNo, true);
+  $('fSurveyNo').classList.remove('invalid');
+  $('fBuildReq').value = c.buildReq;
+  $('fSurveyList').value = c.surveyList || '';
+  showToast('已带出销售员、验收要求、勘察单号');
+  /* 实时合同：异步拉 create-context 补全 source（提交真实接口必需） */
+  loadContractContext(c);
+}
+
+// 关联订单（依赖合同）
+$('fOrder').addEventListener('click', function(){
+  if (!state.contract){ showToast('请先选择销售合同'); $('fContract').classList.add('invalid'); return; }
+  var orders = ordersFor(state.contract.id);
+  if (!orders.length){ showToast('该合同暂无关联订单'); return; }
+  sheet.open({
+    title:'选择关联订单',
+    items: orders.map(function(o){ return {text:o.name, raw:o, selected: state.order && state.order.id===o.id}; }),
+    onSelect:function(it){
+      state.order = it.raw;
+      setTriggerVal($('fOrder'), it.raw.name);
+      $('fOrder').classList.remove('invalid');
+    }
+  });
+});
+
+// 服务等级
+$('fSla').addEventListener('click', function(){
+  sheet.open({
+    title:'选择服务等级',
+    items: SLA_OPTIONS.map(function(s){ return {text:s, selected: state.sla===s}; }),
+    onSelect:function(it){
+      state.sla = it.text;
+      setTriggerVal($('fSla'), it.text);
+    }
+  });
+});
+
+// 省市区级联
+$('fProvince').addEventListener('click', function(){
+  sheet.open({
+    title:'选择省份',
+    items: Object.keys(GEO).map(function(p){ return {text:p, selected: state.province===p}; }),
+    onSelect:function(it){
+      state.province = it.text; state.city = null; state.district = null;
+      setTriggerVal($('fProvince'), it.text);
+      clearTrigger($('fCity'), '选择市');
+      clearTrigger($('fDistrict'), '选择区');
+    }
+  });
+});
+$('fCity').addEventListener('click', function(){
+  if (!state.province){ showToast('请先选择省份'); return; }
+  sheet.open({
+    title:'选择城市',
+    items: (GEO[state.province]||[]).map(function(c){ return {text:c, selected: state.city===c}; }),
+    onSelect:function(it){
+      state.city = it.text; state.district = null;
+      setTriggerVal($('fCity'), it.text);
+      clearTrigger($('fDistrict'), '选择区');
+    }
+  });
+});
+$('fDistrict').addEventListener('click', function(){
+  if (!state.city){ showToast('请先选择城市'); return; }
+  var list = DISTRICTS[state.city] || [];
+  if (!list.length){ showToast('该城市暂无区县数据'); return; }
+  sheet.open({
+    title:'选择区县',
+    items: list.map(function(d){ return {text:d, selected: state.district===d}; }),
+    onSelect:function(it){
+      state.district = it.text;
+      setTriggerVal($('fDistrict'), it.text);
+    }
+  });
+});
+
+// 经纬度：选择位置（演示：模拟地图选点；真实接入后替换为地图 SDK）
+$('btnPickLocation').addEventListener('click', function(){
+  // TODO(真实接入): 调用高德/腾讯地图选点 SDK，回填 lng/lat
+  var demoLng = (113.2 + Math.random() * 1.2).toFixed(6);
+  var demoLat = (22.4 + Math.random() * 0.8).toFixed(6);
+  $('fLatLng').value = demoLng + ',' + demoLat;
+  showToast('已选择位置（演示坐标）');
+});
+
+// 联系方式：仅允许数字
+$('fContactPhone').addEventListener('input', function(){
+  this.value = this.value.replace(/\D/g, '').slice(0, 11);
+});
+$('fOperatorPhone').addEventListener('input', function(){
+  this.value = this.value.replace(/\D/g, '').slice(0, 20);
+});
+
+/* ---------- 校验 ---------- */
+function validateForm(){
+  var errs = [];
+  function markFail(el){ el.classList.add('invalid'); }
+  function markOk(el){ el.classList.remove('invalid'); }
+
+  if (!state.contract){ markFail($('fContract')); errs.push('销售合同'); } else markOk($('fContract'));
+  if (!state.order){ markFail($('fOrder')); errs.push('关联订单'); } else markOk($('fOrder'));
+  if (!state.contract){ /* 已在上面标记 */ } else markOk($('fSalesman'));
+  var ar = $('fAcceptReq');
+  if (!ar.value.trim()){ markFail(ar); errs.push('验收要求'); } else markOk(ar);
+  if (!state.contract){ /* 同合同 */ } else markOk($('fSurveyNo'));
+  if (!state.province){ markFail($('fProvince')); errs.push('省'); } else markOk($('fProvince'));
+  if (!state.city){ markFail($('fCity')); errs.push('市'); } else markOk($('fCity'));
+  if (!state.district){ markFail($('fDistrict')); errs.push('区'); } else markOk($('fDistrict'));
+  var ll = $('fLatLng');
+  if (!ll.value.trim()){ markFail(ll.closest('.control')); errs.push('经纬度'); } else markOk(ll.closest('.control'));
+  var addr = $('fAddress');
+  if (!addr.value.trim()){ markFail(addr.closest('.control')); errs.push('详细地址'); } else markOk(addr.closest('.control'));
+  var ct = $('fContact');
+  if (!ct.value.trim()){ markFail(ct.closest('.control')); errs.push('车场联系人'); } else markOk(ct.closest('.control'));
+  var ph = $('fContactPhone');
+  if (!/^1\d{10}$/.test(ph.value)){ markFail(ph.closest('.control')); errs.push('联系方式（11 位手机号）'); } else markOk(ph.closest('.control'));
+
+  return errs;
+}
+
+/* ---------- 提交流转 ---------- */
+function buildTicketPayload(){
+  var c = state.contract;
+  return {
+    ticketNo: null, /* 由 PC 端/后端生成 */
+    contract: c ? c.id + ' · ' + c.name : '',
+    contractId: c ? c.id : '',
+    contractRecordId: c && c.live ? (c.recordId || '') : '',
+    contractLive: !!(c && c.live),
+    projectName: '', /* 创建后由指定人员关联项目 */
+    order: state.order ? state.order.name : '',
+    salesman: state.contract ? state.contract.salesman : '',
+    salesUserId: state.contract ? (state.contract.salesUserId || '') : '',
+    acceptReqCode: state.contract ? (state.contract.acceptReqCode || '') : '',
+    sla: state.sla || '',
+    buildReq: $('fBuildReq').value.trim(),
+    debugReq: $('fDebugReq').value.trim(),
+    acceptReq: $('fAcceptReq').value.trim(),
+    surveyNo: state.contract ? state.contract.surveyNo : '',
+    surveyList: $('fSurveyList').value.trim(),
+    province: state.province || '',
+    city: state.city || '',
+    district: state.district || '',
+    latlng: $('fLatLng').value.trim(),
+    address: $('fAddress').value.trim(),
+    contact: $('fContact').value.trim(),
+    contactPhone: $('fContactPhone').value.trim(),
+    operator: $('fOperator').value.trim(),
+    operatorPhone: $('fOperatorPhone').value.trim(),
+    manager: '', /* 由服务网格自动匹配 */
+    currentNode: '待关联项目',
+    nodeStatus: '进行中',
+    creatorId: CURRENT_USER.id,
+    creatorName: CURRENT_USER.name,
+    createdAt: new Date().toISOString(),
+    source: 'mobile'
+  };
+}
+
+/* 持久化工单（localStorage 可用时；沙箱下仅存内存 sessionTickets） */
+function persistTickets(){
+  try {
+    safeStorage.set('aiservice_delivery_tickets', JSON.stringify(sessionTickets));
+  } catch(e){}
+}
+
+/* 演示态提交 */
+function submitTicketLocal(payload){
+  state.ticketSeq += 1;
+  safeStorage.set('aiservice_ticket_seq', String(state.ticketSeq));
+  payload.ticketNo = 'SC-202612-' + String(state.ticketSeq).padStart(3, '0');
+  payload.createdAt = formatNow();
+  sessionTickets.unshift(payload);
+  persistTickets();
+  safeStorage.set('aiservice_last_submitted', payload.ticketNo);
+  return {ok:true, ticketNo: payload.ticketNo};
+}
+
+/* 真实态提交：妙搭创建交付工单（2026-12-09 实测链路）
+ * 流程：① 拉合同 create-context 获取 source 三件套（服务端要求"销售员、勘察单号、
+ *   验收要求必须从销售合同读取"，与合同 source 不符会 400）；② 按妙搭 schema 组 payload；
+ *   ③ POST /api/delivery-migrated/tickets/delivery（需 x-suda-csrf-token 头）。
+ * 成功返回 {ok:true, ticketNo}；失败 {ok:false, error}；非妙搭环境返回 null 走本地演示。
+ */
+function miaodaCsrfToken(){
+  if (window.__sudaCsrfToken) return window.__sudaCsrfToken;
+  var m = /(?:^|;\s*)suda-csrf-token=([^;]+)/.exec(document.cookie);
+  return m ? decodeURIComponent(m[1]) : '';
+}
+
+function submitTicketToApi(p){
+  if (!IS_MIAODA_ORIGIN) return null; /* 非妙搭环境 → 演示态 */
+  if (!p.contractRecordId) return Promise.resolve({ok:false, error:'当前合同非归档库实时数据（演示合同），无法提交真实工单，请刷新页面加载实时合同'});
+  var ticketUuid = null;
+  /* payload：与 PC 端创建弹窗 schema 完全一致 */
+  var ll = (p.latlng || '').replace(/，/g, ',').split(',');
+  var lng = parseFloat(ll[0]), lat = parseFloat(ll[1]);
+  var body = {
+    contractId: p.contractRecordId,   /* 合同 UUID（归档库 id） */
+    orderNo: p.order,
+    needConstruction: false,
+    debugMode: 'none',
+    source: {
+      salesUserId: p.salesUserId || '',
+      serviceLevel: (p.sla || '').replace(/^SLA-/i, 'SLA-'),
+      surveyTicketNo: p.surveyNo || '',
+      acceptanceRequirement: p.acceptReqCode || ''
+    },
+    values: {
+      province: p.province, city: p.city, district: p.district,
+      serviceAddress: p.address,
+      longitude: isFinite(lng) ? lng : null,
+      latitude: isFinite(lat) ? lat : null,
+      operatorInfo: p.operator || '',
+      operatorPhone: p.operatorPhone || '',
+      parkingContact: p.contact,
+      parkingContactPhone: p.contactPhone,
+      serviceMaterialCode: '',
+      subsystemIds: [], subsystemCounts: [], acceptanceFiles: []
+    }
+  };
+  var headers = {
+    'accept': 'application/json', 'content-type': 'application/json',
+    'x-suda-csrf-token': miaodaCsrfToken()
+  };
+  /* ① create-context：拿合同 source 三件套与 salesUserId */
+  var ctxUrl = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/contracts/' + encodeURIComponent(p.contractRecordId) + '/create-context';
+  return fetch(ctxUrl, {credentials:'include', headers:{'accept':'application/json', 'x-suda-csrf-token': miaodaCsrfToken()}})
+    .then(function(r){ return r.json(); })
+    .then(function(ctx){
+      var s = (ctx && ctx.source) || {};
+      body.source.salesUserId = s.salesUserId || '';
+      body.source.serviceLevel = s.serviceLevel || body.source.serviceLevel;
+      body.source.surveyTicketNo = s.surveyTicketNo || '';
+      body.source.acceptanceRequirement = s.acceptanceRequirement || null;
+      /* ② 创建工单 */
+      return fetch(MIAODA_APP_BASE + '/api/delivery-migrated/tickets/delivery', {
+        credentials:'include', method:'POST', headers: headers, body: JSON.stringify(body)
+      });
+    })
+    .then(function(r){
+      return r.json().then(function(j){ return {status: r.status, json: j}; });
+    })
+    .then(function(res){
+      if (res.status === 201 || res.status === 200) {
+        ticketUuid = res.json && (res.json.id || (res.json.ticket && res.json.ticket.id)) || null;
+        /* 成功：工单号未知（PC 端生成 SC 编号），用「已创建」提示 */
+        return {ok:true, ticketNo: (res.json && res.json.ticketNo) || '已创建' + (ticketUuid ? '（' + ticketUuid.slice(0,8) + '）' : ''), uuid: ticketUuid};
+      }
+      var msg = (res.json && res.json.error && res.json.error.message) || ('HTTP ' + res.status);
+      /* 409 = 同合同+同订单已存在（防重），视为业务成功但提示用户 */
+      if (res.status === 409) return {ok:false, error:'同一销售合同、同一订单已存在交付工单，请到 PC 端查看或更换合同/订单后重试', code:409};
+      return {ok:false, error: msg};
+    })
+    .catch(function(err){ return {ok:false, error: String(err && err.message || err)}; });
+}
+
+/* ---------- 提交主流程 ---------- */
+$('ticketForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  var errs = validateForm();
+  if (errs.length){
+    showToast('请完善：' + errs.slice(0,3).join('、') + (errs.length>3 ? ' 等 ' + errs.length + ' 项' : ''));
+    var firstInvalid = document.querySelector('.invalid');
+    if (firstInvalid) firstInvalid.scrollIntoView({behavior:'smooth', block:'center'});
+    return;
+  }
+  var btn = $('btnSubmit');
+  btn.disabled = true; btn.textContent = '提交中…';
+
+  var payload = buildTicketPayload();
+  var apiResult = submitTicketToApi(payload);
+  var finish = function(res){
+    btn.disabled = false; btn.textContent = '提交工单';
+    $('toast').classList.remove('show');
+    if (!res || !res.ok){ showToast('提交失败：' + ((res && res.error) || '未知错误')); return; }
+    $('successOrderNo').textContent = '工单号：' + res.ticketNo;
+    $('successOverlay').classList.add('show');
+  };
+  if (apiResult) {
+    apiResult.then(function(r){ finish(r); }).catch(function(err){ finish({ok:false, error:String(err)}); });
+  } else {
+    setTimeout(function(){ finish(submitTicketLocal(payload)); }, 400); /* 模拟网络延迟 */
+  }
+});
+
+/* ---------- 视图切换与按钮事件 ---------- */
+// 首页「创建工单」卡片 → 表单视图
+$('cardCreate').addEventListener('click', function(){
+  showView('form');
+});
+// 表单顶栏返回 / 底部取消 → 回列表视图（不用 confirm()：沙箱会静默拦截）
+$('btnBack').addEventListener('click', function(){ showView('list'); });
+$('btnCancel').addEventListener('click', function(){ showView('list'); });
+// 首页顶栏返回：入口即顶层，有上一页则回退，否则不动
+$('btnHomeBack').addEventListener('click', function(){
+  if (document.referrer && document.referrer !== location.href) history.back();
+});
+// 成功浮层：返回列表视图（工单已在 sessionTickets 中，立即展示）
+$('btnGoList').addEventListener('click', function(){
+  $('successOverlay').classList.remove('show');
+  resetForm();
+  renderTickets();
+  showView('list');
+});
+// 成功浮层：前往 PC 端列表；真实接入后改为 PC 端真实 URL
+$('btnGoPc').addEventListener('click', function(){
+  // TODO(真实接入): window.location.href = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/tickets/delivery';
+  $('successOverlay').classList.remove('show');
+  resetForm();
+  renderTickets();
+  showView('list');
+  showToast('演示态：PC 端列表请用电脑打开 pc-list.html');
+});
+
+function resetForm(){
+  state.contract = null; state.order = null; state.sla = null;
+  state.province = null; state.city = null; state.district = null;
+  $('ticketForm').reset();
+  setTriggerVal($('fContract'), ''); clearTrigger($('fContract'), '请选择销售合同');
+  clearTrigger($('fOrder'), '请先选择销售合同');
+  clearTrigger($('fSalesman'), '待选择合同');
+  clearTrigger($('fSla'), ''); clearTrigger($('fSla'), '请选择服务等级');
+  var ar = $('fAcceptReq');
+  ar.value = ''; ar.disabled = true; ar.style.background = '#f8f9fb';
+  $('fAcceptReqHint').textContent = '选合同后自动带出';
+  clearTrigger($('fSurveyNo'), '待选择合同');
+  document.querySelectorAll('.invalid').forEach(function(el){ el.classList.remove('invalid'); });
+  $('fLatLng').value = '';
+}
+
+/* ---------- 初始化 ---------- */
+$('helloUser').textContent = CURRENT_USER.name;
+/* 数据源提示：妙搭环境合同为归档库实时，否则演示 */
+$('footNote').innerHTML = IS_MIAODA_ORIGIN
+  ? '合同数据：<span class="tag-live">归档库实时</span> · 工单提交后同步流转至 PC 端列表'
+  : '当前为演示环境，合同为示例数据；部署至妙搭后自动切换归档库实时数据';
+sheet.init();
+/* 工单详情浮层：关闭按钮 + 点遮罩关闭 */
+$('dtClose').addEventListener('click', closeTicketDetail);
+$('detailMask').addEventListener('click', closeTicketDetail);
+renderTickets();
+loadContractsLive(); /* 妙搭环境实时拉归档库合同；否则保持演示数据 */
+</script>
+</body>
+</html>

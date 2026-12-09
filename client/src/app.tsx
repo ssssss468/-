@@ -1,4 +1,8 @@
+
 import ProviderAssignmentPage from './delivery/ProviderAssignmentPage';
+
+import MobileDeliveryHomePage from './delivery/MobileDeliveryHomePage';
+
 import ProjectAssociationPage,{AssociationSettings} from './delivery/ProjectAssociationPage';
 import DeliveryOrdersPage from './delivery/DeliveryOrdersPage';
 import DeliveryProjectSummary from './delivery/DeliveryProjectSummary';
@@ -28,6 +32,7 @@ const RoutesComponent = () => {
   return (
     <Routes>
       <Route path="delivery/m" element={<DeliveryMobile/>}/>
+      <Route path="delivery/m/home" element={<MobileDeliveryHomePage/>}/>
       <Route path="delivery/m/work/:id" element={<DeliveryMobile/>}/>
       <Route path="delivery/m/tickets/:id" element={<DeliveryLegacyMobile/>}/>
       <Route path="delivery/m/review" element={<DeliveryReview/>}/>
@@ -69,3 +74,4 @@ const RoutesComponent = () => {
 };
 
 export default RoutesComponent;
+
