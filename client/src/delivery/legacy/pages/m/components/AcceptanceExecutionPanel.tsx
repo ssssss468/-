@@ -15,7 +15,7 @@ import { getErrorMessage } from '../../../utils/api-error';
 export default function AcceptanceExecutionPanel({ticketId,managerView=false,readOnly=false}:{ticketId:string;managerView?:boolean;readOnly?:boolean}){
   const cache=useQueryClient(),key=['delivery-acceptance',ticketId,managerView];
   const api='/api/delivery-migrated/acceptance/';
-  const query=useQuery({queryKey:key,queryFn:async()=>(await http.get<AcceptanceDocument>(api+(managerView?'manager/':'')+'tickets/'+ticketId)).data,retry:false,refetchOnWindowFocus:'always'});
+  const query=useQuery({queryKey:key,queryFn:async()=>(await http.get<AcceptanceDocument>(api+(managerView?'manager/':'')+'tickets/'+ticketId)).data,retry:false,refetchOnWindowFocus:'always',refetchOnMount:'always',refetchInterval:query=>query.state.data?.started===false?10000:false});
   const [files,setFiles]=useState<AcceptanceDocument['files']>([]),[note,setNote]=useState(''),[uploading,setUploading]=useState(false);
   const doc=query.data;
   useEffect(()=>{if(doc){setFiles(doc.files);setNote(doc.note);}},[doc?.revision]);
@@ -26,6 +26,7 @@ export default function AcceptanceExecutionPanel({ticketId,managerView=false,rea
   if(!doc)return <p className="text-sm text-muted-foreground">{getErrorMessage(query.error,'验收任务尚未启动')}</p>;
   const editable=doc.canEdit&&!readOnly,disabled=uploading||mutation.isPending;
   return <section className="space-y-4 rounded-xl border bg-background p-4">
+    {doc.started===false&&<p className="rounded border p-3 text-sm text-muted-foreground">这是分配给你的验收任务，当前尚未流转到验收阶段，暂不可提交。</p>}
     <dl className="grid gap-3 text-sm sm:grid-cols-2"><div><dt>工单号</dt><dd>{doc.ticketNo}</dd></div><div><dt>项目名称</dt><dd>{doc.projectName||'—'}</dd></div><div><dt>验收要求</dt><dd>{ACCEPTANCE_REQUIREMENT_LABELS[doc.requirement]}</dd></div><div><dt>验收办理人</dt><dd>{doc.assigneeName}</dd></div><div><dt>节点状态</dt><dd>{doc.state==='complete'?'已完成':'待验收'}</dd></div>{doc.submittedAt&&<div><dt>提交时间</dt><dd>{new Date(doc.submittedAt).toLocaleString()}</dd></div>}</dl>
     <div className="space-y-2"><h4 className="text-sm font-medium">验收附件 *</h4>
       {files.map((f,i)=><div className="flex items-center justify-between gap-3" key={f.filePath}><TicketAttachment url={f.url} name={f.name}/>{editable&&<Button type="button" variant="ghost" disabled={disabled} onClick={()=>setFiles(old=>old.filter((_,n)=>n!==i))}>移除</Button>}</div>)}
