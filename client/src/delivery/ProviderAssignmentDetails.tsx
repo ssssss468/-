@@ -1,6 +1,7 @@
 import type { ProviderAssignmentDetails as Details } from '@shared/provider-assignment';
 import { ACCEPTANCE_REQUIREMENT_LABELS } from '@shared/delivery-source/delivery-fields';
 import { UserDisplay } from './legacy/components/business-ui/user-display';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 export default function ProviderAssignmentDetails({ data }: { data: Details }) {
   const d = data.document, v = d.values;
@@ -26,12 +27,12 @@ export default function ProviderAssignmentDetails({ data }: { data: Details }) {
       <dt className="text-sm text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap break-words text-sm">{value || '—'}</dd>
     </div>)}</dl>
     <section className="space-y-2"><h3 className="font-medium">勘察清单</h3>
-      {d.surveyAttachments.length ? d.surveyAttachments.map((f,i)=><a className="block break-all text-primary" key={i} href={f.url} target="_blank" rel="noreferrer">{f.name}</a>) : <p className="text-sm text-muted-foreground">暂无附件</p>}
+      {d.surveyAttachments.length ? d.surveyAttachments.map((f,i)=><UniversalLink className="block break-all text-primary" key={i} to={f.url} target="_blank" rel="noreferrer">{f.name}</UniversalLink>) : <p className="text-sm text-muted-foreground">暂无附件</p>}
     </section>
     <section className="space-y-2"><h3 className="font-medium">物料清单</h3>
       {d.materialRows.length ? <table className="w-full text-left text-sm"><thead><tr><th className="p-2">序号</th><th className="p-2">物料清单</th></tr></thead><tbody>{d.materialRows.map((r,i)=><tr key={i} className="border-t"><td className="p-2">{i+1}</td><td className="whitespace-pre-wrap break-words p-2">{r.materialList}</td></tr>)}</tbody></table> : <p className="text-sm text-muted-foreground">暂无物料</p>}
     </section>
     <section className="space-y-2"><h3 className="font-medium">关联子系统</h3><p className="text-sm">{d.subsystems.map(s=>s.name).join('、') || '未关联'}</p></section>
-    <section className="space-y-2"><h3 className="font-medium">验收附件</h3>{v.acceptanceFiles.length ? v.acceptanceFiles.map((f,i)=><a key={i} className="block text-primary" href={f.url} target="_blank" rel="noreferrer">{f.name}</a>) : <p className="text-sm text-muted-foreground">暂无附件</p>}</section>
+    <section className="space-y-2"><h3 className="font-medium">验收附件</h3>{v.acceptanceFiles.length ? v.acceptanceFiles.map((f,i)=><UniversalLink key={i} className="block text-primary" to={f.url} target="_blank" rel="noreferrer">{f.name}</UniversalLink>) : <p className="text-sm text-muted-foreground">暂无附件</p>}</section>
   </div>;
 }
