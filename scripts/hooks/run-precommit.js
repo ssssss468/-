@@ -24,7 +24,7 @@ function runLint() {
     ? [process.env.npm_execpath || require.resolve('npm/bin/npm-cli.js'), 'run', 'lint']
     : ['run', 'lint'], {
     cwd,
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: ['ignore', 'inherit', 'inherit'],
     env: process.env,
   });
   if (res.error) {
