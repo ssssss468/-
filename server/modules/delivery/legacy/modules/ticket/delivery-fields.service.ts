@@ -166,7 +166,7 @@ export class DeliveryFieldsService {
     const fields: string[] = [];
     if (!doc.contractId) fields.push('销售合同');
     if (!doc.projectId) fields.push('关联项目');
-    if (!doc.source.salesUserId) fields.push('销售员');
+    if (!doc.source.salesUserId && !doc.source.salesName) fields.push('销售员');
     if (!doc.source.acceptanceRequirement) fields.push('验收要求');
     if (
       !doc.values.serviceAddress ||

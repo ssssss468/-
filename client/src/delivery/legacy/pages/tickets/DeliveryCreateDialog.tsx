@@ -87,6 +87,7 @@ interface ErpContractItem {
   customerName: string | null;
   approvalStatus: string;
   owner: string | null;
+  salesName?: string | null;
 }
 
 export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
@@ -123,6 +124,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
       debugMode: 'none',
       source: {
         salesUserId: '',
+        salesName: '',
         serviceLevel: '',
         surveyTicketNo: '',
         acceptanceRequirement: null,
@@ -174,6 +176,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     form.setValue('debugMode', data.debugMode);
     form.setValue('source', {
       salesUserId: data.source.salesUserId,
+      salesName: data.source.salesName ?? '',
       serviceLevel: SERVICE_LEVELS.find(level=>level===data.source.serviceLevel)??'',
       surveyTicketNo: data.source.surveyTicketNo,
       acceptanceRequirement: data.source.acceptanceRequirement,
@@ -366,6 +369,8 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                   '销售员',
                   source?.salesUserId ? (
                     <UserDisplay value={[source.salesUserId]} size="small" />
+                  ) : form.watch('source.salesName') ? (
+                    form.watch('source.salesName')
                   ) : null,
                 )}
                 <FormField control={form.control} name="source.serviceLevel" render={({field})=>(<FormItem><FormLabel>服务等级</FormLabel><Select value={field.value||undefined} onValueChange={field.onChange}><FormControl><SelectTrigger aria-label="服务等级"><SelectValue placeholder="请选择服务等级"/></SelectTrigger></FormControl><SelectContent>{SERVICE_LEVELS.map(level=><SelectItem key={level} value={level}>{level}</SelectItem>)}</SelectContent></Select><FormMessage/></FormItem>)}/>

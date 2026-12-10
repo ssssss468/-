@@ -668,6 +668,8 @@ export interface TicketLogItem {
 export interface TicketItem {
   projectManagerName?: string | null;
   salesUserId?: string | null;
+  /** ERP 订单销售员姓名（无平台账号时展示姓名）。 */
+  salesName?: string | null;
   contractNo?: string | null;
   id: string;
   ticketNo: string;

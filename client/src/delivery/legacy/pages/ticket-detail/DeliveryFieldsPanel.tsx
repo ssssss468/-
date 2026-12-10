@@ -241,6 +241,8 @@ function DeliveryFieldsForm({
                 value={
                   document.source.salesUserId ? (
                     <UserDisplay value={[document.source.salesUserId]} size="small" />
+                  ) : document.source.salesName ? (
+                    document.source.salesName
                   ) : null
                 }
               />

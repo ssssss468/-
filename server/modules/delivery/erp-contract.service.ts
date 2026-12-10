@@ -2,6 +2,7 @@ import { BadGatewayException, Injectable, Inject } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { contract } from './legacy/database/schema';
+import { readContractDeliverySource } from '@shared/delivery-source/delivery-fields';
 
 /**
  * 销售合同数据源：合同管理系统应用（app_17fsgyg2pwy）的「合同台账总表」。
@@ -22,6 +23,8 @@ export interface ErpContractItem {
   customerName: string | null;
   approvalStatus: string;
   owner: string | null;
+  /** ERP 订单销售员姓名（销售员无平台账号时用姓名展示）。 */
+  salesName?: string | null;
 }
 
 interface LedgerContractRow {
@@ -56,6 +59,7 @@ export class ErpContractService {
         customerName: String(row.customerName ?? '').trim() || null,
         approvalStatus: String(row.contractStatus ?? ''),
         owner: String(row.salesperson ?? '').trim() || null,
+        salesName: String(row.salesperson ?? '').trim() || null,
       }))
       .filter((item) => item.docNo !== '' && item.recordId !== '');
     return { items, total: data.total ?? items.length, page, pageSize, hasMore: page * pageSize < (data.total ?? 0) };
@@ -67,12 +71,27 @@ export class ErpContractService {
    */
   async ensureLocal(item: ErpContractItem): Promise<{ contractId: string; created: boolean }> {
     const docNo = item.docNo.trim();
+    const salesName = String(item.salesName ?? '').trim();
     const existing = await this.db
-      .select({ id: contract.id })
+      .select({ id: contract.id, deliverySource: contract.deliverySource })
       .from(contract)
       .where(and(eq(contract.docNo, docNo), eq(contract.docType, 'sales_contract')))
       .limit(1);
-    if (existing.length) return { contractId: existing[0].id, created: false };
+    if (existing.length) {
+      const row = existing[0];
+      // 存量行回填：ERP 带来销售员姓名而本地来源没有时补写（不覆盖人工指定的 salesUserId）
+      const current = readContractDeliverySource(row.deliverySource);
+      if (salesName && !current.salesName && !current.salesUserId) {
+        await this.db
+          .update(contract)
+          .set({
+            deliverySource: readContractDeliverySource({ ...current, salesName }),
+            updatedAt: new Date(),
+          })
+          .where(eq(contract.id, row.id));
+      }
+      return { contractId: row.id, created: false };
+    }
     const inserted = await this.db
       .insert(contract)
       .values({
@@ -81,6 +100,9 @@ export class ErpContractService {
         title: item.title || docNo,
         status: 'effective',
         remark: 'ERP合同选择时自动同步',
+        deliverySource: readContractDeliverySource({
+          salesName: String(item.salesName ?? '').trim(),
+        }),
       })
       .onConflictDoNothing()
       .returning({ id: contract.id });
