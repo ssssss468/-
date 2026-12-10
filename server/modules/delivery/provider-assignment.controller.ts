@@ -17,6 +17,9 @@ export class ProviderAssignmentController {
   ) {
     return this.service.people(id, r.userContext.userId, r.userContext.roles ?? [], q, Number(p));
   }
+  @Get(':id/details') details(@Param('id') id: string, @Req() r: Request) {
+    return this.service.details(id, r.userContext.userId, r.userContext.roles ?? []);
+  }
   @Post(':id/complete') complete(@Param('id') id: string, @Body() b: unknown, @Req() r: Request) {
     return this.service.complete(id, b, r.userContext.userId);
   }

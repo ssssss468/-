@@ -910,6 +910,7 @@ export class TicketFlowService {
   ): Promise<TicketDetail> {
     const row = await this.support.getTicketOrThrow(id);
     if (row.ticketType === 'delivery' && row.currentNode === 'debugging') throw new BadRequestException('调试执行请使用调试节点入口');
+    if (row.ticketType === 'delivery') throw new BadRequestException('请由指定人员在交付验收任务中上传资料并提交');
     this.assertStatus(row, ['pending_acceptance'], '验收确认');
 
     const now = new Date();

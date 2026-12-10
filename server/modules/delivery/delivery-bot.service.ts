@@ -68,7 +68,7 @@ export class DeliveryBotService {
     receiver: string,
     card: unknown,
     uuid: string,
-    type: 'email' | 'chat_id' = 'email',
+    type: 'email' | 'chat_id' | 'user_id' = 'email',
   ) {
     const r = await this.json(
       'im/v1/messages?receive_id_type=' + type,

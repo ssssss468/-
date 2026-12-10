@@ -1,4 +1,5 @@
 import { gridAddressCondition } from './grid-manager';
+import { DebugTaskNotificationService } from '../../../debug-task-notification.service';
 import { Optional } from '@nestjs/common';
 import { DeliveryDirectoryService } from '../../../directory.service';
 import {
@@ -48,6 +49,7 @@ export class DeliveryFieldsService {
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
     private readonly support: TicketSupportService,
     @Optional() private readonly directory?: DeliveryDirectoryService,
+    @Optional() private readonly debugNotifications?: DebugTaskNotificationService,
   ) {}
 
   private async context(id: string) {
@@ -225,6 +227,10 @@ export class DeliveryFieldsService {
       values.serviceMaterialCode !== current.values.serviceMaterialCode
     )
       throw new BadRequestException('项目、订单和服务物料来源不能通过普通资料保存修改');
+    if (JSON.stringify(values.acceptanceFiles) !== JSON.stringify(current.values.acceptanceFiles)) {
+      const task = await this.db.select({id:sysParam.id}).from(sysParam).where(eq(sysParam.paramKey,'delivery-acceptance-task:'+id)).limit(1);
+      if(task.length)throw new BadRequestException('请由指定验收人员通过验收任务维护附件并提交');
+    }
     if (values.debugStaffId !== current.values.debugStaffId) {
       const managed = await this.db
         .select({ id: sysParam.id })
@@ -318,6 +324,8 @@ export class DeliveryFieldsService {
       describeDeliveryChanges(current.values, values),
       operatorId,
     );
+    if (['construction','debugging'].includes(row.currentNode ?? ''))
+      await this.debugNotifications?.queueCurrent(id, operatorId);
     return this.get(id);
   }
 
@@ -408,6 +416,7 @@ export class DeliveryFieldsService {
         revision: nextRevision,
       }),
     });
+    await this.debugNotifications?.queueCurrent(id, row.createdBy || '');
     return response(true, 'pending_construction', nextRevision);
   }
 
