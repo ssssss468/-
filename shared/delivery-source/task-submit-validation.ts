@@ -1,0 +1,34 @@
+import type { BriefingState } from './briefing';
+import type { ConstructionDocument, ConstructionDraft } from './construction-execution';
+import { debuggingTaskErrors, type DebuggingDraft, type DebuggingTask } from './debugging-execution';
+import type { DeliveryFieldDocument } from './delivery-fields';
+import { DEBUG_PHOTO_RULES } from './debug-photo-rules';
+
+export function briefingSubmitErrors(state: Pick<BriefingState, 'appointmentAt' | 'files'>, hasWorker: boolean): string[] {
+  return [...(!state.appointmentAt ? ['预约交底时间'] : []), ...(!state.files.length ? ['交底资料'] : []), ...(!hasWorker ? ['施工执行人员'] : [])];
+}
+
+export function constructionSubmitErrors(doc: Pick<ConstructionDocument, 'requirementsReady' | 'requirements'>, draft: ConstructionDraft): string[] {
+  if (!doc.requirementsReady) return ['施工清单逐项校验尚未接入，暂不能正式提交；可先暂存资料'];
+  const errors: string[] = [];
+  if (!draft.hiddenRecords.length || draft.hiddenRecords.some(r => !r.part.trim() || !r.item.trim() || !r.spec.trim() || !r.quantity.trim() || !Number.isFinite(Number(r.quantity)) || Number(r.quantity) < 0)) errors.push('隐蔽工程随工记录表');
+  for (const rule of doc.requirements) {
+    const count = draft.files[rule.key]?.length ?? 0;
+    if (count < rule.min || count > rule.max) errors.push(rule.label + '（' + rule.min + '–' + rule.max + '张）');
+  }
+  return errors;
+}
+
+export function debuggingPhotoErrors(draft: DebuggingDraft, subsystems: DeliveryFieldDocument['subsystems']): string[] {
+  return subsystems.flatMap(s => {
+    const category = s.productType.includes('引导') ? '1' : s.productType.includes('路边') ? '2' : s.productType.includes('门禁') ? '3' : '0';
+    return (DEBUG_PHOTO_RULES[category] ?? []).flatMap(r => {
+      const count = draft.files['sub:' + s.id + ':' + r.key]?.length ?? 0;
+      return (r.required && count < r.min) || count > r.max ? [s.name + '：' + r.name + ' ' + r.min + '–' + r.max + '张'] : [];
+    });
+  });
+}
+
+export function debuggingSubmitErrors(task: DebuggingTask, draft: DebuggingDraft, fields: Pick<DeliveryFieldDocument, 'values' | 'subsystems'>): string[] {
+  return [...debuggingTaskErrors(task, draft, fields.values.subsystemIds), ...(task === 'devices' ? debuggingPhotoErrors(draft, fields.subsystems) : [])];
+}

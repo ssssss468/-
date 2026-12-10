@@ -8,4 +8,4 @@ export const briefingCommand=z.discriminatedUnion('action',[
  z.object({action:z.enum(['save','submit']),revision:z.number().int().nonnegative(),files:z.array(briefingFile).max(30)}).strict(),
  z.object({action:z.literal('confirm'),revision:z.number().int().nonnegative(),file:briefingFile}).strict()
 ]);
-export interface BriefingDocument{ticketId:string;revision:number;state:BriefingState;canTrain:boolean;canConfirm:boolean;canConstruct:boolean;actorStaffId:string|null;trainerStaffId:string|null;workerStaffId:string|null;}
+export interface BriefingDocument{ticketId:string;revision:number;state:BriefingState;canTrain:boolean;canEdit?:boolean;canConfirm:boolean;canConstruct:boolean;actorStaffId:string|null;trainerStaffId:string|null;workerStaffId:string|null;}

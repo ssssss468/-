@@ -1,3 +1,4 @@
+import {constructionSubmitErrors} from '@shared/delivery-source/task-submit-validation';
 import { AcceptanceExecutionService } from './acceptance-execution.service';
 import { BriefingService } from './briefing.service';
 import {
@@ -138,27 +139,8 @@ export class ConstructionExecutionService {
         });
       }
       if (body.action === 'submit') {
-        if (!doc.requirementsReady)
-          throw new BadRequestException('施工清单逐项校验尚未接入，暂不能正式提交；可先保存资料');
-        if (
-          !body.draft.hiddenRecords.length ||
-          body.draft.hiddenRecords.some(
-            (record) =>
-              !record.part.trim() ||
-              !record.item.trim() ||
-              !record.spec.trim() ||
-              !record.quantity.trim() ||
-              !Number.isFinite(Number(record.quantity)) ||
-              Number(record.quantity) < 0,
-          )
-        )
-          throw new BadRequestException('请补齐隐蔽工程随工记录表');
-        const missing = doc.requirements
-          .filter((rule) => (body.draft.files[rule.key]?.length ?? 0) < rule.min)
-          .map((rule) => rule.label);
-        if (doc.requirements.some((rule) => (body.draft.files[rule.key]?.length ?? 0) > rule.max))
-          throw new BadRequestException('影像数量超出该项要求');
-        if (missing.length) throw new BadRequestException('请补齐：' + missing.join('、'));
+        const errors=constructionSubmitErrors(doc,body.draft);
+        if(errors.length)throw new BadRequestException('请补齐：'+errors.join('、'));
         state.submittedAt = now.toISOString();
         content = '完工影像提交';
         if (doc.needsCustomer) {
