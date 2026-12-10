@@ -4,14 +4,14 @@ const assert = require('node:assert/strict');
 const { SubsystemCatalogService } = require('../dist/server/modules/service-center/subsystem-catalog.service.js');
 const { SubsystemController } = require('../dist/server/modules/delivery/legacy/modules/subsystem/subsystem.controller.js');
 
-test('全局目录使用Base分页和演示过滤，缺失合同授权不阻止展示、不猜填', async () => {
+test('全局目录按项目归属，不提供直接合同关系，授权缺失不阻止展示', async () => {
   const calls=[];
   const base={search:async (...args)=>{calls.push(args);return {items:[{record_id:'recS',fields:{'业务系统名称':'历史系统','所属项目':[{id:'recP'}],'软件类型':'ACMS','来源parkcode':'OLD'}}],total:20413,has_more:true,page_token:'next'};},batchGet:async()=>[{record_id:'recP',fields:{'项目名称':'历史项目'}}]};
   const result=await new SubsystemCatalogService(base).list({cursor:'current',pageSize:20,search:'ACMS'});
   assert.equal(calls[0][0],'subsystems');assert.equal(calls[0][3],'current');assert.equal(calls[0][4],20);
   assert.deepEqual(calls[0][2].conditions,[{field_name:'演示数据',operator:'is',value:['false']}]);
   assert.equal(result.total,20413);assert.equal(result.nextCursor,'next');assert.equal(result.hasMore,true);
-  assert.equal(result.items[0].values['关联合同'],'');assert.equal(result.items[0].values['授权有效期'],'');
+  assert.equal(Object.hasOwn(result.items[0].values,'关联合同'),false);assert.equal(result.items[0].values['授权有效期'],'');
   assert.equal(result.items[0].values['业务系统parkcode'],'');assert.equal(result.items[0].values['来源parkcode'],'OLD');
   assert.deepEqual(result.items[0].labels['所属项目'],['历史项目']);
 });

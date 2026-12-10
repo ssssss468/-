@@ -13,9 +13,9 @@ const {ProjectResourcesService}=require('../dist/server/modules/service-center/p
  const global=await catalog.list({projectId,pageSize:20}),tab=await projectResources.read(projectId,'subsystems',{pageSize:20});
  assert.deepEqual(global.items,tab.items);assert.deepEqual(global.total,tab.total);
  assert.ok(global.items.every(r=>r.values['所属项目'].includes(projectId)));
- assert.ok(first.items.every(r=>r.values['关联合同']===''));
+ assert.ok(first.items.every(r=>!Object.hasOwn(r.values,'关联合同')));
  const search=await catalog.list({search:sample.name,pageSize:20});assert.ok(search.items.some(r=>r.id===sample.id));
- const result={passed:true,total:first.total,firstPage:first.items.length,secondPage:second.items.length,projectId,sampleId:sample.id,sampleName:sample.name,projectSubsystemCount:tab.total,missingContractsBlank:true,sameProjectResults:true,readOnly:true};
+ const result={passed:true,total:first.total,firstPage:first.items.length,secondPage:second.items.length,projectId,sampleId:sample.id,sampleName:sample.name,projectSubsystemCount:tab.total,noDirectContractRelation:true,sameProjectResults:true,readOnly:true};
  fs.mkdirSync('output',{recursive:true});fs.writeFileSync('output/subsystem-base-read-verification.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));
  fs.writeFileSync('output/subsystem-ui-fixture.json',JSON.stringify({first,second,search,sampleName:sample.name}));
 })().catch(e=>{console.error(e.message);process.exitCode=1;});

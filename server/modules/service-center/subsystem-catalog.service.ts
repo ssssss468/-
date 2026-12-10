@@ -90,8 +90,7 @@ export class SubsystemCatalogService {
       item.labels['所属项目'] = ids(row.fields['所属项目']).map(
         (id: string) => names.get(id) || '项目名称待补充',
       );
-      // Base没有明确的子系统合同关联字段，不从项目合同或旧库猜测。
-      item.values['关联合同'] = '';
+      // 子系统归属项目；项目与合同的关系由独立关系表维护。
       return item;
     });
     return {

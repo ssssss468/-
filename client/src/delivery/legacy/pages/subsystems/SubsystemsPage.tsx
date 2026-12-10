@@ -40,7 +40,6 @@ const DETAILS = [
   '解决方案标签',
   '业务系统parkcode',
   '来源parkcode',
-  '关联合同',
   '授权有效期',
   '实例核实状态',
 ];
@@ -171,7 +170,6 @@ export default function SubsystemsPage() {
                   '软件类型',
                   'ParkCode',
                   '解决方案',
-                  '关联合同',
                   '授权有效期',
                   '核实状态',
                   '',
@@ -184,7 +182,7 @@ export default function SubsystemsPage() {
               {data.isPending ? (
                 Array.from({ length: 5 }, (_v, index: number) => (
                   <TableRow key={index}>
-                    {Array.from({ length: 8 }, (_c, col: number) => (
+                    {Array.from({ length: 7 }, (_c, col: number) => (
                       <TableCell key={col}>
                         <Skeleton className="h-6 w-full" />
                       </TableCell>
@@ -209,7 +207,6 @@ export default function SubsystemsPage() {
                         )}
                     </TableCell>
                     <TableCell>{display(row, '解决方案标签')}</TableCell>
-                    <TableCell>{display(row, '关联合同')}</TableCell>
                     <TableCell>{display(row, '授权有效期')}</TableCell>
                     <TableCell>{display(row, '实例核实状态')}</TableCell>
                     <TableCell>
@@ -221,7 +218,7 @@ export default function SubsystemsPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={8} className="py-12 text-center">
+                  <TableCell colSpan={7} className="py-12 text-center">
                     暂无匹配的子系统
                   </TableCell>
                 </TableRow>
