@@ -213,7 +213,7 @@ export default function SubsystemsPage() {
                     <TableCell>{display(row, '授权有效期')}</TableCell>
                     <TableCell>{display(row, '实例核实状态')}</TableCell>
                     <TableCell>
-                      <Button variant="link" onClick={() => setSelected(row)}>
+                      <Button variant="ghost" onClick={() => setSelected(row)}>
                         查看
                       </Button>
                     </TableCell>
