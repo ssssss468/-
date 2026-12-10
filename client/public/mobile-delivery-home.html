@@ -363,8 +363,8 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
       </div>
 
       <div class="field">
-        <div class="lab">勘察清单</div>
-        <textarea class="control" id="fSurveyList" rows="2" placeholder="选合同后自动带出，可修改"></textarea>
+        <div class="lab">勘察清单 <span class="hint" id="fSurveyListHint">选合同后自动列出</span></div>
+        <textarea class="control" id="fSurveyList" rows="2" placeholder="待选择合同" disabled style="background: #f8f9fb;"></textarea>
       </div>
 
     </div>
@@ -955,7 +955,7 @@ function applyContract(c){
   setTriggerVal($('fSurveyNo'), c.surveyNo, true);
   $('fSurveyNo').classList.remove('invalid');
   $('fBuildReq').value = c.buildReq;
-  $('fSurveyList').value = c.surveyList || '';
+  $('fSurveyList').value = c.surveyList || ''; $('fSurveyList').disabled = true; $('fSurveyList').style.background = '#f8f9fb'; var slHint = $('fSurveyListHint'); if (slHint) slHint.textContent = c.surveyList ? '已自动列出（不可编辑）' : '该合同未配置勘察清单'; $('fSurveyList').disabled = true; $('fSurveyList').style.background = '#f8f9fb'; var slHint = $('fSurveyListHint'); if (slHint) slHint.textContent = c.surveyList ? '已自动列出（不可编辑）' : '该合同未配置勘察清单';
   showToast('已选择合同，请补充关联订单与服务等级');
   /* 实时合同：异步拉 create-context 补全 source（提交真实接口必需） */
   loadContractContext(c);
@@ -1281,7 +1281,7 @@ function resetForm(){
   var ar = $('fAcceptReq');
   ar.value = ''; ar.disabled = true; ar.style.background = '#f8f9fb';
   $('fAcceptReqHint').textContent = '选合同后自动带出';
-  clearTrigger($('fSurveyNo'), '待选择合同');
+  clearTrigger($('fSurveyNo'), '待选择合同'); var sl = $('fSurveyList'); sl.value = ''; sl.disabled = true; sl.style.background = '#f8f9fb'; var slHint = $('fSurveyListHint'); if (slHint) slHint.textContent = '选合同后自动列出'; var sl = $('fSurveyList'); sl.value = ''; sl.disabled = true; sl.style.background = '#f8f9fb'; var slHint = $('fSurveyListHint'); if (slHint) slHint.textContent = '选合同后自动列出';
   document.querySelectorAll('.invalid').forEach(function(el){ el.classList.remove('invalid'); });
   $('fLatLng').value = '';
 }
@@ -1300,7 +1300,8 @@ renderTickets();
 loadContractsLive(); /* 妙搭环境实时拉归档库合同；否则保持演示数据 */
 </script>
 </body>
-</html>$('successDesc').textContent = '工单已写入PC，当前待关联项目。'+(res.card==='sent'?'关联项目群卡片已发送。':res.card==='failed'?'群卡片发送失败，系统将按通知任务重试。':'群通知状态尚未确认，请在PC项目关联任务查看。');
+</html>
+$('successDesc').textContent = '工单已写入PC，当前待关联项目。'+(res.card==='sent'?'关联项目群卡片已发送。':res.card==='failed'?'群卡片发送失败，系统将按通知任务重试。':'群通知状态尚未确认，请在PC项目关联任务查看。');
     $('successOverlay').classList.add('show');
   };
   if (apiResult) {
@@ -1359,7 +1360,7 @@ function resetForm(){
   var ar = $('fAcceptReq');
   ar.value = ''; ar.disabled = true; ar.style.background = '#f8f9fb';
   $('fAcceptReqHint').textContent = '选合同后自动带出';
-  clearTrigger($('fSurveyNo'), '待选择合同');
+  clearTrigger($('fSurveyNo'), '待选择合同'); var sl = $('fSurveyList'); sl.value = ''; sl.disabled = true; sl.style.background = '#f8f9fb'; var slHint = $('fSurveyListHint'); if (slHint) slHint.textContent = '选合同后自动列出'; var sl = $('fSurveyList'); sl.value = ''; sl.disabled = true; sl.style.background = '#f8f9fb'; var slHint = $('fSurveyListHint'); if (slHint) slHint.textContent = '选合同后自动列出';
   document.querySelectorAll('.invalid').forEach(function(el){ el.classList.remove('invalid'); });
   $('fLatLng').value = '';
 }
