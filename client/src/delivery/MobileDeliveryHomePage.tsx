@@ -4,18 +4,22 @@ import DeliveryLocationPicker, { type PickedLocation } from './legacy/pages/tick
 
 const MobileDeliveryHomePage = () => {
   const frame = useRef<HTMLIFrameElement>(null);
-  const [address, setAddress] = useState<string | null>(null);
+  const [point, setPoint] = useState<{address:string;longitude:number|null;latitude:number|null} | null>(null);
   useEffect(() => {
     const receive = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow || event.origin !== window.location.origin) return;
-      if (event.data?.type === 'delivery:pick-location') setAddress(String(event.data.address || '').slice(0, 255));
+      if (event.data?.type === 'delivery:pick-location') {
+        const pair = String(event.data.coordinates || '').split(',').map(Number);
+        const valid = pair.length === 2 && pair.every(Number.isFinite) && Math.abs(pair[0]) <= 180 && Math.abs(pair[1]) <= 90;
+        setPoint({address:String(event.data.address || '').slice(0,255),longitude:valid?pair[0]:null,latitude:valid?pair[1]:null});
+      }
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
   }, []);
   const selected = (location: PickedLocation) => {
     frame.current?.contentWindow?.postMessage({type: 'delivery:location-selected', location}, window.location.origin);
-    setAddress(null);
+    setPoint(null);
   };
   return (
     <>
@@ -25,7 +29,7 @@ const MobileDeliveryHomePage = () => {
       title="交付工单移动端"
       style={{ width: '100%', height: '100vh', border: 'none', display: 'block' }}
     />
-    {address !== null && <DeliveryLocationPicker longitude={null} latitude={null} address={address} onClose={() => setAddress(null)} onSelect={selected}/>}
+    {point !== null && <DeliveryLocationPicker {...point} onClose={() => setPoint(null)} onSelect={selected}/>}
     </>
   );
 };
