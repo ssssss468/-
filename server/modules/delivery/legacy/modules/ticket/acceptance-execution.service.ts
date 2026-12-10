@@ -1,12 +1,14 @@
 import { Injectable, Inject, BadRequestException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { AuthNPaasService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import { DeliveryBotService } from '../../../delivery-bot.service';
-import { staff, sysParam, ticket, ticketLog } from '../../database/schema';
+import { staff, sysParam, ticket, ticketLog, contract } from '../../database/schema';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { acceptanceCommand, type AcceptanceDocument } from '@shared/delivery-source/acceptance-execution';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
+import { gridManagerId } from './grid-manager';
 
+const ONLINE_ASSIGNEE='1879439246345450';
 const prefix='delivery-acceptance-task:',key=(id:string)=>prefix+id;
 type Plan={requirement:'online'|'offline_customer';userId:string;staffId:string|null;name:string};
 type Job=Plan & {state:'pending'|'complete';card:'pending'|'sending'|'sent'|'failed';attempts:number;nextAttemptAt?:string;messageId?:string;error?:string;note:string;submittedAt?:string;submittedFiles?:AcceptanceDocument['files']};
@@ -23,8 +25,8 @@ export class AcceptanceExecutionService {
     const doc=await this.fields.get(id),requirement=doc.source.acceptanceRequirement;
     if(requirement!=='online'&&requirement!=='offline_customer')return null;
     if(requirement==='online'){
-      const [person]=await this.db.select().from(staff).where(and(eq(staff.platformUserId,'1879439246345450'),eq(staff.status,'active'))).limit(1);
-      return {requirement,userId:'1879439246345450',name:'苏柳方',staffId:person?.id??null};
+      const [person]=await this.db.select().from(staff).where(and(eq(staff.platformUserId,ONLINE_ASSIGNEE),eq(staff.status,'active'))).limit(1);
+      return {requirement,userId:ONLINE_ASSIGNEE,name:'苏柳方',staffId:person?.id??null};
     }
     const manager=await this.fields.resolveManager(doc.values.province,doc.values.city,doc.values.district,doc.values.town);
     const [person]=manager.staffId?await this.db.select().from(staff).where(eq(staff.id,manager.staffId)):[];
@@ -39,15 +41,35 @@ export class AcceptanceExecutionService {
     if(!row)throw new BadRequestException('本工单的验收任务尚未启动');
     return {row,job:JSON.parse(row.paramValue) as Job};
   }
+  async plannedTask(id:string,user:string){
+    if(!user)return null;
+    const [saved]=await this.db.select().from(sysParam).where(eq(sysParam.paramKey,key(id)));
+    const assignment=saved?JSON.parse(saved.paramValue) as Job:await this.plan(id);
+    if(!assignment||assignment.userId!==user)return null;
+    const complete=saved&&(assignment as Job).state==='complete';
+    return {id:'acceptance',label:'验收任务',complete:!!complete,progress:complete?'已完成':'待验收'};
+  }
+  async candidateIds(user:string,actor:string){
+    const requirement=sql<string>`COALESCE(${ticket.deliveryFields}->'manualSource'->>'acceptanceRequirement',${contract.deliverySource}->>'acceptanceRequirement','')`;
+    const rows=await this.db.select({id:ticket.id}).from(ticket).leftJoin(contract,eq(ticket.contractId,contract.id)).where(and(eq(ticket.ticketType,'delivery'),or(
+      sql`EXISTS (SELECT 1 FROM ${sysParam} p WHERE p.param_key=${prefix}||${ticket.id}::text AND p.param_value::jsonb->>'userId'=${user})`,
+      and(sql`${requirement}='online'`,sql`${user}=${ONLINE_ASSIGNEE}`),
+      and(sql`${requirement}='offline_customer'`,sql`${actor}<>''`,or(sql`${ticket.deliveryFields}->>'projectManagerStaffId'=${actor}`,sql`${gridManagerId}::text=${actor}`))
+    )));
+    return rows.map(row=>row.id);
+  }
   async get(id:string,user:string,manager=false):Promise<AcceptanceDocument>{
-    const {job}=await this.job(id);
+    const [saved]=await this.db.select().from(sysParam).where(eq(sysParam.paramKey,key(id)));
+    const assignment=saved?JSON.parse(saved.paramValue) as Job:await this.plan(id);
+    if(!assignment)throw new BadRequestException('本工单无需办理验收');
+    const job:Job=saved?assignment as Job:{...assignment,state:'pending',card:'pending',attempts:0,note:''};
     if(!manager&&job.userId!==user)throw new ForbiddenException('仅本工单指定验收人员可查看和办理');
     const [row]=await this.db.select().from(ticket).where(eq(ticket.id,id));
     if(!row||row.ticketType!=='delivery')throw new BadRequestException('工单不存在');
     const fields=await this.fields.get(id);
     return {ticketId:id,ticketNo:row.ticketNo,projectName:fields.projectName,requirement:job.requirement,
-      assigneeName:job.name,revision:row.deliveryRevision,state:job.state,
-      canEdit:job.userId===user&&job.state==='pending'&&row.currentNode==='acceptance'&&row.status==='pending_acceptance',
+      assigneeName:job.name,revision:row.deliveryRevision,state:job.state,started:!!saved,
+      canEdit:!!saved&&job.userId===user&&job.state==='pending'&&row.currentNode==='acceptance'&&row.status==='pending_acceptance',
       submittedAt:job.submittedAt,files:readDeliveryFieldValues(row.deliveryFields).acceptanceFiles,note:job.note};
   }
   async command(id:string,input:unknown,user:string){
