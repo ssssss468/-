@@ -67,6 +67,9 @@ export class ServiceCenterService {
     ];
   }
   async list(key: EntityKey, query: ListQuery): Promise<ListResult> {
+    if (query.providerId && key !== 'staff' && key !== 'projects')
+      throw new BadRequestException('服务商筛选仅用于服务人员或项目档案');
+    if (query.providerId) recordId(query.providerId);
     if (query.partyId && !this.isRelation(key))
       throw new BadRequestException('运营方筛选仅用于项目关联资料');
     if (query.contactId && key !== 'contactRelations')
@@ -126,6 +129,17 @@ export class ServiceCenterService {
         value: [query.grid],
       });
     const filter: BaseFilter = { conjunction: 'and', conditions };
+    if (query.providerId) {
+      if (key === 'staff') conditions.push({
+        field_name: '所属服务商', operator: 'contains', value: [query.providerId],
+      });
+      else (filter.children ??= []).push({
+        conjunction: 'or',
+        conditions: ['售后负责经销商', '关联服务商'].map(field_name => ({
+          field_name, operator: 'contains', value: [query.providerId],
+        })),
+      });
+    }
     if (query.gridIds !== undefined) {
       const gridIds = [...new Set(query.gridIds.split(','))];
       gridIds.forEach(recordId);
@@ -137,7 +151,7 @@ export class ServiceCenterService {
           value: gridIds.slice(offset, offset + 10),
         });
       }
-      filter.children = [{ conjunction: 'or', conditions: gridConditions }];
+      (filter.children ??= []).push({ conjunction: 'or', conditions: gridConditions });
     }
     if (key === 'projects' && query.owner)
       conditions.push({

@@ -39,6 +39,7 @@ export class ListQueryDto implements ListQuery {
   @IsOptional() @IsString() @MaxLength(80) projectId?: string;
   @IsOptional() @IsString() @MaxLength(80) partyId?: string;
   @IsOptional() @IsString() @MaxLength(80) contactId?: string;
+  @IsOptional() @IsString() @MaxLength(80) providerId?: string;
   @IsOptional()
   @Transform(({ obj, key }) =>
     obj[key] === 'true' ? true : obj[key] === 'false' ? false : obj[key],

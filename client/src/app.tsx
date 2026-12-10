@@ -26,6 +26,7 @@ import PermissionsPage from './pages/service-center/PermissionsPage';
 import WorkArchivePage from './pages/service-center/WorkArchivePage';
 import WorkOrdersPage from './pages/service-center/WorkOrdersPage';
 import DirectoryDetailPage from './pages/service-center/DirectoryDetailPage';
+import ProviderDetailPage from './pages/service-center/ProviderDetailPage';
 import { Navigate } from 'react-router-dom';
 
 const RoutesComponent = () => {
@@ -63,6 +64,7 @@ const RoutesComponent = () => {
         <Route path="projects/:id" element={<ProjectDetailPage />} />
         <Route path="responsibilities" element={<ResponsibilityLedgerPage />} />
         <Route path="directory/grids" element={<GridDirectoryPage />} />
+        <Route path="directory/providers/:id" element={<ProviderDetailPage />} />
         <Route path="directory/:entity/:id" element={<DirectoryDetailPage />} />
         <Route path="directory/partyRelations" element={<Navigate to="/projects" replace />} />
         <Route path="directory/contactRelations" element={<Navigate to="/projects" replace />} />

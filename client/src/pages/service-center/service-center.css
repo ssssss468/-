@@ -2399,3 +2399,13 @@
 .master-tabs { display: flex; gap: 10px; margin-bottom: 24px; }
 .relation-information a { color: #1677ff; margin-right: 8px; }
 @media (max-width: 720px) { .master-profile dl { grid-template-columns: 1fr; } }
+.provider-search {
+  display: flex;
+  gap: 12px;
+  max-width: 520px;
+  margin: 20px 0;
+}
+
+.provider-relation {
+  flex-wrap: wrap;
+}

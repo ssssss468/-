@@ -35,6 +35,7 @@ import type {
   EntityKey,
   FieldDefinition,
   FieldValue,
+  ListQuery,
   StaffFeishuUser,
 } from '@shared/api.interface';
 import { useService } from './service-context';
@@ -53,6 +54,8 @@ interface PickerProps {
   value: string[];
   labels?: string[];
   multiple?: boolean;
+  scope?: Pick<ListQuery, 'providerId' | 'status'>;
+  disabled?: boolean;
   onChange: (ids: string[], labels: string[]) => void;
 }
 export function LinkPicker({
@@ -61,14 +64,16 @@ export function LinkPicker({
   value,
   labels = [],
   multiple,
+  scope,
+  disabled,
   onChange,
 }: PickerProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const { demo, metadata, version } = useService();
   const data = useQuery({
-    queryKey: ['picker', target, demo, search, version],
-    queryFn: () => serviceCenter.list(target, { search, demo, pageSize: 30 }),
+    queryKey: ['picker', target, demo, search, scope, version],
+    queryFn: () => serviceCenter.list(target, { search, demo, pageSize: 30, ...scope }),
     enabled: open && Boolean(metadata?.connected),
   });
   const selected = (row: BusinessRecord): void => {
@@ -92,6 +97,7 @@ export function LinkPicker({
           type="button"
           variant="outline"
           aria-label={label ?? '选择关联档案'}
+          disabled={disabled}
           onClick={() => setOpen(!open)}
           className="picker-button"
         >
@@ -327,6 +333,8 @@ export default function RecordEditor({
       {!newProjectContact && <p className="work-muted">更新联系人档案，关联该联系人的其他项目也会使用新号码。</p>}
     </div>
   );
+  const responsibleDealer = Array.isArray(values['售后负责经销商']) ? values['售后负责经销商'][0] : undefined;
+  const dealerProject = String(values['接单责任归属']) === '服务商负责';
   const render = (f: FieldDefinition) => (
     <div
       className={'editor-field' + (f.type === 'textarea' ? ' full-span' : '')}
@@ -343,6 +351,11 @@ export default function RecordEditor({
       ) : f.type === 'link' ? (
         <LinkPicker
           target={f.target}
+          scope={f.target === 'staff' && (f.key === '默认接单负责人' || f.key === '项目指定接单负责人')
+            ? { status: '在岗', providerId: entity === 'providers' ? record?.id : dealerProject ? responsibleDealer : undefined }
+            : undefined}
+          disabled={(entity === 'providers' && f.key === '默认接单负责人' && !record) ||
+            (entity === 'projects' && f.key === '项目指定接单负责人' && dealerProject && !responsibleDealer)}
           label={f.label}
           multiple={f.multiple}
           value={

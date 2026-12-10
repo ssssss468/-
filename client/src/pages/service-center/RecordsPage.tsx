@@ -352,7 +352,7 @@ export default function RecordsPage({
                 <ArrowRight className="row-arrow" size={16} />
               </>
             );
-            return projects || key === 'parties' || key === 'contacts' ? (
+            return projects || key === 'parties' || key === 'contacts' || key === 'providers' ? (
               <Link
                 className="record-row"
                 key={row.id}

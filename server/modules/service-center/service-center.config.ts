@@ -109,9 +109,10 @@ export const ENTITIES: EntityDefinition[] = [
     label: '服务商',
     nameField: '服务商名称',
     description: '施工、调试和售后协作单位',
-    columns: ['承接类型', '对接电话', '准入状态'],
+    columns: ['联系人', '对接电话', '默认接单负责人', '准入状态'],
     fields: [
       field('服务商名称', 'text', { required: true }),
+      field('联系人', 'text'),
       link('默认接单负责人', 'staff'),
       field('承接类型', 'multiSelect', {
         options: ['施工', '调试', '维保', '巡检', '维修'],
@@ -121,7 +122,7 @@ export const ENTITIES: EntityDefinition[] = [
         options: ['待准入', '已准入', '暂停合作'],
       }),
       link('服务区域', 'grids', true),
-      link('对接人', 'contacts', true),
+      field('对接人', 'link', { target: 'contacts', multiple: true, secondary: true }),
       field('备注', 'textarea'),
     ],
   },
