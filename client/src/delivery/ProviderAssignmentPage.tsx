@@ -53,6 +53,35 @@ export default function ProviderAssignmentPage() {
     enabled: !!q.data?.canComplete,
     retry: false,
   });
+  const providers = useQuery({
+    queryKey: ['assignment-providers', id],
+    queryFn: async () =>
+      (await http.get<{ items: { id: string; name: string }[] }>(
+        api + '/' + id + '/providers',
+      )).data,
+    enabled: !!q.data?.canComplete,
+    retry: false,
+  });
+  const [constructionProvider, setConstructionProvider] = useState(''),
+    [debugProvider, setDebugProvider] = useState('');
+  const constructionStaff = useQuery({
+    queryKey: ['assignment-provider-staff', id, constructionProvider],
+    queryFn: async () =>
+      (await http.get<{ items: { id: string; name: string }[] }>(
+        api + '/' + id + '/provider-staff', { params: { providerId: constructionProvider } },
+      )).data,
+    enabled: !!q.data?.canComplete && !!constructionProvider,
+    retry: false,
+  });
+  const debugStaff = useQuery({
+    queryKey: ['assignment-provider-staff', id, debugProvider],
+    queryFn: async () =>
+      (await http.get<{ items: { id: string; name: string }[] }>(
+        api + '/' + id + '/provider-staff', { params: { providerId: debugProvider } },
+      )).data,
+    enabled: !!q.data?.canComplete && !!debugProvider,
+    retry: false,
+  });
   const details = useQuery({
     queryKey: ['provider-assignment-details', id, q.data?.revision],
     queryFn: async () => (await http.get<Details>(api + '/' + id + '/details')).data,
@@ -68,33 +97,80 @@ export default function ProviderAssignmentPage() {
       ]),
     ).values(),
   ];
-  const field = (label: string, value: string, set: (value: string) => void) => (
-    <div className="space-y-2">
-      <Label>{label} *</Label>
-      <Select
-        value={value || undefined}
-        onValueChange={(v) => {
-          set(v);
-          const person = options.find((p) => p.id === v);
-          if (person) setPicked((old) => [...old.filter((p) => p.id !== v), person]);
-        }}
-      >
-        <SelectTrigger className="w-full" aria-label={label}>
-          <SelectValue placeholder={'请选择' + label} />
-        </SelectTrigger>
-        <SelectContent onScrollCapture={event => {
-          const target = event.target as HTMLElement;
-          if (target.scrollTop + target.clientHeight >= target.scrollHeight - 80 && people.hasNextPage && !people.isFetching)
-            void people.fetchNextPage();
-        }}>
-          {options.map((p) => (
-            <SelectItem key={p.id} value={p.id}>
-              {p.name}
-            </SelectItem>
-          ))}
-          {people.isFetchingNextPage && <p className="p-2 text-sm text-muted-foreground">正在加载…</p>}
-        </SelectContent>
-      </Select>
+  const providerList = providers.data?.items ?? [];
+  const staffOf = (providerId: string, staffData?: { items: { id: string; name: string }[] }) =>
+    staffData?.items ?? options.filter((p) => p.id);
+  const field = (
+    label: string,
+    value: string,
+    set: (value: string) => void,
+    providerId: string,
+    setProvider: (value: string) => void,
+    staffData?: { items: { id: string; name: string }[] },
+    staffLoading?: boolean,
+    staffError?: unknown,
+  ) => (
+    <div className="space-y-3">
+      <div className="space-y-2">
+        <Label>{label.replace('服务商', '') + '服务商'} *</Label>
+        <Select
+          value={providerId || undefined}
+          onValueChange={(v) => {
+            setProvider(v);
+            set('');
+          }}
+        >
+          <SelectTrigger className="w-full" aria-label={'选择' + label.replace('服务商', '') + '服务商'}>
+            <SelectValue placeholder="请选择服务商" />
+          </SelectTrigger>
+          <SelectContent className="max-h-60">
+            {providers.isLoading ? (
+              <p className="p-2 text-sm text-muted-foreground">正在加载服务商…</p>
+            ) : providers.isError ? (
+              <p className="p-2 text-sm text-destructive">{getApiErrorMessage(providers.error)}</p>
+            ) : (
+              providerList.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.name}
+                </SelectItem>
+              ))
+            )}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-2">
+        <Label>{label.replace('服务商', '')}人员 *</Label>
+        <Select
+          value={value || undefined}
+          onValueChange={(v) => {
+            set(v);
+            const person = options.find((p) => p.id === v);
+            if (person) setPicked((old) => [...old.filter((p) => p.id !== v), person]);
+          }}
+        >
+          <SelectTrigger className="w-full" aria-label={label.replace('服务商', '') + '人员'}>
+            <SelectValue placeholder={providerId ? '请选择人员' : '请先选择服务商'} />
+          </SelectTrigger>
+          <SelectContent>
+            {!providerId ? (
+              <p className="p-2 text-sm text-muted-foreground">请先选择服务商</p>
+            ) : staffLoading ? (
+              <p className="p-2 text-sm text-muted-foreground">正在加载人员…</p>
+            ) : staffError ? (
+              <p className="p-2 text-sm text-destructive">{getApiErrorMessage(staffError)}</p>
+            ) : (
+              (staffOf(providerId, staffData) ?? []).map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {p.name}
+                </SelectItem>
+              ))
+            )}
+            {(!providerId || staffData?.items?.length) && people.isFetchingNextPage && (
+              <p className="p-2 text-sm text-muted-foreground">正在加载…</p>
+            )}
+          </SelectContent>
+        </Select>
+      </div>
     </div>
   );
   return (
@@ -162,9 +238,9 @@ export default function ProviderAssignmentPage() {
                   }}
                 >
                   {people.isError && <p role="alert">{getApiErrorMessage(people.error)}</p>}
-                  {field('施工服务商', construction, setConstruction)}
+                  {field('施工服务商', construction, setConstruction, constructionProvider, setConstructionProvider, constructionStaff.data, constructionStaff.isLoading, constructionStaff.isError)}
                   {q.data.needsDebug ? (
-                    field('调试服务商', debug, setDebug)
+                    field('调试服务商', debug, setDebug, debugProvider, setDebugProvider, debugStaff.data, debugStaff.isLoading, debugStaff.isError)
                   ) : (
                     <p className="text-sm text-muted-foreground">无需调试</p>
                   )}

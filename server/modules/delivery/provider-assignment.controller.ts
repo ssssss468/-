@@ -17,6 +17,23 @@ export class ProviderAssignmentController {
   ) {
     return this.service.people(id, r.userContext.userId, r.userContext.roles ?? [], q, Number(p));
   }
+  /** 服务商下拉（第一级）：本地启用服务商列表。 */
+  @Get(':id/providers') providers(@Param('id') id: string, @Req() r: Request) {
+    return this.service.providerOptions(id, r.userContext.userId, r.userContext.roles ?? []);
+  }
+  /** 某服务商下的联系人姓名（第二级）：按服务商过滤的启用执行人员。 */
+  @Get(':id/provider-staff') providerStaff(
+    @Param('id') id: string,
+    @Query('providerId') providerId = '',
+    @Req() r: Request,
+  ) {
+    return this.service.providerStaffOptions(
+      id,
+      String(providerId ?? ''),
+      r.userContext.userId,
+      r.userContext.roles ?? [],
+    );
+  }
   @Get(':id/details') details(@Param('id') id: string, @Req() r: Request) {
     return this.service.details(id, r.userContext.userId, r.userContext.roles ?? []);
   }
