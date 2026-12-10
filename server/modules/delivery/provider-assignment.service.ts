@@ -28,6 +28,7 @@ import {
   contract,
   sysParam,
   serviceProject,
+  serviceProvider,
   ticketLog,
   staff,
 } from './legacy/database/schema';
@@ -260,6 +261,27 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       .limit(31)
       .offset((page - 1) * 30);
     return { items: rows.slice(0, 30), hasMore: rows.length > 30 };
+  }
+  /** 服务商下拉（第一级）：启用中的服务商档案。 */
+  async providerOptions(id: string, user: string, roles: string[]) {
+    await this.get(id, user, roles);
+    const rows = await this.db
+      .select({ id: serviceProvider.id, name: serviceProvider.name })
+      .from(serviceProvider)
+      .where(eq(serviceProvider.status, 'active'))
+      .orderBy(serviceProvider.name, serviceProvider.id);
+    return { items: rows };
+  }
+  /** 某服务商下的联系人姓名（第二级）：按服务商过滤的启用执行人员。 */
+  async providerStaffOptions(id: string, providerId: string, user: string, roles: string[]) {
+    await this.get(id, user, roles);
+    if (!providerId) return { items: [] };
+    const rows = await this.db
+      .select({ id: staff.id, name: staff.name })
+      .from(staff)
+      .where(and(eq(staff.providerId, providerId), eq(staff.status, 'active')))
+      .orderBy(staff.name, staff.id);
+    return { items: rows };
   }
   async notify(id: string, operator: string) {
     const job = await this.job(id),
