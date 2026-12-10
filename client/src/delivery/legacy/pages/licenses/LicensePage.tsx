@@ -111,7 +111,7 @@ export default function LicensePage() {
       .then((r) => setDetail(r.data.data.license_data || {}))
       .catch(() => setError('授权详情读取失败'));
   }
-  /** 9527 approved_status → audit_operation {id, is_agree, remark, launch_time?} */
+  /** 9527 approved_status → 审核统一在飞书完成；本地端点仅兜底平台功能申请等未接飞书类型 */
   async function auditOperation(isAgree: boolean) {
     if (auditSubmitting) return;
     setAuditSubmitting(true);
@@ -123,9 +123,29 @@ export default function LicensePage() {
       setMode('');
       void load();
     } catch {
-      setError('审核提交失败（审核写入未接通）');
+      setError('审核提交失败');
     } finally {
       setAuditSubmitting(false);
+    }
+  }
+  /** 撤回：仅审批中（apply_status_code=1）且由申请人本人操作 */
+  async function cancelApply(row: LicenseItem) {
+    try {
+      await http.post('/api/delivery-migrated/software-licenses/cancel', { id: row.id });
+      Modal.success({ content: '已撤回飞书审批' });
+      void load();
+    } catch {
+      setError('撤回失败：' + '仅申请人可在审批中撤回');
+    }
+  }
+  /** 重新发起：仅未发起/拒绝/撤回状态 */
+  async function relaunchApply(row: LicenseItem) {
+    try {
+      await http.post('/api/delivery-migrated/software-licenses/relaunch', { id: row.id });
+      Modal.success({ content: '飞书审批已重新发起' });
+      void load();
+    } catch {
+      setError('重新发起失败，请稍后重试');
     }
   }
 
@@ -155,7 +175,8 @@ export default function LicensePage() {
         const audit = Number(r.audit_status);
         const showAuditBtn =
           canHandle && stCode !== 3 && ((audit === 0 && stCode !== 6) || (audit === 6 && r.apply_type_code === 2));
-        const showModifyBtn = stCode === 4 || stCode === 6;
+        const showCancelBtn = stCode === 1;
+        const showRelaunchBtn = stCode === 0 || stCode === 5 || stCode === 6;
         return (
           <>
             {showAuditBtn && (
@@ -163,9 +184,14 @@ export default function LicensePage() {
                 审核
               </Button>
             )}
-            {showModifyBtn && (
-              <Button type="link" disabled title="撤回/重提闭环待接入 resubmit_apply">
-                修改
+            {showCancelBtn && (
+              <Button type="link" onClick={() => cancelApply(r)}>
+                撤回
+              </Button>
+            )}
+            {showRelaunchBtn && (
+              <Button type="link" onClick={() => relaunchApply(r)}>
+                重新发起
               </Button>
             )}
             <Button type="link" onClick={() => showView(r)}>
@@ -345,7 +371,7 @@ export default function LicensePage() {
               )}
               <Alert
                 type="warning"
-                message="审核写入待接入：audit_operation 权限映射未配置，按钮当前不可执行"
+                message="飞书审批中的申请请在飞书待办里处理；此处审核仅用于未发起飞书审批的兜底类型"
               />
             </div>
           </>

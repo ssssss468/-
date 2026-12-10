@@ -219,11 +219,22 @@ export default function LicenseCreateForm() {
   async function doSubmit(v: Record<string, unknown>) {
     setLoading(true);
     try {
-      await http.post('/api/delivery-migrated/software-licenses/submit', v);
-      Modal.success({ content: '提交成功' });
+      const r = await http.post<{ data?: { license_code?: string } }>(
+        '/api/delivery-migrated/software-licenses/submit',
+        v,
+      );
+      Modal.success({
+        title: '提交成功',
+        content: r.data.data?.license_code
+          ? `申请编号 ${r.data.data.license_code}，飞书审批已发起，请在飞书待办中查看进度`
+          : '飞书审批已发起，请在飞书待办中查看进度',
+      });
       form.resetFields();
-    } catch {
-      setError('提交失败，请稍后重试');
+    } catch (e) {
+      const message =
+        (e as { response?: { data?: { message?: string } } })?.response?.data?.message ??
+        '提交失败，请稍后重试';
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -436,8 +447,8 @@ export default function LicenseCreateForm() {
           </Form.Item>
         )}
       </div>
-      <Button type="primary" disabled loading={loading} onClick={submit}>
-        提交申请（接口权限映射待接入）
+      <Button type="primary" loading={loading} onClick={submit}>
+        提交申请（将自动发起飞书审批）
       </Button>
     </Form>
   );
