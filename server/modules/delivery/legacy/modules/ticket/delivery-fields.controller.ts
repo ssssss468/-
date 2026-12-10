@@ -38,8 +38,9 @@ export class DeliveryFieldsController {
     @Query('province') province: string,
     @Query('city') city: string,
     @Query('district') district: string,
+    @Query('town') town = '',
   ) {
-    return this.fields.resolveManager(province, city, district);
+    return this.fields.resolveManager(province, city, district, town);
   }
 
   @Put('tickets/:id/fields')

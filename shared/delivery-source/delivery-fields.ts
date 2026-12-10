@@ -67,6 +67,7 @@ export const deliveryFieldValuesSchema = z
     province: z.string().trim().max(32).default(''),
     city: z.string().trim().max(32).default(''),
     district: z.string().trim().max(32).default(''),
+    town: z.string().trim().max(64).default(''),
     serviceAddress: z.string().trim().max(255).default(''),
     longitude: z.number().finite().min(-180).max(180).nullable().default(null),
     latitude: z.number().finite().min(-90).max(90).nullable().default(null),

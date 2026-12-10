@@ -222,9 +222,10 @@ export class TicketFlowService {
       value.values.province,
       value.values.city,
       value.values.district,
+      value.values.town,
     );
     if (!manager.staffId)
-      throw new BadRequestException('服务地址未匹配到启用的网格负责人，请先维护服务网格');
+      throw new BadRequestException('服务地址未匹配到网格员，请补齐所属镇／街道或检查服务网格');
     if (
       value.needConstruction !== contractRow.needConstruction ||
       value.debugMode !== contractRow.debugMode

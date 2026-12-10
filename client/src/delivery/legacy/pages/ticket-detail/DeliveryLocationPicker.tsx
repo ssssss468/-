@@ -14,7 +14,7 @@ interface GeoResult { position?: LngLat }
 interface Geolocation { getCurrentPosition(callback:(status:string,result:GeoResult)=>void):void }
 interface MapSdk { Map: new(element: HTMLElement, options: {zoom: number;center?: Point}) => MapInstance; Marker: new(options:{position?:Point;draggable:boolean})=>Marker; Geolocation:new(options:{enableHighAccuracy:boolean;timeout:number;convert:boolean})=>Geolocation; plugin(names:string[], callback:()=>void):void }
 interface MapWindow extends Window { AMap?: MapSdk; _AMapSecurityConfig?: {serviceHost?:string;securityJsCode?:string} }
-export interface PickedLocation {longitude:number;latitude:number;province:string;city:string;district:string;serviceAddress:string}
+export interface PickedLocation {longitude:number;latitude:number;province:string;city:string;district:string;town:string;serviceAddress:string}
 interface Props {longitude:number|null;latitude:number|null;address:string;onClose:()=>void;onSelect:(location:PickedLocation)=>void}
 interface MapConfig {key:string|null;securityJsCode:string|null;serviceHost:string|null}
 let sdkLoading:Promise<MapSdk>|null=null;
