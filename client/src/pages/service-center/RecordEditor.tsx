@@ -366,7 +366,7 @@ export default function RecordEditor({
             <SelectItem value="__empty">请选择</SelectItem>
             {f.options?.map((option: string) => (
               <SelectItem key={option} value={option}>
-                {option}
+                {f.optionLabels?.[option] ?? option}
               </SelectItem>
             ))}
           </SelectContent>

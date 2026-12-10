@@ -32,6 +32,7 @@ import type {
   BusinessRecord,
   EntityKey,
 } from '@shared/api.interface';
+import { AFTER_SALES_OWNER_LABELS } from '@shared/api.interface';
 import { useService } from './service-context';
 import RecordEditor, { display } from './RecordEditor';
 import HandoverDialog from './HandoverDialog';
@@ -354,6 +355,13 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
       </div>
       <div className="project-at-a-glance">
         <div>
+          <span><Building2 size={15} />售后责任归属</span>
+          <strong>{AFTER_SALES_OWNER_LABELS[display(row, '接单责任归属')] ?? '待核实'}</strong>
+          {display(row, '接单责任归属') === '服务商负责' && (
+            <strong>{display(row, '售后负责经销商') === '—' ? '经销商待配置' : display(row, '售后负责经销商')}</strong>
+          )}
+        </div>
+        <div>
           <span>
             <UserRound size={15} />
             实际接单负责人
@@ -574,7 +582,7 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
             <div className="team-arrangement">
               <div>
                 <ShieldCheck size={23} />
-                <h3>我方接单与网格</h3>
+                <h3>售后接单安排</h3>
                 <dl>
                   <dt>实际接单负责人</dt>
                   <dd>
@@ -582,11 +590,9 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
                   </dd>
                   <dt>默认接单负责人</dt>
                   <dd>{display(row, '默认接单负责人')}</dd>
-                  <dt>接单责任归属</dt>
+                  <dt>售后责任归属</dt>
                   <dd>
-                    {display(row, '接单责任归属') === '—'
-                      ? '待核实'
-                      : display(row, '接单责任归属')}
+                    {AFTER_SALES_OWNER_LABELS[display(row, '接单责任归属')] ?? '待核实'}
                   </dd>
                   <dt>项目指定接单负责人</dt>
                   <dd>{display(row, '项目指定接单负责人')}</dd>
@@ -596,8 +602,11 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
               </div>
               <div>
                 <UsersRound size={23} />
-                <h3>服务商协作</h3>
+                <h3>{display(row, '接单责任归属') === '服务商负责' ? '经销商售后服务' : '服务商协作'}</h3>
                 <dl>
+                  <dt>售后负责经销商</dt>
+                  <dd>{display(row, '接单责任归属') === '服务商负责'
+                    ? display(row, '售后负责经销商') : '总部负责时不适用'}</dd>
                   <dt>关联服务商</dt>
                   <dd>{display(row, '关联服务商')}</dd>
                 </dl>
@@ -608,6 +617,7 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
                 ))}
               </div>
             </div>
+            <h3>{display(row, '接单责任归属') === '服务商负责' ? '属地网格（参考）' : '总部服务网格'}</h3>
             <ProjectGridPanel
               gridIds={
                 Array.isArray(row.values['所属服务网格'])
