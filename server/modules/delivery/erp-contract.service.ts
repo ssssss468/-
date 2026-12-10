@@ -1,15 +1,18 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { BadGatewayException, Injectable, Inject } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { contract } from './legacy/database/schema';
-import { DeliveryBaseReader } from './base-reader.service';
-import { text } from '../service-center/base-value';
-import type { BaseRow } from '../service-center/base-value';
 
-/** ERP 销售合同（CRM Base「合同」表）只读坐标。 */
-export const ERP_CONTRACT_SOURCE = {
-  base: 'Ltr8bojQVasP7lscpSdchdwZndg',
-  table: 'tbl49ATfgTedCzwq',
+/**
+ * 销售合同数据源：合同管理系统应用（app_17fsgyg2pwy）的「合同台账总表」。
+ * 通过该应用暴露的开放接口 GET /openapi/v1/contracts 读取（平台网关 API Key 鉴权）。
+ * 环境变量：
+ * - CONTRACT_OPENAPI_URL：完整接口地址（含 https），如 https://<合同应用域名>/openapi/v1/contracts
+ * - CONTRACT_OPENAPI_KEY：合同应用签发的 OpenAPI Key
+ */
+export const CONTRACT_OPENAPI_SOURCE = {
+  appId: 'app_17fsgyg2pwy',
+  path: '/openapi/v1/contracts',
 } as const;
 
 export interface ErpContractItem {
@@ -21,50 +24,46 @@ export interface ErpContractItem {
   owner: string | null;
 }
 
+interface LedgerContractRow {
+  id: string;
+  crmContractNo: string;
+  projectName: string;
+  customerName: string;
+  salesperson: string;
+  contractType: string;
+  contractStatus?: string;
+}
+
+interface LedgerQueryResult {
+  items: LedgerContractRow[];
+  total: number;
+}
+
 @Injectable()
 export class ErpContractService {
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
-    private readonly base: DeliveryBaseReader,
   ) {}
 
-  /** 关键字搜索 ERP 合同（合同号/标题/客户名称），内存过滤 + 分页。 */
+  /** 关键字搜索合同台账（合同号/客户名称/项目名），透传分页。 */
   async search(keyword: string, page: number, pageSize: number) {
-    const kw = keyword.trim().toLowerCase();
-    const rows = await this.readAll();
-    const matched = kw
-      ? rows.filter((r) => {
-          const hay = [
-            text(r.fields['合同号']),
-            text(r.fields['合同标题']),
-            text(r.fields['客户名称']),
-          ]
-            .join('\n')
-            .toLowerCase();
-          return hay.includes(kw);
-        })
-      : rows;
-    const total = matched.length;
-    const start = Math.max(0, (page - 1) * pageSize);
-    const items: ErpContractItem[] = matched
-      .slice(start, start + pageSize)
+    const data = await this.queryLedger(keyword, page, pageSize);
+    const items: ErpContractItem[] = (data.items ?? [])
       .map((row) => ({
-        recordId: row.record_id ?? '',
-        docNo: text(row.fields['合同号']).trim(),
-        title: text(row.fields['合同标题']).trim(),
-        customerName: text(row.fields['客户名称']).trim() || null,
-        approvalStatus: text(row.fields['审批状态']).trim(),
-        owner: text(row.fields['合同负责人']).trim() || null,
+        recordId: String(row.id ?? ''),
+        docNo: String(row.crmContractNo ?? '').trim(),
+        title: String(row.projectName ?? '').trim() || String(row.customerName ?? '').trim(),
+        customerName: String(row.customerName ?? '').trim() || null,
+        approvalStatus: String(row.contractStatus ?? ''),
+        owner: String(row.salesperson ?? '').trim() || null,
       }))
-      .filter((item) => item.docNo !== '');
-    return { items, total, page, pageSize, hasMore: start + pageSize < total };
+      .filter((item) => item.docNo !== '' && item.recordId !== '');
+    return { items, total: data.total ?? items.length, page, pageSize, hasMore: page * pageSize < (data.total ?? 0) };
   }
 
   /**
-   * 把选中的 ERP 合同落到本地 dly_contract（按 docNo 幂等复用）。
+   * 把选中的合同落到本地 dly_contract（按 docNo 幂等复用）。
    * 建单链路（create-context 与创建校验）只认本地行，必须先落地再建单。
-   * 仅映射 Base 已确认字段；状态固定 effective（ERP 合同以审批通过为有效），
-   * 施工/调试要求与订单由建单人按 ERP 订单数据继续校验，这里不伪造。
    */
   async ensureLocal(item: ErpContractItem): Promise<{ contractId: string; created: boolean }> {
     const docNo = item.docNo.trim();
@@ -95,22 +94,32 @@ export class ErpContractService {
     return { contractId: retry[0].id, created: false };
   }
 
-  private async readAll(): Promise<BaseRow[]> {
-    const rows: BaseRow[] = [];
-    let cursor: string | undefined;
-    for (let page = 0; page < 60; page++) {
-      const data = await this.base.search(
-        'erpContracts',
-        ['合同号', '合同标题', '客户名称', '审批状态', '合同负责人'],
-        undefined,
-        cursor,
-        500,
-      );
-      rows.push(...(data.items ?? []));
-      if (!data.has_more) return rows;
-      if (!data.page_token) break;
-      cursor = data.page_token;
+  private async queryLedger(keyword: string, page: number, pageSize: number): Promise<LedgerQueryResult> {
+    const base = process.env.CONTRACT_OPENAPI_URL;
+    const apiKey = process.env.CONTRACT_OPENAPI_KEY;
+    if (!base || !apiKey) throw new BadGatewayException('合同台账接口尚未配置，请联系管理员');
+    const url = new URL(base);
+    if (!url.pathname.endsWith(CONTRACT_OPENAPI_SOURCE.path)) {
+      url.pathname = url.pathname.replace(/\/+$/, '') + CONTRACT_OPENAPI_SOURCE.path;
     }
-    return rows;
+    url.searchParams.set('keyword', keyword);
+    url.searchParams.set('page', String(page));
+    url.searchParams.set('pageSize', String(pageSize));
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        headers: { Authorization: 'Bearer ' + apiKey, Accept: 'application/json' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(8000),
+      });
+    } catch {
+      throw new BadGatewayException('合同台账服务暂不可用，请稍后重试');
+    }
+    if (response.status === 401 || response.status === 403) throw new BadGatewayException('合同台账接口鉴权失败，请检查 API Key 配置');
+    if (!response.ok) throw new BadGatewayException('合同台账接口异常（HTTP ' + response.status + '），请稍后重试');
+    const payload: unknown = await response.json().catch(() => null);
+    const data = payload && typeof payload === 'object' && 'items' in payload ? (payload as LedgerQueryResult) : null;
+    if (!data || !Array.isArray(data.items)) throw new BadGatewayException('合同台账接口返回格式异常');
+    return data;
   }
 }
