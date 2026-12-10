@@ -121,6 +121,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     form.watch('values.province'),
     form.watch('values.city'),
     form.watch('values.district'),
+    form.watch('values.town'),
   ];
   const context = useQuery({
     queryKey: ['delivery-create-context', contractId],
@@ -141,10 +142,10 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
         await axiosForBackend<DeliveryProjectManager>({
           url: '/api/delivery-migrated/delivery/project-manager',
           method: 'GET',
-          params: { province: region[0], city: region[1], district: region[2] },
+          params: { province: region[0], city: region[1], district: region[2], town: region[3] },
         })
       ).data,
-    enabled: region.every(Boolean),
+    enabled: region.slice(0,3).every(Boolean),
     retry: false,
   });
   const contextApplied = useRef('');
@@ -172,7 +173,8 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     | 'values.serviceAddress'
     | 'values.province'
     | 'values.city'
-    | 'values.district';
+    | 'values.district'
+    | 'values.town';
   const text = (name: TextName, label: string, required = true) => (
     <FormField
       control={form.control}
@@ -219,7 +221,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
   );
   const submit = async (values: Result) => {
     if (!manager.data?.staffId) {
-      form.setError('values.province', { message: '请先在服务网格中明确该地址的网格员' });
+      form.setError('values.province', { message: values.values.town ? '服务地址未匹配到启用的网格员，请核对镇街名称' : '请通过地图补齐所属镇／街道，以确定网格员' });
       return;
     }
     try {
@@ -390,7 +392,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
             <section className="space-y-4">
               <h3 className="border-b pb-2 text-sm font-semibold">服务信息</h3>
               <div className="grid gap-4 sm:grid-cols-3">
-                <RegionSelect value={{province:region[0]||'',city:region[1]||'',district:region[2]||''}} onChange={(value)=>{for(const key of ['province','city','district'] as const)form.setValue(`values.${key}`,value[key],{shouldDirty:true,shouldValidate:true});form.setValue('values.longitude',null);form.setValue('values.latitude',null);}} errors={{province:form.formState.errors.values?.province?.message,city:form.formState.errors.values?.city?.message,district:form.formState.errors.values?.district?.message}}/>
+                <RegionSelect value={{province:region[0]||'',city:region[1]||'',district:region[2]||''}} onChange={(value)=>{for(const key of ['province','city','district'] as const)form.setValue(`values.${key}`,value[key],{shouldDirty:true,shouldValidate:true});form.setValue('values.town','');form.setValue('values.longitude',null);form.setValue('values.latitude',null);}} errors={{province:form.formState.errors.values?.province?.message,city:form.formState.errors.values?.city?.message,district:form.formState.errors.values?.district?.message}}/>
               </div>
               <FormField
                 control={form.control}
@@ -418,6 +420,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                   </FormItem>
                 )}
               />
+              {text('values.town', '所属镇／街道', false)}
               {text('values.serviceAddress', '详细地址')}
               <div className="grid gap-4 sm:grid-cols-2">
                 {text('values.parkingContact', '车场联系人')}

@@ -408,6 +408,7 @@ export const serviceGrid = pgTable("dly_service_grid", {
   province: varchar("province").notNull(),
   city: varchar("city").notNull(),
   district: varchar("district").notNull(),
+  town: varchar("town").notNull().default(''),
   name: varchar("name").notNull(),
   staffId: uuid("staff_id"),
   backupStaffId: uuid("backup_staff_id"),
