@@ -8,6 +8,7 @@ import type { BaseFilter } from './base.repository';
 import {
   PROJECT_DISPATCH_FIELDS,
   planProjectDispatch,
+  PROVIDER_DISPATCH_FIELDS,
 } from './project-dispatch.plan';
 import {
   CRM_BASE,
@@ -213,6 +214,7 @@ export class GridSyncService {
                   operator: 'isNotEmpty',
                   value: [],
                 },
+                { field_name: '售后负责经销商', operator: 'isNotEmpty', value: [] },
                 {
                   field_name: '接单负责人来源',
                   operator: 'is',
@@ -229,12 +231,16 @@ export class GridSyncService {
         },
         50000,
       );
+      const currentProviders: BaseRow[] = await this.scan(
+        BASE_TOKEN, TABLES.providers, PROVIDER_DISPATCH_FIELDS,
+      );
       const dispatchResult = await this.apply(
         'projects',
         planProjectDispatch(
           projects,
           [...gridById.values()],
           [...staffById.values()],
+          currentProviders,
         ),
       );
       const result: SyncResult = {

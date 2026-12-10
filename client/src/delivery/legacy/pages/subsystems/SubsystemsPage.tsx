@@ -1,525 +1,289 @@
-import { useMemo, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Alert,
-  Button,
-  Input,
-  InputNumber,
-  Modal,
-  Select,
-  Space,
-  Table,
-  message,
-} from 'antd';
-import type { TableColumnsType } from 'antd';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import type {
+  BusinessRecord,
+  ListQuery,
+  ProjectResourceResult,
+} from '@shared/api.interface';
+import { display } from '@/pages/service-center/RecordEditor';
 import { getApiErrorMessage } from '@/lib/api-error';
-import { SOFTWARE_SYSTEMS, type SoftwareSystem } from '@shared/delivery-source/subsystem-rules';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
-type SubsystemRow = {
-  id: string;
-  name: string;
-  projectId: string;
-  contractId: string;
-  productType: string;
-  systemSoftware: string;
-  parkcode: string | null;
-  authorizationTime: string | null;
-  parkingSpaceCount: number | null;
-  channelCount: number | null;
-  createdAt: string;
-};
-
-type OptionItem = { id: string; name?: string; docNo?: string };
-
-type ModalMode = 'create' | 'edit' | 'view' | 'link-project';
-
-type FormState = {
-  name: string;
-  projectId: string | undefined;
-  contractId: string | undefined;
-  productType: SoftwareSystem | undefined;
-  systemSoftware: string;
-  authorizationTime: string;
-  parkcode: string;
-  parkingSpaceCount: number | null;
-  channelCount: number | null;
-};
-
-const PAGE_SIZE = 20;
-
-const EMPTY_FORM: FormState = {
-  name: '',
-  projectId: undefined,
-  contractId: undefined,
-  productType: undefined,
-  systemSoftware: '',
-  authorizationTime: '',
-  parkcode: '',
-  parkingSpaceCount: null,
-  channelCount: null,
-};
-
-const HINT_TEXT =
-  '软件授权接口及跨系统子系统ID映射尚未配置。当前保存子系统不会冒充已发起授权；授权补充字段和申请入口见软件授权模块。';
-
-function rowToForm(row: SubsystemRow): FormState {
-  return {
-    name: row.name,
-    projectId: row.projectId,
-    contractId: row.contractId,
-    productType: row.productType as SoftwareSystem,
-    systemSoftware: row.systemSoftware,
-    authorizationTime: row.authorizationTime ?? '',
-    parkcode: row.parkcode ?? '',
-    parkingSpaceCount: row.parkingSpaceCount,
-    channelCount: row.channelCount,
-  };
+const DETAILS = [
+  '软件类型',
+  '解决方案标签',
+  '业务系统parkcode',
+  '来源parkcode',
+  '授权有效期',
+  '实例核实状态',
+];
+function ProjectLinks({ row }: { row: BusinessRecord }) {
+  const value = row.values['所属项目'];
+  return Array.isArray(value) && value.length ? (
+    <>
+      {value.map((id: string, index: number) => (
+        <Link className="block text-blue-600" key={id} to={'/projects/' + id}>
+          {row.labels['所属项目']?.[index] || '查看项目'}
+        </Link>
+      ))}
+    </>
+  ) : (
+    <>—</>
+  );
 }
-
 export default function SubsystemsPage() {
-  const queryClient = useQueryClient();
   const [input, setInput] = useState('');
-  const [page, setPage] = useState(1);
-  const [modalMode, setModalMode] = useState<ModalMode | null>(null);
-  const [editingRow, setEditingRow] = useState<SubsystemRow | null>(null);
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
-  const [saving, setSaving] = useState(false);
-
-  const listQuery = useQuery({
-    queryKey: ['subsystem-management-list'],
-    queryFn: async (): Promise<SubsystemRow[]> => {
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [query, setQuery] = useState<ListQuery>({ pageSize: 20 });
+  const [previous, setPrevious] = useState<(string | undefined)[]>([]);
+  const [selected, setSelected] = useState<BusinessRecord | null>(null);
+  const data = useQuery({
+    queryKey: ['base-subsystem-catalog', query],
+    queryFn: async (): Promise<ProjectResourceResult> => {
       const response = await axiosForBackend({
         url: '/api/delivery-migrated/subsystem-management',
         method: 'GET',
+        params: query,
       });
       return response.data;
     },
   });
-
-  const optionsQuery = useQuery({
-    queryKey: ['subsystem-management-options'],
-    queryFn: async (): Promise<{ projects: OptionItem[]; contracts: OptionItem[] }> => {
-      const response = await axiosForBackend({
-        url: '/api/delivery-migrated/subsystem-management/options',
-        method: 'GET',
-      });
-      return response.data;
-    },
-  });
-
-  const filtered = useMemo(() => {
-    const keyword = input.trim();
-    const rows = listQuery.data ?? [];
-    if (!keyword) return rows;
-    return rows.filter((row) => row.name.toLowerCase().includes(keyword.toLowerCase()));
-  }, [listQuery.data, input]);
-
-  const paged = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE;
-    return filtered.slice(start, start + PAGE_SIZE);
-  }, [filtered, page]);
-
-  const projectNameMap = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const item of optionsQuery.data?.projects ?? []) {
-      map.set(item.id, item.name ?? '');
-    }
-    return map;
-  }, [optionsQuery.data]);
-
-  const openModal = (mode: ModalMode, row?: SubsystemRow) => {
-    setModalMode(mode);
-    setEditingRow(row ?? null);
-    setForm(row ? rowToForm(row) : EMPTY_FORM);
+  const submit = () => {
+    setPrevious([]);
+    setQuery({
+      pageSize: 20,
+      search: input.trim() || undefined,
+      status: filterStatus === 'all' ? undefined : filterStatus,
+    });
   };
-
-  const closeModal = () => {
-    setModalMode(null);
-    setEditingRow(null);
-    setForm(EMPTY_FORM);
-  };
-
-  const setField = <K extends keyof FormState>(key: K, value: FormState[K]) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
-  };
-
-  const handleProductTypeChange = (value: SoftwareSystem) => {
-    setForm((prev) => ({
-      ...prev,
-      productType: value,
-      systemSoftware: '',
-    }));
-  };
-
-  const platformOptions = useMemo(() => {
-    if (!form.productType) return [];
-    return SOFTWARE_SYSTEMS[form.productType].map((item: string) => ({
-      label: item,
-      value: item,
-    }));
-  }, [form.productType]);
-
-  const formDisabled = modalMode === 'view' || modalMode === 'link-project';
-  const onlyProjectEditable = modalMode === 'link-project';
-
-  const handleSave = async () => {
-    if (!form.name.trim()) {
-      message.error('请填写子系统名称');
-      return;
-    }
-    if (!form.projectId) {
-      message.error('请选择关联项目');
-      return;
-    }
-    if (!form.contractId) {
-      message.error('请选择销售合同');
-      return;
-    }
-    if (!form.productType) {
-      message.error('请选择软件系统');
-      return;
-    }
-    if (!form.systemSoftware) {
-      message.error('请选择所属平台');
-      return;
-    }
-    if (form.productType !== '人行门禁系统' && form.parkingSpaceCount == null) {
-      message.error('请填写车位数');
-      return;
-    }
-    if (form.productType === '停车收费系统' && form.channelCount == null) {
-      message.error('请填写通道数');
-      return;
-    }
-    const payload = {
-      name: form.name.trim(),
-      projectId: form.projectId,
-      contractId: form.contractId,
-      productType: form.productType,
-      systemSoftware: form.systemSoftware,
-      authorizationTime: form.authorizationTime || undefined,
-      parkcode: modalMode === 'create' ? '' : form.parkcode,
-      parkingSpaceCount:
-        form.productType === '人行门禁系统' ? null : form.parkingSpaceCount,
-      channelCount: form.productType === '停车收费系统' ? form.channelCount : null,
-    };
-    setSaving(true);
-    try {
-      if (modalMode === 'create') {
-        await axiosForBackend({
-          url: '/api/delivery-migrated/subsystem-management',
-          method: 'POST',
-          data: payload,
-        });
-      } else if (editingRow) {
-        await axiosForBackend({
-          url: `/api/delivery-migrated/subsystem-management/${editingRow.id}`,
-          method: 'PUT',
-          data: payload,
-        });
-      }
-      message.success('已保存');
-      closeModal();
-      await queryClient.invalidateQueries({ queryKey: ['subsystem-management-list'] });
-    } catch (error) {
-      message.error(getApiErrorMessage(error));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const columns: TableColumnsType<SubsystemRow> = [
-    {
-      title: '子系统名称',
-      dataIndex: 'name',
-      width: 220,
-      fixed: 'left',
-      render: (value: string, row) => (
-        <Button type="link" style={{ padding: 0 }} onClick={() => openModal('view', row)}>
-          {value || '未命名子系统'}
-        </Button>
-      ),
-    },
-    {
-      title: '关联项目',
-      dataIndex: 'projectId',
-      width: 200,
-      render: (value: string) => projectNameMap.get(value) || '—',
-    },
-    { title: '软件系统', dataIndex: 'productType', width: 130 },
-    { title: '所属平台', dataIndex: 'systemSoftware', width: 160 },
-    {
-      title: '车场编码',
-      dataIndex: 'parkcode',
-      width: 140,
-      render: (value: string | null) => value || '—',
-    },
-    {
-      title: '车位数',
-      dataIndex: 'parkingSpaceCount',
-      width: 90,
-      render: (value: number | null) => value ?? '—',
-    },
-    {
-      title: '通道数',
-      dataIndex: 'channelCount',
-      width: 90,
-      render: (value: number | null) => value ?? '—',
-    },
-    {
-      title: '创建时间',
-      dataIndex: 'createdAt',
-      width: 180,
-      render: (value: string) => new Date(value).toLocaleString(),
-    },
-    {
-      title: '操作',
-      key: 'actions',
-      width: 160,
-      fixed: 'right',
-      render: (_value, row) => (
-        <Space size="small">
-          <Button type="link" style={{ padding: 0 }} onClick={() => openModal('edit', row)}>
-            编辑
-          </Button>
-          <Button type="link" style={{ padding: 0 }} onClick={() => openModal('link-project', row)}>
-            关联项目
-          </Button>
-        </Space>
-      ),
-    },
-  ];
-
-  const modalTitle = modalMode
-    ? { create: '创建子系统', edit: '编辑子系统', view: '查看子系统', 'link-project': '关联项目' }[modalMode]
-    : '';
-
   return (
     <div className="business-page">
       <div className="page-heading">
-        <div>
-          <h1>子系统管理</h1>
-        </div>
+        <h1>子系统管理</h1>
         <div className="heading-actions">
-          <Button type="primary" onClick={() => openModal('create')}>
-            创建子系统
-          </Button>
+          {data.data?.total !== undefined && (
+            <span>共 {data.data.total.toLocaleString()} 条</span>
+          )}
+          <span className="edition-tag">只读浏览</span>
         </div>
       </div>
-      <section className="directory-panel" style={{ padding: 20 }}>
-        <div
-          className="directory-toolbar"
-          style={{ display: 'flex', gap: 12, marginBottom: 20 }}
+      <section className="directory-panel p-5">
+        <form
+          className="mb-5 grid grid-cols-1 items-end gap-3 md:grid-cols-[minmax(220px,1fr)_180px_auto]"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
         >
-          <Input
-            aria-label="搜索子系统名称"
-            value={input}
-            onChange={(event) => {
-              setInput(event.target.value);
-              setPage(1);
-            }}
-            placeholder="搜索子系统名称"
-            style={{ width: 280 }}
-            allowClear
-          />
-          <Button onClick={() => listQuery.refetch()} loading={listQuery.isFetching}>
-            刷新
-          </Button>
-        </div>
-        {listQuery.error ? (
-          <Alert
-            type="error"
-            message={getApiErrorMessage(listQuery.error)}
-            action={<Button onClick={() => listQuery.refetch()}>重试</Button>}
-          />
+          <div className="space-y-2">
+            <Label htmlFor="subsystem-search">关键字</Label>
+            <Input
+              id="subsystem-search"
+              className="h-9 w-full"
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder="系统名称、软件类型或ParkCode"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>核实状态</Label>
+            <Select value={filterStatus} onValueChange={setFilterStatus}>
+              <SelectTrigger aria-label="核实状态" className="h-9 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {['all', '待核实', '已核实'].map((value: string) => (
+                  <SelectItem key={value} value={value}>
+                    {value === 'all' ? '全部' : value}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex gap-2">
+            <Button type="submit" className="h-9">
+              查询
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9"
+              onClick={() => {
+                setInput('');
+                setFilterStatus('all');
+                setPrevious([]);
+                setQuery({ pageSize: 20 });
+              }}
+            >
+              重置
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-9"
+              disabled={data.isFetching}
+              onClick={() => data.refetch()}
+            >
+              刷新
+            </Button>
+          </div>
+        </form>
+        {data.error ? (
+          <div role="alert" className="inline-error">
+            {getApiErrorMessage(data.error)}
+            <Button variant="ghost" onClick={() => data.refetch()}>
+              重试
+            </Button>
+          </div>
         ) : (
-          <Table<SubsystemRow>
-            rowKey="id"
-            loading={listQuery.isFetching}
-            columns={columns}
-            dataSource={paged}
-            scroll={{ x: 1400 }}
-            pagination={{
-              current: page,
-              pageSize: PAGE_SIZE,
-              total: filtered.length,
-              onChange: setPage,
-              showSizeChanger: false,
-            }}
-          />
+          <Table aria-label="子系统档案清单" className="min-w-[1100px]">
+            <TableHeader>
+              <TableRow>
+                {[
+                  '业务系统名称／所属项目',
+                  '软件类型',
+                  'ParkCode',
+                  '解决方案',
+                  '授权有效期',
+                  '核实状态',
+                  '',
+                ].map((label: string, index: number) => (
+                  <TableHead key={index}>{label}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.isPending ? (
+                Array.from({ length: 5 }, (_v, index: number) => (
+                  <TableRow key={index}>
+                    {Array.from({ length: 7 }, (_c, col: number) => (
+                      <TableCell key={col}>
+                        <Skeleton className="h-6 w-full" />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              ) : data.data?.items.length ? (
+                data.data.items.map((row: BusinessRecord) => (
+                  <TableRow key={row.id}>
+                    <TableCell className="max-w-[310px] whitespace-normal">
+                      <strong>{row.name || '系统名称未登记'}</strong>
+                      <ProjectLinks row={row} />
+                    </TableCell>
+                    <TableCell>{display(row, '软件类型')}</TableCell>
+                    <TableCell className="max-w-[220px] whitespace-normal">
+                      {display(row, '业务系统parkcode')}
+                      {!row.values['业务系统parkcode'] &&
+                        row.values['来源parkcode'] && (
+                          <small className="block text-slate-500">
+                            来源：{display(row, '来源parkcode')}（待核实）
+                          </small>
+                        )}
+                    </TableCell>
+                    <TableCell>{display(row, '解决方案标签')}</TableCell>
+                    <TableCell>{display(row, '授权有效期')}</TableCell>
+                    <TableCell>{display(row, '实例核实状态')}</TableCell>
+                    <TableCell>
+                      <Button variant="ghost" onClick={() => setSelected(row)}>
+                        查看
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={7} className="py-12 text-center">
+                    暂无匹配的子系统
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
         )}
+        <div className="directory-pagination">
+          <span>第 {previous.length + 1} 页</span>
+          <div>
+            <Button
+              variant="outline"
+              disabled={!previous.length || data.isFetching}
+              onClick={() => {
+                setQuery({ ...query, cursor: previous[previous.length - 1] });
+                setPrevious(previous.slice(0, -1));
+              }}
+            >
+              上一页
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!data.data?.hasMore || data.isFetching}
+              onClick={() => {
+                setPrevious([...previous, query.cursor]);
+                setQuery({ ...query, cursor: data.data?.nextCursor });
+              }}
+            >
+              下一页
+            </Button>
+          </div>
+        </div>
       </section>
-      <Modal
-        title={modalTitle}
-        open={modalMode !== null}
-        onCancel={closeModal}
-        width={760}
-        footer={
-          formDisabled
-            ? [
-                <Button key="close" onClick={closeModal}>
-                  关闭
-                </Button>,
-              ]
-            : [
-                <Button key="cancel" onClick={closeModal}>
-                  取消
-                </Button>,
-                <Button key="save" type="primary" loading={saving} onClick={handleSave}>
-                  保存
-                </Button>,
-              ]
-        }
+      <Dialog
+        open={Boolean(selected)}
+        onOpenChange={(open: boolean) => {
+          if (!open) setSelected(null);
+        }}
       >
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: '16px 24px',
-            marginTop: 16,
-          }}
-        >
-          <div>
-            <div style={{ marginBottom: 6, fontWeight: 500 }}>
-              子系统名称 <span style={{ color: '#ff4d4f' }}>*</span>
-            </div>
-            <Input
-              value={form.name}
-              disabled={formDisabled}
-              onChange={(event) => setField('name', event.target.value)}
-              placeholder="请输入子系统名称"
-            />
-          </div>
-          <div>
-            <div style={{ marginBottom: 6, fontWeight: 500 }}>
-              关联项目 <span style={{ color: '#ff4d4f' }}>*</span>
-            </div>
-            <Select
-              showSearch
-              style={{ width: '100%' }}
-              value={form.projectId}
-              disabled={formDisabled && !onlyProjectEditable}
-              placeholder="请选择关联项目"
-              options={(optionsQuery.data?.projects ?? []).map((item) => ({
-                label: item.name ?? item.id,
-                value: item.id,
-              }))}
-              onChange={(value: string) => setField('projectId', value)}
-            />
-          </div>
-          <div>
-            <div style={{ marginBottom: 6, fontWeight: 500 }}>
-              销售合同 <span style={{ color: '#ff4d4f' }}>*</span>
-            </div>
-            <Select
-              showSearch
-              style={{ width: '100%' }}
-              value={form.contractId}
-              disabled={formDisabled}
-              placeholder="请选择销售合同"
-              options={(optionsQuery.data?.contracts ?? []).map((item) => ({
-                label: item.docNo ?? item.id,
-                value: item.id,
-              }))}
-              onChange={(value: string) => setField('contractId', value)}
-            />
-          </div>
-          <div>
-            <div style={{ marginBottom: 6, fontWeight: 500 }}>
-              软件系统 <span style={{ color: '#ff4d4f' }}>*</span>
-            </div>
-            <Select
-              style={{ width: '100%' }}
-              value={form.productType}
-              disabled={formDisabled}
-              placeholder="请选择软件系统"
-              options={(Object.keys(SOFTWARE_SYSTEMS) as SoftwareSystem[]).map((item) => ({
-                label: item,
-                value: item,
-              }))}
-              onChange={handleProductTypeChange}
-            />
-          </div>
-          <div>
-            <div style={{ marginBottom: 6, fontWeight: 500 }}>
-              所属平台 <span style={{ color: '#ff4d4f' }}>*</span>
-            </div>
-            <Select
-              style={{ width: '100%' }}
-              value={form.systemSoftware || undefined}
-              disabled={formDisabled || !form.productType}
-              placeholder="请选择所属平台"
-              options={platformOptions}
-              onChange={(value: string) => setField('systemSoftware', value)}
-            />
-          </div>
-          <div>
-            <div style={{ marginBottom: 6, fontWeight: 500 }}>授权时间</div>
-            <Input
-              value={form.authorizationTime}
-              disabled={formDisabled}
-              onChange={(event) => setField('authorizationTime', event.target.value)}
-              placeholder="非必填"
-            />
-          </div>
-          <div>
-            <div style={{ marginBottom: 6, fontWeight: 500 }}>车场编码</div>
-            <Input
-              value={form.parkcode}
-              disabled={formDisabled || modalMode === 'create'}
-              onChange={(event) => setField('parkcode', event.target.value)}
-              placeholder={
-                modalMode === 'create' ? '创建时为空，授权上线后回填' : '请输入车场编码'
-              }
-            />
-          </div>
-          {form.productType !== '人行门禁系统' && (
-            <div>
-              <div style={{ marginBottom: 6, fontWeight: 500 }}>
-                车位数 <span style={{ color: '#ff4d4f' }}>*</span>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{selected?.name || '子系统档案'}</DialogTitle>
+          </DialogHeader>
+          {selected && (
+            <dl className="grid grid-cols-2 gap-5">
+              <div>
+                <dt className="text-slate-500">所属项目</dt>
+                <dd>
+                  <ProjectLinks row={selected} />
+                </dd>
               </div>
-              <InputNumber
-                style={{ width: '100%' }}
-                min={0}
-                precision={0}
-                value={form.parkingSpaceCount}
-                disabled={formDisabled}
-                onChange={(value) => setField('parkingSpaceCount', value)}
-                placeholder="请输入车位数"
-              />
-            </div>
+              {DETAILS.map((field: string) => (
+                <div key={field}>
+                  <dt className="text-slate-500">
+                    {field === '来源parkcode'
+                      ? '来源ParkCode（待核实）'
+                      : field}
+                  </dt>
+                  <dd>{display(selected, field)}</dd>
+                </div>
+              ))}
+            </dl>
           )}
-          {form.productType === '停车收费系统' && (
-            <div>
-              <div style={{ marginBottom: 6, fontWeight: 500 }}>
-                通道数 <span style={{ color: '#ff4d4f' }}>*</span>
-              </div>
-              <InputNumber
-                style={{ width: '100%' }}
-                min={0}
-                precision={0}
-                value={form.channelCount}
-                disabled={formDisabled}
-                onChange={(value) => setField('channelCount', value)}
-                placeholder="请输入通道数"
-              />
-            </div>
-          )}
-        </div>
-        <div
-          style={{
-            marginTop: 20,
-            padding: '10px 12px',
-            background: '#f5f7fa',
-            borderRadius: 6,
-            fontSize: 13,
-            color: '#737a80',
-          }}
-        >
-          {HINT_TEXT}
-        </div>
-      </Modal>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -24,6 +24,7 @@ import {
   RESPONSIBILITY_EXPIRIES,
   RESPONSIBILITY_STATUSES,
   RESPONSIBILITY_TYPES,
+  AFTER_SALES_OWNER_LABELS,
 } from '@shared/api.interface';
 export class ListQueryDto implements ListQuery {
   @IsOptional() @IsString() @MaxLength(200) search?: string;
@@ -34,9 +35,11 @@ export class ListQueryDto implements ListQuery {
   @IsOptional() @IsString() @MaxLength(80) grid?: string;
   @IsOptional() @IsString() @MaxLength(12000) gridIds?: string;
   @IsOptional() @IsString() @MaxLength(80) owner?: string;
+  @IsOptional() @IsString() @IsIn(Object.keys(AFTER_SALES_OWNER_LABELS)) responsibility?: string;
   @IsOptional() @IsString() @MaxLength(80) projectId?: string;
   @IsOptional() @IsString() @MaxLength(80) partyId?: string;
   @IsOptional() @IsString() @MaxLength(80) contactId?: string;
+  @IsOptional() @IsString() @MaxLength(80) providerId?: string;
   @IsOptional()
   @Transform(({ obj, key }) =>
     obj[key] === 'true' ? true : obj[key] === 'false' ? false : obj[key],

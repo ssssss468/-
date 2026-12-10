@@ -1,5 +1,9 @@
 # UI development conventions
 
+子系统管理与项目档案子系统必须共用 SubsystemCatalogService，唯一来源为艾服务Base子系统档案；子系统归属项目，不直接关联合同，合同通过独立项目—合同关系表关联。两个入口当前只读，授权缺失值不得猜填。禁止重新接回 dly_service_subsystem。发布构建须通过 scripts/check-subsystem-source.cjs；变更这一业务约定前需用户明确确认。详见 docs/subsystem-catalog.md。
+
+每次提交与发布前必须获取远端最新代码和线上 finished release 的 commit，基于最新版本增量修改，并核对拟发布提交相对线上 commit 的完整差异，确保此前已发布功能不被覆盖。保留他人提交；发现并发更新时重新合入、核对和验证，禁止用旧版本整文件覆盖或强推。记录本次比较的线上 commit、拟发布 commit 和差异范围。
+
 Use the app_17jva2s4uvj application canonical components in client/src/components/ui for migrated delivery pages. Legacy Input/Button/Label exports delegate to these canonical components; do not reintroduce duplicate styles. Filter controls use a consistent 36px height, full column width, labels above controls, responsive grid and primary Query plus secondary Reset buttons. Date ranges reuse components/filters/DateRangeFilter with an accessible name and Chinese calendar. Creation date is the first filter; its empty state has no format hint. Sales owner filtering uses a text input and the salesName query parameter; preserve salesUserId for older clients. Do not replace business filter semantics with client-side pagination filtering.
 
 The application code is app_17jva2s4uvj. Publish only after checking changed code and verify release commit/status. Use CLI; do not occupy the user's mouse. Update D:/chatgpt数据/outputs/艾服务-页面字段与流转说明.html when interactions change. Do not change workflow fields or statuses as part of visual cleanup.

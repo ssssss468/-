@@ -15,7 +15,7 @@ export class DeliveryFieldsController {
   mapConfig() {
     return {
       key: process.env.AMAP_JS_API_KEY || null,
-      securityJsCode: process.env.AMAP_JS_SECURITY_CODE || null,
+      securityJsCode: process.env.AMAP_SECURITY_CONFIG || process.env.AMAP_JS_SECURITY_CODE || null,
       serviceHost: process.env.AMAP_SERVICE_HOST || null,
     };
   }

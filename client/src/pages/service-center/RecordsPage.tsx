@@ -28,6 +28,7 @@ import { serviceCenter } from '@/api';
 import { getApiErrorMessage } from '@/lib/api-error';
 import {
   isEntityKey,
+  AFTER_SALES_OWNER_LABELS,
   type BusinessRecord,
   type EntityKey,
   type FieldDefinition,
@@ -54,6 +55,7 @@ export default function RecordsPage({
   const [input, setInput] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
+  const [responsibility, setResponsibility] = useState('');
   const [city, setCity] = useState('');
   const [grid, setGrid] = useState<string[]>([]);
   const [gridLabels, setGridLabels] = useState<string[]>([]);
@@ -82,10 +84,11 @@ export default function RecordsPage({
   useEffect(() => {
     setCursor(undefined);
     setPrevious([]);
-  }, [search, status, city, grid, owner, key, demo]);
+  }, [search, status, city, grid, owner, responsibility, key, demo]);
   useEffect(() => {
     setInput('');
     setStatus('');
+    setResponsibility('');
     setCity('');
     setGrid([]);
     setOwner([]);
@@ -103,6 +106,7 @@ export default function RecordsPage({
       grid,
       areaGridIds,
       owner,
+      responsibility,
       cursor,
       version,
     ],
@@ -114,6 +118,7 @@ export default function RecordsPage({
         grid: grid[0],
         gridIds: areaGridIds,
         owner: owner[0],
+        responsibility: projects ? responsibility || undefined : undefined,
         cursor,
         demo,
         pageSize: 20,
@@ -224,6 +229,16 @@ export default function RecordsPage({
         {filterOpen && (
           <div className="advanced-filters">
             <label>
+              售后责任归属
+              <Select value={responsibility || '__all'} onValueChange={(value) => setResponsibility(value === '__all' ? '' : value)}>
+                <SelectTrigger aria-label="筛选售后责任归属"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all">全部归属</SelectItem>
+                  {Object.entries(AFTER_SALES_OWNER_LABELS).map(([value, label]) => <SelectItem value={value} key={value}>{label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </label>
+            <label>
               城市
               <Input
                 aria-label="筛选城市"
@@ -267,6 +282,7 @@ export default function RecordsPage({
                 setOwner([]);
                 setOwnerLabels([]);
                 setStatus('');
+                setResponsibility('');
                 selectGridArea(undefined);
               }}
             >
@@ -301,6 +317,9 @@ export default function RecordsPage({
                       <span className="record-code">
                         {display(row, '项目编号')}
                       </span>
+                      <small>售后：{AFTER_SALES_OWNER_LABELS[display(row, '接单责任归属')] ?? '待核实'}
+                        {display(row, '接单责任归属') === '服务商负责' && display(row, '售后负责经销商') !== '—' ? ' · ' + display(row, '售后负责经销商') : ''}
+                      </small>
                     </>
                   )}
                 </div>
@@ -333,7 +352,7 @@ export default function RecordsPage({
                 <ArrowRight className="row-arrow" size={16} />
               </>
             );
-            return projects || key === 'parties' || key === 'contacts' ? (
+            return projects || key === 'parties' || key === 'contacts' || key === 'providers' ? (
               <Link
                 className="record-row"
                 key={row.id}

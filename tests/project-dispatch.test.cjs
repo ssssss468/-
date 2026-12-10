@@ -12,7 +12,7 @@ const staff = new Map(people.map(person => [person.record_id, person]));
 
 test('指定接单保留网格默认值，清除指定后跟随网格', () => {
   const project = row('recProject', {
-    所属服务网格: ['recGrid'], 项目指定接单负责人: ['recDesignated'], 默认接单负责人: ['recStale'],
+    接单责任归属: '我方网格负责', 所属服务网格: ['recGrid'], 项目指定接单负责人: ['recDesignated'], 默认接单负责人: ['recStale'],
   });
   assert.deepEqual(resolveDispatch(project, grids, staff), {
     personIds: ['recDesignated'], defaultPersonIds: ['recGridOwner'], source: '项目指定',
@@ -27,19 +27,19 @@ test('指定接单保留网格默认值，清除指定后跟随网格', () => {
 });
 
 test('指定失效时待配置，缺失网格时忽略历史默认值', () => {
-  const project = row('recProject', { 所属服务网格: ['recGrid'], 项目指定接单负责人: ['recMissing'] });
+  const project = row('recProject', { 接单责任归属: '我方网格负责', 所属服务网格: ['recGrid'], 项目指定接单负责人: ['recMissing'] });
   assert.deepEqual(resolveDispatch(project, grids, staff), {
-    personIds: [], defaultPersonIds: ['recGridOwner'], source: '待配置',
+    personIds: [], defaultPersonIds: ['recGridOwner'], source: '待配置', reason: '指定人员无效或不在岗',
   });
   assert.deepEqual(resolveDispatch(row('recLegacy', { 默认接单负责人: ['recGridOwner'] }), grids, staff), {
-    personIds: [], defaultPersonIds: [], source: '待配置',
+    personIds: [], defaultPersonIds: [], source: '待配置', reason: '售后责任归属待核实',
   });
 });
 
 test('工单从演示项目关联的网格和人员解析接单人', async () => {
   const demo = record => row(record.record_id, { ...record.fields, 演示数据: true });
-  const project = demo(row('recProject', { 所属服务网格: ['recGrid'], 默认接单负责人: ['recStale'] }));
-  const byTable = { grids: [demo(grid)], staff: people.map(demo) };
+  const project = demo(row('recProject', { 接单责任归属: '我方网格负责', 所属服务网格: ['recGrid'], 默认接单负责人: ['recStale'] }));
+  const byTable = { grids: [demo(grid)], staff: people.map(demo), providers: [] };
   const directory = new WorkDirectory({
     get: async () => project,
     batchGet: async (table, ids) => byTable[table].filter(record => ids.includes(record.record_id)),

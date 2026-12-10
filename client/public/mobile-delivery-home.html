@@ -267,6 +267,7 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
   </header>
 
   <div class="home-wrap">
+    <div style="margin-bottom:16px;padding:12px;background:#fff6e8" id="environmentNotice"></div>
     <div class="home-hello">你好，<b id="helloUser">移动端用户</b></div>
 
     <!-- 创建工单 -->
@@ -343,7 +344,8 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
         <textarea class="control" id="fBuildReq" rows="2" placeholder="选合同后自动带出，可修改"></textarea>
       </div>
 
-      <div class="field">
+      <div class="field" id="constructionDates" hidden><div class="lab">预期施工开始时间 *</div><input class="control" type="datetime-local" id="fConstructionStart"><div class="lab">预期施工结束时间 *</div><input class="control" type="datetime-local" id="fConstructionEnd"></div>
+<div class="field">
         <div class="lab">调试要求</div>
         <textarea class="control" id="fDebugReq" rows="2" placeholder="请输入调试要求"></textarea>
       </div>
@@ -522,6 +524,7 @@ function ticketsFromUrl(){
   } catch(e){ return []; }
 }
 
+var ONLINE_HOME = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/home';
 /* ---------- 妙搭环境与归档库接口 ---------- */
 var MIAODA_APP_BASE = '/app/app_17jva2s4uvj';
 var CONTRACTS_API = MIAODA_APP_BASE + '/api/delivery-migrated/archive/contracts?page=1&pageSize=50&status=effective';
@@ -605,6 +608,8 @@ function loadContractContext(c){
       c.acceptReqCode = s.acceptanceRequirement || '';
       c.surveyNo = s.surveyTicketNo || c.surveyNo;
       c.serviceLevel = s.serviceLevel || '';
+      c.needConstruction = !!ctx.needConstruction; c.debugMode = ctx.debugMode;
+      if (state.contract === c) { $('constructionDates').hidden = !c.needConstruction; $('fBuildReq').value = c.needConstruction ? '需施工' : '无需施工'; $('fDebugReq').value = ({none:'无需调试',remote:'线上调试',onsite:'线下调试'})[c.debugMode] || ''; }
       /* 映射表：枚举 → 中文展示（与 PC 端 i2 映射一致） */
       var AR_MAP = {online:'线上验收', offline_customer:'线下验收-客户模板', offline_ours:'线下验收-我方模板', none:'无需验收'};
       c.acceptReq = AR_MAP[s.acceptanceRequirement] || c.acceptReq;
@@ -802,7 +807,7 @@ function renderTickets(){
       '<div class="row2"><span class="k">联系人</span><span class="v">' + escapeHtml(((t.contact || '') + ' ' + (t.contactPhone || '')).trim()) + '</span></div>' +
       '<div class="foot"><span class="time">创建于 ' + escapeHtml(t.createdAt) + '</span>' +
         '<button type="button" class="link-btn view-ticket" data-idx="' + idx + '">查看工单</button></div>' +
-      (t.contractLive ? '' : '<div class="hint-sync">演示数据工单</div>') +
+      (t.serverConfirmed ? '' : '<div class="hint-sync">本地演示记录，未提交PC</div>') +
     '</div>';
   }).join('');
   /* 卡片「查看工单」按钮 → 打开详情浮层 */
@@ -848,7 +853,7 @@ function openTicketDetail(t){
     return '<div class="dt-row"><div class="dt-k">' + escapeHtml(r[0]) + '</div><div class="dt-v">' + escapeHtml(String(r[1])) + '</div></div>';
   }).join('');
   $('dtBody').innerHTML = html || '<div class="dt-empty">暂无详细信息</div>';
-  $('dtSource').textContent = t.contractLive ? '来源：归档库实时合同提交' : '来源：演示数据工单（未提交真实接口）';
+  $('dtSource').textContent = t.serverConfirmed ? '来源：服务器已确认提交' : '来源：演示数据工单（未提交真实接口）';
   $('detailMask').classList.add('show');
   $('detailSheet').classList.add('show');
 }
@@ -1025,11 +1030,15 @@ $('fDistrict').addEventListener('click', function(){
 
 // 经纬度：选择位置（演示：模拟地图选点；真实接入后替换为地图 SDK）
 $('btnPickLocation').addEventListener('click', function(){
-  // TODO(真实接入): 调用高德/腾讯地图选点 SDK，回填 lng/lat
-  var demoLng = (113.2 + Math.random() * 1.2).toFixed(6);
-  var demoLat = (22.4 + Math.random() * 0.8).toFixed(6);
-  $('fLatLng').value = demoLng + ',' + demoLat;
-  showToast('已选择位置（演示坐标）');
+  if (!IS_MIAODA_ORIGIN || window.parent === window) { showToast('请通过线上建单入口使用真实地图'); return; }
+  window.parent.postMessage({type:'delivery:pick-location',address:$('fAddress').value,coordinates:$('fLatLng').value}, 'https://m9odojouw5.feishuapp.com');
+});
+window.addEventListener('message', function(event){
+  if(event.source !== window.parent || event.origin !== 'https://m9odojouw5.feishuapp.com' || !event.data || event.data.type !== 'delivery:location-selected') return;
+  var p=event.data.location; if(!p || !Number.isFinite(p.longitude) || !Number.isFinite(p.latitude))return;
+  $('fLatLng').value=p.longitude+','+p.latitude; $('fAddress').value=p.serviceAddress;
+  state.province=p.province;state.city=p.city;state.district=p.district;
+  setTriggerVal($('fProvince'),p.province);setTriggerVal($('fCity'),p.city);setTriggerVal($('fDistrict'),p.district);
 });
 
 // 联系方式：仅允许数字
@@ -1082,6 +1091,7 @@ function buildTicketPayload(){
     salesUserId: state.contract ? (state.contract.salesUserId || '') : '',
     acceptReqCode: state.contract ? (state.contract.acceptReqCode || '') : '',
     sla: state.sla || '',
+    plannedConstructionStart: $('fConstructionStart').value, plannedConstructionEnd: $('fConstructionEnd').value,
     buildReq: $('fBuildReq').value.trim(),
     debugReq: $('fDebugReq').value.trim(),
     acceptReq: $('fAcceptReq').value.trim(),
@@ -1114,16 +1124,7 @@ function persistTickets(){
 }
 
 /* 演示态提交 */
-function submitTicketLocal(payload){
-  state.ticketSeq += 1;
-  safeStorage.set('aiservice_ticket_seq', String(state.ticketSeq));
-  payload.ticketNo = 'SC-202612-' + String(state.ticketSeq).padStart(3, '0');
-  payload.createdAt = formatNow();
-  sessionTickets.unshift(payload);
-  persistTickets();
-  safeStorage.set('aiservice_last_submitted', payload.ticketNo);
-  return {ok:true, ticketNo: payload.ticketNo};
-}
+function submitTicketLocal(){ return {ok:false,error:'本地文件不能创建真实工单'}; }
 
 /* 真实态提交：妙搭创建交付工单（2026-12-09 实测链路）
  * 流程：① 拉合同 create-context 获取 source 三件套（服务端要求"销售员、勘察单号、
@@ -1138,7 +1139,7 @@ function miaodaCsrfToken(){
 }
 
 function submitTicketToApi(p){
-  if (!IS_MIAODA_ORIGIN) return null; /* 非妙搭环境 → 演示态 */
+  if (!IS_MIAODA_ORIGIN) return Promise.resolve({ok:false,error:'本地文件不能提交到PC或发送群卡片，请打开线上建单入口'});
   if (!p.contractRecordId) return Promise.resolve({ok:false, error:'当前合同非归档库实时数据（演示合同），无法提交真实工单，请刷新页面加载实时合同'});
   var ticketUuid = null;
   /* payload：与 PC 端创建弹窗 schema 完全一致 */
@@ -1177,6 +1178,10 @@ function submitTicketToApi(p){
   return fetch(ctxUrl, {credentials:'include', headers:{'accept':'application/json', 'x-suda-csrf-token': miaodaCsrfToken()}})
     .then(function(r){ return r.json(); })
     .then(function(ctx){
+      if (!ctx || !ctx.source || typeof ctx.needConstruction !== 'boolean') throw Error('合同上下文读取失败');
+      body.needConstruction=ctx.needConstruction; body.debugMode=ctx.debugMode;
+      body.values.plannedConstructionStart=p.plannedConstructionStart || ''; body.values.plannedConstructionEnd=p.plannedConstructionEnd || '';
+      if (ctx.needConstruction && (!body.values.plannedConstructionStart || !body.values.plannedConstructionEnd)) throw Error('请填写预期施工开始及结束时间');
       var s = (ctx && ctx.source) || {};
       body.source.salesUserId = s.salesUserId || '';
       body.source.serviceLevel = s.serviceLevel || body.source.serviceLevel;
@@ -1194,7 +1199,9 @@ function submitTicketToApi(p){
       if (res.status === 201 || res.status === 200) {
         ticketUuid = res.json && (res.json.id || (res.json.ticket && res.json.ticket.id)) || null;
         /* 成功：工单号未知（PC 端生成 SC 编号），用「已创建」提示 */
-        return {ok:true, ticketNo: (res.json && res.json.ticketNo) || '已创建' + (ticketUuid ? '（' + ticketUuid.slice(0,8) + '）' : ''), uuid: ticketUuid};
+        if (!ticketUuid || !res.json.ticketNo) throw Error('创建结果缺少服务器工单ID或编号，请先到PC核查，勿重复提交');
+        p.uuid=ticketUuid; p.ticketNo=res.json.ticketNo; p.serverConfirmed=true; p.createdAt=res.json.createdAt || new Date().toISOString(); sessionTickets.unshift(p); persistTickets();
+        return fetch(MIAODA_APP_BASE+'/api/delivery-migrated/project-association/'+encodeURIComponent(ticketUuid),{credentials:'include'}).then(function(r){return r.ok?r.json():null;}).then(function(job){return {ok:true,ticketNo:p.ticketNo,uuid:ticketUuid,card:job&&job.job&&job.job.card};}).catch(function(){return {ok:true,ticketNo:p.ticketNo,uuid:ticketUuid};});
       }
       var msg = (res.json && res.json.error && res.json.error.message) || ('HTTP ' + res.status);
       return {ok:false, error: msg};
@@ -1230,7 +1237,76 @@ $('ticketForm').addEventListener('submit', function(e){
   if (apiResult) {
     apiResult.then(function(r){ finish(r); }).catch(function(err){ finish({ok:false, error:String(err)}); });
   } else {
-    setTimeout(function(){ finish(submitTicketLocal(payload)); }, 400); /* 模拟网络延迟 */
+    finish({ok:false,error:'未连接线上系统，未创建工单'});
+  }
+});
+
+/* ---------- 视图切换与按钮事件 ---------- */
+// 首页「创建工单」卡片 → 表单视图
+$('cardCreate').addEventListener('click', function(){
+  showView('form');
+});
+// 表单顶栏返回 / 底部取消 → 回列表视图（不用 confirm()：沙箱会静默拦截）
+$('btnBack').addEventListener('click', function(){ showView('list'); });
+$('btnCancel').addEventListener('click', function(){ showView('list'); });
+// 首页顶栏返回：入口即顶层，有上一页则回退，否则不动
+$('btnHomeBack').addEventListener('click', function(){
+  if (document.referrer && document.referrer !== location.href) history.back();
+});
+// 成功浮层：返回列表视图（工单已在 sessionTickets 中，立即展示）
+$('btnGoList').addEventListener('click', function(){
+  $('successOverlay').classList.remove('show');
+  resetForm();
+  renderTickets();
+  showView('list');
+});
+// 成功浮层：前往 PC 端列表；真实接入后改为 PC 端真实 URL
+$('btnGoPc').addEventListener('click', function(){
+  // TODO(真实接入): window.location.href = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/tickets/delivery';
+  $('successOverlay').classList.remove('show');
+  resetForm();
+  renderTickets();
+  showView('list');
+  showToast('演示态：PC 端列表请用电脑打开 pc-list.html');
+});
+
+function resetForm(){
+  state.contract = null; state.order = null; state.sla = null;
+  state.province = null; state.city = null; state.district = null;
+  $('ticketForm').reset();
+  setTriggerVal($('fContract'), ''); clearTrigger($('fContract'), '请选择销售合同');
+  clearTrigger($('fOrder'), '请先选择销售合同');
+  clearTrigger($('fSalesman'), '待选择合同');
+  clearTrigger($('fSla'), ''); clearTrigger($('fSla'), '请选择服务等级');
+  var ar = $('fAcceptReq');
+  ar.value = ''; ar.disabled = true; ar.style.background = '#f8f9fb';
+  $('fAcceptReqHint').textContent = '选合同后自动带出';
+  clearTrigger($('fSurveyNo'), '待选择合同');
+  document.querySelectorAll('.invalid').forEach(function(el){ el.classList.remove('invalid'); });
+  $('fLatLng').value = '';
+}
+
+/* ---------- 初始化 ---------- */
+$('helloUser').textContent = CURRENT_USER.name;
+/* 数据源提示：妙搭环境合同为归档库实时，否则演示 */
+$('footNote').innerHTML = IS_MIAODA_ORIGIN
+  ? '合同数据：<span class="tag-live">归档库实时</span> · 工单提交后同步流转至 PC 端列表'
+  : '当前为演示环境，合同为示例数据；部署至妙搭后自动切换归档库实时数据';
+sheet.init();
+/* 工单详情浮层：关闭按钮 + 点遮罩关闭 */
+$('dtClose').addEventListener('click', closeTicketDetail);
+$('detailMask').addEventListener('click', closeTicketDetail);
+renderTickets();
+loadContractsLive(); /* 妙搭环境实时拉归档库合同；否则保持演示数据 */
+</script>
+</body>
+</html>$('successDesc').textContent = '工单已写入PC，当前待关联项目。'+(res.card==='sent'?'关联项目群卡片已发送。':res.card==='failed'?'群卡片发送失败，系统将按通知任务重试。':'群通知状态尚未确认，请在PC项目关联任务查看。');
+    $('successOverlay').classList.add('show');
+  };
+  if (apiResult) {
+    apiResult.then(function(r){ finish(r); }).catch(function(err){ finish({ok:false, error:String(err)}); });
+  } else {
+    finish({ok:false,error:'未连接线上系统，未创建工单'});
   }
 });
 
@@ -1303,3 +1379,5 @@ loadContractsLive(); /* 妙搭环境实时拉归档库合同；否则保持演�
 </script>
 </body>
 </html>
+
+<script>var notice=document.getElementById('environmentNotice');if(notice){notice.hidden=IS_MIAODA_ORIGIN;if(!IS_MIAODA_ORIGIN)notice.innerHTML='本地文件仅供预览，不能创建工单或发送群卡片。<br><a href="'+ONLINE_HOME+'" target="_blank" rel="noopener">打开线上建单入口</a>';}</script>

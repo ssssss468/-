@@ -642,7 +642,7 @@
 }
 .project-at-a-glance {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.5fr;
+  grid-template-columns: 1.2fr 1fr 1fr 1.5fr;
   border-top: 1px solid #d8dfe5;
   border-bottom: 1px solid #d8dfe5;
   margin: 30px 0;
@@ -2399,3 +2399,13 @@
 .master-tabs { display: flex; gap: 10px; margin-bottom: 24px; }
 .relation-information a { color: #1677ff; margin-right: 8px; }
 @media (max-width: 720px) { .master-profile dl { grid-template-columns: 1fr; } }
+.provider-search {
+  display: flex;
+  gap: 12px;
+  max-width: 520px;
+  margin: 20px 0;
+}
+
+.provider-relation {
+  flex-wrap: wrap;
+}

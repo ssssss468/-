@@ -1,0 +1,17 @@
+{
+  "checks": [
+    "真实高德POI查询返回候选地点",
+    "真实坐标反查回填重庆市/重庆市/南岸区及详细地址",
+    "非法坐标与空关键词拒绝查询"
+  ],
+  "resultCount": 8,
+  "selected": {
+    "longitude": 106.56924,
+    "latitude": 29.525632,
+    "province": "重庆市",
+    "city": "重庆市",
+    "district": "南岸区",
+    "serviceAddress": "重庆市南岸区南坪街道万达广场娱乐楼重庆南坪万达广场"
+  },
+  "source": "真实高德Web服务API；无工单写入，无GPS采集"
+}
