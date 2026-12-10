@@ -55,6 +55,25 @@ export class LicenseController {
   ) {
     return this.query('get_yzj_process_data', body);
   }
+  /**
+   * 9527 submit_apply：提交软件授权申请（写入）。
+   * 与只读端点共用统一代理通道；授权系统的逐用户身份映射与审批回调尚未接通，
+   * 前端提交按钮由 configuration.writesEnabled=false 控制保持禁用。
+   */
+  @CanRole(['aiservice_admin'])
+  @Post('submit')
+  submit(@Body() body: unknown) {
+    return this.query('submit_apply', body);
+  }
+  /**
+   * 9527 audit_operation：审核操作 {id, is_agree, remark, launch_time?}（写入）。
+   * launch_time 仅财务审核（audit_status=2）时由前端附带。
+   */
+  @CanRole(['aiservice_admin'])
+  @Post('audit')
+  audit(@Body() body: unknown) {
+    return this.query('audit_operation', body);
+  }
   async query(action: string, body: unknown) {
     const base = process.env.LICENSE_SERVICE_URL,
       token = process.env.LICENSE_SERVICE_TOKEN;

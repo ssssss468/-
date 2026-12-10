@@ -95,8 +95,8 @@ body{
 /* 工单详情浮层 */
 .detail-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:110;opacity:0;pointer-events:none;transition:opacity .2s;}
 .detail-mask.show{opacity:1;pointer-events:auto;}
-.detail-sheet{position:fixed;left:0;right:0;bottom:0;z-index:111;background:#fff;border-radius:16px 16px 0 0;max-height:82vh;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .25s ease-out;}
-.detail-sheet.show{transform:translateY(0);}
+.detail-sheet{position:fixed;left:0;right:0;bottom:0;z-index:111;background:#fff;border-radius:16px 16px 0 0;max-height:82vh;display:flex;flex-direction:column;transform:translateY(100%);transition:transform .25s ease-out;pointer-events:none;}
+.detail-sheet.show{transform:translateY(0);pointer-events:auto;}
 .detail-sheet .dt-head{display:flex;align-items:center;justify-content:space-between;padding:16px 16px 12px;border-bottom:1px solid #f0f2f5;flex-shrink:0;}
 .detail-sheet .dt-head-l{display:flex;align-items:center;gap:10px;min-width:0;}
 .detail-sheet .dt-no{font-size:17px;font-weight:600;color:var(--primary);}
@@ -165,8 +165,9 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
   max-height:72vh;display:flex;flex-direction:column;
   transform:translateY(100%);transition:transform .25s ease-out;
   padding-bottom:var(--safe-bottom);
+  pointer-events:none;
 }
-.sheet.show{transform:translateY(0);}
+.sheet.show{transform:translateY(0);pointer-events:auto;}
 .sheet .sheet-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px;border-bottom:1px solid #f0f2f5;flex-shrink:0;}
 .sheet .sheet-head .t{font-size:16px;font-weight:600;color:var(--text-title);}
 .sheet .sheet-head .close{width:32px;height:32px;border:none;background:#f0f2f5;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-muted);font-size:16px;}
@@ -325,7 +326,7 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
       </div>
 
       <div class="field">
-        <div class="lab"><span class="req">*</span> 销售员 <span class="hint">选合同后自动带出</span></div>
+        <div class="lab"><span class="req">*</span> 销售员 <span class="hint">以合同记录为准，PC 端按合同编号查</span></div>
         <button type="button" class="trigger" id="fSalesman" readonly-ctx="1">
           <span class="val placeholder">待选择合同</span>
         </button>
@@ -456,7 +457,7 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
   </div>
   <h2>工单提交成功</h2>
   <div class="order-no" id="successOrderNo"></div>
-  <div class="desc">工单已提交并流转至 PC 端「交付工单」列表<br/>可在下方列表中查看</div>
+  <div class="desc" id="successDesc">工单已提交并流转至 PC 端「交付工单」列表<br/>可在下方列表中查看</div>
   <button type="button" class="btn btn-primary" id="btnGoList">返回工单列表</button>
   <button type="button" class="btn btn-plain" id="btnGoPc">前往 PC 端列表查看</button>
 </div>
@@ -614,7 +615,8 @@ function loadContractContext(c){
       c.acceptReq = AR_MAP[s.acceptanceRequirement] || c.acceptReq;
       /* UI 回填（若用户当前还选着这份合同） */
       if (state.contract === c) {
-        setTriggerVal($('fSalesman'), c.salesman, true);
+        /* 实时合同的销售员保持「以合同记录为准」提示，不用空的 salesman 覆盖 */
+        if (!c.live) setTriggerVal($('fSalesman'), c.salesman, true);
         var ar = $('fAcceptReq');
         if (c.acceptReq) { ar.value = c.acceptReq; $('fAcceptReqHint').textContent = '已自动带出'; }
         setTriggerVal($('fSurveyNo'), c.surveyNo, true);
@@ -802,7 +804,7 @@ function renderTickets(){
         '<span class="badge ' + badgeClass(t.currentNode) + '">' + escapeHtml(t.currentNode) + '</span></div>' +
       '<div class="row2"><span class="k">合同</span><span class="v">' + escapeHtml(t.contract) + '</span></div>' +
       (t.address ? '<div class="row2"><span class="k">地址</span><span class="v">' + escapeHtml((t.province||'') + (t.city||'') + (t.district||'') + ' ' + t.address) + '</span></div>' : '') +
-      '<div class="row2"><span class="k">联系人</span><span class="v">' + escapeHtml(t.contact + ' ' + t.contactPhone) + '</span></div>' +
+      '<div class="row2"><span class="k">联系人</span><span class="v">' + escapeHtml(((t.contact || '') + ' ' + (t.contactPhone || '')).trim()) + '</span></div>' +
       '<div class="foot"><span class="time">创建于 ' + escapeHtml(t.createdAt) + '</span>' +
         '<button type="button" class="link-btn view-ticket" data-idx="' + idx + '">查看工单</button></div>' +
       (t.serverConfirmed ? '' : '<div class="hint-sync">本地演示记录，未提交PC</div>') +
@@ -938,17 +940,23 @@ function applyContract(c){
   clearTrigger($('fOrder'), '请先选择销售合同');
   setTriggerVal($('fContract'), c.id + ' · ' + c.name);
   $('fContract').classList.remove('invalid');
-  // 自动带出：销售员 / 验收要求 / 勘察单号 / 施工要求 / 勘察清单
-  setTriggerVal($('fSalesman'), c.salesman, true);
+  // 自动带出：验收要求 / 勘察单号 / 施工要求 / 勘察清单（实时合同的销售员接口只有员工ID无姓名，见下方提示）
+  if (c.live) {
+    /* 归档库合同：create-context 仅返回 salesUserId（无姓名），不显示无意义的ID，提示去 PC 端按合同编号查 */
+    clearTrigger($('fSalesman'), '以合同记录为准（PC 端按合同编号查）');
+  } else {
+    setTriggerVal($('fSalesman'), c.salesman, true);
+  }
   $('fSalesman').classList.remove('invalid');
   var ar = $('fAcceptReq');
   ar.value = c.acceptReq; ar.disabled = false; ar.style.background = '#fff';
+  ar.classList.remove('invalid');
   $('fAcceptReqHint').textContent = '已自动带出';
   setTriggerVal($('fSurveyNo'), c.surveyNo, true);
   $('fSurveyNo').classList.remove('invalid');
   $('fBuildReq').value = c.buildReq;
   $('fSurveyList').value = c.surveyList || '';
-  showToast('已带出销售员、验收要求、勘察单号');
+  showToast('已选择合同，请补充关联订单与服务等级');
   /* 实时合同：异步拉 create-context 补全 source（提交真实接口必需） */
   loadContractContext(c);
 }
@@ -1196,8 +1204,6 @@ function submitTicketToApi(p){
         return fetch(MIAODA_APP_BASE+'/api/delivery-migrated/project-association/'+encodeURIComponent(ticketUuid),{credentials:'include'}).then(function(r){return r.ok?r.json():null;}).then(function(job){return {ok:true,ticketNo:p.ticketNo,uuid:ticketUuid,card:job&&job.job&&job.job.card};}).catch(function(){return {ok:true,ticketNo:p.ticketNo,uuid:ticketUuid};});
       }
       var msg = (res.json && res.json.error && res.json.error.message) || ('HTTP ' + res.status);
-      /* 409 = 同合同+同订单已存在（防重），视为业务成功但提示用户 */
-      if (res.status === 409) return {ok:false, error:'同一销售合同、同一订单已存在交付工单，请到 PC 端查看或更换合同/订单后重试', code:409};
       return {ok:false, error: msg};
     })
     .catch(function(err){ return {ok:false, error: String(err && err.message || err)}; });
@@ -1223,6 +1229,9 @@ $('ticketForm').addEventListener('submit', function(e){
     $('toast').classList.remove('show');
     if (!res || !res.ok){ showToast('提交失败：' + ((res && res.error) || '未知错误')); return; }
     $('successOrderNo').textContent = '工单号：' + res.ticketNo;
+    $('successDesc').innerHTML = IS_MIAODA_ORIGIN
+      ? '工单已提交并流转至 PC 端「交付工单」列表<br/>请在 PC 端列表中查看'
+      : '工单已提交并流转至 PC 端「交付工单」列表<br/>可在下方列表中查看';
     $('successOverlay').classList.add('show');
   };
   if (apiResult) {
@@ -1320,14 +1329,23 @@ $('btnGoList').addEventListener('click', function(){
   renderTickets();
   showView('list');
 });
-// 成功浮层：前往 PC 端列表；真实接入后改为 PC 端真实 URL
+// 成功浮层：前往 PC 端列表（妙搭环境直达线上 PC 页，演示态保持本地提示）
 $('btnGoPc').addEventListener('click', function(){
-  // TODO(真实接入): window.location.href = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/tickets/delivery';
+  var pcUrl = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/tickets/delivery';
   $('successOverlay').classList.remove('show');
   resetForm();
   renderTickets();
   showView('list');
-  showToast('演示态：PC 端列表请用电脑打开 pc-list.html');
+  if (IS_MIAODA_ORIGIN) {
+    try {
+      var win = window.open(pcUrl, '_blank');
+      if (!win) window.location.href = pcUrl;
+    } catch(e){
+      showToast('请在电脑端打开 PC 端列表');
+    }
+  } else {
+    showToast('演示态：PC 端列表请用电脑打开 pc-list.html');
+  }
 });
 
 function resetForm(){
