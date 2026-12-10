@@ -20,6 +20,7 @@ assert.match(controller,/this\.catalog\.list\(/,'Manager must delegate to the sh
 const resource=fs.readFileSync('server/modules/service-center/project-resources.service.ts','utf8');
 assert.match(resource,/this\.subsystems\.list\(/,'Project tab must use the shared catalog');
 const page=fs.readFileSync('client/src/delivery/legacy/pages/subsystems/SubsystemsPage.tsx','utf8');
+assert.ok(!page.includes('关联合同'),'Subsystem belongs to project; no direct contract field');
 assert.match(page,/ProjectResourceResult/,'Manager must use the Base pagination contract');
 assert.ok(!/\.post\(|\.put\(|\.patch\(|method:\s*['"](?:POST|PUT|PATCH|DELETE)['"]/.test(page),'Read-only viewer must not send business writes');
 console.log('PASS: subsystem manager and project tab share Base; write endpoints disabled');

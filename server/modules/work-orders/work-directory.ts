@@ -18,7 +18,7 @@ const demoGrid: BaseRow = {
   record_id: 'demo-grid', fields: { 网格名称: '演示园区服务网格', 状态: '有效', 网格负责人: [{ id: demoStaff[0].id }], 演示数据: true },
 };
 const demoProjectRow: BaseRow = {
-  record_id: demoProject.id, fields: { 所属服务网格: [{ id: demoGrid.record_id }], 演示数据: true },
+  record_id: demoProject.id, fields: { 所属服务网格: [{ id: demoGrid.record_id }], 接单责任归属: '我方网格负责', 演示数据: true },
 };
 
 const eq = (field_name: string, value: string): BaseFilter => ({

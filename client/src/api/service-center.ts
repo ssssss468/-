@@ -12,7 +12,8 @@ import type {
   ProjectResourceResult,
   SaveRecordRequest,
   StaffFeishuUser,
-  ResponsibilityQuery,
+  ResponsibilityLedgerQuery,
+  ResponsibilityClauseQuery,
 } from '@shared/api.interface';
 async function request<T>(
   url: string,
@@ -32,8 +33,11 @@ async function request<T>(
 }
 export const metadata = (): Promise<AppMetadata & { access: AdminAccess }> => request('/metadata', 'GET');
 export const responsibilities = (
-  query: ResponsibilityQuery = {},
+  query: ResponsibilityLedgerQuery = {},
 ): Promise<ListResult> => request('/responsibilities', 'GET', undefined, query);
+export const responsibilityClauses = (
+  query: ResponsibilityClauseQuery = {},
+): Promise<ListResult> => request('/responsibility-clauses', 'GET', undefined, query);
 export const projectResources = (
   id: string,
   kind: ProjectResourceKey,

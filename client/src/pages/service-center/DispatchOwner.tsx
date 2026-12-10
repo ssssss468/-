@@ -15,7 +15,7 @@ export default function DispatchOwner({
       <strong>{assigned ? name : '待配置'}</strong>
       {showSource && (
         <small>
-          {assigned ? display(record, '接单负责人来源') : display(record, '项目指定接单负责人') !== '—'
+          {assigned ? display(record, '接单负责人来源') : record.values['接单配置说明'] ? String(record.values['接单配置说明']) : display(record, '项目指定接单负责人') !== '—'
             ? '指定人员待核实' : '网格或人员待配置'}
         </small>
       )}

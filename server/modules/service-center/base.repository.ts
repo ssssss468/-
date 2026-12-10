@@ -18,12 +18,13 @@ type SearchData = NonNullable<
   Parameters<Client['bitable']['appTableRecord']['search']>[0]
 >['data'];
 export type BaseFilter = NonNullable<SearchData>['filter'];
-export type BaseTableKey = EntityKey | ProjectResourceKey;
+export type BaseTableKey = EntityKey | ProjectResourceKey | 'responsibilityClauses';
 const READ_TABLES: Record<BaseTableKey, string> = {
   ...TABLES,
   subsystems: 'tbloAMJfYOKuXrxI',
   contracts: 'tbl8FkJyOBhBTfXl',
   responsibilities: 'tblQ8cgaslPMSkuf',
+  responsibilityClauses: 'tblseKwT4LVrz2YW',
 };
 export interface RowsResult {
   items?: BaseRow[];

@@ -5,7 +5,8 @@ import { isEntityKey, PROJECT_RESOURCE_KEYS, type EntityKey, type ProjectResourc
 import { adminAccess, requireAdminAccess, sectionForEntity } from './admin-access';
 import { ProjectResourcesService } from './project-resources.service';
 import { ServiceCenterService } from './service-center.service';
-import { HandoverDto, ListQueryDto, ResponsibilityQueryDto, SaveRecordDto } from './service-center.dto';
+import { HandoverDto, ListQueryDto, SaveRecordDto } from './service-center.dto';
+import { ResponsibilityClauseQueryDto, ResponsibilityLedgerQueryDto } from './responsibility-query.dto';
 import { ResponsibilityLedgerService } from './responsibility-ledger.service';
 import { StaffAccountsService } from './staff-accounts.service';
 
@@ -47,9 +48,16 @@ export class ServiceCenterController {
   }
 
   @Get('responsibilities')
-  responsibilities(@Req() req: Request, @Query() query: ResponsibilityQueryDto) {
+  responsibilities(@Req() req: Request, @Query() query: ResponsibilityLedgerQueryDto) {
     requireAdminAccess(req, 'responsibilities');
     return this.ledger.list(query);
+  }
+
+  @Get('responsibility-clauses')
+  @Header('Cache-Control', 'private, no-store')
+  responsibilityClauses(@Req() req: Request, @Query() query: ResponsibilityClauseQueryDto) {
+    requireAdminAccess(req, 'responsibilities');
+    return this.ledger.clauses(query);
   }
 
   @Get('projects/:id/resources/:kind')
