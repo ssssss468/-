@@ -12,11 +12,9 @@ import {
   manualDeliveryCreateSchema,
   readDeliveryFieldValues,
   ACCEPTANCE_REQUIREMENT_LABELS,
-  type Contract,
   type DeliveryCreateContext,
   type DeliveryProjectManager,
 } from '@shared/delivery-source/api.interface';
-import { listContracts } from '@client/src/delivery/legacy/api/archive';
 import { UserDisplay } from '@client/src/delivery/legacy/components/business-ui/user-display';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { Input } from '@client/src/delivery/legacy/components/ui/input';
@@ -82,21 +80,37 @@ function Picker({ label, valueLabel, children, disabled }: PickProps) {
   );
 }
 
+interface ErpContractItem {
+  recordId: string;
+  docNo: string;
+  title: string;
+  customerName: string | null;
+  approvalStatus: string;
+  owner: string | null;
+}
+
 export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
   const create = useCreateDeliveryTicket();
   const [mapOpen, setMapOpen] = useState(false),
     [contractSearch, setContractSearch] = useState(''),
     [contractPage, setContractPage] = useState(1);
-  const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
+  const [selectedContract, setSelectedContract] = useState<ErpContractItem | null>(null);
   const contracts = useQuery({
-    queryKey: ['delivery-create-contracts', contractSearch, contractPage],
-    queryFn: () =>
-      listContracts({
-        page: contractPage,
-        pageSize: 30,
-        keyword: contractSearch,
-        status: 'effective',
-      }),
+    queryKey: ['delivery-create-erp-contracts', contractSearch, contractPage],
+    queryFn: async () =>
+      (
+        await axiosForBackend<{
+          items: ErpContractItem[];
+          total: number;
+          page: number;
+          pageSize: number;
+          hasMore: boolean;
+        }>({
+          url: '/api/delivery-migrated/delivery/erp-contracts',
+          method: 'GET',
+          params: { keyword: contractSearch, page: contractPage, pageSize: 30 },
+        })
+      ).data,
     retry: false,
   });
   const form = useForm<Values, unknown, Result>({
@@ -281,18 +295,30 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                           <div className="max-h-52 overflow-y-auto">
                             {contracts.data?.items.map((item) => (
                               <Button
-                                key={item.id}
+                                key={item.recordId}
                                 type="button"
                                 variant="ghost"
                                 className="h-auto w-full justify-start whitespace-normal text-left"
-                                onClick={() => {
-                                  setSelectedContract(item);
-                                  contextApplied.current = '';
-                                  form.setValue('contractId', item.id, { shouldValidate: true });
-                                  form.setValue('values.serviceMaterialCode', '');
+                                onClick={async () => {
+                                  try {
+                                    const ensured = (
+                                      await axiosForBackend<{ contractId: string | null; created: boolean }>({
+                                        url: '/api/delivery-migrated/delivery/erp-contracts/ensure',
+                                        method: 'POST',
+                                        data: item,
+                                      })
+                                    ).data;
+                                    if (!ensured.contractId) throw new Error('合同同步失败，请重试');
+                                    setSelectedContract(item);
+                                    contextApplied.current = '';
+                                    form.setValue('contractId', ensured.contractId, { shouldValidate: true });
+                                    form.setValue('values.serviceMaterialCode', '');
+                                  } catch (error) {
+                                    form.setError('contractId', { message: getErrorMessage(error, '销售合同同步失败') });
+                                  }
                                 }}
                               >
-                                {item.docNo} · {item.title}
+                                {item.docNo} · {item.title}{item.customerName ? '（' + item.customerName + '）' : ''}
                               </Button>
                             ))}
                           </div>
