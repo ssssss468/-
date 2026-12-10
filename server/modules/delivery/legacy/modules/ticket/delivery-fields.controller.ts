@@ -4,16 +4,46 @@ import type { Request } from 'express';
 import type { DeliveryFieldDocument, DeliverySubsystem } from '@shared/delivery-source/api.interface';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { DeliverySurveyApprovalService } from '../../../survey-approval.service';
+import { ErpContractService } from '../../../erp-contract.service';
 import { SaveContractDeliverySourceDto, SaveDeliveryFieldsDto } from './delivery-fields.dto';
 
 @Controller('api/delivery-migrated/delivery')
 @NeedLogin()
 export class DeliveryFieldsController {
-  constructor(private readonly fields: DeliveryFieldsService, private readonly surveyApprovals: DeliverySurveyApprovalService) {}
+  constructor(private readonly fields: DeliveryFieldsService, private readonly surveyApprovals: DeliverySurveyApprovalService, private readonly erpContracts: ErpContractService) {}
 
   @Get('contracts/:id/survey-approvals')
   @CanRole(['aiservice_admin','delivery_manager'])
   surveyApprovalReferences(@Param('id') id: string) { return this.surveyApprovals.forContract(id); }
+
+  /** 销售合同下拉：直接取 ERP（CRM Base 合同表），keyword 搜索 + 分页。 */
+  @Get('erp-contracts')
+  @CanRole(['aiservice_admin','delivery_manager'])
+  listErpContracts(
+    @Query('keyword') keyword = '',
+    @Query('page') page = '1',
+    @Query('pageSize') pageSize = '30',
+  ) {
+    const p = Math.max(1, Math.min(200, Number(page) || 1));
+    const size = Math.max(1, Math.min(100, Number(pageSize) || 30));
+    return this.erpContracts.search(String(keyword ?? ''), p, size);
+  }
+
+  /** 选中 ERP 合同后落地本地 dly_contract，返回可用的 contractId。 */
+  @Post('erp-contracts/ensure')
+  @CanRole(['aiservice_admin','delivery_manager'])
+  ensureErpContract(@Body() body: { recordId?: string; docNo?: string; title?: string; customerName?: string | null; approvalStatus?: string; owner?: string | null }) {
+    const docNo = String(body?.docNo ?? '').trim();
+    if (!docNo) return { contractId: null, created: false, error: '合同号缺失' };
+    return this.erpContracts.ensureLocal({
+      recordId: String(body?.recordId ?? ''),
+      docNo,
+      title: String(body?.title ?? ''),
+      customerName: body?.customerName ?? null,
+      approvalStatus: String(body?.approvalStatus ?? ''),
+      owner: body?.owner ?? null,
+    });
+  }
 
   @Get('map-config')
   @CanRole(['aiservice_admin','delivery_manager'])
