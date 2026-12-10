@@ -1,5 +1,5 @@
 import type { VisitContact, WorkCommunication, WorkHistory, WorkMode, WorkPerson, WorkProjectProfile, WorkStage, WorkStatus } from '../../../shared/work-orders';
-import type { DispatchSource } from '../../../shared/api.interface';
+import type { DispatchSource } from '@shared/api.interface';
 
 export interface StaffIdentity extends WorkPerson { userId: string; openId: string; providerId?: string }
 export interface StoredPhoto { id: string; token: string; name: string; mime: string }

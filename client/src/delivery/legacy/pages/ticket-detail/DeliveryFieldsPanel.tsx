@@ -334,25 +334,7 @@ function DeliveryFieldsForm({
               <ReadField label="调试要求 *" value={req[1]} />
               <ReadField label="验收要求 *" value={req[2]} />
               <ReadField label="项目负责人 *" value={document.projectManagerName} />
-              <ReadField label="勘察单号 *" value={document.surveyTicketNo} />
-              <div className="space-y-2">
-                <p className="text-sm font-medium">勘察清单</p>
-                {document.surveyAttachments.length ? (
-                  document.surveyAttachments.map((file, index) => (
-                    <UniversalLink
-                      key={index}
-                      to={file.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="block break-all text-sm text-primary underline"
-                    >
-                      {file.name}
-                    </UniversalLink>
-                  ))
-                ) : (
-                  <p className="text-sm text-muted-foreground">暂未同步勘察清单</p>
-                )}
-              </div>
+              <ReadField label="勘察工单审批流" value={null} />
               <div className="space-y-2 sm:col-span-2">
                 <p className="text-sm font-medium">物料清单</p>
                 {document.materialRows.length ? (

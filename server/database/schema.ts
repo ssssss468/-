@@ -295,6 +295,7 @@ export const dlyServiceGrid = pgTable("dly_service_grid", {
   backupStaffId: uuid("backup_staff_id"),
   isHq: boolean("is_hq").notNull().default(false),
   status: varchar("status").notNull().default('active'),
+  town: varchar("town").notNull(),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
