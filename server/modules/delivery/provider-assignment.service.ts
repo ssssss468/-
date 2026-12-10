@@ -1,6 +1,8 @@
 import { providerAssignmentSchema } from '@shared/provider-assignment';
 import { associationGroupConfigSchema } from '@shared/delivery-association';
 import { DeliveryBotService } from './delivery-bot.service';
+import { DebugTaskNotificationService } from './debug-task-notification.service';
+import { DeliveryFieldsService } from './legacy/modules/ticket/delivery-fields.service';
 import {
   Injectable,
   Inject,
@@ -122,6 +124,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     private readonly base: DeliveryBaseReader,
     private readonly bot: DeliveryBotService,
     private readonly auth: AuthNPaasService,
+    private readonly fields: DeliveryFieldsService,
+    private readonly debugNotifications: DebugTaskNotificationService,
   ) {}
   async config() {
     const [r] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, CONFIG));
@@ -221,6 +225,18 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       canRetry: roles.includes('aiservice_admin'),
       canComplete: job.state === 'pending' && (await this.member(job, user)),
     };
+  }
+  async details(id: string, user: string, roles: string[]) {
+    const assignment = await this.get(id, user, roles);
+    const document = await this.fields.get(id);
+    const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    const sales = document.source.salesUserId
+      ? await this.db.select({ name: staff.name }).from(staff)
+          .where(eq(staff.platformUserId, document.source.salesUserId)).limit(1)
+      : [];
+    return { document, people: assignment.selectedStaff, salesName: sales[0]?.name ?? null,
+      ticketNo: assignment.ticketNo, contractName: assignment.contractName ?? null,
+      title: row.title, createdAt: row.createdAt.toISOString() };
   }
   async people(id: string, user: string, roles: string[], keyword: string, page = 1) {
     await this.get(id, user, roles);
@@ -365,6 +381,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       )
         throw new ConflictException('本工单已确认其他服务商');
       await this.refreshCard(id);
+      await this.debugNotifications.deliver(id);
       return { success: true };
     }
     await this.db.transaction(async (tx) => {
@@ -383,8 +400,6 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       if (needsDebug && !body.debugStaffId) throw new BadRequestException('请填写调试服务商');
       if (!needsDebug && body.debugStaffId)
         throw new BadRequestException('无需调试的工单不填写调试服务商');
-      if (needsDebug && body.constructionStaffId === body.debugStaffId)
-        throw new BadRequestException('施工与项目交底分工要求选择不同的执行人员');
       const selected = [...new Set([body.constructionStaffId, body.debugStaffId].filter(Boolean))];
       const people = await tx
         .select({
@@ -437,6 +452,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           updatedAt: new Date(),
         })
         .where(eq(sysParam.paramKey, key(id)));
+      if (needsDebug) await this.debugNotifications.enqueue(tx, id, body.debugStaffId, user);
       await tx
         .insert(ticketLog)
         .values({
@@ -452,6 +468,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           operator: user,
         });
     });
+    await this.debugNotifications.deliver(id);
     await this.refreshCard(id);
     return { success: true };
   }

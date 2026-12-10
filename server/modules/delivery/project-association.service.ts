@@ -1,4 +1,6 @@
 import { ProviderAssignmentService } from './provider-assignment.service';
+import { DebugTaskNotificationService } from './debug-task-notification.service';
+import { AcceptanceExecutionService } from './legacy/modules/ticket/acceptance-execution.service';
 import { associationGroupConfigSchema } from '@shared/delivery-association';
 import { DeliveryBotService } from './delivery-bot.service';
 import {
@@ -110,6 +112,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     private readonly bot: DeliveryBotService,
     private readonly auth: AuthNPaasService,
     private readonly providers: ProviderAssignmentService,
+    private readonly debugNotifications: DebugTaskNotificationService,
+    private readonly acceptance: AcceptanceExecutionService,
   ) {}
   async config() {
     const [r] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, CONFIG));
@@ -329,6 +333,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       if (job.projectRecordId !== p.data.projectRecordId)
         throw new ConflictException('该任务已关联其他项目');
       await this.refreshCard(id);
+      await this.debugNotifications.deliver(id);
       return { success: true };
     }
     const [project] = await this.base.batchGet('projects', [p.data.projectRecordId]);
@@ -348,6 +353,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         '-' +
         hash.slice(20, 32);
     const f = project.fields;
+    const [pending] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    const acceptancePlan = !pending.needConstruction && pending.dispatchMode === 'none' ? await this.acceptance.plan(id) : null;
     await this.db.transaction(async (tx) => {
       const [r] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
       if (!r || r.status !== 'pending_project' || r.deliveryRevision !== p.data.revision)
@@ -395,7 +402,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           title: text(f['项目名称']) + ' 交付服务',
           currentNode: node,
           status,
-          handlerStaffId: node === 'debugging' ? values.debugStaffId || null : null,
+          handlerStaffId: node === 'debugging' ? values.debugStaffId || null : acceptancePlan?.staffId ?? null,
           deliveryRevision: p.data.revision + 1,
           updatedBy: user,
           updatedAt: new Date(),
@@ -423,6 +430,9 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         .update(sysParam)
         .set({ paramValue: JSON.stringify(completed), updatedBy: user, updatedAt: new Date() })
         .where(eq(sysParam.paramKey, key(id)));
+      if (node === 'acceptance' && acceptancePlan) await this.acceptance.enqueue(tx, id, acceptancePlan, user);
+      if (node === 'debugging')
+        await this.debugNotifications.enqueue(tx, id, values.debugStaffId, user);
       await tx.insert(ticketLog).values({
         ticketId: id,
         action: 'project_association_completed',
@@ -430,6 +440,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         operator: user,
       });
     });
+    await this.debugNotifications.deliver(id);
+    if (acceptancePlan) await this.acceptance.notify(id);
     await this.refreshCard(id);
     try {
       await this.providers.queue(id, user);

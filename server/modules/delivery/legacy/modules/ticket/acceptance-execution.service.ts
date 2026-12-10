@@ -1,0 +1,110 @@
+import { Injectable, Inject, BadRequestException, ForbiddenException, ConflictException } from '@nestjs/common';
+import { AuthNPaasService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { and, eq, sql } from 'drizzle-orm';
+import { DeliveryBotService } from '../../../delivery-bot.service';
+import { staff, sysParam, ticket, ticketLog } from '../../database/schema';
+import { DeliveryFieldsService } from './delivery-fields.service';
+import { acceptanceCommand, type AcceptanceDocument } from '@shared/delivery-source/acceptance-execution';
+import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
+
+const prefix='delivery-acceptance-task:',key=(id:string)=>prefix+id;
+type Plan={requirement:'online'|'offline_customer';userId:string;staffId:string|null;name:string};
+type Job=Plan & {state:'pending'|'complete';card:'pending'|'sending'|'sent'|'failed';attempts:number;nextAttemptAt?:string;messageId?:string;error?:string;note:string;submittedAt?:string;submittedFiles?:AcceptanceDocument['files']};
+@Injectable()
+export class AcceptanceExecutionService {
+  private timer?: ReturnType<typeof setInterval>;
+  private retrying=false;
+  onModuleInit(){this.timer=setInterval(()=>{if(this.retrying)return;this.retrying=true;void this.retryPending().catch(()=>{}).finally(()=>{this.retrying=false;});},60000);this.timer.unref();}
+  onModuleDestroy(){if(this.timer)clearInterval(this.timer);}
+  constructor(@Inject(DRIZZLE_DATABASE) private readonly db:PostgresJsDatabase,
+    private readonly fields:DeliveryFieldsService, private readonly bot:DeliveryBotService,
+    private readonly auth:AuthNPaasService){}
+  async plan(id:string):Promise<Plan|null>{
+    const doc=await this.fields.get(id),requirement=doc.source.acceptanceRequirement;
+    if(requirement!=='online'&&requirement!=='offline_customer')return null;
+    if(requirement==='online'){
+      const [person]=await this.db.select().from(staff).where(and(eq(staff.platformUserId,'1879439246345450'),eq(staff.status,'active'))).limit(1);
+      return {requirement,userId:'1879439246345450',name:'苏柳方',staffId:person?.id??null};
+    }
+    const manager=await this.fields.resolveManager(doc.values.province,doc.values.city,doc.values.district,doc.values.town);
+    const [person]=manager.staffId?await this.db.select().from(staff).where(eq(staff.id,manager.staffId)):[];
+    return {requirement,userId:person?.platformUserId??'',name:person?.name??'项目负责人待完善',staffId:person?.id??null};
+  }
+  async enqueue(tx:PostgresJsDatabase,id:string,plan:Plan,operator:string){
+    const job:Job={...plan,state:'pending',card:'pending',attempts:0,note:''};
+    await tx.insert(sysParam).values({paramKey:key(id),paramValue:JSON.stringify(job),createdBy:operator}).onConflictDoNothing();
+  }
+  private async job(id:string){
+    const [row]=await this.db.select().from(sysParam).where(eq(sysParam.paramKey,key(id)));
+    if(!row)throw new BadRequestException('本工单的验收任务尚未启动');
+    return {row,job:JSON.parse(row.paramValue) as Job};
+  }
+  async get(id:string,user:string,manager=false):Promise<AcceptanceDocument>{
+    const {job}=await this.job(id);
+    if(!manager&&job.userId!==user)throw new ForbiddenException('仅本工单指定验收人员可查看和办理');
+    const [row]=await this.db.select().from(ticket).where(eq(ticket.id,id));
+    if(!row||row.ticketType!=='delivery')throw new BadRequestException('工单不存在');
+    const fields=await this.fields.get(id);
+    return {ticketId:id,ticketNo:row.ticketNo,projectName:fields.projectName,requirement:job.requirement,
+      assigneeName:job.name,revision:row.deliveryRevision,state:job.state,
+      canEdit:job.userId===user&&job.state==='pending'&&row.currentNode==='acceptance'&&row.status==='pending_acceptance',
+      submittedAt:job.submittedAt,files:readDeliveryFieldValues(row.deliveryFields).acceptanceFiles,note:job.note};
+  }
+  async command(id:string,input:unknown,user:string){
+    const parsed=acceptanceCommand.safeParse(input);
+    if(!parsed.success)throw new BadRequestException(parsed.error.issues[0]?.message??'验收资料格式不正确');
+    const body=parsed.data;
+    const doc=await this.get(id,user),initial=await this.job(id);
+    if(initial.job.state==='complete'){
+      if(body.action==='submit'&&JSON.stringify(initial.job.submittedFiles)===JSON.stringify(body.files)&&initial.job.note===body.note)return doc;
+      throw new ConflictException('验收已完成，不能更改已提交资料');
+    }
+    if(!doc.canEdit)throw new BadRequestException('当前验收节点不可办理');
+    if(body.revision!==doc.revision)throw new ConflictException('工单已更新，请刷新后再提交');
+    if(body.action==='submit'&&!body.files.length)throw new BadRequestException('请上传验收附件后提交');
+    for(const file of body.files)if(!file.filePath.startsWith('delivery-acceptance/'+id+'/')&&!file.filePath.startsWith('delivery/'+id+'/'))throw new BadRequestException('附件必须上传到本工单验收目录');
+    await this.db.transaction(async tx=>{
+      const [row]=await tx.select().from(ticket).where(eq(ticket.id,id)).for('update');
+      const {job}=initial;
+      const now=new Date();
+      const updated=await tx.update(ticket).set({deliveryFields:{...readDeliveryFieldValues(row.deliveryFields),acceptanceFiles:body.files},deliveryRevision:doc.revision+1,updatedBy:user,updatedAt:now,
+        ...(body.action==='submit'?{status:'completed',acceptAt:now,closedAt:now}:{})})
+        .where(and(eq(ticket.id,id),eq(ticket.currentNode,'acceptance'),eq(ticket.status,'pending_acceptance'),eq(ticket.deliveryRevision,body.revision))).returning({id:ticket.id});
+      if(!updated.length)throw new ConflictException('工单已流转或资料已更新，请刷新');
+      const saved=await tx.update(sysParam).set({paramValue:JSON.stringify({...job,note:body.note,...(body.action==='submit'?{state:'complete',submittedAt:now.toISOString(),submittedFiles:body.files}:{})}),updatedAt:now,updatedBy:user})
+        .where(and(eq(sysParam.paramKey,key(id)),eq(sysParam.paramValue,initial.row.paramValue))).returning({id:sysParam.id});
+      if(!saved.length)throw new ConflictException('验收任务已更新，请刷新');
+      await tx.insert(ticketLog).values({ticketId:id,operator:user,action:'delivery_acceptance_'+body.action,content:body.action==='submit'?'验收资料提交成功，验收节点已完成':'保存验收资料（未提交，不推进节点）'});
+    });
+    return this.get(id,user);
+  }
+  async notify(id:string){try{await this.sendNotification(id);}catch{/* Preserve committed workflow state; the durable task is retried independently. */}}
+  private async sendNotification(id:string){
+    const {row,job}=await this.job(id);
+    if(job.card==='sent'||job.state==='complete'||job.attempts>=5||(job.nextAttemptAt&&Date.parse(job.nextAttemptAt)>Date.now()))return;
+    const leased=JSON.stringify({...job,card:'sending',nextAttemptAt:new Date(Date.now()+120000).toISOString()});
+    const claimed=await this.db.update(sysParam).set({paramValue:leased,updatedAt:new Date()}).where(and(eq(sysParam.paramKey,key(id)),eq(sysParam.paramValue,row.paramValue))).returning({id:sysParam.id});
+    if(!claimed.length)return;
+    try{
+      const [ticketRow]=await this.db.select().from(ticket).where(eq(ticket.id,id));
+      if(ticketRow.currentNode!=='acceptance'||ticketRow.status!=='pending_acceptance')throw new Error('验收节点已流转，当前不发送待办通知');
+      if(!job.userId){const repaired=await this.plan(id);if(repaired?.userId){Object.assign(job,repaired);await this.db.update(ticket).set({handlerStaffId:repaired.staffId}).where(and(eq(ticket.id,id),eq(ticket.currentNode,'acceptance'),eq(ticket.status,'pending_acceptance')));}}
+      if(!job.userId)throw new Error('项目负责人未绑定飞书账号，验收任务保留待处理');
+      const [receiver]=await this.auth.getBatchLarkUserIds([job.userId]);
+      if(!receiver)throw new Error('验收人员飞书身份未匹配');
+      const data=await this.bot.associationCard(receiver,{
+        header:{template:'blue',title:{tag:'plain_text',content:'交付工单：请提交验收资料'}},
+        elements:[{tag:'div',text:{tag:'plain_text',content:'工单号：'+ticketRow.ticketNo+'\n'+ticketRow.title+'\n'+(job.requirement==='online'?'线上验收':'线下验收－客户模板')+'，请上传附件并提交，完成本工单验收节点。'}},
+        {tag:'action',actions:[{tag:'button',type:'primary',text:{tag:'plain_text',content:'查看执行工单'},url:'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/'+id+'?category=acceptance&task=acceptance'}]}],
+      },'accept-'+id,'user_id');
+      job.card='sent';job.messageId=data.message_id;delete job.error;
+    }catch(error){job.card='failed';job.attempts++;job.error=error instanceof Error?error.message:'验收通知发送失败';job.nextAttemptAt=new Date(Date.now()+Math.min(600000,30000*2**job.attempts)).toISOString();}
+    // Compare-and-swap preserves a simultaneous submission instead of replacing it.
+    await this.db.update(sysParam).set({paramValue:JSON.stringify(job),updatedAt:new Date()}).where(and(eq(sysParam.paramKey,key(id)),eq(sysParam.paramValue,leased)));
+    await this.db.insert(ticketLog).values({ticketId:id,operator:row.createdBy,action:'delivery_acceptance_notification',content:job.card==='sent'?'已向'+job.name+'个人推送验收任务（含具体交付工单入口）':'验收通知发送失败：'+job.error});
+  }
+  async retryPending(){
+    const rows=await this.db.select().from(sysParam).where(sql`${sysParam.paramKey} LIKE ${prefix+'%'} AND ${sysParam.paramValue}::jsonb->>'state'='pending' AND ${sysParam.paramValue}::jsonb->>'card'<>'sent' AND COALESCE((${sysParam.paramValue}::jsonb->>'attempts')::int,0)<5`).limit(100);
+    for(const row of rows)await this.notify(row.paramKey.slice(prefix.length));
+  }
+}

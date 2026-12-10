@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import type { ProviderAssignmentDocument } from '@shared/provider-assignment';
+import type { ProviderAssignmentDetails as Details, ProviderAssignmentDocument } from '@shared/provider-assignment';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import ProviderAssignmentDetails from './ProviderAssignmentDetails';
 import { Label } from '@/components/ui/label';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -22,8 +23,7 @@ export default function ProviderAssignmentPage() {
     cache = useQueryClient();
   const [construction, setConstruction] = useState(''),
     [debug, setDebug] = useState(''),
-    [keyword, setKeyword] = useState(''),
-    [page, setPage] = useState(1),
+    [detailsOpen, setDetailsOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const q = useQuery({
@@ -42,22 +42,27 @@ export default function ProviderAssignmentPage() {
       setDebug(q.data.needsDebug ? q.data.debugStaffId : '');
     }
   }, [q.data]);
-  const people = useQuery({
-    queryKey: ['assignment-people', id, keyword, page],
-    queryFn: async () =>
-      (
-        await http.get<{ items: { id: string; name: string }[]; hasMore: boolean }>(
-          api + '/' + id + '/people',
-          { params: { keyword, page } },
-        )
-      ).data,
+  const people = useInfiniteQuery({
+    queryKey: ['assignment-people', id],
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) =>
+      (await http.get<{ items: { id: string; name: string }[]; hasMore: boolean }>(
+        api + '/' + id + '/people', { params: { page: pageParam }, signal },
+      )).data,
+    getNextPageParam: (last, pages) => last.hasMore ? pages.length + 1 : undefined,
     enabled: !!q.data?.canComplete,
+    retry: false,
+  });
+  const details = useQuery({
+    queryKey: ['provider-assignment-details', id, q.data?.revision],
+    queryFn: async () => (await http.get<Details>(api + '/' + id + '/details')).data,
+    enabled: detailsOpen && !!q.data,
     retry: false,
   });
   const [picked, setPicked] = useState<{ id: string; name: string }[]>([]);
   const options = [
     ...new Map(
-      [...(q.data?.selectedStaff ?? []), ...picked, ...(people.data?.items ?? [])].map((p) => [
+      [...(q.data?.selectedStaff ?? []), ...picked, ...(people.data?.pages.flatMap(page => page.items) ?? [])].map((p) => [
         p.id,
         p,
       ]),
@@ -77,12 +82,17 @@ export default function ProviderAssignmentPage() {
         <SelectTrigger className="w-full" aria-label={label}>
           <SelectValue placeholder={'请选择' + label} />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent onScrollCapture={event => {
+          const target = event.target as HTMLElement;
+          if (target.scrollTop + target.clientHeight >= target.scrollHeight - 80 && people.hasNextPage && !people.isFetching)
+            void people.fetchNextPage();
+        }}>
           {options.map((p) => (
             <SelectItem key={p.id} value={p.id}>
               {p.name}
             </SelectItem>
           ))}
+          {people.isFetchingNextPage && <p className="p-2 text-sm text-muted-foreground">正在加载…</p>}
         </SelectContent>
       </Select>
     </div>
@@ -106,6 +116,7 @@ export default function ProviderAssignmentPage() {
               <div className="space-y-2 text-sm">
                 <p>工单号：{q.data.ticketNo}</p>
                 <p>项目名称：{q.data.projectName}</p>
+                <Button type="button" variant="outline" onClick={() => setDetailsOpen(true)}>查看工单</Button>
               </div>
               {q.data.job.state === 'complete' ? (
                 <div className="space-y-2">
@@ -119,9 +130,7 @@ export default function ProviderAssignmentPage() {
                       调试服务商：{options.find((p) => p.id === q.data!.debugStaffId)?.name || '—'}
                     </p>
                   )}
-                  <Link className="text-primary" to={'/delivery/tickets/' + id}>
-                    查看工单
-                  </Link>
+
                 </div>
               ) : q.data.canComplete ? (
                 <form
@@ -152,18 +161,6 @@ export default function ProviderAssignmentPage() {
                     }
                   }}
                 >
-                  <div className="space-y-2">
-                    <Label htmlFor="assignment-search">搜索服务人员</Label>
-                    <Input
-                      id="assignment-search"
-                      value={keyword}
-                      maxLength={100}
-                      onChange={(e) => {
-                        setKeyword(e.target.value);
-                        setPage(1);
-                      }}
-                    />
-                  </div>
                   {people.isError && <p role="alert">{getApiErrorMessage(people.error)}</p>}
                   {field('施工服务商', construction, setConstruction)}
                   {q.data.needsDebug ? (
@@ -171,24 +168,6 @@ export default function ProviderAssignmentPage() {
                   ) : (
                     <p className="text-sm text-muted-foreground">无需调试</p>
                   )}
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={page === 1}
-                      onClick={() => setPage((p) => p - 1)}
-                    >
-                      上一页
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={!people.data?.hasMore}
-                      onClick={() => setPage((p) => p + 1)}
-                    >
-                      下一页
-                    </Button>
-                  </div>
                   {error && (
                     <p role="alert" className="text-destructive">
                       {error}
@@ -205,6 +184,12 @@ export default function ProviderAssignmentPage() {
           ) : null}
         </CardContent>
       </Card>
+      <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-4xl">
+          <DialogHeader><DialogTitle>工单信息</DialogTitle></DialogHeader>
+          {details.isLoading ? <Skeleton className="h-64 w-full"/> : details.isError ? <p role="alert">{getApiErrorMessage(details.error)}</p> : details.data ? <ProviderAssignmentDetails data={details.data}/> : null}
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

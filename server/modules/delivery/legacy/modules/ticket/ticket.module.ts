@@ -1,3 +1,5 @@
+import { AcceptanceExecutionController } from './acceptance-execution.controller';
+import { AcceptanceExecutionService } from './acceptance-execution.service';
 import { DeliveryMapController } from './delivery-map.controller';
 import {ProviderAssignmentService} from '../../../provider-assignment.service';
 import {ProviderAssignmentController} from '../../../provider-assignment.controller';
@@ -27,8 +29,8 @@ import { DeliveryFieldsService } from './delivery-fields.service';
 
 @Module({
   imports:[ArchiveModule,ProjectModule],
-  controllers: [DeliveryMapController,ProviderAssignmentController,ProjectAssociationController,ReviewScenesController,MobileWorkController,DebuggingExecutionController,BriefingController,ConstructionExecutionController, ConstructionCustomerController, DeliveryDispatchOpenapiController, TicketController, TicketFlowController, DeliveryFieldsController],
-  providers: [ProviderAssignmentService,ProjectAssociationService,ReviewScenesService,DebuggingExecutionService,BriefingService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
+  controllers: [AcceptanceExecutionController,DeliveryMapController,ProviderAssignmentController,ProjectAssociationController,ReviewScenesController,MobileWorkController,DebuggingExecutionController,BriefingController,ConstructionExecutionController, ConstructionCustomerController, DeliveryDispatchOpenapiController, TicketController, TicketFlowController, DeliveryFieldsController],
+  providers: [AcceptanceExecutionService,ProviderAssignmentService,ProjectAssociationService,ReviewScenesService,DebuggingExecutionService,BriefingService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
   exports: [TicketService],
 })
 export class TicketModule {}

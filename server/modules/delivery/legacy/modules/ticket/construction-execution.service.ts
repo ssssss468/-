@@ -1,3 +1,4 @@
+import { AcceptanceExecutionService } from './acceptance-execution.service';
 import { BriefingService } from './briefing.service';
 import {
   BadRequestException,
@@ -28,6 +29,7 @@ export class ConstructionExecutionService {
     private readonly support: TicketSupportService,
     private readonly fields: DeliveryFieldsService,
     private readonly briefing: BriefingService,
+    private readonly acceptance: AcceptanceExecutionService,
   ) {}
 
   private state(row: TicketRow): ConstructionState {
@@ -57,10 +59,13 @@ export class ConstructionExecutionService {
     patch: Partial<typeof ticket.$inferInsert>,
     revision: number,
   ) {
-    const updated = await this.db
+    const acceptancePlan = patch.currentNode === 'acceptance' && patch.status === 'pending_acceptance' ? await this.acceptance.plan(row.id) : null;
+    await this.db.transaction(async tx => {
+    const updated = await tx
       .update(ticket)
       .set({
         ...patch,
+        ...(acceptancePlan ? {handlerStaffId: acceptancePlan.staffId} : {}),
         constructionExecution: state,
         deliveryRevision: revision + 1,
         updatedAt: new Date(),
@@ -68,6 +73,9 @@ export class ConstructionExecutionService {
       .where(and(eq(ticket.id, row.id), sql`COALESCE(${ticket.deliveryRevision},0) = ${revision}`))
       .returning({ id: ticket.id });
     if (!updated.length) throw new ConflictException('工单已更新，请刷新后重试');
+    if(acceptancePlan)await this.acceptance.enqueue(tx,row.id,acceptancePlan,patch.updatedBy||row.createdBy||'');
+    });
+    if(acceptancePlan)await this.acceptance.notify(row.id);
   }
   async command(id: string, input: unknown, operatorId: string): Promise<ConstructionDocument> {
     await this.briefing.requireWorker(id, operatorId);
