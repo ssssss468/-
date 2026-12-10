@@ -3,6 +3,7 @@ import { associationGroupConfigSchema } from '@shared/delivery-association';
 import { DeliveryBotService } from './delivery-bot.service';
 import { DebugTaskNotificationService } from './debug-task-notification.service';
 import { DeliveryFieldsService } from './legacy/modules/ticket/delivery-fields.service';
+import { DeliverySurveyApprovalService } from './survey-approval.service';
 import {
   Injectable,
   Inject,
@@ -126,6 +127,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     private readonly auth: AuthNPaasService,
     private readonly fields: DeliveryFieldsService,
     private readonly debugNotifications: DebugTaskNotificationService,
+    private readonly surveyApprovals: DeliverySurveyApprovalService,
   ) {}
   async config() {
     const [r] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, CONFIG));
@@ -234,7 +236,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       ? await this.db.select({ name: staff.name }).from(staff)
           .where(eq(staff.platformUserId, document.source.salesUserId)).limit(1)
       : [];
-    return { document, people: assignment.selectedStaff, salesName: sales[0]?.name ?? null,
+    const surveyApprovals = row.contractId ? await this.surveyApprovals.forContract(row.contractId) : undefined;
+    return { document, surveyApprovals, people: assignment.selectedStaff, salesName: sales[0]?.name ?? null,
       ticketNo: assignment.ticketNo, contractName: assignment.contractName ?? null,
       title: row.title, createdAt: row.createdAt.toISOString() };
   }

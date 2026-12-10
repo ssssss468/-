@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { DeliveryFieldDocument } from './delivery-source/delivery-fields';
+import type { SurveyApprovalResult } from './delivery-source/survey-approvals';
 export interface ProviderAssignmentDetails {
   document: DeliveryFieldDocument;
   ticketNo: string;
@@ -8,6 +9,7 @@ export interface ProviderAssignmentDetails {
   contractName: string | null;
   salesName: string | null;
   people: { id: string; name: string }[];
+  surveyApprovals?: SurveyApprovalResult;
 }
 export const providerAssignmentSchema = z
   .object({

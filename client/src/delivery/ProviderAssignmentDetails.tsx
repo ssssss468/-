@@ -2,6 +2,7 @@ import type { ProviderAssignmentDetails as Details } from '@shared/provider-assi
 import { ACCEPTANCE_REQUIREMENT_LABELS } from '@shared/delivery-source/delivery-fields';
 import { UserDisplay } from './legacy/components/business-ui/user-display';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+import { SurveyApprovalLinks } from './SurveyApprovalField';
 
 export default function ProviderAssignmentDetails({ data }: { data: Details }) {
   const d = data.document, v = d.values;
@@ -15,7 +16,7 @@ export default function ProviderAssignmentDetails({ data }: { data: Details }) {
     ['施工要求', d.needConstruction ? '需施工' : '无需施工'],
     ['调试要求', ({ none: '无需调试', remote: '线上调试', onsite: '线下调试' } as Record<string,string>)[d.debugMode ?? '']],
     ['验收要求', d.source.acceptanceRequirement ? ACCEPTANCE_REQUIREMENT_LABELS[d.source.acceptanceRequirement] : null],
-    ['勘察单号', d.surveyTicketNo], ['省', v.province], ['市', v.city], ['区', v.district], ['镇／街道', v.town],
+    ['勘察工单审批流', <SurveyApprovalLinks result={data.surveyApprovals}/>], ['省', v.province], ['市', v.city], ['区', v.district], ['镇／街道', v.town],
     ['经纬度', v.longitude !== null && v.latitude !== null ? `${v.longitude}, ${v.latitude}` : null],
     ['详细地址', v.serviceAddress], ['车场联系人', v.parkingContact], ['车场联系人联系方式', v.parkingContactPhone],
     ['运营方／使用方', v.operatorInfo], ['运营方／使用方联系方式', v.operatorPhone],

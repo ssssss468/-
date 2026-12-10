@@ -2,8 +2,9 @@ import {Injectable, ServiceUnavailableException} from '@nestjs/common';
 import {BASE_TOKEN, TABLES} from '../service-center/service-center.config';
 import type {BaseRow} from '../service-center/base-value';
 import type {BaseFilter} from '../service-center/base.repository';
+import { SURVEY_APPROVAL_SOURCES } from './survey-approval-source.config';
 
-type DirectoryKey = 'projects' | 'staff' | 'providers' | 'grids' | 'contracts';
+type DirectoryKey = 'projects' | 'staff' | 'providers' | 'grids' | 'contracts' | keyof typeof SURVEY_APPROVAL_SOURCES;
 interface Rows {items?: BaseRow[]; records?: BaseRow[]; has_more?: boolean; page_token?: string}
 
 /** Delivery-only read transport. No Base writes, no change to existing module clients. */
@@ -51,7 +52,8 @@ export class DeliveryBaseReader {
   async search(key: DirectoryKey, fields: string[], filter?: BaseFilter, cursor?: string, pageSize = 100): Promise<Rows> {
     const query = new URLSearchParams({page_size: String(pageSize)});
     if (cursor) query.set('page_token', cursor);
-    const result = await this.json(`bitable/v1/apps/${BASE_TOKEN}/tables/${this.tables[key]}/records/search?${query}`, {
+    const source = key in SURVEY_APPROVAL_SOURCES ? SURVEY_APPROVAL_SOURCES[key as keyof typeof SURVEY_APPROVAL_SOURCES] : null;
+    const result = await this.json(`bitable/v1/apps/${source?.base ?? BASE_TOKEN}/tables/${source?.table ?? this.tables[key as keyof typeof this.tables]}/records/search?${query}`, {
       ...(fields.length ? {field_names: fields} : {}), filter, automatic_fields: false,
     }, await this.token());
     const data = result.data as Rows | undefined;
@@ -61,7 +63,8 @@ export class DeliveryBaseReader {
 
   async batchGet(key: DirectoryKey, recordIds: string[]): Promise<BaseRow[]> {
     if (!recordIds.length) return [];
-    const result = await this.json(`bitable/v1/apps/${BASE_TOKEN}/tables/${this.tables[key]}/records/batch_get`, {
+    const source = key in SURVEY_APPROVAL_SOURCES ? SURVEY_APPROVAL_SOURCES[key as keyof typeof SURVEY_APPROVAL_SOURCES] : null;
+    const result = await this.json(`bitable/v1/apps/${source?.base ?? BASE_TOKEN}/tables/${source?.table ?? this.tables[key as keyof typeof this.tables]}/records/batch_get`, {
       record_ids: recordIds, automatic_fields: false,
     }, await this.token());
     const data = result.data as Rows | undefined;
