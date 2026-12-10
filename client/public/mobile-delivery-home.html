@@ -382,7 +382,7 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
       </div>
 
       <div class="field">
-        <div class="lab"><span class="req">*</span> 经纬度</div>
+        <div class="lab">所属镇／街道</div><div class="control"><input id="fTown" type="text" placeholder="地图选点自动带出，也可填写完整镇街名称" maxlength="64"></div></div><div class="field"><div class="lab"><span class="req">*</span> 经纬度</div>
         <div class="geo-row">
           <div class="control">
             <input type="text" id="fLatLng" placeholder="请选择位置" readonly />
@@ -995,7 +995,7 @@ $('fProvince').addEventListener('click', function(){
     title:'选择省份',
     items: Object.keys(GEO).map(function(p){ return {text:p, selected: state.province===p}; }),
     onSelect:function(it){
-      state.province = it.text; state.city = null; state.district = null;
+      state.province = it.text; state.city = null; state.district = null; $('fTown').value=''; $('fLatLng').value='';
       setTriggerVal($('fProvince'), it.text);
       clearTrigger($('fCity'), '选择市');
       clearTrigger($('fDistrict'), '选择区');
@@ -1008,7 +1008,7 @@ $('fCity').addEventListener('click', function(){
     title:'选择城市',
     items: (GEO[state.province]||[]).map(function(c){ return {text:c, selected: state.city===c}; }),
     onSelect:function(it){
-      state.city = it.text; state.district = null;
+      state.city = it.text; state.district = null; $('fTown').value=''; $('fLatLng').value='';
       setTriggerVal($('fCity'), it.text);
       clearTrigger($('fDistrict'), '选择区');
     }
@@ -1022,7 +1022,7 @@ $('fDistrict').addEventListener('click', function(){
     title:'选择区县',
     items: list.map(function(d){ return {text:d, selected: state.district===d}; }),
     onSelect:function(it){
-      state.district = it.text;
+      state.district = it.text; $('fTown').value=''; $('fLatLng').value='';
       setTriggerVal($('fDistrict'), it.text);
     }
   });
@@ -1037,7 +1037,7 @@ window.addEventListener('message', function(event){
   if(event.source !== window.parent || event.origin !== 'https://m9odojouw5.feishuapp.com' || !event.data || event.data.type !== 'delivery:location-selected') return;
   var p=event.data.location; if(!p || !Number.isFinite(p.longitude) || !Number.isFinite(p.latitude))return;
   $('fLatLng').value=p.longitude+','+p.latitude; $('fAddress').value=p.serviceAddress;
-  state.province=p.province;state.city=p.city;state.district=p.district;
+  state.province=p.province;state.city=p.city;state.district=p.district;$('fTown').value=p.town||'';
   setTriggerVal($('fProvince'),p.province);setTriggerVal($('fCity'),p.city);setTriggerVal($('fDistrict'),p.district);
 });
 
@@ -1099,7 +1099,7 @@ function buildTicketPayload(){
     surveyList: $('fSurveyList').value.trim(),
     province: state.province || '',
     city: state.city || '',
-    district: state.district || '',
+    district: state.district || '', town: $('fTown').value.trim(),
     latlng: $('fLatLng').value.trim(),
     address: $('fAddress').value.trim(),
     contact: $('fContact').value.trim(),
@@ -1157,7 +1157,7 @@ function submitTicketToApi(p){
       acceptanceRequirement: p.acceptReqCode || ''
     },
     values: {
-      province: p.province, city: p.city, district: p.district,
+      province: p.province, city: p.city, district: p.district, town: p.town || '',
       serviceAddress: p.address,
       longitude: isFinite(lng) ? lng : null,
       latitude: isFinite(lat) ? lat : null,
@@ -1272,7 +1272,7 @@ $('btnGoPc').addEventListener('click', function(){
 
 function resetForm(){
   state.contract = null; state.order = null; state.sla = null;
-  state.province = null; state.city = null; state.district = null;
+  state.province = null; state.city = null; state.district = null; $('fTown').value='';
   $('ticketForm').reset();
   setTriggerVal($('fContract'), ''); clearTrigger($('fContract'), '请选择销售合同');
   clearTrigger($('fOrder'), '请先选择销售合同');

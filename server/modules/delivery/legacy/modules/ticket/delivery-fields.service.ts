@@ -1,3 +1,4 @@
+import { gridAddressCondition } from './grid-manager';
 import { Optional } from '@nestjs/common';
 import { DeliveryDirectoryService } from '../../../directory.service';
 import {
@@ -107,7 +108,7 @@ export class DeliveryFieldsService {
     const matchedManager = await this.resolveManager(
       values.province || row.province || '',
       values.city || row.city || '',
-      values.district || row.district || '',
+      values.district || row.district || '', values.town,
     );
     const managerId = matchedManager.staffId;
     values.projectManagerStaffId = managerId || '';
@@ -209,9 +210,10 @@ export class DeliveryFieldsService {
     if (
       values.province !== current.values.province ||
       values.city !== current.values.city ||
-      values.district !== current.values.district
+      values.district !== current.values.district ||
+      values.town !== current.values.town
     ) {
-      const manager = await this.resolveManager(values.province, values.city, values.district);
+      const manager = await this.resolveManager(values.province, values.city, values.district, values.town);
       if (!manager.staffId)
         throw new BadRequestException('服务地址未匹配到启用的网格负责人，请先维护服务网格');
       values.projectManagerStaffId = manager.staffId;
@@ -470,24 +472,22 @@ export class DeliveryFieldsService {
     province: string,
     city: string,
     district: string,
+    town = '',
   ): Promise<DeliveryProjectManager> {
     if (!province || !city || !district) return { gridId: null, staffId: null, staffName: null };
     await this.directory?.refreshGridReferences();
     const rows = await this.db
       .select({ gridId: serviceGrid.id, staffId: staff.id, staffName: staff.name })
       .from(serviceGrid)
-      .innerJoin(staff, eq(staff.id, serviceGrid.staffId))
+      .leftJoin(staff, eq(staff.id, serviceGrid.staffId))
       .where(
         and(
-          eq(serviceGrid.province, province),
-          eq(serviceGrid.city, city),
-          eq(serviceGrid.district, district),
-          eq(serviceGrid.status, 'active'),
+          gridAddressCondition(sql`${province}`, sql`${city}`, sql`${district}`, sql`${town.trim()}`),
         ),
       )
       .limit(2);
     if (rows.length > 1)
-      throw new BadRequestException('服务地址匹配到多个网格，请先在服务网格中明确唯一网格员');
+      throw new BadRequestException('同一省市区及镇街匹配到多个网格，请核查该镇街的网格配置');
     return rows[0] ?? { gridId: null, staffId: null, staffName: null };
   }
 

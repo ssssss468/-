@@ -66,6 +66,7 @@ type TextName =
   | 'province'
   | 'city'
   | 'district'
+  | 'town'
   | 'serviceAddress'
   | 'parkingContact'
   | 'parkingContactPhone'
@@ -203,7 +204,7 @@ function DeliveryFieldsForm({
               {required ? ' *' : ''}
             </FormLabel>
             <FormControl>
-              <Input {...field} value={field.value ?? ''} />
+              <Input {...field} value={field.value ?? ''} onChange={event=>{field.onChange(event);if(['province','city','district'].includes(name)){form.setValue('town','',{shouldDirty:true});form.setValue('longitude',null,{shouldDirty:true});form.setValue('latitude',null,{shouldDirty:true});}}}/>
             </FormControl>
             <FormMessage />
           </FormItem>
@@ -409,6 +410,7 @@ function DeliveryFieldsForm({
                   {input('province', '省')}
                   {input('city', '市')}
                   {input('district', '区')}
+                  {input('town', '所属镇／街道', false)}
                 </div>
                 {editing ? (
                   <div className="space-y-2">
@@ -802,6 +804,7 @@ function DeliveryFieldsForm({
             form.setValue('province', location.province, { shouldDirty: true });
             form.setValue('city', location.city, { shouldDirty: true });
             form.setValue('district', location.district, { shouldDirty: true });
+            form.setValue('town', location.town, { shouldDirty: true });
             form.setValue('serviceAddress', location.serviceAddress, { shouldDirty: true });
           }}
         />
