@@ -1,27 +1,21 @@
-import AcceptanceExecutionPanel from '../m/components/AcceptanceExecutionPanel';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import dayjs from 'dayjs';
 import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { getDataloom } from '@lark-apaas/client-toolkit/dataloom';
-import { getDefaultBucketId } from '@lark-apaas/client-toolkit/tools/storage';
 import {
   SERVICE_LEVELS,
   ACCEPTANCE_REQUIREMENT_LABELS,
   deliveryFieldValuesSchema,
   type DeliveryFieldDocument,
   type DeliveryFieldValues,
-  type DeliverySubsystem,
   type Staff,
   type TicketDetail,
 } from '@shared/delivery-source/api.interface';
 import {
   getDeliveryFields,
-  listDeliverySubsystems,
   saveDeliveryFields,
 } from '@client/src/delivery/legacy/api/delivery-fields';
 import { listStaffOptions } from '@client/src/delivery/legacy/api/archive';
@@ -36,7 +30,6 @@ import {
 } from '@client/src/delivery/legacy/components/ui/card';
 import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import { Input } from '@client/src/delivery/legacy/components/ui/input';
-import { Checkbox } from '@client/src/delivery/legacy/components/ui/checkbox';
 import {
   Form,
   FormField,
@@ -52,15 +45,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@client/src/delivery/legacy/components/ui/select';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@client/src/delivery/legacy/components/ui/tabs';
 import DeliveryLocationPicker from './DeliveryLocationPicker';
-import DeliverySubsystemDialog from './DeliverySubsystemDialog';
-import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 type FormInput = z.input<typeof deliveryFieldValuesSchema>;
 type TextName =
@@ -132,7 +117,6 @@ function DeliveryFieldsForm({
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
   const [mapOpen, setMapOpen] = useState(false);
-  const [subsystemOpen, setSubsystemOpen] = useState(false);
   const form = useForm<FormInput, unknown, DeliveryFieldValues>({
     resolver: zodResolver(deliveryFieldValuesSchema),
     defaultValues: {
@@ -147,14 +131,6 @@ function DeliveryFieldsForm({
     queryFn: listStaffOptions,
     retry: false,
   });
-  const subsystems = useQuery({
-    queryKey: ['delivery-subsystems', ticket.id],
-    queryFn: () => listDeliverySubsystems(ticket.id),
-    retry: false,
-  });
-  const selectedIds = form.watch('subsystemIds') ?? [];
-  const counts = form.watch('subsystemCounts') ?? [];
-  const files = form.watch('acceptanceFiles') ?? [];
   const save = useMutation({
     mutationFn: (values: DeliveryFieldValues) =>
       saveDeliveryFields(ticket.id, { revision: document.revision, values }),
@@ -192,69 +168,6 @@ function DeliveryFieldsForm({
         )}
       />
     );
-  const personInput = (name: 'debugStaffId', label: string) =>
-    !editing ? (
-      <ReadField
-        label={label}
-        value={
-          (people.data ?? []).find((person: Staff) => person.id === document.values[name])?.name
-        }
-      />
-    ) : (
-      <FormField
-        control={form.control}
-        name={name}
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>{label} *</FormLabel>
-            <Select
-              value={field.value || '__none'}
-              onValueChange={(value: string) => field.onChange(value === '__none' ? '' : value)}
-            >
-              <FormControl>
-                <SelectTrigger>
-                  <SelectValue placeholder="选择实际执行人员" />
-                </SelectTrigger>
-              </FormControl>
-              <SelectContent>
-                <SelectItem value="__none">尚未指定</SelectItem>
-                {(people.data ?? [])
-                  .filter((value: Staff) => value.status === 'active')
-                  .map((value: Staff) => (
-                    <SelectItem key={value.id} value={value.id}>
-                      {value.name}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-    );
-  const toggleSubsystem = (subsystem: DeliverySubsystem, checked: boolean) => {
-    const ids = form.getValues('subsystemIds') ?? [];
-    const nextIds = checked
-      ? [...new Set([...ids, subsystem.id])]
-      : ids.filter((value: string) => value !== subsystem.id);
-    form.setValue('subsystemIds', nextIds, { shouldDirty: true });
-    const nextCounts = (form.getValues('subsystemCounts') ?? []).filter((value) =>
-      nextIds.includes(value.subsystemId),
-    );
-    if (
-      checked &&
-      subsystem.systemSoftware.trim().toUpperCase() === 'ACMS' &&
-      !subsystem.parkcode &&
-      !nextCounts.some((value) => value.subsystemId === subsystem.id)
-    ) {
-      nextCounts.push({
-        subsystemId: subsystem.id,
-        carparkCount: subsystem.carparkCount,
-        channelCount: subsystem.channelCount,
-      });
-    }
-    form.setValue('subsystemCounts', nextCounts, { shouldDirty: true });
-  };
   const req = [
     document.needConstruction === null ? '—' : document.needConstruction ? '需施工' : '无需施工',
     document.debugMode === 'onsite'
@@ -432,250 +345,6 @@ function DeliveryFieldsForm({
               {input('parkingContactPhone', '车场联系人联系方式')}
             </CardContent>
           </Card>
-          <Tabs defaultValue={ticket.currentNode ?? 'construction'}>
-            <TabsList
-              aria-label="交付节点"
-              className="grid h-auto w-full grid-cols-3 gap-1 rounded-lg border bg-background p-1"
-            >
-              {[
-                ['construction', '施工'],
-                ['debugging', '调试'],
-                ['acceptance', '验收'],
-              ].map(([value, label], index) => (
-                <TabsTrigger
-                  key={value}
-                  value={value}
-                  className="h-10 rounded-md border-0 text-muted-foreground data-[state=active]:bg-primary/5 data-[state=active]:text-primary data-[state=active]:shadow-none"
-                >
-                  <span className="mr-1 text-xs opacity-60">{index + 1}</span>
-                  {label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-            <TabsContent value="construction">
-              <Card className="shadow-none">
-                <CardHeader className="p-5">
-                  <CardTitle className="text-base">施工节点</CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-5 p-5 pt-0 sm:grid-cols-2">
-                  <ReadField label="勘察单号 *" value={document.surveyTicketNo} />
-                  {(['plannedConstructionStart', 'plannedConstructionEnd'] as const).map((name) =>
-                    !editing ? (
-                      <ReadField
-                        key={name}
-                        label={
-                          name === 'plannedConstructionStart'
-                            ? '预期施工开始时间'
-                            : '预期施工结束时间'
-                        }
-                        value={
-                          document.values[name]
-                            ? dayjs(document.values[name]).format('YYYY-MM-DD HH:mm')
-                            : null
-                        }
-                      />
-                    ) : (
-                      <FormField
-                        key={name}
-                        control={form.control}
-                        name={name}
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>
-                              {name === 'plannedConstructionStart'
-                                ? '预期施工开始时间'
-                                : '预期施工结束时间'}{' '}
-                              *
-                            </FormLabel>
-                            <FormControl>
-                              <Input
-                                type="datetime-local"
-                                value={
-                                  field.value ? dayjs(field.value).format('YYYY-MM-DDTHH:mm') : ''
-                                }
-                                onChange={(event) =>
-                                  field.onChange(
-                                    event.target.value
-                                      ? dayjs(event.target.value).toISOString()
-                                      : '',
-                                  )
-                                }
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    ),
-                  )}
-                  {
-                    <ReadField
-                      label="施工服务商 *"
-                      value={
-                        (people.data ?? []).find(
-                          (person: Staff) => person.id === document.values.constructionStaffId,
-                        )?.name
-                      }
-                    />
-                  }
-                  {document.needConstruction ? (
-                    document.debugMode !== 'none' ? (
-                      <ReadField
-                        label="调试服务商"
-                        value={
-                          (people.data ?? []).find(
-                            (p: Staff) => p.id === document.values.debugStaffId,
-                          )?.name
-                        }
-                      />
-                    ) : null
-                  ) : null}
-                  {document.needConstruction === false ? (
-                    <p className="text-sm text-muted-foreground sm:col-span-2">
-                      按合同要求无需施工，仍保留施工节点信息。
-                    </p>
-                  ) : null}
-                </CardContent>
-              </Card>
-            </TabsContent>
-            <TabsContent value="debugging">
-              <Card className="shadow-none">
-                <CardHeader className="p-5">
-                  <CardTitle className="text-base">调试节点</CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-5 p-5 pt-0 sm:grid-cols-2">
-                  {!document.needConstruction ? (
-                    personInput('debugStaffId', '调试服务商')
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      交底办理人沿用施工节点指定的调试服务商。
-                    </p>
-                  )}
-                  <div className="space-y-3 sm:col-span-2">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <p className="text-sm font-medium">关联子系统{editing ? ' *' : ''}</p>
-                      {editing ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={!document.projectId || !document.contractId}
-                          onClick={() => setSubsystemOpen(true)}
-                        >
-                          创建子系统
-                        </Button>
-                      ) : null}
-                    </div>
-                    {!editing && !selectedIds.length ? (
-                      <p className="text-sm text-muted-foreground">尚未关联子系统</p>
-                    ) : null}
-                    {subsystems.isLoading ? (
-                      <Skeleton className="h-20 w-full" />
-                    ) : subsystems.isError ? (
-                      <p className="text-sm text-destructive">
-                        {getErrorMessage(subsystems.error, '子系统加载失败')}
-                      </p>
-                    ) : !subsystems.data?.length ? (
-                      <p className="text-sm text-muted-foreground">
-                        当前项目暂无子系统，可在工单内创建。
-                      </p>
-                    ) : (
-                      subsystems.data
-                        .filter(
-                          (item: DeliverySubsystem) => editing || selectedIds.includes(item.id),
-                        )
-                        .map((item: DeliverySubsystem) => (
-                          <label
-                            key={item.id}
-                            className="flex items-start gap-3 rounded-md border p-3"
-                          >
-                            {editing ? (
-                              <Checkbox
-                                checked={selectedIds.includes(item.id)}
-                                aria-label={`关联子系统 ${item.name}`}
-                                onCheckedChange={(checked) =>
-                                  toggleSubsystem(item, checked === true)
-                                }
-                              />
-                            ) : null}
-                            <span className="min-w-0 text-sm">
-                              {item.name}
-                              <span className="mt-1 block text-xs text-muted-foreground">
-                                {item.productType} · {item.systemSoftware}
-                              </span>
-                              <span className="mt-1 block text-xs text-muted-foreground">
-                                创建时间：{dayjs(item.createdAt).format('YYYY-MM-DD HH:mm')}
-                              </span>
-                            </span>
-                          </label>
-                        ))
-                    )}
-                    {subsystems.data
-                      ?.filter((item: DeliverySubsystem) => selectedIds.includes(item.id))
-                      .map((item: DeliverySubsystem) => {
-                        const countIndex = counts.findIndex(
-                          (value) => value.subsystemId === item.id,
-                        );
-                        const offline =
-                          item.systemSoftware.trim().toUpperCase() === 'ACMS' && !item.parkcode;
-                        return (
-                          <div key={item.id} className="space-y-3 rounded-md border p-4">
-                            <p className="text-sm font-medium">{item.name}</p>
-                            <ReadField label="parkcode" value={item.parkcode} />
-                            <div className="grid gap-4 sm:grid-cols-2">
-                              {(['carparkCount', 'channelCount'] as const).map((name) =>
-                                editing && offline && countIndex >= 0 ? (
-                                  <FormField
-                                    key={name}
-                                    control={form.control}
-                                    name={`subsystemCounts.${countIndex}.${name}`}
-                                    render={({ field }) => (
-                                      <FormItem>
-                                        <FormLabel>
-                                          {name === 'carparkCount' ? '车场数' : '通道数'}
-                                        </FormLabel>
-                                        <FormControl>
-                                          <Input
-                                            type="number"
-                                            min="0"
-                                            step="1"
-                                            value={field.value ?? ''}
-                                            onChange={(event) =>
-                                              field.onChange(
-                                                event.target.value === ''
-                                                  ? null
-                                                  : Number(event.target.value),
-                                              )
-                                            }
-                                          />
-                                        </FormControl>
-                                        <FormMessage />
-                                      </FormItem>
-                                    )}
-                                  />
-                                ) : (
-                                  <ReadField
-                                    key={name}
-                                    label={name === 'carparkCount' ? '车场数' : '通道数'}
-                                    value={
-                                      item[name] === null ? '待车场系统回填' : String(item[name])
-                                    }
-                                  />
-                                ),
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                  </div>
-                  {document.debugMode === "none" ? (
-                    <p className="text-sm text-muted-foreground sm:col-span-2">按合同要求无需调试，仍保留调试节点信息。</p>
-                  ) : null}
-                </CardContent>
-              </Card>
-            </TabsContent>
-            <TabsContent value="acceptance"><AcceptanceExecutionPanel ticketId={ticket.id} managerView/></TabsContent>
-          </Tabs>
           {editing ? (
             <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 rounded-lg border bg-background px-5 py-3">
               <Button
@@ -712,13 +381,6 @@ function DeliveryFieldsForm({
             form.setValue('town', location.town, { shouldDirty: true });
             form.setValue('serviceAddress', location.serviceAddress, { shouldDirty: true });
           }}
-        />
-      ) : null}
-      {subsystemOpen ? (
-        <DeliverySubsystemDialog
-          document={document}
-          onClose={() => setSubsystemOpen(false)}
-          onCreated={(item: DeliverySubsystem) => toggleSubsystem(item, true)}
         />
       ) : null}
     </>
