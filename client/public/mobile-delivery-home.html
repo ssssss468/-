@@ -1031,7 +1031,7 @@ $('fDistrict').addEventListener('click', function(){
 // 经纬度：选择位置（演示：模拟地图选点；真实接入后替换为地图 SDK）
 $('btnPickLocation').addEventListener('click', function(){
   if (!IS_MIAODA_ORIGIN || window.parent === window) { showToast('请通过线上建单入口使用真实地图'); return; }
-  window.parent.postMessage({type:'delivery:pick-location',address:$('fAddress').value}, 'https://m9odojouw5.feishuapp.com');
+  window.parent.postMessage({type:'delivery:pick-location',address:$('fAddress').value,coordinates:$('fLatLng').value}, 'https://m9odojouw5.feishuapp.com');
 });
 window.addEventListener('message', function(event){
   if(event.source !== window.parent || event.origin !== 'https://m9odojouw5.feishuapp.com' || !event.data || event.data.type !== 'delivery:location-selected') return;
