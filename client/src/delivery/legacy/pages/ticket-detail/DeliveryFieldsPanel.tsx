@@ -703,6 +703,9 @@ function DeliveryFieldsForm({
                         );
                       })}
                   </div>
+                  {document.debugMode === "none" ? (
+                    <p className="text-sm text-muted-foreground sm:col-span-2">按合同要求无需调试，仍保留调试节点信息。</p>
+                  ) : null}
                 </CardContent>
               </Card>
             </TabsContent>
@@ -759,6 +762,9 @@ function DeliveryFieldsForm({
                       ) : null}
                     </div>
                   ))}
+                  {document.source.acceptanceRequirement === "none" ? (
+                    <p className="text-sm text-muted-foreground">按合同要求无需验收，仍保留验收节点信息。</p>
+                  ) : null}
                 </CardContent>
               </Card>
             </TabsContent>
