@@ -120,7 +120,7 @@ export const fileAttachmentArray = customType<{
 export const dlyLicenseApprover = pgTable("dly_license_approver", {
   id: uuid("id").primaryKey().defaultRandom(),
   level: integer("level").notNull(),
-  approverOpenId: varchar("approver_open_id").notNull(),
+  approverUserId: varchar("approver_user_id").notNull(),
   approverName: varchar("approver_name").notNull(),
   enabled: boolean("enabled").notNull().default(true),
   // System field: Creation time (auto-filled, do not modify)
