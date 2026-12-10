@@ -130,7 +130,12 @@ export class ProjectResourcesService {
         text(row.fields['服务商名称']),
       ]),
     );
+    const clauseIds: string[] = [...new Set(result.items.flatMap((row) => ids(row.values['合同服务条款'])))];
+    const clauses = new Map((await this.base.batchGet('responsibilityClauses', clauseIds)).map((row) =>
+      [row.record_id, text(row.fields['条款名称'])]));
     result.items.forEach((row) => {
+      row.values['记录来源'] ||= '历史资料待核实';
+      row.labels['合同服务条款'] = ids(row.values['合同服务条款']).map((id) => clauses.get(id) || '条款待核实');
       row.labels['执行服务商'] = ids(row.values['执行服务商']).map(
         (id) => providers.get(id) || '服务商待核实',
       );
