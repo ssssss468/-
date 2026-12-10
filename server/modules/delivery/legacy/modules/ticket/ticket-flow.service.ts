@@ -239,6 +239,7 @@ export class TicketFlowService {
     const source = readContractDeliverySource(contractRow.deliverySource);
     if (
       value.source.salesUserId !== source.salesUserId ||
+      (value.source.salesName ?? '') !== (source.salesName ?? '') ||
       value.source.surveyTicketNo !== source.surveyTicketNo ||
       value.source.acceptanceRequirement !== source.acceptanceRequirement
     )

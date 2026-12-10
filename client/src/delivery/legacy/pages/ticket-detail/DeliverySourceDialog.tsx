@@ -46,8 +46,11 @@ export default function DeliverySourceDialog({ ticketId, contractId, contractNo,
       </DialogHeader>
       <Form {...form}><form className="space-y-4" onSubmit={form.handleSubmit((value) => save.mutate(value))}>
         <FormField control={form.control} name="salesUserId" render={({ field }) => <FormItem>
-          <FormLabel>销售员</FormLabel><FormControl><UserSelect value={field.value || null}
+          <FormLabel>销售员（平台账号）</FormLabel><FormControl><UserSelect value={field.value || null}
             onChange={(value: string | null) => field.onChange(value ?? '')} placeholder="选择合同销售员" /></FormControl><FormMessage />
+        </FormItem>} />
+        <FormField control={form.control} name="salesName" render={({ field }) => <FormItem>
+          <FormLabel>销售员姓名（ERP 带出，无平台账号时填写）</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage />
         </FormItem>} />
         <FormField control={form.control} name="surveyTicketNo" render={({ field }) => <FormItem>
           <FormLabel>勘察单号</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage />

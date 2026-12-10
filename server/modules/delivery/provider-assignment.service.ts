@@ -237,8 +237,9 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       ? await this.db.select({ name: staff.name }).from(staff)
           .where(eq(staff.platformUserId, document.source.salesUserId)).limit(1)
       : [];
+    const salesName = sales[0]?.name ?? document.source.salesName ?? null;
     const surveyApprovals = row.contractId ? await this.surveyApprovals.forContract(row.contractId) : undefined;
-    return { document, surveyApprovals, people: assignment.selectedStaff, salesName: sales[0]?.name ?? null,
+    return { document, surveyApprovals, people: assignment.selectedStaff, salesName,
       ticketNo: assignment.ticketNo, contractName: assignment.contractName ?? null,
       title: row.title, createdAt: row.createdAt.toISOString() };
   }

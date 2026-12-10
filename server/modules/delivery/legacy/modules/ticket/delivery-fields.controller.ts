@@ -32,7 +32,7 @@ export class DeliveryFieldsController {
   /** 选中 ERP 合同后落地本地 dly_contract，返回可用的 contractId。 */
   @Post('erp-contracts/ensure')
   @CanRole(['aiservice_admin','delivery_manager'])
-  ensureErpContract(@Body() body: { recordId?: string; docNo?: string; title?: string; customerName?: string | null; approvalStatus?: string; owner?: string | null }) {
+  ensureErpContract(@Body() body: { recordId?: string; docNo?: string; title?: string; customerName?: string | null; approvalStatus?: string; owner?: string | null; salesName?: string | null }) {
     const docNo = String(body?.docNo ?? '').trim();
     if (!docNo) return { contractId: null, created: false, error: '合同号缺失' };
     return this.erpContracts.ensureLocal({
@@ -42,6 +42,7 @@ export class DeliveryFieldsController {
       customerName: body?.customerName ?? null,
       approvalStatus: String(body?.approvalStatus ?? ''),
       owner: body?.owner ?? null,
+      salesName: body?.salesName ?? null,
     });
   }
 
