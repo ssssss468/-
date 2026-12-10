@@ -1,3 +1,5 @@
+export * from './responsibility-model';
+
 export const ENTITY_KEYS = [
   'projects',
   'parties',

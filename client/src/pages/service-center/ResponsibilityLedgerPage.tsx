@@ -4,7 +4,6 @@ import {
   ChevronLeft,
   ChevronRight,
   FileSearch,
-  LoaderCircle,
   RefreshCw,
   Search,
 } from 'lucide-react';
@@ -25,19 +24,23 @@ import {
   RESPONSIBILITY_EXPIRIES,
   RESPONSIBILITY_EXPIRY_LABELS,
   type BusinessRecord,
-  type ResponsibilityQuery,
+  RESPONSIBILITY_SOURCES,
+  type ResponsibilityLedgerQuery,
 } from '@shared/api.interface';
 import { display } from './RecordEditor';
 import { useService } from './service-context';
 import ResponsibilityDetail from './ResponsibilityDetail';
+import ResponsibilityClausesPanel from './ResponsibilityClausesPanel';
 
 export default function ResponsibilityLedgerPage() {
   const { metadata } = useService();
   const [input, setInput] = useState('');
-  const [query, setQuery] = useState<ResponsibilityQuery>({});
+  const [query, setQuery] = useState<ResponsibilityLedgerQuery>({});
+  const [tab, setTab] = useState<'clauses' | 'records'>('records');
+  const [clauseName, setClauseName] = useState('');
   const [previous, setPrevious] = useState<(string | undefined)[]>([]);
   const [selected, setSelected] = useState<BusinessRecord | null>(null);
-  const update = (patch: Partial<ResponsibilityQuery>) => {
+  const update = (patch: Partial<ResponsibilityLedgerQuery>) => {
     setQuery((value) => ({ ...value, ...patch, cursor: undefined }));
     setPrevious([]);
   };
@@ -55,14 +58,14 @@ export default function ResponsibilityLedgerPage() {
   const result = useQuery({
     queryKey: ['responsibility-ledger', query],
     queryFn: () => serviceCenter.responsibilities({ ...query, pageSize: 20 }),
-    enabled: metadata.connected,
+    enabled: metadata.connected && tab === 'records',
   });
   return (
     <div className="business-page">
       <div className="page-heading">
         <h1>服务责任台账</h1>
         <div className="heading-actions">
-          {result.data?.total !== undefined && (
+          {tab === 'records' && result.data?.total !== undefined && (
             <span className="total-count">
               <strong>{result.data.total.toLocaleString()}</strong> 条责任
             </span>
@@ -70,7 +73,18 @@ export default function ResponsibilityLedgerPage() {
           <span className="edition-tag">只读</span>
         </div>
       </div>
-      <section className="directory-surface">
+      <div className="mb-4 flex gap-2" role="tablist" aria-label="服务责任管理">
+        <Button role="tab" aria-selected={tab === 'clauses'} variant={tab === 'clauses' ? 'default' : 'outline'}
+          onClick={() => setTab('clauses')}>合同服务条款</Button>
+        <Button role="tab" aria-selected={tab === 'records'} variant={tab === 'records' ? 'default' : 'outline'}
+          onClick={() => setTab('records')}>批次服务责任</Button>
+      </div>
+      {tab === 'clauses' ? <ResponsibilityClausesPanel onBatches={(clause) => {
+        setClauseName(clause.name); setInput(''); setQuery({ clauseId: clause.id });
+        setPrevious([]); setTab('records');
+      }} /> : <section className="directory-surface">
+        {query.clauseId && <div className="directory-toolbar"><span>条款：{clauseName}</span>
+          <Button variant="ghost" onClick={() => { update({ clauseId: undefined }); setClauseName(''); }}>查看全部责任</Button></div>}
         <div className="directory-toolbar ledger-toolbar">
           <div className="search-box">
             <Search size={17} />
@@ -82,6 +96,8 @@ export default function ResponsibilityLedgerPage() {
             />
           </div>
           <div className="toolbar-right">
+            <LedgerSelect label="记录来源" value={query.recordSource} options={RESPONSIBILITY_SOURCES}
+              onChange={(recordSource) => update({ recordSource })} />
             <LedgerSelect
               label="责任类型"
               value={query.type}
@@ -142,7 +158,7 @@ export default function ResponsibilityLedgerPage() {
               <tr>
                 {[
                   '服务责任',
-                  '合同号',
+                  '合同／批次',
                   '服务内容',
                   '服务有效期',
                   '责任状态',
@@ -167,9 +183,10 @@ export default function ResponsibilityLedgerPage() {
                     <small>
                       {display(row, '服务责任编号')} ·{' '}
                       {display(row, '责任类型')}
+                      <small>{display(row, '记录来源')}</small>
                     </small>
                   </td>
-                  <td>{display(row, '合同号')}</td>
+                  <td>{display(row, '合同号')}<small>{display(row, '批次号')}</small></td>
                   <td>{display(row, '包含服务')}</td>
                   <td className="ledger-dates">
                     {display(row, '服务开始日期')}
@@ -212,9 +229,8 @@ export default function ResponsibilityLedgerPage() {
           </table>
         </div>
         {result.isFetching && !result.data && (
-          <div className="empty-state">
-            <LoaderCircle className="spin" />
-            <h3>正在查询服务责任</h3>
+          <div className="space-y-3 p-5" role="status" aria-label="正在查询服务责任">
+            {Array.from({ length: 4 }, (_, index) => <div key={index} className="h-10 animate-pulse rounded bg-slate-100" />)}
           </div>
         )}
         {result.error && (
@@ -273,7 +289,7 @@ export default function ResponsibilityLedgerPage() {
             </Button>
           </div>
         </div>
-      </section>
+      </section>}
       <ResponsibilityDetail
         selected={selected}
         onClose={() => setSelected(null)}
