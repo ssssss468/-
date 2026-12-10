@@ -117,6 +117,80 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const dlyLicenseApprover = pgTable("dly_license_approver", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  level: integer("level").notNull(),
+  approverUserId: varchar("approver_user_id").notNull(),
+  approverName: varchar("approver_name").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by"),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by"),
+}, (table) => [
+  index("dly_idx_license_approver_level").on(table.level),
+]);
+
+export const dlyLicenseFlowLog = pgTable("dly_license_flow_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  applyId: uuid("apply_id").notNull(),
+  action: varchar("action").notNull(),
+  nodeName: varchar("node_name"),
+  operatorName: varchar("operator_name"),
+  opinion: text("opinion"),
+  feishuTaskId: varchar("feishu_task_id"),
+  occurredAt: customTimestamptz("occurred_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by"),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by"),
+}, (table) => [
+  index("dly_idx_license_flow_log_apply").on(table.applyId),
+]);
+
+export const dlyLicenseApply = pgTable("dly_license_apply", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  licenseCode: varchar("license_code").notNull().unique(),
+  applyTypeCode: integer("apply_type_code").notNull(),
+  softwareTypeCode: integer("software_type_code"),
+  proName: varchar("pro_name").notNull(),
+  subsystemId: uuid("subsystem_id"),
+  parkCode: varchar("park_code"),
+  applyUser: userProfile("apply_user"),
+  /**
+   * @type { Record<string, unknown> }
+   */
+  applyPayload: jsonb("apply_payload").notNull(),
+  formSummary: text("form_summary"),
+  applyStatus: integer("apply_status").notNull().default(0),
+  auditStatus: integer("audit_status").notNull().default(0),
+  feishuInstanceCode: varchar("feishu_instance_code"),
+  feishuStatus: varchar("feishu_status"),
+  launchTime: varchar("launch_time"),
+  activationCode: varchar("activation_code"),
+  remark: text("remark"),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by"),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by"),
+}, (table) => [
+  uniqueIndex("dly_uq_license_code").on(table.licenseCode),
+  index("dly_idx_license_apply_status").on(table.applyStatus),
+  index("dly_idx_license_instance").on(table.feishuInstanceCode),
+]);
+
 export const aiserviceCustomerSms = pgTable("aiservice_customer_sms", {
   phoneKey: text("phone_key").primaryKey(),
   digest: text("digest").notNull(),
@@ -579,6 +653,9 @@ export const dlyCustomerTable = dlyCustomer;
 export const dlyDeviceTable = dlyDevice;
 export const dlyDictItemTable = dlyDictItem;
 export const dlyDirectoryMapTable = dlyDirectoryMap;
+export const dlyLicenseApplyTable = dlyLicenseApply;
+export const dlyLicenseApproverTable = dlyLicenseApprover;
+export const dlyLicenseFlowLogTable = dlyLicenseFlowLog;
 export const dlyServiceGridTable = dlyServiceGrid;
 export const dlyServiceProjectTable = dlyServiceProject;
 export const dlyServiceProviderTable = dlyServiceProvider;

@@ -1,94 +1,488 @@
 import {
   Body,
   Controller,
-  Post,
   Get,
-  ServiceUnavailableException,
+  Post,
+  Req,
+  Inject,
+  ConflictException,
   BadRequestException,
 } from '@nestjs/common';
-import { NeedLogin, CanRole } from '@lark-apaas/fullstack-nestjs-core';
-import { HttpService } from '@nestjs/axios';
-import { firstValueFrom } from 'rxjs';
+import { NeedLogin, CanRole, AuthNPaasService, DRIZZLE_DATABASE } from '@lark-apaas/fullstack-nestjs-core';
+import type { PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { and, asc, desc, eq, ilike, sql } from 'drizzle-orm';
+import { licenseApply, licenseFlowLog } from '../../database/schema';
+import { LicenseApprovalService } from './license-approval.service';
+
+interface OperatorRequest {
+  userContext: {
+    userId: string;
+    userName: string;
+  };
+}
+
+const APPLY_TYPE_NAMES: Record<number, string> = {
+  0: '常规软件授权',
+  1: '特批授权',
+  2: '平台功能申请',
+};
+
+/** 9527 申请状态 → 文案（0待审批 1审批中 3完成 4重新提交 5拒绝 6撤回）。 */
+const APPLY_STATUS_LABEL: Record<number, string> = {
+  0: '待审批',
+  1: '审批中',
+  3: '完成',
+  4: '重新提交',
+  5: '拒绝',
+  6: '撤回',
+};
+
+/** dly_license_approver 层级 → 9527 audit_status 语义（1=审核中/业务，2=待财务，3=已通过）。 */
+function auditStatusFromLevel(level: number): number {
+  if (level <= 1) return 1;
+  if (level === 2) return 2;
+  return 1;
+}
+
+/**
+ * 软件授权申请：本地库（dly_license_apply）+ 飞书审批闭环。
+ * 创建申请 → 落库（编号 L+yyyyMMdd+3位序号）→ 自动发起飞书审批 →
+ * 审批人在飞书里处理 → 定时同步回写 apply_status/audit_status → 进度/详情读本地。
+ */
 @Controller('api/delivery-migrated/software-licenses')
 @NeedLogin()
 export class LicenseController {
-  constructor(private readonly http: HttpService) {}
+  private syncTimer?: ReturnType<typeof setInterval>;
+  private syncing = false;
+
+  constructor(
+    @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
+    private readonly approval: LicenseApprovalService,
+    private readonly auth: AuthNPaasService,
+  ) {}
+
+  onModuleInit() {
+    // 与既有 delivery 服务一致：启动即同步，之后每 5 分钟一轮；unref 不阻塞退出。
+    this.syncTimer = setInterval(() => {
+      if (this.syncing) return;
+      this.syncing = true;
+      void this.approval.syncPending().catch(() => undefined).finally(() => {
+        this.syncing = false;
+      });
+    }, 300000);
+    this.syncTimer.unref();
+  }
+
+  onModuleDestroy() {
+    if (this.syncTimer) clearInterval(this.syncTimer);
+  }
+
   @CanRole(['aiservice_admin'])
   @Get('configuration')
   configuration() {
     return {
-      readConfigured: !!process.env.LICENSE_SERVICE_URL && !!process.env.LICENSE_SERVICE_TOKEN,
-      writesEnabled: false,
+      readConfigured: true,
+      writesEnabled: true,
       message:
-        '授权系统的逐用户身份映射、写入鉴权及审批回调尚未对接；申请/审核未开放，不生成演示审批结果。',
+        '已接通本地库与飞书审批：创建申请后自动发起飞书审批，审批结果自动回写；审批人可在「审批人配置」中随时调整。',
     };
   }
+
+  /** 创建下拉字典（9527 get_select_option 本地化；申请类型/软件类型静态枚举）。 */
   @CanRole(['aiservice_admin'])
   @Post('options')
-  options(@Body() body: { apply_type?: number }) {
-    const apply = body?.apply_type ?? 0;
-    if (!Number.isInteger(apply) || apply < 0 || apply > 4)
-      throw new BadRequestException('申请类型不正确');
-    return this.query('get_select_option', { apply_type: apply });
+  options() {
+    return {
+      data: {
+        apply_type: ['常规软件授权', '特批授权', '平台功能申请'],
+        resign_source: ['工程调试', '内部注册', '质保内注册'],
+        software_type: [
+          { id: 0, name: 'ACMS' },
+          { id: 1, name: 'MPGS' },
+          { id: 2, name: 'MQTT / 嵌入式' },
+          { id: 3, name: '智泊云' },
+          { id: 4, name: 'PGS' },
+          { id: 5, name: 'P600' },
+          { id: 6, name: 'P500' },
+        ],
+        resign_type: ['首次注册', '延期', '变更', '特殊注册'],
+        func_list: [],
+        is_dealer: false,
+      },
+    };
   }
+
+  /** 列表：dly_license_apply 本地分页 + 9527 兼容字段（apply_status_code/audit_status/handel）。 */
   @CanRole(['aiservice_admin'])
   @Post('list')
-  list(
+  async list(
     @Body()
-    body: unknown,
+    body: {
+      page?: number;
+      page_size?: number;
+      park_code?: string;
+      pro_name?: string;
+      license_code?: string;
+      apply_type?: number;
+      apply_status?: number;
+      create_time?: string[];
+    },
   ) {
-    return this.query('get_all_data', body);
+    const page = Math.max(1, Number(body?.page) || 1);
+    const pageSize = Math.min(100, Math.max(1, Number(body?.page_size) || 50));
+    const conditions = [];
+    if (body?.park_code) conditions.push(ilike(licenseApply.parkCode, `%${body.park_code}%`));
+    if (body?.pro_name) conditions.push(ilike(licenseApply.proName, `%${body.pro_name}%`));
+    if (body?.license_code) conditions.push(ilike(licenseApply.licenseCode, `%${body.license_code}%`));
+    if (body?.apply_type !== undefined && body?.apply_type !== null && body.apply_type !== -1)
+      conditions.push(eq(licenseApply.applyTypeCode, body.apply_type));
+    if (body?.apply_status !== undefined && body?.apply_status !== null && body.apply_status !== -1)
+      conditions.push(eq(licenseApply.applyStatus, body.apply_status));
+    if (Array.isArray(body?.create_time) && body.create_time.length === 2) {
+      const from = new Date(`${body.create_time[0]}T00:00:00`);
+      const to = new Date(`${body.create_time[1]}T23:59:59`);
+      if (!Number.isNaN(from.getTime()) && !Number.isNaN(to.getTime()))
+        conditions.push(and(sql`${licenseApply.createdAt} >= ${from}`, sql`${licenseApply.createdAt} <= ${to}`));
+    }
+    const where = conditions.length ? and(...conditions) : undefined;
+    const rows = await this.db
+      .select()
+      .from(licenseApply)
+      .where(where)
+      .orderBy(desc(licenseApply.createdAt))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize);
+    const [{ count }] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(licenseApply)
+      .where(where);
+    return {
+      code: 0,
+      data: {
+        items: rows.map((row) => this.toListItem(row)),
+        total: count,
+      },
+    };
   }
+
+  /** 详情：本地 payload 原样透传 + 状态机字段 + 流转意见（dly_license_flow_log）。 */
   @CanRole(['aiservice_admin'])
   @Post('detail')
-  detail(
-    @Body()
-    body: unknown,
-  ) {
-    return this.query('get_examine_data', body);
+  async detail(@Body() body: { id?: string }) {
+    if (!body?.id) throw new BadRequestException('缺少申请 ID');
+    const [row] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, body.id));
+    if (!row) throw new BadRequestException('授权申请不存在');
+    const logs = await this.db
+      .select()
+      .from(licenseFlowLog)
+      .where(eq(licenseFlowLog.applyId, row.id))
+      .orderBy(asc(licenseFlowLog.occurredAt));
+    const payload = (row.applyPayload ?? {}) as Record<string, unknown>;
+    return {
+      code: 0,
+      data: {
+        license_data: {
+          ...payload,
+          id: row.id,
+          license_code: row.licenseCode,
+          project_name: row.proName,
+          apply_type: APPLY_TYPE_NAMES[row.applyTypeCode] ?? row.applyTypeCode,
+          apply_type_code: row.applyTypeCode,
+          software_type_code: row.softwareTypeCode,
+          apply_user: row.applyUser ? this.userLabel(row.applyUser) : '',
+          apply_time: row.createdAt ? row.createdAt.toISOString() : '',
+          apply_status: APPLY_STATUS_LABEL[row.applyStatus] ?? row.applyStatus,
+          apply_status_code: row.applyStatus,
+          audit_status: row.auditStatus,
+          remark: row.remark ?? payload.remark ?? '',
+          activation_code: row.activationCode ?? payload.activation_code ?? '',
+          launch_time: row.launchTime ? [row.launchTime] : payload.launch_time,
+          handel_license_status: row.applyStatus !== 1,
+          feishu_flow_id: row.feishuInstanceCode ?? null,
+          examine_opinion_list: logs.map((log) => `${log.operatorName}（${log.nodeName}）：${log.opinion ?? ''}`),
+        },
+      },
+    };
   }
+
+  /** 进度：dly_license_flow_log 时间线（9527 list_data 形状）。 */
   @CanRole(['aiservice_admin'])
   @Post('progress')
-  progress(
-    @Body()
-    body: unknown,
-  ) {
-    return this.query('get_yzj_process_data', body);
+  async progress(@Body() body: { apply_id?: string }) {
+    if (!body?.apply_id) throw new BadRequestException('缺少申请 ID');
+    const logs = await this.db
+      .select()
+      .from(licenseFlowLog)
+      .where(eq(licenseFlowLog.applyId, body.apply_id))
+      .orderBy(asc(licenseFlowLog.occurredAt));
+    const [row] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, body.apply_id));
+    const listData = [
+      ...(row
+        ? [
+            {
+              title: `提交申请（${row.licenseCode}）`,
+              description: row.createdAt ? row.createdAt.toISOString().slice(0, 19).replace('T', ' ') : '',
+            },
+          ]
+        : []),
+      ...logs.map((log) => ({
+        title: `${log.nodeName} · ${log.action}`,
+        description: `${log.operatorName} ${log.opinion ?? ''} ${log.occurredAt ? log.occurredAt.toISOString().slice(0, 19).replace('T', ' ') : ''}`.trim(),
+      })),
+    ];
+    return { code: 0, data: { list_data: listData, has_next: false } };
   }
+
   /**
-   * 9527 submit_apply：提交软件授权申请（写入）。
-   * 与只读端点共用统一代理通道；授权系统的逐用户身份映射与审批回调尚未接通，
-   * 前端提交按钮由 configuration.writesEnabled=false 控制保持禁用。
+   * 提交申请（写入）：校验 → 落库（L+yyyyMMdd+3位序号）→ 自动发起飞书审批。
+   * 与 9527 submit_apply 不同：数据不再走 9527，全部落本地库并由飞书审批驱动状态。
    */
   @CanRole(['aiservice_admin'])
   @Post('submit')
-  submit(@Body() body: unknown) {
-    return this.query('submit_apply', body);
+  async submit(@Body() body: Record<string, unknown>, @Req() req: OperatorRequest) {
+    const userId = req.userContext.userId;
+    const userName = req.userContext.userName || '';
+    const applyType = Number(body.apply_type);
+    if (!Number.isInteger(applyType) || applyType < 0 || applyType > 2)
+      throw new BadRequestException('请选择申请类型');
+    const proName = String(body.pro_name ?? '').trim();
+    if (!proName) throw new BadRequestException('请输入子系统名称');
+    const licenseCode = await this.nextLicenseCode();
+    const now = new Date();
+    const [created] = await this.db
+      .insert(licenseApply)
+      .values({
+        licenseCode,
+        applyTypeCode: applyType,
+        softwareTypeCode:
+          body.software_type === undefined || body.software_type === null || body.software_type === ''
+            ? null
+            : Number(body.software_type),
+        proName,
+        subsystemId: typeof body.subsystem_id === 'string' && body.subsystem_id ? body.subsystem_id : null,
+        parkCode: body.park_code ? String(body.park_code) : null,
+        applyUser: userId,
+        applyPayload: body,
+        formSummary: this.formSummary(body, proName),
+        applyStatus: 0,
+        auditStatus: 0,
+        remark: body.remark ? String(body.remark) : null,
+        createdBy: userId,
+        updatedBy: userId,
+      })
+      .returning();
+    // 发起飞书审批失败不回滚落库（申请单保留，可重试发起）。
+    try {
+      await this.approval.createInstance(
+        created.id,
+        {
+          licenseCode,
+          applyTypeName: APPLY_TYPE_NAMES[applyType] ?? String(applyType),
+          softwareTypeName: this.softwareTypeName(created.softwareTypeCode),
+          proName,
+          subsystemName: proName,
+          parkCode: created.parkCode ?? '',
+          applyUserName: userName,
+          remark: created.remark ?? '',
+        },
+        userId,
+        userName,
+      );
+    } catch {
+      await this.approval.appendLog(
+        created.id,
+        'launch_failed',
+        '发起审批',
+        userName,
+        '飞书审批发起失败，请检查审批人配置或稍后重试',
+      );
+      throw new ConflictException('申请已保存，但飞书审批发起失败，可在列表中重新发起');
+    }
+    return { code: 0, data: { id: created.id, license_code: licenseCode } };
   }
-  /**
-   * 9527 audit_operation：审核操作 {id, is_agree, remark, launch_time?}（写入）。
-   * launch_time 仅财务审核（audit_status=2）时由前端附带。
-   */
+
+  /** 重新发起审批：仅 applyStatus ∈ {0,5,6} 且无进行中实例的申请可重试。 */
+  @CanRole(['aiservice_admin'])
+  @Post('relaunch')
+  async relaunch(@Body() body: { id?: string }, @Req() req: OperatorRequest) {
+    const userId = req.userContext.userId;
+    const userName = req.userContext.userName || '';
+    const [row] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, body?.id ?? ''));
+    if (!row) throw new BadRequestException('授权申请不存在');
+    if (![0, 5, 6].includes(row.applyStatus)) throw new ConflictException('当前状态不可重新发起审批');
+    await this.approval.createInstance(
+      row.id,
+      {
+        licenseCode: row.licenseCode,
+        applyTypeName: APPLY_TYPE_NAMES[row.applyTypeCode] ?? String(row.applyTypeCode),
+        softwareTypeName: this.softwareTypeName(row.softwareTypeCode),
+        proName: row.proName,
+        subsystemName: row.proName,
+        parkCode: row.parkCode ?? '',
+        applyUserName: userName,
+        remark: row.remark ?? '',
+        // 备注保留原申请内容，重发时在飞书表单备注中说明是重新发起。
+      },
+      userId,
+      userName,
+    );
+    return { code: 0, data: { id: row.id } };
+  }
+
+  /** 撤回：飞书作废实例 + 本地状态回写（仅审批中）。 */
+  @CanRole(['aiservice_admin'])
+  @Post('cancel')
+  async cancel(@Body() body: { id?: string }, @Req() req: OperatorRequest) {
+    await this.approval.cancelInstance(
+      body?.id ?? '',
+      req.userContext.userName || '',
+      req.userContext.userId,
+    );
+    return { code: 0, data: { id: body?.id ?? '' } };
+  }
+
+  /** 审核操作（9527 audit_operation 兼容端点，本地状态机版）。 */
   @CanRole(['aiservice_admin'])
   @Post('audit')
-  audit(@Body() body: unknown) {
-    return this.query('audit_operation', body);
-  }
-  async query(action: string, body: unknown) {
-    const base = process.env.LICENSE_SERVICE_URL,
-      token = process.env.LICENSE_SERVICE_TOKEN;
-    if (!base || !token)
-      throw new ServiceUnavailableException(
-        '软件授权系统尚未配置，请由管理员完成接口及人员权限映射',
-      );
-    const response = await firstValueFrom(
-      this.http.post(base.replace(/\/$/, '') + '/admin/license_apply/' + action, body, {
-        headers: { Token: token },
-        timeout: 15000,
-      }),
+  async audit(
+    @Body()
+    body: { id?: string; is_agree?: boolean; remark?: string; launch_time?: string[] },
+    @Req() req: OperatorRequest,
+  ) {
+    const userId = req.userContext.userId;
+    const userName = req.userContext.userName || '';
+    const [row] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, body?.id ?? ''));
+    if (!row) throw new BadRequestException('授权申请不存在');
+    if (row.applyStatus !== 1) throw new ConflictException('仅审批中的申请可以审核操作');
+    // 新链路审核统一在飞书完成；本地 audit 端点保留给平台功能申请等未接飞书的类型兜底。
+    await this.db
+      .update(licenseApply)
+      .set(
+        body.is_agree
+          ? {
+              applyStatus: 3,
+              auditStatus: 3,
+              launchTime: Array.isArray(body.launch_time) ? body.launch_time.join('~') : row.launchTime,
+              updatedAt: new Date(),
+              updatedBy: userId,
+            }
+          : { applyStatus: 5, auditStatus: 0, updatedAt: new Date(), updatedBy: userId },
+      )
+      .where(eq(licenseApply.id, row.id));
+    await this.approval.appendLog(
+      row.id,
+      body.is_agree ? 'approved' : 'rejected',
+      '本地审核',
+      userName,
+      body.remark || (body.is_agree ? '审核通过' : '审核退回'),
     );
-    if (response.data?.code === 50014)
-      throw new ServiceUnavailableException('授权系统会话失效，请由管理员更新服务端接入配置');
-    return response.data;
+    return { code: 0, data: { id: row.id } };
+  }
+
+  // ---------- 审批人配置 ----------
+
+  @CanRole(['aiservice_admin'])
+  @Get('approvers')
+  approvers() {
+    return this.approval.listApprovers();
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Post('approvers/save')
+  approversSave(@Body() body: unknown, @Req() req: OperatorRequest) {
+    return this.approval.saveApprover(
+      body as { id?: string; level: number; approverUserId: string; approverName: string; enabled?: boolean },
+      req.userContext.userId,
+    );
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Post('approvers/remove')
+  approversRemove(@Body() body: { id?: string }) {
+    return this.approval.removeApprover(body?.id ?? '');
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Post('approvers/test')
+  async approversTest(@Body() body: unknown, @Req() req: OperatorRequest) {
+    // 校验当前配置能否全部转换为飞书 user_id（配置保存后自检入口）。
+    const rows = await this.approval.listApprovers();
+    const enabled = rows.filter((row) => row.enabled);
+    if (!enabled.length) throw new ConflictException('尚未配置启用的审批人');
+    const map = await this.auth.getBatchLarkUserIds(enabled.map((row) => row.approverUserId));
+    const failed = enabled.filter((_, index) => !map[index]);
+    if (failed.length)
+      throw new ConflictException(`以下审批人无法关联飞书用户：${failed.map((row) => row.approverName).join('、')}`);
+    return { code: 0, data: { ok: true, count: enabled.length } };
+  }
+
+  // ---------- 内部 ----------
+
+  private toListItem(row: typeof licenseApply.$inferSelect) {
+    const payload = (row.applyPayload ?? {}) as Record<string, unknown>;
+    return {
+      id: row.id,
+      license_code: row.licenseCode,
+      project_name: row.proName,
+      apply_type: APPLY_TYPE_NAMES[row.applyTypeCode] ?? String(row.applyTypeCode),
+      apply_type_code: row.applyTypeCode,
+      software_type_code: row.softwareTypeCode,
+      apply_user: row.applyUser ? this.userLabel(row.applyUser) : '',
+      apply_time: row.createdAt ? row.createdAt.toISOString() : '',
+      remark: row.remark ?? payload.remark ?? '',
+      apply_status: APPLY_STATUS_LABEL[row.applyStatus] ?? String(row.applyStatus),
+      apply_status_code: row.applyStatus,
+      audit_status: row.auditStatus,
+      handel_license_status: row.applyStatus !== 1,
+      feishu_flow_id: row.feishuInstanceCode ?? null,
+    };
+  }
+
+  private userLabel(value: unknown): string {
+    if (value && typeof value === 'object') {
+      const record = value as Record<string, unknown>;
+      return String(record.name ?? record.user_id ?? record.id ?? '');
+    }
+    return String(value ?? '');
+  }
+
+  /** 编号：L + yyyyMMdd + 3位当日序号（9527 规则）。 */
+  private async nextLicenseCode(): Promise<string> {
+    const today = new Date();
+    const stamp = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
+    const prefix = `L${stamp}`;
+    const [row] = await this.db
+      .select({ licenseCode: licenseApply.licenseCode })
+      .from(licenseApply)
+      .where(sql`${licenseApply.licenseCode} LIKE ${prefix + '%'}`)
+      .orderBy(desc(licenseApply.licenseCode))
+      .limit(1);
+    const lastSeq = row ? Number(row.licenseCode.slice(prefix.length)) : 0;
+    const seq = Number.isFinite(lastSeq) ? lastSeq + 1 : 1;
+    return `${prefix}${String(seq).padStart(3, '0')}`;
+  }
+
+  private softwareTypeName(code: number | null): string {
+    const names: Record<number, string> = {
+      0: 'ACMS',
+      1: 'MPGS',
+      2: 'MQTT / 嵌入式',
+      3: '智泊云',
+      4: 'PGS',
+      5: 'P600',
+      6: 'P500',
+    };
+    return code === null ? '' : names[code] ?? '';
+  }
+
+  private formSummary(body: Record<string, unknown>, proName: string): string {
+    const parts = [
+      body.apply_type !== undefined ? `申请类型：${APPLY_TYPE_NAMES[Number(body.apply_type)] ?? body.apply_type}` : '',
+      body.software_type !== undefined ? `软件类型：${this.softwareTypeName(Number(body.software_type))}` : '',
+      `子系统：${proName}`,
+      body.park_code ? `车场：${String(body.park_code)}` : '',
+      body.remark ? `备注：${String(body.remark)}` : '',
+    ];
+    return parts.filter(Boolean).join('；');
   }
 }
