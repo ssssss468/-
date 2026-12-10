@@ -718,6 +718,77 @@ export const paymentBatch = pgTable("dly_payment_batch", {
   index("dly_idx_payment_batch_status").on(table.status),
 ]);
 
+export const licenseApply = pgTable("dly_license_apply", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  licenseCode: varchar("license_code").notNull(),
+  applyTypeCode: integer("apply_type_code").notNull(),
+  softwareTypeCode: integer("software_type_code"),
+  proName: varchar("pro_name").notNull(),
+  subsystemId: uuid("subsystem_id"),
+  parkCode: varchar("park_code"),
+  applyUser: userProfile("apply_user"),
+  applyPayload: jsonb("apply_payload").notNull(),
+  formSummary: text("form_summary"),
+  applyStatus: integer("apply_status").notNull().default(0),
+  auditStatus: integer("audit_status").notNull().default(0),
+  feishuInstanceCode: varchar("feishu_instance_code"),
+  feishuStatus: varchar("feishu_status"),
+  launchTime: varchar("launch_time"),
+  activationCode: varchar("activation_code"),
+  remark: text("remark"),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`NULL`),
+}, (table) => [
+  uniqueIndex("dly_uq_license_code").on(table.licenseCode),
+  index("dly_idx_license_apply_status").on(table.applyStatus),
+  index("dly_idx_license_instance").on(table.feishuInstanceCode),
+]);
+
+export const licenseFlowLog = pgTable("dly_license_flow_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  applyId: uuid("apply_id").notNull(),
+  action: varchar("action").notNull(),
+  nodeName: varchar("node_name"),
+  operatorName: varchar("operator_name"),
+  opinion: text("opinion"),
+  feishuTaskId: varchar("feishu_task_id"),
+  occurredAt: customTimestamptz("occurred_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`NULL`),
+}, (table) => [
+  index("dly_idx_license_flow_log_apply").on(table.applyId),
+]);
+
+export const licenseApprover = pgTable("dly_license_approver", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  level: integer("level").notNull(),
+  approverOpenId: varchar("approver_open_id").notNull(),
+  approverName: varchar("approver_name").notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`NULL`),
+}, (table) => [
+  index("dly_idx_license_approver_level").on(table.level),
+]);
+
 // table aliases
 export const contactTable = contact;
 export const contractTable = contract;
@@ -740,3 +811,6 @@ export const ticketTable = ticket;
 export const ticketDispatchTable = ticketDispatch;
 export const ticketExecRecordTable = ticketExecRecord;
 export const ticketLogTable = ticketLog;
+export const licenseApplyTable = licenseApply;
+export const licenseFlowLogTable = licenseFlowLog;
+export const licenseApproverTable = licenseApprover;
