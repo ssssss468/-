@@ -122,7 +122,6 @@ export const ENTITIES: EntityDefinition[] = [
         options: ['待准入', '已准入', '暂停合作'],
       }),
       link('服务区域', 'grids', true),
-      field('对接人', 'link', { target: 'contacts', multiple: true, secondary: true }),
       field('备注', 'textarea'),
     ],
   },
