@@ -1,3 +1,4 @@
+import AcceptanceExecutionPanel from '../m/components/AcceptanceExecutionPanel';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -168,26 +169,6 @@ function DeliveryFieldsForm({
       onSaved?.();
     },
     onError: (error: unknown) => toast.error(getErrorMessage(error, '字段保存失败，请重试')),
-  });
-  const upload = useMutation({
-    mutationFn: async (file: File) => {
-      const dataloom = await getDataloom();
-      const path = `delivery/${ticket.id}/${crypto.randomUUID()}-${file.name.replace(/[^\p{L}\p{N}._-]/gu, '_')}`;
-      const result = await dataloom.storage
-        .from(getDefaultBucketId())
-        .uploadFile(file, { filePath: path });
-      if (result.error !== null) throw result.error;
-      if (!result.data?.download_url || !result.data.file_path)
-        throw new Error('附件上传未返回有效地址');
-      return { name: file.name, url: result.data.download_url, filePath: result.data.file_path };
-    },
-    retry: false,
-    onSuccess: (file) => {
-      form.setValue('acceptanceFiles', [...(form.getValues('acceptanceFiles') ?? []), file], {
-        shouldDirty: true,
-      });
-    },
-    onError: (error: unknown) => toast.error(getErrorMessage(error, '附件上传失败')),
   });
   const input = (name: TextName, label: string, required = true) =>
     !editing ? (
@@ -711,72 +692,14 @@ function DeliveryFieldsForm({
                 </CardContent>
               </Card>
             </TabsContent>
-            <TabsContent value="acceptance">
-              <Card className="shadow-none">
-                <CardHeader className="p-5">
-                  <CardTitle className="text-base">验收节点</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4 p-5 pt-0">
-                  <ReadField label="验收要求" value={req[2]} />
-                  {editing ? (
-                    <FormItem>
-                      <FormLabel htmlFor={`acceptance-${ticket.id}`}>附件</FormLabel>
-                      <Input
-                        id={`acceptance-${ticket.id}`}
-                        type="file"
-                        disabled={upload.isPending}
-                        onChange={(event) => {
-                          const file = event.target.files?.[0];
-                          if (file) upload.mutate(file);
-                          event.target.value = '';
-                        }}
-                      />
-                    </FormItem>
-                  ) : null}
-                  {files.map((file, index: number) => (
-                    <div
-                      key={file.filePath}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm"
-                    >
-                      <UniversalLink
-                        to={file.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="break-all text-primary underline"
-                      >
-                        {file.name}
-                      </UniversalLink>
-                      {editing ? (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            form.setValue(
-                              'acceptanceFiles',
-                              files.filter((_value, valueIndex: number) => valueIndex !== index),
-                              { shouldDirty: true },
-                            )
-                          }
-                        >
-                          移除
-                        </Button>
-                      ) : null}
-                    </div>
-                  ))}
-                  {document.source.acceptanceRequirement === "none" ? (
-                    <p className="text-sm text-muted-foreground">按合同要求无需验收，仍保留验收节点信息。</p>
-                  ) : null}
-                </CardContent>
-              </Card>
-            </TabsContent>
+            <TabsContent value="acceptance"><AcceptanceExecutionPanel ticketId={ticket.id} managerView/></TabsContent>
           </Tabs>
           {editing ? (
             <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-3 rounded-lg border bg-background px-5 py-3">
               <Button
                 type="button"
                 variant="ghost"
-                disabled={save.isPending || upload.isPending}
+                disabled={save.isPending}
                 onClick={() => {
                   form.reset(document.values);
                   setEditing(false);
@@ -785,7 +708,7 @@ function DeliveryFieldsForm({
               >
                 取消
               </Button>
-              <Button type="submit" disabled={save.isPending || upload.isPending}>
+              <Button type="submit" disabled={save.isPending}>
                 保存工单信息
               </Button>
             </div>
