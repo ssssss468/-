@@ -1,0 +1,93 @@
+const fs=require('fs'),path=require('path'),Module=require('module'),assert=require('assert/strict');
+const root=path.resolve(__dirname,'..'),ts=require(root+'/node_modules/typescript'),React=require(root+'/node_modules/react'),{renderToStaticMarkup}=require(root+'/node_modules/react-dom/server');
+const cache=new Map();
+function shared(file){file=path.resolve(file);if(cache.has(file))return cache.get(file).exports;const m=new Module(file,module);cache.set(file,m);m.paths=Module._nodeModulePaths(root);const req=m.require.bind(m);m.require=id=>id.startsWith('.')?shared(path.resolve(path.dirname(file),id)+'.ts'):req(id);m._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,file);return m.exports;}
+const {briefingState}=shared(root+'/shared/delivery-source/briefing.ts'),construction=shared(root+'/shared/delivery-source/construction-execution.ts'),debugging=shared(root+'/shared/delivery-source/debugging-execution.ts'),rules=shared(root+'/shared/delivery-source/task-submit-validation.ts');
+const attachment={name:'附件',url:'https://example.com/file',filePath:'debugging/id/file'};
+assert(rules.briefingSubmitErrors(briefingState.parse({}),true).length);
+assert.deepEqual(rules.briefingSubmitErrors({appointmentAt:'2026-12-10T10:00:00Z',files:[attachment]},true),[]);
+const empty=construction.constructionDraftSchema.parse({});
+assert(construction.constructionCommandSchema.safeParse({action:'save',revision:0,draft:empty}).success);
+assert(rules.constructionSubmitErrors({requirementsReady:true,requirements:[]},empty).includes('隐蔽工程随工记录表'));
+const complete={...empty,hiddenRecords:[{part:'部位',item:'项目',spec:'规格',quantity:'1'}],files:{before:[attachment]}};
+assert.deepEqual(rules.constructionSubmitErrors({requirementsReady:true,requirements:[{key:'before',label:'现场图',min:1,max:2}]},complete),[]);
+assert(rules.constructionSubmitErrors({requirementsReady:false,requirements:[]},complete).length);
+assert(debugging.debuggingCommand.safeParse({action:'save',revision:0,draft:{values:{},files:{}}}).success);
+assert(debugging.debuggingTaskErrors('inspection',{values:{},files:{}},[]).length);
+assert.deepEqual(debugging.debuggingTaskErrors('inspection',{values:{equipmentConsistent:'一致',constructionResult:'合格'},files:{}},[]),[]);
+assert(debugging.debuggingTaskErrors('inspection',{values:{equipmentConsistent:'不一致',constructionResult:'合格'},files:{}},[]).includes('不一致说明'));
+
+function render(panel,doc,states,props={}){
+ const buttons=[],commands=[];let index=0;
+ const file=root+'/client/src/delivery/legacy/'+panel,m=new Module(file,module);m.paths=Module._nodeModulePaths(root);const req=m.require.bind(m);
+ const box=p=>React.createElement('div',null,p.children);
+ m.require=id=>{
+  if(id==='react')return {...React,useEffect:()=>{},useRef:()=>({current:null}),useState:initial=>[index<states.length?states[index++]:typeof initial==='function'?initial():initial,()=>{}]};
+  if(id==='@tanstack/react-query')return {useQuery:()=>({data:doc,isLoading:false,isError:false}),useMutation:()=>({isPending:false,mutate:body=>commands.push(body)}),useQueryClient:()=>({})};
+  if(id.startsWith('@shared/'))return id.endsWith('/api.interface')?{...construction,getTicketStatusLabel:v=>v}:shared(root+'/shared/'+id.slice(8)+'.ts');
+  if(id.includes('/ui/button'))return {Button:p=>{buttons.push(p);return React.createElement('button',{disabled:p.disabled},p.children)}};
+  if(id.includes('/ui/input'))return {Input:p=>React.createElement('input',{disabled:p.disabled})};
+  if(id.includes('/ui/'))return new Proxy({},{get:()=>box});
+  if(id.includes('TicketAttachment'))return {TicketAttachment:box};
+  if(id.includes('/tickets/format'))return {formatDateTime:v=>v};
+  if(id.includes('api-error'))return {getErrorMessage:()=>''};
+  if(id==='qrcode')return {};
+  if(id==='sonner')return {toast:{}};
+  if(id.startsWith('@lark-apaas/'))return {};
+  return req(id);
+ };
+ m._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,file);
+ renderToStaticMarkup(React.createElement(m.exports.default,{ticketId:'id',...props}));
+ const label=b=>React.Children.toArray(b.children).join('');
+ return {commands,button:name=>{const found=buttons.find(b=>label(b)===name);assert(found,panel+' missing '+name);return found;},labels:buttons.map(label)};
+}
+let result=render('pages/m/components/BriefingPanel.tsx',{revision:0,state:briefingState.parse({}),canTrain:true,canEdit:true,actorStaffId:'a',workerStaffId:'b'},['','',[],false,false,false]);
+assert(!result.button('暂存').disabled);assert(result.button('提交').disabled);result.button('暂存').onClick();assert.equal(result.commands[0].action,'save');
+result=render('pages/m/components/BriefingPanel.tsx',{revision:0,state:briefingState.parse({appointmentAt:'2026-12-10T10:00:00Z'}),canTrain:true,canEdit:true,actorStaffId:'a',workerStaffId:'b'},['','',[attachment],false,false,false]);
+assert(!result.button('提交').disabled);result.button('提交').onClick();assert.equal(result.commands[0].action,'submit');
+for(const canEdit of [true,false]){
+ result=render('pages/m/components/AcceptanceExecutionPanel.tsx',{canEdit,state:'pending',requirement:'online',files:[],note:''},[[],'',false]);
+ assert.equal(!!result.button('暂存').disabled,!canEdit);assert(result.button('提交').disabled);
+}
+result=render('pages/m/components/AcceptanceExecutionPanel.tsx',{canEdit:true,state:'pending',requirement:'online',files:[],note:''},[[attachment],'',false]);assert(!result.button('提交').disabled);
+for(const canEdit of [true,false]){
+ result=render('pages/m/components/DebuggingExecutionPanel.tsx',{canEdit,status:'pending_debugging',state:debugging.debuggingState.parse({}),fields:{debugMode:'remote',values:{subsystemIds:[]},subsystems:[],surveyAttachments:[]}},[{values:{},files:{}},false,'service','inspection',false,'','']);
+ assert.equal(!!result.button('暂存').disabled,!canEdit);assert(result.button('提交').disabled);
+}
+result=render('pages/m/components/DebuggingExecutionPanel.tsx',{canEdit:true,status:'pending_debugging',state:debugging.debuggingState.parse({}),fields:{debugMode:'remote',values:{subsystemIds:[]},subsystems:[],surveyAttachments:[]}},[{values:{equipmentConsistent:'一致',constructionResult:'合格'},files:{}},true,'service','inspection',false,'','']);assert(!result.button('提交').disabled);
+result=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({signIn:{time:'now',longitude:0,latitude:0,address:''}}),requirementsReady:true,requirements:[]},['finish',empty,false,undefined,'09:00','',false],{ticket:{id:'id',currentNode:'construction'}});assert(!result.button('暂存').disabled);assert(result.button('提交').disabled);
+result=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({signIn:{time:'now',longitude:0,latitude:0,address:''}}),requirementsReady:true,requirements:[]},['finish',complete,false,undefined,'09:00','',false],{ticket:{id:'id',currentNode:'construction'}});assert(!result.button('提交').disabled);
+console.log('PASS: all task actions visible; incomplete drafts may save; required fields gate submission; future tasks cannot submit');
+
+// Exercise the real briefing command: saving must never imply submission/signature.
+const serviceFile=root+'/server/modules/delivery/legacy/modules/ticket/briefing.service.ts',serviceModule=new Module(serviceFile,module);
+serviceModule.paths=Module._nodeModulePaths(root);
+class BusinessError extends Error{}
+const decorator=()=>()=>{};
+serviceModule.require=id=>{
+ if(id==='@nestjs/common')return {Optional:decorator,Inject:decorator,Injectable:decorator,BadRequestException:BusinessError,ForbiddenException:BusinessError,ConflictException:BusinessError};
+ if(id==='@lark-apaas/fullstack-nestjs-core')return {};
+ if(id==='drizzle-orm')return {and:()=>null,eq:()=>null,sql:()=>null};
+ if(id.startsWith('@shared/'))return shared(root+'/shared/'+id.slice(8)+'.ts');
+ if(id.endsWith('/schema'))return {staff:{},ticket:{},ticketExecRecord:{}};
+ return {};
+};
+serviceModule._compile(ts.transpileModule(fs.readFileSync(serviceFile,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,experimentalDecorators:true}}).outputText,serviceFile);
+let acting='trainer',writes=0;const row={currentNode:'construction',status:'pending_construction',deliveryRevision:0,constructionExecution:construction.constructionStateSchema.parse({})};
+const db={update:()=>({set:value=>({where:()=>({returning:async()=>{writes++;Object.assign(row,value);return [{id:'id'}]}})})}),insert:()=>({values:async()=>{}})};
+const service=new serviceModule.exports.BriefingService(db,{getTicketOrThrow:async()=>row,writeLog:async()=>{},nextExecRecordNo:async()=> 'R'},{});
+service.get=async()=>({ticketId:'id',revision:row.deliveryRevision,state:row.constructionExecution.briefing,actorStaffId:acting,canTrain:acting==='trainer',canConfirm:acting==='worker',workerStaffId:'worker'});
+const send=body=>service.command('id',{...body,revision:row.deliveryRevision},'user');
+(async()=>{
+ await send({action:'save',files:[]});assert.equal(row.constructionExecution.briefing.submittedAt,null);
+ const before=writes;await assert.rejects(send({action:'submit',files:[]}),/请补齐/);assert.equal(writes,before);
+ await send({action:'appointment',appointmentAt:'2026-12-10T10:00:00Z'});
+ await send({action:'save',files:[attachment]});acting='worker';
+ const signature={...attachment,filePath:'briefing/id/signatures/handwriting.png'};
+ await assert.rejects(send({action:'confirm',file:signature}),/提交交底资料后再签字/);
+ acting='trainer';await send({action:'submit',files:[attachment]});assert(row.constructionExecution.briefing.submittedAt);assert.equal(row.status,'pending_construction');
+ await send({action:'save',files:[attachment]});assert(row.constructionExecution.briefing.submittedAt);
+ const edited={...attachment,name:'修改后的交底资料'};await send({action:'save',files:[edited]});assert.equal(row.constructionExecution.briefing.submittedAt,null);
+ await send({action:'submit',files:[edited]});acting='worker';await send({action:'confirm',file:signature});assert(row.constructionExecution.briefing.signature);
+ console.log('PASS: real briefing save/submit/signature lifecycle; drafts do not advance; incomplete submission rejected without writes');
+})().catch(error=>{console.error(error);process.exitCode=1});

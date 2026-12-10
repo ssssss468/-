@@ -24,7 +24,7 @@ export default function AcceptanceExecutionPanel({ticketId,managerView=false,rea
     onError:error=>toast.error(getErrorMessage(error,'验收资料提交失败'))});
   if(query.isLoading)return <p>正在读取验收任务…</p>;
   if(!doc)return <p className="text-sm text-muted-foreground">{getErrorMessage(query.error,'验收任务尚未启动')}</p>;
-  const editable=doc.canEdit&&!readOnly,disabled=uploading||mutation.isPending;
+  const editable=doc.canEdit&&!readOnly,disabled=!editable||uploading||mutation.isPending;
   return <section className="space-y-4 rounded-xl border bg-background p-4">
     {doc.started===false&&<p className="rounded border p-3 text-sm text-muted-foreground">这是分配给你的验收任务，当前尚未流转到验收阶段，暂不可提交。</p>}
     <dl className="grid gap-3 text-sm sm:grid-cols-2"><div><dt>工单号</dt><dd>{doc.ticketNo}</dd></div><div><dt>项目名称</dt><dd>{doc.projectName||'—'}</dd></div><div><dt>验收要求</dt><dd>{ACCEPTANCE_REQUIREMENT_LABELS[doc.requirement]}</dd></div><div><dt>验收办理人</dt><dd>{doc.assigneeName}</dd></div><div><dt>节点状态</dt><dd>{doc.state==='complete'?'已完成':'待验收'}</dd></div>{doc.submittedAt&&<div><dt>提交时间</dt><dd>{new Date(doc.submittedAt).toLocaleString()}</dd></div>}</dl>
@@ -43,6 +43,6 @@ export default function AcceptanceExecutionPanel({ticketId,managerView=false,rea
         }catch(error){toast.error(getErrorMessage(error,'附件上传失败'));}finally{setUploading(false);input.value='';}
       }}/>}</div>
     <label className="block space-y-2 text-sm"><span>备注</span>{editable?<Textarea aria-label="验收备注" maxLength={4000} value={note} onChange={event=>setNote(event.target.value)} disabled={disabled}/>:<p className="whitespace-pre-wrap">{note||'—'}</p>}</label>
-    {editable&&<div className="flex gap-3"><Button type="button" variant="outline" disabled={disabled} onClick={()=>mutation.mutate('save')}>保存</Button><Button type="button" disabled={disabled||!files.length} onClick={()=>mutation.mutate('submit')}>提交</Button></div>}
+    {!readOnly&&<div className="flex gap-3"><Button type="button" variant="outline" disabled={disabled} onClick={()=>mutation.mutate('save')}>暂存</Button><Button type="button" disabled={disabled||!files.length} onClick={()=>mutation.mutate('submit')}>提交</Button></div>}
   </section>;
 }

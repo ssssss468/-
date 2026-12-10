@@ -1,3 +1,4 @@
+import {constructionSubmitErrors} from '@shared/delivery-source/task-submit-validation';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -94,7 +95,7 @@ export default function ConstructionExecutionPanel({
     mutationFn: async (body: ConstructionCommand) =>
       (
         await axiosForBackend<ConstructionDocument>({
-          url: `/api/delivery-migrated/construction/tickets/${ticket.id}`,
+          url: endpoint,
           method: 'POST',
           data: body,
         })
@@ -108,13 +109,14 @@ export default function ConstructionExecutionPanel({
         cache.invalidateQueries({ queryKey: ['ticket', ticket.id] }),
         cache.invalidateQueries({ queryKey: ['m-ticket', ticket.id] }),
         cache.invalidateQueries({ queryKey: ['tickets'] }),
+        cache.invalidateQueries({ queryKey: ['my-work'] }),
       ]);
       if (body.action === 'submit' && value.needsCustomer) {
         setStage('customer');
         setQrOpen(true);
       }
       toast.success(
-        body.action === 'save' ? '已保存' : body.action === 'sign' ? '已签到' : '已保存',
+        body.action === 'save' ? '已暂存' : body.action === 'submit' ? '施工资料已提交' : body.action === 'sign' ? '已签到' : '已保存',
       );
     },
     onError: (error: unknown) => toast.error(getErrorMessage(error, '施工操作失败')),
@@ -196,6 +198,7 @@ export default function ConstructionExecutionPanel({
       </div>
     );
   const busy = mutation.isPending || upload.isPending;
+  const submitErrors=constructionSubmitErrors(doc,draft);
   const qrBlock = (
     <div className="space-y-3 text-sm">
       {doc.state.completedAt ? <p>施工执行已完成</p> : null}
@@ -442,29 +445,10 @@ export default function ConstructionExecutionPanel({
           {!doc.requirementsReady ? (
             <p className="text-sm text-muted-foreground">施工清单逐项校验待接入，可先保存资料。</p>
           ) : null}
-          {!locked ? (
-            <div className="flex flex-wrap gap-3">
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => mutation.mutate({ action: 'save', revision: doc.revision, draft })}
-              >
-                保存
-              </Button>
-              {stage === 'finish' ? (
-                <Button
-                  disabled={busy}
-                  onClick={() =>
-                    mutation.mutate({ action: 'submit', revision: doc.revision, draft })
-                  }
-                >
-                  提交
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
+
         </div>
       ) : null}
+      {!readOnly&&!doc.state.submittedAt&&<div className="space-y-2 border-t pt-4"><div className="flex gap-3"><Button variant="outline" disabled={locked||busy||!signed} onClick={()=>mutation.mutate({action:'save',revision:doc.revision,draft})}>暂存</Button><Button disabled={locked||busy||!signed||stage!=='finish'||submitErrors.length>0} onClick={()=>mutation.mutate({action:'submit',revision:doc.revision,draft})}>提交</Button></div><p className="text-sm text-muted-foreground">{locked?'当前施工任务不可办理。':!signed?'请先完成预约上门和签到。':stage!=='finish'?'填写施工资料后，请在完工影像节点提交。':submitErrors.length?'请补齐：'+submitErrors.join('、'):''}</p></div>}
       {stage === 'customer' ? qrBlock : null}
       <Dialog open={qrOpen} onOpenChange={setQrOpen}>
         <DialogContent>
