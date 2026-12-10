@@ -1,0 +1,84 @@
+{
+  "date": "2026-12-10",
+  "sourceReadOnly": true,
+  "crmMappingByAuthorizedUser": {
+    "data": [
+      [
+        "AKE-X202612-091",
+        [
+          {
+            "id": "reczz28jO2Sx8R7X"
+          }
+        ],
+        "FSCRM-202612018842"
+      ]
+    ],
+    "field_id_list": [
+      "fld7VNhvjo",
+      "fldHY10Ulw",
+      "fldG5yCsmE"
+    ],
+    "field_type_list": [
+      "text",
+      "link",
+      "text"
+    ],
+    "fields": [
+      "ERP单据号",
+      "商机",
+      "订单编号"
+    ],
+    "has_more": false,
+    "query_context": {
+      "field_scope": "selected_fields",
+      "record_scope": "all_records",
+      "search_scope": "fld7VNhvjo(ERP单据号)"
+    },
+    "record_id_list": [
+      "reczz28jhxN8gmIx"
+    ],
+    "rev": 105550,
+    "timezone": "Asia/Shanghai"
+  },
+  "applicationIdentity": {
+    "name": "艾服务助手",
+    "appId": "cli_a576adb79db8500b"
+  },
+  "applicationResult": {
+    "contractNo": "AKE-X202612-091",
+    "state": "unavailable",
+    "message": "CRM销售订单暂不可读取：资料读取应用缺少CRM高级权限，请管理员开放所需表的只读访问",
+    "approvals": []
+  },
+  "approvalSource": {
+    "base": "VswwbhMI8ajShCsrhzpcjBHbnve",
+    "table": "tbltf8sZJbSGhZl0",
+    "count": 0,
+    "hasMore": false
+  },
+  "blockers": [
+    "应用身份读取CRM订单/商机返回1254302，须CRM管理员授权所需表字段",
+    "指定勘察工单审批表当前无记录，尚无真实对应审批链接可端到端打开"
+  ],
+  "validation": "真实来源定位、用户身份CRM样例、应用身份拒绝及空审批均已核查；多审批链接/重复商机/分页等使用隔离测试，不宣称真实完整审批已连通",
+  "tests": {
+    "businessCases": 6,
+    "result": "passed",
+    "page": {
+      "checks": [
+        "matched: passed",
+        "empty: passed",
+        "unavailable: passed"
+      ],
+      "mode": "实际组件无鼠标界面测试，响应为隔离样例；未伪造真实勘察审批记录",
+      "verified": "多个完整审批链接、新页打开及原instance参数、合同切换清除旧链接、无结果和权限失败区分"
+    },
+    "http": {
+      "authenticatedRead": true,
+      "state": "unavailable",
+      "message": "CRM销售订单暂不可读取：资料读取应用缺少CRM高级权限，请管理员开放所需表的只读访问",
+      "approvals": [],
+      "sourceFailureNotReportedAsEmpty": true
+    }
+  }
+}

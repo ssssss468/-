@@ -3,12 +3,17 @@ import { CanRole, NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import type { DeliveryFieldDocument, DeliverySubsystem } from '@shared/delivery-source/api.interface';
 import { DeliveryFieldsService } from './delivery-fields.service';
+import { DeliverySurveyApprovalService } from '../../../survey-approval.service';
 import { SaveContractDeliverySourceDto, SaveDeliveryFieldsDto } from './delivery-fields.dto';
 
 @Controller('api/delivery-migrated/delivery')
 @NeedLogin()
 export class DeliveryFieldsController {
-  constructor(private readonly fields: DeliveryFieldsService) {}
+  constructor(private readonly fields: DeliveryFieldsService, private readonly surveyApprovals: DeliverySurveyApprovalService) {}
+
+  @Get('contracts/:id/survey-approvals')
+  @CanRole(['aiservice_admin','delivery_manager'])
+  surveyApprovalReferences(@Param('id') id: string) { return this.surveyApprovals.forContract(id); }
 
   @Get('map-config')
   @CanRole(['aiservice_admin','delivery_manager'])

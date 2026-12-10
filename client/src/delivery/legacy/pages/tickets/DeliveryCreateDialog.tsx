@@ -1,3 +1,4 @@
+import SurveyApprovalField from '../../../SurveyApprovalField';
 import RegionSelect from './RegionSelect';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -359,6 +360,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                     : null,
                 )}
                 {sourceBlock('source.surveyTicketNo', '勘察单号', source?.surveyTicketNo)}
+                <div className="space-y-2"><p className="text-sm font-medium">勘察工单审批流</p><SurveyApprovalField contractId={contractId}/></div>
                 <div className="sm:col-span-2">
                   {read(
                     '勘察清单',
