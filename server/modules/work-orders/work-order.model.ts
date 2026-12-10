@@ -1,4 +1,5 @@
 import type { VisitContact, WorkCommunication, WorkHistory, WorkMode, WorkPerson, WorkProjectProfile, WorkStage, WorkStatus } from '../../../shared/work-orders';
+import type { DispatchSource } from '../../../shared/api.interface';
 
 export interface StaffIdentity extends WorkPerson { userId: string; openId: string; providerId?: string }
 export interface StoredPhoto { id: string; token: string; name: string; mime: string }
@@ -68,7 +69,7 @@ export interface WorkProject {
   name: string;
   address: string;
   owner?: StaffIdentity;
-  ownerSource?: '项目指定' | '跟随网格' | '待配置';
+  ownerSource?: DispatchSource;
   profile?: Pick<WorkProjectProfile, 'number' | 'status' | 'responsibility' | 'serviceScope'>;
   site?: SiteLocation;
   checkInRadius?: number;

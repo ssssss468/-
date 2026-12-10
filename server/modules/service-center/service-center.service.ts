@@ -117,6 +117,8 @@ export class ServiceCenterService {
         operator: 'contains',
         value: [query.city],
       });
+    if (key === 'projects' && query.responsibility)
+      conditions.push({ field_name: '接单责任归属', operator: 'is', value: [query.responsibility] });
     if (key === 'projects' && query.grid)
       conditions.push({
         field_name: '所属服务网格',
@@ -276,6 +278,8 @@ export class ServiceCenterService {
       if (projectDispatch) {
         r.values['默认接单负责人'] = projectDispatch.defaultPersonIds;
         r.values['接单负责人来源'] = projectDispatch.source;
+        r.values['接单配置说明'] = projectDispatch.reason ?? '';
+        r.values['实际接单负责人'] = projectDispatch.personIds;
         r.labels['实际接单负责人'] = projectDispatch.personIds.map(id => text(dispatch?.staff.get(id)?.fields['姓名']));
       }
       if (this.isRelation(key)) {
@@ -390,6 +394,33 @@ export class ServiceCenterService {
     if (account && ids(values['所属服务商']).length !== 1)
       throw new BadRequestException('请选择所属服务商，方便转派时找到该人员。');
     const merged: Record<string, unknown> = { ...previous?.fields, ...values };
+    if (key === 'providers' && '默认接单负责人' in values) {
+      const selected: string[] = ids(values['默认接单负责人']);
+      if (selected.length) {
+        if (!id || selected.length !== 1)
+          throw new BadRequestException('请先保存服务商，再指定一名默认接单负责人');
+        const person: BaseRow | undefined = await this.base.get('staff', selected[0]);
+        if (text(person?.fields['状态']) !== '在岗' ||
+          ids(person?.fields['所属服务商']).length !== 1 ||
+          ids(person?.fields['所属服务商'])[0] !== id ||
+          (person?.fields['演示数据'] === true) !== (previous?.fields['演示数据'] === true))
+          throw new BadRequestException('默认接单负责人必须是在岗且属于本服务商的人员');
+      }
+    }
+    if (key === 'projects' && text(merged['接单责任归属']) === '服务商负责' &&
+      ('项目指定接单负责人' in values || '售后负责经销商' in values || '接单责任归属' in values)) {
+      const selected: string[] = ids(merged['项目指定接单负责人']);
+      const dealerIds: string[] = ids(merged['售后负责经销商']);
+      if (selected.length) {
+        const person: BaseRow | undefined = selected.length === 1
+          ? await this.base.get('staff', selected[0]) : undefined;
+        if (dealerIds.length !== 1 || text(person?.fields['状态']) !== '在岗' ||
+          ids(person?.fields['所属服务商']).length !== 1 ||
+          ids(person?.fields['所属服务商'])[0] !== dealerIds[0] ||
+          (person?.fields['演示数据'] === true) !== (merged['演示数据'] === true || demo))
+          throw new BadRequestException('经销商项目的指定接单人必须是在岗且属于负责经销商的人员');
+      }
+    }
     if (this.isRelation(key)) {
       const projectIds: string[] = ids(merged['所属项目']);
       if (projectIds.length !== 1)

@@ -24,6 +24,15 @@ function getLinter() {
 }
 
 function runCommand(command, args) {
+  // Windows cannot spawn a .cmd shim with shell:false. Invoke npm's JS entry
+  // directly so checks retain argument boundaries and run without a shell.
+  if (process.platform === 'win32' && /^(npm|npx)\.cmd$/.test(command)) {
+    const npmEntry = process.env.npm_execpath || require.resolve('npm/bin/npm-cli.js');
+    const entry = command === 'npx.cmd'
+      ? path.join(path.dirname(npmEntry), 'npx-cli.js') : npmEntry;
+    args = [entry, ...args];
+    command = process.execPath;
+  }
   return new Promise(resolve => {
     const child = spawn(command, args, {
       cwd,

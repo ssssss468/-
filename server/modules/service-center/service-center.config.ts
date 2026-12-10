@@ -3,6 +3,7 @@ import type {
   EntityKey,
   FieldDefinition,
 } from '@shared/api.interface';
+import { AFTER_SALES_OWNER_LABELS } from '@shared/api.interface';
 const field = (
   key: string,
   type: FieldDefinition['type'] = 'text',
@@ -62,8 +63,11 @@ export const ENTITIES: EntityDefinition[] = [
       link('项目指定接单负责人', 'staff'),
       field('默认接单负责人', 'link', { target: 'staff', readOnly: true }),
       field('接单责任归属', 'select', {
+        label: '售后责任归属',
         options: ['我方网格负责', '服务商负责', '待核实'],
+        optionLabels: AFTER_SALES_OWNER_LABELS,
       }),
+      link('售后负责经销商', 'providers'),
       field('接单负责人来源', 'text', { readOnly: true }),
       link('关联服务商', 'providers', true),
       field('服务范围说明', 'textarea'),
@@ -108,6 +112,7 @@ export const ENTITIES: EntityDefinition[] = [
     columns: ['承接类型', '对接电话', '准入状态'],
     fields: [
       field('服务商名称', 'text', { required: true }),
+      link('默认接单负责人', 'staff'),
       field('承接类型', 'multiSelect', {
         options: ['施工', '调试', '维保', '巡检', '维修'],
       }),

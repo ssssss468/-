@@ -12,6 +12,13 @@ export type EntityKey = (typeof ENTITY_KEYS)[number];
 export const isEntityKey = (value: string): value is EntityKey =>
   (ENTITY_KEYS as readonly string[]).includes(value);
 export type FieldValue = string | number | boolean | string[];
+export const AFTER_SALES_OWNER_LABELS: Record<string, string> = {
+  我方网格负责: '总部负责',
+  服务商负责: '经销商负责',
+  待核实: '待核实',
+};
+export const DISPATCH_SOURCES = ['项目指定', '跟随网格', '跟随经销商', '待配置'] as const;
+export type DispatchSource = (typeof DISPATCH_SOURCES)[number];
 export interface FieldDefinition {
   key: string;
   label: string;
@@ -25,6 +32,7 @@ export interface FieldDefinition {
     | 'link';
   required?: boolean;
   options?: string[];
+  optionLabels?: Record<string, string>;
   target?: EntityKey;
   multiple?: boolean;
   secondary?: boolean;
@@ -62,6 +70,7 @@ export interface ListQuery {
   /** Comma-separated grid record IDs for an administrative area. */
   gridIds?: string;
   owner?: string;
+  responsibility?: string;
   demo?: boolean;
   projectId?: string;
   partyId?: string;
