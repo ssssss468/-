@@ -458,7 +458,6 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       )
         throw new ConflictException('工单已更新或开始执行，请刷新后重试');
       const needsDebug = row.dispatchMode !== 'none';
-      if (needsDebug && !body.debugStaffId) throw new BadRequestException('请填写调试服务商');
       if (!needsDebug && body.debugStaffId)
         throw new BadRequestException('无需调试的工单不填写调试服务商');
       const selected = [...new Set([body.constructionStaffId, body.debugStaffId].filter(Boolean))];
@@ -588,7 +587,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           updatedAt: new Date(),
         })
         .where(eq(sysParam.paramKey, key(id)));
-      if (needsDebug) await this.debugNotifications.enqueue(tx, id, body.debugStaffId, user);
+      if (needsDebug && body.debugStaffId)
+        await this.debugNotifications.enqueue(tx, id, body.debugStaffId, user);
       await tx
         .insert(ticketLog)
         .values({
@@ -597,10 +597,12 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           content:
             '服务商确认已回填工单：施工服务商 ' +
             selectedNames[selected.indexOf(body.constructionStaffId)] +
-            (needsDebug
+            (needsDebug && body.debugStaffId
               ? '；调试服务商 ' + selectedNames[selected.indexOf(body.debugStaffId)]
-              : '；无需调试') +
-            (body.constructionChecklistUrl ? '；施工清单已登记' : '') +
+              : needsDebug
+                ? '；调试服务商待定'
+                : '；无需调试') +
+            '；施工清单已登记' +
             '；施工节点进入待施工',
           operator: user,
         });
