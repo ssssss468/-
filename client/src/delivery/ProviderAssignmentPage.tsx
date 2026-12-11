@@ -112,10 +112,11 @@ export default function ProviderAssignmentPage() {
     staffData?: { items: { id: string; name: string }[] },
     staffLoading?: boolean,
     staffError?: unknown,
+    required = true,
   ) => (
     <div className="space-y-3">
       <div className="space-y-2">
-        <Label>{label.replace('服务商', '') + '服务商'} *</Label>
+        <Label>{label.replace('服务商', '') + '服务商'}{required ? ' *' : ''}</Label>
         <Select
           value={providerId || undefined}
           onValueChange={(v) => {
@@ -142,7 +143,7 @@ export default function ProviderAssignmentPage() {
         </Select>
       </div>
       <div className="space-y-2">
-        <Label>{label.replace('服务商', '')}人员 *</Label>
+        <Label>{label.replace('服务商', '')}人员{required ? ' *' : ''}</Label>
         <Select
           value={value || undefined}
           onValueChange={(v) => {
@@ -230,8 +231,8 @@ export default function ProviderAssignmentPage() {
                   onSubmit={async (e) => {
                     e.preventDefault();
                     setError('');
-                    if (!construction || (q.data.needsDebug && !debug)) {
-                      setError('请填写必填服务商');
+                    if (!construction || !checklist.trim()) {
+                      setError('请填写施工服务商和施工清单');
                       return;
                     }
                     setBusy(true);
@@ -262,12 +263,12 @@ export default function ProviderAssignmentPage() {
                   {people.isError && <p role="alert">{getApiErrorMessage(people.error)}</p>}
                   {field('施工服务商', construction, setConstruction, constructionProvider, setConstructionProvider, constructionStaff.data, constructionStaff.isLoading, constructionStaff.isError)}
                   {q.data.needsDebug ? (
-                    field('调试服务商', debug, setDebug, debugProvider, setDebugProvider, debugStaff.data, debugStaff.isLoading, debugStaff.isError)
+                    field('调试服务商', debug, setDebug, debugProvider, setDebugProvider, debugStaff.data, debugStaff.isLoading, debugStaff.isError, false)
                   ) : (
                     <p className="text-sm text-muted-foreground">无需调试</p>
                   )}
                   <div className="space-y-2">
-                    <Label htmlFor="construction-checklist">施工清单（飞书在线文档链接）</Label>
+                    <Label htmlFor="construction-checklist">施工清单（飞书在线文档链接） *</Label>
                     <Input
                       id="construction-checklist"
                       type="url"

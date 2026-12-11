@@ -18,9 +18,9 @@ export const providerAssignmentSchema = z
     constructionChecklistUrl: z
       .string()
       .trim()
+      .min(1, '请填写施工清单')
       .max(3000)
-      .default('')
-      .refine((v) => !v || /^https?:\/\//i.test(v), '施工清单请填写 http(s) 链接'),
+      .refine((v) => /^https?:\/\//i.test(v), '施工清单请填写 http(s) 链接'),
     revision: z.number().int().nonnegative(),
   })
   .strict();
