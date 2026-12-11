@@ -81,6 +81,13 @@ export const deliveryFieldValuesSchema = z
     plannedConstructionEnd: optionalTime.default(''),
     constructionStaffId: optionalId.default(''),
     debugStaffId: optionalId.default(''),
+    /** 服务商确认页填写的「施工清单」飞书在线文档链接，点击可直接查看。 */
+    constructionChecklistUrl: z
+      .string()
+      .trim()
+      .max(3000)
+      .default('')
+      .refine((v) => !v || /^https?:\/\//i.test(v), '施工清单请填写 http(s) 链接'),
     constructionDraft: z
       .object({
         procedureName: z.string().max(200).optional(),

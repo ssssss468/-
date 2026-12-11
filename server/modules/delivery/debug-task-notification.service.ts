@@ -82,19 +82,44 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
         job.state = 'cancelled';
       } else {
         const [person] = await this.db.select().from(staff).where(eq(staff.id, job.staffId));
-        if (!person || person.status !== 'active' || !person.platformUserId)
-          throw new Error('调试服务商未指定或未绑定启用的飞书账号，请在工单中完善');
-        const [receiver] = await this.auth.getBatchLarkUserIds([person.platformUserId]);
-        if (!receiver) throw new Error('调试服务商飞书身份未匹配，通知待重试');
-        const result = await this.bot.associationCard(receiver, {
-          config: { wide_screen_mode: true },
-          header: { template: 'blue', title: { tag: 'plain_text', content: '交付工单：您有新的调试任务' } },
-          elements: [
-            { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + (row.needConstruction ? '\n施工任务已进入待施工，请查看并完成您负责的调试任务。' : '\n项目已关联，无需施工，请完成您负责的调试任务。') } },
-            { tag: 'action', actions: [{ tag: 'button', type: 'primary', text: { tag: 'plain_text', content: '查看执行工单' }, url: 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/' + row.id + '?category=debugging&task=debugging' }] },
-          ],
-        }, 'debug-' + createHash('sha256').update(paramKey).digest('hex').slice(0, 32), 'user_id');
-        job.state = 'sent'; job.messageId = result.message_id; delete job.error;
+        if (!person || person.status !== 'active') {
+          // 人员已停用/不存在：任务已失效，取消通知。
+          job.state = 'cancelled';
+        } else if (!person.platformUserId) {
+          // 底表落库人员暂无飞书账号：跳过个人通知，改发服务商确认群留痕，避免空转重试。
+          const [cfg] = await this.db
+            .select()
+            .from(sysParam)
+            .where(eq(sysParam.paramKey, 'delivery-provider-group'));
+          const chatId = cfg ? (JSON.parse(cfg.paramValue) as { chatId?: string }).chatId : '';
+          if (!chatId) throw new Error('服务商确认群未配置，调试任务通知待重试');
+          const result = await this.bot.associationCard(
+            chatId,
+            {
+              config: { wide_screen_mode: true },
+              header: { template: 'blue', title: { tag: 'plain_text', content: '交付工单：调试任务待分配' } },
+              elements: [
+                { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + '\n调试服务商 ' + person.name + ' 暂未绑定飞书账号，请群内协助完成调试任务分配。' } },
+                { tag: 'action', actions: [{ tag: 'button', type: 'primary', text: { tag: 'plain_text', content: '查看执行工单' }, url: 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/' + row.id + '?category=debugging&task=debugging' }] },
+              ],
+            },
+            'debug-group-' + createHash('sha256').update(paramKey).digest('hex').slice(0, 32),
+            'chat_id',
+          );
+          job.state = 'sent'; job.messageId = result.message_id; delete job.error;
+        } else {
+          const [receiver] = await this.auth.getBatchLarkUserIds([person.platformUserId]);
+          if (!receiver) throw new Error('调试服务商飞书身份未匹配，通知待重试');
+          const result = await this.bot.associationCard(receiver, {
+            config: { wide_screen_mode: true },
+            header: { template: 'blue', title: { tag: 'plain_text', content: '交付工单：您有新的调试任务' } },
+            elements: [
+              { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + (row.needConstruction ? '\n施工任务已进入待施工，请查看并完成您负责的调试任务。' : '\n项目已关联，无需施工，请完成您负责的调试任务。') } },
+              { tag: 'action', actions: [{ tag: 'button', type: 'primary', text: { tag: 'plain_text', content: '查看执行工单' }, url: 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/' + row.id + '?category=debugging&task=debugging' }] },
+            ],
+          }, 'debug-' + createHash('sha256').update(paramKey).digest('hex').slice(0, 32), 'user_id');
+          job.state = 'sent'; job.messageId = result.message_id; delete job.error;
+        }
       }
     } catch (error) {
       job.state = 'failed'; job.attempts++;

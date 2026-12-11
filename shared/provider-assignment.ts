@@ -15,6 +15,12 @@ export const providerAssignmentSchema = z
   .object({
     constructionStaffId: z.uuid('请选择施工服务商'),
     debugStaffId: z.union([z.uuid(), z.literal('')]).default(''),
+    constructionChecklistUrl: z
+      .string()
+      .trim()
+      .max(3000)
+      .default('')
+      .refine((v) => !v || /^https?:\/\//i.test(v), '施工清单请填写 http(s) 链接'),
     revision: z.number().int().nonnegative(),
   })
   .strict();
@@ -27,6 +33,7 @@ export interface ProviderAssignmentDocument {
   needsDebug: boolean;
   constructionStaffId: string;
   debugStaffId: string;
+  constructionChecklistUrl: string;
   canComplete: boolean;
   job: { state: string; card: string; cardError?: string; name: string };
 }

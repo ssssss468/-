@@ -5,4 +5,8 @@ export const SURVEY_APPROVAL_SOURCES = {
   surveyApprovals: { base: 'VswwbhMI8ajShCsrhzpcjBHbnve', table: 'tbltf8sZJbSGhZl0' },
   /** CRM Base「合同」表，交付建单的销售合同下拉直接取这里。 */
   erpContracts: { base: 'Ltr8bojQVasP7lscpSdchdwZndg', table: 'tbl49ATfgTedCzwq' },
+  /** 施工管理组工作台底表：A1 服务商档案（服务商确认页第一级下拉数据源）。 */
+  providerArchive: { base: 'VswwbhMI8ajShCsrhzpcjBHbnve', table: 'tbli5zmdEcO7A6mN' },
+  /** 施工管理组工作台底表：A5 服务商联系人（服务商确认页第二级人员下拉数据源）。 */
+  providerContacts: { base: 'VswwbhMI8ajShCsrhzpcjBHbnve', table: 'tblkpYhWlXsiz8jN' },
 } as const;
