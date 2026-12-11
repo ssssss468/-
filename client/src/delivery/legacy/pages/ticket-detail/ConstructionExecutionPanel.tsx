@@ -1,3 +1,5 @@
+import ConstructionCheckinMap from './ConstructionCheckinMap';
+import {locateForCheckin,type CheckinLocation} from './amap-checkin';
 import {constructionSubmitErrors} from '@shared/delivery-source/task-submit-validation';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -55,8 +57,9 @@ export default function ConstructionExecutionPanel({
     [locating, setLocating] = useState(false),
     [qr, setQr] = useState(''),
     [qrOpen, setQrOpen] = useState(false);
+  const [,setCurrentLocation]=useState<CheckinLocation>();
   const doc = query.data,
-    signed = Boolean(doc?.state.signIn || ticket.checkinAt),
+    signed = Boolean(doc?.state.signIn ? !(doc.state.signIn.longitude===0&&doc.state.signIn.latitude===0) : ticket.checkinAt),
     locked = readOnly || Boolean(doc?.state.submittedAt) || ticket.currentNode !== 'construction';
   useEffect(() => {
     if (doc && !dirty) setDraft(doc.state.draft);
@@ -161,17 +164,8 @@ export default function ConstructionExecutionPanel({
       toast.error('请先填写预约上门时间');
       return;
     }
-    if(reviewSceneId){if(reviewGps==='failure'){toast.error('评审模拟定位失败；未写入签到');return;}mutation.mutate({action:'sign',revision:doc.revision,longitude:0,latitude:0});return;}
-    if (!navigator.geolocation) {
-      toast.error('当前环境不支持定位');
-      return;
-    }
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      position=>{setLocating(false);mutation.mutate({action:'sign',revision:doc.revision,longitude:position.coords.longitude,latitude:position.coords.latitude});},
-      error=>{setLocating(false);toast.error(error.code===1?'定位权限未开启，请允许定位后重试':error.code===3?'定位超时，请重试签到':'无法获取当前位置，请检查定位服务后重试');},
-      {enableHighAccuracy:true,maximumAge:0,timeout:15000},
-    );
+    void locateForCheckin().then(location=>{setCurrentLocation(location);mutation.mutate({action:'sign',revision:doc.revision,longitude:location.longitude,latitude:location.latitude});}).catch(error=>toast.error(getErrorMessage(error,'定位失败，请允许定位后重试'))).finally(()=>setLocating(false));
   };
   if (query.isLoading)
     return (
@@ -251,19 +245,21 @@ export default function ConstructionExecutionPanel({
       ) : null}
       {stage === 'sign' ? (
         <div className="space-y-3">
+          <ConstructionCheckinMap autoLocate={!readOnly} saved={signed&&doc.state.signIn?{longitude:doc.state.signIn.longitude,latitude:doc.state.signIn.latitude,address:doc.state.signIn.address}:undefined} onLocated={setCurrentLocation}/>
+          {!signed&&doc.state.signIn&&<p className="text-sm">原签到记录为模拟坐标，请补充真实定位；原签到时间保留。</p>}
           {signed ? (
             <>
               <p className="text-emerald-700">已签到</p>
               <p>实际进场时间：{formatDateTime(doc.state.signIn?.time ?? ticket.checkinAt)}</p>
               {doc.state.signIn ? (
                 <p>
-                  经纬度：{doc.state.signIn.longitude}，{doc.state.signIn.latitude}
+                  签到地址：{doc.state.signIn.address||'历史记录未保存地址'}<br/>经纬度：{doc.state.signIn.longitude}，{doc.state.signIn.latitude}
                 </p>
               ) : null}
             </>
           ) : (
             <Button disabled={busy || locked} onClick={sign}>
-              {locating?'正在定位…':mutation.isPending?'正在签到…':'点击签到'}
+              {locating?'正在定位…':mutation.isPending?'正在签到…':doc.state.signIn?'补充签到位置':'点击签到'}
             </Button>
           )}
         </div>

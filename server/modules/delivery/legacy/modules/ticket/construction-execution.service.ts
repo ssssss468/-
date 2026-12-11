@@ -1,3 +1,4 @@
+import {resolveCheckinAddress} from './amap-checkin-address';
 import {constructionSubmitErrors} from '@shared/delivery-source/task-submit-validation';
 import { AcceptanceExecutionService } from './acceptance-execution.service';
 import { BriefingService } from './briefing.service';
@@ -105,17 +106,19 @@ export class ConstructionExecutionService {
       content = '预约上门时间：' + body.appointmentAt;
     } else if (body.action === 'sign') {
       if (!row.appointmentAt) throw new BadRequestException('请先填写预约上门时间后再签到');
-      if (state.signIn || row.checkinAt) throw new BadRequestException('已签到，请勿重复签到');
+      const repairing=state.signIn?.longitude===0&&state.signIn?.latitude===0;
+      if ((state.signIn || row.checkinAt)&&!repairing) throw new BadRequestException('已签到，请勿重复签到');
+      const address=await resolveCheckinAddress(body.longitude,body.latitude);
       state.signIn = {
-        time: now.toISOString(),
+        time: state.signIn?.time??now.toISOString(),
         longitude: body.longitude,
         latitude: body.latitude,
-        address: '',
+        address,
       };
-      patch.checkinAt = now;
+      patch.checkinAt = row.checkinAt??now;
       patch.actualStart = row.actualStart ?? now;
       patch.status = 'in_progress';
-      content = '施工首次签到';
+      content = repairing?'补充真实签到位置（保留原签到时间）':'施工首次签到';
       recordType = 'checkin';
     } else {
       if (body.action==='submit'&&!state.signIn&&!row.checkinAt) throw new BadRequestException('提交前请先完成签到');

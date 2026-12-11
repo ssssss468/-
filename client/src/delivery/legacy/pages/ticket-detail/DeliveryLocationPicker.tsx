@@ -10,15 +10,15 @@ interface LngLat { getLng(): number; getLat(): number }
 interface MapEvent { lnglat: LngLat }
 interface MapInstance { on(name: string, callback: (event: MapEvent) => void): void; add(marker: Marker): void; setZoomAndCenter(zoom: number, center: Point): void; destroy(): void }
 interface Marker { on(name: string, callback: (event: MapEvent) => void): void; setPosition(point: Point): void }
-interface GeoResult { position?: LngLat }
+interface GeoResult { position?: LngLat;formattedAddress?:string;location_type?:string }
 interface Geolocation { getCurrentPosition(callback:(status:string,result:GeoResult)=>void):void }
-interface MapSdk { Map: new(element: HTMLElement, options: {zoom: number;center?: Point}) => MapInstance; Marker: new(options:{position?:Point;draggable:boolean})=>Marker; Geolocation:new(options:{enableHighAccuracy:boolean;timeout:number;convert:boolean})=>Geolocation; plugin(names:string[], callback:()=>void):void }
+interface MapSdk { Map: new(element: HTMLElement, options: {zoom: number;center?: Point}) => MapInstance; Marker: new(options:{position?:Point;draggable:boolean})=>Marker; Geolocation:new(options:{enableHighAccuracy:boolean;timeout:number;convert:boolean;GeoLocationFirst?:boolean;noIpLocate?:number;maximumAge?:number;needAddress?:boolean})=>Geolocation; plugin(names:string[], callback:()=>void):void }
 interface MapWindow extends Window { AMap?: MapSdk; _AMapSecurityConfig?: {serviceHost?:string;securityJsCode?:string} }
 export interface PickedLocation {longitude:number;latitude:number;province:string;city:string;district:string;town:string;serviceAddress:string}
 interface Props {longitude:number|null;latitude:number|null;address:string;onClose:()=>void;onSelect:(location:PickedLocation)=>void}
 interface MapConfig {key:string|null;securityJsCode:string|null;serviceHost:string|null}
 let sdkLoading:Promise<MapSdk>|null=null;
-async function loadMap():Promise<MapSdk> {
+export async function loadMap():Promise<MapSdk> {
  const win=window as MapWindow;if(win.AMap)return win.AMap;
  if(!sdkLoading)sdkLoading=(async()=>{const {data}=await axiosForBackend<MapConfig>({url:'/api/delivery-migrated/delivery/map-config',method:'GET'});if(!data.key)throw new Error('地图未配置，请联系管理员接入高德地图配置');win._AMapSecurityConfig=data.serviceHost?{serviceHost:data.serviceHost}:data.securityJsCode?{securityJsCode:data.securityJsCode}:{};return new Promise<MapSdk>((resolve,reject)=>{const script=document.createElement('script');const timer=setTimeout(()=>{script.remove();reject(new Error('地图加载超时，请重试'))},20000);script.src='https://webapi.amap.com/maps?v=2.0&key='+encodeURIComponent(data.key);script.onload=()=>{clearTimeout(timer);if(win.AMap){resolve(win.AMap)}else{reject(new Error('地图加载失败'))}};script.onerror=()=>{clearTimeout(timer);script.remove();reject(new Error('地图加载失败，请检查配置和网络'))};document.head.appendChild(script)})})().catch(error=>{sdkLoading=null;throw error});
  return sdkLoading;
