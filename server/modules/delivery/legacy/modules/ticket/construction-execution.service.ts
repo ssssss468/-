@@ -118,7 +118,7 @@ export class ConstructionExecutionService {
       content = '施工首次签到';
       recordType = 'checkin';
     } else {
-      if (!state.signIn && !row.checkinAt) throw new BadRequestException('请先完成签到');
+      if (body.action==='submit'&&!state.signIn&&!row.checkinAt) throw new BadRequestException('提交前请先完成签到');
       state.draft = body.draft;
       content = body.action === 'save' ? '保存施工执行资料（未提交）' : '保存当日进度';
       if (body.action === 'progress') {

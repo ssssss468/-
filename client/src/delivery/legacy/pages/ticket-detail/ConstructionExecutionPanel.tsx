@@ -18,7 +18,6 @@ import {
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { Input } from '@client/src/delivery/legacy/components/ui/input';
 import { Textarea } from '@client/src/delivery/legacy/components/ui/textarea';
-import { Calendar } from '@client/src/delivery/legacy/components/ui/calendar';
 import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import { Image } from '@client/src/delivery/legacy/components/ui/image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@client/src/delivery/legacy/components/ui/dialog';
@@ -52,8 +51,8 @@ export default function ConstructionExecutionPanel({
   const [stage, setStage] = useState<ConstructionStep>('appointment'),
     [draft, setDraft] = useState<ConstructionDraft | null>(null),
     [dirty, setDirty] = useState(false);
-  const [date, setDate] = useState<Date>(),
-    [time, setTime] = useState('09:00'),
+  const [appointment, setAppointment] = useState(''),
+    [locating, setLocating] = useState(false),
     [qr, setQr] = useState(''),
     [qrOpen, setQrOpen] = useState(false);
   const doc = query.data,
@@ -74,6 +73,7 @@ export default function ConstructionExecutionPanel({
             : 'appointment',
     );
   }, [doc?.state.submittedAt, signed, doc?.appointmentAt]);
+  useEffect(()=>{if(doc?.appointmentAt)setAppointment(new Date(new Date(doc.appointmentAt).getTime()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16));},[doc?.appointmentAt]);
   const token = doc?.state.customerToken;
   const acceptanceUrl = token
     ? resolveAppUrl(`/construction-acceptance/${ticket.id}/${token}`)
@@ -102,8 +102,7 @@ export default function ConstructionExecutionPanel({
       ).data,
     retry: false,
     onSuccess: async (value, body) => {
-      setDirty(false);
-      setDraft(value.state.draft);
+      if(['save','progress','submit'].includes(body.action)){setDirty(false);setDraft(value.state.draft);}
       cache.setQueryData(key, value);
       await Promise.all([
         cache.invalidateQueries({ queryKey: ['ticket', ticket.id] }),
@@ -116,7 +115,7 @@ export default function ConstructionExecutionPanel({
         setQrOpen(true);
       }
       toast.success(
-        body.action === 'save' ? '已暂存' : body.action === 'submit' ? '施工资料已提交' : body.action === 'sign' ? '已签到' : '已保存',
+        body.action === 'save' ? '已暂存' : body.action === 'submit' ? '施工资料已提交' : body.action === 'sign' ? '已签到' : body.action === 'appointment' ? '预约上门时间已自动保存' : '已保存',
       );
     },
     onError: (error: unknown) => toast.error(getErrorMessage(error, '施工操作失败')),
@@ -167,16 +166,11 @@ export default function ConstructionExecutionPanel({
       toast.error('当前环境不支持定位');
       return;
     }
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (position) =>
-        mutation.mutate({
-          action: 'sign',
-          revision: doc.revision,
-          longitude: position.coords.longitude,
-          latitude: position.coords.latitude,
-        }),
-      () => toast.error('定位失败，请授权后重试'),
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
+      position=>{setLocating(false);mutation.mutate({action:'sign',revision:doc.revision,longitude:position.coords.longitude,latitude:position.coords.latitude});},
+      error=>{setLocating(false);toast.error(error.code===1?'定位权限未开启，请允许定位后重试':error.code===3?'定位超时，请重试签到':'无法获取当前位置，请检查定位服务后重试');},
+      {enableHighAccuracy:true,maximumAge:0,timeout:15000},
     );
   };
   if (query.isLoading)
@@ -197,7 +191,7 @@ export default function ConstructionExecutionPanel({
         </Button>
       </div>
     );
-  const busy = mutation.isPending || upload.isPending;
+  const busy = mutation.isPending || upload.isPending || locating;
   const submitErrors=constructionSubmitErrors(doc,draft);
   const qrBlock = (
     <div className="space-y-3 text-sm">
@@ -241,10 +235,6 @@ export default function ConstructionExecutionPanel({
             size="sm"
             variant={stage === value ? 'default' : 'outline'}
             aria-pressed={stage === value}
-            disabled={
-              (value === 'sign' && !doc.appointmentAt) ||
-              (value !== 'appointment' && value !== 'sign' && !signed)
-            }
             onClick={() => setStage(value)}
           >
             {index + 1}. {label}
@@ -256,36 +246,7 @@ export default function ConstructionExecutionPanel({
           <p className="text-sm">
             预约上门时间：{doc.appointmentAt ? formatDateTime(doc.appointmentAt) : '尚未填写'}
           </p>
-          {!locked && !signed ? (
-            <>
-              <Calendar mode="single" selected={date} onSelect={setDate} />
-              <label className="block text-sm">
-                预约上门时间
-                <Input
-                  aria-label="预约上门时间"
-                  type="time"
-                  value={time}
-                  onChange={(event) => setTime(event.target.value)}
-                />
-              </label>
-              <Button
-                disabled={busy || !date || !/^\d{2}:\d{2}$/.test(time)}
-                onClick={() => {
-                  if (!date) return;
-                  const value = new Date(date);
-                  const [hour, minute] = time.split(':').map(Number);
-                  value.setHours(hour, minute, 0, 0);
-                  mutation.mutate({
-                    action: 'appointment',
-                    revision: doc.revision,
-                    appointmentAt: value.toISOString(),
-                  });
-                }}
-              >
-                保存预约上门时间
-              </Button>
-            </>
-          ) : null}
+          {!locked&&!signed&&<label className="block text-sm">预约上门时间<Input aria-label="预约上门时间" type="datetime-local" value={appointment} disabled={busy} onChange={event=>{const value=event.target.value;setAppointment(value);if(value&&Number.isFinite(Date.parse(value)))mutation.mutate({action:'appointment',revision:doc.revision,appointmentAt:new Date(value).toISOString()});}}/></label>}
         </div>
       ) : null}
       {stage === 'sign' ? (
@@ -301,8 +262,8 @@ export default function ConstructionExecutionPanel({
               ) : null}
             </>
           ) : (
-            <Button disabled={busy || locked || !doc.appointmentAt} onClick={sign}>
-              点击签到
+            <Button disabled={busy || locked} onClick={sign}>
+              {locating?'正在定位…':mutation.isPending?'正在签到…':'点击签到'}
             </Button>
           )}
         </div>
@@ -448,7 +409,7 @@ export default function ConstructionExecutionPanel({
 
         </div>
       ) : null}
-      {!readOnly&&!doc.state.submittedAt&&<div className="space-y-2 border-t pt-4"><div className="flex gap-3"><Button variant="outline" disabled={locked||busy||!signed} onClick={()=>mutation.mutate({action:'save',revision:doc.revision,draft})}>暂存</Button><Button disabled={locked||busy||!signed||stage!=='finish'||submitErrors.length>0} onClick={()=>mutation.mutate({action:'submit',revision:doc.revision,draft})}>提交</Button></div><p className="text-sm text-muted-foreground">{locked?'当前施工任务不可办理。':!signed?'请先完成预约上门和签到。':stage!=='finish'?'填写施工资料后，请在完工影像节点提交。':submitErrors.length?'请补齐：'+submitErrors.join('、'):''}</p></div>}
+      {!readOnly&&!doc.state.submittedAt&&<div className="space-y-2 border-t pt-4"><div className="flex gap-3"><Button variant="outline" disabled={locked||busy} onClick={()=>mutation.mutate({action:'save',revision:doc.revision,draft})}>暂存</Button><Button disabled={locked||busy||!signed||stage!=='finish'||submitErrors.length>0} onClick={()=>mutation.mutate({action:'submit',revision:doc.revision,draft})}>提交</Button></div><p className="text-sm text-muted-foreground">{locked?'当前施工任务不可办理。':!signed?'可先填写和暂存资料，提交前需完成预约上门和签到。':stage!=='finish'?'填写施工资料后，请在完工影像节点提交。':submitErrors.length?'请补齐：'+submitErrors.join('、'):''}</p></div>}
       {stage === 'customer' ? qrBlock : null}
       <Dialog open={qrOpen} onOpenChange={setQrOpen}>
         <DialogContent>
