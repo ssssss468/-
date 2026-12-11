@@ -231,6 +231,13 @@ export class TicketSupportService {
         typeof source.salesUserId === 'string'
           ? source.salesUserId
           : null;
+      const salesName =
+        source &&
+        typeof source === 'object' &&
+        'salesName' in source &&
+        typeof (source as { salesName?: unknown }).salesName === 'string'
+          ? (source as { salesName: string }).salesName
+          : null;
       return {
         ...item,
         projectId: context.projectId,
@@ -238,6 +245,7 @@ export class TicketSupportService {
         projectManagerName: context.projectManagerName,
         contractNo: context.contractNo,
         salesUserId,
+        salesName,
       };
     });
   }

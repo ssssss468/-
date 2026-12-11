@@ -24,6 +24,8 @@ const optionalTime = z
 export const contractDeliverySourceSchema = z
   .object({
     salesUserId: z.string().trim().max(100).default(''),
+    /** ERP 订单的销售员姓名（无平台账号，仅有姓名；展示优先于 salesUserId）。 */
+    salesName: z.string().trim().max(100).default(''),
     serviceLevel: z.string().trim().max(100).default(''),
     surveyTicketNo: z.string().trim().max(64).default(''),
     acceptanceRequirement: z.enum(ACCEPTANCE_REQUIREMENTS).nullable().default(null),
@@ -79,6 +81,13 @@ export const deliveryFieldValuesSchema = z
     plannedConstructionEnd: optionalTime.default(''),
     constructionStaffId: optionalId.default(''),
     debugStaffId: optionalId.default(''),
+    /** 服务商确认页填写的「施工清单」飞书在线文档链接，点击可直接查看。 */
+    constructionChecklistUrl: z
+      .string()
+      .trim()
+      .max(3000)
+      .default('')
+      .refine((v) => !v || /^https?:\/\//i.test(v), '施工清单请填写 http(s) 链接'),
     constructionDraft: z
       .object({
         procedureName: z.string().max(200).optional(),
@@ -160,6 +169,7 @@ export const manualDeliveryCreateSchema = z
     debugMode: z.enum(['onsite', 'remote', 'none']),
     source: contractDeliverySourceSchema.pick({
       salesUserId: true,
+      salesName: true,
       serviceLevel: true,
       surveyTicketNo: true,
       acceptanceRequirement: true,
@@ -169,8 +179,7 @@ export const manualDeliveryCreateSchema = z
   .strict()
   .superRefine((body, context) => {
     const required: Array<[string, string, Array<string>]> = [
-      [body.source.salesUserId, '销售员', ['source', 'salesUserId']],
-      [body.source.surveyTicketNo, '勘察单号', ['source', 'surveyTicketNo']],
+      [body.source.salesUserId || body.source.salesName, '销售员', ['source', 'salesUserId']],
       [body.values.province, '省', ['values', 'province']],
       [body.values.city, '市', ['values', 'city']],
       [body.values.district, '区', ['values', 'district']],

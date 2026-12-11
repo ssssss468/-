@@ -20,7 +20,7 @@ export default function AcceptanceExecutionPanel({ticketId,managerView=false,rea
   const doc=query.data;
   useEffect(()=>{if(doc){setFiles(doc.files);setNote(doc.note);}},[doc?.revision]);
   const mutation=useMutation({mutationFn:async(action:'save'|'submit')=>(await http.post<AcceptanceDocument>(api+'tickets/'+ticketId,{action,revision:doc!.revision,files,note})).data,
-    onSuccess:async(data)=>{cache.setQueryData(key,data);await Promise.all(['ticket','delivery-fields','my-work','m-ticket','tickets','delivery-acceptance'].map(k=>cache.invalidateQueries({queryKey:[k]})));toast.success(data.state==='complete'?'验收已完成':'验收资料已保存');},
+    onSuccess:async(data)=>{cache.setQueryData(key,data);await Promise.all(['ticket','delivery-fields','my-work','m-ticket','tickets','delivery-acceptance'].map(k=>cache.invalidateQueries({queryKey:[k]})));toast.success(data.state==='complete'?'提交成功':'暂存成功');},
     onError:error=>toast.error(getErrorMessage(error,'验收资料提交失败'))});
   if(query.isLoading)return <p>正在读取验收任务…</p>;
   if(!doc)return <p className="text-sm text-muted-foreground">{getErrorMessage(query.error,'验收任务尚未启动')}</p>;

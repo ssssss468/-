@@ -8,6 +8,8 @@ import { demoMode, onlineWorkPilot, pilotProject, pilotStaff, type CustomerIdent
 export const demoStaff: StaffIdentity[] = [
   { id: 'staff-chen', providerId: 'demo-provider', userId: 'staff-chen', openId: 'demo-chen', name: '陈工', phone: '400-000-0000' },
   { id: 'staff-li', providerId: 'demo-provider', userId: 'staff-li', openId: 'demo-li', name: '李工', phone: '400-000-0000' },
+  { id: 'staff-coordinator', providerId: 'demo-provider', userId: 'staff-coordinator', openId: 'demo-coordinator', name: '外派协调员' },
+  { id: 'staff-partner', providerId: 'demo-partner', userId: 'staff-partner', openId: 'demo-partner', name: '外派工程师' },
 ];
 const demoCustomer: CustomerIdentity = { id: 'demo-customer', name: '陈晓', phone: '13800138000' };
 const demoProject: WorkProject = {
@@ -155,7 +157,10 @@ export class WorkDirectory {
   async transferProviders(candidates: StaffIdentity[]): Promise<WorkTransferProvider[]> {
     const providerIds = [...new Set(candidates.flatMap((person) => person.providerId ? [person.providerId] : []))];
     if (!providerIds.length) return [];
-    const providers = demoMode() ? [{ record_id: 'demo-provider', fields: { 服务商名称: '艾科智泊' } }] :
+    const providers = demoMode() ? [
+      { record_id: 'demo-provider', fields: { 服务商名称: '艾科智泊' } },
+      { record_id: 'demo-partner', fields: { 服务商名称: '合作服务商' } },
+    ].filter((row) => providerIds.includes(row.record_id)) :
       await this.base.batchGet('providers', providerIds);
     return providers.flatMap((row) => {
       const id = row.record_id;
@@ -170,6 +175,12 @@ export class WorkDirectory {
     if (!/^rec[A-Za-z0-9]+$/.test(id) || (onlineWorkPilot() && !pilotStaff().includes(id))) return undefined;
     const row = await this.base.get('staff', id);
     return row?.fields['演示数据'] === true && !onlineWorkPilot() ? undefined : staffFrom(row);
+  }
+
+  async externalCoordinator() {
+    if (demoMode()) return demoStaff[2];
+    const id = process.env.AISERVICE_EXTERNAL_COORDINATOR_STAFF_ID?.trim();
+    return id ? this.transferTarget(id) : undefined;
   }
 
   async project(id: string, includeOwner = true): Promise<WorkProject> {

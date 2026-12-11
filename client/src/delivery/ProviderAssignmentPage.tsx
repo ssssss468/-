@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import ProviderAssignmentDetails from './ProviderAssignmentDetails';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -23,6 +24,7 @@ export default function ProviderAssignmentPage() {
     cache = useQueryClient();
   const [construction, setConstruction] = useState(''),
     [debug, setDebug] = useState(''),
+    [checklist, setChecklist] = useState(''),
     [detailsOpen, setDetailsOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -40,6 +42,7 @@ export default function ProviderAssignmentPage() {
     if (q.data) {
       setConstruction(q.data.constructionStaffId);
       setDebug(q.data.needsDebug ? q.data.debugStaffId : '');
+      setChecklist(q.data.constructionChecklistUrl ?? '');
     }
   }, [q.data]);
   const people = useInfiniteQuery({
@@ -109,10 +112,11 @@ export default function ProviderAssignmentPage() {
     staffData?: { items: { id: string; name: string }[] },
     staffLoading?: boolean,
     staffError?: unknown,
+    required = true,
   ) => (
     <div className="space-y-3">
       <div className="space-y-2">
-        <Label>{label.replace('服务商', '') + '服务商'} *</Label>
+        <Label>{label.replace('服务商', '') + '服务商'}{required ? ' *' : ''}</Label>
         <Select
           value={providerId || undefined}
           onValueChange={(v) => {
@@ -139,7 +143,7 @@ export default function ProviderAssignmentPage() {
         </Select>
       </div>
       <div className="space-y-2">
-        <Label>{label.replace('服务商', '')}人员 *</Label>
+        <Label>{label.replace('服务商', '')}人员{required ? ' *' : ''}</Label>
         <Select
           value={value || undefined}
           onValueChange={(v) => {
@@ -206,6 +210,19 @@ export default function ProviderAssignmentPage() {
                       调试服务商：{options.find((p) => p.id === q.data!.debugStaffId)?.name || '—'}
                     </p>
                   )}
+                  {q.data.constructionChecklistUrl ? (
+                    <p>
+                      施工清单：
+                      <a
+                        className="text-primary underline"
+                        href={q.data.constructionChecklistUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        点击查看文档
+                      </a>
+                    </p>
+                  ) : null}
 
                 </div>
               ) : q.data.canComplete ? (
@@ -214,15 +231,21 @@ export default function ProviderAssignmentPage() {
                   onSubmit={async (e) => {
                     e.preventDefault();
                     setError('');
-                    if (!construction || (q.data.needsDebug && !debug)) {
-                      setError('请填写必填服务商');
+                    if (!construction || !checklist.trim()) {
+                      setError('请填写施工服务商和施工清单');
                       return;
                     }
                     setBusy(true);
                     try {
+                      if (checklist && !/^https?:\/\//i.test(checklist.trim())) {
+                        setError('施工清单请填写 http(s) 链接');
+                        setBusy(false);
+                        return;
+                      }
                       await http.post(api + '/' + id + '/complete', {
                         constructionStaffId: construction,
                         debugStaffId: q.data.needsDebug ? debug : '',
+                        constructionChecklistUrl: checklist.trim(),
                         revision: q.data.revision,
                       });
                       await Promise.all([
@@ -240,10 +263,34 @@ export default function ProviderAssignmentPage() {
                   {people.isError && <p role="alert">{getApiErrorMessage(people.error)}</p>}
                   {field('施工服务商', construction, setConstruction, constructionProvider, setConstructionProvider, constructionStaff.data, constructionStaff.isLoading, constructionStaff.isError)}
                   {q.data.needsDebug ? (
-                    field('调试服务商', debug, setDebug, debugProvider, setDebugProvider, debugStaff.data, debugStaff.isLoading, debugStaff.isError)
+                    field('调试服务商', debug, setDebug, debugProvider, setDebugProvider, debugStaff.data, debugStaff.isLoading, debugStaff.isError, false)
                   ) : (
                     <p className="text-sm text-muted-foreground">无需调试</p>
                   )}
+                  <div className="space-y-2">
+                    <Label htmlFor="construction-checklist">施工清单（飞书在线文档链接） *</Label>
+                    <Input
+                      id="construction-checklist"
+                      type="url"
+                      inputMode="url"
+                      placeholder="https://xxx.feishu.cn/docs/..."
+                      value={checklist}
+                      onChange={(e) => setChecklist(e.target.value)}
+                    />
+                    {checklist && /^https?:\/\//i.test(checklist.trim()) && (
+                      <p className="text-sm text-muted-foreground">
+                        提交后将回填工单，点击可{' '}
+                        <a
+                          className="text-primary underline"
+                          href={checklist.trim()}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          查看文档
+                        </a>
+                      </p>
+                    )}
+                  </div>
                   {error && (
                     <p role="alert" className="text-destructive">
                       {error}

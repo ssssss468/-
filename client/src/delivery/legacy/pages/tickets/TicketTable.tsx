@@ -92,6 +92,8 @@ const deliveryColumns = (onEdit:(id:string)=>void):TableColumnsType<TicketItem> 
         <span onClick={(event) => event.stopPropagation()}>
           <UserDisplay value={[record.salesUserId]} size="small" />
         </span>
+      ) : record.salesName ? (
+        record.salesName
       ) : (
         '待补齐'
       ),

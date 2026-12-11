@@ -8,7 +8,7 @@ import {
   ConflictException,
   BadRequestException,
 } from '@nestjs/common';
-import { NeedLogin, CanRole, AuthNPaasService, DRIZZLE_DATABASE } from '@lark-apaas/fullstack-nestjs-core';
+import { NeedLogin, CanRole, DRIZZLE_DATABASE } from '@lark-apaas/fullstack-nestjs-core';
 import type { PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, asc, desc, eq, ilike, sql } from 'drizzle-orm';
 import { licenseApply, licenseFlowLog } from '../../database/schema';
@@ -58,7 +58,6 @@ export class LicenseController {
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
     private readonly approval: LicenseApprovalService,
-    private readonly auth: AuthNPaasService,
   ) {}
 
   onModuleInit() {
@@ -275,6 +274,7 @@ export class LicenseController {
     try {
       await this.approval.createInstance(
         created.id,
+        applyType,
         {
           licenseCode,
           applyTypeName: APPLY_TYPE_NAMES[applyType] ?? String(applyType),
@@ -288,15 +288,13 @@ export class LicenseController {
         userId,
         userName,
       );
-    } catch {
-      await this.approval.appendLog(
-        created.id,
-        'launch_failed',
-        '发起审批',
-        userName,
-        '飞书审批发起失败，请检查审批人配置或稍后重试',
-      );
-      throw new ConflictException('申请已保存，但飞书审批发起失败，可在列表中重新发起');
+    } catch (error) {
+      const reason =
+        error instanceof ConflictException || error instanceof BadRequestException
+          ? (error as Error).message
+          : '飞书审批发起失败，可在列表中重新发起';
+      await this.approval.appendLog(created.id, 'launch_failed', '发起审批', userName, reason);
+      throw new ConflictException(`申请已保存（编号 ${licenseCode}），但审批发起失败：${reason}`);
     }
     return { code: 0, data: { id: created.id, license_code: licenseCode } };
   }
@@ -312,6 +310,7 @@ export class LicenseController {
     if (![0, 5, 6].includes(row.applyStatus)) throw new ConflictException('当前状态不可重新发起审批');
     await this.approval.createInstance(
       row.id,
+      row.applyTypeCode,
       {
         licenseCode: row.licenseCode,
         applyTypeName: APPLY_TYPE_NAMES[row.applyTypeCode] ?? String(row.applyTypeCode),
@@ -321,7 +320,6 @@ export class LicenseController {
         parkCode: row.parkCode ?? '',
         applyUserName: userName,
         remark: row.remark ?? '',
-        // 备注保留原申请内容，重发时在飞书表单备注中说明是重新发起。
       },
       userId,
       userName,
@@ -377,43 +375,6 @@ export class LicenseController {
       body.remark || (body.is_agree ? '审核通过' : '审核退回'),
     );
     return { code: 0, data: { id: row.id } };
-  }
-
-  // ---------- 审批人配置 ----------
-
-  @CanRole(['aiservice_admin'])
-  @Get('approvers')
-  approvers() {
-    return this.approval.listApprovers();
-  }
-
-  @CanRole(['aiservice_admin'])
-  @Post('approvers/save')
-  approversSave(@Body() body: unknown, @Req() req: OperatorRequest) {
-    return this.approval.saveApprover(
-      body as { id?: string; level: number; approverUserId: string; approverName: string; enabled?: boolean },
-      req.userContext.userId,
-    );
-  }
-
-  @CanRole(['aiservice_admin'])
-  @Post('approvers/remove')
-  approversRemove(@Body() body: { id?: string }) {
-    return this.approval.removeApprover(body?.id ?? '');
-  }
-
-  @CanRole(['aiservice_admin'])
-  @Post('approvers/test')
-  async approversTest(@Body() body: unknown, @Req() req: OperatorRequest) {
-    // 校验当前配置能否全部转换为飞书 user_id（配置保存后自检入口）。
-    const rows = await this.approval.listApprovers();
-    const enabled = rows.filter((row) => row.enabled);
-    if (!enabled.length) throw new ConflictException('尚未配置启用的审批人');
-    const map = await this.auth.getBatchLarkUserIds(enabled.map((row) => row.approverUserId));
-    const failed = enabled.filter((_, index) => !map[index]);
-    if (failed.length)
-      throw new ConflictException(`以下审批人无法关联飞书用户：${failed.map((row) => row.approverName).join('、')}`);
-    return { code: 0, data: { ok: true, count: enabled.length } };
   }
 
   // ---------- 内部 ----------

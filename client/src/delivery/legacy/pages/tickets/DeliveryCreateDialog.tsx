@@ -1,4 +1,3 @@
-import SurveyApprovalField from '../../../SurveyApprovalField';
 import RegionSelect from './RegionSelect';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -45,7 +44,6 @@ import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import DeliveryLocationPicker from '../ticket-detail/DeliveryLocationPicker';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { useCreateDeliveryTicket } from './useTickets';
-import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 type Values = z.input<typeof manualDeliveryCreateSchema>;
 type Result = z.output<typeof manualDeliveryCreateSchema>;
@@ -87,6 +85,7 @@ interface ErpContractItem {
   customerName: string | null;
   approvalStatus: string;
   owner: string | null;
+  salesName?: string | null;
 }
 
 export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
@@ -123,6 +122,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
       debugMode: 'none',
       source: {
         salesUserId: '',
+        salesName: '',
         serviceLevel: '',
         surveyTicketNo: '',
         acceptanceRequirement: null,
@@ -174,6 +174,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     form.setValue('debugMode', data.debugMode);
     form.setValue('source', {
       salesUserId: data.source.salesUserId,
+      salesName: data.source.salesName ?? '',
       serviceLevel: SERVICE_LEVELS.find(level=>level===data.source.serviceLevel)??'',
       surveyTicketNo: data.source.surveyTicketNo,
       acceptanceRequirement: data.source.acceptanceRequirement,
@@ -216,7 +217,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
   );
   const source = context.data?.source;
   const sourceBlock = (
-    name: 'source.salesUserId' | 'source.surveyTicketNo' | 'source.acceptanceRequirement',
+    name: 'source.salesUserId' | 'source.acceptanceRequirement',
     label: string,
     value: ReactNode,
   ) => (
@@ -366,6 +367,8 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                   '销售员',
                   source?.salesUserId ? (
                     <UserDisplay value={[source.salesUserId]} size="small" />
+                  ) : form.watch('source.salesName') ? (
+                    form.watch('source.salesName')
                   ) : null,
                 )}
                 <FormField control={form.control} name="source.serviceLevel" render={({field})=>(<FormItem><FormLabel>服务等级</FormLabel><Select value={field.value||undefined} onValueChange={field.onChange}><FormControl><SelectTrigger aria-label="服务等级"><SelectValue placeholder="请选择服务等级"/></SelectTrigger></FormControl><SelectContent>{SERVICE_LEVELS.map(level=><SelectItem key={level} value={level}>{level}</SelectItem>)}</SelectContent></Select><FormMessage/></FormItem>)}/>
@@ -385,29 +388,6 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                     ? ACCEPTANCE_REQUIREMENT_LABELS[source.acceptanceRequirement]
                     : null,
                 )}
-                {sourceBlock('source.surveyTicketNo', '勘察单号', source?.surveyTicketNo)}
-                <div className="space-y-2"><p className="text-sm font-medium">勘察工单审批流</p><SurveyApprovalField contractId={contractId}/></div>
-                <div className="sm:col-span-2">
-                  {read(
-                    '勘察清单',
-                    source?.surveyAttachmentNo === source?.surveyTicketNo &&
-                      source?.surveyAttachments.length ? (
-                      <div className="space-y-1">
-                        {source.surveyAttachments.map((file) => (
-                          <UniversalLink
-                            key={file.url}
-                            to={file.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="block text-primary underline"
-                          >
-                            {file.name}
-                          </UniversalLink>
-                        ))}
-                      </div>
-                    ) : null,
-                  )}
-                </div>
               </div>
               {context.isLoading ? (
                 <Skeleton className="h-10 w-full" />

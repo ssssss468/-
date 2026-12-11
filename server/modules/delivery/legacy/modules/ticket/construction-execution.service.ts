@@ -1,3 +1,4 @@
+import {resolveCheckinAddress} from './amap-checkin-address';
 import {constructionSubmitErrors} from '@shared/delivery-source/task-submit-validation';
 import { AcceptanceExecutionService } from './acceptance-execution.service';
 import { BriefingService } from './briefing.service';
@@ -93,6 +94,14 @@ export class ConstructionExecutionService {
     )
       throw new BadRequestException('当前不能办理施工执行');
     if (body.revision !== doc.revision) throw new ConflictException('工单已更新，请刷新后重试');
+    if(body.action==='qr'){
+      if(!doc.needsCustomer)throw new BadRequestException('本工单无需施工扫码验收');
+      if(state.customerToken)return doc;
+      state.customerToken=randomBytes(32).toString('hex');
+      await this.persist(row,state,{updatedBy:operatorId},doc.revision);
+      await this.support.writeLog(id,'construction_acceptance_qr','生成施工客户验收二维码（未提交，不推进流程）',operatorId);
+      return this.get(id);
+    }
     if (state.completedAt || state.submittedAt)
       throw new BadRequestException('施工资料已提交，不能重复修改');
     const now = new Date(),
@@ -105,20 +114,22 @@ export class ConstructionExecutionService {
       content = '预约上门时间：' + body.appointmentAt;
     } else if (body.action === 'sign') {
       if (!row.appointmentAt) throw new BadRequestException('请先填写预约上门时间后再签到');
-      if (state.signIn || row.checkinAt) throw new BadRequestException('已签到，请勿重复签到');
+      const repairing=state.signIn?.longitude===0&&state.signIn?.latitude===0;
+      if ((state.signIn || row.checkinAt)&&!repairing) throw new BadRequestException('已签到，请勿重复签到');
+      const address=await resolveCheckinAddress(body.longitude,body.latitude);
       state.signIn = {
-        time: now.toISOString(),
+        time: state.signIn?.time??now.toISOString(),
         longitude: body.longitude,
         latitude: body.latitude,
-        address: '',
+        address,
       };
-      patch.checkinAt = now;
+      patch.checkinAt = row.checkinAt??now;
       patch.actualStart = row.actualStart ?? now;
       patch.status = 'in_progress';
-      content = '施工首次签到';
+      content = repairing?'补充真实签到位置（保留原签到时间）':'施工首次签到';
       recordType = 'checkin';
     } else {
-      if (!state.signIn && !row.checkinAt) throw new BadRequestException('请先完成签到');
+      if (body.action==='submit'&&!state.signIn&&!row.checkinAt) throw new BadRequestException('提交前请先完成签到');
       state.draft = body.draft;
       content = body.action === 'save' ? '保存施工执行资料（未提交）' : '保存当日进度';
       if (body.action === 'progress') {
@@ -144,7 +155,7 @@ export class ConstructionExecutionService {
         state.submittedAt = now.toISOString();
         content = '完工影像提交';
         if (doc.needsCustomer) {
-          state.customerToken = randomBytes(32).toString('hex');
+          state.customerToken ??= randomBytes(32).toString('hex');
           patch.status = 'pending_customer_acceptance';
           content += '，生成客户验收二维码';
         } else {
@@ -194,7 +205,6 @@ export class ConstructionExecutionService {
     if (
       row.ticketType !== 'delivery' ||
       !state.customerToken ||
-      !state.submittedAt ||
       row.status === 'cancelled' ||
       !/^[a-f0-9]{64}$/.test(state.customerToken) ||
       !timingSafeEqual(Buffer.from(token), Buffer.from(state.customerToken))
@@ -209,6 +219,7 @@ export class ConstructionExecutionService {
       ticketNo: row.ticketNo,
       projectName: fields.projectName,
       receivedAt: state.customerReceivedAt,
+      ready: !!state.submittedAt&&row.status==='pending_customer_acceptance',
     };
   }
   async confirmCustomer(id: string, token: string): Promise<CustomerAcceptanceView> {

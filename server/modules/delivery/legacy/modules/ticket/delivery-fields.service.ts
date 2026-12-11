@@ -166,7 +166,7 @@ export class DeliveryFieldsService {
     const fields: string[] = [];
     if (!doc.contractId) fields.push('销售合同');
     if (!doc.projectId) fields.push('关联项目');
-    if (!doc.source.salesUserId) fields.push('销售员');
+    if (!doc.source.salesUserId && !doc.source.salesName) fields.push('销售员');
     if (!doc.source.acceptanceRequirement) fields.push('验收要求');
     if (
       !doc.values.serviceAddress ||
@@ -178,7 +178,6 @@ export class DeliveryFieldsService {
     }
     if (doc.values.latitude === null || doc.values.longitude === null)
       fields.push('服务地址（经纬度）');
-    if (!doc.surveyTicketNo) fields.push('勘察单号');
     if (!doc.values.parkingContact) fields.push('车场联系人');
     if (!doc.values.parkingContactPhone) fields.push('车场联系人联系方式');
     if (!doc.projectManagerName) fields.push('项目负责人');

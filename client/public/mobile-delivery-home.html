@@ -355,18 +355,6 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
         <textarea class="control" id="fAcceptReq" rows="2" placeholder="待选择合同" disabled style="background:#f8f9fb;"></textarea>
       </div>
 
-      <div class="field">
-        <div class="lab"><span class="req">*</span> 勘察单号 <span class="hint">选合同后自动带出</span></div>
-        <button type="button" class="trigger" id="fSurveyNo" readonly-ctx="1">
-          <span class="val placeholder">待选择合同</span>
-        </button>
-      </div>
-
-      <div class="field">
-        <div class="lab">勘察清单 <span class="hint" id="fSurveyListHint">选合同后自动列出</span></div>
-        <textarea class="control" id="fSurveyList" rows="2" placeholder="待选择合同" disabled style="background: #f8f9fb;"></textarea>
-      </div>
-
     </div>
 
     <div class="group-title">服务信息</div>
@@ -525,9 +513,13 @@ function ticketsFromUrl(){
 }
 
 var ONLINE_HOME = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/home';
-/* ---------- 妙搭环境与归档库接口 ---------- */
+/* ---------- 妙搭环境与合同接口（与 PC 端创建弹窗同一取数链路） ---------- */
 var MIAODA_APP_BASE = '/app/app_17jva2s4uvj';
-var CONTRACTS_API = MIAODA_APP_BASE + '/api/delivery-migrated/archive/contracts?page=1&pageSize=50&status=effective';
+/* 销售合同下拉：ERP 台账（合同管理应用 openapi），keyword 搜索 + 分页；选中后 ensure 落地本地拿 contractId。
+ * 与 PC 端 DeliveryCreateDialog 的 /api/delivery-migrated/delivery/erp-contracts + /erp-contracts/ensure 完全一致。 */
+var ERP_CONTRACTS_API = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/erp-contracts';
+var ERP_CONTRACT_ENSURE_API = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/erp-contracts/ensure';
+var CONTRACT_PAGE_SIZE = 30;
 function detectMiaodaOrigin(){
   var h = location.hostname || '';
   if (/(^|\.)feishuapp\.com$/.test(h) || /(^|\.)miaoda\.feishu\.cn$/.test(h)) return true;
@@ -540,7 +532,6 @@ function detectMiaodaOrigin(){
   return false;
 }
 var IS_MIAODA_ORIGIN = detectMiaodaOrigin();
-var contractsLoadState = 'demo'; /* demo | loading | live | failed */
 
 /* 自动发现应用 CSRF token（x-suda-csrf-token）：
    妙搭为 cookie 双提交模式——cookie suda-csrf-token 即 token，直接读；
@@ -574,12 +565,12 @@ function discoverSudaCsrf(){
   });
 }
 
-/* 归档库记录 → 页面合同对象（归档库不含销售员/验收要求/勘察单号，选中时异步拉 create-context 补全） */
+/* 归档库记录 → 页面合同对象（选中时异步拉 create-context 补全） */
 function mapLiveContract(it){
   return {
     id: it.docNo, name: it.title,
     recordId: it.id || '',
-    salesman: '', acceptReq: '', surveyNo: '', buildReq: '', surveyList: '',
+    salesman: '', acceptReq: '', buildReq: '',
     acceptReqCode: '', salesUserId: '', /* create-context 回填（提交真实接口用） */
     ctxLoaded: false,
     orderNo: it.orderNo || '',
@@ -593,12 +584,31 @@ function mapLiveContract(it){
   };
 }
 
-/* 选中实时合同后拉 create-context 补全 source（销售员/服务等级/勘察单号/验收要求枚举） */
+/* ERP 台账记录 → 页面合同对象（与 PC 端 ErpContractItem 字段一致） */
+function mapErpContract(it){
+  return {
+    id: it.docNo, name: it.title || it.docNo,
+    recordId: it.recordId || '',
+    customerName: it.customerName || '',
+    approvalStatus: it.approvalStatus || '',
+    salesman: it.salesName || '',
+    acceptReq: '', buildReq: '',
+    acceptReqCode: '', salesUserId: '',
+    ctxLoaded: false,
+    orderNo: '',
+    debugMode: '', needConstruction: false,
+    projectName: it.title || '',
+    live: true, erp: true,
+    contractId: '' /* ensure 落地后回填本地合同 UUID */
+  };
+}
+
+/* 选中实时合同后拉 create-context 补全 source（销售员/服务等级/验收要求枚举） */
 function loadContractContext(c){
   if (!c || !c.live || c.ctxLoaded) return;
   c.ctxLoaded = true; /* 防重复拉取 */
   var token = miaodaCsrfToken();
-  var url = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/contracts/' + encodeURIComponent(c.recordId) + '/create-context';
+  var url = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/contracts/' + encodeURIComponent(c.contractId || c.recordId) + '/create-context';
   fetch(url, {credentials:'include', headers:{'accept':'application/json', 'x-suda-csrf-token': token}})
     .then(function(r){ return r.ok ? r.json() : null; })
     .then(function(ctx){
@@ -606,8 +616,8 @@ function loadContractContext(c){
       var s = ctx.source || {};
       c.salesUserId = s.salesUserId || '';
       c.acceptReqCode = s.acceptanceRequirement || '';
-      c.surveyNo = s.surveyTicketNo || c.surveyNo;
       c.serviceLevel = s.serviceLevel || '';
+      c.orderNo = ctx.orderNo || c.orderNo || '';
       c.needConstruction = !!ctx.needConstruction; c.debugMode = ctx.debugMode;
       if (state.contract === c) { $('constructionDates').hidden = !c.needConstruction; $('fBuildReq').value = c.needConstruction ? '需施工' : '无需施工'; $('fDebugReq').value = ({none:'无需调试',remote:'线上调试',onsite:'线下调试'})[c.debugMode] || ''; }
       /* 映射表：枚举 → 中文展示（与 PC 端 i2 映射一致） */
@@ -615,49 +625,62 @@ function loadContractContext(c){
       c.acceptReq = AR_MAP[s.acceptanceRequirement] || c.acceptReq;
       /* UI 回填（若用户当前还选着这份合同） */
       if (state.contract === c) {
-        /* 实时合同的销售员保持「以合同记录为准」提示，不用空的 salesman 覆盖 */
-        if (!c.live) setTriggerVal($('fSalesman'), c.salesman, true);
         var ar = $('fAcceptReq');
         if (c.acceptReq) { ar.value = c.acceptReq; $('fAcceptReqHint').textContent = '已自动带出'; }
-        setTriggerVal($('fSurveyNo'), c.surveyNo, true);
       }
     })
     .catch(function(){ c.ctxLoaded = false; /* 失败允许重试 */ });
 }
 
-function loadContractsLive(){
-  if (!IS_MIAODA_ORIGIN) { return; /* 非妙搭环境保持演示数据 */ }
-  contractsLoadState = 'loading';
-  discoverSudaCsrf().then(function(token){
-    var headers = token ? {'x-suda-csrf-token': token} : {};
-    return fetch(CONTRACTS_API, {credentials:'include', headers: headers})
-      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function(j){
-        var items = (j.items || []).filter(function(x){ return x.docType === 'sales_contract'; });
-        if (!items.length) throw new Error('归档库无有效合同');
-        CONTRACTS = items.map(mapLiveContract);
-        contractsLoadState = 'live';
-        showToast('已加载 ' + CONTRACTS.length + ' 份有效合同（归档库实时）');
-      });
-  }).catch(function(e){
-    contractsLoadState = 'failed';
-    showToast('归档合同加载失败(' + (e.message || e) + ')，使用演示数据');
-  });
+/* ERP 台账合同搜索（与 PC 端同一接口）：keyword + 分页，返回 Promise */
+function searchErpContracts(keyword, page){
+  var token = miaodaCsrfToken();
+  var url = ERP_CONTRACTS_API + '?keyword=' + encodeURIComponent(keyword || '') +
+    '&page=' + page + '&pageSize=' + CONTRACT_PAGE_SIZE;
+  return fetch(url, {credentials:'include', headers: token ? {'x-suda-csrf-token': token} : {}})
+    .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function(j){
+      var items = (j.items || []).map(mapErpContract);
+      return { items: items, total: j.total || items.length, page: page, hasMore: !!j.hasMore };
+    });
 }
 
-/* 关联订单：实时合同取记录自带 orderNo；演示合同走演示映射 */
+/* 选中 ERP 合同后 ensure 落地本地 dly_contract，拿真实 contractId（与 PC 端一致） */
+function ensureErpContract(c){
+  var token = miaodaCsrfToken();
+  return fetch(ERP_CONTRACT_ENSURE_API, {
+    credentials:'include', method:'POST',
+    headers: Object.assign({'accept':'application/json','content-type':'application/json'}, token ? {'x-suda-csrf-token': token} : {}),
+    body: JSON.stringify({
+      recordId: c.recordId, docNo: c.id, title: c.name,
+      customerName: c.customerName || null,
+      approvalStatus: c.approvalStatus || '',
+      owner: c.salesman || null,
+      salesName: c.salesman || null
+    })
+  }).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function(j){
+      if (!j || !j.contractId) throw new Error(j && j.error || '合同同步失败');
+      c.contractId = j.contractId;
+      return j;
+    });
+}
+
+/* 关联订单：ERP 合同取 create-context 回填的 orderNo（同步已落地，state.contract 优先）；演示合同走演示映射 */
 function ordersFor(cid){
+  if (state.contract && state.contract.id === cid && state.contract.live)
+    return state.contract.orderNo ? [{id:state.contract.orderNo, name:state.contract.orderNo}] : [];
   var c = CONTRACTS.filter(function(x){ return x.id === cid; })[0];
   if (c && c.live) return c.orderNo ? [{id:c.orderNo, name:c.orderNo}] : [];
   return ORDERS_BY_CONTRACT[cid] || [];
 }
 
-/* ---------- 演示数据（归档库加载失败/非妙搭环境时兜底） ---------- */
+/* ---------- 演示数据（非妙搭环境时兜底；线上走 ERP 台账接口） ---------- */
 var CONTRACTS = [
-  {id:'DOC-202612-004', name:'【评审测试20261207】stage-acceptance-online-basic', salesman:'苏柳方', acceptReq:'按合同验收标准执行线上验收', surveyNo:'KC-202612-004', buildReq:'含 2 次现场勘察与 1 次联合调试', surveyList:'1. 出入口道闸 2. 收费系统 3. 监控点位'},
-  {id:'DOC-202612-003', name:'【评审测试20261207】stage-debugging-onsite-basic',  salesman:'苏柳方', acceptReq:'现场调试完成后出具调试报告', surveyNo:'KC-202612-003', buildReq:'设备上电联调，含旧系统切换', surveyList:'1. 服务器机房 2. 网络拓扑 3. 前端设备'},
-  {id:'DOC-202612-002', name:'【评审测试20261207】stage-debugging-remote-basic',  salesman:'苏柳方', acceptReq:'远程调试验收，截图留存',     surveyNo:'KC-202612-002', buildReq:'远程接入调试，无需到场', surveyList:'1. 远程接入账号 2. 带宽检测'},
-  {id:'DOC-202612-001', name:'【评审测试20261207】none-online-basic',             salesman:'苏柳方', acceptReq:'按乙方交付清单逐项验收',     surveyNo:'KC-202612-001', buildReq:'标准交付流程', surveyList:'1. 交付清单核对'}
+  {id:'DOC-202612-004', name:'【评审测试20261207】stage-acceptance-online-basic', salesman:'苏柳方', acceptReq:'按合同验收标准执行线上验收', buildReq:'含 2 次现场勘察与 1 次联合调试'},
+  {id:'DOC-202612-003', name:'【评审测试20261207】stage-debugging-onsite-basic',  salesman:'苏柳方', acceptReq:'现场调试完成后出具调试报告', buildReq:'设备上电联调，含旧系统切换'},
+  {id:'DOC-202612-002', name:'【评审测试20261207】stage-debugging-remote-basic',  salesman:'苏柳方', acceptReq:'远程调试验收，截图留存',     buildReq:'远程接入调试，无需到场'},
+  {id:'DOC-202612-001', name:'【评审测试20261207】none-online-basic',             salesman:'苏柳方', acceptReq:'按乙方交付清单逐项验收',     buildReq:'标准交付流程'}
 ];
 var ORDERS_BY_CONTRACT = {
   'DOC-202612-004':[{id:'REVIEW-stage-acceptance-online-basic',name:'REVIEW-stage-acceptance-online-basic'}],
@@ -834,8 +857,7 @@ function openTicketDetail(t){
     ['施工要求', t.buildReq],
     ['调试要求', t.debugReq],
     ['验收要求', t.acceptReq],
-    ['勘察单号', t.surveyNo],
-    ['勘察清单', t.surveyList],
+    ['施工清单', t.checklist],
     ['省/市/区', [t.province, t.city, t.district].filter(Boolean).join(' / ')],
     ['经纬度', t.latlng],
     ['详细地址', t.address],
@@ -870,7 +892,7 @@ function badgeClass(node){
 /* ---------- 底部弹出面板（通用选择器） ---------- */
 var sheet = {
   el:null, mask:null, listEl:null, searchEl:null, searchWrap:null, titleEl:null,
-  items:[], onSelect:null, searchable:false,
+  items:[], onSelect:null, searchable:false, onSearch:null,
   init:function(){
     var self = this;
     this.el = $('sheet'); this.mask = $('sheetMask');
@@ -878,21 +900,53 @@ var sheet = {
     this.searchWrap = $('sheetSearchWrap'); this.titleEl = $('sheetTitle');
     $('sheetClose').addEventListener('click', function(){ self.close(); });
     this.mask.addEventListener('click', function(){ self.close(); });
-    this.searchEl.addEventListener('input', function(){ self.render(this.value); });
+    /* ERP 合同搜索模式：输入防抖后走服务端搜索；普通模式仍本地过滤 */
+    this.searchEl.addEventListener('input', function(){
+      if (self.onSearch){
+        clearTimeout(self._searchTimer);
+        self._searchTimer = setTimeout(function(){ self.onSearch(self.searchEl.value); }, 400);
+      } else {
+        self.render(this.value);
+      }
+    });
   },
   open:function(opts){
     this.items = opts.items; this.onSelect = opts.onSelect;
+    this.onSearch = opts.onSearch || null;
     this.searchable = !!opts.searchable;
     this.titleEl.textContent = opts.title || '请选择';
     this.searchWrap.style.display = this.searchable ? 'block' : 'none';
-    this.searchEl.value = '';
-    this.render('');
+    this.searchEl.value = opts.initialSearch || '';
+    this.render(this.searchEl.value);
     this.mask.classList.add('show');
     this.el.classList.add('show');
   },
   close:function(){
     this.mask.classList.remove('show');
     this.el.classList.remove('show');
+    this.onSearch = null;
+  },
+  /* 服务端搜索结果直接渲染（跳过本地过滤） */
+  renderSearchResults:function(list){
+    var self = this;
+    this.listEl.innerHTML = '';
+    if (!list.length){
+      this.listEl.innerHTML = '<div class="sheet-empty">无匹配结果</div>';
+      return;
+    }
+    list.forEach(function(it){
+      var div = document.createElement('div');
+      div.className = 'opt' + (it.selected ? ' selected' : '');
+      div.innerHTML = '<span style="flex:1;min-width:0;">' + escapeHtml(it.text) +
+        (it.sub ? '<span class="sub">' + escapeHtml(it.sub) + '</span>' : '') + '</span>' +
+        (it.selected ? '<span class="check">✓</span>' : '');
+      div.addEventListener('click', function(){
+        if (!it.raw) return; /* 占位行（加载中/未找到/错误）不响应 */
+        self.close();
+        self.onSelect && self.onSelect(it);
+      });
+      self.listEl.appendChild(div);
+    });
   },
   render:function(kw){
     var self = this;
@@ -922,40 +976,63 @@ var sheet = {
 };
 
 /* ---------- 字段交互 ---------- */
-// 销售合同（搜索选择；妙搭环境实时取归档库，否则演示数据）
+// 销售合同（与 PC 端一致：ERP 台账搜索 + 分页；输入防抖搜服务端，选中后 ensure 落地）
+var erpSearchPage = 1, erpSearchTotal = 0;
 $('fContract').addEventListener('click', function(){
-  if (contractsLoadState === 'loading'){ showToast('合同加载中，请稍候…'); return; }
-  sheet.open({
-    title: contractsLoadState === 'live' ? '选择销售合同（归档库）' : '选择销售合同（演示数据）',
-    searchable:true,
-    items: CONTRACTS.map(function(c){
-      return {text:c.id + ' · ' + c.name, raw:c, selected: state.contract && state.contract.id===c.id};
-    }),
-    onSelect:function(it){ applyContract(it.raw); }
-  });
+  if (!IS_MIAODA_ORIGIN){ showToast('本地文件不能调用合同接口，请打开线上建单入口'); return; }
+  openErpContractSheet();
 });
+function openErpContractSheet(){
+  sheet.open({
+    title: '选择销售合同（ERP 台账）',
+    searchable: true,
+    items: [{text: '正在加载…', raw: null}],
+    onSelect: function(it){ pickErpContract(it.raw); },
+    onSearch: function(kw){
+      erpSearchPage = 1;
+      fetchErpPage(erpSearchPage, kw);
+    }
+  });
+  fetchErpPage(1, '');
+}
+function fetchErpPage(page, keyword){
+  searchErpContracts(keyword, page).then(function(res){
+    erpSearchTotal = res.total;
+    var items = res.items.length ? res.items.map(function(c){
+      return {text: c.id + ' · ' + c.name + (c.customerName ? '（' + c.customerName + '）' : ''), raw: c,
+        selected: !!(state.contract && state.contract.id === c.id)};
+    }) : [{text: '未找到匹配合同', raw: null}];
+    sheet.renderSearchResults(items);
+    sheet.titleEl.textContent = '选择销售合同（ERP 台账 共' + res.total + '份）';
+  }).catch(function(e){
+    sheet.renderSearchResults([{text: '合同加载失败(' + (e.message || e) + ')，请重试', raw: null}]);
+  });
+}
+/* ERP 合同选中：ensure 落地拿 contractId 再应用 */
+function pickErpContract(c){
+  if (!c) return;
+  showToast('正在同步合同…');
+  ensureErpContract(c).then(function(){
+    applyContract(c);
+  }).catch(function(e){
+    showToast('合同同步失败：' + (e.message || e));
+  });
+}
 function applyContract(c){
   state.contract = c;
   state.order = null; /* 换合同则重置关联订单 */
   clearTrigger($('fOrder'), '请先选择销售合同');
   setTriggerVal($('fContract'), c.id + ' · ' + c.name);
   $('fContract').classList.remove('invalid');
-  // 自动带出：验收要求 / 勘察单号 / 施工要求 / 勘察清单（实时合同的销售员接口只有员工ID无姓名，见下方提示）
-  if (c.live) {
-    /* 归档库合同：create-context 仅返回 salesUserId（无姓名），不显示无意义的ID，提示去 PC 端按合同编号查 */
-    clearTrigger($('fSalesman'), '以合同记录为准（PC 端按合同编号查）');
-  } else {
-    setTriggerVal($('fSalesman'), c.salesman, true);
-  }
+  // 自动带出：验收要求（其余由 create-context 异步回填；ERP 合同的销售员以姓名展示）
+  setTriggerVal($('fSalesman'), c.salesman || '', true);
+  if (!c.salesman) clearTrigger($('fSalesman'), '以合同记录为准（PC 端按合同编号查）');
   $('fSalesman').classList.remove('invalid');
   var ar = $('fAcceptReq');
-  ar.value = c.acceptReq; ar.disabled = false; ar.style.background = '#fff';
+  ar.value = c.acceptReq || ''; ar.disabled = false; ar.style.background = '#fff';
   ar.classList.remove('invalid');
-  $('fAcceptReqHint').textContent = '已自动带出';
-  setTriggerVal($('fSurveyNo'), c.surveyNo, true);
-  $('fSurveyNo').classList.remove('invalid');
-  $('fBuildReq').value = c.buildReq;
-  $('fSurveyList').value = c.surveyList || ''; $('fSurveyList').disabled = true; $('fSurveyList').style.background = '#f8f9fb'; var slHint = $('fSurveyListHint'); if (slHint) slHint.textContent = c.surveyList ? '已自动列出（不可编辑）' : '该合同未配置勘察清单'; $('fSurveyList').disabled = true; $('fSurveyList').style.background = '#f8f9fb'; var slHint = $('fSurveyListHint'); if (slHint) slHint.textContent = c.surveyList ? '已自动列出（不可编辑）' : '该合同未配置勘察清单';
+  $('fAcceptReqHint').textContent = c.acceptReq ? '已自动带出' : '待选择合同';
+  $('fBuildReq').value = c.buildReq || '';
   showToast('已选择合同，请补充关联订单与服务等级');
   /* 实时合同：异步拉 create-context 补全 source（提交真实接口必需） */
   loadContractContext(c);
@@ -1060,7 +1137,6 @@ function validateForm(){
   if (!state.contract){ /* 已在上面标记 */ } else markOk($('fSalesman'));
   var ar = $('fAcceptReq');
   if (!ar.value.trim()){ markFail(ar); errs.push('验收要求'); } else markOk(ar);
-  if (!state.contract){ /* 同合同 */ } else markOk($('fSurveyNo'));
   if (!state.province){ markFail($('fProvince')); errs.push('省'); } else markOk($('fProvince'));
   if (!state.city){ markFail($('fCity')); errs.push('市'); } else markOk($('fCity'));
   if (!state.district){ markFail($('fDistrict')); errs.push('区'); } else markOk($('fDistrict'));
@@ -1082,8 +1158,9 @@ function buildTicketPayload(){
   return {
     ticketNo: null, /* 由 PC 端/后端生成 */
     contract: c ? c.id + ' · ' + c.name : '',
-    contractId: c ? c.id : '',
+    contractId: c ? (c.contractId || c.id) : '',
     contractRecordId: c && c.live ? (c.recordId || '') : '',
+    erpContractId: c && c.contractId ? c.contractId : '', /* ensure 落地后的本地合同 UUID */
     contractLive: !!(c && c.live),
     projectName: '', /* 创建后由指定人员关联项目 */
     order: state.order ? state.order.name : '',
@@ -1095,8 +1172,7 @@ function buildTicketPayload(){
     buildReq: $('fBuildReq').value.trim(),
     debugReq: $('fDebugReq').value.trim(),
     acceptReq: $('fAcceptReq').value.trim(),
-    surveyNo: state.contract ? state.contract.surveyNo : '',
-    surveyList: $('fSurveyList').value.trim(),
+    checklist: '', /* 施工清单：创建后由服务商确认页填写回填 */
     province: state.province || '',
     city: state.city || '',
     district: state.district || '', town: $('fTown').value.trim(),
@@ -1140,20 +1216,19 @@ function miaodaCsrfToken(){
 
 function submitTicketToApi(p){
   if (!IS_MIAODA_ORIGIN) return Promise.resolve({ok:false,error:'本地文件不能提交到PC或发送群卡片，请打开线上建单入口'});
-  if (!p.contractRecordId) return Promise.resolve({ok:false, error:'当前合同非归档库实时数据（演示合同），无法提交真实工单，请刷新页面加载实时合同'});
+  if (!p.erpContractId) return Promise.resolve({ok:false, error:'当前合同未同步落地（演示合同），无法提交真实工单，请重新选择实时合同'});
   var ticketUuid = null;
-  /* payload：与 PC 端创建弹窗 schema 完全一致 */
+  /* payload：与 PC 端创建弹窗 schema 完全一致（勘察单号已下线，不再提交） */
   var ll = (p.latlng || '').replace(/，/g, ',').split(',');
   var lng = parseFloat(ll[0]), lat = parseFloat(ll[1]);
   var body = {
-    contractId: p.contractRecordId,   /* 合同 UUID（归档库 id） */
+    contractId: p.erpContractId,   /* 合同 UUID（ensure 落地后的本地 dly_contract id） */
     orderNo: p.order,
     needConstruction: false,
     debugMode: 'none',
     source: {
       salesUserId: p.salesUserId || '',
       serviceLevel: (p.sla || '').replace(/^SLA-/i, 'SLA-'),
-      surveyTicketNo: p.surveyNo || '',
       acceptanceRequirement: p.acceptReqCode || ''
     },
     values: {
@@ -1174,7 +1249,7 @@ function submitTicketToApi(p){
     'x-suda-csrf-token': miaodaCsrfToken()
   };
   /* ① create-context：拿合同 source 三件套与 salesUserId */
-  var ctxUrl = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/contracts/' + encodeURIComponent(p.contractRecordId) + '/create-context';
+  var ctxUrl = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/contracts/' + encodeURIComponent(p.erpContractId) + '/create-context';
   return fetch(ctxUrl, {credentials:'include', headers:{'accept':'application/json', 'x-suda-csrf-token': miaodaCsrfToken()}})
     .then(function(r){ return r.json(); })
     .then(function(ctx){
@@ -1185,7 +1260,6 @@ function submitTicketToApi(p){
       var s = (ctx && ctx.source) || {};
       body.source.salesUserId = s.salesUserId || '';
       body.source.serviceLevel = s.serviceLevel || body.source.serviceLevel;
-      body.source.surveyTicketNo = s.surveyTicketNo || '';
       body.source.acceptanceRequirement = s.acceptanceRequirement || null;
       /* ② 创建工单 */
       return fetch(MIAODA_APP_BASE + '/api/delivery-migrated/tickets/delivery', {
@@ -1281,7 +1355,6 @@ function resetForm(){
   var ar = $('fAcceptReq');
   ar.value = ''; ar.disabled = true; ar.style.background = '#f8f9fb';
   $('fAcceptReqHint').textContent = '选合同后自动带出';
-  clearTrigger($('fSurveyNo'), '待选择合同'); var sl = $('fSurveyList'); sl.value = ''; sl.disabled = true; sl.style.background = '#f8f9fb'; var slHint = $('fSurveyListHint'); if (slHint) slHint.textContent = '选合同后自动列出'; var sl = $('fSurveyList'); sl.value = ''; sl.disabled = true; sl.style.background = '#f8f9fb'; var slHint = $('fSurveyListHint'); if (slHint) slHint.textContent = '选合同后自动列出';
   document.querySelectorAll('.invalid').forEach(function(el){ el.classList.remove('invalid'); });
   $('fLatLng').value = '';
 }
@@ -1297,7 +1370,7 @@ sheet.init();
 $('dtClose').addEventListener('click', closeTicketDetail);
 $('detailMask').addEventListener('click', closeTicketDetail);
 renderTickets();
-loadContractsLive(); /* 妙搭环境实时拉归档库合同；否则保持演示数据 */
+/* 合同改为选择时实时搜索 ERP 台账（与 PC 端一致），无需页面加载时预拉 */
 </script>
 </body>
 </html>
@@ -1360,7 +1433,6 @@ function resetForm(){
   var ar = $('fAcceptReq');
   ar.value = ''; ar.disabled = true; ar.style.background = '#f8f9fb';
   $('fAcceptReqHint').textContent = '选合同后自动带出';
-  clearTrigger($('fSurveyNo'), '待选择合同'); var sl = $('fSurveyList'); sl.value = ''; sl.disabled = true; sl.style.background = '#f8f9fb'; var slHint = $('fSurveyListHint'); if (slHint) slHint.textContent = '选合同后自动列出'; var sl = $('fSurveyList'); sl.value = ''; sl.disabled = true; sl.style.background = '#f8f9fb'; var slHint = $('fSurveyListHint'); if (slHint) slHint.textContent = '选合同后自动列出';
   document.querySelectorAll('.invalid').forEach(function(el){ el.classList.remove('invalid'); });
   $('fLatLng').value = '';
 }
@@ -1376,7 +1448,7 @@ sheet.init();
 $('dtClose').addEventListener('click', closeTicketDetail);
 $('detailMask').addEventListener('click', closeTicketDetail);
 renderTickets();
-loadContractsLive(); /* 妙搭环境实时拉归档库合同；否则保持演示数据 */
+/* 合同改为选择时实时搜索 ERP 台账（与 PC 端一致），无需页面加载时预拉 */
 </script>
 </body>
 </html>

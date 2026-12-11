@@ -38,6 +38,11 @@ import {
 } from '@shared/delivery-source/delivery-fields';
 const CONFIG = 'delivery-provider-group',
   key = (id: string) => 'delivery-provider-assignment:' + id;
+/** 与 directory.service 同算法：底表 record_id → 稳定 uuid（providers/staff 两类）。 */
+const uuidKind = (kind: string, id: string) => {
+  const h = createHash('sha256').update('delivery:' + kind + ':' + id).digest('hex');
+  return h.slice(0, 8) + '-' + h.slice(8, 12) + '-4' + h.slice(13, 16) + '-8' + h.slice(17, 20) + '-' + h.slice(20, 32);
+};
 const configSchema = z
   .object({
     userId: z.string().regex(/^\d+$/),
@@ -225,6 +230,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       needsDebug: r?.dispatchMode !== 'none',
       constructionStaffId: readDeliveryFieldValues(r?.deliveryFields).constructionStaffId,
       debugStaffId: readDeliveryFieldValues(r?.deliveryFields).debugStaffId,
+      constructionChecklistUrl: readDeliveryFieldValues(r?.deliveryFields).constructionChecklistUrl,
       canRetry: roles.includes('aiservice_admin'),
       canComplete: job.state === 'pending' && (await this.member(job, user)),
     };
@@ -237,8 +243,9 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       ? await this.db.select({ name: staff.name }).from(staff)
           .where(eq(staff.platformUserId, document.source.salesUserId)).limit(1)
       : [];
+    const salesName = sales[0]?.name ?? document.source.salesName ?? null;
     const surveyApprovals = row.contractId ? await this.surveyApprovals.forContract(row.contractId) : undefined;
-    return { document, surveyApprovals, people: assignment.selectedStaff, salesName: sales[0]?.name ?? null,
+    return { document, surveyApprovals, people: assignment.selectedStaff, salesName,
       ticketNo: assignment.ticketNo, contractName: assignment.contractName ?? null,
       title: row.title, createdAt: row.createdAt.toISOString() };
   }
@@ -262,26 +269,55 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       .offset((page - 1) * 30);
     return { items: rows.slice(0, 30), hasMore: rows.length > 30 };
   }
-  /** 服务商下拉（第一级）：启用中的服务商档案。 */
+  /** 服务商下拉（第一级）：底表 A1 服务商档案（准入通过且仍在合作）。 */
   async providerOptions(id: string, user: string, roles: string[]) {
     await this.get(id, user, roles);
-    const rows = await this.db
-      .select({ id: serviceProvider.id, name: serviceProvider.name })
-      .from(serviceProvider)
-      .where(eq(serviceProvider.status, 'active'))
-      .orderBy(serviceProvider.name, serviceProvider.id);
-    return { items: rows };
+    const data = await this.base.search(
+      'providerArchive',
+      ['服务商名称', '准入状态', '是否仍在合作'],
+      undefined,
+      undefined,
+      500,
+    );
+    const seen = new Map<string, { id: string; name: string }>();
+    for (const row of data.items ?? []) {
+      const name = text(row.fields['服务商名称']).trim();
+      const admit = text(row.fields['准入状态']).trim();
+      const coop = text(row.fields['是否仍在合作']).trim();
+      if (!name || admit !== '通过' || coop === '否') continue;
+      const key = text(row.fields['服务商ID']).trim() || row.record_id || '';
+      if (!key || seen.has(key)) continue;
+      seen.set(key, { id: uuidKind('providers', key), name });
+    }
+    const items = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
+    return { items };
   }
-  /** 某服务商下的联系人姓名（第二级）：按服务商过滤的启用执行人员。 */
+  /** 某服务商下的联系人姓名（第二级）：底表 A5 服务商联系人（角色状态启用）。 */
   async providerStaffOptions(id: string, providerId: string, user: string, roles: string[]) {
     await this.get(id, user, roles);
     if (!providerId) return { items: [] };
-    const rows = await this.db
-      .select({ id: staff.id, name: staff.name })
-      .from(staff)
-      .where(and(eq(staff.providerId, providerId), eq(staff.status, 'active')))
-      .orderBy(staff.name, staff.id);
-    return { items: rows };
+    const data = await this.base.search(
+      'providerContacts',
+      ['姓名', '服务商ID', '角色状态'],
+      undefined,
+      undefined,
+      500,
+    );
+    const seen = new Map<string, { id: string; name: string }>();
+    for (const row of data.items ?? []) {
+      const name = text(row.fields['姓名']).trim();
+      const status = text(row.fields['角色状态']).trim();
+      const provKey = text(row.fields['服务商ID']).trim();
+      if (!name || status !== '启用') continue;
+      // 前端传回的是 providers 派生 id，需要按底表服务商ID匹配；兼容本地 uuid 直接传 record 派生 id 的场景
+      const matches = provKey === providerId || uuidKind('providers', provKey) === providerId;
+      if (!matches) continue;
+      const key = row.record_id || '';
+      if (!key || seen.has(key)) continue;
+      seen.set(key, { id: uuidKind('staff', key), name });
+    }
+    const items = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
+    return { items };
   }
   async notify(id: string, operator: string) {
     const job = await this.job(id),
@@ -422,28 +458,102 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       )
         throw new ConflictException('工单已更新或开始执行，请刷新后重试');
       const needsDebug = row.dispatchMode !== 'none';
-      if (needsDebug && !body.debugStaffId) throw new BadRequestException('请填写调试服务商');
       if (!needsDebug && body.debugStaffId)
         throw new BadRequestException('无需调试的工单不填写调试服务商');
       const selected = [...new Set([body.constructionStaffId, body.debugStaffId].filter(Boolean))];
-      const people = await tx
+      // 人员可来自底表 A5（派生 id），本地 staff 表没有的自动落库（无飞书账号也允许，
+      // 调试个人通知对无账号人员跳过）；只拦本地存在但已停用的。
+      const local = await tx
         .select({
           id: staff.id,
           name: staff.name,
           status: staff.status,
-          platformUserId: staff.platformUserId,
         })
         .from(staff)
         .where(inArray(staff.id, selected));
-      if (
-        people.length !== selected.length ||
-        people.some((p) => p.status !== 'active' || !p.platformUserId)
-      )
-        throw new BadRequestException('请选择已绑定飞书账号的启用执行人员');
+      const localById = new Map(local.map((p) => [p.id, p]));
+      const missing = selected.filter((sid) => !localById.has(sid));
+      const people = [
+        ...local.map((p) => ({ id: p.id, name: p.name })),
+        ...missing.map((sid) => ({ id: sid, name: '' })),
+      ];
+      if (missing.length) {
+        const archive = await this.base.search(
+          'providerContacts',
+          ['姓名', '服务商ID'],
+          undefined,
+          undefined,
+          500,
+        );
+        const byDerivedId = new Map<string, { name: string; providerKey: string }>();
+        for (const r of archive.items ?? []) {
+          const name = text(r.fields['姓名']).trim();
+          const rid = r.record_id || '';
+          if (!name || !rid) continue;
+          byDerivedId.set(uuidKind('staff', rid), { name, providerKey: text(r.fields['服务商ID']).trim() });
+        }
+        // 服务商档案也一并落库，保证 staff.providerId 外键语义完整
+        const providerNames = new Map<string, string>();
+        const providerRows = await this.base.search(
+          'providerArchive',
+          ['服务商名称', '服务商ID'],
+          undefined,
+          undefined,
+          500,
+        );
+        for (const r of providerRows.items ?? []) {
+          const pKey = text(r.fields['服务商ID']).trim() || r.record_id || '';
+          const pName = text(r.fields['服务商名称']).trim();
+          if (pKey && pName && !providerNames.has(pKey)) providerNames.set(pKey, pName);
+        }
+        for (const sid of missing) {
+          const meta = byDerivedId.get(sid);
+          if (!meta)
+            throw new BadRequestException('所选人员不在服务商联系人底表中，请重新选择');
+          const [providerId, providerName] = (() => {
+            const pKey = meta.providerKey;
+            if (!pKey) return [null as string | null, null as string | null];
+            const pid = uuidKind('providers', pKey);
+            return [pid, providerNames.get(pKey) ?? null];
+          })();
+          if (providerId && providerName)
+            await tx
+              .insert(serviceProvider)
+              .values({
+                id: providerId,
+                providerNo: 'BASE-' + meta.providerKey,
+                name: providerName,
+                providerType: 'external',
+              })
+              .onConflictDoNothing();
+          await tx
+            .insert(staff)
+            .values({
+              id: sid,
+              staffNo: 'BASE-' + sid.slice(0, 8),
+              name: meta.name,
+              phone: '-',
+              staffType: 'provider_engineer',
+              providerId,
+              status: 'active',
+            })
+            .onConflictDoNothing();
+          localById.set(sid, { id: sid, name: meta.name, status: 'active' });
+        }
+      }
+      const inactive = selected.filter(
+        (sid) => localById.get(sid)?.status && localById.get(sid)!.status !== 'active',
+      );
+      if (inactive.length)
+        throw new BadRequestException('所选执行人员已停用，请重新选择');
+      const selectedNames = selected.map(
+        (sid) => localById.get(sid)?.name || '',
+      );
       const values = {
         ...readDeliveryFieldValues(row.deliveryFields),
         constructionStaffId: body.constructionStaffId,
         debugStaffId: body.debugStaffId,
+        constructionChecklistUrl: body.constructionChecklistUrl,
       };
       await tx
         .update(ticket)
@@ -477,7 +587,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           updatedAt: new Date(),
         })
         .where(eq(sysParam.paramKey, key(id)));
-      if (needsDebug) await this.debugNotifications.enqueue(tx, id, body.debugStaffId, user);
+      if (needsDebug && body.debugStaffId)
+        await this.debugNotifications.enqueue(tx, id, body.debugStaffId, user);
       await tx
         .insert(ticketLog)
         .values({
@@ -485,10 +596,13 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           action: 'provider_assignment_completed',
           content:
             '服务商确认已回填工单：施工服务商 ' +
-            people.find((p) => p.id === body.constructionStaffId)?.name +
-            (needsDebug
-              ? '；调试服务商 ' + people.find((p) => p.id === body.debugStaffId)?.name
-              : '；无需调试') +
+            selectedNames[selected.indexOf(body.constructionStaffId)] +
+            (needsDebug && body.debugStaffId
+              ? '；调试服务商 ' + selectedNames[selected.indexOf(body.debugStaffId)]
+              : needsDebug
+                ? '；调试服务商待定'
+                : '；无需调试') +
+            '；施工清单已登记' +
             '；施工节点进入待施工',
           operator: user,
         });

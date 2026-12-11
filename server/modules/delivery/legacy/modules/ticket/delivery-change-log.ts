@@ -79,6 +79,8 @@ export function describeContractSourceChanges(
     lines.push(
       '销售员：' + (!after.salesUserId ? '取消指定' : before.salesUserId ? '重新指定' : '已指定'),
     );
+  if ((before.salesName ?? '') !== (after.salesName ?? ''))
+    lines.push(`销售员姓名：${show(before.salesName ?? '')} → ${show(after.salesName ?? '')}`);
   if (before.serviceLevel !== after.serviceLevel)
     lines.push(`服务等级：${show(before.serviceLevel)} → ${show(after.serviceLevel)}`);
   if (before.surveyTicketNo !== after.surveyTicketNo)
