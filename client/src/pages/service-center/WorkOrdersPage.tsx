@@ -129,6 +129,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
   const [visitTime, setVisitTime] = useState('');
   const [remote, setRemote] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
+  const [externalOpen, setExternalOpen] = useState(false);
   const [visitProvider, setVisitProvider] = useState('');
   const [visitTarget, setVisitTarget] = useState('');
   const [visitNote, setVisitNote] = useState('');
@@ -180,16 +181,18 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
       void client.invalidateQueries({ queryKey: ['work-list'] });
 
       if ('transferred' in updated) {
+        const title = label === '派单' ? '工单已派单' :
+          label === '申请外派' ? '已交外派协调员' :
+          label === '外派派单' ? '已指派外派上门人员' : '工单已内部转派';
         if (updated.notification === 'pending') {
-          toast.warning(label === '派单' ? '工单已派单，飞书卡片待发送' : '工单已转派，飞书卡片待发送', {
+          toast.warning(title + '，飞书卡片待发送', {
             id: feedbackId, description: '系统会自动重试，接单人也可从「我的工单」打开。', duration: 10000, closeButton: true,
           });
-          if (label === '转派') {
+          if (label !== '派单') {
             await query.refetch();
             return;
           }
         } else {
-          const title = label === '派单' ? '工单已派单' : '工单已转派';
           toast.success(title + (updated.notification === 'sent' ? '，飞书已受理卡片发送' : ''), {
             id: feedbackId, duration: 5000, closeButton: true,
           });
@@ -197,6 +200,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
         client.removeQueries({ queryKey: ['work-detail', id, staff], exact: true });
         navigate(back, { replace: true, state: { transferred: true } });
       } else {
+        if (updated.canAccept) acceptanceRequested.current = false;
         client.setQueryData(['work-detail', id, staff], updated);
         if (label === '重试发送') {
           if (updated.transferNotification?.status === 'sent') {
@@ -268,19 +272,30 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
   </div>;
 
   const onsite = ticket.stage === 'visit';
+  const coordinating = ticket.stage === 'coordination';
   const remoteSelected = remote || ticket.mode === 'remote';
   const canFinish = ticket.canHandle && (onsite ? !!ticket.appointment && ticket.visit?.state !== 'pending' : remoteSelected);
   const providers = ticket.transferProviders ?? [];
-  const transferPeople = providers.find((provider) => provider.id === visitProvider)?.staff ?? [];
+  const selectedProvider = coordinating ? providers.find((provider) => provider.id === visitProvider) : providers[0];
+  const transferPeople = selectedProvider?.staff ?? [];
   const projectPath = myOrdersPath + '/' + id + '/project' + (back.includes('?') ? back.slice(back.indexOf('?')) : '');
   function openAppointment(transfer: boolean) {
+    if (externalOpen) setVisitNote('');
     setAppointmentOpen(true);
     setTransferOpen(transfer);
+    setExternalOpen(false);
     if (!transfer) {
       setVisitProvider('');
       setVisitTarget('');
       setVisitNote('');
     }
+  }
+  function openExternalRequest() {
+    setCancelOpen(false);
+    setAppointmentOpen(true);
+    setTransferOpen(true);
+    setExternalOpen(true);
+    setVisitNote('');
   }
 
   function saveAppointment(event: FormEvent<HTMLFormElement>) {
@@ -296,16 +311,26 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
 
   function submitTransfer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!visitProvider || !visitTarget || !visitNote.trim()) return;
-    void act('转派', {
-      type: 'transferVisit', providerId: visitProvider, staffId: visitTarget, note: visitNote,
+    if (externalOpen && !coordinating) {
+      void act('申请外派', { type: 'requestExternalVisit', note: visitNote, communication: onsite ? undefined : communication });
+      return;
+    }
+    if (!selectedProvider || !visitTarget) return;
+    if (coordinating) {
+      void act('外派派单', { type: 'assignExternalVisit', providerId: selectedProvider.id, staffId: visitTarget, note: visitNote.trim() });
+      return;
+    }
+    if (!visitNote.trim()) return;
+    void act('内部转派', {
+      type: 'transferVisit', providerId: selectedProvider.id, staffId: visitTarget, note: visitNote,
       communication: onsite ? undefined : communication,
     });
   }
   return <div className="work-page">
     <Link className="work-back" to={back}><ArrowLeft size={17} />返回我的工单</Link>
     <header className="work-heading">
-      <div><h1>{ticket.canAccept || ticket.canHandle || ticket.canAssign ? '工单处理' : '工单详情'}</h1>
+      <div><h1>{coordinating && (ticket.canAccept || ticket.canAssignExternal) ? '外派协调' :
+        ticket.canAccept || ticket.canHandle || ticket.canAssign ? '工单处理' : '工单详情'}</h1>
         <p>{ticket.number} · {ticket.projectName}</p></div>
       <Status status={ticket.status} historical={ticket.historical} awaitingVisit={ticket.awaitingVisit} />
     </header>
@@ -351,9 +376,9 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
           {ticket.serviceResponsibility && <p className="work-muted">{ticket.serviceResponsibility}</p>}
         </section>}
 
-        {(ticket.canAssign || ticket.canHandle || ticket.appointment) && <section className="work-panel">
+        {(ticket.canAssign || ticket.canHandle || ticket.canAssignExternal || ticket.appointment) && <section className="work-panel">
           <div className="work-section-heading">
-            <h2>{onsite ? '上门处理' : '接单处理'}</h2>
+            <h2>{coordinating ? '指定外派服务商与人员' : onsite ? '上门处理' : '接单处理'}</h2>
             {ticket.canAssign && <Button variant="outline" aria-expanded={assigning} disabled={!!busy} onClick={() => setAssigning(!assigning)}>派单</Button>}
           </div>
           {ticket.canAssign && assigning && <form className="work-form" onSubmit={(event) => {
@@ -401,8 +426,10 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
                 disabled={!!busy} onClick={() => { setAppointmentOpen(false); setRemote(true); }}>远程处理</Button>
               <Button variant={appointmentOpen && !transferOpen ? 'default' : 'outline'}
                 disabled={!!busy} onClick={() => openAppointment(false)}>预约上门</Button>
-              <Button variant={appointmentOpen && transferOpen ? 'default' : 'outline'}
-                disabled={!!busy} onClick={() => openAppointment(true)}>转派上门</Button>
+              <Button variant={appointmentOpen && transferOpen && !externalOpen ? 'default' : 'outline'}
+                disabled={!!busy} onClick={() => openAppointment(true)}>内部转派</Button>
+              <Button variant={appointmentOpen && externalOpen ? 'default' : 'outline'}
+                disabled={!!busy} onClick={openExternalRequest}>申请外派</Button>
             </fieldset>
           </>}
           {onsite && ticket.communication && <dl className="work-fields work-result-entry">
@@ -421,8 +448,10 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
               setVisitNote('');
               setAppointmentOpen(!appointmentOpen || transferOpen);
             }}>{appointmentOpen && !transferOpen ? '取消调整' : ticket.appointment ? '调整预约' : '预约上门'}</Button>
-            <Button variant="outline" disabled={!!busy} aria-expanded={appointmentOpen && transferOpen}
-              onClick={() => { setCancelOpen(false); openAppointment(true); }}>转派上门</Button>
+            <Button variant="outline" disabled={!!busy} aria-expanded={appointmentOpen && transferOpen && !externalOpen}
+              onClick={() => { setCancelOpen(false); openAppointment(true); }}>内部转派</Button>
+            <Button variant="outline" disabled={!!busy} aria-expanded={appointmentOpen && externalOpen}
+              onClick={openExternalRequest}>申请外派</Button>
             {ticket.appointment && <Button variant="outline" disabled={!!busy} aria-expanded={cancelOpen} onClick={() => {
               setAppointmentOpen(false);
               setCancelOpen(!cancelOpen);
@@ -444,32 +473,43 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
             <input id="visit-time" type="datetime-local" required value={visitTime} disabled={!!busy} onChange={(event) => setVisitTime(event.target.value)} />
             <Button type="submit" disabled={!!busy || !visitTime || (!onsite && !communicationReady)}>提交上门预约</Button>
           </form>}
-          {ticket.canHandle && appointmentOpen && transferOpen && <form className="work-form work-resolution-form" onSubmit={submitTransfer}>
-            <h3>转派上门处理</h3>
+          {ticket.canHandle && appointmentOpen && externalOpen && <form className="work-form work-resolution-form" onSubmit={submitTransfer}>
+            <h3>申请外派上门</h3>
+            {ticket.externalCoordinator ? <>
+              <p className="work-muted">工单将交给 {ticket.externalCoordinator}，由其安排外派服务商和人员。{ticket.appointment ? '提交后原预约将取消。' : ''}</p>
+              <label htmlFor="external-note">外派说明</label>
+              <textarea id="external-note" required maxLength={300} rows={3} disabled={!!busy} value={visitNote}
+                onChange={(event) => setVisitNote(event.target.value)} />
+              <Button type="submit" disabled={!!busy || !visitNote.trim() || (!onsite && !communicationReady)}>提交外派申请</Button>
+            </> : <p className="work-muted">外派协调员暂不可用，请联系管理员。</p>}
+          </form>}
+          {(ticket.canAssignExternal || (ticket.canHandle && appointmentOpen && transferOpen && !externalOpen)) && <form className="work-form work-resolution-form" onSubmit={submitTransfer}>
+            <h3>{coordinating ? '外派上门派单' : '内部转派上门'}</h3>
             <p className="work-muted">{ticket.appointment ? '转派后原预约会取消，新处理人接单后重新预约。' :
               '转派后由新处理人接单，并和客户预约上门时间。'}</p>
             {providers.length ? <>
-              <label htmlFor="visit-provider">转派服务商</label>
+              {coordinating ? <><label htmlFor="visit-provider">外派服务商</label>
               <select id="visit-provider" required value={visitProvider} disabled={!!busy} onChange={(event) => {
                 setVisitProvider(event.target.value);
                 setVisitTarget('');
               }}>
                 <option value="">请选择服务商</option>
                 {providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
-              </select>
+              </select></> : <p className="work-muted">所属服务商 · {selectedProvider?.name}</p>}
               <label htmlFor="visit-target">上门人员</label>
-              <select id="visit-target" required value={visitTarget} disabled={!!busy || !visitProvider} onChange={(event) => setVisitTarget(event.target.value)}>
-                <option value="">{visitProvider ? '请选择上门人员' : '请先选择服务商'}</option>
+              <select id="visit-target" required value={visitTarget} disabled={!!busy || !selectedProvider} onChange={(event) => setVisitTarget(event.target.value)}>
+                <option value="">{selectedProvider ? '请选择上门人员' : '请先选择服务商'}</option>
                 {transferPeople.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
               </select>
-              <label htmlFor="visit-note">转派说明</label>
-              <textarea id="visit-note" required maxLength={300} rows={3} disabled={!!busy} value={visitNote}
+              <label htmlFor="visit-note">{coordinating ? '派单留言（选填）' : '转派说明'}</label>
+              <textarea id="visit-note" required={!coordinating} maxLength={300} rows={3} disabled={!!busy} value={visitNote}
                 placeholder="给接单人留言，例如现场情况、待处理事项或注意事项"
                 onChange={(event) => setVisitNote(event.target.value)} />
-              <Button type="submit" disabled={!!busy || !visitProvider || !visitTarget || !visitNote.trim() || (!onsite && !communicationReady)}>
-                确认转派
+              <Button type="submit" disabled={!!busy || !selectedProvider || !visitTarget ||
+                (!coordinating && (!visitNote.trim() || (!onsite && !communicationReady)))}>
+                {coordinating ? '确认外派' : '确认内部转派'}
               </Button>
-            </> : <p className="work-muted">暂无可转派人员，请联系管理员核对服务商归属和飞书账号绑定。</p>}
+            </> : <p className="work-muted">{coordinating ? '暂无可外派人员。' : '同服务商下暂无可内部转派的人员。'}</p>}
           </form>}
           {ticket.canHandle && <>
             {onsite && !!ticket.appointment && !appointmentOpen && !cancelOpen && <div className="work-checkin">
@@ -547,12 +587,17 @@ function WorkOrdersContent() {
   const { id } = useParams();
   const isProject = useMatch('/my-work-orders/:id/project');
   const [params, setParams] = useSearchParams();
-  const staff = params.get('demoStaff') === 'staff-li' ? 'staff-li' : 'staff-chen';
+  const demoStaffOptions = {
+    'staff-chen': '陈工', 'staff-li': '李工', 'staff-coordinator': '外派协调员', 'staff-partner': '外派工程师',
+  };
+  const requestedStaff = params.get('demoStaff');
+  const staff = requestedStaff && Object.prototype.hasOwnProperty.call(demoStaffOptions, requestedStaff)
+    ? requestedStaff : 'staff-chen';
   const view = params.get('view');
   const tab = filters.find((item) => item.value === (view === 'history' ? 'closed' : view))?.value ?? 'waiting';
   const suffix = new URLSearchParams();
   if (tab !== 'waiting') suffix.set('view', tab);
-  if (import.meta.env.DEV && staff === 'staff-li') suffix.set('demoStaff', 'staff-li');
+  if (import.meta.env.DEV && staff !== 'staff-chen') suffix.set('demoStaff', staff);
   const query = suffix.size ? '?' + suffix.toString() : '';
   const [search, setSearch] = useState('');
   const list = useQuery({ queryKey: ['work-list', staff], queryFn: () => workList(staff), enabled: !id, retry: false });
@@ -574,9 +619,9 @@ function WorkOrdersContent() {
       <label htmlFor="demo-staff">演示处理人</label>
       <select id="demo-staff" value={staff} onChange={(event) => {
         setSearch('');
-        setParams(event.target.value === 'staff-li' ? { demoStaff: 'staff-li' } : {});
+        setParams(event.target.value === 'staff-chen' ? {} : { demoStaff: event.target.value });
       }}>
-        <option value="staff-chen">陈工</option><option value="staff-li">李工</option>
+        {Object.entries(demoStaffOptions).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
       </select>
     </div>}
     {list.isError ? <section className="work-panel"><Feedback message={notice(list.error)} /></section> :

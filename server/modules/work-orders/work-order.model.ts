@@ -13,6 +13,7 @@ export interface WorkTask {
   contactedAt?: string;
   communication?: WorkCommunication;
   transferMessage?: { from: string; note: string };
+  originatingProviderId?: string;
   acceptedAt?: string;
   endedAt?: string;
   notify?: boolean;

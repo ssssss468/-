@@ -258,7 +258,8 @@ export class WorkStore {
           content: JSON.stringify({
             schema: '2.0',
             config: { width_mode: 'compact', enable_forward: false },
-            header: { template: 'blue', title: { tag: 'plain_text', content: pilotProject() ? '艾服务 · 测试待接单' : '艾服务 · 待接单' } },
+            header: { template: 'blue', title: { tag: 'plain_text', content: taskStage(ticket) === 'coordination'
+              ? '艾服务 · 待外派协调' : pilotProject() ? '艾服务 · 测试待接单' : '艾服务 · 待接单' } },
             body: { direction: 'vertical', elements: [
               { tag: 'div', text: { tag: 'plain_text', content: ticket.projectName + '\n工单号 ' + ticket.number + (visitTime ? '\n预约上门 · ' + visitTime : '') } },
               ...(handoff ? [{ tag: 'div', text: { tag: 'plain_text', content: handoff.from + ' 的转派说明\n' + handoff.note } }] : []),
