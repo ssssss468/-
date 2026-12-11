@@ -118,7 +118,7 @@ export default function ConstructionExecutionPanel({
         setQrOpen(true);
       }
       toast.success(
-        body.action === 'save' ? '已暂存' : body.action === 'submit' ? '施工资料已提交' : body.action === 'sign' ? '已签到' : body.action === 'appointment' ? '预约上门时间已自动保存' : '已保存',
+        body.action === 'save' ? '暂存成功' : body.action === 'submit' ? '提交成功' : body.action === 'sign' ? '已签到' : body.action === 'appointment' ? '预约上门时间已自动保存' : '已保存',
       );
     },
     onError: (error: unknown) => toast.error(getErrorMessage(error, '施工操作失败')),
@@ -143,6 +143,7 @@ export default function ConstructionExecutionPanel({
     },
     retry: false,
     onSuccess: ({ category, file }) => {
+      toast.success('上传成功');
       setDraft((current) =>
         current
           ? {
@@ -301,7 +302,7 @@ export default function ConstructionExecutionPanel({
                 ))}
                 {!locked ? (
                   <Input
-                    type="file"
+                    type="file" className="text-transparent file:text-foreground"
                     aria-label={rule.label}
                     accept="image/*"
                     disabled={busy || (draft.files[rule.key]?.length ?? 0) >= rule.max}
@@ -319,6 +320,7 @@ export default function ConstructionExecutionPanel({
               <h3 className="font-medium">隐蔽工程随工记录表</h3>
               {draft.hiddenRecords.map((record, index) => (
                 <div key={index} className="grid gap-3 rounded-md border p-3 sm:grid-cols-2">
+                  {!locked&&<div className="flex justify-end sm:col-span-2"><Button type="button" variant="ghost" className="text-destructive" disabled={busy} aria-label={'删除第'+(index+1)+'条随工记录'} onClick={()=>{update({...draft,hiddenRecords:draft.hiddenRecords.filter((_,i)=>i!==index)});toast.success('已删除记录，请暂存保存');}}>删除</Button></div>}
                   {(
                     [
                       ['part', '部位'],
@@ -381,17 +383,6 @@ export default function ConstructionExecutionPanel({
                   onChange={(event) => update({ ...draft, progressNote: event.target.value })}
                 />
               </label>
-              {!locked ? (
-                <Button
-                  disabled={busy}
-                  variant="outline"
-                  onClick={() =>
-                    mutation.mutate({ action: 'progress', revision: doc.revision, draft })
-                  }
-                >
-                  保存当日进度
-                </Button>
-              ) : null}
               {doc.state.progress.map((entry, index) => (
                 <p key={index} className="text-sm">
                   {formatDateTime(entry.time)}：{entry.pct}% {entry.note}
