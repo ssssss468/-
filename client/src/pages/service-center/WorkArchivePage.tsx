@@ -62,7 +62,7 @@ function ArchiveDetail({ id, project, fromProject }: { id: string; project: stri
       <section className="after-panel">
         <h2>节点待办</h2>
         {item.tasks.length ? <ul className="after-timeline">{item.tasks.map((task) => <li key={task.id}>
-          <strong>{task.stage === 'visit' ? '上门处理' : '接单处理'} · {task.assignee} · {taskLabels[task.status] ?? task.status}</strong>
+          <strong>{task.stage === 'coordination' ? '外派协调' : task.stage === 'visit' ? '上门处理' : '接单处理'} · {task.assignee} · {taskLabels[task.status] ?? task.status}</strong>
           <p>派单 {time(task.assignedAt)}{task.acceptedAt && ' · 接单 ' + time(task.acceptedAt)}{task.endedAt && ' · 结束 ' + time(task.endedAt)}</p>
         </li>)}</ul> : <p>暂无待办节点。</p>}
       </section>

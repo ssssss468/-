@@ -1,6 +1,6 @@
 export type WorkStatus = 'unassigned' | 'waiting' | 'accepted' | 'working' | 'closed';
 export type WorkMode = 'remote' | 'onsite';
-export type WorkStage = 'intake' | 'visit';
+export type WorkStage = 'intake' | 'coordination' | 'visit';
 
 export interface WorkAppointment {
   start: string;
@@ -85,6 +85,8 @@ export interface WorkOrderDetail extends WorkListItem {
   history: WorkHistory[];
   candidates: WorkPerson[];
   transferProviders?: WorkTransferProvider[];
+  externalCoordinator?: string;
+  canAssignExternal?: boolean;
   transferMessage?: { from: string; note: string };
   transferNotification?: { assignee: string; status: 'sent' | 'pending' };
   canAccept: boolean;
@@ -118,6 +120,8 @@ export type WorkAction = { type: 'accept' } |
   { type: 'contact'; communication?: WorkCommunication } |
   { type: 'schedule'; start: string; durationMinutes?: number; communication?: WorkCommunication } |
   { type: 'transferVisit'; providerId: string; staffId: string; note: string; communication?: WorkCommunication } |
+  { type: 'requestExternalVisit'; note: string; communication?: WorkCommunication } |
+  { type: 'assignExternalVisit'; providerId: string; staffId: string; note?: string } |
   { type: 'retryTransferNotification' } |
   { type: 'cancelVisit'; reason: string } |
   { type: 'mode'; mode: WorkMode } |

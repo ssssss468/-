@@ -254,11 +254,40 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     const providerId = required(action.providerId, 80, '转派服务商');
     const note = required(action.note ?? ('reason' in action ? action.reason : undefined), 300, '转派说明');
     const target = await this.directory.transferTarget(staffId);
-    if (!target || target.id === actor.id || target.providerId !== providerId)
-      throw new BadRequestException('请选择该服务商下已绑定飞书账号的其他在岗人员。');
+    if (!actor.providerId || actor.providerId !== providerId || !target || target.id === actor.id || target.providerId !== actor.providerId)
+      throw new BadRequestException('内部转派只能选择同一服务商下已绑定飞书账号的其他在岗人员。');
     const [provider] = await this.directory.transferProviders([target]);
     if (!provider) throw new BadRequestException('转派服务商不存在，请刷新后重试。');
     if (taskStage(ticket) === 'intake') this.recordCommunication(ticket, task, actor, action.communication, at);
+    this.handoffVisit(ticket, task, actor, newTask(target, at, 'visit'), note, at, '内部转派上门', provider.name);
+  }
+
+  private async requestExternalVisit(ticket: WorkOrder, task: WorkTask, actor: StaffIdentity,
+    action: Extract<WorkAction, { type: 'requestExternalVisit' }>, at: string) {
+    if (ticket.checkIn) throw new ConflictException('到场打卡后无法申请外派。');
+    const note = required(action.note, 300, '外派说明');
+    const coordinator = await this.directory.externalCoordinator();
+    if (!coordinator) throw new ConflictException('外派协调员未配置或未绑定可用飞书账号，请联系管理员。');
+    if (taskStage(ticket) === 'intake') this.recordCommunication(ticket, task, actor, action.communication, at);
+    const next = { ...newTask(coordinator, at, 'coordination'), originatingProviderId: actor.providerId };
+    this.handoffVisit(ticket, task, actor, next, note, at, '申请外派上门');
+  }
+
+  private async assignExternalVisit(ticket: WorkOrder, task: WorkTask, actor: StaffIdentity,
+    action: Extract<WorkAction, { type: 'assignExternalVisit' }>, at: string) {
+    const providerId = required(action.providerId, 80, '外派服务商');
+    const target = await this.directory.transferTarget(required(action.staffId, 80, '上门人员'));
+    if (!target || target.id === actor.id || target.providerId !== providerId || providerId === task.originatingProviderId)
+      throw new BadRequestException('请选择外派服务商下已绑定飞书账号的在岗上门人员。');
+    const [provider] = await this.directory.transferProviders([target]);
+    if (!provider) throw new BadRequestException('外派服务商不存在，请刷新后重试。');
+    const note = action.note ? required(action.note, 300, '派单留言') : '';
+    const handoff = [task.transferMessage?.note, note].filter(Boolean).join('\n');
+    this.handoffVisit(ticket, task, actor, newTask(target, at, 'visit'), handoff, at, '外派上门派单', provider.name);
+  }
+
+  private handoffVisit(ticket: WorkOrder, task: WorkTask, actor: StaffIdentity, next: WorkTask,
+    note: string, at: string, label: string, providerName?: string) {
     const previous = appointment(ticket);
     ticket.appointmentAt = undefined;
     ticket.appointmentEnd = undefined;
@@ -268,11 +297,11 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     ticket.mode = 'onsite';
     task.status = 'transferred';
     task.endedAt = at;
-    ticket.tasks.push({ ...newTask(target, at, 'visit'), transferMessage: { from: actor.name, note } });
+    ticket.tasks.push({ ...next, transferMessage: { from: actor.name, note } });
     ticket.status = 'waiting';
-    event(ticket, '转派上门', actor.name, at, provider.name + ' · ' + target.name + ' · ' + note);
-    customerEvent(ticket, at, previous ?
-      '原预约已取消，新的服务人员接单后将与您重新预约。' : '已转派上门服务，新的服务人员接单后将与您预约。');
+    event(ticket, label, actor.name, at, [providerName, next.assignee.name, note].filter(Boolean).join(' · '));
+    const arrangement = next.stage === 'coordination' ? '正在协调安排上门服务。' : '新的服务人员接单后将与您预约。';
+    ticket.timeline.push({ status: 'in_progress', at, message: (previous ? '原预约已取消。' : '') + arrangement });
   }
 
   private visitDetails(ticket: WorkOrder) {
@@ -351,12 +380,15 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     const historical = !assigned && !canDispatch && ticket.tasks.some((entry) =>
       entry.assignee.id === actor.id && Boolean(entry.acceptedAt) && entry.status === 'transferred');
     if (!assigned && !canDispatch && !historical) throw new NotFoundException('工单不存在或已转派。');
-    const canHandle = assigned && task.status === 'accepted';
-    const canAccept = assigned && task.status === 'waiting';
     const stage = taskStage(ticket);
-    const [demoProject, candidates] = await Promise.all([
+    const canHandle = assigned && task.status === 'accepted' && stage !== 'coordination';
+    const canAccept = assigned && task.status === 'waiting';
+    const canAssignExternal = assigned && task.status === 'accepted' && stage === 'coordination';
+    const canTransfer = canHandle && !ticket.checkIn;
+    const [demoProject, candidates, coordinator] = await Promise.all([
       demoMode() && canHandle && stage === 'visit' && !ticket.checkIn ? this.directory.project(ticket.projectId, false) : undefined,
-      canDispatch || (canHandle && (stage === 'intake' || !ticket.checkIn)) && !(onlineWorkPilot() && pilotStaff().length === 1 && !canDispatch) ? this.directory.transferCandidates() : [],
+      canDispatch || canAssignExternal || canTransfer ? this.directory.transferCandidates() : [],
+      canTransfer ? this.directory.externalCoordinator() : undefined,
     ]);
     const otherStaff = candidates.filter((person) => person.id !== task?.assignee.id);
     const outgoing = outgoingTransfer(ticket, actor);
@@ -376,7 +408,10 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
       history: ticket.history.filter((entry) => entry.label !== '选择处理方式').map((entry) =>
         entry.label === '提交结果并办结' && !entry.resolution ? { ...entry, resolution: ticket.resolution } : entry),
       candidates: canDispatch ? otherStaff.map(asPerson) : [],
-      transferProviders: canHandle ? await this.directory.transferProviders(otherStaff) : [],
+      transferProviders: canAssignExternal || canTransfer ? await this.directory.transferProviders(otherStaff.filter((person) =>
+        canAssignExternal ? person.providerId !== task.originatingProviderId : person.providerId === actor.providerId)) : [],
+      externalCoordinator: coordinator?.name,
+      canAssignExternal,
       transferMessage: assigned ? transferMessage(ticket) : undefined,
       transferNotification: outgoing ? { assignee: outgoing.assignee.name, status: outgoing.messageId ? 'sent' : 'pending' } : undefined,
       canAccept, canAssign: canDispatch,
@@ -406,11 +441,14 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
         task.status = 'accepted';
         task.acceptedAt = at;
         ticket.status = 'accepted';
-        event(ticket, '接单', actor.name, at);
-        if (ticket.timeline.at(-1)?.status === 'in_progress') {
-          ticket.timeline.push({ status: 'in_progress', at, message: '新的服务人员已接单。' });
-        } else {
-          customerEvent(ticket, at, '服务人员已接单。');
+        const coordination = task.stage === 'coordination';
+        event(ticket, coordination ? '外派协调员接单' : '接单', actor.name, at);
+        if (!coordination) {
+          if (ticket.timeline.at(-1)?.status === 'in_progress') {
+            ticket.timeline.push({ status: 'in_progress', at, message: '新的服务人员已接单。' });
+          } else {
+            customerEvent(ticket, at, '服务人员已接单。');
+          }
         }
       } else if (action.type === 'assign') {
         if (ticket.status !== 'unassigned') throw new ConflictException('请在工单处理页选择转派上门。');
@@ -424,6 +462,8 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
         customerEvent(ticket, at, '已安排服务人员，等待接单。');
       } else {
         if (task?.status !== 'accepted') throw new ConflictException('请先接单。');
+        if (task.stage === 'coordination' && action.type !== 'assignExternalVisit')
+          throw new ConflictException('当前节点需指定外派服务商和上门人员。');
         if (action.type === 'contact') {
           if (taskStage(ticket) !== 'intake') throw new ConflictException('当前工单已进入上门处理。');
           this.recordCommunication(ticket, task, actor, action.communication, at);
@@ -436,6 +476,13 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
           await this.scheduleVisit(ticket, task, actor, action, at);
         } else if (action.type === 'transferVisit') {
           await this.transferVisit(ticket, task, actor, action, at);
+          changedHandler = true;
+        } else if (action.type === 'requestExternalVisit') {
+          await this.requestExternalVisit(ticket, task, actor, action, at);
+          changedHandler = activeTask(ticket)?.assignee.id !== actor.id;
+        } else if (action.type === 'assignExternalVisit') {
+          if (task.stage !== 'coordination') throw new ConflictException('仅当前外派协调员可外派上门。');
+          await this.assignExternalVisit(ticket, task, actor, action, at);
           changedHandler = true;
         } else if (action.type === 'cancelVisit') {
           if (taskStage(ticket) !== 'visit' || !appointment(ticket) || ticket.checkIn)
@@ -481,7 +528,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
         }
       }
       ticket.updatedAt = at;
-      const notification = await this.save(ticket, action.type === 'transferVisit' || action.type === 'assign');
+      const notification = await this.save(ticket, changedHandler || action.type === 'requestExternalVisit' || action.type === 'assign');
       return { ticket, transferred: changedHandler, notification };
     });
     if (result.transferred) return { transferred: true, notification: result.notification };
@@ -494,6 +541,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
       const task = activeTask(ticket);
       if (ticket.status === 'closed') return ticket;
       if (task?.status !== 'accepted') throw new ConflictException('请先接单。');
+      if (task.stage === 'coordination') throw new ConflictException('请先指定外派服务商与上门人员。');
       if (ticket.mode === 'onsite' && (ticket.checkIn?.taskId !== task.id || !files.length))
         throw new ConflictException('上门工单需由当前处理人打卡并上传现场照片。');
       if (ticket.mode !== 'onsite') this.recordCommunication(ticket, task, actor,
@@ -525,7 +573,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     const task = activeTask(ticket);
     // Use the latest public event so reassignments do not reset the visible progress to submitted.
     const status = timeline.at(-1)?.status ?? customerStatuses[ticket.status];
-    const staff = task?.acceptedAt ? task.assignee : undefined;
+    const staff = task?.acceptedAt && task.stage !== 'coordination' ? task.assignee : undefined;
     return { id, number, projectName, category, description, createdAt, updatedAt, contact,
       resolution, timeline, appointmentAt, rating, status,
       visit: this.visitDetails(ticket),

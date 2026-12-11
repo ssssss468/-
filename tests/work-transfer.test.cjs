@@ -5,7 +5,7 @@ const { WorkOrdersService } = require('../dist/server/modules/work-orders/work-o
 const { WorkStore } = require('../dist/server/modules/work-orders/work-store.js');
 const { transferMessage } = require('../dist/server/modules/work-orders/work-order.model.js');
 
-const sender = { id: 'recSender', name: '接单员' };
+const sender = { id: 'recSender', name: '接单员', providerId: 'recProvider' };
 const receiver = { id: 'recReceiver', name: '上门人员', openId: 'ou_receiver', providerId: 'recProvider' };
 const at = '2026-12-08T08:00:00.000Z';
 
@@ -32,6 +32,8 @@ test('转派先保存新待办和留言，再尝试通知接单人', async () =>
   }, {
     transferTarget: async () => receiver,
     transferProviders: async () => [{ id: 'recProvider', name: '服务商' }],
+    transferCandidates: async () => [receiver],
+    externalCoordinator: async () => undefined,
   });
   const result = await service.action(order.id, sender, {
     type: 'transferVisit', providerId: 'recProvider', staffId: receiver.id, note: '请带备用网线',
@@ -42,6 +44,55 @@ test('转派先保存新待办和留言，再尝试通知接单人', async () =>
   assert.equal(order.tasks[1].status, 'waiting');
   assert.equal((await service.detail(order.id, receiver)).transferMessage.note, '请带备用网线');
   assert.equal((await service.detail(order.id, sender)).transferNotification.status, 'pending');
+});
+
+test('跨服务商只能经过外派协调节点，再向指定上门人员发送新待办', async () => {
+  const order = acceptedOrder();
+  const coordinator = { id: 'recCoordinator', name: '协调员', providerId: sender.providerId };
+  const external = { ...receiver, id: 'recExternal', providerId: 'recPartner' };
+  const notifications = [];
+  const service = new WorkOrdersService({
+    get: async () => order, save: async () => {}, sync: async () => {},
+    sendAssignment: async (ticket) => {
+      notifications.push(ticket.tasks.at(-1).assignee.id);
+      return 'sent';
+    },
+  }, {
+    externalCoordinator: async () => coordinator,
+    transferTarget: async (id) => [receiver, external].find((person) => person.id === id),
+    transferCandidates: async () => [receiver, external],
+    transferProviders: async (people) => people.map((person) => ({ id: person.providerId, name: person.providerId, staff: [person] })),
+  });
+  const initial = await service.detail(order.id, sender);
+  assert.deepEqual(initial.transferProviders.map((p) => p.id), [sender.providerId]);
+  await assert.rejects(service.action(order.id, sender, {
+    type: 'transferVisit', providerId: external.providerId, staffId: external.id, note: '说明',
+  }), /同一服务商/);
+  await assert.rejects(service.action(order.id, sender, {
+    type: 'assignExternalVisit', providerId: external.providerId, staffId: external.id,
+  }), /仅当前外派协调员/);
+  await service.action(order.id, sender, { type: 'requestExternalVisit', note: '核对现场电源' });
+  assert.equal(order.tasks.at(-1).stage, 'coordination');
+  assert.equal(order.timeline.at(-1).status, 'in_progress');
+  await assert.rejects(service.action(order.id, external, { type: 'accept' }), /工单不存在/);
+  const coordinating = await service.action(order.id, coordinator, { type: 'accept' });
+  assert.equal(coordinating.canAssignExternal, true);
+  assert.equal(coordinating.canHandle, false);
+  assert.deepEqual(coordinating.transferProviders.map((p) => p.id), [external.providerId]);
+  await assert.rejects(service.action(order.id, coordinator, { type: 'schedule' }), /指定外派服务商/);
+  await assert.rejects(service.complete(order.id, coordinator, {}, []), /指定外派服务商/);
+  await assert.rejects(service.action(order.id, coordinator, {
+    type: 'assignExternalVisit', providerId: receiver.providerId, staffId: receiver.id,
+  }), /请选择外派服务商/);
+  await service.action(order.id, coordinator, {
+    type: 'assignExternalVisit', providerId: external.providerId, staffId: external.id, note: '带备用线',
+  });
+  assert.deepEqual(notifications, [coordinator.id, external.id]);
+  assert.equal(order.tasks.at(-1).stage, 'visit');
+  assert.equal(transferMessage(order).note, '核对现场电源\n带备用线');
+  const visit = await service.action(order.id, external, { type: 'accept' });
+  assert.equal(visit.canHandle, true);
+  assert.equal(visit.canAssignExternal, false);
 });
 
 test('卡片发送失败时仍同步待办，重试复用同一派单标识', async (t) => {
