@@ -47,7 +47,6 @@ export class DeliveryFieldsController {
   }
 
   @Get('map-config')
-  @CanRole(['aiservice_admin','delivery_manager'])
   mapConfig() {
     return {
       key: process.env.AMAP_JS_API_KEY || null,
