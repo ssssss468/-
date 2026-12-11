@@ -180,7 +180,6 @@ export const manualDeliveryCreateSchema = z
   .superRefine((body, context) => {
     const required: Array<[string, string, Array<string>]> = [
       [body.source.salesUserId || body.source.salesName, '销售员', ['source', 'salesUserId']],
-      [body.source.surveyTicketNo, '勘察单号', ['source', 'surveyTicketNo']],
       [body.values.province, '省', ['values', 'province']],
       [body.values.city, '市', ['values', 'city']],
       [body.values.district, '区', ['values', 'district']],

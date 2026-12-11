@@ -1,4 +1,3 @@
-import SurveyApprovalField from '../../../SurveyApprovalField';
 import RegionSelect from './RegionSelect';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -45,7 +44,6 @@ import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import DeliveryLocationPicker from '../ticket-detail/DeliveryLocationPicker';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { useCreateDeliveryTicket } from './useTickets';
-import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 type Values = z.input<typeof manualDeliveryCreateSchema>;
 type Result = z.output<typeof manualDeliveryCreateSchema>;
@@ -219,7 +217,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
   );
   const source = context.data?.source;
   const sourceBlock = (
-    name: 'source.salesUserId' | 'source.surveyTicketNo' | 'source.acceptanceRequirement',
+    name: 'source.salesUserId' | 'source.acceptanceRequirement',
     label: string,
     value: ReactNode,
   ) => (
@@ -390,29 +388,10 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                     ? ACCEPTANCE_REQUIREMENT_LABELS[source.acceptanceRequirement]
                     : null,
                 )}
-                {sourceBlock('source.surveyTicketNo', '勘察单号', source?.surveyTicketNo)}
-                <div className="space-y-2"><p className="text-sm font-medium">勘察工单审批流</p><SurveyApprovalField contractId={contractId}/></div>
-                <div className="sm:col-span-2">
-                  {read(
-                    '勘察清单',
-                    source?.surveyAttachmentNo === source?.surveyTicketNo &&
-                      source?.surveyAttachments.length ? (
-                      <div className="space-y-1">
-                        {source.surveyAttachments.map((file) => (
-                          <UniversalLink
-                            key={file.url}
-                            to={file.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="block text-primary underline"
-                          >
-                            {file.name}
-                          </UniversalLink>
-                        ))}
-                      </div>
-                    ) : null,
-                  )}
-                </div>
+                {read(
+                  '施工清单',
+                  '创建后由服务商确认页填写，自动回填到工单',
+                )}
               </div>
               {context.isLoading ? (
                 <Skeleton className="h-10 w-full" />
