@@ -64,8 +64,8 @@ const serviceFile=root+'/server/modules/delivery/legacy/modules/ticket/briefing.
 serviceModule.paths=Module._nodeModulePaths(root);
 class BusinessError extends Error{}
 const decorator=()=>()=>{};
-serviceModule.require=id=>{
- if(id==='@nestjs/common')return {Optional:decorator,Inject:decorator,Injectable:decorator,BadRequestException:BusinessError,ForbiddenException:BusinessError,ConflictException:BusinessError};
+serviceModule.require=id=>{if(id==='node:crypto')return require(id);
+ if(id==='@nestjs/common')return {Optional:decorator,Inject:decorator,Injectable:decorator,BadRequestException:BusinessError,NotFoundException:BusinessError,ForbiddenException:BusinessError,ConflictException:BusinessError};
  if(id==='./amap-checkin-address')return {resolveCheckinAddress:async()=> '测试定位地址'};if(id==='@lark-apaas/fullstack-nestjs-core')return {};
  if(id==='drizzle-orm')return {and:()=>null,eq:()=>null,sql:()=>null};
  if(id.startsWith('@shared/'))return shared(root+'/shared/'+id.slice(8)+'.ts');
@@ -103,12 +103,13 @@ freeEdit=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0
 const appointmentInput=freeEdit.inputs.find(input=>input.type==='datetime-local');assert(appointmentInput);appointmentInput.onChange({target:{value:'2026-12-11T09:30'}});assert.equal(freeEdit.commands[0].action,'appointment');assert(Number.isFinite(Date.parse(freeEdit.commands[0].appointmentAt)));assert(!freeEdit.labels.includes('保存预约上门时间'));
 console.log('PASS: unsigned construction can edit all steps and save; one timestamp input automatically saves appointment');const constructionServiceFile=root+'/server/modules/delivery/legacy/modules/ticket/construction-execution.service.ts',cm=new Module(constructionServiceFile,module);cm.paths=Module._nodeModulePaths(root);cm.require=serviceModule.require;
 cm._compile(ts.transpileModule(fs.readFileSync(constructionServiceFile,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,experimentalDecorators:true}}).outputText,constructionServiceFile);
-const cr={id:'c',currentNode:'construction',status:'pending_construction',deliveryRevision:0,constructionExecution:construction.constructionStateSchema.parse({}),appointmentAt:null};
-const cs=new cm.exports.ConstructionExecutionService({insert:()=>({values:async()=>{}})},{getTicketOrThrow:async()=>cr,nextExecRecordNo:async()=> 'R',writeLog:async()=>{}},{},{requireWorker:async()=>{}},{});
-cs.get=async()=>({ticketId:'c',revision:cr.deliveryRevision,appointmentAt:cr.appointmentAt?.toISOString()??null,state:cr.constructionExecution,requirementsReady:false,requirements:[],needsCustomer:false});
+const cr={id:'c',ticketType:'delivery',currentNode:'construction',status:'pending_construction',deliveryRevision:0,constructionExecution:construction.constructionStateSchema.parse({}),appointmentAt:null};
+const cs=new cm.exports.ConstructionExecutionService({insert:()=>({values:async()=>{}})},{getTicketOrThrow:async()=>cr,nextExecRecordNo:async()=> 'R',writeLog:async()=>{}},{get:async()=>({projectName:'项目'})},{requireWorker:async()=>{}},{});
+cs.get=async()=>({ticketId:'c',revision:cr.deliveryRevision,appointmentAt:cr.appointmentAt?.toISOString()??null,state:cr.constructionExecution,requirementsReady:false,requirements:[],needsCustomer:true});
 cs.persist=async(_,state,patch)=>{cr.constructionExecution=state;Object.assign(cr,patch);cr.deliveryRevision++};
 const constructionSend=body=>cs.command('c',{...body,revision:cr.deliveryRevision},'user');
 (async()=>{
+ await constructionSend({action:'qr'});const earlyToken=cr.constructionExecution.customerToken;assert(/^[a-f0-9]{64}$/.test(earlyToken));assert.equal(cr.status,'pending_construction');assert.equal(cr.constructionExecution.submittedAt,null);assert.equal((await cs.customerView('c',earlyToken)).ready,false);await constructionSend({action:'qr'});assert.equal(cr.constructionExecution.customerToken,earlyToken);await assert.rejects(cs.confirmCustomer('c',earlyToken),/当前不能确认/);
  await constructionSend({action:'save',draft:empty});assert.equal(cr.status,'pending_construction');assert.equal(cr.constructionExecution.submittedAt,null);
  await assert.rejects(constructionSend({action:'submit',draft:complete}),/提交前请先完成签到/);
  await assert.rejects(constructionSend({action:'sign',longitude:113,latitude:23}),/预约上门时间/);
@@ -118,7 +119,7 @@ const constructionSend=body=>cs.command('c',{...body,revision:cr.deliveryRevisio
 })().catch(error=>{console.error(error);process.exitCode=1});const acceptanceStates=(qr='')=>['customer',empty,false,'',false,qr,false];
 const acceptanceDoc={revision:0,state:construction.constructionStateSchema.parse({}),requirementsReady:true,requirements:[],needsCustomer:true};
 let customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',acceptanceDoc,acceptanceStates(),{ticket:{id:'id',currentNode:'construction'}});
-assert(customerView.html.includes('请先在完工影像节点提交资料'));assert(!customerView.html.includes('尚未确认'));assert(customerView.labels.includes('暂存'));assert(customerView.labels.includes('提交'));assert(customerView.labels.includes('5. 验收'));
+assert(!customerView.html.includes('请先在完工影像节点提交资料'));assert(customerView.html.includes('尚未确认'));assert(customerView.labels.includes('重新生成二维码'));assert(customerView.labels.includes('暂存'));assert(customerView.labels.includes('提交'));assert(customerView.labels.includes('5. 验收'));
 customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{...acceptanceDoc,state:construction.constructionStateSchema.parse({submittedAt:'2026-12-11T00:00:00Z',customerToken:'token'})},acceptanceStates('data:image/png;base64,test'),{ticket:{id:'id',currentNode:'construction'}});
 assert(customerView.html.includes('请客户扫码确认施工验收'));assert(customerView.html.includes('尚未确认'));
 customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{...acceptanceDoc,state:construction.constructionStateSchema.parse({submittedAt:'2026-12-11T00:00:00Z',customerReceivedAt:'2026-12-11T01:00:00Z'})},acceptanceStates(),{ticket:{id:'id',currentNode:'construction'}});

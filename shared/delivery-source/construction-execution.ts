@@ -57,6 +57,7 @@ export const constructionStateSchema = z
   .strict();
 export type ConstructionState = z.infer<typeof constructionStateSchema>;
 export const constructionCommandSchema = z.discriminatedUnion('action', [
+  z.object({action:z.literal('qr'),revision:z.number().int().nonnegative()}).strict(),
   z
     .object({
       action: z.literal('appointment'),
@@ -119,4 +120,5 @@ export interface CustomerAcceptanceView {
   ticketNo: string;
   projectName: string | null;
   receivedAt: string | null;
+  ready?: boolean;
 }
