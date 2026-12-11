@@ -1,6 +1,7 @@
-import { IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
-import type { ResponsibilityClauseQuery, ResponsibilityLedgerQuery } from '@shared/api.interface';
-import { RESPONSIBILITY_SOURCES, RESPONSIBILITY_TYPES } from '@shared/api.interface';
+import { IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { Transform, type TransformFnParams } from 'class-transformer';
+import type { ContractResponsibilityBatchQuery, ContractResponsibilityQuery, ResponsibilityClauseQuery, ResponsibilityLedgerQuery } from '@shared/api.interface';
+import { CLAUSE_VERIFICATION_STATUSES, RESPONSIBILITY_SOURCES, RESPONSIBILITY_TYPES, SERVICE_CONTRACT_TYPES } from '@shared/api.interface';
 import { ListQueryDto, ResponsibilityQueryDto } from './service-center.dto';
 
 export class ResponsibilityLedgerQueryDto extends ResponsibilityQueryDto implements ResponsibilityLedgerQuery {
@@ -11,4 +12,20 @@ export class ResponsibilityClauseQueryDto extends ListQueryDto implements Respon
   @IsOptional() @IsString() @IsIn(RESPONSIBILITY_TYPES) type?: string;
   @IsOptional() @IsString() @MaxLength(256) contractNo?: string;
   @IsOptional() @IsString() @IsIn(['待核实', '已核实', '已停用']) declare status?: string;
+}
+
+export class ContractResponsibilityQueryDto extends ResponsibilityQueryDto implements ContractResponsibilityQuery {
+  @IsOptional() @IsString() @IsIn(SERVICE_CONTRACT_TYPES) contractType?: string;
+  @IsOptional() @IsString() @IsIn(CLAUSE_VERIFICATION_STATUSES) clauseStatus?: string;
+  @IsOptional() @IsString() @IsIn(RESPONSIBILITY_SOURCES) recordSource?: string;
+  @IsOptional() @IsBoolean()
+  @Transform(({ obj, key }: TransformFnParams) => obj[key] === 'true' ? true : obj[key] === 'false' ? false : obj[key])
+  refresh?: boolean;
+}
+
+export class ContractResponsibilityBatchQueryDto extends ContractResponsibilityQueryDto implements ContractResponsibilityBatchQuery {
+  @IsOptional() @IsString() @MaxLength(256) contractNo?: string;
+  @IsOptional() @IsBoolean()
+  @Transform(({ obj, key }: TransformFnParams) => obj[key] === 'true' ? true : obj[key] === 'false' ? false : obj[key])
+  unassigned?: boolean;
 }

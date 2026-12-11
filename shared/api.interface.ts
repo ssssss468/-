@@ -1,4 +1,5 @@
 export * from './responsibility-model';
+export * from './contract-responsibility';
 
 export const ENTITY_KEYS = [
   'projects',

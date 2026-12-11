@@ -6,8 +6,9 @@ import { adminAccess, requireAdminAccess, sectionForEntity } from './admin-acces
 import { ProjectResourcesService } from './project-resources.service';
 import { ServiceCenterService } from './service-center.service';
 import { HandoverDto, ListQueryDto, SaveRecordDto } from './service-center.dto';
-import { ResponsibilityClauseQueryDto, ResponsibilityLedgerQueryDto } from './responsibility-query.dto';
+import { ContractResponsibilityBatchQueryDto, ContractResponsibilityQueryDto, ResponsibilityClauseQueryDto, ResponsibilityLedgerQueryDto } from './responsibility-query.dto';
 import { ResponsibilityLedgerService } from './responsibility-ledger.service';
+import { ContractResponsibilitiesService } from './contract-responsibilities.service';
 import { StaffAccountsService } from './staff-accounts.service';
 
 function authorizedEntity(req: Request, value: string, action: 'read' | 'write' = 'read'): EntityKey {
@@ -24,6 +25,7 @@ export class ServiceCenterController {
     private readonly resources: ProjectResourcesService,
     private readonly ledger: ResponsibilityLedgerService,
     private readonly staffAccounts: StaffAccountsService,
+    private readonly contractResponsibilities: ContractResponsibilitiesService,
   ) {}
 
   @Get('staff/feishu-users')
@@ -58,6 +60,28 @@ export class ServiceCenterController {
   responsibilityClauses(@Req() req: Request, @Query() query: ResponsibilityClauseQueryDto) {
     requireAdminAccess(req, 'responsibilities');
     return this.ledger.clauses(query);
+  }
+
+  @Get('responsibility-contracts')
+  @Header('Cache-Control', 'private, no-store')
+  responsibilityContracts(@Req() req: Request, @Query() query: ContractResponsibilityQueryDto) {
+    requireAdminAccess(req, query.projectId ? 'projects' : 'responsibilities');
+    return this.contractResponsibilities.list(query);
+  }
+
+  @Get('responsibility-contracts/batches')
+  @Header('Cache-Control', 'private, no-store')
+  responsibilityContractBatches(@Req() req: Request, @Query() query: ContractResponsibilityBatchQueryDto) {
+    requireAdminAccess(req, query.projectId ? 'projects' : 'responsibilities');
+    return this.contractResponsibilities.batches(query);
+  }
+
+  @Get('responsibility-contracts/clauses/:clauseId')
+  @Header('Cache-Control', 'private, no-store')
+  responsibilityContractClause(@Req() req: Request, @Param('clauseId') clauseId: string,
+    @Query() query: ContractResponsibilityQueryDto) {
+    requireAdminAccess(req, query.projectId ? 'projects' : 'responsibilities');
+    return this.contractResponsibilities.clause(clauseId, query);
   }
 
   @Get('projects/:id/resources/:kind')
