@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import SurveyApprovalField from '../../../SurveyApprovalField';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -250,7 +250,23 @@ function DeliveryFieldsForm({
               <ReadField label="调试要求 *" value={req[1]} />
               <ReadField label="验收要求 *" value={req[2]} />
               <ReadField label="项目负责人 *" value={document.projectManagerName} />
-              <ReadField label="勘察工单审批流" value={<SurveyApprovalField contractId={document.contractId}/>} />
+              <ReadField
+                label="施工清单"
+                value={
+                  document.values.constructionChecklistUrl ? (
+                    <UniversalLink
+                      className="break-all text-primary hover:underline"
+                      to={document.values.constructionChecklistUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      点击查看文档
+                    </UniversalLink>
+                  ) : (
+                    '待服务商确认页填写后自动回填'
+                  )
+                }
+              />
               <div className="space-y-2 sm:col-span-2">
                 <p className="text-sm font-medium">物料清单</p>
                 {document.materialRows.length ? (
