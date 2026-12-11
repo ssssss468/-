@@ -10,7 +10,7 @@ import {
 } from './project-resource-values';
 
 const CLAUSE_INDEX_FIELDS: string[] = [
-  '条款名称', '合同号', '合同类型', '条款核实状态', '数据齐备情况',
+  '条款名称', '合同号', '合同类型', '服务责任类型', '条款核实状态', '数据齐备情况',
   '起算规则', '服务周期说明', '服务方式', '服务包型', '服务要求',
 ];
 const BATCH_INDEX_FIELDS: string[] = [
@@ -222,17 +222,12 @@ export class ContractResponsibilitiesService {
     const byId: Map<string, BaseRow> = new Map(details.map((row: BaseRow) => [row.record_id || '', row]));
     const items: BusinessRecord[] = selectedIds.flatMap((id: string) => {
       const row: BaseRow | undefined = byId.get(id);
-      return row ? [projectRow(row, { nameField: '服务责任名称', fields: RESPONSIBILITY_FIELDS })] : [];
+      return row ? [projectRow(row, { nameField: '服务责任名称', fields: RESPONSIBILITY_FIELDS.filter((field) =>
+        ['合同号', '起算规则', '服务开始日期', '服务结束日期', '记录来源'].includes(field.key)) })] : [];
     });
-    const providerIds: string[] = [...new Set(items.flatMap((row: BusinessRecord) => ids(row.values['执行服务商'])))];
-    const providers: Map<string, string> = new Map((await this.base.batchGet('providers', providerIds))
-      .map((row: BaseRow) => [row.record_id || '', text(row.fields['服务商名称'])]));
-    const clauseNames: Map<string, string> = new Map(scope.index.clauses.map((row: BaseRow) =>
-      [row.record_id || '', text(row.fields['条款名称'])]));
     for (const item of items) {
+      if (no) item.values['合同号'] = no;
       item.values['记录来源'] ||= '历史资料待核实';
-      item.labels['执行服务商'] = ids(item.values['执行服务商']).map((id: string) => providers.get(id) || '服务商待核实');
-      item.labels['合同服务条款'] = ids(item.values['合同服务条款']).map((id: string) => clauseNames.get(id) || '条款待核实');
     }
     return { items, total: rows.length, contractNo: no || undefined, unassigned: Boolean(query.unassigned),
       hasMore: offset + size < rows.length, nextCursor: offset + size < rows.length ? String(offset + size) : undefined };

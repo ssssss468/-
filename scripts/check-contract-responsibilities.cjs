@@ -49,6 +49,8 @@ async function unit() {
   assert.equal(project.unassignedCount, 2);
   const batches = await service.batches({ contractNo: 'A1', pageSize: 1 });
   assert.equal(batches.total, 2); assert.equal(batches.items.length, 1); assert.equal(batches.hasMore, true);
+  assert.deepEqual(Object.keys(batches.items[0].values).sort(), ['合同号','起算规则','服务开始日期','服务结束日期','记录来源'].sort());
+  assert.equal(batches.items[0].values['合同号'], 'A1');
   const next = await service.batches({ contractNo: 'A1', pageSize: 1, cursor: batches.nextCursor });
   assert.notEqual(next.items[0].id, batches.items[0].id); assert.equal(next.hasMore, false);
   assert.equal((await service.list({ status: '服务中', pageSize: 1 })).total, 1);
@@ -88,6 +90,7 @@ async function live() {
   assert.ok(knownClause?.clause);
   const original = await service.clause(knownClause.clause.id, {});
   assert.ok(original.values['条款依据']);
+  assert.equal(original.values['服务责任类型'], '维保');
   const relations = await base.search('contracts', ['合同号', '关联项目'],
     { conjunction: 'and', conditions: [{ field_name: '合同号', operator: 'is', value: [chosen.contractNo] }] });
   const { ids } = require('../server/modules/service-center/base-value.ts');

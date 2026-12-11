@@ -23,7 +23,7 @@ export function ContractResponsibilityCard({ group, selected, onSelect }: {
       </span>
     </div>
     {clause && <>
-      <div className="contract-responsibility-type">{clauseValue(clause, '合同类型')}</div>
+      <div className="contract-responsibility-type">{[clauseValue(clause, '合同类型'), clauseValue(clause, '服务责任类型')].filter(Boolean).join(' · ')}</div>
       <dl className="contract-responsibility-facts">
         <Fact label="起算依据" value={clauseValue(clause, '起算规则')} wide />
         <Fact label="设备周期" value={clauseValue(clause, '服务周期说明')} wide />
@@ -44,34 +44,22 @@ export function Fact({ label, value, wide = false }: { label: string; value: str
   return value ? <div className={wide ? 'wide' : undefined}><dt>{label}</dt><dd>{value}</dd></div> : null;
 }
 
-export function ResponsibilityBatchCard({ row, unassigned, onDetail }: {
-  row: BusinessRecord; unassigned: boolean; onDetail: () => void;
-}) {
+export function ResponsibilityBatchCard({ row }: { row: BusinessRecord }) {
   const start: string = clauseValue(row, '服务开始日期');
   const end: string = clauseValue(row, '服务结束日期');
   const source: string = clauseValue(row, '记录来源');
-  const status: string = clauseValue(row, '责任状态') || '状态待核实';
-  return <article className="responsibility-batch-card" aria-label={row.name || '批次服务责任'}>
+  return <article className="responsibility-batch-card" aria-label="批次服务责任">
     <div className="responsibility-batch-heading"><div>
-      <h3>{row.name || clauseValue(row, '责任类型') || '服务责任'}</h3>
+      <h3>批次服务责任</h3>
       <div className="responsibility-batch-tags">
-        {clauseValue(row, '批次号') && <span>批次 {clauseValue(row, '批次号')}</span>}
-        {source && <span className={source === '历史资料待核实' ? 'source-pending' : ''}>{source}</span>}
+        {source === '历史资料待核实' && <span className="source-pending">历史资料待核实</span>}
       </div>
-    </div><div className="heading-actions">
-      <span className={'status-pill ' + (status === '服务中' ? 'active' : status.includes('核实') ? 'pending' : 'inactive')}>{status}</span>
-      <Button variant="ghost" size="sm" onClick={onDetail} aria-label={'查看责任详情 ' + row.name}>查看</Button>
     </div></div>
     <dl className="responsibility-batch-facts">
-      <Fact label={source === '历史资料待核实' ? '历史服务期间' : '服务期间'} value={start || end ? `${start || '待补充'} 至 ${end || '待补充'}` : '日期待核实'} wide />
-      <Fact label="责任类型" value={clauseValue(row, '责任类型')} />
-      <Fact label="我方责任" value={clauseValue(row, '我方责任口径')} />
-      <Fact label="触发事件" value={clauseValue(row, '触发类型')} />
-      <Fact label="触发日期" value={clauseValue(row, '触发日期')} />
-      <Fact label="执行方式" value={clauseValue(row, '实际执行方式')} />
-      <Fact label="执行服务商" value={clauseValue(row, '执行服务商')} />
-      <Fact label="覆盖范围" value={clauseValue(row, '覆盖范围说明')} wide />
-      {unassigned && <Fact label="原合同记录" value={clauseValue(row, '合同号')} wide />}
+      <Fact label="合同号" value={clauseValue(row, '合同号') || '待确认'} />
+      <Fact label="起算规则" value={clauseValue(row, '起算规则') || '待核实'} />
+      <Fact label="开始时间" value={start || '待补充'} />
+      <Fact label="结束时间" value={end || '待补充'} />
     </dl>
   </article>;
 }

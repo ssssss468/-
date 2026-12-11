@@ -12,7 +12,6 @@ import {
   type BusinessRecord, type ContractResponsibilityGroup, type ContractResponsibilityQuery,
 } from '@shared/api.interface';
 import { useService } from './service-context';
-import ResponsibilityDetail from './ResponsibilityDetail';
 import { clauseValue, ContractResponsibilityCard, Fact, ResponsibilityBatchCard } from './ContractResponsibilityCards';
 import { useResponsibilityBatches, useResponsibilityClause, useResponsibilityContracts } from './use-contract-responsibilities';
 import './contract-responsibilities.css';
@@ -27,7 +26,6 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
   const [unassigned, setUnassigned] = useState(false);
   const [batchCursor, setBatchCursor] = useState<string | undefined>();
   const [batchPrevious, setBatchPrevious] = useState<(string | undefined)[]>([]);
-  const [detail, setDetail] = useState<BusinessRecord | null>(null);
   const [original, setOriginal] = useState<BusinessRecord | null>(null);
   const [moreFilters, setMoreFilters] = useState(false);
   const contracts = useResponsibilityContracts({ ...query, projectId, cursor, pageSize: 12 },
@@ -109,7 +107,7 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
           {batches.error && <ErrorState error={batches.error} onRetry={() => void batches.refetch()} />}
           <div className="responsibility-batch-list" data-ai-section-type="card-list">
             {batches.isPending ? <BatchSkeletons /> : batches.data?.items.map((row: BusinessRecord) =>
-              <ResponsibilityBatchCard key={row.id} row={row} unassigned={isUnassigned} onDetail={() => setDetail(row)} />)}
+              <ResponsibilityBatchCard key={row.id} row={row} />)}
           </div>
           {!batches.isPending && !batches.error && !batches.data?.items.length && <div className="empty-state">
             <ShieldCheck /><h3>暂无{query.status || query.expiry ? '符合条件的' : ''}批次服务责任</h3>
@@ -125,7 +123,6 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
         </> : <div className="empty-state"><ShieldCheck /><h3>请选择合同</h3></div>}
       </div>
     </div>
-    <ResponsibilityDetail selected={detail} onClose={() => setDetail(null)} />
     <Dialog open={Boolean(original)} onOpenChange={(open: boolean) => { if (!open) setOriginal(null); }}>
       <DialogContent className="business-dialog responsibility-dialog"><DialogHeader>
         <DialogTitle>{clauseValue(original || undefined, '合同号')} 合同服务条款</DialogTitle>
@@ -133,6 +130,7 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
       </DialogHeader><div className="responsibility-detail-body">
         {originalData.isPending ? <BatchSkeletons /> : originalData.error ? <ErrorState error={originalData.error} onRetry={() => void originalData.refetch()} /> : <>
           <dl className="details-grid"><Fact label="合同类型" value={clauseValue(originalData.data, '合同类型')} />
+            <Fact label="服务责任类型" value={clauseValue(originalData.data, '服务责任类型')} />
             <Fact label="起算依据" value={clauseValue(originalData.data, '起算规则')} />
             <Fact label="周期" value={clauseValue(originalData.data, '服务周期说明')} />
             <Fact label="服务方式" value={clauseValue(originalData.data, '服务方式')} />
