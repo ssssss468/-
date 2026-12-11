@@ -1,7 +1,7 @@
 import ConstructionCheckinMap from './ConstructionCheckinMap';
 import {locateForCheckin,type CheckinLocation} from './amap-checkin';
 import {constructionSubmitErrors} from '@shared/delivery-source/task-submit-validation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -119,12 +119,14 @@ export default function ConstructionExecutionPanel({
         setStage('customer');
         setQrOpen(true);
       }
-      toast.success(
+      if(body.action!=='qr')toast.success(
         body.action === 'save' ? '暂存成功' : body.action === 'submit' ? '提交成功' : body.action === 'sign' ? '已签到' : body.action === 'appointment' ? '预约上门时间已自动保存' : '已保存',
       );
     },
     onError: (error: unknown,body) => {if(body.action==='appointment'){setAppointment(appointmentValue(doc?.appointmentAt));toast.error('预约时间未保存，已恢复原时间：'+getErrorMessage(error,'请重试'));}else toast.error(getErrorMessage(error, '施工操作失败'));},
   });
+  const qrAttempted=useRef(false);
+  useEffect(()=>{if(stage!=='customer'){qrAttempted.current=false;return;}if(!readOnly&&doc?.needsCustomer&&!doc.state.customerToken&&!doc.state.customerReceivedAt&&!mutation.isPending&&!qrAttempted.current){qrAttempted.current=true;mutation.mutate({action:'qr',revision:doc.revision});}},[stage,doc?.needsCustomer,doc?.state.customerToken,readOnly,mutation.isPending]);
   const upload = useMutation({
     mutationFn: async ({ category, file }: { category: string; file: File }) => {
       const store = await getDataloom(),
@@ -192,16 +194,16 @@ export default function ConstructionExecutionPanel({
   const submitErrors=constructionSubmitErrors(doc,draft);
   const qrBlock = doc.needsCustomer ? (
     <div className="space-y-3 text-sm">
-      {!doc.state.submittedAt?<p>请先在完工影像节点提交资料，提交成功后生成客户验收二维码。</p>:doc.state.customerReceivedAt?<>
+      {doc.state.customerReceivedAt?<>
         <p className="text-emerald-700">客户已确认验收</p>
         <p>客户确认时间：{formatDateTime(doc.state.customerReceivedAt)}</p>
         <p className="text-muted-foreground">施工执行已完成；交付工单后续验收资料由指定验收人员办理。</p>
       </>:<>
         <p>请客户扫码确认施工验收。</p>
-        {qr?<Image src={qr} width={240} alt="客户施工验收二维码"/>:<p>{token?'二维码生成中…':'验收二维码暂未取得，请刷新结果重试。'}</p>}
+        {qr?<Image src={qr} width={240} alt="客户施工验收二维码"/>:<p>{token?'二维码生成中…':mutation.isPending?'二维码生成中…':'验收二维码暂未取得，请重试生成。'}</p>}
         <p>客户确认结果：尚未确认</p>
       </>}
-      {doc.state.submittedAt&&<Button variant="outline" onClick={()=>void query.refetch()}>刷新结果</Button>}
+      {!token&&!readOnly?<Button variant="outline" disabled={mutation.isPending} onClick={()=>mutation.mutate({action:'qr',revision:doc.revision})}>重新生成二维码</Button>:<Button variant="outline" onClick={()=>void query.refetch()}>刷新结果</Button>}
     </div>
   ) : null;
   return (

@@ -94,6 +94,14 @@ export class ConstructionExecutionService {
     )
       throw new BadRequestException('当前不能办理施工执行');
     if (body.revision !== doc.revision) throw new ConflictException('工单已更新，请刷新后重试');
+    if(body.action==='qr'){
+      if(!doc.needsCustomer)throw new BadRequestException('本工单无需施工扫码验收');
+      if(state.customerToken)return doc;
+      state.customerToken=randomBytes(32).toString('hex');
+      await this.persist(row,state,{updatedBy:operatorId},doc.revision);
+      await this.support.writeLog(id,'construction_acceptance_qr','生成施工客户验收二维码（未提交，不推进流程）',operatorId);
+      return this.get(id);
+    }
     if (state.completedAt || state.submittedAt)
       throw new BadRequestException('施工资料已提交，不能重复修改');
     const now = new Date(),
@@ -147,7 +155,7 @@ export class ConstructionExecutionService {
         state.submittedAt = now.toISOString();
         content = '完工影像提交';
         if (doc.needsCustomer) {
-          state.customerToken = randomBytes(32).toString('hex');
+          state.customerToken ??= randomBytes(32).toString('hex');
           patch.status = 'pending_customer_acceptance';
           content += '，生成客户验收二维码';
         } else {
@@ -197,7 +205,6 @@ export class ConstructionExecutionService {
     if (
       row.ticketType !== 'delivery' ||
       !state.customerToken ||
-      !state.submittedAt ||
       row.status === 'cancelled' ||
       !/^[a-f0-9]{64}$/.test(state.customerToken) ||
       !timingSafeEqual(Buffer.from(token), Buffer.from(state.customerToken))
@@ -212,6 +219,7 @@ export class ConstructionExecutionService {
       ticketNo: row.ticketNo,
       projectName: fields.projectName,
       receivedAt: state.customerReceivedAt,
+      ready: !!state.submittedAt&&row.status==='pending_customer_acceptance',
     };
   }
   async confirmCustomer(id: string, token: string): Promise<CustomerAcceptanceView> {

@@ -33,8 +33,8 @@ export default function ConstructionAcceptancePage() {
           {query.data.receivedAt ? (
             <div><p>已确认施工验收</p><p>确认时间：{new Date(query.data.receivedAt).toLocaleString()}</p></div>
           ) : (
-            <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
-              确认验收
+            <Button disabled={mutation.isPending||query.data.ready===false} onClick={() => mutation.mutate()}>
+              {query.data.ready===false?'待施工资料提交后确认':'确认验收'}
             </Button>
           )}
         </>
