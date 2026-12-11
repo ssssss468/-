@@ -240,10 +240,9 @@ export class TicketFlowService {
     if (
       value.source.salesUserId !== source.salesUserId ||
       (value.source.salesName ?? '') !== (source.salesName ?? '') ||
-      value.source.surveyTicketNo !== source.surveyTicketNo ||
       value.source.acceptanceRequirement !== source.acceptanceRequirement
     )
-      throw new BadRequestException('销售员、勘察单号、验收要求必须从销售合同读取');
+      throw new BadRequestException('销售员、验收要求必须从销售合同读取');
     if (value.orderNo !== contractRow.orderNo)
       throw new BadRequestException('关联订单必须与所选销售合同一致');
     const values = {
