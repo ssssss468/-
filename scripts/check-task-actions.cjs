@@ -33,7 +33,7 @@ function render(panel,doc,states,props={}){
   if(id.includes('api-error'))return {getErrorMessage:()=>''};
   if(id==='qrcode')return {};
   if(id==='sonner')return {toast:{}};
-  if(id.startsWith('@lark-apaas/'))return {};
+  if(id.includes('resolveAppUrl'))return {resolveAppUrl:value=>value};if(id.startsWith('@lark-apaas/'))return {};
   return req(id);
  };
  m._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,file);
@@ -115,4 +115,14 @@ const constructionSend=body=>cs.command('c',{...body,revision:cr.deliveryRevisio
  await constructionSend({action:'appointment',appointmentAt:'2026-12-11T10:00:00Z'});
  await constructionSend({action:'sign',longitude:113,latitude:23});assert(cr.constructionExecution.signIn);assert.equal(cr.status,'in_progress');await assert.rejects(constructionSend({action:'sign',longitude:113,latitude:23}),/重复签到/);const originalTime='2026-12-10T01:00:00.000Z';cr.constructionExecution.signIn={time:originalTime,longitude:0,latitude:0,address:''};cr.checkinAt=new Date(originalTime);await constructionSend({action:'sign',longitude:113.1,latitude:23.03});assert.equal(cr.constructionExecution.signIn.time,originalTime);assert.equal(cr.constructionExecution.signIn.address,'测试定位地址');assert.equal(cr.checkinAt.toISOString(),originalTime);
  console.log('PASS: real construction saves before sign-in; submit still requires sign-in; saved timestamp enables sign-in');
-})().catch(error=>{console.error(error);process.exitCode=1});
+})().catch(error=>{console.error(error);process.exitCode=1});const acceptanceStates=(qr='')=>['customer',empty,false,'',false,qr,false];
+const acceptanceDoc={revision:0,state:construction.constructionStateSchema.parse({}),requirementsReady:true,requirements:[],needsCustomer:true};
+let customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',acceptanceDoc,acceptanceStates(),{ticket:{id:'id',currentNode:'construction'}});
+assert(customerView.html.includes('请先在完工影像节点提交资料'));assert(!customerView.html.includes('尚未确认'));assert(customerView.labels.includes('暂存'));assert(customerView.labels.includes('提交'));assert(customerView.labels.includes('5. 验收'));
+customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{...acceptanceDoc,state:construction.constructionStateSchema.parse({submittedAt:'2026-12-11T00:00:00Z',customerToken:'token'})},acceptanceStates('data:image/png;base64,test'),{ticket:{id:'id',currentNode:'construction'}});
+assert(customerView.html.includes('请客户扫码确认施工验收'));assert(customerView.html.includes('尚未确认'));
+customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{...acceptanceDoc,state:construction.constructionStateSchema.parse({submittedAt:'2026-12-11T00:00:00Z',customerReceivedAt:'2026-12-11T01:00:00Z'})},acceptanceStates(),{ticket:{id:'id',currentNode:'construction'}});
+assert(customerView.html.includes('客户已确认验收'));assert(customerView.html.includes('客户确认时间'));assert(!customerView.html.includes('尚未确认'));
+customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{...acceptanceDoc,needsCustomer:false,state:construction.constructionStateSchema.parse({submittedAt:'now'})},acceptanceStates(),{ticket:{id:'id',currentNode:'debugging'}});
+assert(!customerView.labels.includes('5. 验收'));assert(!customerView.html.includes('请客户扫码'));
+console.log('PASS: construction customer step before/after submit and confirmation, retained draft/submit actions, unnecessary step hidden');
