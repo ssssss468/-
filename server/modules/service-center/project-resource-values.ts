@@ -51,7 +51,7 @@ export const RESPONSIBILITY_FIELDS: FieldDefinition[] = [
   field('条款快照'),
 ];
 export const RESPONSIBILITY_CLAUSE_FIELDS: FieldDefinition[] = [
-  ...['条款名称', '合同号', '责任类型', '条款版本', '条款核实状态', '条款依据',
+  ...['条款名称', '合同号', '合同类型', '服务责任类型', '数据齐备情况', '责任类型', '条款版本', '条款核实状态', '条款依据',
     '起算事件', '起算规则', '起算依据', '服务周期月数', '服务周期说明', '覆盖范围说明',
     '包含服务', '不包含事项', '服务方式', '服务包型', '费用边界', '服务要求',
     '周期服务要求', '变更说明及依据', '备注'].map((key: string) => field(key)),

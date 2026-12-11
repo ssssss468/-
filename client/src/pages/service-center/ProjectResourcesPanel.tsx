@@ -28,6 +28,7 @@ import type {
 } from '@shared/api.interface';
 import { display } from './RecordEditor';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+import ContractResponsibilitiesPanel from './ContractResponsibilitiesPanel';
 
 const TITLES: Record<ProjectResourceKey, string> = {
   subsystems: '子系统',
@@ -36,7 +37,12 @@ const TITLES: Record<ProjectResourceKey, string> = {
 };
 const period = (row: BusinessRecord): string =>
   `${display(row, '服务开始日期')} 至 ${display(row, '服务结束日期')}`;
-export default function ProjectResourcesPanel({
+export default function ProjectResourcesPanel(props: { projectId: string; kind: ProjectResourceKey }) {
+  return props.kind === 'responsibilities'
+    ? <ContractResponsibilitiesPanel projectId={props.projectId} />
+    : <ProjectResourceListing {...props} />;
+}
+function ProjectResourceListing({
   projectId,
   kind,
 }: {

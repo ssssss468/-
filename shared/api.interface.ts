@@ -1,4 +1,5 @@
 export * from './responsibility-model';
+export * from './contract-responsibility';
 
 export const ENTITY_KEYS = [
   'projects',
@@ -116,6 +117,7 @@ export interface AppMetadata {
   connected: boolean;
   writesEnabled: boolean;
   demoWritesOnly: boolean;
+  responsibilityBatchCreatesEnabled?: boolean;
 }
 export interface SaveRecordRequest {
   values: Record<string, FieldValue>;

@@ -11,7 +11,7 @@ import type {
 } from '@shared/api.interface';
 import { callLarkJson } from '../../common/lark-openapi';
 import { BASE_TOKEN, TABLES, definition } from './service-center.config';
-import { ids, type BaseRow } from './base-value';
+import { ids, text, type BaseRow } from './base-value';
 import type { Client } from '@larksuiteoapi/node-sdk';
 
 type SearchData = NonNullable<
@@ -54,6 +54,30 @@ export class BaseRepository {
   }
   demoWritesOnly(): boolean {
     return process.env.AISERVICE_DEMO_WRITES_ONLY === 'true';
+  }
+  responsibilityBatchCreatesEnabled(): boolean {
+    return this.configured() && ['demo', 'enabled'].includes(process.env.AISERVICE_RESPONSIBILITY_CREATE_MODE || '');
+  }
+  async createResponsibilityBatch(values: Record<string, FieldValue>, requestId: string): Promise<BaseRow> {
+    if (!this.responsibilityBatchCreatesEnabled()) throw new ForbiddenException('暂未开放批次服务责任新增');
+    // This narrow gate permits only INSERT into the batch table. Other archives remain read-only.
+    if (process.env.AISERVICE_RESPONSIBILITY_CREATE_MODE === 'demo') {
+      const clauseIds: string[] = ids(values['合同服务条款']);
+      const clauses: BaseRow[] = await this.batchGet('responsibilityClauses', clauseIds);
+      if (clauseIds.length !== 1 || clauses.length !== 1
+        || !String(values['合同号']).startsWith('DEMO-')
+        || text(clauses[0].fields['合同号']) !== values['合同号']
+        || !text(clauses[0].fields['条款名称']).startsWith('【演示】'))
+        throw new ForbiddenException('演示验证仅允许新增演示合同的批次责任');
+    }
+    const result: NativeResult = await callLarkJson({ operation: 'bitable.appTableRecord.batchCreate' },
+      (client: Client) => client.request<NativeResult>({
+        url: `/open-apis/bitable/v1/apps/${BASE_TOKEN}/tables/${READ_TABLES.responsibilities}/records/batch_create`,
+        method: 'POST', params: { client_token: requestId }, data: { records: [{ fields: values }] },
+      }));
+    const row: BaseRow | undefined = result.data?.records?.[0];
+    if (!row?.record_id) throw new BadGatewayException('保存结果不明确，请保留当前表单并重试');
+    return row;
   }
   private path(key: BaseTableKey): { app_token: string; table_id: string } {
     return { app_token: BASE_TOKEN, table_id: READ_TABLES[key] };
