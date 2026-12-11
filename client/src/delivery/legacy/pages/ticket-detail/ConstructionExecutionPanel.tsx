@@ -26,6 +26,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@client/src/de
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { TicketAttachment } from './TicketAttachment';
 import { formatDateTime } from '../tickets/format';
+const appointmentValue=(value?:string|null)=>value?new Date(new Date(value).getTime()-new Date(value).getTimezoneOffset()*60000).toISOString().slice(0,16):'';
 
 export default function ConstructionExecutionPanel({
   ticket,
@@ -75,8 +76,8 @@ export default function ConstructionExecutionPanel({
             ? 'sign'
             : 'appointment',
     );
-  }, [doc?.state.submittedAt, signed, doc?.appointmentAt]);
-  useEffect(()=>{if(doc?.appointmentAt)setAppointment(new Date(new Date(doc.appointmentAt).getTime()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16));},[doc?.appointmentAt]);
+  }, [doc?.state.submittedAt, signed]);
+  useEffect(()=>{if(doc)setAppointment(appointmentValue(doc.appointmentAt));},[doc?.appointmentAt]);
   const token = doc?.state.customerToken;
   const acceptanceUrl = token
     ? resolveAppUrl(`/construction-acceptance/${ticket.id}/${token}`)
@@ -105,6 +106,7 @@ export default function ConstructionExecutionPanel({
       ).data,
     retry: false,
     onSuccess: async (value, body) => {
+      if(body.action==='appointment')setAppointment(appointmentValue(value.appointmentAt));
       if(['save','progress','submit'].includes(body.action)){setDirty(false);setDraft(value.state.draft);}
       cache.setQueryData(key, value);
       await Promise.all([
@@ -121,7 +123,7 @@ export default function ConstructionExecutionPanel({
         body.action === 'save' ? '暂存成功' : body.action === 'submit' ? '提交成功' : body.action === 'sign' ? '已签到' : body.action === 'appointment' ? '预约上门时间已自动保存' : '已保存',
       );
     },
-    onError: (error: unknown) => toast.error(getErrorMessage(error, '施工操作失败')),
+    onError: (error: unknown,body) => {if(body.action==='appointment'){setAppointment(appointmentValue(doc?.appointmentAt));toast.error('预约时间未保存，已恢复原时间：'+getErrorMessage(error,'请重试'));}else toast.error(getErrorMessage(error, '施工操作失败'));},
   });
   const upload = useMutation({
     mutationFn: async ({ category, file }: { category: string; file: File }) => {
@@ -238,10 +240,7 @@ export default function ConstructionExecutionPanel({
       </nav>
       {stage === 'appointment' ? (
         <div className="space-y-3">
-          <p className="text-sm">
-            预约上门时间：{doc.appointmentAt ? formatDateTime(doc.appointmentAt) : '尚未填写'}
-          </p>
-          {!locked&&!signed&&<label className="block text-sm">预约上门时间<Input aria-label="预约上门时间" type="datetime-local" value={appointment} disabled={busy} onChange={event=>{const value=event.target.value;setAppointment(value);if(value&&Number.isFinite(Date.parse(value)))mutation.mutate({action:'appointment',revision:doc.revision,appointmentAt:new Date(value).toISOString()});}}/></label>}
+          <label className="block text-sm">预约上门时间<Input aria-label="预约上门时间" type="datetime-local" value={appointment} disabled={busy||locked||signed} onBlur={()=>{if(!appointment)setAppointment(appointmentValue(doc.appointmentAt));}} onChange={event=>{const value=event.target.value;setAppointment(value);if(value&&Number.isFinite(Date.parse(value)))mutation.mutate({action:'appointment',revision:doc.revision,appointmentAt:new Date(value).toISOString()});}}/></label>
         </div>
       ) : null}
       {stage === 'sign' ? (
