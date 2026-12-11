@@ -18,6 +18,7 @@ import type {
   ContractResponsibilityBatchResult,
   ContractResponsibilityQuery,
   ContractResponsibilityResult,
+  CreateResponsibilityBatchRequest,
 } from '@shared/api.interface';
 async function request<T>(
   url: string,
@@ -48,6 +49,8 @@ export const responsibilityContracts = (
 export const responsibilityContractBatches = (
   query: ContractResponsibilityBatchQuery,
 ): Promise<ContractResponsibilityBatchResult> => request('/responsibility-contracts/batches', 'GET', undefined, query);
+export const createResponsibilityBatch = (body: CreateResponsibilityBatchRequest): Promise<BusinessRecord> =>
+  request('/responsibility-contracts/batches', 'POST', body);
 export const responsibilityContractClause = (
   id: string, query: ContractResponsibilityQuery = {},
 ): Promise<BusinessRecord> => request('/responsibility-contracts/clauses/' + encodeURIComponent(id), 'GET', undefined, query);

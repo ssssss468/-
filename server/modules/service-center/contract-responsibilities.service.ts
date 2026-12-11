@@ -65,6 +65,12 @@ export class ContractResponsibilitiesService {
   constructor(private readonly base: BaseRepository) {}
   private cached?: { expires: number; value: ResponsibilityIndex };
   private loading?: Promise<ResponsibilityIndex>;
+  recordCreated(row: BaseRow): void {
+    if (!this.cached) return;
+    const batches: BaseRow[] = this.cached.value.batches;
+    const position: number = batches.findIndex((item: BaseRow) => item.record_id === row.record_id);
+    if (position < 0) batches.push(row); else batches[position] = row;
+  }
 
   private async all(key: BaseTableKey, fields: string[]): Promise<BaseRow[]> {
     const rows: BaseRow[] = [];

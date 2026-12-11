@@ -10,6 +10,7 @@ import { GridSyncAutomation } from './grid-sync.automation';
 import { StaffAccountsService } from './staff-accounts.service';
 import { SubsystemCatalogService } from './subsystem-catalog.service';
 import { ContractResponsibilitiesService } from './contract-responsibilities.service';
+import { ResponsibilityBatchCreateService } from './responsibility-batch-create.service';
 @Module({
   controllers: [ServiceCenterController, AdminPermissionsController],
   exports: [BaseRepository, SubsystemCatalogService],
@@ -20,6 +21,7 @@ import { ContractResponsibilitiesService } from './contract-responsibilities.ser
     SubsystemCatalogService,
     ResponsibilityLedgerService,
     ContractResponsibilitiesService,
+    ResponsibilityBatchCreateService,
     GridSyncService,
     GridSyncAutomation,
     StaffAccountsService,

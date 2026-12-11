@@ -36,3 +36,13 @@ export interface ContractResponsibilityBatchResult extends ListResult {
   contractNo?: string;
   unassigned: boolean;
 }
+
+export interface CreateResponsibilityBatchRequest {
+  contractNo: string;
+  clauseId: string;
+  projectId?: string;
+  startRule: string;
+  startDate: string;
+  endDate: string;
+  requestId: string;
+}

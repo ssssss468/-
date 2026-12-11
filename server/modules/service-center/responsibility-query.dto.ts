@@ -1,6 +1,6 @@
-import { IsBoolean, IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength } from 'class-validator';
 import { Transform, type TransformFnParams } from 'class-transformer';
-import type { ContractResponsibilityBatchQuery, ContractResponsibilityQuery, ResponsibilityClauseQuery, ResponsibilityLedgerQuery } from '@shared/api.interface';
+import type { CreateResponsibilityBatchRequest, ContractResponsibilityBatchQuery, ContractResponsibilityQuery, ResponsibilityClauseQuery, ResponsibilityLedgerQuery } from '@shared/api.interface';
 import { CLAUSE_VERIFICATION_STATUSES, RESPONSIBILITY_SOURCES, RESPONSIBILITY_TYPES, SERVICE_CONTRACT_TYPES } from '@shared/api.interface';
 import { ListQueryDto, ResponsibilityQueryDto } from './service-center.dto';
 
@@ -28,4 +28,14 @@ export class ContractResponsibilityBatchQueryDto extends ContractResponsibilityQ
   @IsOptional() @IsBoolean()
   @Transform(({ obj, key }: TransformFnParams) => obj[key] === 'true' ? true : obj[key] === 'false' ? false : obj[key])
   unassigned?: boolean;
+}
+
+export class CreateResponsibilityBatchDto implements CreateResponsibilityBatchRequest {
+  @IsString() @MinLength(1) @MaxLength(256) contractNo!: string;
+  @IsString() @Matches(/^rec[a-zA-Z0-9]+$/) clauseId!: string;
+  @IsOptional() @IsString() @Matches(/^rec[a-zA-Z0-9]+$/) projectId?: string;
+  @IsString() @MinLength(1) @MaxLength(1000) startRule!: string;
+  @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) startDate!: string;
+  @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) endDate!: string;
+  @IsUUID('4') requestId!: string;
 }

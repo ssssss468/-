@@ -1,15 +1,16 @@
-import { BadRequestException, Body, Controller, Get, Header, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Header, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import { isEntityKey, PROJECT_RESOURCE_KEYS, type EntityKey, type ProjectResourceKey } from '@shared/api.interface';
-import { adminAccess, requireAdminAccess, sectionForEntity } from './admin-access';
+import { adminAccess, canManageAdminAccess, requireAdminAccess, sectionForEntity } from './admin-access';
 import { ProjectResourcesService } from './project-resources.service';
 import { ServiceCenterService } from './service-center.service';
 import { HandoverDto, ListQueryDto, SaveRecordDto } from './service-center.dto';
-import { ContractResponsibilityBatchQueryDto, ContractResponsibilityQueryDto, ResponsibilityClauseQueryDto, ResponsibilityLedgerQueryDto } from './responsibility-query.dto';
+import { CreateResponsibilityBatchDto, ContractResponsibilityBatchQueryDto, ContractResponsibilityQueryDto, ResponsibilityClauseQueryDto, ResponsibilityLedgerQueryDto } from './responsibility-query.dto';
 import { ResponsibilityLedgerService } from './responsibility-ledger.service';
 import { ContractResponsibilitiesService } from './contract-responsibilities.service';
 import { StaffAccountsService } from './staff-accounts.service';
+import { ResponsibilityBatchCreateService } from './responsibility-batch-create.service';
 
 function authorizedEntity(req: Request, value: string, action: 'read' | 'write' = 'read'): EntityKey {
   if (!isEntityKey(value)) throw new BadRequestException('资料类型不存在');
@@ -26,6 +27,7 @@ export class ServiceCenterController {
     private readonly ledger: ResponsibilityLedgerService,
     private readonly staffAccounts: StaffAccountsService,
     private readonly contractResponsibilities: ContractResponsibilitiesService,
+    private readonly batchCreate: ResponsibilityBatchCreateService,
   ) {}
 
   @Get('staff/feishu-users')
@@ -42,6 +44,7 @@ export class ServiceCenterController {
     return {
       ...data,
       access,
+      responsibilityBatchCreatesEnabled: Boolean(data.responsibilityBatchCreatesEnabled && canManageAdminAccess(req)),
       writesEnabled: data.writesEnabled && access.write.length > 0,
       entities: data.entities.filter((item) => access.read.includes(sectionForEntity(item.key))).map((item) => ({
         ...item, readOnly: item.readOnly || !access.write.includes(sectionForEntity(item.key)),
@@ -74,6 +77,14 @@ export class ServiceCenterController {
   responsibilityContractBatches(@Req() req: Request, @Query() query: ContractResponsibilityBatchQueryDto) {
     requireAdminAccess(req, query.projectId ? 'projects' : 'responsibilities');
     return this.contractResponsibilities.batches(query);
+  }
+
+  @Post('responsibility-contracts/batches')
+  @Header('Cache-Control', 'private, no-store')
+  createResponsibilityBatch(@Req() req: Request, @Body() body: CreateResponsibilityBatchDto) {
+    requireAdminAccess(req, body.projectId ? 'projects' : 'responsibilities');
+    if (!canManageAdminAccess(req)) throw new ForbiddenException('仅管理员可以新增批次服务责任');
+    return this.batchCreate.create(body, req.userContext.userId);
   }
 
   @Get('responsibility-contracts/clauses/:clauseId')

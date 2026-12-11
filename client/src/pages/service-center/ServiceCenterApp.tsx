@@ -126,7 +126,7 @@ export default function ServiceCenterApp() {
               <strong>艾服务工作台</strong>
             </div>
             <span className="edition-tag">
-              {meta.data?.writesEnabled ? '资料管理' : '只读浏览'}
+              {meta.data?.writesEnabled ? '资料管理' : meta.data?.responsibilityBatchCreatesEnabled ? '可新增批次责任' : '只读浏览'}
             </span>
           </header>
           {meta.isPending ? (

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, RefreshCw, ShieldCheck } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -15,6 +15,7 @@ import { useService } from './service-context';
 import { clauseValue, ContractResponsibilityCard, Fact, ResponsibilityBatchCard } from './ContractResponsibilityCards';
 import { useResponsibilityBatches, useResponsibilityClause, useResponsibilityContracts } from './use-contract-responsibilities';
 import './contract-responsibilities.css';
+import CreateResponsibilityBatchDialog from './CreateResponsibilityBatchDialog';
 
 export default function ContractResponsibilitiesPanel({ projectId }: { projectId?: string }) {
   const { metadata } = useService();
@@ -27,6 +28,8 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
   const [batchCursor, setBatchCursor] = useState<string | undefined>();
   const [batchPrevious, setBatchPrevious] = useState<(string | undefined)[]>([]);
   const [original, setOriginal] = useState<BusinessRecord | null>(null);
+  const [creating, setCreating] = useState<ContractResponsibilityGroup | null>(null);
+  const [saved, setSaved] = useState<boolean>(false);
   const [moreFilters, setMoreFilters] = useState(false);
   const contracts = useResponsibilityContracts({ ...query, projectId, cursor, pageSize: 12 },
     Boolean(projectId || metadata?.connected));
@@ -74,6 +77,7 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
       </>}
     </div>
     {contracts.error && <ErrorState error={contracts.error} onRetry={() => void contracts.refresh()} />}
+    {saved && <p role="status" className="px-5 pt-3 text-sm text-blue-700">批次服务责任已新增</p>}
     <div className="contract-responsibility-layout">
       <aside className="contract-responsibility-sidebar" aria-label="合同服务责任卡片">
         <div className="contract-list-heading"><h2>合同服务责任</h2><span>{contracts.data?.total ?? '—'} 份合同</span></div>
@@ -100,7 +104,13 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
         {contracts.isPending ? <BatchSkeletons /> : contractNo || isUnassigned ? <>
           <div className="contract-batches-heading"><div><h2>{isUnassigned ? '合同待确认的服务责任' : contractNo}</h2>
             <p>批次服务责任 {batches.data?.total ?? '—'} 条</p></div>
-            {!isUnassigned && active?.clause && <Button variant="outline" size="sm" onClick={() => setOriginal(active.clause || null)}>条款原文</Button>}
+            <div className="heading-actions">
+              {!isUnassigned && active?.clause && <Button variant="outline" size="sm" onClick={() => setOriginal(active.clause || null)}>条款原文</Button>}
+              {!isUnassigned && active && metadata?.responsibilityBatchCreatesEnabled && <Button size="sm"
+                disabled={active.clauseCount !== 1 || !active.clause || clauseValue(active.clause, '条款核实状态') === '已停用'}
+                title={!active.clause ? '请先明确唯一的合同服务条款' : undefined}
+                onClick={() => { setSaved(false); setCreating(active); }}><Plus size={15} />新增批次服务责任</Button>}
+            </div>
           </div>
           {readiness && !readiness.startsWith('齐备') && <div className="contract-readiness-note">{readiness}</div>}
           {notes && <section className="contract-service-notes"><h3>其他需要注意的条款</h3><p>{notes}</p></section>}
@@ -123,6 +133,8 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
         </> : <div className="empty-state"><ShieldCheck /><h3>请选择合同</h3></div>}
       </div>
     </div>
+    {creating && <CreateResponsibilityBatchDialog group={creating} projectId={projectId}
+      onClose={() => setCreating(null)} onSaved={() => { setCreating(null); setSaved(true); resetBatches(); }} />}
     <Dialog open={Boolean(original)} onOpenChange={(open: boolean) => { if (!open) setOriginal(null); }}>
       <DialogContent className="business-dialog responsibility-dialog"><DialogHeader>
         <DialogTitle>{clauseValue(original || undefined, '合同号')} 合同服务条款</DialogTitle>

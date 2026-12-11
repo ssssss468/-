@@ -117,6 +117,7 @@ export interface AppMetadata {
   connected: boolean;
   writesEnabled: boolean;
   demoWritesOnly: boolean;
+  responsibilityBatchCreatesEnabled?: boolean;
 }
 export interface SaveRecordRequest {
   values: Record<string, FieldValue>;

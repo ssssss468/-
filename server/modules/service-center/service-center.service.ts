@@ -49,6 +49,7 @@ export class ServiceCenterService {
       connected: this.base.configured(),
       writesEnabled: this.base.writesEnabled(),
       demoWritesOnly: this.base.demoWritesOnly(),
+      responsibilityBatchCreatesEnabled: this.base.responsibilityBatchCreatesEnabled(),
     };
   }
   private isRelation(key: EntityKey): boolean {
