@@ -388,10 +388,6 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                     ? ACCEPTANCE_REQUIREMENT_LABELS[source.acceptanceRequirement]
                     : null,
                 )}
-                {read(
-                  '施工清单',
-                  '创建后由服务商确认页填写，自动回填到工单',
-                )}
               </div>
               {context.isLoading ? (
                 <Skeleton className="h-10 w-full" />
