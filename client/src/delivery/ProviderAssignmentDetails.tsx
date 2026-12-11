@@ -27,9 +27,6 @@ export default function ProviderAssignmentDetails({ data }: { data: Details }) {
     <dl className="grid gap-5 sm:grid-cols-2">{rows.map(([label, value]) => <div key={String(label)} className="min-w-0 space-y-1">
       <dt className="text-sm text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap break-words text-sm">{value || '—'}</dd>
     </div>)}</dl>
-    <section className="space-y-2"><h3 className="font-medium">勘察清单</h3>
-      {d.surveyAttachments.length ? d.surveyAttachments.map((f,i)=><UniversalLink className="block break-all text-primary" key={i} to={f.url} target="_blank" rel="noreferrer">{f.name}</UniversalLink>) : <p className="text-sm text-muted-foreground">暂无附件</p>}
-    </section>
     <section className="space-y-2"><h3 className="font-medium">物料清单</h3>
       {d.materialRows.length ? <table className="w-full text-left text-sm"><thead><tr><th className="p-2">序号</th><th className="p-2">物料清单</th></tr></thead><tbody>{d.materialRows.map((r,i)=><tr key={i} className="border-t"><td className="p-2">{i+1}</td><td className="whitespace-pre-wrap break-words p-2">{r.materialList}</td></tr>)}</tbody></table> : <p className="text-sm text-muted-foreground">暂无物料</p>}
     </section>
