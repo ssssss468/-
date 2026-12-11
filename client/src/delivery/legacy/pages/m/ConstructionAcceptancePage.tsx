@@ -23,7 +23,7 @@ export default function ConstructionAcceptancePage() {
   });
   return (
     <main className="mx-auto max-w-md space-y-4 p-6">
-      <h1 className="text-lg font-semibold">客户验收</h1>
+      <h1 className="text-lg font-semibold">客户施工验收确认</h1>
       {query.isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : query.data ? (
@@ -31,7 +31,7 @@ export default function ConstructionAcceptancePage() {
           <p>工单号：{query.data.ticketNo}</p>
           <p>项目名称：{query.data.projectName ?? '—'}</p>
           {query.data.receivedAt ? (
-            <p>验收信息已提交</p>
+            <div><p>已确认施工验收</p><p>确认时间：{new Date(query.data.receivedAt).toLocaleString()}</p></div>
           ) : (
             <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
               确认验收

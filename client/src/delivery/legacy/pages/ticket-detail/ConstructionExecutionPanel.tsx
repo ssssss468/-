@@ -69,18 +69,18 @@ export default function ConstructionExecutionPanel({
     if (!doc) return;
     setStage(
       doc.state.submittedAt
-        ? 'customer'
+        ? (doc.needsCustomer?'customer':'finish')
         : signed
           ? 'execution'
           : doc.appointmentAt
             ? 'sign'
             : 'appointment',
     );
-  }, [doc?.state.submittedAt, signed]);
+  }, [doc?.state.submittedAt, doc?.needsCustomer, signed]);
   useEffect(()=>{if(doc)setAppointment(appointmentValue(doc.appointmentAt));},[doc?.appointmentAt]);
   const token = doc?.state.customerToken;
   const acceptanceUrl = token
-    ? resolveAppUrl(`/construction-acceptance/${ticket.id}/${token}`)
+    ? resolveAppUrl(`/delivery/construction-acceptance/${ticket.id}/${token}`)
     : '';
   useEffect(() => {
     let active = true;
@@ -190,42 +190,26 @@ export default function ConstructionExecutionPanel({
     );
   const busy = mutation.isPending || upload.isPending || locating;
   const submitErrors=constructionSubmitErrors(doc,draft);
-  const qrBlock = (
+  const qrBlock = doc.needsCustomer ? (
     <div className="space-y-3 text-sm">
-      {doc.state.completedAt ? <p>施工执行已完成</p> : null}
-      {doc.needsCustomer ? (
-        <>
-          <p>请客户扫码提交验收信息。</p>
-          {qr ? (
-            <Image src={qr} width={240} alt="客户验收二维码" />
-          ) : (
-            <p>{token ? '二维码生成中' : '完工影像提交成功后生成验收二维码'}</p>
-          )}
-          <p>
-            客户验收：
-            {doc.state.customerReceivedAt
-              ? `已提交（${formatDateTime(doc.state.customerReceivedAt)}）`
-              : '尚未提交'}
-          </p>
-        </>
-      ) : (
-        <p>
-          {doc.state.submittedAt
-            ? '施工资料已提交。客户验收由对应验收责任人办理。'
-            : '本施工工单不承担客户扫码验收。'}
-        </p>
-      )}
-      <Button variant="outline" onClick={() => void query.refetch()}>
-        刷新结果
-      </Button>
+      {!doc.state.submittedAt?<p>请先在完工影像节点提交资料，提交成功后生成客户验收二维码。</p>:doc.state.customerReceivedAt?<>
+        <p className="text-emerald-700">客户已确认验收</p>
+        <p>客户确认时间：{formatDateTime(doc.state.customerReceivedAt)}</p>
+        <p className="text-muted-foreground">施工执行已完成；交付工单后续验收资料由指定验收人员办理。</p>
+      </>:<>
+        <p>请客户扫码确认施工验收。</p>
+        {qr?<Image src={qr} width={240} alt="客户施工验收二维码"/>:<p>{token?'二维码生成中…':'验收二维码暂未取得，请刷新结果重试。'}</p>}
+        <p>客户确认结果：尚未确认</p>
+      </>}
+      {doc.state.submittedAt&&<Button variant="outline" onClick={()=>void query.refetch()}>刷新结果</Button>}
     </div>
-  );
+  ) : null;
   return (
     <section className="space-y-5 rounded-xl border bg-background p-5">
       <h2 className="font-semibold">施工执行情况</h2>
       <nav aria-label="施工服务进度" className="flex gap-2 overflow-x-auto">
         {CONSTRUCTION_STEPS.filter(
-          ([value]) => value !== 'customer' || doc.needsCustomer || doc.state.submittedAt,
+          ([value]) => value !== 'customer' || doc.needsCustomer,
         ).map(([value, label], index) => (
           <Button
             key={value}
