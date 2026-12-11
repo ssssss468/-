@@ -25,8 +25,8 @@ export function ContractResponsibilityCard({ group, selected, onSelect }: {
     {clause && <>
       <div className="contract-responsibility-type">{[clauseValue(clause, '合同类型'), clauseValue(clause, '服务责任类型')].filter(Boolean).join(' · ')}</div>
       <dl className="contract-responsibility-facts">
-        <Fact label="起算依据" value={clauseValue(clause, '起算规则')} wide />
-        <Fact label="设备周期" value={clauseValue(clause, '服务周期说明')} wide />
+        <Fact label="起算依据" value={clauseValue(clause, '起算规则')} />
+        <Fact label="设备周期" value={clauseValue(clause, '服务周期说明')} />
         <Fact label="服务方式" value={clauseValue(clause, '服务方式')} />
         <Fact label="包型" value={clauseValue(clause, '服务包型')} />
       </dl>
