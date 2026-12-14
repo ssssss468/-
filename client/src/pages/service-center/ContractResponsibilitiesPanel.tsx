@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
+import { hashKey, useQueryClient } from '@tanstack/react-query';
+import { LoaderCircle, ChevronLeft, ChevronRight, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -41,10 +42,27 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
     unassigned: isUnassigned, cursor: batchCursor, pageSize: 20 }, Boolean(contractNo || isUnassigned));
   const originalData = useResponsibilityClause(original?.id, projectId);
   const resetBatches = (): void => { setBatchCursor(undefined); setBatchPrevious([]); };
+  const client = useQueryClient();
+  const [submitted, setSubmitted] = useState(false);
+  const connected = Boolean(projectId || metadata?.connected);
+  const searching = contracts.isFetching || contracts.isPaused;
+  const loadingBatches = batches.isFetching || batches.isPaused || batches.isPending;
+  const filtered = Object.values(query).some(Boolean);
+  const refresh = async (): Promise<void> => {
+    setSaved(false);
+    const result = await contracts.refresh();
+    if (result.isSuccess) {
+      await client.invalidateQueries({ queryKey: ['responsibility-contract-batches'] });
+    }
+  };
   const apply = (value: ContractResponsibilityQuery): void => {
+    if (!connected || searching) return;
+    setSubmitted(true);
+    setSaved(false);
+    if (!cursor && hashKey([query]) === hashKey([value])) void refresh();
     setQuery(value); setCursor(undefined); setPrevious([]); setSelectedNo(''); setUnassigned(false); resetBatches();
   };
-  const refresh = async (): Promise<void> => { await contracts.refresh(); await batches.refetch(); };
+
   const notes: string = isUnassigned ? '' : clauseValue(active?.clause, '服务要求');
   const readiness: string = isUnassigned ? '' : clauseValue(active?.clause, '数据齐备情况');
   return <section className="directory-surface contract-responsibilities">
@@ -61,9 +79,11 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
       <Filter label="服务到期" value={draft.expiry} options={RESPONSIBILITY_EXPIRIES} labels={RESPONSIBILITY_EXPIRY_LABELS}
         onChange={(expiry: string | undefined) => setDraft((value: ContractResponsibilityQuery) => ({ ...value,
           expiry: RESPONSIBILITY_EXPIRIES.find((key) => key === expiry) }))} />
-      <div className="contract-filter-actions"><Button onClick={() => apply(draft)}>查询</Button>
-        <Button variant="outline" onClick={() => { setDraft({}); apply({}); }}>重置</Button>
-        <Button variant="ghost" size="icon" aria-label="刷新合同服务责任" disabled={contracts.isFetching || batches.isFetching}
+      <div className="contract-filter-actions"><Button disabled={!connected || searching} onClick={() => apply(draft)}>
+        {searching && <LoaderCircle className="animate-spin" size={15} />}{searching ? (contracts.isPaused ? '等待联网' : '查询中') : '查询'}
+      </Button>
+        <Button variant="outline" disabled={!connected || searching} onClick={() => { setDraft({}); apply({}); }}>重置</Button>
+        <Button variant="ghost" size="icon" aria-label="刷新合同服务责任" disabled={!connected || searching || batches.isFetching}
           onClick={() => void refresh()}><RefreshCw size={16} /></Button>
         <Button variant="ghost" aria-expanded={moreFilters} onClick={() => setMoreFilters(!moreFilters)}>更多筛选</Button>
       </div>
@@ -76,17 +96,25 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
           onChange={(verification: string | undefined) => setDraft((value: ContractResponsibilityQuery) => ({ ...value, verification }))} />
       </>}
     </div>
-    {contracts.error && <ErrorState error={contracts.error} onRetry={() => void contracts.refresh()} />}
+
     {saved && <p role="status" className="px-5 pt-3 text-sm text-blue-700">批次服务责任已新增</p>}
+    {!connected ? <div role="alert" className="empty-state"><h3>数据源未连接，暂时无法查询服务责任</h3></div>
+      : searching || contracts.isPending ? <Progress paused={contracts.isPaused} label={cursor ? '正在加载合同列表' : submitted || contracts.data ? '正在查询合同服务责任' : '正在加载服务责任台账'} />
+      : contracts.error ? <ErrorState title="合同查询失败" error={contracts.error} onRetry={() => void refresh()} />
+      : !active && !isUnassigned ? <div role="status" className="empty-state">
+        <ShieldCheck /><h3>{filtered ? '未查到符合条件的合同' : projectId ? '该项目暂无合同服务责任' : '暂无合同服务责任'}</h3>
+        {filtered && <Button variant="outline" onClick={() => { setDraft({}); apply({}); }}>清空筛选</Button>}
+        {previous.length > 0 && <Button variant="outline" onClick={() => apply(query)}>返回首页</Button>}
+      </div> :
     <div className="contract-responsibility-layout">
       <aside className="contract-responsibility-sidebar" aria-label="合同服务责任卡片">
         <div className="contract-list-heading"><h2>合同服务责任</h2><span>{contracts.data?.total ?? '—'} 份合同</span></div>
         <div className="contract-responsibility-list" data-ai-section-type="card-list">
-          {contracts.isPending ? <ContractSkeletons /> : contracts.data?.items.map((group: ContractResponsibilityGroup) =>
+          {contracts.data?.items.map((group: ContractResponsibilityGroup) =>
             <ContractResponsibilityCard key={group.contractNo} group={group}
               selected={!isUnassigned && contractNo === group.contractNo}
               onSelect={() => { setSelectedNo(group.contractNo); setUnassigned(false); resetBatches(); }} />)}
-          {!contracts.isPending && !contracts.error && !contracts.data?.items.length && <div className="empty-state"><ShieldCheck />
+          {!contracts.data?.items.length && <div className="empty-state"><ShieldCheck />
             <h3>暂无符合条件的合同</h3></div>}
         </div>
         {Boolean(contracts.data?.unassignedCount) && <Button variant="outline" className="unassigned-responsibilities"
@@ -101,26 +129,27 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
         </div>
       </aside>
       <div className="contract-responsibility-detail" aria-live="polite">
-        {contracts.isPending ? <BatchSkeletons /> : contractNo || isUnassigned ? <>
           <div className="contract-batches-heading"><div><h2>{isUnassigned ? '合同待确认的服务责任' : contractNo}</h2>
-            <p>批次服务责任 {batches.data?.total ?? '—'} 条</p></div>
+            <p>批次服务责任{!loadingBatches && !batches.error && batches.data ? ' ' + batches.data.total + ' 条' : ''}</p></div>
             <div className="heading-actions">
               {!isUnassigned && active?.clause && <Button variant="outline" size="sm" onClick={() => setOriginal(active.clause || null)}>条款原文</Button>}
               {!isUnassigned && active && metadata?.responsibilityBatchCreatesEnabled && <Button size="sm"
-                disabled={active.clauseCount !== 1 || !active.clause || clauseValue(active.clause, '条款核实状态') === '已停用'}
+                disabled={loadingBatches || Boolean(batches.error) || active.clauseCount !== 1 || !active.clause || clauseValue(active.clause, '条款核实状态') === '已停用'}
                 title={!active.clause ? '请先明确唯一的合同服务条款' : undefined}
                 onClick={() => { setSaved(false); setCreating(active); }}><Plus size={15} />新增批次服务责任</Button>}
             </div>
           </div>
           {readiness && !readiness.startsWith('齐备') && <div className="contract-readiness-note">{readiness}</div>}
           {notes && <section className="contract-service-notes"><h3>其他需要注意的条款</h3><p>{notes}</p></section>}
-          {batches.error && <ErrorState error={batches.error} onRetry={() => void batches.refetch()} />}
+          {loadingBatches ? <Progress paused={batches.isPaused} label="正在查询批次服务责任" />
+            : batches.error ? <ErrorState title="批次查询失败" error={batches.error} onRetry={() => void batches.refetch()} />
+            : <>
           <div className="responsibility-batch-list" data-ai-section-type="card-list">
-            {batches.isPending ? <BatchSkeletons /> : batches.data?.items.map((row: BusinessRecord) =>
+            {batches.data?.items.map((row: BusinessRecord) =>
               <ResponsibilityBatchCard key={row.id} row={row} />)}
           </div>
-          {!batches.isPending && !batches.error && !batches.data?.items.length && <div className="empty-state">
-            <ShieldCheck /><h3>暂无{query.status || query.expiry ? '符合条件的' : ''}批次服务责任</h3>
+          {!batches.data?.items.length && <div className="empty-state">
+            <ShieldCheck /><h3>{filtered ? '未查到符合条件的批次责任' : '该合同暂无批次服务责任'}</h3>
           </div>}
           {Boolean(batches.data?.total) && <div className="resource-pagination"><span>共 {batches.data?.total} 条</span><div>
             <Button variant="outline" size="sm" disabled={!batchPrevious.length || batches.isFetching} onClick={() => {
@@ -130,9 +159,9 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
               setBatchPrevious((value) => [...value, batchCursor]); setBatchCursor(batches.data?.nextCursor);
             }}>下一页</Button>
           </div></div>}
-        </> : <div className="empty-state"><ShieldCheck /><h3>请选择合同</h3></div>}
+          </>}
       </div>
-    </div>
+    </div>}
     {creating && <CreateResponsibilityBatchDialog group={creating} projectId={projectId}
       onClose={() => setCreating(null)} onSaved={() => { setCreating(null); setSaved(true); resetBatches(); }} />}
     <Dialog open={Boolean(original)} onOpenChange={(open: boolean) => { if (!open) setOriginal(null); }}>
@@ -140,7 +169,7 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
         <DialogTitle>{clauseValue(original || undefined, '合同号')} 合同服务条款</DialogTitle>
         <DialogDescription className="sr-only">条款原文及关键服务约定</DialogDescription>
       </DialogHeader><div className="responsibility-detail-body">
-        {originalData.isPending ? <BatchSkeletons /> : originalData.error ? <ErrorState error={originalData.error} onRetry={() => void originalData.refetch()} /> : <>
+        {originalData.isPending ? <Progress paused={originalData.isPaused} label="正在加载条款原文" /> : originalData.error ? <ErrorState error={originalData.error} onRetry={() => void originalData.refetch()} /> : <>
           <dl className="details-grid"><Fact label="合同类型" value={clauseValue(originalData.data, '合同类型')} />
             <Fact label="服务责任类型" value={clauseValue(originalData.data, '服务责任类型')} />
             <Fact label="起算依据" value={clauseValue(originalData.data, '起算规则')} />
@@ -166,18 +195,14 @@ function Filter({ label, value, options, labels, onChange }: {
       <SelectItem key={option} value={option}>{labels?.[option] || option}</SelectItem>)}</SelectContent>
   </Select></label>;
 }
-function ErrorState({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  return <div className="empty-state error-state" role="alert"><p>{getApiErrorMessage(error)}</p><Button variant="outline" onClick={onRetry}>重试</Button></div>;
+function ErrorState({ title = '条款加载失败', error, onRetry }: { title?: string; error: unknown; onRetry: () => void }) {
+  return <div className="empty-state error-state" role="alert"><h3>{title}</h3><p>{getApiErrorMessage(error)}</p><Button variant="outline" onClick={onRetry}>重试</Button></div>;
 }
-function ContractSkeletons() {
-  return <>{Array.from({ length: 5 }, (_, i: number) => <div key={i} className="contract-responsibility-card" role="status" aria-label="正在加载合同">
-    <Skeleton className="h-5 w-36" /><Skeleton className="mt-4 h-4 w-full" />
-    <Skeleton className="mt-3 h-4 w-4/5" /><Skeleton className="mt-3 h-4 w-2/3" />
-  </div>)}</>;
-}
-function BatchSkeletons() {
-  return <>{Array.from({ length: 5 }, (_, i: number) => <div key={i} className="responsibility-batch-card" role="status" aria-label="正在加载批次责任">
-    <Skeleton className="h-5 w-1/2" /><Skeleton className="mt-4 h-4 w-4/5" />
-    <Skeleton className="mt-3 h-4 w-2/3" />
-  </div>)}</>;
+function Progress({ label, paused }: { label: string; paused: boolean }) {
+  return <div role="status" className="flex min-h-64 flex-col items-center justify-center gap-4 px-5 text-sm text-blue-700">
+    {paused ? '网络连接已断开，恢复后将继续查询' : <>
+      <div className="flex items-center gap-2"><LoaderCircle size={18} className="animate-spin" />{label}…</div>
+      <Skeleton className="h-1 w-44 bg-blue-100" />
+    </>}
+  </div>;
 }
