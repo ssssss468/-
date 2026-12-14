@@ -46,6 +46,12 @@ export class ResponsibilitySyncStore {
     return await this.db.execute(sql`SELECT kind, status, count(*)::int AS count FROM responsibility_sync_state
       WHERE kind IN ('documents','outbounds') GROUP BY kind, status ORDER BY kind, status`) as unknown as { kind: string; status: string; count: number }[];
   }
+  async knownDocuments(ids: string[]): Promise<Map<string, string>> {
+    if (!ids.length) return new Map();
+    const rows = await this.db.execute(sql`SELECT job_key, fingerprint FROM responsibility_sync_state
+      WHERE job_key IN (SELECT jsonb_array_elements_text(${JSON.stringify(ids.map(id => 'documents:' + id))}::jsonb))`) as unknown as {job_key: string; fingerprint: string}[];
+    return new Map(rows.map(row => [row.job_key.slice('documents:'.length), row.fingerprint]));
+  }
   async enqueue(kind: SyncKind, id: string, fingerprint: string, payload: unknown): Promise<boolean> {
     const rows = await this.db.execute(sql`INSERT INTO responsibility_sync_state(job_key, kind, fingerprint, payload, status)
       VALUES (${`${kind}:${id}`}, ${kind}, ${fingerprint}, ${JSON.stringify(payload)}, 'pending')
