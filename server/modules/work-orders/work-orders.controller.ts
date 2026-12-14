@@ -67,7 +67,7 @@ export class WorkOrdersController {
   @Post(':id/action')
   async action(@Req() req: Request, @Param('id') id: string, @Body() body: WorkAction) {
     this.orders.store.ensure();
-    if (!body || typeof body !== 'object' || !['accept', 'assign', 'contact', 'schedule', 'transferVisit', 'requestExternalVisit', 'assignExternalVisit', 'retryTransferNotification', 'cancelVisit', 'mode', 'checkIn'].includes(body.type))
+    if (!body || typeof body !== 'object' || !['accept', 'assign', 'contact', 'schedule', 'transferVisit', 'requestExternalVisit', 'assignExternalVisit', 'cancelExternalVisit', 'retryTransferNotification', 'cancelVisit', 'mode', 'checkIn'].includes(body.type))
       throw new BadRequestException('工单操作不受支持。');
     return this.orders.action(id, await this.actor(req), body);
   }
