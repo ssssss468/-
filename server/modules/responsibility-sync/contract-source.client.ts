@@ -21,10 +21,10 @@ export class ContractSourceClient {
     return (envelope.data ?? body) as T;
   }
   documents(since: string, until: string, cursor: string): Promise<ContractChangePage<ContractDocumentChange>> {
-    return this.get('documents', { since, until, cursor, limit: '100' });
+    return this.get('documents', { since, until, cursor, limit: '200' });
   }
   outbounds(since: string, until: string, cursor: string): Promise<ContractChangePage<ContractOutboundChange>> {
-    return this.get('outbounds', { since, until, cursor, limit: '100' });
+    return this.get('outbounds', { since, until, cursor, limit: '200' });
   }
   async signedDocument(contractNo: string, path: string): Promise<string> {
     const result = await this.get<{ url: string }>('document-url', { contractNo, path });

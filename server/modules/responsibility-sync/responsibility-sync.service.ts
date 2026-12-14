@@ -39,17 +39,19 @@ export class ResponsibilitySyncService {
         const until = current.until || new Date().toISOString();
         let cursor = current.cursor;
         // Save each page's queue BEFORE its cursor; on failure it is safe to read the page again.
-        for (let page = 0; page < 20; page++) {
+        for (let page = 0; page < 50; page++) {
           const response = kind === 'documents' ? await this.source.documents(current.since, until, cursor)
             : await this.source.outbounds(current.since, until, cursor);
           if (!Array.isArray(response.items) || response.until !== until || response.nextCursor === cursor)
             throw new Error('增量分页返回格式异常或游标未前进');
+          const known = kind === 'documents' ? await this.store.knownDocuments(response.items.map(item => item.id)) : new Map<string, string>();
           for (const item of response.items) {
             if (!item.id || !item.updatedAt) throw new Error('增量事件缺少稳定标识');
             if (mode === 'demo' && !item.contractNo.startsWith('DEMO-')) continue;
             const content = kind === 'documents'
               ? { files: [...(item as ContractDocumentChange).files].sort(), contractNo: item.contractNo } : item;
-            if (kind === 'documents' && !(item as ContractDocumentChange).files.length && !await this.store.state('documents:' + item.id)) continue;
+            if (kind === 'documents' && (known.get(item.id) === fingerprint(content)
+              || (!(item as ContractDocumentChange).files.length && !known.has(item.id)))) continue;
             if (await this.store.enqueue(kind, item.id, fingerprint(content), item)) result.discovered++;
           }
           await this.store.assertLock(kind, token);
@@ -62,7 +64,7 @@ export class ResponsibilitySyncService {
           await this.store.checkpoint(kind, JSON.stringify({ floor: current.floor, since: current.since, until, cursor }));
         }
       }
-      const jobs = await this.store.jobs(kind, kind === 'documents' ? 10 : 500);
+      const jobs = await this.store.jobs(kind, kind === 'documents' ? 60 : 500);
       for (const job of jobs) {
         if (Date.now() - started > 20 * 60 * 1000) break;
         await this.store.assertLock(kind, token);

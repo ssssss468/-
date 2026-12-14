@@ -19,6 +19,7 @@ class Store {
   async lock() { if (this.locked) return null; this.locked = true; return 'lease'; }
   async unlock() { this.locked = false; }
   async assertLock() {}
+  async knownDocuments(ids) { return new Map(ids.filter(id => this.rows.has('documents:'+id)).map(id => [id,this.rows.get('documents:'+id).fingerprint])); }
   async state(key) { return this.rows.get(key); }
   async checkpoint(kind, result) { this.rows.set('cursor:' + kind, { result }); }
   async enqueue(kind, id, fingerprint, payload) {
