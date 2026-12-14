@@ -157,3 +157,4 @@ export interface HandoverResult {
   newRelationId: string;
   completedSteps: string[];
 }
+export type { ContractDocumentChange, ContractOutboundChange, ContractChangePage, ExtractedServiceTerms, ResponsibilitySyncResult } from './responsibility-sync';
