@@ -31,7 +31,8 @@ export class WorkArchiveController {
   @Header('Cache-Control', 'private, no-store')
   filters(@Req() req: Request) {
     requireAdminAccess(req, 'workArchive');
-    return this.orders.directory.archiveFilters();
+    return this.orders.store.nativeStore().then(async runtime =>
+      this.orders.directory.archiveFilters(await runtime?.projects()));
   }
 
   @Get(':id')

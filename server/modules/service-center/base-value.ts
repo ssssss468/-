@@ -40,17 +40,15 @@ export function ids(value: unknown): string[] {
     return [];
   });
 }
+const dayFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+});
 export function date(value: unknown): string {
   if (
     typeof value === 'number' ||
     (typeof value === 'string' && /^\d{13}$/.test(value))
   ) {
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Shanghai',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    }).format(new Date(Number(value)));
+    return dayFormat.format(new Date(Number(value)));
   }
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)
     ? value.slice(0, 10)
