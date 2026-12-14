@@ -7,6 +7,7 @@ import { GlobalExceptionFilter } from './common/filters/exception.filter';
 import { ViewModule } from './modules/view/view.module';
 import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
 import { ServiceCenterModule } from './modules/service-center/service-center.module';
+import { ResponsibilitySyncModule } from './modules/responsibility-sync/responsibility-sync.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { ServiceCenterModule } from './modules/service-center/service-center.mod
     PlatformModule.forRoot(),
     // ====== @route-section: business-modules START ======
     ServiceCenterModule,
+    ResponsibilitySyncModule,
     WorkOrdersModule,
     DeliveryModule,
     // Place all business modules here.Do NOT add fallback modules here.

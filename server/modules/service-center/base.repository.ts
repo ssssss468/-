@@ -49,6 +49,33 @@ export class BaseRepository {
   configured(): boolean {
     return Boolean(process.env.LARK_APP_ID && process.env.LARK_APP_SECRET);
   }
+  /** Dedicated automation gate; does not enable frontend or general archive writes. */
+  async writeResponsibilitySync(
+    key: 'responsibilityClauses' | 'responsibilities', values: Record<string, FieldValue>,
+    requestId: string, id?: string,
+  ): Promise<BaseRow> {
+    const mode = key === 'responsibilityClauses' ? process.env.AISERVICE_CONTRACT_OCR_MODE : process.env.AISERVICE_BATCH_SYNC_MODE;
+    if (!this.configured() || !['demo', 'enabled'].includes(mode || '')) throw new ForbiddenException('责任后台写入未开启');
+    const contractNo = String(values['合同号'] || '');
+    if (!contractNo.trim() || (mode === 'demo' && !contractNo.startsWith('DEMO-'))) throw new ForbiddenException('不允许写入此合同');
+    if (id) {
+      const row = await this.get(key, id);
+      if (!row || text(row.fields['合同号']) !== contractNo) throw new ForbiddenException('合同记录已改变');
+      if (key === 'responsibilityClauses' && (text(row.fields['条款核实状态']) !== '待核实'
+        || !text(row.fields['备注']).startsWith('[AUTO-OCR:v1]')))
+        throw new ForbiddenException('人工或已核实条款禁止自动覆盖');
+      if (key === 'responsibilities' && (text(row.fields['来源系统']) !== '合同平台每日增量'
+        || text(row.fields['记录来源']) !== '业务事件生成'))
+        throw new ForbiddenException('人工和历史责任禁止自动覆盖');
+    }
+    const url = `/open-apis/bitable/v1/apps/${BASE_TOKEN}/tables/${READ_TABLES[key]}/records${id ? '/' + id : '/batch_create'}`;
+    const result: NativeResult = await callLarkJson({ operation: id ? 'bitable.appTableRecord.update' : 'bitable.appTableRecord.batchCreate' },
+      (client: Client) => client.request<NativeResult>({ url, method: id ? 'PUT' : 'POST',
+        params: id ? undefined : { client_token: requestId }, data: id ? { fields: values } : { records: [{ fields: values }] } }));
+    const row = id ? result.data?.record : result.data?.records?.[0];
+    if (!row?.record_id) throw new BadGatewayException('责任写入结果待核对，将按生成键重查');
+    return row;
+  }
   writesEnabled(): boolean {
     return this.configured() && process.env.AISERVICE_WRITES_ENABLED === 'true';
   }
