@@ -22,7 +22,7 @@ async function main() {
   const contracts = { clause: async (id, scope) => { project = scope.projectId; return selected; }, recordCreated: () => {} };
   const service = new ResponsibilityBatchCreateService(repository, contracts);
   const body = { contractNo: 'DEMO-UNIT', clauseId: 'recClause1', projectId: 'recProject1',
-    startRule: '设备发货日', startDate: '2026-12-11', endDate: '2027-12-10', requestId: randomUUID() };
+    startRule: '设备发货日', outboundNo: 'XSCKD123', startDate: '2026-12-11', endDate: '2027-12-10', requestId: randomUUID() };
   assert.equal(validateSync(plainToInstance(CreateResponsibilityBatchDto, body)).length, 0);
   assert.ok(validateSync(plainToInstance(CreateResponsibilityBatchDto, { ...body, requestId: 'invalid' })).length);
   await assert.rejects(service.create({ ...body, startDate: '2026-02-30' }, 'actor'), /有效日期/);
@@ -32,7 +32,11 @@ async function main() {
   count = 2; await assert.rejects(service.create(body, 'actor'), /不唯一/); count = 1;
   selected.values['条款核实状态'] = '已停用'; await assert.rejects(service.create(body, 'actor'), /已停用/);
   selected.values['条款核实状态'] = '已核实'; assert.equal(writes, 0);
+  await assert.rejects(service.create({ ...body, outboundNo: '' }, 'actor'), /出库单号/);
+  await assert.rejects(service.create({ ...body, startRule: '设备签收日', outboundNo: '' }, 'actor'), /出库单号/);
   const first = await service.create(body, 'actor'), retry = await service.create(body, 'actor');
+  assert.equal(saved.fields['批次号'], 'XSCKD123');
+  await assert.rejects(service.create({ ...body, outboundNo: 'XSCKD124' }, 'actor'), /内容已变化/);
   assert.equal(first.id, retry.id); assert.equal(writes, 1); assert.equal(project, body.projectId);
   assert.deepEqual(saved.fields['合同服务条款'], [body.clauseId]);
   assert.equal(saved.fields['记录来源'], '人工补录'); assert.equal(saved.fields['资料核实状态'], '已核实');
@@ -41,6 +45,8 @@ async function main() {
   selected.values['条款核实状态'] = '待核实'; selected.values['服务责任类型'] = '维保';
   await service.create({ ...body, requestId: randomUUID() }, 'actor');
   assert.equal(saved.fields['资料核实状态'], '待核实'); assert.equal(saved.fields['责任类型'], '维保服务');
+  await service.create({ ...body, startRule: '验收合格日', outboundNo: undefined, requestId: randomUUID() }, 'actor');
+  assert.equal(saved.fields['批次号'], undefined);
   let calls = 0;
   const controller = new ServiceCenterController(null, null, null, null, null, { create: () => { calls++; } });
   const req = roles => ({ userContext: { userId: 'actual-user-in-unit-test', isSystemAccount: false, roles } });

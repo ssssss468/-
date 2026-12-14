@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { needsOutboundNo } from '../../../shared/contract-responsibility';
 import type { BusinessRecord, CreateResponsibilityBatchRequest, FieldValue } from '@shared/api.interface';
 import { BaseRepository } from './base.repository';
 import { ContractResponsibilitiesService } from './contract-responsibilities.service';
@@ -19,6 +20,10 @@ export class ResponsibilityBatchCreateService {
     if (!validDay(body.startDate) || !validDay(body.endDate)) throw new BadRequestException('开始和结束时间必须为有效日期');
     if (body.endDate < body.startDate) throw new BadRequestException('结束时间不能早于开始时间');
     if (!body.startRule.trim()) throw new BadRequestException('请填写起算规则');
+    const outboundNo = body.outboundNo?.trim() || '';
+    if (needsOutboundNo(body.startRule) && !outboundNo) throw new BadRequestException('请填写出库单号');
+    if (outboundNo && (!needsOutboundNo(body.startRule) || /[\s,，、;；:：]/.test(outboundNo)))
+      throw new BadRequestException('发货或签收起算的批次只能填写一个出库单号');
     const clause: BaseRow | undefined = await this.base.get('responsibilityClauses', body.clauseId);
     if (!clause) throw new NotFoundException('合同条款不存在，请刷新后重试');
     const selected: BusinessRecord = projectRow(clause, { nameField: '条款名称', fields: RESPONSIBILITY_CLAUSE_FIELDS });
@@ -33,11 +38,12 @@ export class ResponsibilityBatchCreateService {
     const type: string = text(selected.values['服务责任类型']);
     if (!['质保', '维保'].includes(type)) throw new BadRequestException('请先明确合同的服务责任类型');
     const key: string = 'manual:' + body.requestId;
-    const previous = await this.base.search('responsibilities', ['合同号','合同服务条款','起算规则','服务开始日期','服务结束日期'],
+    const previous = await this.base.search('responsibilities', ['合同号','合同服务条款','批次号','起算规则','服务开始日期','服务结束日期'],
       { conjunction: 'and', conditions: [{ field_name: '责任生成键', operator: 'is', value: [key] }] }, undefined, 2);
     if (previous.items?.length) {
       const row: BaseRow = previous.items[0];
       if (text(row.fields['合同号']) !== contractNo || !ids(row.fields['合同服务条款']).includes(body.clauseId)
+        || text(row.fields['批次号']) !== outboundNo
         || text(row.fields['起算规则']) !== body.startRule.trim()
         || date(row.fields['服务开始日期']) !== body.startDate || date(row.fields['服务结束日期']) !== body.endDate)
         throw new ConflictException('本次提交内容已变化，请关闭后重新新增');
@@ -46,6 +52,7 @@ export class ResponsibilityBatchCreateService {
       return this.result(saved);
     }
     const values: Record<string, FieldValue> = {
+      ...(outboundNo ? { '批次号': outboundNo } : {}),
       '服务责任名称': `${contractNo}｜人工批次｜${body.startDate}～${body.endDate}`,
       '合同号': contractNo, '合同服务条款': [body.clauseId], '起算规则': body.startRule.trim(),
       '服务开始日期': Date.parse(body.startDate + 'T00:00:00+08:00'),
@@ -59,7 +66,7 @@ export class ResponsibilityBatchCreateService {
     const row: BaseRow = await this.base.createResponsibilityBatch(values, body.requestId);
     const saved: BaseRow | undefined = await this.base.get('responsibilities', row.record_id || '');
     if (!saved) throw new NotFoundException('已提交但暂未读到记录，请保留当前表单并重试');
-    if (text(saved.fields['起算规则']) !== body.startRule.trim() || date(saved.fields['服务开始日期']) !== body.startDate
+    if (text(saved.fields['批次号']) !== outboundNo || text(saved.fields['起算规则']) !== body.startRule.trim() || date(saved.fields['服务开始日期']) !== body.startDate
       || date(saved.fields['服务结束日期']) !== body.endDate)
       throw new ConflictException('本次请求已保存不同内容，请刷新核对后重新新增');
     this.contracts.recordCreated(saved);
@@ -68,7 +75,7 @@ export class ResponsibilityBatchCreateService {
 
   private result(row: BaseRow): BusinessRecord {
     return projectRow(row, { nameField: '服务责任名称', fields: RESPONSIBILITY_FIELDS.filter((field) =>
-      ['合同号','起算规则','服务开始日期','服务结束日期','记录来源'].includes(field.key)) });
+      ['合同号','起算规则','出库单号','服务开始日期','服务结束日期','记录来源'].includes(field.key)) });
   }
 
   private async checkProject(projectId: string, contractNo: string): Promise<void> {

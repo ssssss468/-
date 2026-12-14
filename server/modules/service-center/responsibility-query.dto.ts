@@ -34,6 +34,7 @@ export class CreateResponsibilityBatchDto implements CreateResponsibilityBatchRe
   @IsString() @MinLength(1) @MaxLength(256) contractNo!: string;
   @IsString() @Matches(/^rec[a-zA-Z0-9]+$/) clauseId!: string;
   @IsOptional() @IsString() @Matches(/^rec[a-zA-Z0-9]+$/) projectId?: string;
+  @IsOptional() @IsString() @MaxLength(100) outboundNo?: string;
   @IsString() @MinLength(1) @MaxLength(1000) startRule!: string;
   @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) startDate!: string;
   @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) endDate!: string;

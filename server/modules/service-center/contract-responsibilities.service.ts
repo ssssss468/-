@@ -229,7 +229,7 @@ export class ContractResponsibilitiesService {
     const items: BusinessRecord[] = selectedIds.flatMap((id: string) => {
       const row: BaseRow | undefined = byId.get(id);
       return row ? [projectRow(row, { nameField: '服务责任名称', fields: RESPONSIBILITY_FIELDS.filter((field) =>
-        ['合同号', '起算规则', '服务开始日期', '服务结束日期', '记录来源'].includes(field.key)) })] : [];
+        ['合同号', '起算规则', '出库单号', '服务开始日期', '服务结束日期', '记录来源'].includes(field.key)) })] : [];
     });
     for (const item of items) {
       if (no) item.values['合同号'] = no;

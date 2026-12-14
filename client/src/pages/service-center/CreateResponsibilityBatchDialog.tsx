@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { getApiErrorMessage } from '@/lib/api-error';
+import { needsOutboundNo } from '../../../../shared/contract-responsibility';
 import type { ContractResponsibilityGroup } from '@shared/api.interface';
 import { clauseValue } from './ContractResponsibilityCards';
 
@@ -14,6 +15,8 @@ export default function CreateResponsibilityBatchDialog({ group, projectId, onCl
 }) {
   const client = useQueryClient();
   const [startRule, setStartRule] = useState<string>(clauseValue(group.clause, '起算规则'));
+  const [outbound, setOutbound] = useState('');
+  const outboundNo = needsOutboundNo(startRule) ? outbound.trim() : undefined;
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
   const [error, setError] = useState<string>('');
@@ -25,15 +28,16 @@ export default function CreateResponsibilityBatchDialog({ group, projectId, onCl
     event.preventDefault();
     if (lock.current || !group.clause) return;
     if (!startRule.trim() || !startDate || !endDate) { setError('请填写起算规则和开始、结束时间'); return; }
+    if (outboundNo === '') { setError('请填写出库单号'); return; }
     if (endDate < startDate) { setError('结束时间不能早于开始时间'); return; }
-    const signature: string = JSON.stringify([startRule.trim(), startDate, endDate]);
+    const signature: string = JSON.stringify([startRule.trim(), outboundNo, startDate, endDate]);
     // An unchanged retry keeps its idempotency key; an edited submission is a new operation.
     if (submitted.current && submitted.current !== signature) requestId.current = crypto.randomUUID();
     submitted.current = signature;
     lock.current = true; setSaving(true); setError('');
     try {
       await serviceCenter.createResponsibilityBatch({ contractNo: group.contractNo, clauseId: group.clause.id,
-        projectId, startRule: startRule.trim(), startDate, endDate, requestId: requestId.current });
+        projectId, outboundNo, startRule: startRule.trim(), startDate, endDate, requestId: requestId.current });
       await Promise.all([
         client.invalidateQueries({ queryKey: ['responsibility-contracts'] }),
         client.invalidateQueries({ queryKey: ['responsibility-contract-batches'] }),
@@ -54,6 +58,11 @@ export default function CreateResponsibilityBatchDialog({ group, projectId, onCl
         <div className="grid gap-2"><Label htmlFor="batch-start-rule">起算规则</Label>
           <Input id="batch-start-rule" value={startRule} maxLength={1000} required disabled={saving}
             onChange={(event) => setStartRule(event.target.value)} /></div>
+        {outboundNo !== undefined && <div className="grid gap-2">
+          <Label htmlFor="batch-outbound-no">出库单号</Label>
+          <Input id="batch-outbound-no" value={outbound} maxLength={100} required disabled={saving}
+            onChange={(event) => setOutbound(event.target.value)} />
+        </div>}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="grid gap-2"><Label htmlFor="batch-start-date">开始时间</Label>
             <Input id="batch-start-date" type="date" min="1900-01-01" max="9999-12-31" value={startDate} required disabled={saving}

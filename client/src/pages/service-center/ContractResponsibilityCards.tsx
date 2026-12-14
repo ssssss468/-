@@ -58,6 +58,7 @@ export function ResponsibilityBatchCard({ row }: { row: BusinessRecord }) {
     <dl className="responsibility-batch-facts">
       <Fact label="合同号" value={clauseValue(row, '合同号') || '待确认'} />
       <Fact label="起算规则" value={clauseValue(row, '起算规则') || '待核实'} />
+      <Fact label="出库单号" value={clauseValue(row, '出库单号')} wide />
       <Fact label="开始时间" value={start || '待补充'} />
       <Fact label="结束时间" value={end || '待补充'} />
     </dl>

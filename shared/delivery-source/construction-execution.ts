@@ -35,6 +35,7 @@ export const constructionDraftSchema = z
 export type ConstructionDraft = z.infer<typeof constructionDraftSchema>;
 export const constructionStateSchema = z
   .object({
+    review:z.object({result:z.enum(['pending','approved','rejected']),reason:z.string().default(''),reviewer:z.string().nullable().default(null),at:z.string().nullable().default(null)}).nullable().default(null),
     briefing: briefingState.default(() => briefingState.parse({})),
     draft: constructionDraftSchema.default(() => constructionDraftSchema.parse({})),
     signIn: z

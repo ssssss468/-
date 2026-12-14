@@ -1,3 +1,4 @@
+import {ConstructionReviewNotificationsService} from './construction-review-notifications.service';
 import {AcceptanceExecutionService} from './acceptance-execution.service';
 import {mobileTasks} from './mobile-work.tasks';
 import type {MobileWorkInfo} from '@shared/delivery-source/mobile-work-info';
@@ -12,7 +13,7 @@ import {readDeliveryFieldValues,readContractDeliverySource} from '@shared/delive
 import {BriefingService} from './briefing.service';import {ConstructionExecutionService} from './construction-execution.service';import {DebuggingExecutionService} from './debugging-execution.service';
 const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
 @Injectable() export class ReviewScenesService {
- constructor(@Inject(DRIZZLE_DATABASE)private readonly db:PostgresJsDatabase,private readonly archive:ArchiveService,private readonly projects:ProjectService,private readonly flow:TicketFlowService,private readonly fields:DeliveryFieldsService,private readonly support:TicketSupportService,private readonly acceptance:AcceptanceExecutionService){}
+ constructor(@Inject(DRIZZLE_DATABASE)private readonly db:PostgresJsDatabase,private readonly archive:ArchiveService,private readonly projects:ProjectService,private readonly flow:TicketFlowService,private readonly fields:DeliveryFieldsService,private readonly support:TicketSupportService,private readonly reviews:ConstructionReviewNotificationsService,private readonly acceptance:AcceptanceExecutionService){}
  async records(){const rows=await this.db.select().from(sysParam).where(like(sysParam.paramKey,KEY+'%'));return rows.map(r=>JSON.parse(r.paramValue) as ReviewSceneRecord);}
  async list(){return {scenes:REVIEW_SCENES,records:await this.records(),note:'仅评审样例；工单由PC建单服务创建，未模拟ERP/CRM真实同步或真实定位'};}
  private async person(name:string,type:'internal_engineer'|'provider_engineer',phone:string){const rows=await this.db.select({id:staff.id}).from(staff).where(eq(staff.name,PREFIX+name)).limit(1);return rows[0]?.id??(await this.archive.createStaff({name:PREFIX+name,staffType:type,phone,status:'active'})).id;}
@@ -71,7 +72,7 @@ const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
   const person=(await this.db.select().from(staff).where(eq(staff.name,PREFIX+(role==='worker'?'施工人员':'调试人员'))).limit(1))[0];if(!person)throw new BadRequestException('评审人员尚未创建');
   if((kind==='construction'&&role!=='worker')||(kind==='debugging'&&role!=='trainer'))throw new BadRequestException('该评审角色不负责此任务');
   const briefing=new BriefingService(this.db,this.support,this.fields);briefing.actor=async()=>person.id;
-  const construction=new ConstructionExecutionService(this.db,this.support,this.fields,briefing,this.acceptance),debugging=new DebuggingExecutionService(this.db,this.support,this.fields,undefined,this.acceptance);debugging.actor=async()=>person;
+  const construction=new ConstructionExecutionService(this.db,this.support,this.fields,briefing,this.acceptance,this.reviews),debugging=new DebuggingExecutionService(this.db,this.support,this.fields,undefined,this.acceptance);debugging.actor=async()=>person;
   const originalGet=construction.get.bind(construction);construction.get=async id=>{const doc=await originalGet(id);if(id!==mapping.ticketId)throw new BadRequestException('评审不允许访问其他工单');doc.requirementsReady=true;doc.requirements=[...doc.requirements,...(scene.listType==='island'?[{key:'island',label:'新建安全岛',min:2,max:3,stage:'execution' as const}]:scene.listType==='loop'?[{key:'loop',label:'地感线圈埋设',min:2,max:3,stage:'execution' as const},{key:'slot',label:'切槽埋管',min:2,max:3,stage:'execution' as const}]:[])];return doc;};
   if(body)await this.support.writeLog(mapping.ticketId,'review_operation',JSON.stringify({review:true,role,task:kind,action:typeof body==='object'&&body&&'action'in body?body.action:'unknown',note:'仅评审样例执行，实际操作人为当前管理员；清单为固定评审样例，不代表AI识别或真实外部集成'}),userId);
   if(kind==='briefing')return body?briefing.command(mapping.ticketId,body,userId):briefing.get(mapping.ticketId,userId);
