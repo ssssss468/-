@@ -81,8 +81,6 @@ export const deliveryFieldValuesSchema = z
     plannedConstructionEnd: optionalTime.default(''),
     constructionStaffId: optionalId.default(''),
     debugStaffId: optionalId.default(''),
-    /** 协助调试服务商：施工组指派后回填工单并通知本人；与调试服务商并行，不改变调试服务商语义。 */
-    assistDebugStaffId: optionalId.default(''),
     /** 服务商确认页填写的「施工清单」飞书在线文档链接，点击可直接查看。 */
     constructionChecklistUrl: z
       .string()

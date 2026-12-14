@@ -123,6 +123,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
         salesUserId: '',
         salesName: '',
         serviceLevel: '',
+        surveyTicketNo: '',
         acceptanceRequirement: null,
       },
       values: readDeliveryFieldValues({}),
@@ -173,6 +174,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
       salesUserId: data.source.salesUserId,
       salesName: data.source.salesName ?? '',
       serviceLevel: SERVICE_LEVELS.find(level=>level===data.source.serviceLevel)??'',
+      surveyTicketNo: data.source.surveyTicketNo,
       acceptanceRequirement: data.source.acceptanceRequirement,
     });
     form.setValue('projectId', '');
@@ -237,9 +239,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
       return;
     }
     try {
-      /* 勘察工单已取消：创建页提交 body 不携带勘察单号 surveyTicketNo（后端字段保留，移动端同样不提交）。 */
-      const { surveyTicketNo: _surveyTicketNo, ...source } = values.source;
-      await create.mutateAsync({ ...values, source } as Result);
+      await create.mutateAsync(values);
       onOpenChange(false);
     } catch {
       /* Mutation reports the server error. */
