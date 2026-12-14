@@ -10,5 +10,3 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-09新增流程覆盖：项目关联成功且需施工时，服务商改由施工调试服务商确认群填写后回填。卡片仅跳转真实表单，提交成功才变为已确认。详见docs/delivery/provider-assignment.md；项目关联原私聊链路保留。
 
 2026-12-10覆盖：施工和调试可指定同一人员，兼任时H5按双方任务并集授权。无需施工需调试在关联项目后、需施工需调试在进入待施工后，向实际调试服务商个人推送具体工单。调试完成后的线上验收由苏柳方上传资料，客户模板由四级服务地址匹配的项目负责人办理；提交成功才变更已完成。PC/H5复用验收任务及权限，保存不推进，普通编辑不得覆盖任务附件。详见docs/delivery/acceptance-execution.md及最新HTML。
-
-交付工单勘察审批入口统一走 DeliverySurveyApprovalService：合同编号=CRM销售订单ERP单据号→商机关联→勘察工单审批同步表；保留申请编号真实链接打开完整审批。不改用B1勘察业务表、不根据SourceID伪造地址，权限失败不得当空记录。只读来源坐标和权限缺口见docs/delivery/survey-approval-source.md。

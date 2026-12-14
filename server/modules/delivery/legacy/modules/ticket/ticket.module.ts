@@ -1,4 +1,5 @@
 import {ConstructionReviewNotificationsService} from './construction-review-notifications.service';
+import {DebuggingReviewNotificationsService} from './debugging-review-notifications.service';
 import { AcceptanceExecutionController } from './acceptance-execution.controller';
 import { AcceptanceExecutionService } from './acceptance-execution.service';
 import { DeliverySurveyApprovalService } from '../../../survey-approval.service';
@@ -33,7 +34,7 @@ import { DeliveryFieldsService } from './delivery-fields.service';
 @Module({
   imports:[ArchiveModule,ProjectModule],
   controllers: [AcceptanceExecutionController,DeliveryMapController,ProviderAssignmentController,ProjectAssociationController,ReviewScenesController,MobileWorkController,DebuggingExecutionController,BriefingController,ConstructionExecutionController, ConstructionCustomerController, DeliveryDispatchOpenapiController, TicketController, TicketFlowController, DeliveryFieldsController],
-  providers: [ConstructionReviewNotificationsService,DeliverySurveyApprovalService,ErpContractService,AcceptanceExecutionService,ProviderAssignmentService,ProjectAssociationService,ReviewScenesService,DebuggingExecutionService,BriefingService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
+  providers: [ConstructionReviewNotificationsService,DebuggingReviewNotificationsService,DeliverySurveyApprovalService,ErpContractService,AcceptanceExecutionService,ProviderAssignmentService,ProjectAssociationService,ReviewScenesService,DebuggingExecutionService,BriefingService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
   exports: [TicketService],
 })
 export class TicketModule {}

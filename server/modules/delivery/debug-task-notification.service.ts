@@ -10,6 +10,10 @@ const prefix = 'delivery-debug-notification:';
 const key = (id: string, staffId: string) => prefix + id + ':' + (staffId || 'unassigned');
 type Job = {
   ticketId: string; staffId: string; operator: string;
+  /** 缺省为调试服务商任务通知；assist = 协助调试服务商通知（同一张卡片通道，仅文案不同）。 */
+  kind?: 'assist';
+  /** 补发序号：首次通知缺省（视为 0），转派通知每次补发加 1；参与消息 uuid 计算，保证补发卡片不被飞书按 uuid 去重吞掉。 */
+  seq?: number;
   state: 'pending' | 'sending' | 'sent' | 'failed' | 'cancelled';
   attempts: number; nextAttemptAt?: string; messageId?: string; error?: string;
 };
@@ -30,8 +34,8 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     this.timer.unref();
   }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
-  async enqueue(tx: PostgresJsDatabase, ticketId: string, staffId: string, operator: string) {
-    const job: Job = { ticketId, staffId, operator, state: 'pending', attempts: 0 };
+  async enqueue(tx: PostgresJsDatabase, ticketId: string, staffId: string, operator: string, kind?: 'assist') {
+    const job: Job = { ticketId, staffId, operator, state: 'pending', attempts: 0, ...(kind ? { kind } : {}) };
     await tx.insert(sysParam).values({
       paramKey: key(ticketId, staffId), paramValue: JSON.stringify(job), createdBy: operator,
     }).onConflictDoNothing();
@@ -42,6 +46,28 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
         !['construction','debugging'].includes(row.currentNode ?? '') || ['pending_dispatch','pending_project','completed', 'closed', 'cancelled'].includes(row.status)) return;
     await this.enqueue(this.db, id, readDeliveryFieldValues(row.deliveryFields).debugStaffId, operator);
     await this.deliver(id);
+  }
+  /** 转派通知补发（仅供调试转派通知入口调用，queueCurrent 的既有调用方不受影响）：
+   * 当前调试服务商没有通知记录时按原逻辑排队；已有记录为 sent / cancelled 时按 seq+1 重新排队并发送；
+   * pending / sending / failed 交给原有重试机制，不重复排队。 */
+  async queueResend(id: string, operator: string): Promise<'queued' | 'resent' | 'skipped' | 'ineligible'> {
+    const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    if (!row || row.ticketType !== 'delivery' || !row.projectId || row.dispatchMode === 'none' ||
+        !['construction','debugging'].includes(row.currentNode ?? '') || ['pending_dispatch','pending_project','completed', 'closed', 'cancelled'].includes(row.status)) return 'ineligible';
+    const staffId = readDeliveryFieldValues(row.deliveryFields).debugStaffId, paramKey = key(id, staffId);
+    const [existing] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, paramKey));
+    if (existing) {
+      const job = JSON.parse(existing.paramValue) as Job;
+      if (!['sent', 'cancelled'].includes(job.state)) return 'skipped';
+      const resend: Job = { ticketId: id, staffId, operator, state: 'pending', attempts: 0, seq: (job.seq ?? 0) + 1 };
+      const claimed = await this.db.update(sysParam).set({ paramValue: JSON.stringify(resend), updatedAt: new Date() })
+        .where(and(eq(sysParam.paramKey, paramKey), eq(sysParam.paramValue, existing.paramValue))).returning({ id: sysParam.id });
+      if (!claimed.length) return 'skipped';
+    } else {
+      await this.enqueue(this.db, id, staffId, operator);
+    }
+    await this.deliver(id);
+    return existing ? 'resent' : 'queued';
   }
   async deliver(id: string) {
     try { await this.deliverPending(id); } catch { /* The transactional outbox remains retryable. */ }
@@ -65,6 +91,10 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     } catch { /* Persistent pending jobs remain available for the next retry. */ }
     finally { this.running = false; }
   }
+  /** 飞书按 uuid 对消息去重：首次通知（seq 缺省）的 uuid 与历史完全一致，补发（seq>0）把序号拼入计算，保证每次补发都是新消息。 */
+  private uuid(prefix: string, job: Job, paramKey: string) {
+    return prefix + createHash('sha256').update(job.seq ? paramKey + ':' + job.seq : paramKey).digest('hex').slice(0, 32);
+  }
   private async send(paramKey: string, original: string) {
     const job = JSON.parse(original) as Job;
     if (['sent', 'cancelled'].includes(job.state) || job.attempts >= 5 ||
@@ -75,10 +105,12 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     if (!claimed.length) return;
     try {
       const [row] = await this.db.select().from(ticket).where(eq(ticket.id, job.ticketId));
+      const current = readDeliveryFieldValues(row.deliveryFields);
+      // 协助调试任务只认工单当前的协助调试服务商；改派后旧任务取消。
       if (!row || row.ticketType !== 'delivery' || !row.projectId ||
           row.dispatchMode === 'none' || !['construction','debugging'].includes(row.currentNode ?? '') ||
           ['pending_dispatch','pending_project','completed', 'closed', 'cancelled'].includes(row.status) ||
-          readDeliveryFieldValues(row.deliveryFields).debugStaffId !== job.staffId) {
+          (job.kind === 'assist' ? current.assistDebugStaffId : current.debugStaffId) !== job.staffId) {
         job.state = 'cancelled';
       } else {
         const [person] = await this.db.select().from(staff).where(eq(staff.id, job.staffId));
@@ -103,21 +135,23 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
                 { tag: 'action', actions: [{ tag: 'button', type: 'primary', text: { tag: 'plain_text', content: '查看执行工单' }, url: 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/' + row.id + '?category=debugging&task=debugging' }] },
               ],
             },
-            'debug-group-' + createHash('sha256').update(paramKey).digest('hex').slice(0, 32),
+            this.uuid('debug-group-', job, paramKey),
             'chat_id',
           );
           job.state = 'sent'; job.messageId = result.message_id; delete job.error;
         } else {
           const [receiver] = await this.auth.getBatchLarkUserIds([person.platformUserId]);
           if (!receiver) throw new Error('调试服务商飞书身份未匹配，通知待重试');
+          // 协助调试通知与调试工单通知走同一卡片通道，仅标题和说明区分，按钮均跳转执行工单。
+          const assist = job.kind === 'assist';
           const result = await this.bot.associationCard(receiver, {
             config: { wide_screen_mode: true },
-            header: { template: 'blue', title: { tag: 'plain_text', content: '交付工单：您有新的调试任务' } },
+            header: { template: 'blue', title: { tag: 'plain_text', content: assist ? '交付工单：您有新的协助调试任务' : '交付工单：您有新的调试任务' } },
             elements: [
-              { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + (row.needConstruction ? '\n施工任务已进入待施工，请查看并完成您负责的调试任务。' : '\n项目已关联，无需施工，请完成您负责的调试任务。') } },
+              { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + (assist ? '\n您已被指定为协助调试服务商，请查看执行工单。' : row.needConstruction ? '\n施工任务已进入待施工，请查看并完成您负责的调试任务。' : '\n项目已关联，无需施工，请完成您负责的调试任务。') } },
               { tag: 'action', actions: [{ tag: 'button', type: 'primary', text: { tag: 'plain_text', content: '查看执行工单' }, url: 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/' + row.id + '?category=debugging&task=debugging' }] },
             ],
-          }, 'debug-' + createHash('sha256').update(paramKey).digest('hex').slice(0, 32), 'user_id');
+          }, this.uuid('debug-', job, paramKey), 'user_id');
           job.state = 'sent'; job.messageId = result.message_id; delete job.error;
         }
       }
@@ -130,7 +164,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
       .where(and(eq(sysParam.paramKey, paramKey), eq(sysParam.paramValue, leased)));
     if (job.state !== 'cancelled') await this.db.insert(ticketLog).values({
       ticketId: job.ticketId, operator: job.operator, action: 'debug_task_notification',
-      content: job.state === 'sent' ? '已向调试服务商个人发送调试任务通知（含H5执行入口）' : '调试任务个人通知发送失败：' + job.error,
+      content: job.state === 'sent' ? (job.kind === 'assist' ? '已向协助调试服务商个人发送调试任务通知（含H5执行入口）' : '已向调试服务商个人发送调试任务通知（含H5执行入口）') : '调试任务个人通知发送失败：' + job.error,
     });
   }
 }
