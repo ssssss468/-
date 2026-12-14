@@ -25,6 +25,8 @@ export default function ProviderAssignmentPage() {
   const [construction, setConstruction] = useState(''),
     [debug, setDebug] = useState(''),
     [checklist, setChecklist] = useState(''),
+    [constructionProject, setConstructionProject] = useState(''),
+    [debugProject, setDebugProject] = useState(''),
     [detailsOpen, setDetailsOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -43,6 +45,8 @@ export default function ProviderAssignmentPage() {
       setConstruction(q.data.constructionStaffId);
       setDebug(q.data.needsDebug ? q.data.debugStaffId : '');
       setChecklist(q.data.constructionChecklistUrl ?? '');
+      setConstructionProject(q.data.constructionProjectList ?? '');
+      setDebugProject(q.data.debugProjectList ?? '');
     }
   }, [q.data]);
   const people = useInfiniteQuery({
@@ -61,6 +65,15 @@ export default function ProviderAssignmentPage() {
     queryFn: async () =>
       (await http.get<{ items: { id: string; name: string }[] }>(
         api + '/' + id + '/providers',
+      )).data,
+    enabled: !!q.data?.canComplete,
+    retry: false,
+  });
+  const projectLists = useQuery({
+    queryKey: ['assignment-project-lists', id],
+    queryFn: async () =>
+      (await http.get<{ items: { id: string; name: string }[] }>(
+        api + '/' + id + '/project-lists',
       )).data,
     enabled: !!q.data?.canComplete,
     retry: false,
@@ -122,6 +135,7 @@ export default function ProviderAssignmentPage() {
           onValueChange={(v) => {
             setProvider(v);
             set('');
+            if (label === '调试服务商') setDebugProject('');
           }}
         >
           <SelectTrigger className="w-full" aria-label={'选择' + label.replace('服务商', '') + '服务商'}>
@@ -148,6 +162,7 @@ export default function ProviderAssignmentPage() {
           value={value || undefined}
           onValueChange={(v) => {
             set(v);
+            if (label === '调试服务商') setDebugProject('');
             const person = options.find((p) => p.id === v);
             if (person) setPicked((old) => [...old.filter((p) => p.id !== v), person]);
           }}
@@ -223,6 +238,12 @@ export default function ProviderAssignmentPage() {
                       </a>
                     </p>
                   ) : null}
+                  {q.data.constructionProjectList ? (
+                    <p>施工项目清单：{q.data.constructionProjectList}</p>
+                  ) : null}
+                  {q.data.needsDebug && q.data.debugProjectList ? (
+                    <p>调试项目清单：{q.data.debugProjectList}</p>
+                  ) : null}
 
                 </div>
               ) : q.data.canComplete ? (
@@ -231,8 +252,12 @@ export default function ProviderAssignmentPage() {
                   onSubmit={async (e) => {
                     e.preventDefault();
                     setError('');
-                    if (!construction || !checklist.trim()) {
-                      setError('请填写施工服务商和施工清单');
+                    if (!construction || !checklist.trim() || !constructionProject) {
+                      setError('请填写施工服务商、施工清单和施工项目清单');
+                      return;
+                    }
+                    if (q.data.needsDebug && debug && !debugProject) {
+                      setError('填写了调试服务商时调试项目清单必填');
                       return;
                     }
                     setBusy(true);
@@ -246,6 +271,8 @@ export default function ProviderAssignmentPage() {
                         constructionStaffId: construction,
                         debugStaffId: q.data.needsDebug ? debug : '',
                         constructionChecklistUrl: checklist.trim(),
+                        constructionProjectList: constructionProject,
+                        debugProjectList: q.data.needsDebug && debug ? debugProject : '',
                         revision: q.data.revision,
                       });
                       await Promise.all([
@@ -267,6 +294,56 @@ export default function ProviderAssignmentPage() {
                   ) : (
                     <p className="text-sm text-muted-foreground">无需调试</p>
                   )}
+                  <div className="space-y-2">
+                    <Label>施工项目清单 *</Label>
+                    <Select
+                      value={constructionProject || undefined}
+                      onValueChange={setConstructionProject}
+                    >
+                      <SelectTrigger className="w-full" aria-label="施工项目清单">
+                        <SelectValue placeholder={projectLists.isLoading ? '正在加载…' : '请选择施工项目清单'} />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-60">
+                        {projectLists.isLoading ? (
+                          <p className="p-2 text-sm text-muted-foreground">正在加载项目清单…</p>
+                        ) : projectLists.isError ? (
+                          <p className="p-2 text-sm text-destructive">{getApiErrorMessage(projectLists.error)}</p>
+                        ) : (
+                          (projectLists.data?.items ?? []).map((o) => (
+                            <SelectItem key={o.id} value={o.name}>
+                              {o.name}
+                            </SelectItem>
+                          ))
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {q.data.needsDebug && debug ? (
+                    <div className="space-y-2">
+                      <Label>调试项目清单 *</Label>
+                      <Select
+                        value={debugProject || undefined}
+                        onValueChange={setDebugProject}
+                      >
+                        <SelectTrigger className="w-full" aria-label="调试项目清单">
+                          <SelectValue placeholder={projectLists.isLoading ? '正在加载…' : '请选择调试项目清单'} />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-60">
+                          {projectLists.isLoading ? (
+                            <p className="p-2 text-sm text-muted-foreground">正在加载项目清单…</p>
+                          ) : projectLists.isError ? (
+                            <p className="p-2 text-sm text-destructive">{getApiErrorMessage(projectLists.error)}</p>
+                          ) : (
+                            (projectLists.data?.items ?? []).map((o) => (
+                              <SelectItem key={o.id} value={o.name}>
+                                {o.name}
+                              </SelectItem>
+                            ))
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ) : null}
                   <div className="space-y-2">
                     <Label htmlFor="construction-checklist">施工清单（飞书在线文档链接） *</Label>
                     <Input

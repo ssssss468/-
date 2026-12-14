@@ -267,6 +267,17 @@ function DeliveryFieldsForm({
                   )
                 }
               />
+              <ReadField
+                label="施工项目清单"
+                value={document.values.constructionProjectList || '待服务商确认页填写后自动回填'}
+              />
+              <ReadField
+                label="调试项目清单"
+                value={
+                  document.values.debugProjectList ||
+                  (document.debugMode === 'none' ? '无需调试' : '待服务商确认页填写后自动回填')
+                }
+              />
               <div className="space-y-2 sm:col-span-2">
                 <p className="text-sm font-medium">物料清单</p>
                 {document.materialRows.length ? (
