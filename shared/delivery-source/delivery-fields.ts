@@ -81,6 +81,8 @@ export const deliveryFieldValuesSchema = z
     plannedConstructionEnd: optionalTime.default(''),
     constructionStaffId: optionalId.default(''),
     debugStaffId: optionalId.default(''),
+    /** 协助调试服务商：施工组指派后回填工单并通知本人；与调试服务商并行，不改变调试服务商语义。 */
+    assistDebugStaffId: optionalId.default(''),
     /** 服务商确认页填写的「施工清单」飞书在线文档链接，点击可直接查看。 */
     constructionChecklistUrl: z
       .string()
@@ -164,7 +166,8 @@ export const manualDeliveryCreateSchema = z
   .object({
     contractId: z.uuid('请选择销售合同'),
     projectId: z.union([z.uuid(),z.literal('')]).optional(),
-    orderNo: z.string().trim().min(1, '请选择关联订单').max(100),
+    /** 关联订单已从创建页移除：可缺省，服务端自动从合同行带出。 */
+    orderNo: z.string().trim().max(100).optional(),
     needConstruction: z.boolean(),
     debugMode: z.enum(['onsite', 'remote', 'none']),
     source: contractDeliverySourceSchema.pick({

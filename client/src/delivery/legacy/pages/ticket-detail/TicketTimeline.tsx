@@ -1,4 +1,5 @@
 import DebuggingExecutionPanel from '../m/components/DebuggingExecutionPanel';
+import DebuggingAssistPanel from '../m/components/DebuggingAssistPanel';
 import BriefingPanel from '../m/components/BriefingPanel';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -249,7 +250,7 @@ export const TicketTimeline = ({
         ) : null}
       </CardHeader>
       <CardContent className="p-5 pt-0 sm:px-6">
-        {!operations && filter === 'debugging' ? <DebuggingExecutionPanel ticketId={ticket.id} readOnly/> : null}
+        {!operations && filter === 'debugging' ? <><DebuggingAssistPanel ticketId={ticket.id}/><DebuggingExecutionPanel ticketId={ticket.id} readOnly/></> : null}
         {!operations && filter === 'construction' ? (
           <><BriefingPanel ticketId={ticket.id} readOnly/><DeliveryExecutionSnapshot ticket={ticket} /></>
         ) : null}

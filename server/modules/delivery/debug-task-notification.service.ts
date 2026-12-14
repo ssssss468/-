@@ -10,6 +10,8 @@ const prefix = 'delivery-debug-notification:';
 const key = (id: string, staffId: string) => prefix + id + ':' + (staffId || 'unassigned');
 type Job = {
   ticketId: string; staffId: string; operator: string;
+  /** 缺省为调试服务商任务通知；assist = 协助调试服务商通知（同一张卡片通道，仅文案不同）。 */
+  kind?: 'assist';
   state: 'pending' | 'sending' | 'sent' | 'failed' | 'cancelled';
   attempts: number; nextAttemptAt?: string; messageId?: string; error?: string;
 };
@@ -30,8 +32,8 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     this.timer.unref();
   }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
-  async enqueue(tx: PostgresJsDatabase, ticketId: string, staffId: string, operator: string) {
-    const job: Job = { ticketId, staffId, operator, state: 'pending', attempts: 0 };
+  async enqueue(tx: PostgresJsDatabase, ticketId: string, staffId: string, operator: string, kind?: 'assist') {
+    const job: Job = { ticketId, staffId, operator, state: 'pending', attempts: 0, ...(kind ? { kind } : {}) };
     await tx.insert(sysParam).values({
       paramKey: key(ticketId, staffId), paramValue: JSON.stringify(job), createdBy: operator,
     }).onConflictDoNothing();
@@ -75,10 +77,12 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     if (!claimed.length) return;
     try {
       const [row] = await this.db.select().from(ticket).where(eq(ticket.id, job.ticketId));
+      const current = readDeliveryFieldValues(row.deliveryFields);
+      // 协助调试任务只认工单当前的协助调试服务商；改派后旧任务取消。
       if (!row || row.ticketType !== 'delivery' || !row.projectId ||
           row.dispatchMode === 'none' || !['construction','debugging'].includes(row.currentNode ?? '') ||
           ['pending_dispatch','pending_project','completed', 'closed', 'cancelled'].includes(row.status) ||
-          readDeliveryFieldValues(row.deliveryFields).debugStaffId !== job.staffId) {
+          (job.kind === 'assist' ? current.assistDebugStaffId : current.debugStaffId) !== job.staffId) {
         job.state = 'cancelled';
       } else {
         const [person] = await this.db.select().from(staff).where(eq(staff.id, job.staffId));
@@ -110,11 +114,13 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
         } else {
           const [receiver] = await this.auth.getBatchLarkUserIds([person.platformUserId]);
           if (!receiver) throw new Error('调试服务商飞书身份未匹配，通知待重试');
+          // 协助调试通知与调试工单通知走同一卡片通道，仅标题和说明区分，按钮均跳转执行工单。
+          const assist = job.kind === 'assist';
           const result = await this.bot.associationCard(receiver, {
             config: { wide_screen_mode: true },
-            header: { template: 'blue', title: { tag: 'plain_text', content: '交付工单：您有新的调试任务' } },
+            header: { template: 'blue', title: { tag: 'plain_text', content: assist ? '交付工单：您有新的协助调试任务' : '交付工单：您有新的调试任务' } },
             elements: [
-              { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + (row.needConstruction ? '\n施工任务已进入待施工，请查看并完成您负责的调试任务。' : '\n项目已关联，无需施工，请完成您负责的调试任务。') } },
+              { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + (assist ? '\n您已被指定为协助调试服务商，请查看执行工单。' : row.needConstruction ? '\n施工任务已进入待施工，请查看并完成您负责的调试任务。' : '\n项目已关联，无需施工，请完成您负责的调试任务。') } },
               { tag: 'action', actions: [{ tag: 'button', type: 'primary', text: { tag: 'plain_text', content: '查看执行工单' }, url: 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/' + row.id + '?category=debugging&task=debugging' }] },
             ],
           }, 'debug-' + createHash('sha256').update(paramKey).digest('hex').slice(0, 32), 'user_id');
@@ -130,7 +136,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
       .where(and(eq(sysParam.paramKey, paramKey), eq(sysParam.paramValue, leased)));
     if (job.state !== 'cancelled') await this.db.insert(ticketLog).values({
       ticketId: job.ticketId, operator: job.operator, action: 'debug_task_notification',
-      content: job.state === 'sent' ? '已向调试服务商个人发送调试任务通知（含H5执行入口）' : '调试任务个人通知发送失败：' + job.error,
+      content: job.state === 'sent' ? (job.kind === 'assist' ? '已向协助调试服务商个人发送调试任务通知（含H5执行入口）' : '已向调试服务商个人发送调试任务通知（含H5执行入口）') : '调试任务个人通知发送失败：' + job.error,
     });
   }
 }

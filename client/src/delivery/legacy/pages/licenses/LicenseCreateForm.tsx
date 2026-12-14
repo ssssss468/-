@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Alert, Form, Input, Select, Button, DatePicker, Modal } from 'antd';
+import { Alert, Form, Input, Select, Button, DatePicker, Modal, Skeleton } from 'antd';
 import dayjs from 'dayjs';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import {
   type LicenseOptionData,
   LICENSE_APPLY_TYPE_FALLBACK,
@@ -21,12 +22,27 @@ import {
   licenseVisibility,
 } from '@shared/delivery-source/license.interface';
 
+/** 9527 合同台账搜索项（erp-contracts 接口返回） */
+interface ErpContractOption {
+  recordId: string;
+  docNo: string;
+  title: string;
+  customerName: string | null;
+  owner: string | null;
+  salesName?: string | null;
+}
+
 /** 9527 submitLicenseApply.vue 完整复刻：字段、枚举、显隐、校验全部对照 app.js 原始定义 */
 export default function LicenseCreateForm() {
   const [form] = Form.useForm();
   const [dict, setDict] = useState<LicenseOptionData | null>(null),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(false);
+  // 9527 合同搜索选择（searchK3Contract 等价）：按项目名/合同号搜 ERP 合同台账，选中回填
+  const [contractSearch, setContractSearch] = useState(''),
+    [contractOpen, setContractOpen] = useState(false),
+    [contractLoading, setContractLoading] = useState(false),
+    [contractList, setContractList] = useState<ErpContractOption[]>([]);
   const apply = Form.useWatch('apply_type', form) ?? 0,
     software = Form.useWatch('software_type', form),
     expiry = Form.useWatch('expire_time', form),
@@ -122,6 +138,34 @@ export default function LicenseCreateForm() {
       time_to: d?.[1]?.format('YYYY-MM-DD'),
       valid_days: d ? d[1].diff(d[0], 'days') : 0,
     });
+  }
+
+  /** 9527 search_contract：打开合同搜索时按当前关键词拉 ERP 合同台账 */
+  async function searchContracts(keyword: string) {
+    setContractLoading(true);
+    try {
+      const r = await http.get<{ items: ErpContractOption[] }>('/api/delivery-migrated/delivery/erp-contracts', {
+        params: { keyword, page: 1, pageSize: 30 },
+      });
+      setContractList(r.data.items ?? []);
+    } catch {
+      setContractList([]);
+    } finally {
+      setContractLoading(false);
+    }
+  }
+
+  /** 9527 setting_contract：选中合同回填合同编号/ERP项目名/客户/销售方 + 销售负责人 */
+  function chooseContract(item: ErpContractOption) {
+    const salesName = String(item.salesName ?? item.owner ?? '').trim();
+    form.setFieldsValue({
+      contract_code: item.docNo,
+      contract_pro_name: item.title,
+      contract_customer: item.customerName ?? '',
+      contract_seller: salesName,
+      seller_user: salesName,
+    });
+    setContractOpen(false);
   }
 
   /** 9527 testForm 逐条复刻（返回错误文案，null=通过） */
@@ -305,7 +349,32 @@ export default function LicenseCreateForm() {
           </Form.Item>
         )}
         {show.extensionProjects && input('extension_projects', '其他申请延期子系统')}
-        {show.contractCode && input('contract_code', '合同编号', true, true)}
+        {show.contractCode && (
+          <Form.Item name="contract_code" label="合同信息" required rules={[{ required: true, message: '请选择合同信息' }]}>
+            <Select
+              showSearch
+              filterOption={false}
+              open={contractOpen}
+              onOpenChange={(open) => {
+                setContractOpen(open);
+                if (open && contractList.length === 0) void searchContracts(contractSearch);
+              }}
+              onSearch={(keyword) => {
+                setContractSearch(keyword);
+                void searchContracts(keyword);
+              }}
+              onSelect={(_, option: { item: ErpContractOption }) => chooseContract(option.item)}
+              options={contractList.map((item) => ({
+                value: item.docNo,
+                label: `${item.docNo} · ${item.title}${item.customerName ? `（${item.customerName}）` : ''}`,
+                item,
+              }))}
+              notFoundContent={contractLoading ? <Skeleton.Input active block style={{ width: 220 }} /> : '无匹配合同'}
+              placeholder="输入项目名/合同号搜索 ERP 合同"
+              loading={contractLoading}
+            />
+          </Form.Item>
+        )}
         {show.erpProName && input('contract_pro_name', 'ERP项目名', true)}
         {show.brand && select('equipment_brand', '设备品牌', LICENSE_BRAND_OPTIONS)}
         {show.otherBrand && input('equipment_brand_other', '设备其他品牌', false, true)}

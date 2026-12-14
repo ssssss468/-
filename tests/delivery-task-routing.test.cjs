@@ -84,3 +84,23 @@ test('调试完成边界：内部客户回传和外派审核通过才启动验�
   else{assert.equal(f.row.currentNode,'acceptance');assert.equal(f.row.status,'pending_acceptance');assert.equal(f.row.handlerStaffId,person);assert.equal(f.calls.length,1);assert(f.calls[0][1].elements[1].actions[0].url.includes('category=acceptance'));}
  }
 });
+test('协助调试服务商：施工组指派回填并通知个人、仅可查看不可办理、重复提交不重发；转派通知复用调试任务通道且不重复',async()=>{
+ const helper='33333333-3333-4333-8333-333333333333',f=fixture();
+ f.db.data.dly_staff.push({id:helper,name:'协助执行人',status:'active',platformUserId:'assist-user'});
+ f.row.deliveryFields={...f.row.deliveryFields,constructionStaffId:person};
+ const support={getTicketOrThrow:async()=>f.row,writeLog:async()=>{},nextExecRecordNo:async()=>'EXR-FIXTURE'};
+ const notifications=new DebugTaskNotificationService(f.db,f.bot,f.auth);
+ const service=new DebuggingExecutionService(f.db,support,f.fields,undefined,f.acceptance,undefined,notifications);
+ const baseGet=f.fields.get;f.fields.get=async()=>({...await baseGet(),subsystems:[],surveyAttachments:[],projectId:'project',projectAddress:null,debugMode:'remote',materialRows:[]});
+ await assert.rejects(service.assist(id,{revision:0,staffId:helper},'assist-user'),/仅施工组或管理人员/);
+ const info=await service.assist(id,{revision:0,staffId:helper},'1879439246345450');
+ assert.equal(f.row.deliveryFields.assistDebugStaffId,helper);assert.equal(f.row.deliveryRevision,1);assert.equal(info.assistDebugStaffName,'协助执行人');
+ assert.equal(f.calls.length,1);assert.equal(f.calls[0][3],'user_id');assert(f.calls[0][1].header.title.content.includes('协助调试'));assert(f.calls[0][1].elements[1].actions[0].url.includes('/'+id+'?category=debugging'));
+ assert.deepEqual(mobileTasks(f.row,helper).map(t=>t.id),['debugging']);
+ await service.assist(id,{revision:1,staffId:helper},'1879439246345450');assert.equal(f.calls.length,1);assert.equal(f.row.deliveryRevision,2);
+ assert.equal((await service.get(id,'assist-user')).canEdit,false);
+ await assert.rejects(service.command(id,{action:'save',revision:2,draft:{values:{},files:{}}},'assist-user'),/仅本工单调试执行人员可填写/);
+ await assert.rejects(service.reassignNotify(id,'assist-user'),/仅施工组或管理人员/);
+ await service.reassignNotify(id,'1879439246345450');await service.reassignNotify(id,'1879439246345450');
+ assert.equal(f.calls.length,2);assert.equal(f.calls[1][1].header.title.content,'交付工单：您有新的调试任务');
+});

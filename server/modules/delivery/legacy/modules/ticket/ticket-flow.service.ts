@@ -243,12 +243,12 @@ export class TicketFlowService {
       value.source.acceptanceRequirement !== source.acceptanceRequirement
     )
       throw new BadRequestException('销售员、验收要求必须从销售合同读取');
-    if (value.orderNo !== contractRow.orderNo)
-      throw new BadRequestException('关联订单必须与所选销售合同一致');
+    /* 关联订单已从创建页移除：不接收前端传值，自动从合同行带出（ERP 台账合同无订单则为空）。 */
+    const orderNo = String(contractRow.orderNo ?? '');
     const values = {
       ...value.values,
       serviceMaterialCode: '',
-      orderNo: value.orderNo,
+      orderNo,
       manualSource: {...source,serviceLevel:value.source.serviceLevel},
       serviceLevel: value.source.serviceLevel,
       projectManagerStaffId: manager.staffId,
@@ -322,7 +322,7 @@ export class TicketFlowService {
     await this.support.writeLog(
       row.id,
       'create',
-      `销售在艾服务手动创建交付工单；销售合同：${contractRow.docNo}；关联订单：${value.orderNo}；物料明细按关联订单读取`,
+      `销售在艾服务手动创建交付工单；销售合同：${contractRow.docNo}${orderNo ? '；关联订单：' + orderNo : ''}；物料明细按关联订单读取`,
       operatorId,
     );
     if(output!=='record')await this.association.queue(row.id,operatorId);
