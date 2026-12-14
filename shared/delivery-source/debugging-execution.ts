@@ -9,9 +9,10 @@ export const debuggingDraft = z.object({
   files:z.record(z.string().max(150),z.array(debugFile).max(100)).default({}),
 }).strict();
 export type DebuggingDraft=z.infer<typeof debuggingDraft>;
-export function debugTaskData(task:DebuggingTask,draft:DebuggingDraft):string {
- const keys=task==='inspection'?['equipmentConsistent','inconsistentNote','constructionResult','abnormalNote']:task==='training'?['trainingStart','trainingEnd']:task==='acceptance'?['acceptanceNormal','acceptor','acceptanceAt','acceptanceResult','handoverNote','acceptanceMinutes']:Object.keys(draft.values).filter(k=>k.startsWith('subsystem:'));
- const fileKeys=task==='inspection'?['constructionInspection']:task==='training'?['training']:task==='acceptance'?['acceptance']:Object.keys(draft.files).filter(k=>k==='debugInspection'||k.startsWith('sub:'));
+export function debugTaskData(task:DebuggingTask,draft:DebuggingDraft,acceptanceRequirement?:string|null):string {
+ const skipAcceptance=task==='acceptance'&&acceptanceRequirement==='none';
+ const keys=task==='inspection'?['equipmentConsistent','inconsistentNote','constructionResult','abnormalNote']:task==='training'?['trainingStart','trainingEnd']:skipAcceptance?[]:['acceptanceNormal','acceptor','acceptanceAt','acceptanceResult','handoverNote','acceptanceMinutes'];
+ const fileKeys=task==='inspection'?['constructionInspection']:task==='training'?['training']:skipAcceptance?[]:task==='acceptance'?['acceptance']:Object.keys(draft.files).filter(k=>k==='debugInspection'||k.startsWith('sub:'));
  return JSON.stringify({values:keys.sort().map(k=>[k,draft.values[k]??'']),files:fileKeys.sort().map(k=>[k,draft.files[k]??[]])});
 }
 export const debuggingState=z.object({
@@ -46,7 +47,7 @@ export const DEBUGGING_VALUE_FIELDS:Record<string,{label:string;type?:string;opt
   acceptanceNormal:{label:'是否验收正常',options:['是','否']},acceptor:{label:'验收人'},acceptanceAt:{label:'验收时间',type:'datetime-local'},
   acceptanceResult:{label:'验收结果',type:'textarea'},handoverNote:{label:'移交内容说明',type:'textarea'},acceptanceMinutes:{label:'验收交付时长（分钟）',type:'number'},
 };
-export function debuggingTaskErrors(task:DebuggingTask,draft:DebuggingDraft,subsystemIds:string[]):string[]{
+export function debuggingTaskErrors(task:DebuggingTask,draft:DebuggingDraft,subsystemIds:string[],acceptanceRequirement?:string|null):string[]{
   const v=draft.values,errors:string[]=[];
   const required=(keys:string[])=>keys.forEach(k=>{if(!v[k]?.trim())errors.push(DEBUGGING_VALUE_FIELDS[k]?.label??k);});
   const file=(key:string,label:string)=>{if(!draft.files[key]?.length)errors.push(label);};
@@ -65,6 +66,7 @@ export function debuggingTaskErrors(task:DebuggingTask,draft:DebuggingDraft,subs
     required(['trainingStart','trainingEnd']);file('training','客户签字培训记录');
     if(!Number.isFinite(Date.parse(v.trainingStart))||!Number.isFinite(Date.parse(v.trainingEnd))||Date.parse(v.trainingEnd)<=Date.parse(v.trainingStart))errors.push('培训结束时间须晚于开始时间');
   }
+  if(task==='acceptance'&&acceptanceRequirement==='none')return errors;
   if(task==='acceptance'){
     required(['acceptanceNormal','acceptor','acceptanceAt','acceptanceResult','handoverNote','acceptanceMinutes']);
     file('acceptance','客户签字验收移交单');

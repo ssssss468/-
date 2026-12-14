@@ -60,7 +60,7 @@ export const DEBUG_ACTION_LABELS={depart:'调试出发打卡',sign:'调试到场
    this.file(id,cmd.file.filePath);state.visits.push({departedAt:state.departedAt,at:now,longitude:cmd.longitude,latitude:cmd.latitude,staffId:actor!.id,userId,outAt:null,outFile:null,signFile:cmd.file});
   }else if(cmd.action==='receipt'){
    if(doc.fields.debugMode!=='remote'&&(!active||active.outAt))throw new BadRequestException('请先调试签到');
-   const missing=DEBUGGING_TASKS.flatMap(([task])=>debuggingTaskErrors(task,state.draft,doc.fields.values.subsystemIds));
+   const missing=DEBUGGING_TASKS.flatMap(([task])=>debuggingTaskErrors(task,state.draft,doc.fields.values.subsystemIds,doc.fields.source.acceptanceRequirement));
    if(missing.length||state.done.length!==4)throw new BadRequestException('请完成四项任务：'+[...new Set(missing)].join('、'));
    this.photoErrors(doc,state);state.receiptAt=now;state.customerToken=randomBytes(24).toString('hex');
    // 内部/外派身份取现有人员档案，不由执行人选择或自行改变审核分支。
@@ -76,9 +76,9 @@ export const DEBUG_ACTION_LABELS={depart:'调试出发打卡',sign:'调试到场
    if(Object.keys(cmd.draft.files).some(k=>!fileKeys.has(k)))throw new BadRequestException('附件分类与当前子系统不符');
    for(const files of Object.values(cmd.draft.files))for(const f of files)this.file(id,f.filePath);
    // 任何资料修改均清除阶段完成标记，防止旧的“完成”标记覆盖新内容。
-   state.done=state.done.filter(t=>debugTaskData(t,state.draft)===debugTaskData(t,cmd.draft));state.draft=cmd.draft;
+   state.done=state.done.filter(t=>debugTaskData(t,state.draft,doc.fields.source.acceptanceRequirement)===debugTaskData(t,cmd.draft,doc.fields.source.acceptanceRequirement));state.draft=cmd.draft;
    if(cmd.action==='temporary'){if(doc.fields.debugMode==='remote'||!active)throw new BadRequestException('线上调试无需签退');this.file(id,cmd.file.filePath);active.outAt=now;active.outFile=cmd.file;state.departedAt=null;}
-   if(cmd.action==='task'){const errors=debuggingTaskErrors(cmd.task,state.draft,doc.fields.values.subsystemIds);if(errors.length)throw new BadRequestException('请补齐：'+errors.join('、'));if(cmd.task==='devices')this.photoErrors(doc,state);state.done=[...new Set([...state.done,cmd.task])];}
+   if(cmd.action==='task'){const errors=debuggingTaskErrors(cmd.task,state.draft,doc.fields.values.subsystemIds,doc.fields.source.acceptanceRequirement);if(errors.length)throw new BadRequestException('请补齐：'+errors.join('、'));if(cmd.task==='devices')this.photoErrors(doc,state);state.done=[...new Set([...state.done,cmd.task])];}
   }
   await this.persist(row,state,userId,actor?.id??null,cmd.action,{status:cmd.action==='receipt'?'pending_customer_acceptance':doc.fields.values.subsystemIds.length?'pending_debugging':'pending_subsystem'});return this.get(id,userId,manager);
  }
