@@ -29,6 +29,6 @@ export function debuggingPhotoErrors(draft: DebuggingDraft, subsystems: Delivery
   });
 }
 
-export function debuggingSubmitErrors(task: DebuggingTask, draft: DebuggingDraft, fields: Pick<DeliveryFieldDocument, 'values' | 'subsystems'>): string[] {
-  return [...debuggingTaskErrors(task, draft, fields.values.subsystemIds), ...(task === 'devices' ? debuggingPhotoErrors(draft, fields.subsystems) : [])];
+export function debuggingSubmitErrors(task: DebuggingTask, draft: DebuggingDraft, fields: Pick<DeliveryFieldDocument, 'values' | 'subsystems'>, acceptanceRequirement?: string | null): string[] {
+  return [...debuggingTaskErrors(task, draft, fields.values.subsystemIds, acceptanceRequirement), ...(task === 'devices' ? debuggingPhotoErrors(draft, fields.subsystems) : [])];
 }
