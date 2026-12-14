@@ -242,6 +242,12 @@ export class DeliveryFieldsService {
     if (values.constructionStaffId !== current.values.constructionStaffId) {
       throw new BadRequestException('施工服务商由外部系统回填，不能在艾服务中修改');
     }
+    if (
+      values.constructionProjectList !== current.values.constructionProjectList ||
+      values.debugProjectList !== current.values.debugProjectList
+    ) {
+      throw new BadRequestException('项目清单由服务商确认待办回填，不能通过普通编辑修改');
+    }
     const personIds: string[] = [...new Set([values.debugStaffId].filter(Boolean))];
     if (personIds.length) {
       const people = await this.db

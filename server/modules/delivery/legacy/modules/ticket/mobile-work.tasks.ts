@@ -3,7 +3,7 @@ import {readDeliveryFieldValues} from '@shared/delivery-source/delivery-fields';
 import type {TicketRow} from './ticket-support.service';
 export function mobileTasks(row:TicketRow,actor:string){const v=readDeliveryFieldValues(row.deliveryFields??{}),tasks:{id:string;label:string;complete?:boolean;progress?:string;skipped?:boolean}[]=[];if(!actor||row.ticketType!=='delivery'||['pending_project','pending_dispatch'].includes(row.status)||!row.projectId)return tasks;
  const trainer=v.debugStaffId===actor,worker=(v.constructionStaffId||(row.currentNode==='construction'?row.handlerStaffId:null))===actor;
- if(row.needConstruction&&trainer)tasks.push({id:'briefing',label:'项目交底'});
+ // 项目交底已移到施工派单（PC端填写），H5 调试人员只看自己要完成的调试任务。
  const briefing=(row.constructionExecution as {briefing?:{submittedAt?:string|null;signature?:unknown}}|null)?.briefing;
  if(row.needConstruction&&worker){if(briefing?.submittedAt||briefing?.signature)tasks.push({id:'signature',label:'交底签字确认'});tasks.push({id:'construction',label:'施工任务'});}
  if(['onsite','remote'].includes(row.dispatchMode??'')&&(trainer||(row.currentNode==='debugging'&&!v.debugStaffId&&row.handlerStaffId===actor)))tasks.push({id:'debugging',label:'调试任务'});
