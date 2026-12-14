@@ -205,10 +205,11 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
       )}
     />
   );
-  const read = (label: string, value: ReactNode) => (
+  /* emptyLabel：合同自动带出的三项要求取空时展示空（用户在创建页不可编辑）；默认仍为 — */
+  const read = (label: string, value: ReactNode, emptyLabel = '—') => (
     <div className="space-y-2">
       <p className="text-sm font-medium">{label}</p>
-      <div className="min-h-9 rounded-md border bg-muted/20 px-3 py-2 text-sm">{value || '—'}</div>
+      <div className="min-h-9 rounded-md border bg-muted/20 px-3 py-2 text-sm">{value || emptyLabel}</div>
     </div>
   );
   const source = context.data?.source;
@@ -216,15 +217,16 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     name: 'source.salesUserId' | 'source.acceptanceRequirement',
     label: string,
     value: ReactNode,
+    opts?: { required?: boolean; emptyLabel?: string },
   ) => (
     <FormField
       control={form.control}
       name={name}
       render={() => (
         <FormItem>
-          <FormLabel>{label} *</FormLabel>
+          <FormLabel>{label}{opts?.required === false ? '' : ' *'}</FormLabel>
           <div className="min-h-9 rounded-md border bg-muted/20 px-3 py-2 text-sm">
-            {value || '—'}
+            {value || (opts?.emptyLabel ?? '—')}
           </div>
           <FormMessage />
         </FormItem>
@@ -359,7 +361,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                   ) : null,
                 )}
                 <FormField control={form.control} name="source.serviceLevel" render={({field})=>(<FormItem><FormLabel>服务等级</FormLabel><Select value={field.value||undefined} onValueChange={field.onChange}><FormControl><SelectTrigger aria-label="服务等级"><SelectValue placeholder="请选择服务等级"/></SelectTrigger></FormControl><SelectContent>{SERVICE_LEVELS.map(level=><SelectItem key={level} value={level}>{level}</SelectItem>)}</SelectContent></Select><FormMessage/></FormItem>)}/>
-                {read('施工要求', context.data ? (needConstruction ? '需施工' : '无需施工') : null)}
+                {read('施工要求', context.data ? (needConstruction ? '需施工' : '无需施工') : null, '')}
                 {read(
                   '调试要求',
                   context.data
@@ -367,6 +369,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                         context.data.debugMode
                       ]
                     : null,
+                  '',
                 )}
                 {sourceBlock(
                   'source.acceptanceRequirement',
@@ -374,6 +377,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                   source?.acceptanceRequirement
                     ? ACCEPTANCE_REQUIREMENT_LABELS[source.acceptanceRequirement]
                     : null,
+                  { required: false, emptyLabel: '' },
                 )}
               </div>
               {context.isLoading ? (

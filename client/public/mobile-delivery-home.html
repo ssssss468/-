@@ -348,8 +348,8 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
       </div>
 
       <div class="field">
-        <div class="lab"><span class="req">*</span> 验收要求 <span class="hint" id="fAcceptReqHint">选合同后自动带出</span></div>
-        <textarea class="control" id="fAcceptReq" rows="2" placeholder="待选择合同" disabled style="background:#f8f9fb;"></textarea>
+        <div class="lab">验收要求 <span class="hint" id="fAcceptReqHint">选合同后自动带出</span></div>
+        <div class="control readonly-ctx"><input type="text" id="fAcceptReq" readonly aria-label="验收要求" /></div>
       </div>
 
     </div>
@@ -619,7 +619,7 @@ function loadContractContext(c){
       if (state.contract === c) {
         $('constructionDates').hidden = !c.needConstruction;
         $('fBuildReq').value = c.needConstruction ? '需施工' : '无需施工';
-        $('fDebugReq').value = ({none:'无需调试',remote:'线上调试',onsite:'线下调试'})[c.debugMode] || '—';
+        $('fDebugReq').value = ({none:'无需调试',remote:'线上调试',onsite:'线下调试'})[c.debugMode] || '';
         if (s.salesUserId || s.salesName) setTriggerVal($('fSalesman'), s.salesName || c.salesman, true);
       }
       /* 映射表：枚举 → 中文展示（与 PC 端 i2 映射一致） */
@@ -628,7 +628,8 @@ function loadContractContext(c){
       /* UI 回填（若用户当前还选着这份合同） */
       if (state.contract === c) {
         var ar = $('fAcceptReq');
-        if (c.acceptReq) { ar.value = c.acceptReq; $('fAcceptReqHint').textContent = '已自动带出'; }
+        ar.value = c.acceptReq || '';
+        $('fAcceptReqHint').textContent = c.acceptReq ? '已自动带出' : '';
       }
     })
     .catch(function(){ c.ctxLoaded = false; /* 失败允许重试 */ });
@@ -1062,11 +1063,11 @@ function applyContract(c){
   if (!c.salesman) clearTrigger($('fSalesman'), '以合同记录为准（PC 端按合同编号查）');
   $('fSalesman').classList.remove('invalid');
   var ar = $('fAcceptReq');
-  ar.value = c.acceptReq || ''; ar.disabled = false; ar.style.background = '#fff';
+  ar.value = c.acceptReq || '';
   ar.classList.remove('invalid');
-  $('fAcceptReqHint').textContent = c.acceptReq ? '已自动带出' : '待选择合同';
-  /* 施工/调试要求只读：合同上下文返回前显示「—」（与 PC 端一致） */
-  $('fBuildReq').value = '—'; $('fDebugReq').value = '—';
+  $('fAcceptReqHint').textContent = c.acceptReq ? '已自动带出' : '';
+  /* 施工/调试要求只读：合同上下文返回前留空（与 PC 端一致，取空则展示空） */
+  $('fBuildReq').value = ''; $('fDebugReq').value = '';
   $('constructionDates').hidden = true;
   showToast('已选择合同，请补充服务等级');
   /* 实时合同：异步拉 create-context 补全 source（提交真实接口必需） */
@@ -1160,8 +1161,6 @@ function validateForm(){
 
   if (!state.contract){ markFail($('fContract')); errs.push('销售合同'); } else markOk($('fContract'));
   if (!state.contract){ /* 已在上面标记 */ } else markOk($('fSalesman'));
-  var ar = $('fAcceptReq');
-  if (!ar.value.trim()){ markFail(ar); errs.push('验收要求'); } else markOk(ar);
   if (!state.province){ markFail($('fProvince')); errs.push('省'); } else markOk($('fProvince'));
   if (!state.city){ markFail($('fCity')); errs.push('市'); } else markOk($('fCity'));
   if (!state.district){ markFail($('fDistrict')); errs.push('区'); } else markOk($('fDistrict'));
@@ -1264,7 +1263,7 @@ function submitTicketToApi(p){
       salesUserId: p.salesUserId || '',
       salesName: state.contract ? (state.contract.salesName || state.contract.salesman || '') : '', /* 与 PC 端一致：带上合同销售员姓名 */
       serviceLevel: (p.sla || '').replace(/^SLA-/i, 'SLA-'),
-      acceptanceRequirement: p.acceptReqCode || ''
+      acceptanceRequirement: p.acceptReqCode || null
     },
     values: {
       province: p.province, city: p.city, district: p.district, town: p.town || '',
@@ -1400,12 +1399,12 @@ function resetForm(){
   clearTrigger($('fSalesman'), '待选择合同');
   clearTrigger($('fSla'), ''); clearTrigger($('fSla'), '请选择服务等级');
   var ar = $('fAcceptReq');
-  ar.value = ''; ar.disabled = true; ar.style.background = '#f8f9fb';
+  ar.value = '';
   $('fAcceptReqHint').textContent = '选合同后自动带出';
   document.querySelectorAll('.invalid').forEach(function(el){ el.classList.remove('invalid'); });
   $('fLatLng').value = '';
   resetManager();
-  $('fBuildReq').value = '—'; $('fDebugReq').value = '—'; $('constructionDates').hidden = true;
+  $('fBuildReq').value = ''; $('fDebugReq').value = ''; $('constructionDates').hidden = true;
 }
 
 /* ---------- 初始化 ---------- */
