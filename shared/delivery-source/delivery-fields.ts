@@ -196,12 +196,6 @@ export const manualDeliveryCreateSchema = z
     ];
     for (const [value, label, path] of required)
       if (!value.trim()) context.addIssue({ code: 'custom', path, message: '请填写' + label });
-    if (!body.source.acceptanceRequirement)
-      context.addIssue({
-        code: 'custom',
-        path: ['source', 'acceptanceRequirement'],
-        message: '请选择流程图中的验收要求',
-      });
     if (body.values.longitude === null || body.values.latitude === null)
       context.addIssue({
         code: 'custom',
