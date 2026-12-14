@@ -487,6 +487,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       const validList = new Set(listOptions.items.map((o) => o.name));
       if (!validList.has(body.constructionProjectList))
         throw new BadRequestException('施工项目清单选项无效，请重新选择');
+      if (needsDebug && body.debugStaffId && !body.debugProjectList)
+        throw new BadRequestException('请选择调试项目清单');
       if (body.debugProjectList && (!needsDebug || !body.debugStaffId))
         throw new BadRequestException('未填写调试服务商时不填写调试项目清单');
       if (body.debugProjectList && !validList.has(body.debugProjectList))
