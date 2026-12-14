@@ -45,6 +45,7 @@ export const RESPONSIBILITY_FIELDS: FieldDefinition[] = [
   field('来源系统'),
   field('来源事件ID'),
   field('批次号'),
+  field('出库单号'),
   field('起算事件及凭据'),
   field('服务包型'),
   field('服务方式'),

@@ -37,11 +37,16 @@ export interface ContractResponsibilityBatchResult extends ListResult {
   unassigned: boolean;
 }
 
+export function needsOutboundNo(rule: string): boolean {
+  return /^设备(?:发货|签收)日/.test(rule.trim());
+}
+
 export interface CreateResponsibilityBatchRequest {
   contractNo: string;
   clauseId: string;
   projectId?: string;
   startRule: string;
+  outboundNo?: string;
   startDate: string;
   endDate: string;
   requestId: string;
