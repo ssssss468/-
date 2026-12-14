@@ -31,12 +31,12 @@ const appointmentValue=(value?:string|null)=>value?new Date(new Date(value).getT
 export default function ConstructionExecutionPanel({
   ticket,
   readOnly = false,
-  reviewSceneId,reviewGps,
+  reviewSceneId,reviewGps,reviewAccess=false,
 }: {
   ticket: TicketDetail;
-  readOnly?: boolean;reviewSceneId?:string;reviewGps?:string;
+  readOnly?: boolean;reviewAccess?:boolean;reviewSceneId?:string;reviewGps?:string;
 }) {
-  const endpoint=reviewSceneId?'/api/delivery-migrated/review-scenes/'+reviewSceneId+'/task/construction?role=worker':`/api/delivery-migrated/construction/tickets/${ticket.id}`;
+  const endpoint=reviewAccess?'/api/delivery-migrated/construction/tickets/'+ticket.id+'/review-execution':reviewSceneId?'/api/delivery-migrated/review-scenes/'+reviewSceneId+'/task/construction?role=worker':`/api/delivery-migrated/construction/tickets/${ticket.id}`;
   const cache = useQueryClient(),
     key = ['construction-execution', ticket.id,reviewSceneId];
   const query = useQuery({
@@ -115,12 +115,12 @@ export default function ConstructionExecutionPanel({
         cache.invalidateQueries({ queryKey: ['tickets'] }),
         cache.invalidateQueries({ queryKey: ['my-work'] }),
       ]);
-      if (body.action === 'submit' && value.needsCustomer) {
+      if (body.action === 'submit' && value.needsCustomer && value.state.review?.result!=='pending') {
         setStage('customer');
         setQrOpen(true);
       }
       if(body.action!=='qr')toast.success(
-        body.action === 'save' ? '暂存成功' : body.action === 'submit' ? '提交成功' : body.action === 'sign' ? '已签到' : body.action === 'appointment' ? '预约上门时间已自动保存' : '已保存',
+        body.action === 'save' ? '暂存成功' : body.action === 'submit' ? '提交成功，已进入施工审核' : body.action === 'sign' ? '已签到' : body.action === 'appointment' ? '预约上门时间已自动保存' : '已保存',
       );
     },
     onError: (error: unknown,body) => {if(body.action==='appointment'){setAppointment(appointmentValue(doc?.appointmentAt));toast.error('预约时间未保存，已恢复原时间：'+getErrorMessage(error,'请重试'));}else toast.error(getErrorMessage(error, '施工操作失败'));},
@@ -208,7 +208,7 @@ export default function ConstructionExecutionPanel({
   ) : null;
   return (
     <section className="space-y-5 rounded-xl border bg-background p-5">
-      <h2 className="font-semibold">施工执行情况</h2>
+      <h2 className="font-semibold">施工执行情况</h2>{doc.state.review&&<p>施工审核：{doc.state.review.result==='pending'?'待审核':doc.state.review.result==='approved'?'已通过':'不通过：'+doc.state.review.reason}</p>}
       <nav aria-label="施工服务进度" className="flex gap-2 overflow-x-auto">
         {CONSTRUCTION_STEPS.filter(
           ([value]) => value !== 'customer' || doc.needsCustomer,

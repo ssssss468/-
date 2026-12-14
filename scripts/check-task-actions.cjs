@@ -64,7 +64,7 @@ const serviceFile=root+'/server/modules/delivery/legacy/modules/ticket/briefing.
 serviceModule.paths=Module._nodeModulePaths(root);
 class BusinessError extends Error{}
 const decorator=()=>()=>{};
-serviceModule.require=id=>{if(id==='node:crypto')return require(id);
+serviceModule.require=id=>{if(id==='zod')return require(root+'/node_modules/zod');if(id==='node:crypto')return require(id);
  if(id==='@nestjs/common')return {Optional:decorator,Inject:decorator,Injectable:decorator,BadRequestException:BusinessError,NotFoundException:BusinessError,ForbiddenException:BusinessError,ConflictException:BusinessError};
  if(id==='./amap-checkin-address')return {resolveCheckinAddress:async()=> '测试定位地址'};if(id==='@lark-apaas/fullstack-nestjs-core')return {};
  if(id==='drizzle-orm')return {and:()=>null,eq:()=>null,sql:()=>null};
@@ -115,6 +115,14 @@ const constructionSend=body=>cs.command('c',{...body,revision:cr.deliveryRevisio
  await assert.rejects(constructionSend({action:'sign',longitude:113,latitude:23}),/预约上门时间/);
  await constructionSend({action:'appointment',appointmentAt:'2026-12-11T10:00:00Z'});
  await constructionSend({action:'sign',longitude:113,latitude:23});assert(cr.constructionExecution.signIn);assert.equal(cr.status,'in_progress');await assert.rejects(constructionSend({action:'sign',longitude:113,latitude:23}),/重复签到/);const originalTime='2026-12-10T01:00:00.000Z';cr.constructionExecution.signIn={time:originalTime,longitude:0,latitude:0,address:''};cr.checkinAt=new Date(originalTime);await constructionSend({action:'sign',longitude:113.1,latitude:23.03});assert.equal(cr.constructionExecution.signIn.time,originalTime);assert.equal(cr.constructionExecution.signIn.address,'测试定位地址');assert.equal(cr.checkinAt.toISOString(),originalTime);
+ const beforeGet=cs.get;cs.get=async()=>({...await beforeGet(),requirementsReady:true});cs.reviews={requireReviewer:async user=>{if(user!=='reviewer')throw new BusinessError('仅审核群成员')}};
+ await constructionSend({action:'submit',draft:complete});assert.equal(cr.status,'pending_internal_acceptance');assert.equal(cr.constructionExecution.review.result,'pending');
+ await assert.rejects(cs.review('c',{revision:cr.deliveryRevision,approve:true,reason:''},'other'),/审核群成员/);
+ await assert.rejects(cs.review('c',{revision:cr.deliveryRevision,approve:false,reason:''},'reviewer'),/不通过原因/);
+ await cs.review('c',{revision:cr.deliveryRevision,approve:false,reason:'影像需补齐'},'reviewer');assert.equal(cr.status,'in_progress');assert.equal(cr.constructionExecution.submittedAt,null);assert.equal(cr.constructionExecution.review.reason,'影像需补齐');assert(cr.constructionExecution.draft.hiddenRecords.length);
+ await constructionSend({action:'submit',draft:complete});await cs.review('c',{revision:cr.deliveryRevision,approve:true,reason:''},'reviewer');assert.equal(cr.status,'pending_customer_acceptance');assert.equal(cr.constructionExecution.review.result,'approved');
+ await assert.rejects(cs.review('c',{revision:cr.deliveryRevision,approve:true,reason:''},'reviewer'),/没有待审核/);
+ console.log('PASS: submitted construction awaits review; unauthorized review and blank rejection denied; reject preserves draft and supports resubmit; approve continues original branch');
  console.log('PASS: real construction saves before sign-in; submit still requires sign-in; saved timestamp enables sign-in');
 })().catch(error=>{console.error(error);process.exitCode=1});const acceptanceStates=(qr='')=>['customer',empty,false,'',false,qr,false];
 const acceptanceDoc={revision:0,state:construction.constructionStateSchema.parse({}),requirementsReady:true,requirements:[],needsCustomer:true};

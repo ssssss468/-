@@ -14,6 +14,9 @@ export class ConstructionExecutionController {
     if(!req.userContext.roles?.some(r=>['aiservice_admin','delivery_manager'].includes(r)))doc.state.briefing={appointmentAt:null,checkin:null,files:[],submittedAt:null,submittedBy:null,signature:null};
     return doc;
   }
+  @Get('tickets/:id/review') reviewInfo(@Param('id')id:string,@Req()req:Request){return this.service.reviewInfo(id,req.userContext.userId);}
+  @Get('tickets/:id/review-execution') async reviewExecution(@Param('id')id:string,@Req()req:Request){return (await this.service.reviewInfo(id,req.userContext.userId)).execution;}
+  @Post('tickets/:id/review') review(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.review(id,body,req.userContext.userId);}
   @Post('tickets/:id') command(
     @Param('id') id: string,
     @Body() body: unknown,
