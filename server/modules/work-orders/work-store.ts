@@ -1,4 +1,6 @@
-import { BadGatewayException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { WorkRuntime } from './work-runtime';
+import { Inject, Optional, BadGatewayException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { callLarkFile, callLarkJson } from '../../common/lark-openapi';
 import type { BaseFilter } from '../service-center/base.repository';
 import { BASE_TOKEN } from '../service-center/service-center.config';
@@ -22,6 +24,18 @@ export class WorkStore {
   private readonly logger = new Logger(WorkStore.name);
   private readonly memory = new Map<string, WorkOrder>();
   private readonly images = new Map<string, Buffer>();
+
+  private readonly runtime?: WorkRuntime;
+  private active = false;
+  constructor(@Optional() @Inject(DRIZZLE_DATABASE) db?: PostgresJsDatabase) {
+    if (db) this.runtime = new WorkRuntime(db);
+  }
+
+  async nativeStore() {
+    if (!this.runtime || demoMode()) return;
+    if (!this.active) this.active = await this.runtime.enabled();
+    return this.active ? this.runtime : undefined;
+  }
 
   ensure() {
     if ((onlineWorkPilot() && !pilotStaff().length) || !workEnabled() || (!demoMode() && Object.values(tableKeys).some((key) => !process.env[key]?.match(/^tbl[A-Za-z0-9]+$/)))) {
@@ -84,6 +98,8 @@ export class WorkStore {
         }
       }).slice(0, limit).map((ticket) => structuredClone(ticket));
     }
+    const runtime = await this.nativeStore();
+    if (runtime) return runtime.list(field, value, limit);
     const selected = pilotProject();
     return (await this.search('orders', field, value, limit)).map((row) => this.decode(row))
       .filter((ticket) => !selected || ticket.projectId === selected);
@@ -94,6 +110,8 @@ export class WorkStore {
     const handled = (ticket: WorkOrder) => ticket.tasks.some((task) =>
       task.assignee.id === staffId && Boolean(task.acceptedAt) && (task.status === 'transferred' || task.status === 'cancelled'));
     if (demoMode()) return [...this.memory.values()].filter(handled).map((order) => structuredClone(order));
+    const runtime = await this.nativeStore();
+    if (runtime) return runtime.handled(staffId);
     const tasks = await this.search('tasks', '处理人', staffId, Infinity, 'contains');
     const rowIds = [...new Set(tasks.filter((row) => ['已转派', '已取消'].includes(text(row.fields['待办状态'])))
       .flatMap((row) => ids(row.fields['工单'])))];
@@ -112,7 +130,7 @@ export class WorkStore {
     return orders;
   }
 
-  async archive(cursor?: string, status?: WorkStatus, keyword?: string, handler?: string, projectId?: string, day?: string) {
+  async archive(cursor?: string, status?: WorkStatus, keyword?: string, handler?: string, projectId?: string, day?: string): Promise<{ orders: WorkOrder[]; next?: string }> {
     this.ensure();
     const project = pilotProject() || projectId;
     if (pilotProject() && projectId && projectId !== project) return { orders: [] };
@@ -126,6 +144,8 @@ export class WorkStore {
         (!handler || activeTask(order)?.assignee.id === handler));
       return { orders: orders.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
     }
+    const runtime = await this.nativeStore();
+    if (runtime) return runtime.archive(cursor, status, keyword, handler, project, first);
     const conditions: NonNullable<BaseFilter['conditions']> = [];
     if (project) conditions.push({ field_name: '项目', operator: 'contains', value: [project] });
     if (status) conditions.push({ field_name: '内部状态', operator: 'is', value: [workStatuses[status]] });
@@ -154,6 +174,12 @@ export class WorkStore {
       return;
     }
     if (pilotProject() && ticket.projectId !== pilotProject()) throw new ServiceUnavailableException('仅试点项目可保存工单。');
+    const runtime = await this.nativeStore();
+    if (runtime) return runtime.save(ticket);
+    await this.projectToBase(ticket);
+  }
+
+  private async projectToBase(ticket: WorkOrder) {
     const { rowId, ...snapshot } = ticket;
     const task = activeTask(ticket);
     ticket.rowId = await this.put('orders', {
@@ -195,7 +221,22 @@ export class WorkStore {
   }
 
   async sync(ticket: WorkOrder) {
-    if (demoMode() || !ticket.rowId) return;
+    if (demoMode()) return;
+    const runtime = await this.nativeStore();
+    if (!runtime) return this.flush(ticket);
+    return runtime.projectOnce(ticket.id, async () => {
+      const [current] = await runtime.list('工单ID', ticket.id, 1);
+      if (current) await this.flush(current, runtime);
+    });
+  }
+
+  private async flush(ticket: WorkOrder, runtime?: WorkRuntime) {
+    if (runtime) {
+      const creating = !ticket.rowId;
+      await this.projectToBase(ticket);
+      if (creating) await runtime.save(ticket);
+    }
+    if (!ticket.rowId) return;
     await this.deliverExternalEvents(ticket);
     const notification = await this.sendAssignment(ticket);
     await syncVisitCalendar(ticket, () => this.save(ticket));
@@ -228,6 +269,7 @@ export class WorkStore {
       同步状态: notification === 'pending' || ticket.externalDeliveries?.length ? '待同步' : '已同步',
       工单数据: JSON.stringify(snapshot),
     }, ticket.id, rowId);
+    if (runtime) await runtime.save(ticket, notification === 'pending' || !!ticket.externalDeliveries?.length);
   }
 
   private async deliverExternalEvents(ticket: WorkOrder) {
@@ -250,12 +292,14 @@ export class WorkStore {
       }
     }
     if (attempted) {
+      const runtime = await this.nativeStore();
+      if (runtime) return runtime.save(ticket);
       const { rowId, ...snapshot } = ticket;
       await this.put('orders', { 工单数据: JSON.stringify(snapshot) }, ticket.id, rowId);
     }
   }
 
-  async reconcile(serial: (sync: () => Promise<void>) => Promise<void>) {
+  async reconcile(serial: (sync: () => Promise<void>, id: string) => Promise<void>) {
     if (!workEnabled() || demoMode()) return;
     this.ensure();
     const pending = await this.list('同步状态', '待同步');
@@ -273,7 +317,7 @@ export class WorkStore {
         await serial(async () => {
           const current = await this.get(ticket.id);
           if (current) await this.sync(current);
-        });
+        }, ticket.id);
       }
       catch { this.logger.warn('工单待办、处理记录、飞书通知或飞书日历仍待同步。'); }
     }

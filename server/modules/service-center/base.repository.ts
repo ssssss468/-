@@ -1,5 +1,7 @@
+import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { ReadCache } from './read-cache';
 import {
-  Injectable,
+  Optional, Inject, Injectable,
   BadGatewayException,
   ForbiddenException,
   ServiceUnavailableException,
@@ -46,6 +48,10 @@ interface NativeResult {
 }
 @Injectable()
 export class BaseRepository {
+  readonly reads: ReadCache;
+  constructor(@Optional() @Inject(DRIZZLE_DATABASE) db?: PostgresJsDatabase) {
+    this.reads = new ReadCache(db);
+  }
   configured(): boolean {
     return Boolean(process.env.LARK_APP_ID && process.env.LARK_APP_SECRET);
   }
@@ -207,6 +213,7 @@ export class BaseRepository {
       result.data?.record ?? result.data?.records?.[0];
     if (!row?.record_id)
       throw new BadGatewayException('保存结果不明确，请刷新核对后再操作');
+    await this.reads.invalidateArchives();
     return row;
   }
 }

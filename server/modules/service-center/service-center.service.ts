@@ -1,3 +1,4 @@
+import { ReadCache } from './read-cache';
 import {
   BadRequestException,
   ConflictException,
@@ -42,7 +43,8 @@ export class ServiceCenterService {
   constructor(
     private readonly base: BaseRepository,
     private readonly staffAccounts: StaffAccountsService,
-  ) {}
+  ) { this.reads = base.reads ?? new ReadCache(); }
+  private readonly reads: ReadCache;
   metadata(): AppMetadata {
     return {
       entities: ENTITIES,
@@ -68,6 +70,11 @@ export class ServiceCenterService {
     ];
   }
   async list(key: EntityKey, query: ListQuery): Promise<ListResult> {
+    if (!['projects', 'contacts', 'contactRelations', 'parties', 'partyRelations', 'grids'].includes(key))
+      return this.loadList(key, query);
+    return this.reads.read(['archive-v1', today(), key, query], 60, () => this.loadList(key, query));
+  }
+  private async loadList(key: EntityKey, query: ListQuery): Promise<ListResult> {
     if (query.providerId && key !== 'staff' && key !== 'projects')
       throw new BadRequestException('服务商筛选仅用于服务人员或项目档案');
     if (query.providerId) recordId(query.providerId);
@@ -194,7 +201,7 @@ export class ServiceCenterService {
           this.names(key),
           filter,
           cursor,
-          100,
+          key === 'grids' ? 500 : 100,
         );
         rows.push(...(source.items ?? []));
         cursor = source.page_token;
@@ -216,6 +223,11 @@ export class ServiceCenterService {
   }
   async get(key: EntityKey, id: string): Promise<BusinessRecord> {
     recordId(id);
+    if (['projects', 'contacts', 'parties'].includes(key))
+      return this.reads.read(['record-v1', today(), key, id], 60, () => this.loadRecord(key, id));
+    return this.loadRecord(key, id);
+  }
+  private async loadRecord(key: EntityKey, id: string): Promise<BusinessRecord> {
     const row: BaseRow | undefined = await this.base.get(key, id);
     if (!row) throw new NotFoundException('档案不存在或无权访问');
     return (await this.decorate(key, [row]))[0];
@@ -242,6 +254,7 @@ export class ServiceCenterService {
     const resolved: Map<EntityKey, Map<string, BaseRow>> = new Map();
     const [dispatch] = await Promise.all([
       key === 'projects' && rows.length ? loadProjectDispatch(this.base, rows) : undefined,
+      key === 'projects' && rows.length ? this.projectParties(rows, records) : undefined,
       ...[...targets].map(
         async ([target, targetIds]: [EntityKey, Set<string>]) => {
           const linked: BaseRow[] = await this.base.batchGet(target, [
@@ -319,8 +332,6 @@ export class ServiceCenterService {
         }
       }
     });
-    if (key === 'projects' && rows.length)
-      await this.projectParties(rows, records);
     return records;
   }
   private async projectParties(
@@ -561,7 +572,7 @@ export class ServiceCenterService {
     recordId(projectId);
     recordId(body.oldRelationId);
     recordId(body.newPartyId);
-    const old: BusinessRecord = await this.get(
+    const old: BusinessRecord = await this.loadRecord(
       'partyRelations',
       body.oldRelationId,
     );
@@ -586,7 +597,7 @@ export class ServiceCenterService {
       throw new BadRequestException('交接日期不能早于原关系生效日期');
     const contactIds: string[] = body.contactRelationIds ?? [];
     const contacts: BusinessRecord[] = await Promise.all(
-      contactIds.map((id: string) => this.get('contactRelations', id)),
+      contactIds.map((id: string) => this.loadRecord('contactRelations', id)),
     );
     if (
       contacts.some(

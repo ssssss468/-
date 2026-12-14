@@ -1,3 +1,6 @@
+import { Inject, Optional } from '@nestjs/common';
+import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { ReadCache } from './read-cache';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   BusinessRecord, ContractResponsibilityBatchQuery, ContractResponsibilityBatchResult,
@@ -49,6 +52,7 @@ export function matchesBatch(
   for (const [field, value] of [
     ['责任类型', query.type], ['资料核实状态', query.verification],
   ]) if (value && text(row.fields[field]) !== value) return false;
+  if (!query.expiry) return true;
   const end: string = date(row.fields['服务结束日期']);
   const today: string = date(now);
   if (query.expiry === 'undated') return !end;
@@ -62,7 +66,10 @@ export function matchesBatch(
 
 @Injectable()
 export class ContractResponsibilitiesService {
-  constructor(private readonly base: BaseRepository) {}
+  private readonly reads: ReadCache;
+  constructor(private readonly base: BaseRepository, @Optional() @Inject(DRIZZLE_DATABASE) db?: PostgresJsDatabase) {
+    this.reads = new ReadCache(db);
+  }
   private cached?: { expires: number; value: ResponsibilityIndex };
   private loading?: Promise<ResponsibilityIndex>;
   recordCreated(row: BaseRow): void {
@@ -93,21 +100,22 @@ export class ContractResponsibilitiesService {
     if (this.loading) return this.loading;
     if (!refresh && this.cached && this.cached.expires > Date.now()) return this.cached.value;
     this.cached = undefined;
-    const pending: Promise<ResponsibilityIndex> = this.loadIndex();
+    const pending: Promise<ResponsibilityIndex> = this.loadIndex(refresh);
     this.loading = pending;
     try {
       const value: ResponsibilityIndex = await pending;
-      this.cached = { value, expires: Date.now() + 120000 };
+      this.cached = { value, expires: Date.now() + 30000 };
       return value;
     } finally { this.loading = undefined; }
   }
 
-  private async loadIndex(): Promise<ResponsibilityIndex> {
+  private async loadIndex(refresh: boolean): Promise<ResponsibilityIndex> {
     // Cache lightweight metadata server-side; originals and batch details are loaded on selection.
-    const [clauses, batches]: [BaseRow[], BaseRow[]] = await Promise.all([
+    const [clauses, batches]: [BaseRow[], BaseRow[]] = await this.reads.read(
+      ['responsibility-v1', CLAUSE_INDEX_FIELDS, BATCH_INDEX_FIELDS], 120, () => Promise.all([
       this.all('responsibilityClauses', CLAUSE_INDEX_FIELDS),
       this.all('responsibilities', BATCH_INDEX_FIELDS),
-    ]);
+    ]), refresh, 780);
     const clauseContracts: Map<string, string> = new Map(clauses.map((row: BaseRow) =>
       [row.record_id || '', text(row.fields['合同号']).trim()]));
     return { clauses, batches, clauseContracts };
@@ -202,8 +210,9 @@ export class ContractResponsibilitiesService {
           || text(row.fields['资料核实状态']) === '待核实').length,
       });
     }
+    const collator = new Intl.Collator('zh-CN', { numeric: true });
     groups.sort((a: ContractResponsibilityGroup, b: ContractResponsibilityGroup) =>
-      a.contractNo.localeCompare(b.contractNo, 'zh-CN', { numeric: true }));
+      collator.compare(a.contractNo, b.contractNo));
     const offset: number = this.offset(query.cursor), size: number = query.pageSize ?? 12;
     const end: number = offset + size;
     return { items: groups.slice(offset, end), total: groups.length, hasMore: end < groups.length,

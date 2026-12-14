@@ -64,10 +64,17 @@ export class CustomerAccess {
       ? this.customerSms.verify(phone, code, audience) : this.sms('verify', phone, code);
   }
 
-  private async eligible(phone: string, audience: 'customer' | 'bridge') {
+  private async eligible(phone: string, audience: 'customer' | 'bridge', signedId?: string) {
     const testPhones = process.env.AISERVICE_CUSTOMER_SMS_TEST_PHONES?.split(',').map((value) => value.trim());
     const projectScope = !productionWork() && audience === 'bridge' && testPhones?.includes(phone) ? configuredPilotProject() : undefined;
-    const customer = await this.directory.customer(phone, productionWork() && !projectScope);
+    const formal = productionWork() && !projectScope;
+    if (signedId && audience === 'bridge' && !demoMode()) {
+      const identity: CustomerIdentity = { id: signedId, phone, name: '', projectScope, excludeDemoProjects: formal };
+      const [current, projects] = await Promise.all([this.directory.customer(phone, formal), this.directory.projects(identity)]);
+      if (!current || current.id !== signedId || !projects.length) return undefined;
+      return Object.assign(identity, current);
+    }
+    const customer = await this.directory.customer(phone, formal);
     if (!customer) return undefined;
     const identity = projectScope ? { ...customer, projectScope } : customer;
     if (audience === 'bridge' && !(await this.directory.projects(identity)).length) return undefined;
@@ -118,7 +125,7 @@ export class CustomerAccess {
     const saved = JSON.parse(Buffer.from(data, 'base64url').toString('utf8')) as { id: string; phone: string; expiry: number; aud?: string };
     if ((saved.aud ?? 'customer') !== audience || !Number.isFinite(saved.expiry) || saved.expiry <= Date.now())
       throw new UnauthorizedException('登录已过期，请重新登录。');
-    const customer = await this.eligible(saved.phone, audience);
+    const customer = await this.eligible(saved.phone, audience, saved.id);
     if (customer?.id !== saved.id) throw new UnauthorizedException('当前联系人信息已变更，请重新登录。');
     return customer;
   }

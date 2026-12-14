@@ -75,7 +75,7 @@ function distance(lat: number, lon: number, toLat: number, toLon: number) {
 
 @Injectable()
 export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
-  private queue = Promise.resolve<unknown>(undefined);
+  private readonly queues = new Map<string, Promise<void>>();
   private syncTimer?: ReturnType<typeof setInterval>;
   private reconciling = false;
   private readonly logger = new Logger(WorkOrdersService.name);
@@ -89,7 +89,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     const reconcile = () => {
       if (this.reconciling) return;
       this.reconciling = true;
-      void this.store.reconcile((sync) => this.serial(sync)).catch(() => this.logger.warn('工单同步暂不可用。'))
+      void this.store.reconcile((sync, id) => this.serial(id, sync)).catch(() => this.logger.warn('工单同步暂不可用。'))
         .finally(() => { this.reconciling = false; });
     };
     reconcile();
@@ -100,9 +100,12 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     if (this.syncTimer) clearInterval(this.syncTimer);
   }
 
-  private serial<T>(fn: () => Promise<T>): Promise<T> {
-    const next = this.queue.then(fn);
-    this.queue = next.catch(() => undefined);
+  // Projection / calendar work on an unrelated order must not block the entire service.
+  private serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const next = (this.queues.get(key) ?? Promise.resolve()).then(fn);
+    const done = next.then(() => undefined, () => undefined);
+    this.queues.set(key, done);
+    void done.then(() => { if (this.queues.get(key) === done) this.queues.delete(key); });
     return next;
   }
 
@@ -110,7 +113,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     await this.store.save(ticket);
     const notification = sendAssignment ? await this.store.sendAssignment(ticket) : undefined;
     if (!demoMode()) {
-      void this.serial(async () => {
+      void this.serial(ticket.id, async () => {
         const current = await this.store.get(ticket.id);
         if (current) await this.store.sync(current);
       }).catch(() => this.logger.warn('工单同步将自动重试。'));
@@ -500,14 +503,14 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
 
   async action(id: string, actor: StaffIdentity, action: WorkAction): Promise<WorkOrderDetail | WorkTransferResult> {
     if (action.type === 'retryTransferNotification') {
-      return this.serial(async () => {
+      return this.serial(id, async () => {
         const ticket = await this.get(id);
         if (!outgoingTransfer(ticket, actor)) throw new ConflictException('当前工单没有可重发的转派卡片。');
         await this.store.sendAssignment(ticket);
         return this.staffDetail(ticket, actor);
       });
     }
-    const result = await this.serial(async () => {
+    const perform = () => this.serial(id, async () => {
       const ticket = await this.forStaff(id, actor);
       const task = activeTask(ticket);
       const at = stamp();
@@ -615,12 +618,13 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
         action.type === 'cancelExternalVisit' || action.type === 'assign');
       return { ticket, transferred: changedHandler, notification };
     });
+    const result = action.type === 'schedule' ? await this.serial('schedule:' + actor.id, perform) : await perform();
     if (result.transferred) return { transferred: true, notification: result.notification };
     return this.staffDetail(result.ticket, actor);
   }
 
   async complete(id: string, actor: StaffIdentity, body: Record<string, unknown>, files: UploadedPhoto[]) {
-    const completed = await this.serial(async () => {
+    const completed = await this.serial(id, async () => {
       const ticket = await this.forStaff(id, actor);
       const task = activeTask(ticket);
       if (ticket.status === 'closed') return ticket;
@@ -713,7 +717,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
   }
 
   async confirmVisit(id: string, customer: CustomerIdentity, body: Record<string, unknown>) {
-    await this.serial(async () => {
+    await this.serial(id, async () => {
       const ticket = await this.forCustomer(id, customer);
       if (ticket.visit?.confirmed && ticket.visit.token === body.token) return;
       const token = pendingVisitToken(ticket);
@@ -749,8 +753,8 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
   }
 
   async create(customer: CustomerIdentity, body: Record<string, unknown>, files: UploadedPhoto[]) {
-    return this.serial(async () => {
-      const requestId = required(body.requestId, 36, '提单编号');
+    const requestId = required(body.requestId, 36, '提单编号');
+    return this.serial('create:' + customer.id + ':' + requestId, async () => {
       if (!/^[a-f0-9-]{36}$/i.test(requestId)) throw new BadRequestException('提单编号无效。');
       // Scope the create key to the authenticated customer. Preserve UUID syntax for Base client_token.
       const digest = createHash('sha256').update(customer.id + ':' + requestId).digest('hex');
@@ -762,7 +766,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
       if (existing) return this.publicTicket(await this.forCustomer(id, customer));
       if (!await this.directory.canReport(customer, projectId))
         throw new ForbiddenException('没有该项目的报修权限。');
-      const project = await this.directory.project(projectId);
+      const project = await this.directory.project(projectId, true, customer);
       const category = required(body.category, 25, '问题类型');
       if (!categories.includes(category)) throw new BadRequestException('请选择有效的问题类型。');
       const contact = { name: required(body.contactName, 40, '联系人'), phone: required(body.contactPhone, 24, '联系电话') };
@@ -789,7 +793,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
   }
 
   async rate(id: string, customer: CustomerIdentity, body: Record<string, unknown>) {
-    return this.serial(async () => {
+    return this.serial(id, async () => {
       const ticket = await this.forCustomer(id, customer);
       if (ticket.status !== 'closed') throw new ConflictException('办结后可以评价。');
       if (ticket.rating) return this.publicTicket(ticket);

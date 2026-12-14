@@ -1,15 +1,15 @@
 import {ConstructionReviewNotificationsService} from './construction-review-notifications.service';
 import {AcceptanceExecutionService} from './acceptance-execution.service';
 import {mobileTasks} from './mobile-work.tasks';
-import type {MobileWorkInfo} from '@shared/delivery-source/mobile-work-info';
+import type {MobileWorkInfo} from '../../../../../../shared/delivery-source/mobile-work-info';
 import {Injectable,Inject,BadRequestException} from '@nestjs/common';
 import {DRIZZLE_DATABASE,type PostgresJsDatabase} from '@lark-apaas/fullstack-nestjs-core';
 import {eq,like,and} from 'drizzle-orm';
-import {REVIEW_SCENES,type ReviewSceneRecord} from '@shared/delivery-source/review-scenes';
+import {REVIEW_SCENES,type ReviewSceneRecord} from '../../../../../../shared/delivery-source/review-scenes';
 import {contract,staff,serviceGrid,serviceProject,sysParam,ticket} from '../../database/schema';
 import {ArchiveService} from '../archive/archive.service';import {ProjectService} from '../project/project.service';
 import {TicketFlowService} from './ticket-flow.service';import {DeliveryFieldsService} from './delivery-fields.service';import {TicketSupportService} from './ticket-support.service';
-import {readDeliveryFieldValues,readContractDeliverySource} from '@shared/delivery-source/delivery-fields';
+import {readDeliveryFieldValues,readContractDeliverySource} from '../../../../../../shared/delivery-source/delivery-fields';
 import {BriefingService} from './briefing.service';import {ConstructionExecutionService} from './construction-execution.service';import {DebuggingExecutionService} from './debugging-execution.service';
 const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
 @Injectable() export class ReviewScenesService {
@@ -51,12 +51,12 @@ const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
  async mobileWorks(role:string){
   if(!['worker','trainer'].includes(role))throw new BadRequestException('请选择施工或调试角色');
   const records=await this.records(),items=[];
-  for(let i=0;i<records.length;i+=8)items.push(...await Promise.all(records.slice(i,i+8).map(record=>this.mobileWork(record.sceneId,role))));
+  for(let i=0;i<records.length;i+=8)items.push(...await Promise.all(records.slice(i,i+8).map(record=>this.mobileWork(record.sceneId,role,record))));
   return items.filter(item=>item.tasks.length>0);
  }
- async mobileWork(sceneId:string,role:string){
+ async mobileWork(sceneId:string,role:string,known?:ReviewSceneRecord){
   if(!['worker','trainer'].includes(role))throw new BadRequestException('请选择施工或调试角色');
-  const mapping=(await this.records()).find(record=>record.sceneId===sceneId);if(!mapping)throw new BadRequestException('请先在PC端创建本场景工单');
+  const mapping=known??(await this.records()).find(record=>record.sceneId===sceneId);if(!mapping)throw new BadRequestException('请先在PC端创建本场景工单');
   const row=await this.support.getTicketOrThrow(mapping.ticketId);
   const source=(await this.db.select({title:contract.title}).from(contract).where(eq(contract.id,row.contractId!)).limit(1))[0];if(!source?.title.startsWith(PREFIX))throw new BadRequestException('仅允许预览专用评审工单');
   const actor=(await this.db.select().from(staff).where(eq(staff.name,PREFIX+(role==='worker'?'施工人员':'调试人员'))).limit(1))[0];if(!actor)throw new BadRequestException('评审人员未创建');
