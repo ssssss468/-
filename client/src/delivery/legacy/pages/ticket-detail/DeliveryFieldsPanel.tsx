@@ -235,7 +235,6 @@ function DeliveryFieldsForm({
               ) : (
                 <ReadField label="服务等级" value={document.source.serviceLevel} />
               )}
-              <ReadField label="关联订单" value={document.erpOrderNo} />
               <ReadField
                 label="销售员 *"
                 value={
