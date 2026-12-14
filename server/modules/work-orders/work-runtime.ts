@@ -1,3 +1,4 @@
+import { AsyncResource } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
 import type { PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
@@ -9,11 +10,22 @@ import { workStatuses, type WorkStatus } from '../../../shared/work-orders';
 // The cutover marker is installed in the same transaction as the checked import.
 export class WorkRuntime {
   private revisions = new WeakMap<WorkOrder, number>();
+  // Created once by the singleton WorkStore at application startup, like the
+  // reconciliation worker. Keep the service-only outbox and aggregate in the
+  // same database context for employee, customer and background operations.
+  // Only the fixed queries below run here. HTTP handlers and business
+  // authorization always run in the calling request's own context.
+  private readonly worker = new AsyncResource('WorkRuntimeRepository');
   constructor(private readonly db: PostgresJsDatabase) {}
+
+  private execute(statement: SQL) {
+    // Drizzle returns a lazy thenable. Await it within the repository scope.
+    return this.worker.runInAsyncScope(async () => await this.db.execute(statement));
+  }
 
   private async select(where: SQL, limit = Infinity, offset = 0) {
     const project = pilotProject();
-    const rows = await this.db.execute(sql`select payload::text as body, revision
+    const rows = await this.execute(sql`select payload::text as body, revision
       from service_work_runtime where cache_key <> '@active' and (${where})
       ${project ? sql`and payload->>'projectId' = ${project}` : sql``}
       order by payload->>'updatedAt' desc, cache_key
@@ -26,7 +38,7 @@ export class WorkRuntime {
   }
 
   async enabled() {
-    return (await this.db.execute(sql`select 1 from service_work_runtime where cache_key='@active'`)).length > 0;
+    return (await this.execute(sql`select 1 from service_work_runtime where cache_key='@active'`)).length > 0;
   }
 
   list(field: string, value: string, limit: number) {
@@ -60,16 +72,16 @@ export class WorkRuntime {
   async projectOnce(id: string, project: () => Promise<void>) {
     const key = 'projection:' + id;
     const token = randomUUID();
-    const rows = await this.db.execute(sql`insert into service_read_cache(cache_key,payload)
+    const rows = await this.execute(sql`insert into service_read_cache(cache_key,payload)
       values(${key},${token}) on conflict(cache_key) do update set payload=excluded.payload, _updated_at=now()
       where service_read_cache._updated_at < now() - interval '5 minutes' returning cache_key`);
     if (!rows.length) return;
     try { await project(); }
-    finally { await this.db.execute(sql`delete from service_read_cache where cache_key=${key} and payload=${token}`); }
+    finally { await this.execute(sql`delete from service_read_cache where cache_key=${key} and payload=${token}`); }
   }
 
   async projects() {
-    const rows = await this.db.execute(sql`select distinct payload->>'projectId' as project
+    const rows = await this.execute(sql`select distinct payload->>'projectId' as project
       from service_work_runtime where cache_key <> '@active'`);
     return rows.map(row => String(row.project));
   }
@@ -79,7 +91,7 @@ export class WorkRuntime {
     const owner = activeTask(ticket)?.assignee.id ?? '';
     const state = workStatuses[ticket.status];
     const payload = JSON.stringify(ticket);
-    const result = await this.db.execute(version
+    const result = await this.execute(version
       ? sql`update service_work_runtime set payload=${payload}::jsonb, owner_id=${owner}, state=${state},
           revision=revision+1, pending=${pending}, _updated_at=now()
           where cache_key=${ticket.id} and revision=${version} returning revision`

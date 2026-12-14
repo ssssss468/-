@@ -53,3 +53,29 @@ test('concurrent archive misses share one loader and failed loads are retriable'
   await assert.rejects(reads.read(['k'], 60, async () => { throw Error('offline'); }));
   assert.equal(await reads.read(['k'], 60, load), 42);
 });
+
+test('employee detail uses the same private repository as creation while enforcing staff ownership', async () => {
+  const { AsyncLocalStorage } = require('node:async_hooks');
+  const identity = new AsyncLocalStorage();
+  const actor = { id: 'employee-a', name: 'A' };
+  const order = {
+    id: 'ticket-test', projectId: 'p', customerId: 'customer', status: 'waiting',
+    tasks: [{ id: 't', assignee: actor, status: 'waiting' }],
+    history: [], photos: [], customerPhotos: [], timeline: [],
+  };
+  const store = new WorkStore({
+    execute: () => ({ then: resolve => resolve(identity.getStore() ? [] :
+      [{ body: JSON.stringify(order), revision: 1 }]) }),
+  });
+  store.ensure = () => {};
+  const orders = new WorkOrdersService(store, {});
+  await identity.run(actor.id, async () => {
+    const detail = await orders.detail(order.id, actor);
+    assert.equal(detail.id, order.id);
+    assert.equal(detail.canAccept, true);
+    assert.equal(identity.getStore(), actor.id);
+    await assert.rejects(orders.detail(order.id, { id: 'employee-b' }), { status: 404 });
+    await assert.rejects(orders.customerDetail(order.id, { id: 'other-customer' }), { status: 404 });
+    assert.equal(order.tasks[0].status, 'waiting');
+  });
+});
