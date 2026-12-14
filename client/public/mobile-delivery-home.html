@@ -157,6 +157,10 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
 .trigger[readonly-ctx="1"]{background:#f8f9fb;}
 .trigger[readonly-ctx="1"] .val{color:var(--text-muted);font-size:14px;}
 .trigger[readonly-ctx="1"] .val.filled{color:var(--text-body);}
+/* 只读回填控件（施工/调试要求：由销售合同决定，与 PC 端一致，创建页不可编辑） */
+.control.readonly-ctx{background:#f8f9fb;}
+.control.readonly-ctx input{color:var(--text-body);}
+.field-error{font-size:12px;color:var(--danger);line-height:18px;margin-top:6px;}
 .sheet-mask{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:100;opacity:0;pointer-events:none;transition:opacity .2s;}
 .sheet-mask.show{opacity:1;pointer-events:auto;}
 .sheet{
@@ -334,13 +338,13 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
 
       <div class="field">
         <div class="lab">施工要求</div>
-        <textarea class="control" id="fBuildReq" rows="2" placeholder="选合同后自动带出，可修改"></textarea>
+        <div class="control readonly-ctx"><input type="text" id="fBuildReq" readonly aria-label="施工要求" /></div>
       </div>
 
       <div class="field" id="constructionDates" hidden><div class="lab">预期施工开始时间 *</div><input class="control" type="datetime-local" id="fConstructionStart"><div class="lab">预期施工结束时间 *</div><input class="control" type="datetime-local" id="fConstructionEnd"></div>
 <div class="field">
         <div class="lab">调试要求</div>
-        <textarea class="control" id="fDebugReq" rows="2" placeholder="请输入调试要求"></textarea>
+        <div class="control readonly-ctx"><input type="text" id="fDebugReq" readonly aria-label="调试要求" /></div>
       </div>
 
       <div class="field">
@@ -386,8 +390,8 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
       </div>
 
       <div class="field">
-        <div class="lab"><span class="req">*</span> 联系方式</div>
-        <div class="control"><input type="tel" id="fContactPhone" placeholder="请输入手机号码" data-required="1" inputmode="numeric" maxlength="11" /></div>
+        <div class="lab"><span class="req">*</span> 车场联系人联系方式</div>
+        <div class="control"><input type="tel" id="fContactPhone" placeholder="请输入车场联系人联系方式" data-required="1" /></div>
       </div>
 
       <div class="field">
@@ -401,10 +405,11 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
       </div>
 
       <div class="field">
-        <div class="lab">项目负责人 <span class="hint">按服务网格自动匹配</span></div>
+        <div class="lab"><span class="req">*</span> 项目负责人</div>
         <button type="button" class="trigger" id="fManager" readonly-ctx="1">
           <span class="val placeholder">尚未匹配到服务网格的网格员</span>
         </button>
+        <p class="field-error" id="fManagerError" hidden></p>
       </div>
 
     </div>
@@ -609,7 +614,14 @@ function loadContractContext(c){
       c.acceptReqCode = s.acceptanceRequirement || '';
       c.serviceLevel = s.serviceLevel || '';
       c.needConstruction = !!ctx.needConstruction; c.debugMode = ctx.debugMode;
-      if (state.contract === c) { $('constructionDates').hidden = !c.needConstruction; $('fBuildReq').value = c.needConstruction ? '需施工' : '无需施工'; $('fDebugReq').value = ({none:'无需调试',remote:'线上调试',onsite:'线下调试'})[c.debugMode] || ''; }
+      c.salesName = s.salesName || '';
+      /* 施工/调试要求：只读，由销售合同决定（与 PC 端 create-context 回填一致，创建页不可编辑、不进提交 body 由用户改写） */
+      if (state.contract === c) {
+        $('constructionDates').hidden = !c.needConstruction;
+        $('fBuildReq').value = c.needConstruction ? '需施工' : '无需施工';
+        $('fDebugReq').value = ({none:'无需调试',remote:'线上调试',onsite:'线下调试'})[c.debugMode] || '—';
+        if (s.salesUserId || s.salesName) setTriggerVal($('fSalesman'), s.salesName || c.salesman, true);
+      }
       /* 映射表：枚举 → 中文展示（与 PC 端 i2 映射一致） */
       var AR_MAP = {online:'线上验收', offline_customer:'线下验收-客户模板', offline_ours:'线下验收-我方模板', none:'无需验收'};
       c.acceptReq = AR_MAP[s.acceptanceRequirement] || c.acceptReq;
@@ -745,11 +757,59 @@ var sessionTickets = (function(){
 var state = {
   contract:null, sla:null,
   province:null, city:null, district:null,
+  /* 项目负责人：按省/市/区/镇街调 project-manager 接口匹配（与 PC 端一致，无网格员禁止提交） */
+  manager:{ staffId:null, staffName:'' }, managerLoading:false, managerError:'',
+  submitting:false,
   ticketSeq: (function(){
     try { return Number(safeStorage.get('aiservice_ticket_seq') || 4); }
     catch(e){ return 4; }
   })() /* 演示：与 PC 端 SC-202612-00x 序号衔接 */
 };
+
+/* ---------- 项目负责人（服务网格匹配，与 PC 端同一接口与校验） ---------- */
+var ERP_PROJECT_MANAGER_API = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/project-manager';
+var managerSeq = 0;
+function resetManager(){
+  state.manager = { staffId:null, staffName:'' }; state.managerLoading = false; state.managerError = '';
+  clearTrigger($('fManager'), '尚未匹配到服务网格的网格员');
+  setManagerError('');
+}
+function setManagerError(msg){
+  var el = $('fManagerError');
+  el.textContent = msg || ''; el.hidden = !msg;
+}
+function loadManager(){
+  if (!(state.province && state.city && state.district)){ resetManager(); return; }
+  var seq = ++managerSeq;
+  state.managerLoading = true; state.managerError = '';
+  var url = ERP_PROJECT_MANAGER_API + '?province=' + encodeURIComponent(state.province) +
+    '&city=' + encodeURIComponent(state.city) + '&district=' + encodeURIComponent(state.district) +
+    '&town=' + encodeURIComponent($('fTown').value.trim());
+  $('btnSubmit').disabled = true;
+  fetch(url, {credentials:'include', headers:{'accept':'application/json', 'x-suda-csrf-token': miaodaCsrfToken()}})
+    .then(function(r){
+      return r.ok ? r.json() : r.json().catch(function(){ return null; }).then(function(j){
+        throw Error((j && j.error && j.error.message) || ('HTTP ' + r.status));
+      });
+    })
+    .then(function(m){
+      if (seq !== managerSeq) return;
+      state.manager = { staffId: (m && m.staffId) || null, staffName: (m && m.staffName) || '' };
+      setTriggerVal($('fManager'), state.manager.staffName || '尚未匹配到服务网格的网格员', !!state.manager.staffId);
+      setManagerError('');
+    })
+    .catch(function(e){
+      if (seq !== managerSeq) return;
+      resetManager();
+      state.managerError = '服务网格匹配失败' + (e && e.message ? '：' + e.message : '');
+      setManagerError(state.managerError);
+    })
+    .then(function(){
+      if (seq !== managerSeq) return;
+      state.managerLoading = false;
+      if (!state.submitting) $('btnSubmit').disabled = false;
+    });
+}
 
 /* ---------- 工具 ---------- */
 function $(id){ return document.getElementById(id); }
@@ -1005,7 +1065,9 @@ function applyContract(c){
   ar.value = c.acceptReq || ''; ar.disabled = false; ar.style.background = '#fff';
   ar.classList.remove('invalid');
   $('fAcceptReqHint').textContent = c.acceptReq ? '已自动带出' : '待选择合同';
-  $('fBuildReq').value = c.buildReq || '';
+  /* 施工/调试要求只读：合同上下文返回前显示「—」（与 PC 端一致） */
+  $('fBuildReq').value = '—'; $('fDebugReq').value = '—';
+  $('constructionDates').hidden = true;
   showToast('已选择合同，请补充服务等级');
   /* 实时合同：异步拉 create-context 补全 source（提交真实接口必需） */
   loadContractContext(c);
@@ -1033,6 +1095,7 @@ $('fProvince').addEventListener('click', function(){
       setTriggerVal($('fProvince'), it.text);
       clearTrigger($('fCity'), '选择市');
       clearTrigger($('fDistrict'), '选择区');
+      resetManager();
     }
   });
 });
@@ -1045,6 +1108,7 @@ $('fCity').addEventListener('click', function(){
       state.city = it.text; state.district = null; $('fTown').value=''; $('fLatLng').value='';
       setTriggerVal($('fCity'), it.text);
       clearTrigger($('fDistrict'), '选择区');
+      resetManager();
     }
   });
 });
@@ -1058,6 +1122,7 @@ $('fDistrict').addEventListener('click', function(){
     onSelect:function(it){
       state.district = it.text; $('fTown').value=''; $('fLatLng').value='';
       setTriggerVal($('fDistrict'), it.text);
+      loadManager(); /* 省市区齐全即匹配项目负责人（与 PC 端 enabled 条件一致） */
     }
   });
 });
@@ -1073,12 +1138,16 @@ window.addEventListener('message', function(event){
   $('fLatLng').value=p.longitude+','+p.latitude; $('fAddress').value=p.serviceAddress;
   state.province=p.province;state.city=p.city;state.district=p.district;$('fTown').value=p.town||'';
   setTriggerVal($('fProvince'),p.province);setTriggerVal($('fCity'),p.city);setTriggerVal($('fDistrict'),p.district);
+  loadManager();
+});
+// 所属镇／街道变化 → 重新匹配项目负责人（防抖，与 PC 端按镇街实时取数一致）
+var townTimer = null;
+$('fTown').addEventListener('input', function(){
+  clearTimeout(townTimer);
+  townTimer = setTimeout(loadManager, 400);
 });
 
-// 联系方式：仅允许数字
-$('fContactPhone').addEventListener('input', function(){
-  this.value = this.value.replace(/\D/g, '').slice(0, 11);
-});
+// 车场联系人联系方式：仅做非空校验（与 PC 端一致，不再限 11 位手机号）
 $('fOperatorPhone').addEventListener('input', function(){
   this.value = this.value.replace(/\D/g, '').slice(0, 20);
 });
@@ -1103,9 +1172,17 @@ function validateForm(){
   var ct = $('fContact');
   if (!ct.value.trim()){ markFail(ct.closest('.control')); errs.push('车场联系人'); } else markOk(ct.closest('.control'));
   var ph = $('fContactPhone');
-  if (!/^1\d{10}$/.test(ph.value)){ markFail(ph.closest('.control')); errs.push('联系方式（11 位手机号）'); } else markOk(ph.closest('.control'));
+  if (!ph.value.trim()){ markFail(ph.closest('.control')); errs.push('车场联系人联系方式'); } else markOk(ph.closest('.control'));
 
   return errs;
+}
+
+/* 项目负责人校验（与 PC 端一致：未匹配到网格员禁止提交） */
+function managerError(){
+  if (state.managerLoading) return '正在匹配项目负责人，请稍候';
+  if (state.managerError) return state.managerError;
+  if (state.manager.staffId) return '';
+  return $('fTown').value.trim() ? '服务地址未匹配到启用的网格员，请核对镇街名称' : '请通过地图补齐所属镇／街道，以确定网格员';
 }
 
 /* ---------- 提交流转 ---------- */
@@ -1138,7 +1215,7 @@ function buildTicketPayload(){
     contactPhone: $('fContactPhone').value.trim(),
     operator: $('fOperator').value.trim(),
     operatorPhone: $('fOperatorPhone').value.trim(),
-    manager: '', /* 由服务网格自动匹配 */
+    manager: state.manager.staffName || '', /* 按服务网格自动匹配（project-manager） */
     currentNode: '待关联项目',
     nodeStatus: '进行中',
     creatorId: CURRENT_USER.id,
@@ -1159,10 +1236,11 @@ function persistTickets(){
 function submitTicketLocal(){ return {ok:false,error:'本地文件不能创建真实工单'}; }
 
 /* 真实态提交：妙搭创建交付工单（2026-12-09 实测链路）
- * 流程：① 拉合同 create-context 获取 source 三件套（服务端要求"销售员、勘察单号、
- *   验收要求必须从销售合同读取"，与合同 source 不符会 400）；② 按妙搭 schema 组 payload；
+ * 流程：① 拉合同 create-context 获取 source（服务端要求"销售员、验收要求必须从销售合同读取"，
+ *   与合同 source 不符会 400）；② 按妙搭 schema 组 payload；
  *   ③ POST /api/delivery-migrated/tickets/delivery（需 x-suda-csrf-token 头）。
  * 成功返回 {ok:true, ticketNo}；失败 {ok:false, error}；非妙搭环境返回 null 走本地演示。
+ * 勘察工单已取消：提交 body 不含 surveyTicketNo（与 PC 端一致）。
  */
 function miaodaCsrfToken(){
   if (window.__sudaCsrfToken) return window.__sudaCsrfToken;
@@ -1184,6 +1262,7 @@ function submitTicketToApi(p){
     debugMode: 'none',
     source: {
       salesUserId: p.salesUserId || '',
+      salesName: state.contract ? (state.contract.salesName || state.contract.salesman || '') : '', /* 与 PC 端一致：带上合同销售员姓名 */
       serviceLevel: (p.sla || '').replace(/^SLA-/i, 'SLA-'),
       acceptanceRequirement: p.acceptReqCode || ''
     },
@@ -1215,6 +1294,7 @@ function submitTicketToApi(p){
       if (ctx.needConstruction && (!body.values.plannedConstructionStart || !body.values.plannedConstructionEnd)) throw Error('请填写预期施工开始及结束时间');
       var s = (ctx && ctx.source) || {};
       body.source.salesUserId = s.salesUserId || '';
+      body.source.salesName = s.salesName || body.source.salesName;
       body.source.serviceLevel = s.serviceLevel || body.source.serviceLevel;
       body.source.acceptanceRequirement = s.acceptanceRequirement || null;
       /* ② 创建工单 */
@@ -1249,12 +1329,24 @@ $('ticketForm').addEventListener('submit', function(e){
     if (firstInvalid) firstInvalid.scrollIntoView({behavior:'smooth', block:'center'});
     return;
   }
+  /* 项目负责人：与 PC 端一致，未匹配到启用的网格员禁止提交 */
+  var mErr = managerError();
+  if (mErr){
+    var fm = $('fManager');
+    fm.classList.add('invalid'); setManagerError(mErr);
+    showToast(mErr);
+    fm.scrollIntoView({behavior:'smooth', block:'center'});
+    return;
+  }
+  $('fManager').classList.remove('invalid'); setManagerError('');
   var btn = $('btnSubmit');
+  state.submitting = true;
   btn.disabled = true; btn.textContent = '提交中…';
 
   var payload = buildTicketPayload();
   var apiResult = submitTicketToApi(payload);
   var finish = function(res){
+    state.submitting = false;
     btn.disabled = false; btn.textContent = '提交工单';
     $('toast').classList.remove('show');
     if (!res || !res.ok){ showToast('提交失败：' + ((res && res.error) || '未知错误')); return; }
@@ -1312,6 +1404,8 @@ function resetForm(){
   $('fAcceptReqHint').textContent = '选合同后自动带出';
   document.querySelectorAll('.invalid').forEach(function(el){ el.classList.remove('invalid'); });
   $('fLatLng').value = '';
+  resetManager();
+  $('fBuildReq').value = '—'; $('fDebugReq').value = '—'; $('constructionDates').hidden = true;
 }
 
 /* ---------- 初始化 ---------- */
@@ -1326,86 +1420,9 @@ $('dtClose').addEventListener('click', closeTicketDetail);
 $('detailMask').addEventListener('click', closeTicketDetail);
 renderTickets();
 /* 合同改为选择时实时搜索 ERP 台账（与 PC 端一致），无需页面加载时预拉 */
+/* 环境提示：非妙搭环境（本地预览）提示不能创建工单，并给出线上建单入口 */
+var notice=document.getElementById('environmentNotice');
+if(notice){notice.hidden=IS_MIAODA_ORIGIN;if(!IS_MIAODA_ORIGIN)notice.innerHTML='本地文件仅供预览，不能创建工单或发送群卡片。<br><a href="'+ONLINE_HOME+'" target="_blank" rel="noopener">打开线上建单入口</a>';}
 </script>
 </body>
 </html>
-$('successDesc').textContent = '工单已写入PC，当前待关联项目。'+(res.card==='sent'?'关联项目群卡片已发送。':res.card==='failed'?'群卡片发送失败，系统将按通知任务重试。':'群通知状态尚未确认，请在PC项目关联任务查看。');
-    $('successOverlay').classList.add('show');
-  };
-  if (apiResult) {
-    apiResult.then(function(r){ finish(r); }).catch(function(err){ finish({ok:false, error:String(err)}); });
-  } else {
-    finish({ok:false,error:'未连接线上系统，未创建工单'});
-  }
-});
-
-/* ---------- 视图切换与按钮事件 ---------- */
-// 首页「创建工单」卡片 → 表单视图
-$('cardCreate').addEventListener('click', function(){
-  showView('form');
-});
-// 表单顶栏返回 / 底部取消 → 回列表视图（不用 confirm()：沙箱会静默拦截）
-$('btnBack').addEventListener('click', function(){ showView('list'); });
-$('btnCancel').addEventListener('click', function(){ showView('list'); });
-// 首页顶栏返回：入口即顶层，有上一页则回退，否则不动
-$('btnHomeBack').addEventListener('click', function(){
-  if (document.referrer && document.referrer !== location.href) history.back();
-});
-// 成功浮层：返回列表视图（工单已在 sessionTickets 中，立即展示）
-$('btnGoList').addEventListener('click', function(){
-  $('successOverlay').classList.remove('show');
-  resetForm();
-  renderTickets();
-  showView('list');
-});
-// 成功浮层：前往 PC 端列表（妙搭环境直达线上 PC 页，演示态保持本地提示）
-$('btnGoPc').addEventListener('click', function(){
-  var pcUrl = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/tickets/delivery';
-  $('successOverlay').classList.remove('show');
-  resetForm();
-  renderTickets();
-  showView('list');
-  if (IS_MIAODA_ORIGIN) {
-    try {
-      var win = window.open(pcUrl, '_blank');
-      if (!win) window.location.href = pcUrl;
-    } catch(e){
-      showToast('请在电脑端打开 PC 端列表');
-    }
-  } else {
-    showToast('演示态：PC 端列表请用电脑打开 pc-list.html');
-  }
-});
-
-function resetForm(){
-  state.contract = null; state.order = null; state.sla = null;
-  state.province = null; state.city = null; state.district = null;
-  $('ticketForm').reset();
-  setTriggerVal($('fContract'), ''); clearTrigger($('fContract'), '请选择销售合同');
-  clearTrigger($('fOrder'), '请先选择销售合同');
-  clearTrigger($('fSalesman'), '待选择合同');
-  clearTrigger($('fSla'), ''); clearTrigger($('fSla'), '请选择服务等级');
-  var ar = $('fAcceptReq');
-  ar.value = ''; ar.disabled = true; ar.style.background = '#f8f9fb';
-  $('fAcceptReqHint').textContent = '选合同后自动带出';
-  document.querySelectorAll('.invalid').forEach(function(el){ el.classList.remove('invalid'); });
-  $('fLatLng').value = '';
-}
-
-/* ---------- 初始化 ---------- */
-$('helloUser').textContent = CURRENT_USER.name;
-/* 数据源提示：妙搭环境合同为归档库实时，否则演示 */
-$('footNote').innerHTML = IS_MIAODA_ORIGIN
-  ? '合同数据：<span class="tag-live">归档库实时</span> · 工单提交后同步流转至 PC 端列表'
-  : '当前为演示环境，合同为示例数据；部署至妙搭后自动切换归档库实时数据';
-sheet.init();
-/* 工单详情浮层：关闭按钮 + 点遮罩关闭 */
-$('dtClose').addEventListener('click', closeTicketDetail);
-$('detailMask').addEventListener('click', closeTicketDetail);
-renderTickets();
-/* 合同改为选择时实时搜索 ERP 台账（与 PC 端一致），无需页面加载时预拉 */
-</script>
-</body>
-</html>
-
-<script>var notice=document.getElementById('environmentNotice');if(notice){notice.hidden=IS_MIAODA_ORIGIN;if(!IS_MIAODA_ORIGIN)notice.innerHTML='本地文件仅供预览，不能创建工单或发送群卡片。<br><a href="'+ONLINE_HOME+'" target="_blank" rel="noopener">打开线上建单入口</a>';}</script>

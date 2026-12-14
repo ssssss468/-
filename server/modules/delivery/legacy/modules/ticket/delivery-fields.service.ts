@@ -248,7 +248,7 @@ export class DeliveryFieldsService {
     ) {
       throw new BadRequestException('项目清单由服务商确认待办回填，不能通过普通编辑修改');
     }
-    const personIds: string[] = [...new Set([values.debugStaffId].filter(Boolean))];
+    const personIds: string[] = [...new Set([values.debugStaffId, values.assistDebugStaffId].filter(Boolean))];
     if (personIds.length) {
       const people = await this.db
         .select({ id: staff.id, status: staff.status })

@@ -1,7 +1,10 @@
 import { ProviderAssignmentService } from './provider-assignment.service';
 import { DebugTaskNotificationService } from './debug-task-notification.service';
 import { AcceptanceExecutionService } from './legacy/modules/ticket/acceptance-execution.service';
-import { associationGroupConfigSchema } from '@shared/delivery-association';
+import {
+  associationGroupConfigSchema,
+  type AssociationGroupConfig,
+} from '@shared/delivery-association';
 import { DeliveryBotService } from './delivery-bot.service';
 import {
   Injectable,
@@ -36,6 +39,10 @@ const configSchema = z
     email: z.email(),
   })
   .strict();
+/** 私聊模式：与历史存储结构 {userId,name,email} 完全一致；target:'user' 仅为显式写法，不落库。 */
+const userConfigSchema = configSchema.extend({ target: z.literal('user').optional() });
+type UserConfig = z.infer<typeof configSchema>;
+const setConfigSchema = z.union([associationGroupConfigSchema, userConfigSchema]);
 const initial = { userId: '1879439246345450', name: '苏柳方', email: 'suliufang@akeparking.cn' };
 type Job = {
   attempts?: number;
@@ -121,17 +128,31 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     return value.target === 'group' ? value : configSchema.parse(value);
   }
   async setConfig(input: unknown, userId: string) {
-    const value = configSchema.safeParse(input);
+    const value = setConfigSchema.safeParse(input);
     if (!value.success)
-      throw new BadRequestException('请填写指定办理人的姓名、妙搭用户ID和飞书邮箱');
+      throw new BadRequestException(
+        typeof input === 'object' &&
+        input &&
+        'target' in input &&
+        input.target === 'group'
+          ? '请填写机器人群名称与有效群ID（oc_开头）'
+          : '请填写指定办理人的姓名、妙搭用户ID和飞书邮箱',
+      );
+    // 私聊配置沿用原存储结构（不写 target），既有配置数据、待办任务格式与前端设置页均不受影响。
+    let data: AssociationGroupConfig | UserConfig = value.data;
+    if (value.data.target !== 'group') {
+      const user: z.infer<typeof userConfigSchema> = { ...value.data };
+      delete user.target;
+      data = user;
+    }
     await this.db
       .insert(sysParam)
-      .values({ paramKey: CONFIG, paramValue: JSON.stringify(value.data), createdBy: userId })
+      .values({ paramKey: CONFIG, paramValue: JSON.stringify(data), createdBy: userId })
       .onConflictDoUpdate({
         target: sysParam.paramKey,
-        set: { paramValue: JSON.stringify(value.data), updatedBy: userId, updatedAt: new Date() },
+        set: { paramValue: JSON.stringify(data), updatedBy: userId, updatedAt: new Date() },
       });
-    return value.data;
+    return data;
   }
   async queue(id: string, operator: string) {
     const config = await this.config();

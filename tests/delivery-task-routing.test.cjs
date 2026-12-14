@@ -84,3 +84,62 @@ test('调试完成边界：内部客户回传和外派审核通过才启动验�
   else{assert.equal(f.row.currentNode,'acceptance');assert.equal(f.row.status,'pending_acceptance');assert.equal(f.row.handlerStaffId,person);assert.equal(f.calls.length,1);assert(f.calls[0][1].elements[1].actions[0].url.includes('category=acceptance'));}
  }
 });
+test('协助调试服务商：能打开执行页的人均可指派，回填并通知个人、仅可查看不可办理、重复提交不重发；转派通知复用调试任务通道，已发送后可补发',async()=>{
+ const helper='33333333-3333-4333-8333-333333333333',f=fixture();
+ f.db.data.dly_staff.push({id:helper,name:'协助执行人',status:'active',platformUserId:'assist-user'});
+ f.row.deliveryFields={...f.row.deliveryFields,constructionStaffId:person};
+ const support={getTicketOrThrow:async()=>f.row,writeLog:async()=>{},nextExecRecordNo:async()=>'EXR-FIXTURE'};
+ const notifications=new DebugTaskNotificationService(f.db,f.bot,f.auth);
+ const service=new DebuggingExecutionService(f.db,support,f.fields,undefined,f.acceptance,undefined,notifications);
+ const baseGet=f.fields.get;f.fields.get=async()=>({...await baseGet(),subsystems:[],surveyAttachments:[],projectId:'project',projectAddress:null,debugMode:'remote',materialRows:[]});
+ // 用户2026-12-14决定：协助派单不做权限管控，非施工组、非管理人员（此处为协助调试服务商本人）也可指派。
+ const info=await service.assist(id,{revision:0,staffId:helper},'assist-user');
+ assert.equal(info.canAssist,true);assert.equal(f.row.deliveryFields.assistDebugStaffId,helper);assert.equal(f.row.deliveryRevision,1);assert.equal(info.assistDebugStaffName,'协助执行人');
+ assert.equal(f.calls.length,1);assert.equal(f.calls[0][3],'user_id');assert(f.calls[0][1].header.title.content.includes('协助调试'));assert(f.calls[0][1].elements[1].actions[0].url.includes('/'+id+'?category=debugging'));
+ assert.deepEqual(mobileTasks(f.row,helper).map(t=>t.id),['debugging']);
+ await service.assist(id,{revision:1,staffId:helper},'1879439246345450');assert.equal(f.calls.length,1);assert.equal(f.row.deliveryRevision,2);
+ assert.equal((await service.get(id,'assist-user')).canEdit,false);
+ await assert.rejects(service.command(id,{action:'save',revision:2,draft:{values:{},files:{}}},'assist-user'),/仅本工单调试执行人员可填写/);
+ await assert.rejects(service.reassignNotify(id,'assist-user'),/仅施工组或管理人员/);
+ await service.reassignNotify(id,'1879439246345450');assert.equal(f.calls.length,2);assert.equal(f.calls[1][1].header.title.content,'交付工单：您有新的调试任务');
+ await service.reassignNotify(id,'1879439246345450');assert.equal(f.calls.length,3);assert.equal(f.calls[2][1].header.title.content,'交付工单：您有新的调试任务');assert.notEqual(f.calls[2][2],f.calls[1][2]);
+});
+test('派单面板权限：协助派单人人可用；转派通知仅管理人员或本工单施工服务商（与后端拒绝条件一致）',async()=>{
+ const helper='33333333-3333-4333-8333-333333333333',f=fixture();
+ f.db.data.dly_staff.push({id:helper,name:'协助执行人',status:'active',platformUserId:'assist-user'});
+ const support={getTicketOrThrow:async()=>f.row,writeLog:async()=>{}},service=new DebuggingExecutionService(f.db,support,f.fields);
+ const check=async(user,manager,expected)=>{const info=await service.assistInfo(id,user,manager);assert.equal(info.canAssist,true);assert.equal(info.canReassignNotify,expected);
+  if(expected){f.row.deliveryFields={...f.row.deliveryFields,debugStaffId:person};let sent=false;const n=new DebugTaskNotificationService(f.db,f.bot,f.auth);service.debugNotifications=n;n.queueResend=async()=>{sent=true;return 'queued';};await service.reassignNotify(id,user,manager);assert.equal(sent,true);}
+  else await assert.rejects(service.reassignNotify(id,user,manager),/仅施工组或管理人员/);};
+ // 调试服务商本人（未担任本工单施工服务商）：可协助派单，不可触发转派通知
+ await check('1879439246345450',false,false);
+ // 协助调试服务商：可协助派单，不可触发转派通知
+ await check('assist-user',false,false);
+ // 管理人员：两者都可以
+ await check('assist-user',true,true);
+ // 施工服务商本人：两者都可以
+ f.row.deliveryFields={...f.row.deliveryFields,constructionStaffId:person};await check('1879439246345450',false,true);
+});
+test('调试转派通知补发：首次排队、已发送后重新排队且uuid不同、待发送/失败中不重复排队、首次uuid与历史一致',async()=>{
+ const {createHash}=require('node:crypto'),f=fixture(),s=new DebugTaskNotificationService(f.db,f.bot,f.auth),paramKey='delivery-debug-notification:'+id+':'+person;
+ const uuid=(seq)=>'debug-'+createHash('sha256').update(seq?paramKey+':'+seq:paramKey).digest('hex').slice(0,32);
+ assert.equal(await s.queueResend(id,'operator'),'queued');assert.equal(f.calls.length,1);assert.equal(f.calls[0][2],uuid(0));
+ assert.equal(f.db.data.dly_sys_param.length,1);const row=f.db.data.dly_sys_param[0];let job=JSON.parse(row.paramValue);assert.equal(job.state,'sent');assert.equal(job.seq,undefined);
+ // 已发送：再次点击转派通知 → 同一条记录重新排队并发送，序号+1，uuid 与首次不同
+ assert.equal(await s.queueResend(id,'operator'),'resent');assert.equal(f.calls.length,2);
+ job=JSON.parse(row.paramValue);assert.equal(job.state,'sent');assert.equal(job.seq,1);assert.equal(job.attempts,0);assert.equal(f.db.data.dly_sys_param.length,1);
+ assert.notEqual(f.calls[1][2],f.calls[0][2]);assert.equal(f.calls[1][2],uuid(1));
+ // 待发送中：交给原有重试机制，不重复排队
+ row.paramValue=JSON.stringify({...job,state:'pending',attempts:0,nextAttemptAt:new Date(Date.now()+3600000).toISOString()});
+ assert.equal(await s.queueResend(id,'operator'),'skipped');assert.equal(f.calls.length,2);assert.equal(JSON.parse(row.paramValue).state,'pending');assert.equal(JSON.parse(row.paramValue).seq,1);
+ // 失败重试中：同样不重复排队
+ row.paramValue=JSON.stringify({...job,state:'failed',attempts:2});assert.equal(await s.queueResend(id,'operator'),'skipped');assert.equal(f.calls.length,2);assert.equal(JSON.parse(row.paramValue).state,'failed');
+ // 已取消：可补发；旧记录若为协助通知，补发按调试任务通知发送（不带 assist）
+ row.paramValue=JSON.stringify({...job,state:'cancelled',kind:'assist',seq:1});assert.equal(await s.queueResend(id,'operator'),'resent');assert.equal(f.calls.length,3);
+ job=JSON.parse(row.paramValue);assert.equal(job.kind,undefined);assert.equal(job.seq,2);assert.equal(f.calls[2][2],uuid(2));assert.equal(f.calls[2][1].header.title.content,'交付工单：您有新的调试任务');
+ // 补发沿用人员校验：调试服务商停用后取消不发
+ row.paramValue=JSON.stringify({...job,state:'sent'});f.db.data.dly_staff[0].status='inactive';
+ assert.equal(await s.queueResend(id,'operator'),'resent');assert.equal(f.calls.length,3);assert.equal(JSON.parse(row.paramValue).state,'cancelled');
+ // 仍只有一条记录：queueCurrent 的既有去重键未被改变
+ assert.equal(f.db.data.dly_sys_param[0].paramKey,paramKey);await s.queueCurrent(id,'operator');assert.equal(f.calls.length,3);
+});
