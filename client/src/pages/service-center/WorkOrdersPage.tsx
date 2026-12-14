@@ -135,6 +135,8 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
   const [visitNote, setVisitNote] = useState('');
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [cancelExternalOpen, setCancelExternalOpen] = useState(false);
+  const [cancelExternalReason, setCancelExternalReason] = useState('');
   const [cause, setCause] = useState('');
   const [solution, setSolution] = useState('');
   const [files, setFiles] = useState<File[]>([]);
@@ -183,7 +185,8 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
       if ('transferred' in updated) {
         const title = label === '派单' ? '工单已派单' :
           label === '申请外派' ? '已交外派协调员' :
-          label === '外派派单' ? '已指派外派上门人员' : '工单已内部转派';
+          label === '外派派单' ? '已指派外派上门人员' :
+          label === '取消外派' ? '外派已取消' : '工单已内部转派';
         if (updated.notification === 'pending') {
           toast.warning(title + '，飞书卡片待发送', {
             id: feedbackId, description: '系统会自动重试，接单人也可从「我的工单」打开。', duration: 10000, closeButton: true,
@@ -202,6 +205,10 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
       } else {
         if (updated.canAccept) acceptanceRequested.current = false;
         client.setQueryData(['work-detail', id, staff], updated);
+        if (label === '取消外派') {
+          setCancelExternalOpen(false);
+          setCancelExternalReason('');
+        }
         if (label === '重试发送') {
           if (updated.transferNotification?.status === 'sent') {
             toast.success('飞书已受理卡片发送', { id: feedbackId, duration: 5000, closeButton: true });
@@ -379,8 +386,20 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
         {(ticket.canAssign || ticket.canHandle || ticket.canAssignExternal || ticket.appointment) && <section className="work-panel">
           <div className="work-section-heading">
             <h2>{coordinating ? '指定外派服务商与人员' : onsite ? '上门处理' : '接单处理'}</h2>
+            {ticket.canCancelExternal && <Button variant="outline" disabled={!!busy} aria-expanded={cancelExternalOpen}
+              onClick={() => setCancelExternalOpen((open) => !open)}>取消外派</Button>}
             {ticket.canAssign && <Button variant="outline" aria-expanded={assigning} disabled={!!busy} onClick={() => setAssigning(!assigning)}>派单</Button>}
           </div>
+          {ticket.canCancelExternal && cancelExternalOpen && <form className="work-form work-resolution-form" onSubmit={(event) => {
+            event.preventDefault();
+            void act('取消外派', { type: 'cancelExternalVisit', reason: cancelExternalReason });
+          }}>
+            <p className="work-muted">取消本次外派及预约。工单退回外派申请人，申请人不可用时转为待分派。</p>
+            <label htmlFor="cancel-external-reason">取消外派说明</label>
+            <textarea id="cancel-external-reason" required maxLength={300} rows={2} disabled={!!busy}
+              value={cancelExternalReason} onChange={(event) => setCancelExternalReason(event.target.value)} />
+            <Button type="submit" variant="destructive" disabled={!!busy || !cancelExternalReason.trim()}>确认取消外派</Button>
+          </form>}
           {ticket.canAssign && assigning && <form className="work-form" onSubmit={(event) => {
             event.preventDefault();
             void act('派单', { type: 'assign', staffId: target, reason });

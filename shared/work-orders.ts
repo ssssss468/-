@@ -87,6 +87,7 @@ export interface WorkOrderDetail extends WorkListItem {
   transferProviders?: WorkTransferProvider[];
   externalCoordinator?: string;
   canAssignExternal?: boolean;
+  canCancelExternal?: boolean;
   transferMessage?: { from: string; note: string };
   transferNotification?: { assignee: string; status: 'sent' | 'pending' };
   canAccept: boolean;
@@ -122,6 +123,7 @@ export type WorkAction = { type: 'accept' } |
   { type: 'transferVisit'; providerId: string; staffId: string; note: string; communication?: WorkCommunication } |
   { type: 'requestExternalVisit'; note: string; communication?: WorkCommunication } |
   { type: 'assignExternalVisit'; providerId: string; staffId: string; note?: string } |
+  { type: 'cancelExternalVisit'; reason: string } |
   { type: 'retryTransferNotification' } |
   { type: 'cancelVisit'; reason: string } |
   { type: 'mode'; mode: WorkMode } |

@@ -6,6 +6,7 @@ import { ids, text, type BaseRow } from '../service-center/base-value';
 import { activeTask, appointment, demoMode, localWorkPilot, onlineWorkPilot, pilotProject, pilotStaff, taskStage, transferMessage, type StoredPhoto, type UploadedPhoto, type WorkOrder } from './work-order.model';
 import { randomUUID } from 'node:crypto';
 import { syncVisitCalendar } from './work-calendar';
+import { externalEndpoint, sendExternalDispatch } from './external-dispatch';
 import { workStatuses, type WorkStatus } from '../../../shared/work-orders';
 
 type WorkTable = 'orders' | 'tasks' | 'history';
@@ -13,6 +14,7 @@ type Fields = Record<string, unknown>;
 const tableKeys: Record<WorkTable, string> = {
   orders: 'AISERVICE_WORK_ORDERS_TABLE', tasks: 'AISERVICE_WORK_TASKS_TABLE', history: 'AISERVICE_WORK_HISTORY_TABLE',
 };
+const taskVersion = (task: WorkOrder['tasks'][number]) => task.status + ':' + (task.messageId ?? '');
 export const workEnabled = () => demoMode() || process.env.AISERVICE_TICKETS_ENABLED === 'true';
 
 @Injectable()
@@ -90,10 +92,10 @@ export class WorkStore {
   async handledBy(staffId: string): Promise<WorkOrder[]> {
     this.ensure();
     const handled = (ticket: WorkOrder) => ticket.tasks.some((task) =>
-      task.assignee.id === staffId && Boolean(task.acceptedAt) && task.status === 'transferred');
+      task.assignee.id === staffId && Boolean(task.acceptedAt) && (task.status === 'transferred' || task.status === 'cancelled'));
     if (demoMode()) return [...this.memory.values()].filter(handled).map((order) => structuredClone(order));
     const tasks = await this.search('tasks', '处理人', staffId, Infinity, 'contains');
-    const rowIds = [...new Set(tasks.filter((row) => text(row.fields['待办状态']) === '已转派')
+    const rowIds = [...new Set(tasks.filter((row) => ['已转派', '已取消'].includes(text(row.fields['待办状态'])))
       .flatMap((row) => ids(row.fields['工单'])))];
     const orders: WorkOrder[] = [];
     for (let offset = 0; offset < rowIds.length; offset += 100) {
@@ -194,9 +196,9 @@ export class WorkStore {
 
   async sync(ticket: WorkOrder) {
     if (demoMode() || !ticket.rowId) return;
+    await this.deliverExternalEvents(ticket);
     const notification = await this.sendAssignment(ticket);
     await syncVisitCalendar(ticket, () => this.save(ticket));
-    const taskVersion = (task: WorkOrder['tasks'][number]) => task.status + ':' + (task.messageId ?? '');
     const tasks = ticket.tasks.filter((task) => task.synced !== taskVersion(task));
     const history = ticket.history.slice(ticket.syncedHistory ?? 0);
     const writes = [
@@ -222,17 +224,57 @@ export class WorkStore {
     for (const task of tasks) task.synced = taskVersion(task);
     ticket.syncedHistory = ticket.history.length;
     const { rowId, ...snapshot } = ticket;
-    await this.put('orders', { 同步状态: notification === 'pending' ? '待同步' : '已同步', 工单数据: JSON.stringify(snapshot) }, ticket.id, rowId);
+    await this.put('orders', {
+      同步状态: notification === 'pending' || ticket.externalDeliveries?.length ? '待同步' : '已同步',
+      工单数据: JSON.stringify(snapshot),
+    }, ticket.id, rowId);
   }
 
-  async reconcile() {
+  private async deliverExternalEvents(ticket: WorkOrder) {
+    const target = externalEndpoint();
+    const deliveries = ticket.externalDeliveries;
+    if (!target || !deliveries?.length) return;
+    let attempted = false;
+    for (let count = 0; count < 5; count++) {
+      const next = deliveries[0];
+      if (!next || (next.retryAt ?? 0) > Date.now()) break;
+      attempted = true;
+      try {
+        await sendExternalDispatch(next.event, target);
+        deliveries.shift();
+      } catch {
+        next.attempts += 1;
+        next.retryAt = Date.now() + Math.min(30 * 2 ** Math.min(next.attempts - 1, 6), 1800) * 1000;
+        this.logger.warn('外派事件投递待补发 ' + next.event.eventId + '，尝试次数 ' + next.attempts);
+        break;
+      }
+    }
+    if (attempted) {
+      const { rowId, ...snapshot } = ticket;
+      await this.put('orders', { 工单数据: JSON.stringify(snapshot) }, ticket.id, rowId);
+    }
+  }
+
+  async reconcile(serial: (sync: () => Promise<void>) => Promise<void>) {
     if (!workEnabled() || demoMode()) return;
     this.ensure();
-    const pending = await this.list('同步状态', '待同步', 20);
+    const pending = await this.list('同步状态', '待同步');
+    const receiverReady = Boolean(externalEndpoint());
     for (const ticket of pending) {
       const pilot = pilotProject();
       if (pilot && ticket.projectId !== pilot) continue;
-      try { await this.sync(ticket); }
+      const active = activeTask(ticket);
+      const next = ticket.externalDeliveries?.[0];
+      if (next && (!receiverReady || (next.retryAt ?? 0) > Date.now()) &&
+          !ticket.calendar?.pending && ticket.syncedHistory === ticket.history.length &&
+          ticket.tasks.every((task) => task.synced === taskVersion(task)) &&
+          !(active?.status === 'waiting' && active.notify && !active.messageId)) continue;
+      try {
+        await serial(async () => {
+          const current = await this.get(ticket.id);
+          if (current) await this.sync(current);
+        });
+      }
       catch { this.logger.warn('工单待办、处理记录、飞书通知或飞书日历仍待同步。'); }
     }
   }
