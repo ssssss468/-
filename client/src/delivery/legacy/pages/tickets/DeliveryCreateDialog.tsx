@@ -117,14 +117,12 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     defaultValues: {
       contractId: '',
       projectId: '',
-      orderNo: '',
       needConstruction: false,
       debugMode: 'none',
       source: {
         salesUserId: '',
         salesName: '',
         serviceLevel: '',
-        surveyTicketNo: '',
         acceptanceRequirement: null,
       },
       values: readDeliveryFieldValues({}),
@@ -169,14 +167,12 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     if (!data || data.contractId !== contractId || contextApplied.current === data.contractId)
       return;
     contextApplied.current = data.contractId;
-    form.setValue('orderNo', '');
     form.setValue('needConstruction', data.needConstruction);
     form.setValue('debugMode', data.debugMode);
     form.setValue('source', {
       salesUserId: data.source.salesUserId,
       salesName: data.source.salesName ?? '',
       serviceLevel: SERVICE_LEVELS.find(level=>level===data.source.serviceLevel)??'',
-      surveyTicketNo: data.source.surveyTicketNo,
       acceptanceRequirement: data.source.acceptanceRequirement,
     });
     form.setValue('projectId', '');
@@ -241,7 +237,9 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
       return;
     }
     try {
-      await create.mutateAsync(values);
+      /* 勘察工单已取消：创建页提交 body 不携带勘察单号 surveyTicketNo（后端字段保留，移动端同样不提交）。 */
+      const { surveyTicketNo: _surveyTicketNo, ...source } = values.source;
+      await create.mutateAsync({ ...values, source } as Result);
       onOpenChange(false);
     } catch {
       /* Mutation reports the server error. */
@@ -351,17 +349,6 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                   )}
                 />
                 <FormItem><FormLabel>项目名称</FormLabel><Input disabled value="" placeholder="创建后由指定人员关联项目"/></FormItem>
-                <FormField
-                  control={form.control}
-                  name="orderNo"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>关联订单 *</FormLabel>
-                      <Select value={field.value || undefined} onValueChange={field.onChange} disabled={!context.data?.orderNo}><FormControl><SelectTrigger><SelectValue placeholder="请选择关联订单" /></SelectTrigger></FormControl><SelectContent>{context.data?.orderNo && <SelectItem value={context.data.orderNo}>{context.data.orderNo}</SelectItem>}</SelectContent></Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
                 {sourceBlock(
                   'source.salesUserId',
                   '销售员',

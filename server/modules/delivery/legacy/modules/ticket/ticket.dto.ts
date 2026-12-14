@@ -186,7 +186,8 @@ export class CreateSurveyTicketDto implements CreateSurveyTicketRequest {
 export class CreateDeliveryTicketDto implements CreateDeliveryTicketRequest {
   @IsUUID() contractId!: string;
   @IsOptional() @IsString() projectId?: string;
-  @IsString() @IsNotEmpty() @MaxLength(100) orderNo!: string;
+  /** 关联订单已从创建页移除：可选透传，服务端以合同行 orderNo 为准。 */
+  @IsOptional() @IsString() @MaxLength(100) orderNo?: string;
   @IsBoolean() needConstruction!: boolean;
   @IsIn(['onsite', 'remote', 'none']) debugMode!: 'onsite' | 'remote' | 'none';
   @IsObject() source!: CreateDeliveryTicketRequest['source'];
