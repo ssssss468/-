@@ -9,7 +9,7 @@ export default function ProviderAssignmentDetails({ data }: { data: Details }) {
   const rows = [
     ['工单号', data.ticketNo], ['工单标题', data.title], ['创建时间', new Date(data.createdAt).toLocaleString()],
     ['销售合同', [d.contractNo, data.contractName].filter(Boolean).join(' · ')],
-    ['项目名称', d.projectName], ['关联订单', d.erpOrderNo],
+    ['项目名称', d.projectName],
     ['服务等级', v.serviceLevel || d.source.serviceLevel],
     ['销售员', data.salesName || (d.source.salesUserId ? <UserDisplay value={d.source.salesUserId}/> : null)],
     ['施工要求', d.needConstruction ? '需施工' : '无需施工'],
