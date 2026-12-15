@@ -157,3 +157,60 @@ test('employee detail overlaps the native lookup with auth and keeps auth errors
   });
   await assert.rejects(orders.detail('fixture-id', actor), forbidden);
 });
+
+test('H5 can load first tickets with the live session or verified login and fall back safely', async () => {
+  const { CustomerPilotBridge } = require('../dist/server/modules/work-orders/customer-pilot-bridge.controller');
+  const previous = { work: process.env.AISERVICE_WORK_MODE, sms: process.env.AISERVICE_CUSTOMER_SMS_PILOT };
+  process.env.AISERVICE_WORK_MODE = 'production';
+  process.env.AISERVICE_CUSTOMER_SMS_PILOT = 'true';
+  const response = { setHeader: () => {} };
+  const identity = { id: 'recContact', name: '演示客户' };
+  const profile = { contactName: identity.name };
+  const ticket = { id: 'fixture-report' };
+  const session = 'fixture-session';
+  let allowed = true;
+  let available = true;
+  let calls = 0;
+  let authReads = 0;
+  const authorize = async () => {
+    authReads++;
+    if (!allowed) throw Object.assign(Error('permission revoked'), { status: 401 });
+    return identity;
+  };
+  const bridge = new CustomerPilotBridge({
+    customerList: async actor => {
+      assert.strictEqual(actor, identity);
+      calls++;
+      if (!available) throw Error('temporary native read failure');
+      return [ticket];
+    },
+  }, {
+    verifyCustomer: async () => ({ customer: await authorize(), profile, session }),
+    verify: async () => ({ profile, session }),
+    fromSession: authorize,
+    profile: () => profile,
+  });
+  try {
+    assert.deepEqual(await bridge.handle({ operation: 'profile', session }, response), profile);
+    assert.equal(calls, 0);
+    assert.deepEqual(await bridge.handle({ operation: 'profile', session, includeTickets: true }, response),
+      { ...profile, initialTickets: [ticket] });
+    assert.equal(authReads, 2);
+    assert.equal(calls, 1);
+    assert.deepEqual(await bridge.handle({ operation: 'login', code: '123456', includeTickets: true }, response),
+      { session, profile: { ...profile, initialTickets: [ticket] } });
+    assert.equal(calls, 2);
+    allowed = false;
+    await assert.rejects(bridge.handle({ operation: 'profile', session, includeTickets: true }, response), { status: 401 });
+    await assert.rejects(bridge.handle({ operation: 'login', code: '123456', includeTickets: true }, response), { status: 401 });
+    assert.equal(calls, 2);
+    allowed = true;
+    available = false;
+    assert.deepEqual(await bridge.handle({ operation: 'profile', session, includeTickets: true }, response), profile);
+  } finally {
+    if (previous.work === undefined) delete process.env.AISERVICE_WORK_MODE;
+    else process.env.AISERVICE_WORK_MODE = previous.work;
+    if (previous.sms === undefined) delete process.env.AISERVICE_CUSTOMER_SMS_PILOT;
+    else process.env.AISERVICE_CUSTOMER_SMS_PILOT = previous.sms;
+  }
+});
