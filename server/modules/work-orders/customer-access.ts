@@ -64,14 +64,20 @@ export class CustomerAccess {
       ? this.customerSms.verify(phone, code, audience) : this.sms('verify', phone, code);
   }
 
-  private async eligible(phone: string, audience: 'customer' | 'bridge', signedId?: string) {
+  private async eligible(phone: string, audience: 'customer' | 'bridge', signedId?: string, reportProject?: string) {
     const testPhones = process.env.AISERVICE_CUSTOMER_SMS_TEST_PHONES?.split(',').map((value) => value.trim());
     const projectScope = !productionWork() && audience === 'bridge' && testPhones?.includes(phone) ? configuredPilotProject() : undefined;
     const formal = productionWork() && !projectScope;
     if (signedId && audience === 'bridge' && !demoMode()) {
       const identity: CustomerIdentity = { id: signedId, phone, name: '', projectScope, excludeDemoProjects: formal };
-      const [current, projects] = await Promise.all([this.directory.customer(phone, formal), this.directory.projects(identity)]);
-      if (!current || current.id !== signedId || !projects.length) return undefined;
+      const [current, access] = await Promise.all([
+        this.directory.customer(phone, formal),
+        reportProject ? this.directory.verifyReportTarget(identity, reportProject) : this.directory.projects(identity),
+      ]);
+      if (!current || current.id !== signedId) return undefined;
+      // Preserve session and retry behavior for unavailable targets.
+      const allowed = typeof access === 'boolean' ? access || (await this.directory.projects(identity)).length > 0 : access.length > 0;
+      if (!allowed) return undefined;
       return Object.assign(identity, current);
     }
     const customer = await this.directory.customer(phone, formal);
@@ -114,7 +120,7 @@ export class CustomerAccess {
     return this.fromSession(req.cookies?.[cookieName]);
   }
 
-  async fromSession(cookie: unknown, audience: 'customer' | 'bridge' = 'customer'): Promise<CustomerIdentity> {
+  async fromSession(cookie: unknown, audience: 'customer' | 'bridge' = 'customer', reportProject?: string): Promise<CustomerIdentity> {
     if (typeof cookie !== 'string' || cookie.length > 512) throw new UnauthorizedException('请先登录。');
     const [data, mac, ...trailing] = cookie.split('.');
     if (!data || !mac || trailing.length) throw new UnauthorizedException('请重新登录。');
@@ -125,7 +131,7 @@ export class CustomerAccess {
     const saved = JSON.parse(Buffer.from(data, 'base64url').toString('utf8')) as { id: string; phone: string; expiry: number; aud?: string };
     if ((saved.aud ?? 'customer') !== audience || !Number.isFinite(saved.expiry) || saved.expiry <= Date.now())
       throw new UnauthorizedException('登录已过期，请重新登录。');
-    const customer = await this.eligible(saved.phone, audience, saved.id);
+    const customer = await this.eligible(saved.phone, audience, saved.id, reportProject);
     if (customer?.id !== saved.id) throw new UnauthorizedException('当前联系人信息已变更，请重新登录。');
     return customer;
   }

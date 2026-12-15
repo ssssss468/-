@@ -79,3 +79,81 @@ test('employee detail uses the same private repository as creation while enforci
     assert.equal(order.tasks[0].status, 'waiting');
   });
 });
+
+test('targeted H5 report authorization reads live relation and dispatch data on each request', async () => {
+  const { CustomerAccess } = require('../dist/server/modules/work-orders/customer-access');
+  const { createHmac } = require('node:crypto');
+  const previous = { ...process.env };
+  process.env.AISERVICE_WORK_MODE = 'production';
+  process.env.AISERVICE_CUSTOMER_SESSION_SECRET = 'local-regression-fixture-signing-key-only';
+  process.env.NODE_ENV = 'production';
+  try {
+    const phone = '13800138000';
+    const data = Buffer.from(JSON.stringify({ id: 'recContact', phone, aud: 'bridge', expiry: Date.now() + 60_000 })).toString('base64url');
+    const signed = data + '.' + createHmac('sha256', process.env.AISERVICE_CUSTOMER_SESSION_SECRET).update(data).digest('base64url');
+    const project = { record_id: 'recProject', fields: { 项目名称: '演示项目', 所属服务网格: [{ id: 'recGrid' }], 接单责任归属: '我方网格负责' } };
+    let owner = 'recOwnerA', valid = true, contactStatus = '有效', relationDate;
+    let projectReads = 0;
+    const base = {
+      search: async (key, fields, filter) => {
+        if (key === 'contacts') return { items: [{ record_id: 'recContact', fields: { 姓名: '演示联系人', 电话: phone, 状态: contactStatus } }] };
+        assert.equal(key, 'contactRelations');
+        const projectFilter = filter.conditions.find(condition => condition.field_name === '所属项目');
+        if (projectFilter && projectFilter.value[0] !== project.record_id) return { items: [] };
+        return { items: [{
+          fields: { 联系人: [{ id: 'recContact' }], 所属项目: [{ id: project.record_id }],
+            允许提单: valid, 关系确认状态: '有效', 结束日期: relationDate },
+        }] };
+      },
+      get: async (key, id) => {
+        assert.equal(key, 'projects');
+        projectReads++;
+        return id === project.record_id ? project : undefined;
+      },
+      batchGet: async (key, ids) => {
+        if (!ids.length) return [];
+        if (key === 'projects') return [project];
+        if (key === 'grids') return [{ record_id: 'recGrid', fields: { 状态: '有效', 网格负责人: [{ id: owner }] } }];
+        assert.equal(key, 'staff');
+        return ids.map(id => ({ record_id: id, fields: { 姓名: id, 状态: '在岗', 妙搭用户ID: id, 飞书OpenID: id } }));
+      },
+    };
+    const directory = new WorkDirectory(base);
+    const access = new CustomerAccess(directory, {});
+    const resolve = () => access.fromSession(signed, 'bridge', project.record_id);
+    let identity = await resolve();
+    assert.equal(await directory.canReport(identity, project.record_id), true);
+    assert.equal((await directory.project(project.record_id, true, identity)).owner.id, 'recOwnerA');
+    assert.equal(projectReads, 1);
+    owner = 'recOwnerB';
+    identity = await resolve();
+    assert.equal((await directory.project(project.record_id, true, identity)).owner.id, 'recOwnerB');
+    identity = await access.fromSession(signed, 'bridge', 'recOther');
+    assert.equal(await directory.canReport(identity, 'recOther'), false);
+    valid = false;
+    await assert.rejects(resolve(), { status: 401 });
+    valid = true;
+    relationDate = '2000-01-01';
+    await assert.rejects(resolve(), { status: 401 });
+    relationDate = undefined;
+    contactStatus = '停用';
+    await assert.rejects(resolve(), { status: 401 });
+  } finally {
+    for (const key of ['AISERVICE_WORK_MODE', 'AISERVICE_CUSTOMER_SESSION_SECRET', 'NODE_ENV']) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+});
+
+test('employee detail overlaps the native lookup with auth and keeps auth errors private', async () => {
+  let lookupStarted = false;
+  const store = { get: async () => { lookupStarted = true; return undefined; } };
+  const orders = new WorkOrdersService(store, {});
+  const forbidden = Object.assign(Error('employee revoked'), { status: 403 });
+  const actor = Promise.resolve().then(() => {
+    assert.equal(lookupStarted, true);
+    throw forbidden;
+  });
+  await assert.rejects(orders.detail('fixture-id', actor), forbidden);
+});

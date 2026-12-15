@@ -63,14 +63,16 @@ export class WorkDirectory {
       { id: row.record_id, name: text(row.fields['姓名']), phone, excludeDemoProjects: formal } : undefined;
   }
 
-  private async allowedProjects(customer: CustomerIdentity) {
+  private async allowedProjects(customer: CustomerIdentity, projectId?: string) {
     if (demoMode()) return new Set([demoProject.id]);
     const allowed = new Set<string>();
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', dateStyle: 'short' }).format(new Date());
     const fields = ['联系人', '所属项目', '允许提单', '关系确认状态', '生效日期', '结束日期'];
+    const conditions: NonNullable<BaseFilter['conditions']> = [{ field_name: '联系人', operator: 'contains', value: [customer.id] }];
+    if (projectId) conditions.push({ field_name: '所属项目', operator: 'contains', value: [projectId] });
     let cursor: string | undefined;
     do {
-      const result = await this.base.search('contactRelations', fields, { conjunction: 'and', conditions: [{ field_name: '联系人', operator: 'contains', value: [customer.id] }] }, cursor, 500);
+      const result = await this.base.search('contactRelations', fields, { conjunction: 'and', conditions }, cursor, 500);
       for (const row of result.items ?? []) {
         if (row.fields['允许提单'] === true && ids(row.fields['联系人']).includes(customer.id) &&
             effectiveStatus(row.fields, true, today) === '当前有效') {
@@ -82,6 +84,24 @@ export class WorkDirectory {
       cursor = next;
     } while (cursor);
     return allowed;
+  }
+
+  /** Check a known report target without first listing every project. */
+  async verifyReportTarget(customer: CustomerIdentity, projectId: string): Promise<boolean> {
+    if (!/^rec[a-zA-Z0-9]+$/.test(projectId)) return false;
+    const selected = customer.projectScope ?? pilotProject();
+    if (selected && selected !== projectId) return false;
+    const [allowed, row] = await Promise.all([
+      this.allowedProjects(customer, projectId), this.base.get('projects', projectId),
+    ]);
+    if (!allowed.has(projectId) || row?.record_id !== projectId) return false;
+    if (selected && row.fields['演示数据'] !== true) return false;
+    if (!selected && customer.excludeDemoProjects && row.fields['演示数据'] === true) return false;
+    this.projectRows.set(customer, [row]);
+    this.verified.set(customer, Promise.resolve([
+      { id: projectId, name: text(row.fields['项目名称']), address: text(row.fields['详细地址']) },
+    ]));
+    return true;
   }
 
   async canReport(customer: CustomerIdentity, projectId: string) {
