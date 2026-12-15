@@ -12,7 +12,6 @@ import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import AftersalesCreateDialog from './AftersalesCreateDialog';
 import DeliveryCreateDialog from './DeliveryCreateDialog';
-import SurveyCreateDialog from './SurveyCreateDialog';
 import { TICKET_TYPE_STATUSES } from './format';
 import { TicketTable } from './TicketTable';
 import { useTicketList } from './useTickets';
@@ -88,9 +87,6 @@ const TicketsPage = ({ ticketType: activeType = 'survey' }: { ticketType?: Ticke
         )}
       </div>
 
-      {createType === 'survey' && (
-        <SurveyCreateDialog open onOpenChange={(next) => setCreateType(next ? 'survey' : null)} />
-      )}
       {createType === 'delivery' && (
         <DeliveryCreateDialog
           open

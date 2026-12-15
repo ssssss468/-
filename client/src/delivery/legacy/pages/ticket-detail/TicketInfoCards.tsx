@@ -5,7 +5,6 @@ import {
   ACCEPT_MODE_LABELS,
   DELIVERY_NODE_LABELS,
   FAULT_REASON_LABELS,
-  SURVEY_CONCLUSION_LABELS,
   TICKET_SOURCE_LABELS,
   WARRANTY_STATE_LABELS,
   type Staff,
@@ -62,19 +61,8 @@ export const TicketInfoCards = ({ ticket }: { ticket: TicketDetail }) => {
     ticket.projectName ||
     ticket.contractId ||
     ticket.contractNo ||
-    ticket.surveyTicketId ||
-    ticket.surveyTicketNo ||
     deviceCount > 0,
   );
-  const hasSurvey =
-    ticket.ticketType === 'survey' &&
-    Boolean(
-      ticket.surveyConclusion ||
-      ticket.surveyReport ||
-      ticket.quoteAmount ||
-      ticket.difficulty ||
-      ticket.riskNote,
-    );
   const hasFault = Boolean(ticket.faultReason || ticket.solution || ticket.chargeAmount);
   const hasCompletion = Boolean(
     ticket.checkinAt ||
@@ -160,30 +148,7 @@ export const TicketInfoCards = ({ ticket }: { ticket: TicketDetail }) => {
               }
             />
             <InfoRow label="关联合同" value={text(ticket.contractNo)} />
-            <InfoRow label="关联勘察工单" value={text(ticket.surveyTicketNo)} />
             <InfoRow label="关联设备" value={deviceCount > 0 ? `共 ${deviceCount} 台` : '—'} />
-          </div>
-        </InfoSection>
-      )}
-
-      {hasSurvey && (
-        <InfoSection title="勘察结论 / 报价">
-          <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
-            <InfoRow
-              label="勘察结论"
-              value={
-                ticket.surveyConclusion ? SURVEY_CONCLUSION_LABELS[ticket.surveyConclusion] : '—'
-              }
-            />
-            <InfoRow label="报价金额" value={money(ticket.quoteAmount)} />
-            <InfoRow label="施工难度" value={text(ticket.difficulty)} />
-            <InfoRow label="风险说明" value={text(ticket.riskNote)} />
-            <div className="sm:col-span-2">
-              <InfoRow
-                label="勘察报告"
-                value={<span className="whitespace-pre-wrap">{text(ticket.surveyReport)}</span>}
-              />
-            </div>
           </div>
         </InfoSection>
       )}

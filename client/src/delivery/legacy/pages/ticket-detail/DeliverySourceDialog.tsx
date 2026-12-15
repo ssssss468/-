@@ -52,9 +52,6 @@ export default function DeliverySourceDialog({ ticketId, contractId, contractNo,
         <FormField control={form.control} name="salesName" render={({ field }) => <FormItem>
           <FormLabel>销售员姓名（ERP 带出，无平台账号时填写）</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage />
         </FormItem>} />
-        <FormField control={form.control} name="surveyTicketNo" render={({ field }) => <FormItem>
-          <FormLabel>勘察单号</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage />
-        </FormItem>} />
         <FormField control={form.control} name="acceptanceRequirement" render={({ field }) => <FormItem>
           <FormLabel>验收要求</FormLabel><Select value={field.value ?? undefined} onValueChange={field.onChange}>
             <FormControl><SelectTrigger><SelectValue placeholder="选择销售合同中的验收要求" /></SelectTrigger></FormControl>
