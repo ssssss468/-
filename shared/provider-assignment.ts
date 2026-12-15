@@ -21,9 +21,11 @@ export const providerAssignmentSchema = z
       .min(1, '请填写施工清单')
       .max(3000)
       .refine((v) => /^https?:\/\//i.test(v), '施工清单请填写 http(s) 链接'),
-    /** 施工交底资料（页面字段名 2026-12-15 由「施工项目清单」改名；存储键不变。选项取施工管理后台底表，暂用能力标签表坐标）。 */
+    /** 施工交底资料（页面字段名 2026-12-15 由「施工项目清单」改名；存储键不变。选项取交底资料文档）。 */
+    constructionProjectListUrl: z.url({ protocol: /^https?$/ }).max(3000).optional(),
     constructionProjectList: z.string().trim().min(1, '请选择施工交底资料').max(200),
     /** 调试交底资料（页面字段名 2026-12-15 由「调试项目清单」改名；存储键不变。需调试时必填，未选调试服务商必须为空）。 */
+    debugProjectListUrl: z.url({ protocol: /^https?$/ }).max(3000).optional(),
     debugProjectList: z.union([z.string().trim().max(200), z.literal('')]).default(''),
     revision: z.number().int().nonnegative(),
   })
@@ -38,7 +40,9 @@ export interface ProviderAssignmentDocument {
   constructionStaffId: string;
   debugStaffId: string;
   constructionChecklistUrl: string;
+  constructionProjectListUrl?: string;
   constructionProjectList: string;
+  debugProjectListUrl?: string;
   debugProjectList: string;
   canComplete: boolean;
   job: { state: string; card: string; cardError?: string; name: string };

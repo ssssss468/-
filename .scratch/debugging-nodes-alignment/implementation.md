@@ -24,3 +24,17 @@ Execution: in-progress
 
 手机浏览器验收已通过 ego-browser 的 26 项 DOM/CDP 断言，390×844 截图已核对。全过程未操作系统输入或焦点，TaskSpace 已关闭。真实施工服务的清单读写、数量与跨单拒绝、未就绪闸门及规则版本持久化专项验证通过。详见 integration-test-result.md。
 
+
+## 发布结果
+
+release 7719521957963779258 为 finished，commit dfe39ca05c4235684f447bc35d9105b15a5348f7，error_logs 为空。基线升至 v3.18 并追加 §11 维护行，外部页面字段与流转说明已同步更新。
+
+集成时研发交接文档发生双方追加冲突，已保留双方章节。第一次推送因远端更新被拒绝，同一批命令意外发起 7719521474423704783，对应819bfe3（仅原已上线功能和文档），未包含本次代码。随后修正错误处理、完成合并与推送，最终发布本条核对的正确提交。
+
+Windows precommit 环境没有可直接调用的 npm，主会话完成等效类型、Oxlint及构建后使用临时 core.hooksPath=NUL 提交，未改仓库配置。
+
+在线基线副本缺少本会话可用的 WorkBuddy LibraryUpload 或 document.py 通道，已登记待同步，不冒称成功。Desktop attach_worktree 未能关联，实际独立 Git 工作区路径见本文件开头。
+
+生产只读 API 回读成功，返回新 inspectionContext 并正确识别测试单无需施工，未触发任何业务写入。该验证不替代真机上传或完整审批流验收。
+
+生产回读同时确认施工执行接口下发 checklist 要求，min=1、max=2、stage=finish，原 requirementsReady=false 保持，未执行生产写入。

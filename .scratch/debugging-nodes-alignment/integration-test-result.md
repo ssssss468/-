@@ -15,3 +15,5 @@ Execution: completed
 浏览器构建入口 scripts/check-debugging-inspection-browser.cjs 只生成隔离夹具，执行不会启动其他浏览器。复现过程保存在 ego-round-01 至 ego-round-06.mjs。本地静态夹具服务监听127.0.0.1:5187，父会话可以在验收后结束对应进程。
 
 边界仍包括生产手机真机定位、拍照、真实上传下载、客户扫码和生产完整施工提交未实测。已有 requirementsReady=false 生产前置闸门保持原状。
+
+测试资源清理完成。已核对进程命令行后停止自建夹具 Node 服务 PID 48096，127.0.0.1:5187 已无监听。

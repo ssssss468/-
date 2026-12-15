@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 
-Execution: implemented
+Execution: completed
 Verification: automated-passed, production-end-to-end-pending
 
 > 来源：用户 2026-12-15 指令「这个页面其他节点要参考旧艾服务系统（调试服务页），增加选项和交互」。
@@ -90,3 +90,5 @@ Verification: automated-passed, production-end-to-end-pending
 - 2026-12-15 用户确认沿用 01、02、03 三票及手机操作、服务端提交、审核回显验收。01 和 03 可并行，02 依赖 01。本次依据截图、既有旧页记录、现行代码和基线 §4.3.1 核对，未在旧单 6953 实际提交。
 
 - 2026-12-15 三票代码已完成。历史兼容采用服务端施工提交规则版本；跨节点资料以独立只读上下文传入调试执行文档，避免扩大普通人员可见的合同字段。测试和发布证据见 implementation.md。
+
+Deployment: release 7719521957963779258 finished @dfe39ca，线上只读 API 回读通过。

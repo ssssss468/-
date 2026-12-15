@@ -243,7 +243,9 @@ export class DeliveryFieldsService {
       throw new BadRequestException('施工服务商由外部系统回填，不能在艾服务中修改');
     }
     if (
+      values.constructionProjectListUrl !== current.values.constructionProjectListUrl ||
       values.constructionProjectList !== current.values.constructionProjectList ||
+      values.debugProjectListUrl !== current.values.debugProjectListUrl ||
       values.debugProjectList !== current.values.debugProjectList
     ) {
       throw new BadRequestException('交底资料由服务商确认待办回填，不能通过普通编辑修改');
