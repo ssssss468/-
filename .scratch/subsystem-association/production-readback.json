@@ -1,0 +1,23 @@
+{
+  "at": "2026-12-15T14:31:12.176Z",
+  "release": "7719537589938392070",
+  "commit": "b4b5b5c7a1765f0dac358fb114b36f88b807bc81",
+  "pcStatus": 200,
+  "h5Status": 200,
+  "markers": {
+    "subsystem-association": true,
+    "保存关联": true,
+    "base:rec": true,
+    "地图选址": true,
+    "addressSource": true,
+    "运营方/使用方信息": true
+  },
+  "association": {
+    "status": 200,
+    "canEdit": false,
+    "lockedReason": "仅调试节点准备期允许调整子系统",
+    "selected": 0,
+    "candidates": 0
+  },
+  "businessWrites": false
+}

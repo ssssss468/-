@@ -18,7 +18,7 @@ import '@client/src/index.css';
 const scene = new URLSearchParams(location.search).get('scene');
 const doc = scene === 'construction'
   ? {ticketId:'demo',revision:0,state:constructionStateSchema.parse({}),appointmentAt:null,requirements:[],requirementsReady:true}
-  : {ticketId:'demo',revision:0,state:debuggingState.parse({}),status:'pending_debugging',canEdit:true,fields:{debugMode:scene,source:{acceptanceRequirement:'online'},values:{subsystemIds:[]},subsystems:[],surveyAttachments:[]}};
+  : {ticketId:'demo',revision:0,state:debuggingState.parse({}),status:'pending_debugging',canEdit:true,fields:{debugMode:scene,source:{acceptanceRequirement:'online'},values:{subsystemIds:['a']},subsystems:[],surveyAttachments:[]}};
 window.doc = JSON.parse(localStorage.getItem(scene) || 'null') || doc;
 window.posts = [];
 window.reads = 0;
@@ -61,7 +61,7 @@ async function bundle() {
       load(id) {
         if(id===path.join(root,'appointment.tsx'))return entry;
         if(id==='\0boundary')return `
-          export const axiosForBackend=Object.assign(({data})=>window.api(data),{get:()=>window.api(),post:(_,data)=>window.api(data)});
+          export const axiosForBackend=Object.assign(({data})=>window.api(data),{get:url=>url?.includes('subsystem-association')?Promise.resolve({data:{ticketId:'demo',revision:0,canEdit:true,selected:[],items:[],hasMore:false}}):window.api(),post:(_,data)=>window.api(data)});
           export const resolveAppUrl=x=>x,getDataloom=()=>{},getDefaultBucketId=()=>{},TicketAttachment=()=>null,Image=()=>null,locateForCheckin=async()=>({address:'测试地址',longitude:113,latitude:23});
           export default ()=>null;
         `;
@@ -185,7 +185,7 @@ async function bundle() {
       },scene);
       await page.reload();
       await button(/预约上门/).first().tap();
-      await page.getByText(/不能修改|当前仅可查看/).first().waitFor();
+      await page.locator('p:visible').filter({hasText:/不能修改|当前仅可查看/}).first().waitFor();
       assert.equal(await row.count(),0);
       assert.equal(await posts(),0);
       console.log('PASS',scene,'cancel, confirm, same value, cross-day, retry, timeout, offline readback, conflict, reload, next, lock');

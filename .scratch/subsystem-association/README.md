@@ -1,7 +1,5 @@
 # 子系统关联开发
 
-用户2026-12-15已批准派单。正式规格见spec.md，任务见issues，一票一文件。
+01—03开发、集成与发布完成：release 7719537589938392070 finished @b4b5b5c，error_logs=[]。
 
-01—03在开发；依赖为01→02→03。04—05仍needs-info，不开放数量回写和正式档案新建。
-
-原讨论草案保留在spec.draft.md及drafts中，不作为当前执行状态。
+正式规格见spec.md，任务见issues，验证见verification.md。04—05仍needs-info，未开放数量回写和正式档案新建。原草案只作讨论记录。

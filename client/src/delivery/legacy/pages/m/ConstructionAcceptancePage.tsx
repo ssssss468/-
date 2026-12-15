@@ -1,3 +1,4 @@
+import './mobile.css';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -22,7 +23,7 @@ export default function ConstructionAcceptancePage() {
     onSuccess: () => void query.refetch(),
   });
   return (
-    <main className="mx-auto max-w-md space-y-4 p-6">
+    <main className="delivery-mobile mx-auto max-w-md space-y-4 p-6">
       <h1 className="text-lg font-semibold">客户施工验收确认</h1>
       {query.isLoading ? (
         <Skeleton className="h-40 w-full" />

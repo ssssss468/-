@@ -226,7 +226,7 @@ export default function ConstructionExecutionPanel({
     <section ref={panel} className="min-w-0 space-y-5 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
       <h2 className="font-semibold">施工执行情况</h2>{doc.state.review&&<p>施工审核：{doc.state.review.result==='pending'?'待审核':doc.state.review.result==='approved'?'已通过':'不通过：'+doc.state.review.reason}</p>}
       {locked && <p role="status" className="text-sm text-muted-foreground">{doc.state.submittedAt ? '施工资料已提交' : '当前施工资料仅可查看'}</p>}
-      <nav aria-label="施工服务进度" tabIndex={-1} className="grid scroll-mt-16 grid-cols-2 gap-2 sm:grid-cols-3">
+      <nav aria-label="施工服务进度" tabIndex={-1} className="work-steps grid scroll-mt-16 grid-cols-2 gap-2 sm:grid-cols-3">
         {CONSTRUCTION_STEPS.filter(
           ([value]) => value !== 'customer' || doc.needsCustomer,
         ).map(([value, label], index) => (

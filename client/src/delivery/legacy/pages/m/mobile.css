@@ -1,0 +1,216 @@
+/* Scope all overrides to delivery H5. Shared execution panels also render on PC. */
+.delivery-mobile,
+.delivery-dialog {
+  --primary: #1261ce;
+  --primary-foreground: white;
+  --muted-foreground: #536479;
+  --border: #dfe5ed;
+  --ring: #1261ce;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.delivery-mobile {
+  padding: 16px 12px calc(24px + env(safe-area-inset-bottom));
+}
+
+.work-page,
+.delivery-review {
+  background: #f4f6f9;
+  min-height: 100dvh;
+  padding-top: 8px;
+}
+
+.work-page > :is(article, section),
+.delivery-review > section {
+  background: var(--background);
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.delivery-mobile :is(h2, h3.font-semibold) {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.delivery-mobile :is(button, a.inline-flex, summary, select),
+.delivery-dialog :is(input, form button) {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+.delivery-mobile :is(button, a.inline-flex) {
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  padding-block: 8px;
+  border-radius: 8px;
+}
+
+.delivery-mobile :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), textarea, select),
+.delivery-dialog form input {
+  font-size: 16px;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.delivery-mobile :is(button, a, summary):active {
+  opacity: .78;
+}
+
+.delivery-mobile :is(img, video, canvas) {
+  max-width: 100%;
+}
+
+.delivery-mobile :is(dt, dd) {
+  min-width: 0;
+}
+
+.delivery-mobile dt {
+  color: var(--muted-foreground);
+}
+
+.delivery-mobile summary {
+  cursor: pointer;
+  line-height: 24px;
+  padding-block: 10px;
+}
+
+.work-page > .work-summary {
+  padding-block: 12px 0;
+}
+
+.work-summary > details {
+  margin-top: 12px;
+}
+
+.work-summary details[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.work-page [role="tablist"] {
+  width: 100%;
+  padding: 4px;
+  background: #e6ebf2;
+  border-radius: 10px;
+}
+
+.work-page [role="tab"][data-state="active"] {
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.delivery-mobile .work-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.delivery-mobile .work-steps:has(> :nth-child(5):last-child) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.delivery-mobile .work-steps button {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 4px 0;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.delivery-mobile .work-steps .step-index {
+  display: grid;
+  place-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.delivery-mobile .work-steps button[aria-current="step"] {
+  font-weight: 600;
+  color: var(--primary);
+  background: #ecf4ff;
+}
+
+.delivery-mobile .work-steps [aria-current="step"] .step-index {
+  color: white;
+  background: var(--primary);
+}
+
+.delivery-mobile .debugging-steps {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scroll-snap-type: x proximity;
+}
+
+.delivery-mobile .debugging-steps button {
+  flex: 0 0 76px;
+  width: 76px;
+  min-height: 64px;
+  scroll-snap-align: center;
+}
+
+.delivery-mobile .debugging-steps button > span:last-child {
+  display: block;
+  min-height: 36px;
+}
+
+.delivery-mobile footer > .flex,
+.delivery-mobile footer > .grid {
+  gap: 8px;
+}
+
+.delivery-mobile [role="alert"] {
+  border-left: 3px solid currentcolor;
+  padding-left: 12px;
+}
+
+.delivery-dialog {
+  max-height: 90dvh;
+  overflow-y: auto;
+  width: min(420px, calc(100% - 24px));
+}
+
+@media (width < 640px) {
+  .delivery-review > section > label :is(select, textarea) {
+    display: block;
+    width: 100%;
+    margin: 8px 0 0;
+  }
+
+  .delivery-review > section:has([aria-label="审核结果"]) > button {
+    width: 100%;
+  }
+
+  .delivery-mobile [role="tab"] {
+    padding-inline: 4px;
+  }
+}
+
+@media (width < 360px) {
+  .work-page > :is(article, section),
+  .delivery-review > section {
+    padding-inline: 12px;
+  }
+
+  .delivery-mobile .work-steps:has(> :nth-child(5):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
