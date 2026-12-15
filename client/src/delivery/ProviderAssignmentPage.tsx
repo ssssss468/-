@@ -216,15 +216,15 @@ export default function ProviderAssignmentPage() {
               {q.data.job.state === 'complete' ? (
                 <div className="space-y-2">
                   <p className="text-green-700">服务商已确认并回填工单</p>
-                  <p>
-                    施工服务商：
-                    {options.find((p) => p.id === q.data!.constructionStaffId)?.name || '—'}
-                  </p>
                   {q.data.needsDebug && (
                     <p>
                       调试服务商：{options.find((p) => p.id === q.data!.debugStaffId)?.name || '—'}
                     </p>
                   )}
+                  <p>
+                    施工服务商：
+                    {options.find((p) => p.id === q.data!.constructionStaffId)?.name || '—'}
+                  </p>
                   {q.data.constructionChecklistUrl ? (
                     <p>
                       施工清单：
