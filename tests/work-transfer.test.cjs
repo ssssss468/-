@@ -19,6 +19,46 @@ function acceptedOrder() {
   };
 }
 
+test('客户可提交未解决和四项星级，旧单项评价仍可读取与提交', async () => {
+  const customer = { id: 'customer-1' };
+  const order = { ...acceptedOrder(), status: 'closed', customerId: customer.id };
+  const service = new WorkOrdersService({ get: async () => order, save: async () => {}, sync: async () => {} }, {});
+  const scores = { attitude: 5, technical: 4, timeliness: 3, clarity: 2 };
+  await assert.rejects(service.rate(order.id, { id: 'other' }, { resolved: false, scores }), /工单不存在/);
+  await assert.rejects(service.rate(order.id, customer, { resolved: false, scores: { ...scores, clarity: 0 } }), /四项/);
+  await assert.rejects(service.rate(order.id, customer, { scores }), /是否已解决/);
+  const rated = await service.rate(order.id, customer, { resolved: false, scores, comment: ' 待跟进 ' });
+  assert.equal(rated.status, 'completed');
+  assert.deepEqual(rated.rating, { resolved: false, scores, comment: '待跟进', score: 4, ratedAt: rated.rating.ratedAt });
+  assert.ok(Date.parse(rated.rating.ratedAt));
+  assert.deepEqual((await service.rate(order.id, customer, { resolved: true, scores })).rating, rated.rating);
+  order.rating = undefined;
+  assert.equal((await service.rate(order.id, customer, { score: 5 })).rating.score, 5);
+  assert.equal(order.rating.scores, undefined);
+});
+
+test('接单先保存工单，卡片按钮随后从待接单变为已接单并保留链接', async (t) => {
+  const order = { ...acceptedOrder(), status: 'waiting', projectName: '演示项目' };
+  const task = order.tasks[0];
+  Object.assign(task, { status: 'waiting', messageId: 'om_fixture', stage: 'coordination', acceptedAt: undefined });
+  const original = process.env.AISERVICE_EMPLOYEE_URL;
+  process.env.AISERVICE_EMPLOYEE_URL = 'https://employee.example';
+  t.after(() => { if (original === undefined) delete process.env.AISERVICE_EMPLOYEE_URL; else process.env.AISERVICE_EMPLOYEE_URL = original; });
+  const store = new WorkStore();
+  const service = new WorkOrdersService({ get: async () => order, save: async () => {}, sync: async () => {} }, {
+    transferCandidates: async () => [], transferProviders: async () => [], externalCoordinator: async () => undefined,
+  });
+  const before = JSON.parse(store.assignmentContent(order, task));
+  await service.action(order.id, sender, { type: 'accept' });
+  assert.equal(task.acceptedCardPending, true);
+  const after = JSON.parse(store.assignmentContent(order, task, true));
+  assert.equal(before.header.title.content, '售后工单');
+  assert.equal(before.config.update_multi, true);
+  assert.equal(before.body.elements.at(-1).text.content, '待接单');
+  assert.equal(after.body.elements.at(-1).text.content, '已接单');
+  assert.deepEqual(before.body.elements.at(-1).behaviors, after.body.elements.at(-1).behaviors);
+});
+
 test('转派先保存新待办和留言，再尝试通知接单人', async () => {
   const order = acceptedOrder();
   const writes = [];
