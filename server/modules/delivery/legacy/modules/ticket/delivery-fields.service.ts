@@ -1,3 +1,4 @@
+import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
 import { gridAddressCondition } from './grid-manager';
 import { DebugTaskNotificationService } from '../../../debug-task-notification.service';
 import { Optional } from '@nestjs/common';
@@ -8,12 +9,13 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ForbiddenException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, eq, sql, inArray } from 'drizzle-orm';
 import {
   contractDeliverySourceSchema,
-  createDeliverySubsystemSchema,
   deliveryFieldValuesSchema,
   readContractDeliverySource,
   readDeliveryFieldValues,
@@ -50,9 +52,10 @@ export class DeliveryFieldsService {
     private readonly support: TicketSupportService,
     @Optional() private readonly directory?: DeliveryDirectoryService,
     @Optional() private readonly debugNotifications?: DebugTaskNotificationService,
+    @Optional() private readonly subsystemReader?: DeliverySubsystemReader,
   ) {}
 
-  private async context(id: string) {
+  async context(id: string) {
     const row: TicketRow = await this.support.getTicketOrThrow(id);
     if (row.ticketType !== 'delivery') throw new BadRequestException('该接口仅用于交付工单');
     const contracts = row.contractId
@@ -121,12 +124,13 @@ export class DeliveryFieldsService {
           .where(eq(staff.id, managerId))
           .limit(1)
       : [];
-    const selected = values.subsystemIds.length
-      ? await this.db
-          .select()
-          .from(serviceSubsystem)
-          .where(inArray(serviceSubsystem.id, values.subsystemIds))
-      : [];
+    const legacyIds = values.subsystemIds.filter(id => !id.startsWith('base:'));
+    const selected: DeliverySubsystem[] = this.subsystemReader
+      ? await this.subsystemReader.selected(values.subsystemIds, projectId ?? '', project?.address ?? null, this.subsystemReader.projectReference(project, false))
+      : legacyIds.length ? (await this.db.select().from(serviceSubsystem).where(inArray(serviceSubsystem.id, legacyIds)))
+          .map((item: SubsystemRow) => this.mapSubsystem(item, project?.address ?? null)) : [];
+    if (!this.subsystemReader && values.subsystemIds.some(id => id.startsWith('base:')))
+      throw new ServiceUnavailableException('正式子系统读取服务未配置');
     const doc: DeliveryFieldDocument = {
       ticketId: row.id,
       revision: row.deliveryRevision ?? 0,
@@ -153,9 +157,7 @@ export class DeliveryFieldsService {
           : [],
       source,
       values,
-      subsystems: selected.map((item: SubsystemRow) =>
-        this.mapSubsystem(item, project?.address ?? null),
-      ),
+      subsystems: selected,
       missingFields: [],
     };
     doc.missingFields = this.missing(doc);
@@ -203,8 +205,12 @@ export class DeliveryFieldsService {
     if (!parsed.success)
       throw new BadRequestException(parsed.error.issues[0]?.message ?? '字段格式不正确');
     const values: DeliveryFieldValues = parsed.data;
-    const { row, projectId } = await this.context(id);
+    const { row } = await this.context(id);
     const current = await this.get(id);
+    if (JSON.stringify(values.subsystemIds) !== JSON.stringify(current.values.subsystemIds) ||
+        JSON.stringify(values.subsystemCounts) !== JSON.stringify(current.values.subsystemCounts))
+      throw new BadRequestException('请通过专用子系统关联操作维护关联；数量维护尚未开放');
+
     let matchedGridId: string | null | undefined;
     if (values.projectManagerStaffId !== current.values.projectManagerStaffId)
       throw new BadRequestException('项目负责人按服务地址匹配网格，不可手动修改');
@@ -263,28 +269,6 @@ export class DeliveryFieldsService {
         throw new BadRequestException('请选择启用中的实际执行人员');
       }
     }
-    const subsystems = values.subsystemIds.length
-      ? await this.db
-          .select()
-          .from(serviceSubsystem)
-          .where(inArray(serviceSubsystem.id, values.subsystemIds))
-      : [];
-    if (
-      subsystems.length !== values.subsystemIds.length ||
-      subsystems.some((item: SubsystemRow) => item.projectId !== projectId)
-    ) {
-      throw new BadRequestException('关联子系统必须属于当前工单的项目');
-    }
-    for (const count of values.subsystemCounts) {
-      const subsystem = subsystems.find((item: SubsystemRow) => item.id === count.subsystemId);
-      if (
-        !subsystem ||
-        subsystem.systemSoftware.trim().toUpperCase() !== 'ACMS' ||
-        subsystem.parkcode
-      ) {
-        throw new BadRequestException('仅ACMS无parkcode时可在调试工单填写车场数和通道数');
-      }
-    }
     const assigned = row.currentNode === 'debugging' ? values.debugStaffId : '';
     const updated = await this.db
       .update(ticket)
@@ -292,11 +276,6 @@ export class DeliveryFieldsService {
         deliveryFields: values,
         deliveryRevision: body.revision + 1,
         ...(matchedGridId !== undefined ? { gridId: matchedGridId } : {}),
-        ...(row.currentNode === 'debugging' &&
-        row.status === 'pending_subsystem' &&
-        values.subsystemIds.length
-          ? { status: 'pending_debugging' }
-          : {}),
         province: values.province || null,
         city: values.city || null,
         district: values.district || null,
@@ -312,19 +291,6 @@ export class DeliveryFieldsService {
       )
       .returning({ id: ticket.id });
     if (!updated.length) throw new ConflictException('工单已被其他人修改，请刷新后重试');
-    for (const count of values.subsystemCounts) {
-      if (count.carparkCount === null || count.channelCount === null) continue;
-      await this.db
-        .update(serviceSubsystem)
-        .set({
-          carparkCount: count.carparkCount,
-          channelCount: count.channelCount,
-          countsSourceTicketId: id,
-          updatedAt: new Date(),
-          updatedBy: operatorId,
-        })
-        .where(eq(serviceSubsystem.id, count.subsystemId));
-    }
     await this.support.writeLog(
       id,
       'delivery_fields',
@@ -458,13 +424,9 @@ export class DeliveryFieldsService {
   }
 
   async listSubsystems(id: string): Promise<DeliverySubsystem[]> {
-    const { project, projectId } = await this.context(id);
-    if (!projectId) return [];
-    const rows = await this.db
-      .select()
-      .from(serviceSubsystem)
-      .where(eq(serviceSubsystem.projectId, projectId));
-    return rows.map((item: SubsystemRow) => this.mapSubsystem(item, project?.address ?? null));
+    const { project } = await this.context(id);
+    if (!this.subsystemReader) throw new ServiceUnavailableException('正式子系统读取服务未配置');
+    return (await this.subsystemReader.candidates(project, { pageSize: 100 })).items;
   }
 
   async createContext(id: string): Promise<DeliveryCreateContext> {
@@ -512,29 +474,7 @@ export class DeliveryFieldsService {
     input: unknown,
     operatorId: string,
   ): Promise<DeliverySubsystem> {
-    const parsed = createDeliverySubsystemSchema.safeParse(input);
-    if (!parsed.success)
-      throw new BadRequestException(parsed.error.issues[0]?.message ?? '子系统字段不完整');
-    const { row, project, projectId } = await this.context(id);
-    if (!projectId || !row.contractId) throw new BadRequestException('请先为工单关联合同与项目');
-    const value = parsed.data;
-    const rows = await this.db
-      .insert(serviceSubsystem)
-      .values({
-        name: value.name,
-        projectId,
-        contractId: row.contractId,
-        productType: value.productType,
-        systemSoftware: value.systemSoftware,
-        parkcode: value.parkcode || null,
-        authorizationTime: value.authorizationTime || null,
-        createdBy: operatorId,
-        updatedBy: operatorId,
-      })
-      .returning();
-    const created = rows[0];
-    if (!created) throw new BadRequestException('子系统创建失败');
-    await this.support.writeLog(id, 'subsystem_create', `创建子系统：${value.name}`, operatorId);
-    return this.mapSubsystem(created, project?.address ?? null);
+    void id; void input; void operatorId;
+    throw new ForbiddenException('子系统正式档案只读，请由档案维护流程补齐；工单内新建尚未开放');
   }
 }

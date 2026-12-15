@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { subsystemReference } from './subsystem-association';
 
 export const SERVICE_LEVELS = ['SLA-A', 'SLA-B', 'SLA-C'] as const;
 
@@ -108,12 +109,12 @@ export const deliveryFieldValuesSchema = z
       .strict()
       .optional(),
     serviceMaterialCode: z.string().trim().max(100).default(''),
-    subsystemIds: z.array(z.uuid()).max(100).default([]),
+    subsystemIds: z.array(subsystemReference).max(100).default([]),
     subsystemCounts: z
       .array(
         z
           .object({
-            subsystemId: z.uuid(),
+            subsystemId: subsystemReference,
             carparkCount: z.number().int().nonnegative().nullable(),
             channelCount: z.number().int().nonnegative().nullable(),
           })
@@ -251,6 +252,10 @@ export interface DeliveryProjectManager {
 }
 
 export interface DeliverySubsystem {
+  source?: 'base' | 'legacy';
+  missingFields?: string[];
+  sourceParkcode?: string | null;
+  photoCategories?: string[];
   createdAt: string;
   id: string;
   name: string;

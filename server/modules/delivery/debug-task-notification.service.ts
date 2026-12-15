@@ -148,7 +148,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
             config: { wide_screen_mode: true },
             header: { template: 'blue', title: { tag: 'plain_text', content: assist ? '交付工单：您有新的协助调试任务' : '交付工单：您有新的调试任务' } },
             elements: [
-              { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + (assist ? '\n您已被指定为协助调试服务商，请查看执行工单。' : row.needConstruction ? '\n施工任务已进入待施工，请查看并完成您负责的调试任务。' : '\n项目已关联，无需施工，请完成您负责的调试任务。') } },
+              { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + (assist ? '\n您已被指定为协助调试服务商，请查看执行工单。' : row.currentNode === 'construction' ? '\n施工任务已进入待施工，请查看调试准备资料；调试节点开放后可办理子系统关联。' : !current.subsystemIds.length ? '\n请进入调试任务，关联本项目子系统后继续调试。' : '\n请进入执行工单，完成您负责的调试任务。') } },
               { tag: 'action', actions: [{ tag: 'button', type: 'primary', text: { tag: 'plain_text', content: '查看执行工单' }, url: 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/' + row.id + '?category=debugging&task=debugging' }] },
             ],
           }, this.uuid('debug-', job, paramKey), 'user_id');

@@ -11,7 +11,8 @@ import { DRIZZLE_DATABASE,type PostgresJsDatabase } from '@lark-apaas/fullstack-
 import { and,desc,eq,inArray,sql } from 'drizzle-orm';
 import { randomBytes,timingSafeEqual } from 'node:crypto';
 import { debuggingCommand,debuggingState,debuggingTaskErrors,DEBUGGING_TASKS,DEBUGGING_VALUE_FIELDS,debugTaskData,type DebuggingState,type DebuggingTask,type DebuggingDocument } from '@shared/delivery-source/debugging-execution';
-import { DEBUG_PHOTO_RULES } from '@shared/delivery-source/debug-photo-rules';
+import { subsystemPhotoRules } from '@shared/delivery-source/subsystem-association';
+import { debuggingPhotoErrors } from '@shared/delivery-source/task-submit-validation';
 import { staff,ticket,ticketExecRecord,ticketLog } from '../../database/schema';
 import { TicketSupportService,type TicketRow } from './ticket-support.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
@@ -73,6 +74,11 @@ export const DEBUG_ACTION_LABELS={correctArrival:'更正调试到场时间',appo
   }
   if(!doc.canEdit)throw new ForbiddenException('仅本工单调试执行人员可填写');
   if(!['pending_debugging','pending_subsystem','pending_accept','accepted','appointed','in_progress'].includes(row.status)||state.receiptAt)throw new BadRequestException('调试资料已提交，当前只可查看');
+  if(['sign','save','temporary','task','receipt'].includes(cmd.action)){
+   if(!doc.fields.values.subsystemIds.length)throw new BadRequestException('请先在当前调试任务中关联子系统，再开始调试执行');
+   const errors=doc.fields.values.subsystemIds.flatMap(id=>{const subsystem=doc.fields.subsystems.find(s=>s.id===id);return subsystem?subsystemPhotoRules(subsystem).errors.map(error=>subsystem.name+'：'+error):['子系统档案不可用：'+id];});
+   if(errors.length)throw new BadRequestException('请先核实关联子系统：'+errors.join('；'));
+  }
   const active=state.visits.at(-1),now=new Date().toISOString();
   if(cmd.action==='correctArrival'){
    const visit = state.visits[cmd.visitIndex];
@@ -95,7 +101,7 @@ export const DEBUG_ACTION_LABELS={correctArrival:'更正调试到场时间',appo
   if(cmd.action==='depart'){if(doc.fields.debugMode==='remote')throw new BadRequestException('远程调试无需出发打卡');if(active&&!active.outAt)throw new BadRequestException('本次已到场打卡');if(state.departedAt)throw new BadRequestException('已出发打卡，请勿重复提交');state.departedAt=now;}
   else if(cmd.action==='sign'){
    if(doc.fields.debugMode==='remote')throw new BadRequestException('线上调试无需签到');if(active&&!active.outAt)throw new BadRequestException('已签到，请勿重复签到');
-   if(doc.fields.debugMode==='none'||!doc.fields.values.subsystemIds.length)throw new BadRequestException('请先在PC完成调试准备并关联子系统');
+   if(doc.fields.debugMode==='none'||!doc.fields.values.subsystemIds.length)throw new BadRequestException('请先在当前调试任务中关联子系统');
    if(!state.appointmentAt)throw new BadRequestException('请先填写预约上门时间');
    if(doc.fields.debugMode!=='remote'&&!state.departedAt)throw new BadRequestException('请先出发打卡');
    this.file(id,cmd.file.filePath);const address=await resolveCheckinAddress(cmd.longitude,cmd.latitude);state.visits.push({departedAt:state.departedAt,at:now,longitude:cmd.longitude,latitude:cmd.latitude,address,staffId:actor!.id,userId,outAt:null,outFile:null,signFile:cmd.file});
@@ -114,7 +120,7 @@ export const DEBUG_ACTION_LABELS={correctArrival:'更正调试到场时间',appo
    const allowed=new Set([...Object.keys(DEBUGGING_VALUE_FIELDS),...doc.fields.values.subsystemIds.map(v=>'subsystem:'+v)]);
    if(Object.keys(cmd.draft.values).some(k=>!allowed.has(k)))throw new BadRequestException('调试字段与当前工单不符');
    if(JSON.stringify(cmd.draft.files.constructionInspection??[])!==JSON.stringify(state.draft.files.constructionInspection??[]))throw new BadRequestException('施工检查清单自动引用施工资料，不可上传或修改');
-   const fileKeys=new Set(['constructionInspection','debugInspection','training','acceptance',...doc.fields.subsystems.flatMap(s=>(DEBUG_PHOTO_RULES[this.category(s.productType)]??[]).map(r=>'sub:'+s.id+':'+r.key))]);
+   const fileKeys=new Set(['constructionInspection','debugInspection','training','acceptance',...doc.fields.subsystems.flatMap(s=>subsystemPhotoRules(s).rules.map(r=>'sub:'+s.id+':'+r.key))]);
    if(Object.keys(cmd.draft.files).some(k=>!fileKeys.has(k)))throw new BadRequestException('附件分类与当前子系统不符');
    for(const [key,files] of Object.entries(cmd.draft.files))if(key!=='constructionInspection')for(const f of files)this.file(id,f.filePath);
    if(cmd.draft.values.constructionResult==='我司施工不合格'&&!doc.inspectionContext?.constructionInternal)throw new BadRequestException('当前工单不可选择我司施工不合格');
@@ -127,8 +133,7 @@ export const DEBUG_ACTION_LABELS={correctArrival:'更正调试到场时间',appo
   await this.persist(row,state,userId,actor?.id??null,cmd.action,{status:cmd.action==='receipt'?'pending_customer_acceptance':doc.fields.values.subsystemIds.length?'pending_debugging':'pending_subsystem'});return this.get(id,userId,manager);
  }
  private file(id:string,path:string){if(!path.startsWith('debugging/'+id+'/'))throw new BadRequestException('附件必须上传到当前工单');}
- private category(type:string){return type.includes('引导')?'1':type.includes('路边')?'2':type.includes('门禁')?'3':'0';}
- private photoErrors(doc:DebuggingDocument,state:DebuggingState){const missing:string[]=[];for(const s of doc.fields.subsystems)for(const r of DEBUG_PHOTO_RULES[this.category(s.productType)]??[]){const count=state.draft.files['sub:'+s.id+':'+r.key]?.length??0;if((r.required&&count<r.min)||count>r.max)missing.push(s.name+'：'+r.name+' '+r.min+'–'+r.max+'张');}if(missing.length)throw new BadRequestException('影像数量不符合要求：'+missing.join('；'));}
+ private photoErrors(doc:DebuggingDocument,state:DebuggingState){const missing=debuggingPhotoErrors(state.draft,doc.fields.subsystems);if(missing.length)throw new BadRequestException('影像数量不符合要求：'+missing.join('；'));}
  private next(doc:DebuggingDocument):Partial<typeof ticket.$inferInsert>{return {currentNode:'acceptance',status:['offline_ours','none'].includes(doc.fields.source.acceptanceRequirement??'')?'completed':'pending_acceptance',...(['offline_ours','none'].includes(doc.fields.source.acceptanceRequirement??'')?{closedAt:new Date()}:{} )};}
  async reviewInfo(id:string,user:string){
   if(!this.reviews)throw new ForbiddenException('调试审核未配置');

@@ -84,7 +84,7 @@ const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
   const row=await this.support.getTicketOrThrow(mapping.ticketId),doc=await this.fields.get(mapping.ticketId);
   if(kind==='subsystem'){
    if(row.currentNode!=='debugging')throw new BadRequestException('请先完成施工执行');
-   if(!doc.values.subsystemIds.length){const subsystem=await this.fields.createSubsystem(mapping.ticketId,{name:PREFIX+sceneId+'子系统',productType:'停车收费系统',systemSoftware:'ACMS',parkcode:'',authorizationTime:''},operator);await this.fields.save(mapping.ticketId,{revision:doc.revision,values:{...doc.values,subsystemIds:[subsystem.id]}},operator);}
+   if(!doc.values.subsystemIds.length)throw new BadRequestException('请先打开本工单的子系统关联区，选择本项目正式Base档案并保存，再继续评审；评审准备不再自动新建旧SQL子系统');
   }else if(kind==='customer'){
    await this.support.writeLog(mapping.ticketId,'review_external_result','管理员模拟客户回传，仅评审样例，不代表真实客户提交',operator);
    if(row.currentNode==='construction'){
