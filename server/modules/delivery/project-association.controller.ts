@@ -8,6 +8,7 @@ export class ProjectAssociationController {
  @Get('config') @CanRole(['aiservice_admin']) config(){return this.service.config();}
  @Post('config') @CanRole(['aiservice_admin']) set(@Body()body:unknown,@Req()r:Request){return this.service.setConfig(body,r.userContext.userId);}
  @Get(':id') get(@Param('id')id:string,@Req()r:Request){return this.service.get(id,r.userContext.userId,r.userContext.roles??[]);}
+ @Get(':id/ticket') ticketView(@Param('id')id:string,@Req()r:Request){return this.service.ticketView(id,r.userContext.userId,r.userContext.roles??[]);}
  @Get(':id/projects') projects(@Param('id')id:string,@Query('keyword')q='',@Query('cursor')cursor:string,@Req()r:Request){return this.service.projects(id,r.userContext.userId,r.userContext.roles??[],q,cursor);}
  @Post(':id/notify') @CanRole(['aiservice_admin']) notify(@Param('id')id:string,@Req()r:Request){return this.service.notify(id,r.userContext.userId);}
  @Post(':id/complete') complete(@Param('id')id:string,@Body()b:unknown,@Req()r:Request){return this.service.complete(id,b,r.userContext.userId);}
