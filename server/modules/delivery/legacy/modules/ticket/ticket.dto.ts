@@ -184,6 +184,7 @@ export class CreateSurveyTicketDto implements CreateSurveyTicketRequest {
 }
 
 export class CreateDeliveryTicketDto implements CreateDeliveryTicketRequest {
+  @IsOptional() @IsIn(['map', 'text']) addressSource?: 'map' | 'text';
   @IsUUID() contractId!: string;
   @IsOptional() @IsString() projectId?: string;
   /** 关联订单已从创建页移除：可选透传，服务端以合同行 orderNo 为准。 */

@@ -42,6 +42,7 @@ import {
 } from '../../database/schema';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { describeContractSourceChanges, describeDeliveryChanges } from './delivery-change-log';
+import { serviceAddressChanged, validateAddressSource, validateServiceAddress } from './amap-geocode';
 
 type SubsystemRow = typeof serviceSubsystem.$inferSelect;
 
@@ -201,6 +202,7 @@ export class DeliveryFieldsService {
     body: SaveDeliveryFieldsRequest,
     operatorId: string,
   ): Promise<DeliveryFieldDocument> {
+    validateAddressSource(body.addressSource);
     const parsed = deliveryFieldValuesSchema.safeParse(body.values);
     if (!parsed.success)
       throw new BadRequestException(parsed.error.issues[0]?.message ?? '字段格式不正确');
@@ -214,12 +216,9 @@ export class DeliveryFieldsService {
     let matchedGridId: string | null | undefined;
     if (values.projectManagerStaffId !== current.values.projectManagerStaffId)
       throw new BadRequestException('项目负责人按服务地址匹配网格，不可手动修改');
-    if (
-      values.province !== current.values.province ||
-      values.city !== current.values.city ||
-      values.district !== current.values.district ||
-      values.town !== current.values.town
-    ) {
+    const addressChanged = serviceAddressChanged(current.values, values);
+    if (addressChanged) {
+      await validateServiceAddress(values, body.addressSource);
       const manager = await this.resolveManager(values.province, values.city, values.district, values.town);
       if (!manager.staffId)
         throw new BadRequestException('服务地址未匹配到启用的网格负责人，请先维护服务网格');
@@ -297,7 +296,7 @@ export class DeliveryFieldsService {
       describeDeliveryChanges(current.values, values),
       operatorId,
     );
-    if (['construction','debugging'].includes(row.currentNode ?? ''))
+    if (!addressChanged && ['construction','debugging'].includes(row.currentNode ?? ''))
       await this.debugNotifications?.queueCurrent(id, operatorId);
     return this.get(id);
   }

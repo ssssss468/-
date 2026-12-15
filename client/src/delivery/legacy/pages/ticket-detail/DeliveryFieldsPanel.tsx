@@ -13,6 +13,7 @@ import {
   deliveryFieldValuesSchema,
   type DeliveryFieldDocument,
   type DeliveryFieldValues,
+  type DeliveryProjectManager,
   type TicketDetail,
 } from '@shared/delivery-source/api.interface';
 import {
@@ -45,6 +46,7 @@ import {
   SelectValue,
 } from '@client/src/delivery/legacy/components/ui/select';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import DeliveryLocationPicker, { type PickedLocation } from './DeliveryLocationPicker';
 
 interface ResolvedAddress {
   province: string;
@@ -137,6 +139,9 @@ function DeliveryFieldsForm({
     !!document.values.province;
   const [resolving, setResolving] = useState(false);
   const [resolveError, setResolveError] = useState('');
+  const [mapOpen, setMapOpen] = useState(false);
+  const [addressSource, setAddressSource] = useState<'map' | 'text'>('text');
+  const [addressEdited, setAddressEdited] = useState(false);
   const [resolved, setResolved] = useState<ResolvedAddress | null>(
     hasStoredAddress
       ? ({
@@ -156,10 +161,13 @@ function DeliveryFieldsForm({
    * 编辑态地址识别：输入 600ms 防抖后请求 geocode；
    * 改地址立即失效旧结果清空行政区坐标；乱序丢弃；原文保留在输入框。
    */
-  const resolveAddress = (rawAddress: string) => {
+  const resolveAddress = (rawAddress: string, immediate = false) => {
     const address = rawAddress.trim();
     if (resolveTimer.current) clearTimeout(resolveTimer.current);
     const request = ++resolveSequence.current;
+    setAddressSource('text');
+    setAddressEdited(true);
+    setResolving(false);
     setResolved(null);
     setResolveError('');
     for (const key of ['province', 'city', 'district', 'town'] as const)
@@ -188,17 +196,40 @@ function DeliveryFieldsForm({
         if (request === resolveSequence.current) setResolving(false);
       }
     };
-    resolveTimer.current = setTimeout(() => void run(), 600);
+    if (immediate) void run();
+    else resolveTimer.current = setTimeout(() => void run(), 600);
   };
+  const selectLocation = (location: PickedLocation) => {
+    if (resolveTimer.current) clearTimeout(resolveTimer.current);
+    ++resolveSequence.current;
+    setResolving(false);
+    setResolveError('');
+    setResolved(location);
+    setAddressSource('map');
+    setAddressEdited(true);
+    // 一次回填地址整组，保留原负责人 ID；新匹配仅作预览，由服务端落库。
+    form.reset({ ...form.getValues(), ...location }, { keepDefaultValues: true });
+  };
+  const region = [form.watch('province'), form.watch('city'), form.watch('district'), form.watch('town')];
+  const manager = useQuery({
+    queryKey: ['delivery-edit-manager', ...region],
+    queryFn: async () => (await axiosForBackend<DeliveryProjectManager>({
+      url: '/api/delivery-migrated/delivery/project-manager', method: 'GET',
+      params: { province: region[0], city: region[1], district: region[2], town: region[3] },
+    })).data,
+    enabled: editing && addressEdited && !!resolved && region.slice(0, 3).every(Boolean),
+    retry: false,
+  });
   useEffect(
     () => () => {
       if (resolveTimer.current) clearTimeout(resolveTimer.current);
+      ++resolveSequence.current;
     },
     [],
   );
   const save = useMutation({
     mutationFn: (values: DeliveryFieldValues) =>
-      saveDeliveryFields(ticket.id, { revision: document.revision, values }),
+      saveDeliveryFields(ticket.id, { revision: document.revision, values, ...(addressEdited ? { addressSource } : {}) }),
     retry: false,
     onSuccess: async () => {
       await cache.invalidateQueries({ queryKey: ['delivery-fields', ticket.id] });
@@ -249,7 +280,15 @@ function DeliveryFieldsForm({
   return (
     <>
       <Form {...form}>
-        <form className="grid gap-5" onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+        <form className="grid gap-5" onSubmit={form.handleSubmit((values) => {
+          if (addressEdited && (!resolved || resolving || manager.isFetching || !manager.data?.staffId)) {
+            form.setError('serviceAddress', { message: resolving ? '正在识别服务地址…' :
+              resolveError || (manager.isFetching ? '正在匹配项目负责人…' :
+                !resolved ? '请填写服务地址并等待自动识别完成' : '服务地址未匹配到启用的网格负责人，请核对地址或网格配置') });
+            return;
+          }
+          save.mutate(values);
+        })}>
           <Card className="shadow-none">
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 p-5">
               <CardTitle className="text-sm">基础信息</CardTitle>
@@ -306,7 +345,13 @@ function DeliveryFieldsForm({
               <ReadField label="施工要求 *" value={req[0]} />
               <ReadField label="调试要求 *" value={req[1]} />
               <ReadField label="验收要求 *" value={req[2]} />
-              <ReadField label="项目负责人 *" value={document.projectManagerName} />
+              <ReadField label="项目负责人 *" value={
+                editing && addressEdited
+                  ? !resolved ? '待地址识别' : manager.isFetching ? '正在匹配…' :
+                    manager.isError ? getErrorMessage(manager.error, '服务网格匹配失败') :
+                    manager.data?.staffName || '尚未匹配到服务网格的网格员'
+                  : document.projectManagerName
+              } />
               <ReadField
                 label="施工清单"
                 value={
@@ -375,17 +420,22 @@ function DeliveryFieldsForm({
                     name="serviceAddress"
                     render={({ field }) => (
                       <FormItem>
-                        <FormControl>
-                          <Input
-                            aria-label="服务地址"
-                            placeholder="输入或粘贴完整地址，如：广东省深圳市南山区粤海街道软件园"
-                            value={field.value ?? ''}
-                            onChange={(event) => {
-                              field.onChange(event);
-                              resolveAddress(event.target.value);
-                            }}
-                          />
-                        </FormControl>
+                        <div className="flex items-start gap-2">
+                          <FormControl>
+                            <Input
+                              className="min-w-0 flex-1"
+                              aria-label="服务地址"
+                              disabled={save.isPending}
+                              placeholder="输入或粘贴完整地址，如：广东省深圳市南山区粤海街道软件园"
+                              value={field.value ?? ''}
+                              onChange={(event) => {
+                                field.onChange(event);
+                                resolveAddress(event.target.value);
+                              }}
+                            />
+                          </FormControl>
+                          <Button type="button" variant="outline" disabled={save.isPending} onClick={() => setMapOpen(true)}>地图选址</Button>
+                        </div>
                         <div aria-live="polite" className="space-y-1 text-sm">
                           {resolving ? (
                             <p className="text-muted-foreground">正在识别地址…</p>
@@ -396,33 +446,7 @@ function DeliveryFieldsForm({
                                 type="button"
                                 variant="ghost"
                                 className="h-auto px-1 py-0"
-                                onClick={() => {
-                                  const current = String(field.value ?? '');
-                                  const request = ++resolveSequence.current;
-                                  setResolved(null);
-                                  setResolveError('');
-                                  const run = async () => {
-                                    setResolving(true);
-                                    try {
-                                      const { data } = await axiosForBackend.get<ResolvedAddress>(
-                                        '/api/delivery-migrated/maps/geocode',
-                                        { params: { address: current.trim() } },
-                                      );
-                                      if (request !== resolveSequence.current) return;
-                                      setResolved(data);
-                                      for (const key of ['province', 'city', 'district', 'town'] as const)
-                                        form.setValue(key, data[key], { shouldDirty: true, shouldValidate: true });
-                                      form.setValue('longitude', data.longitude, { shouldDirty: true, shouldValidate: true });
-                                      form.setValue('latitude', data.latitude, { shouldDirty: true, shouldValidate: true });
-                                    } catch (cause) {
-                                      if (request !== resolveSequence.current) return;
-                                      setResolveError(getErrorMessage(cause, '地址识别失败，请修改地址后重试'));
-                                    } finally {
-                                      if (request === resolveSequence.current) setResolving(false);
-                                    }
-                                  };
-                                  void run();
-                                }}
+                                onClick={() => resolveAddress(field.value ?? '', true)}
                               >
                                 重新识别
                               </Button>
@@ -509,7 +533,19 @@ function DeliveryFieldsForm({
                 variant="ghost"
                 disabled={save.isPending}
                 onClick={() => {
+                  if (resolveTimer.current) clearTimeout(resolveTimer.current);
+                  ++resolveSequence.current;
                   form.reset(document.values);
+                  setAddressEdited(false);
+                  setAddressSource('text');
+                  setResolveError('');
+                  setResolving(false);
+                  setResolved(hasStoredAddress ? {
+                    ...document.values,
+                    longitude: document.values.longitude!,
+                    latitude: document.values.latitude!,
+                  } : null);
+                  setMapOpen(false);
                   setEditing(false);
                   onCancel?.();
                 }}
@@ -523,6 +559,13 @@ function DeliveryFieldsForm({
           ) : null}
         </form>
       </Form>
+      {mapOpen && <DeliveryLocationPicker
+        longitude={form.getValues('longitude') ?? null}
+        latitude={form.getValues('latitude') ?? null}
+        address={form.getValues('serviceAddress') || ''}
+        onClose={() => setMapOpen(false)}
+        onSelect={selectLocation}
+      />}
     </>
   );
 }

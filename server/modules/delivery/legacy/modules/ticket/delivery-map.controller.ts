@@ -1,6 +1,6 @@
 import { Controller, Get, Query, BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { NeedLogin, CanRole } from '@lark-apaas/fullstack-nestjs-core';
-import { resolveServiceAddress, hasAmbiguousPoi } from './amap-geocode';
+import { resolveServiceAddress, hasAmbiguousPoi, reverseServiceLocation } from './amap-geocode';
 
 @Controller('api/delivery-migrated/maps')
 @NeedLogin()
@@ -34,10 +34,7 @@ export class DeliveryMapController {
   async reverse(@Query('longitude') lng: string, @Query('latitude') lat: string) {
     const longitude = Number(lng), latitude = Number(lat);
     if (!lng?.trim() || !lat?.trim() || !Number.isFinite(longitude) || !Number.isFinite(latitude) || Math.abs(longitude) > 180 || Math.abs(latitude) > 90) throw new BadRequestException('请选择有效位置');
-    const data = await this.request('geocode/regeo', { location: longitude + ',' + latitude, extensions: 'base', radius: '100' });
-    const info = data.regeocode, component = info?.addressComponent;
-    if (!info?.formatted_address || !component?.province || !component?.district) throw new ServiceUnavailableException('该位置未能解析完整省市区，请重新选点');
-    return { longitude, latitude, province: component.province, city: typeof component.city === 'string' && component.city ? component.city : component.province, district: component.district, town: typeof component.township === 'string' ? component.township : '', serviceAddress: info.formatted_address };
+    return reverseServiceLocation(longitude, latitude);
   }
 
   /**

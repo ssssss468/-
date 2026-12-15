@@ -175,6 +175,8 @@ export const manualDeliveryCreateSchema = z
     projectId: z.union([z.uuid(),z.literal('')]).optional(),
     /** 关联订单已从创建页移除：可缺省，服务端自动从合同行带出。 */
     orderNo: z.string().trim().max(100).optional(),
+    /** 请求级选址来源，不写入 values 或数据库。缺省兼容手输地址。 */
+    addressSource: z.enum(['map', 'text']).optional(),
     needConstruction: z.boolean(),
     debugMode: z.enum(['onsite', 'remote', 'none']),
     source: contractDeliverySourceSchema.pick({
@@ -305,6 +307,7 @@ export interface DeliveryFieldDocument {
 export interface SaveDeliveryFieldsRequest {
   revision: number;
   values: DeliveryFieldValues;
+  addressSource?: 'map' | 'text';
 }
 
 /** Read-time conversion only; empty legacy rows remain visibly incomplete. */

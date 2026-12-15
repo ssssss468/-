@@ -15,6 +15,7 @@ import {
 } from '@client/src/delivery/legacy/components/ui/dialog';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { toast } from 'sonner';
+import DeliveryLocationPicker, { type PickedLocation } from './DeliveryLocationPicker';
 const labels = {
   title: '标题',
   contactName: '联系人',
@@ -39,11 +40,23 @@ export default function TicketInfoEditor({ ticket, initiallyOpen=false, hideTrig
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const [values, setValues] = useState(() => initial(ticket));
+  const [pickerOpen, setPickerOpen] = useState(false);
+  // 通用工单只保存地址和省市区；坐标仅在本次编辑中用于再次打开地图。
+  const [previewLocation, setPreviewLocation] = useState<PickedLocation | null>(null);
   const cache = useQueryClient();
-  useEffect(()=>{if(!open)onClose?.();},[open,onClose]);
+  useEffect(() => {
+    if (!open) {
+      setPickerOpen(false);
+      setPreviewLocation(null);
+      onClose?.();
+    }
+  }, [open, onClose]);
   useEffect(() => {
     if (params.get('edit') === '1') {
       setValues(initial(ticket));
+      setPickerOpen(false);
+      setPreviewLocation(null);
+      setError('');
       setOpen(true);
       setParams(
         (previous) => {
@@ -62,6 +75,8 @@ export default function TicketInfoEditor({ ticket, initiallyOpen=false, hideTrig
           variant="outline"
           onClick={() => {
             setValues(initial(ticket));
+            setPickerOpen(false);
+            setPreviewLocation(null);
             setError('');
             setOpen(true);
           }}
@@ -122,23 +137,42 @@ export default function TicketInfoEditor({ ticket, initiallyOpen=false, hideTrig
                     {labels[key]}
                     {key === 'title' ? ' *' : ''}
                   </Label>
-                  <Input
-                    id={'edit-' + key}
-                    value={values[key]}
-                    required={key === 'title'}
-                    maxLength={
-                      key === 'title'
-                        ? 200
-                        : key === 'serviceAddress'
-                          ? 255
-                          : ['province', 'city', 'district'].includes(key)
-                            ? 32
-                            : 100
-                    }
-                    onChange={(event) =>
-                      setValues((previous) => ({ ...previous, [key]: event.target.value }))
-                    }
-                  />
+                  <div className="flex gap-2">
+                    <Input
+                      id={'edit-' + key}
+                      className="min-w-0 flex-1"
+                      value={values[key]}
+                      disabled={busy}
+                      required={key === 'title'}
+                      maxLength={
+                        key === 'title'
+                          ? 200
+                          : key === 'serviceAddress'
+                            ? 255
+                            : ['province', 'city', 'district'].includes(key)
+                              ? 32
+                              : 100
+                      }
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setValues((previous) => ({ ...previous, [key]: value }));
+                        if (['serviceAddress', 'province', 'city', 'district'].includes(key)) {
+                          setPreviewLocation(null);
+                        }
+                      }}
+                    />
+                    {key === 'serviceAddress' && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="shrink-0"
+                        disabled={busy}
+                        onClick={() => setPickerOpen(true)}
+                      >
+                        地图选址
+                      </Button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -163,6 +197,25 @@ export default function TicketInfoEditor({ ticket, initiallyOpen=false, hideTrig
           </form>
         </DialogContent>
       </Dialog>
+      {open && pickerOpen && (
+        <DeliveryLocationPicker
+          longitude={previewLocation?.longitude ?? null}
+          latitude={previewLocation?.latitude ?? null}
+          address={values.serviceAddress}
+          onClose={() => setPickerOpen(false)}
+          onSelect={(location) => {
+            setValues((previous) => ({
+              ...previous,
+              serviceAddress: location.serviceAddress,
+              province: location.province,
+              city: location.city,
+              district: location.district,
+            }));
+            setPreviewLocation(location);
+            setPickerOpen(false);
+          }}
+        />
+      )}
     </>
   );
 }
