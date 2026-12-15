@@ -1,8 +1,10 @@
 # 交付工单移除「运营方/使用方信息」
 
-Status: ready-for-agent
+Status: wontfix
 
-进度为两票均已实现、审查并发布，release 7719520116631784385 finished @81cf899。验收范围与边界见 verification.md。
+当前决定已于2026-12-15被用户更正覆盖，字段已恢复并发布（7719524371446696891 @276ee4d）。以下删除记录作为历史追溯保留。
+
+原进度为两票均已实现、审查并发布，release 7719520116631784385 finished @81cf899。验收范围与边界见 verification.md。
 
 ## 问题
 

@@ -1,0 +1,16 @@
+{
+  "passed": 11,
+  "checks": [
+    "denied location leaves search usable",
+    "drag preview leaves original form untouched",
+    "edit confirm updates normalized address",
+    "failed save preserves candidate without changing stored revision",
+    "edit save can retry after failure",
+    "PUT carries source and existing revision",
+    "edit does not manually submit preview manager",
+    "stored selected point preserved",
+    "readback matches updated manager",
+    "operator history preserved on address update",
+    "actual component renders refreshed stored address"
+  ]
+}

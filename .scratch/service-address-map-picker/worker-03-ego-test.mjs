@@ -1,0 +1,151 @@
+// DOM/evaluate only: never system mouse, keyboard, focus or native paste.
+const task = await useTaskSpace('服务地址03通用编辑验收');
+const page = task.page('p1');
+const all = [];
+for (const type of ['survey', 'aftersales']) {
+  await page.goto('http://127.0.0.1:5193/?type=' + type);
+  await page.waitForFunction(() => !!document.querySelector('#detail'));
+  const results = await page.evaluate(async type => {
+    const passed = [];
+    const check = (yes, name) => { if (!yes) throw Error(type + ': ' + name); passed.push(name); };
+    const wait = async fn => {
+      const end = Date.now() + 6000;
+      while (!fn()) { if (Date.now() > end) throw Error('等待超时: ' + fn); await new Promise(r => setTimeout(r, 15)); }
+    };
+    const button = name => [...document.querySelectorAll('button')].filter(b => b.textContent.trim() === name).at(-1);
+    const click = async name => { const b=button(name); if(!b || b.disabled)throw Error('按钮不可用: '+name); b.click(); await new Promise(r=>setTimeout(r,15)); };
+    const input = key => document.getElementById('edit-' + key);
+    const fields = () => ['serviceAddress','province','city','district'].map(k=>input(k).value);
+    const eq = (a,b) => JSON.stringify(a) === JSON.stringify(b);
+    const fill = async (key, value) => {
+      const el=input(key);
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,value);
+      el.dispatchEvent(new Event('input',{bubbles:true}));
+      await new Promise(r=>setTimeout(r,15));
+    };
+    const state = () => fetch('/__state?type='+type).then(r=>r.json());
+    const control = options => fetch('/__control?type='+type+'&'+options).then(r=>r.json());
+    const map = async () => { await click('地图选址'); await wait(()=>!!window.mapEvents.click); };
+    const choose = async longitude => {
+      window.pick(longitude,23.1);
+      await wait(()=>button('使用该位置') && !button('使用该位置').disabled);
+    };
+    const before = await state();
+    await click('编辑信息');
+    check(button('地图选址').type === 'button', '地图按钮不会提交表单');
+    const original=fields();
+    await map();
+    check(document.querySelector('[aria-label="搜索位置"]').value === original[0], '地址预填');
+    check(!window.mapStarts.at(-1).center, '不从签到字段读取地图坐标');
+    await choose(113);
+    check(eq(fields(),original), '选点预览不改表单');
+    await click('取消');
+    check(eq(fields(),original), '地图取消保留四字段');
+    check((await state()).posts.length === before.posts.length, '打开选点取消均无保存请求');
+    await map();
+    check(!window.mapStarts.at(-1).center, '未确认候选不沿用坐标');
+    await click('当前位置');
+    await wait(()=>document.body.innerText.includes('无法获取当前位置'));
+    await choose(113);
+    check(!button('使用该位置').disabled, '定位拒绝后仍可选点');
+    await click('使用该位置');
+    check(eq(fields(),['地图现场113','广东省','佛山市','南海区']), '确认原子回填地址省市区');
+    check(!document.querySelector('[aria-label="搜索位置"]'), '确认关闭地图');
+    await map();
+    check(eq(window.mapStarts.at(-1).center,[113,23.1]), '同轮重开使用临时确认点');
+    await wait(()=>!button('使用该位置').disabled);
+    // Actual dialog X (icon-only button) closes without confirming.
+    [...document.querySelectorAll('[role="dialog"]')].at(-1).querySelector('button[data-slot="dialog-close"],button:has(svg)').click();
+    await wait(()=>!document.querySelector('[aria-label="搜索位置"]'));
+    check(eq(fields(),['地图现场113','广东省','佛山市','南海区']), '关闭地图保留上次确认值');
+    await fill('serviceAddress','手改服务地址');
+    await map();
+    check(!window.mapStarts.at(-1).center, '手改地址清除临时坐标');
+    check(document.querySelector('[aria-label="搜索位置"]').value==='手改服务地址', '重开使用最新手输地址');
+    await click('搜索');
+    await wait(()=>!!document.querySelector('[aria-label="地址搜索结果"]'));
+    document.querySelector('[aria-label="地址搜索结果"] button').click();
+    await wait(()=>!button('使用该位置').disabled);
+    check(input('serviceAddress').value==='手改服务地址', '搜索候选不改业务表单');
+    await click('使用该位置');
+    await fill('district','手改区');
+    await map();
+    check(!window.mapStarts.at(-1).center, '手改行政区清除临时坐标');
+    window.pick(109,23.1);
+    await wait(()=>document.body.innerText.includes('夹具逆解析失败'));
+    check(button('使用该位置').disabled, '逆解析失败不可确认');
+    check(input('district').value==='手改区', '失败保留业务字段');
+    await choose(114);
+    await click('使用该位置');
+    check(input('district').value==='顺德区', '失败后重新选点可恢复');
+    await map();
+    await wait(()=>!button('使用该位置').disabled);
+    window.pick(110,23.1);
+    await click('取消');
+    await map();
+    await choose(113.2);
+    await click('使用该位置');
+    // Wait on the known delayed fixture response, then verify isolation.
+    await new Promise(r=>setTimeout(r,300));
+    check(input('serviceAddress').value==='地图现场113.2', '关闭后旧逆解析不会覆盖新确认值');
+    await map();
+    await wait(()=>!button('使用该位置').disabled);
+    window.drag(114,23.2);
+    await wait(()=>document.body.innerText.includes('地图现场114（'));
+    await click('使用该位置');
+    check(input('serviceAddress').value==='地图现场114', '拖动结果确认回填');
+    await control('fail=1');
+    await click('保存工单信息');
+    await wait(()=>document.body.innerText.includes('夹具保存失败'));
+    check(input('serviceAddress').value==='地图现场114', '保存失败保留所选地址');
+    check((await state()).writes.length===before.writes.length, '保存失败不写库');
+    await control('fail=0&hold=1');
+    await click('保存工单信息');
+    await wait(()=>button('保存中…')?.disabled);
+    check(button('地图选址').disabled && input('serviceAddress').disabled, '保存中禁用输入和选址');
+    await control('release=1');
+    await wait(()=>!input('title'));
+    await wait(()=>JSON.parse(document.getElementById('detail').textContent).serviceAddress==='地图现场114');
+    const saved=await state();
+    check(saved.row.serviceAddress==='地图现场114' && saved.row.province==='广东省' && saved.row.city==='佛山市' && saved.row.district==='顺德区', '真实updateInfo保存并GET详情读回四字段');
+    check(saved.logs.at(-1)[1]==='edit' && saved.logs.at(-1)[2].includes('服务地址：原服务地址 → 地图现场114'), '真实updateInfo产生地址变更日志');
+    check(eq(Object.keys(saved.posts.at(-1)).sort(),['title','contactName','contactPhone','province','city','district','serviceAddress'].sort()), '请求无坐标镇街addressSource签到和任务字段');
+    check(saved.row.checkinLongitude===111 && saved.row.checkinLatitude===22 && saved.row.handlerStaffId==='handler-keep' && saved.row.projectId==='project-keep' && saved.row.status==='in_progress' && saved.row.deliveryRevision===7, '签到状态负责人关联及revision未改写');
+    await click('编辑信息');
+    check(input('serviceAddress').value==='地图现场114', '再次编辑使用读回地址');
+    await map();
+    check(!window.mapStarts.at(-1).center, '跨编辑轮次不保留坐标');
+    await choose(115);
+    await click('使用该位置');
+    await click('取消');
+    await click('编辑信息');
+    check(input('serviceAddress').value==='地图现场114', '取消整次编辑放弃地图草稿');
+    await fill('title',type+'仅修改标题');
+    await click('保存工单信息');
+    await wait(()=>!input('title'));
+    const other=await state();
+    check(other.row.title===type+'仅修改标题' && other.row.serviceAddress==='地图现场114', '历史地址不变可保存其他字段');
+    check(other.writes.length===before.writes.length+2, '仅成功保存产生两次白名单写入');
+    return passed;
+  }, type);
+  all.push({type, passed:results.length, results});
+  console.log({type, passed:results.length});
+}
+// Exercise externally opened modes and narrow-screen DOM layout.
+await page.cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+for (const mode of ['initial','edit']) {
+  await page.goto('http://127.0.0.1:5193/?type=aftersales&'+mode+'=1');
+  await page.waitForFunction(()=>!!document.getElementById('edit-title'));
+  const result=await page.evaluate(()=>{
+    const map=[...document.querySelectorAll('button')].find(b=>b.textContent==='地图选址');
+    const input=document.getElementById('edit-serviceAddress');
+    const a=input.getBoundingClientRect(), b=map.getBoundingClientRect();
+    return {map:!!map,sameRow:Math.abs(a.y-b.y)<1,inViewport:b.right<=innerWidth};
+  });
+  if(!result.map || !result.sameRow || !result.inViewport)throw Error(mode+JSON.stringify(result));
+  all.push({mode,result});
+}
+const fs=await import('node:fs/promises');
+await fs.writeFile('C:/Users/AZP-G0568/.codex/worktrees/ais-address-map-general/aiservice-src/.scratch/service-address-map-picker/worker-03-results.json',JSON.stringify(all,null,2));
+console.log(JSON.stringify(all));
+console.log(await page.snapshot());

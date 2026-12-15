@@ -198,6 +198,23 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
   display:flex;align-items:center;justify-content:center;gap:4px;
 }
 .geo-row .pick-btn:active{background:var(--primary-bg);}
+.map-overlay[hidden]{display:none;}
+.map-overlay{position:fixed;inset:0;z-index:150;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:8px;}
+.map-dialog{width:100%;max-width:560px;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;background:#fff;border-radius:12px;padding:12px 12px calc(12px + var(--safe-bottom));overscroll-behavior:contain;}
+.map-dialog h2{font-size:17px;line-height:24px;}
+.map-dialog p{font-size:13px;line-height:20px;overflow-wrap:anywhere;margin:6px 0;}
+.map-tools{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;}
+.map-tools .control{flex:1;min-width:140px;}
+.map-dialog button{min-height:44px;border:1px solid var(--border-input);border-radius:6px;padding:6px 12px;background:#fff;color:var(--primary);font:inherit;cursor:pointer;}
+.map-dialog button:disabled{opacity:.5;cursor:default;}
+.map-results{max-height:132px;overflow-y:auto;list-style:none;overscroll-behavior:contain;}
+.map-results button{width:100%;text-align:left;margin-bottom:4px;overflow-wrap:anywhere;}
+.map-results span{display:block;font-size:12px;color:var(--text-label);}
+.map-canvas{height:32vh;height:32dvh;min-height:160px;max-height:340px;background:#f0f2f5;border:1px solid var(--border-input);border-radius:6px;}
+.map-error{color:var(--danger);}
+.map-actions{display:flex;gap:8px;position:sticky;bottom:0;background:#fff;padding-top:8px;}
+.map-actions button{flex:1;}
+.map-actions .map-confirm{background:var(--primary);color:#fff;}
 .submit-bar{
   position:fixed;left:0;right:0;bottom:0;z-index:60;
   display:flex;gap:10px;align-items:center;
@@ -359,7 +376,7 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
 
       <div class="field">
         <div class="lab"><span class="req">*</span> 服务地址</div>
-        <div class="control"><input type="text" id="fAddress" placeholder="输入或粘贴完整地址，如：广东省深圳市南山区粤海街道软件园" data-required="1" maxlength="200" autocomplete="off" /></div>
+        <div class="geo-row"><div class="control"><input type="text" id="fAddress" placeholder="输入或粘贴完整地址，如：广东省深圳市南山区粤海街道软件园" data-required="1" maxlength="200" autocomplete="off" /></div><button type="button" class="pick-btn" id="btnAddressMap">地图选址</button></div>
         <p class="field-error" id="fAddressError" hidden></p>
         <p class="geo-hint" id="fAddressResolved" hidden></p>
       </div>
@@ -439,6 +456,26 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
 
 <div class="toast" id="toast"></div>
 
+<div class="map-overlay" id="addressMapOverlay" hidden>
+  <section class="map-dialog" role="dialog" aria-modal="true" aria-labelledby="addressMapTitle" aria-describedby="addressMapHelp">
+    <h2 id="addressMapTitle">选择服务位置</h2>
+    <p id="addressMapHelp">搜索后请选择候选，也可点击地图或拖动标记。确认后才回填服务地址。</p>
+    <div class="map-tools">
+      <div class="control"><input id="addressMapKeyword" aria-label="搜索地点或详细地址" maxlength="200" autocomplete="off" /></div>
+      <button type="button" id="addressMapSearch" disabled>搜索</button>
+      <button type="button" id="addressMapLocate" disabled>当前位置</button>
+    </div>
+    <p id="addressMapError" class="map-error" role="alert" hidden></p>
+    <button type="button" id="addressMapRetry" hidden>重试</button>
+    <ul id="addressMapResults" class="map-results" aria-label="地址搜索结果"></ul>
+    <div id="addressMapCanvas" class="map-canvas" aria-label="服务地址选点地图"></div>
+    <p id="addressMapStatus" role="status" aria-live="polite"></p>
+    <div class="map-actions">
+      <button type="button" id="addressMapCancel">取消</button>
+      <button type="button" id="addressMapConfirm" class="map-confirm" disabled>使用该位置</button>
+    </div>
+  </section>
+</div>
 <script>
 /* =========================================================
  * 艾服务 · 交付工单（单文件应用：列表视图 + 创建表单视图）
@@ -697,7 +734,9 @@ var state = {
 var ERP_PROJECT_MANAGER_API = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/project-manager';
 var managerSeq = 0;
 function resetManager(){
+  ++managerSeq; /* 地址失效时，先前的网格查询也失效 */
   state.manager = { staffId:null, staffName:'' }; state.managerLoading = false; state.managerError = '';
+  if (!state.submitting) $('btnSubmit').disabled = false;
   clearTrigger($('fManager'), '尚未匹配到服务网格的网格员');
   setManagerError('');
 }
@@ -727,7 +766,8 @@ function loadManager(){
     })
     .catch(function(e){
       if (seq !== managerSeq) return;
-      resetManager();
+      state.manager = { staffId:null, staffName:'' };
+      clearTrigger($('fManager'), '尚未匹配到服务网格的网格员');
       state.managerError = '服务网格匹配失败' + (e && e.message ? '：' + e.message : '');
       setManagerError(state.managerError);
     })
@@ -1023,6 +1063,7 @@ function setAddressError(msg){
 function clearResolvedAddress(){
   state.province = null; state.city = null; state.district = null; state.town = '';
   state.resolved = null;
+  state.addressSource = 'text';
   $('fAddressResolved').hidden = true;
   resetManager();
 }
@@ -1054,7 +1095,7 @@ function resolveAddress(){
         if (seq !== resolveSeq) return;
         state.resolved = null;
         hint.textContent = '';
-        setAddressError(String(err && err.message || err) + ' 请修改地址后自动重新识别，或点击右侧「重新识别」。');
+        setAddressError(String(err && err.message || err) + ' 请修改地址后自动重新识别，或点击此提示重试。');
       });
   }, 600);
 }
@@ -1065,6 +1106,209 @@ $('fAddressResolved').addEventListener('click', function(){
 });
 /* 重新识别按钮跟随错误提示显示 */
 $('fAddressError').addEventListener('click', resolveAddress);
+
+/* ---------- H5 地图选址：候选独立于业务表单，沿用 GCJ-02 与现有接口 ---------- */
+var addressMap = {open:false, session:0, seq:0, ready:false, busy:false, map:null, marker:null, selected:null, retry:null, timer:null};
+var addressMapSdkLoading = null;
+function mapRequest(path){
+  return fetch(MIAODA_APP_BASE + '/api/delivery-migrated/' + path, {
+    credentials:'include', headers:{accept:'application/json', 'x-suda-csrf-token':miaodaCsrfToken()},
+    signal:AbortSignal.timeout(15000)
+  }).then(function(r){
+    return r.json().then(function(data){
+      if (!r.ok) throw Error((data && data.error && data.error.message) || data.message || ('HTTP ' + r.status));
+      return data;
+    });
+  });
+}
+function validMapPoint(lng, lat){
+  return typeof lng === 'number' && typeof lat === 'number' && Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90;
+}
+function loadAddressMapSdk(){
+  if (window.AMap) return Promise.resolve(window.AMap);
+  if (!addressMapSdkLoading) addressMapSdkLoading = mapRequest('delivery/map-config').then(function(config){
+    if (!config.key) throw Error('地图尚未配置，请联系管理员');
+    window._AMapSecurityConfig = config.serviceHost ? {serviceHost:config.serviceHost} : config.securityJsCode ? {securityJsCode:config.securityJsCode} : {};
+    return new Promise(function(resolve, reject){
+      var script = document.createElement('script');
+      var timer = setTimeout(function(){ fail('地图加载超时，请重试'); }, 20000);
+      function fail(message){ clearTimeout(timer); script.onload = script.onerror = null; script.remove(); reject(Error(message)); }
+      script.src = 'https://webapi.amap.com/maps?v=2.0&key=' + encodeURIComponent(config.key);
+      script.onload = function(){
+        clearTimeout(timer);
+        if (window.AMap) resolve(window.AMap); else fail('地图加载失败，请重试');
+      };
+      script.onerror = function(){ fail('地图加载失败，请检查网络后重试'); };
+      document.head.appendChild(script);
+    });
+  }).catch(function(error){ addressMapSdkLoading = null; throw error; });
+  return addressMapSdkLoading;
+}
+function mapRender(){
+  $('addressMapSearch').disabled = !addressMap.ready;
+  $('addressMapLocate').disabled = !addressMap.ready;
+  $('addressMapConfirm').disabled = !addressMap.selected || addressMap.busy || !addressMap.ready;
+}
+function mapError(message, retry){
+  $('addressMapError').textContent = message || '';
+  $('addressMapError').hidden = !message;
+  addressMap.retry = retry || null;
+  $('addressMapRetry').hidden = !retry;
+}
+function mapBegin(status){
+  clearTimeout(addressMap.timer);
+  addressMap.seq++;
+  addressMap.selected = null; addressMap.busy = true;
+  $('addressMapStatus').textContent = status;
+  mapError(''); mapRender();
+  return addressMap.seq;
+}
+function mapIsCurrent(seq){ return addressMap.open && seq === addressMap.seq; }
+function mapPick(lng, lat){
+  if (!addressMap.ready) return;
+  var seq = mapBegin('正在解析所选位置…');
+  if (!validMapPoint(lng, lat)){
+    addressMap.busy = false; mapError('请选择有效位置'); mapRender(); return;
+  }
+  addressMap.marker.setPosition([lng, lat]);
+  addressMap.map.setZoomAndCenter(17, [lng, lat]);
+  mapRequest('maps/reverse?longitude=' + encodeURIComponent(lng) + '&latitude=' + encodeURIComponent(lat)).then(function(d){
+    if (!mapIsCurrent(seq)) return;
+    /* 镇街可为空，沿用现有网格的区县兜底规则。 */
+    if (!d || !validMapPoint(d.longitude, d.latitude) || !d.serviceAddress || !d.province || !d.city || !d.district) {
+      throw Error('该位置未能解析完整地址和省市区，请重新选点或取消后补充详细地址');
+    }
+    d.town = d.town || '';
+    addressMap.selected = d;
+    $('addressMapStatus').textContent = d.serviceAddress + '；' + [d.province,d.city,d.district,d.town].join(' / ') + '（经度 ' + d.longitude + '，纬度 ' + d.latitude + '）';
+  }).catch(function(error){
+    if (!mapIsCurrent(seq)) return;
+    $('addressMapStatus').textContent = '所选位置尚未确认';
+    mapError(error.message || '地址解析失败', function(){ mapPick(lng, lat); });
+  }).then(function(){ if (mapIsCurrent(seq)){ addressMap.busy = false; mapRender(); } });
+}
+function searchAddressMap(){
+  if (!addressMap.ready) return;
+  var keyword = $('addressMapKeyword').value.trim();
+  var seq = mapBegin('正在搜索地点…');
+  $('addressMapResults').replaceChildren();
+  if (!keyword){
+    addressMap.busy = false; $('addressMapStatus').textContent = '请输入地点名称或详细地址'; mapRender(); return;
+  }
+  mapRequest('maps/search?keyword=' + encodeURIComponent(keyword)).then(function(data){
+    if (!mapIsCurrent(seq)) return;
+    var items = (data.items || []).filter(function(item){ return validMapPoint(item.longitude, item.latitude); });
+    $('addressMapStatus').textContent = items.length ? '请选择候选地点，核对地图位置' : '未找到地点，请补充省市或详细名称后重新搜索';
+    items.forEach(function(item){
+      var li = document.createElement('li'), button = document.createElement('button'), name = document.createElement('strong'), detail = document.createElement('span');
+      button.type = 'button'; name.textContent = item.name; detail.textContent = item.address;
+      button.append(name, detail); li.appendChild(button); $('addressMapResults').appendChild(li);
+      button.addEventListener('click', function(){ mapPick(item.longitude, item.latitude); });
+    });
+  }).catch(function(error){
+    if (mapIsCurrent(seq)){ $('addressMapStatus').textContent = '搜索未完成'; mapError(error.message || '地址搜索失败', searchAddressMap); }
+  }).then(function(){ if (mapIsCurrent(seq)){ addressMap.busy = false; mapRender(); } });
+}
+function locateAddressMap(){
+  if (!addressMap.ready) return;
+  var seq = mapBegin('正在获取当前位置…');
+  function failed(){
+    if (!mapIsCurrent(seq)) return;
+    ++addressMap.seq; /* 超时后的迟到定位回调不得重新选点 */
+    clearTimeout(addressMap.timer); addressMap.busy = false;
+    $('addressMapStatus').textContent = '仍可搜索地点或在地图上选点';
+    mapError('无法获取当前位置（可能未授权或已超时），请重试或手动选点', locateAddressMap); mapRender();
+  }
+  addressMap.timer = setTimeout(failed, 15000);
+  try {
+    window.AMap.plugin(['AMap.Geolocation'], function(){
+      if (!mapIsCurrent(seq)) return;
+      try {
+        var geo = new window.AMap.Geolocation({enableHighAccuracy:true, timeout:12000, convert:true, noIpLocate:3, GeoLocationFirst:true, maximumAge:0});
+        geo.getCurrentPosition(function(status, result){
+          if (!mapIsCurrent(seq)) return;
+          clearTimeout(addressMap.timer);
+          if (status !== 'complete' || !result || !result.position){ failed(); return; }
+          mapPick(result.position.getLng(), result.position.getLat());
+        });
+      } catch(error){ failed(); }
+    });
+  } catch(error){ failed(); }
+}
+function initAddressMap(){
+  var session = addressMap.session;
+  var seq = mapBegin('地图加载中…');
+  addressMap.ready = false; mapRender();
+  if (addressMap.map) addressMap.map.destroy();
+  addressMap.map = null; addressMap.marker = null;
+  $('addressMapCanvas').replaceChildren();
+  loadAddressMapSdk().then(function(sdk){
+    if (!mapIsCurrent(seq) || session !== addressMap.session) return;
+    var d = state.resolved;
+    var center = d && validMapPoint(d.longitude,d.latitude) ? [d.longitude,d.latitude] : null;
+    addressMap.map = new sdk.Map($('addressMapCanvas'), center ? {zoom:16, center:center} : {zoom:11});
+    addressMap.marker = new sdk.Marker({draggable:true, position:center || addressMap.map.getCenter()});
+    addressMap.map.add(addressMap.marker);
+    addressMap.map.on('click', function(e){ mapPick(e.lnglat.getLng(), e.lnglat.getLat()); });
+    addressMap.marker.on('dragend', function(e){ mapPick(e.lnglat.getLng(), e.lnglat.getLat()); });
+    addressMap.ready = true; addressMap.busy = false;
+    $('addressMapStatus').textContent = '请搜索地点或在地图上选点';
+    mapRender();
+    if (center) mapPick(center[0], center[1]);
+  }).catch(function(error){
+    if (!mapIsCurrent(seq)) return;
+    addressMap.busy = false;
+    $('addressMapStatus').textContent = '表单地址已保留';
+    mapError(error.message || '地图加载失败', initAddressMap); mapRender();
+  });
+}
+function openAddressMap(){
+  if (state.submitting || addressMap.open) return;
+  addressMap.open = true; addressMap.session++;
+  $('addressMapKeyword').value = $('fAddress').value;
+  $('addressMapResults').replaceChildren();
+  $('addressMapOverlay').hidden = false;
+  $('viewForm').inert = true;
+  addressMap.bodyOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+  initAddressMap();
+}
+function closeAddressMap(){
+  if (!addressMap.open) return;
+  addressMap.open = false; addressMap.session++; addressMap.seq++;
+  clearTimeout(addressMap.timer);
+  if (addressMap.map) addressMap.map.destroy();
+  addressMap.map = null; addressMap.marker = null; addressMap.selected = null;
+  addressMap.ready = false; addressMap.busy = false;
+  $('addressMapOverlay').hidden = true; $('viewForm').inert = false;
+  document.body.style.overflow = addressMap.bodyOverflow;
+}
+$('btnAddressMap').addEventListener('click', openAddressMap);
+$('addressMapSearch').addEventListener('click', searchAddressMap);
+$('addressMapLocate').addEventListener('click', locateAddressMap);
+$('addressMapRetry').addEventListener('click', function(){ if (addressMap.retry) addressMap.retry(); });
+$('addressMapCancel').addEventListener('click', closeAddressMap);
+$('addressMapOverlay').addEventListener('click', function(e){ if (e.target === this) closeAddressMap(); });
+$('addressMapKeyword').addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); searchAddressMap(); } });
+$('addressMapKeyword').addEventListener('input', function(){
+  /* 新搜索词使旧搜索、定位及解析响应失效，必须重新明确选择。 */
+  if (addressMap.ready){ mapBegin('请点击搜索或在地图上选点'); addressMap.busy = false; }
+  $('addressMapResults').replaceChildren(); mapRender();
+});
+document.addEventListener('keydown', function(e){ if (addressMap.open && e.key === 'Escape'){ e.preventDefault(); closeAddressMap(); } });
+$('addressMapConfirm').addEventListener('click', function(){
+  if (!addressMap.open || !addressMap.selected || addressMap.busy || !addressMap.ready) return;
+  var d = addressMap.selected;
+  clearTimeout(resolveTimer); ++resolveSeq;
+  clearResolvedAddress(); setAddressError('');
+  $('fAddress').value = d.serviceAddress;
+  $('fAddress').closest('.control').classList.remove('invalid');
+  state.province = d.province; state.city = d.city; state.district = d.district; state.town = d.town;
+  state.resolved = d; state.addressSource = 'map';
+  $('fAddressResolved').hidden = false;
+  $('fAddressResolved').textContent = '地图已选：' + [d.province,d.city,d.district,d.town].join(' ') + '（经度 ' + d.longitude + '，纬度 ' + d.latitude + '）';
+  closeAddressMap(); loadManager();
+});
 
 // 车场联系人联系方式：仅做非空校验（与 PC 端一致，不再限 11 位手机号）
 
@@ -1122,6 +1366,7 @@ function buildTicketPayload(){
     district: state.district || '', town: state.town || '',
     latlng: state.resolved ? (state.resolved.longitude + ',' + state.resolved.latitude) : '',
     address: $('fAddress').value.trim(),
+    addressSource: state.addressSource === 'map' ? 'map' : 'text',
     contact: $('fContact').value.trim(),
     contactPhone: $('fContactPhone').value.trim(),
     operator: $('fOperator').value.trim(),
@@ -1167,6 +1412,7 @@ function submitTicketToApi(p){
   var lng = parseFloat(ll[0]), lat = parseFloat(ll[1]);
   var body = {
     contractId: p.erpContractId,   /* 合同 UUID（ensure 落地后的本地 dly_contract id） */
+    addressSource: p.addressSource === 'map' ? 'map' : 'text',
     /* orderNo 已下线：服务端自动从合同行带出 */
     needConstruction: false,
     debugMode: 'none',
@@ -1231,6 +1477,7 @@ function submitTicketToApi(p){
 /* ---------- 提交主流程 ---------- */
 $('ticketForm').addEventListener('submit', function(e){
   e.preventDefault();
+  if (state.submitting || addressMap.open) return;
   var errs = validateForm();
   if (errs.length){
     showToast('请完善：' + errs.slice(0,3).join('、') + (errs.length>3 ? ' 等 ' + errs.length + ' 项' : ''));
@@ -1302,6 +1549,8 @@ $('btnGoPc').addEventListener('click', function(){
 });
 
 function resetForm(){
+  clearTimeout(resolveTimer); ++resolveSeq; closeAddressMap();
+  state.addressSource = 'text';
   state.contract = null; state.sla = null;
   state.province = null; state.city = null; state.district = null; state.town = ''; state.resolved = null;
   $('ticketForm').reset();

@@ -18,6 +18,73 @@ export interface ResolvedServiceAddress {
   latitude: number;
 }
 
+const addressKeys = ['serviceAddress', 'province', 'city', 'district', 'town', 'longitude', 'latitude'] as const;
+type AddressValues = Omit<ResolvedServiceAddress, 'longitude' | 'latitude'> & {
+  longitude: number | null;
+  latitude: number | null;
+};
+
+export function serviceAddressChanged(before: AddressValues, after: AddressValues): boolean {
+  return addressKeys.some(key => before[key] !== after[key]);
+}
+
+export function validateAddressSource(source: unknown): asserts source is 'map' | 'text' | undefined {
+  if (source !== undefined && source !== 'map' && source !== 'text')
+    throw new BadRequestException('地址来源不正确');
+}
+
+function validateCoordinates(longitude: unknown, latitude: unknown): { longitude: number; latitude: number } {
+  if (typeof longitude !== 'number' || typeof latitude !== 'number' ||
+      !Number.isFinite(longitude) || !Number.isFinite(latitude) ||
+      Math.abs(longitude) > 180 || Math.abs(latitude) > 90)
+    throw new BadRequestException('请选择有效位置');
+  return { longitude, latitude };
+}
+
+/** map/reverse 与建单、保存使用同一逆解析口径；不正向编码、不移动用户选点。 */
+export async function reverseServiceLocation(longitude: number, latitude: number): Promise<ResolvedServiceAddress> {
+  validateCoordinates(longitude, latitude);
+  const data = await amap('geocode/regeo', { location: longitude + ',' + latitude, extensions: 'base', radius: '100' });
+  const info = data.regeocode as {
+    formatted_address?: string | string[];
+    addressComponent?: { province?: string | string[]; city?: string | string[]; district?: string | string[]; township?: string | string[] };
+  } | undefined;
+  const component = info?.addressComponent;
+  const province = first(component?.province);
+  const city = municipalityCity(province, first(component?.city));
+  const district = first(component?.district);
+  const serviceAddress = first(info?.formatted_address).trim();
+  if (!province || !city || !district || !serviceAddress)
+    throw new BadRequestException('该位置未能解析完整地址和省市区，请补充地址或重新选点');
+  return { longitude, latitude, province, city, district, town: first(component?.township), serviceAddress };
+}
+
+/** 来源只是校验分流；所有地址仍由服务端重新核验。 */
+export async function validateServiceAddress(values: AddressValues, source?: 'map' | 'text'): Promise<void> {
+  validateAddressSource(source);
+  const { longitude, latitude } = validateCoordinates(values.longitude, values.latitude);
+  if (!values.serviceAddress.trim()) throw new BadRequestException('请填写服务地址');
+  if (source === 'map') {
+    const resolved = await reverseServiceLocation(longitude, latitude);
+    if ((['province', 'city', 'district', 'town'] as const).some(key =>
+      resolved[key] !== values[key]))
+      throw new BadRequestException('所选坐标与行政区不一致，请重新选点确认');
+    if (resolved.serviceAddress !== values.serviceAddress.trim())
+      throw new BadRequestException('服务地址与所选坐标的解析地址不一致，请重新选点确认');
+    return;
+  }
+  const resolved = await resolveServiceAddress(values.serviceAddress);
+  const same = (left: string, right: string) =>
+    left === right || (left && right && (left.includes(right) || right.includes(left)));
+  if (!same(resolved.province, values.province) || !same(resolved.city, values.city) ||
+      !same(resolved.district, values.district))
+    throw new BadRequestException('服务地址与识别结果不一致（识别为' +
+      resolved.province + resolved.city + resolved.district + '），请重新识别后再提交');
+  if (Math.abs(resolved.longitude - longitude) > 0.01 ||
+      Math.abs(resolved.latitude - latitude) > 0.01)
+    throw new BadRequestException('服务地址与坐标不一致，请重新识别后再提交');
+}
+
 /** v3 geocode/geo 返回扁平字段；省市可能返回空数组（直辖市等场景）。 */
 interface AmapGeocode {
   formatted_address?: string | string[];
