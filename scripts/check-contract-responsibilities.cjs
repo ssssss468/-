@@ -104,5 +104,76 @@ async function live() {
     firstPage: list.items.length, selectedContract: chosen.contractNo, selectedBatchCount: batches.total,
     originalVerified: true, projectScopeVerified: Boolean(projectId) }));
 }
-(async () => { await unit(); if (process.argv.includes('--live')) await live(); })()
+async function background() {
+  const { PgDialect } = require('drizzle-orm/pg-core');
+  const { gzipSync } = require('node:zlib');
+  const { performance } = require('node:perf_hooks');
+  const { setTimeout: wait } = require('node:timers/promises');
+  const dialect = new PgDialect();
+  const tables = [
+    [row('recClauseDemo', { 合同号: 'DEMO-1', 条款名称: '演示条款' })],
+    [row('recBatchDemo', { 合同号: 'DEMO-1', 服务责任名称: '演示批次', 起算规则: '设备发货日', 出库单号: 'DEMO-OUT' })],
+  ];
+  const encoded = gzipSync(JSON.stringify(tables)).toString('base64');
+  let snapshot = { payload: encoded, version: '2026-12-15T01:00:00Z', age: 1000 }, lease;
+  const database = { execute: async query => {
+    const {sql, params} = dialect.sqlToQuery(query);
+    if (sql.startsWith('select cache_key')) return [
+      ...(snapshot ? [{ ...snapshot, cache_key: params[2], payload: params[1] === snapshot.version ? null : snapshot.payload }] : []),
+      ...(lease ? [{ ...lease, cache_key: params[3] }] : []),
+    ];
+    if (sql.startsWith('insert') && sql.includes('returning cache_key')) {
+      if (lease && (lease.payload !== 'failed' || !params[2])) return [];
+      lease = { payload: params[1], age: 0 };
+      return [{}];
+    }
+    if (sql.startsWith('with held')) {
+      assert.equal(lease.payload, params[1]);
+      snapshot = { payload: params[3], age: 0, version: new Date().toISOString() };
+      lease = undefined;
+      return [{ version: snapshot.version }];
+    }
+    if (sql.startsWith('update')) { lease = { payload: 'failed', age: 0 }; return []; }
+    throw Error('Unexpected SQL');
+  } };
+  let fail = false, revision = 'DEMO-2';
+  const base = { search: async key => {
+    await wait(350);
+    if (fail && key === 'responsibilities') throw Error('演示 Base 故障');
+    const list = tables[key === 'responsibilityClauses' ? 0 : 1];
+    return { items: list.map(item => ({ ...item, fields: { ...item.fields, 合同号: revision } })) };
+  }, batchGet: async () => { throw Error('完整索引应直接返回批次详情'); } };
+  const old = new ContractResponsibilitiesService(base);
+  const candidate = new ContractResponsibilitiesService(base, database);
+  const measure = async action => { const start = performance.now(); const value = await action(); return [value, Math.round(performance.now() - start)]; };
+  const [baseline, beforeOpen] = await measure(() => old.list({}));
+  const [, beforeRefresh] = await measure(() => old.list({ refresh: true }));
+  const [first, afterOpen] = await measure(() => candidate.list({}));
+  assert.equal(first.items[0].contractNo, 'DEMO-1');
+  assert.equal(first.snapshotStatus, 'refreshing');
+  const [current, afterRefresh] = await measure(() => candidate.list({ refresh: true }));
+  assert.equal(current.items[0].contractNo, 'DEMO-1');
+  assert.ok(afterOpen < beforeOpen && afterRefresh < beforeRefresh);
+  await wait(420);
+  const made = await candidate.list({});
+  assert.equal(made.items[0].contractNo, baseline.items[0].contractNo);
+  const batch = await candidate.batches({ contractNo: 'DEMO-2' });
+  assert.equal(batch.items[0].values['出库单号'], 'DEMO-OUT');
+  fail = true;
+  revision = 'DEMO-3';
+  await candidate.list({ refresh: true });
+  await wait(420);
+  const broken = await new ContractResponsibilitiesService(base, database).list({});
+  assert.equal(broken.snapshotStatus, 'failed');
+  assert.equal(broken.items[0].contractNo, 'DEMO-2');
+  assert.equal(broken.snapshotUpdatedAt, made.snapshotUpdatedAt);
+  snapshot = undefined;
+  lease = undefined;
+  const [empty, startup] = await measure(() => new ContractResponsibilitiesService(base, database).list({}));
+  assert.equal(empty.snapshotStatus, 'preparing');
+  assert.equal(empty.total, 0);
+  await wait(420);
+  console.log(JSON.stringify({ baselineOpenMs: beforeOpen, baselineRefreshMs: beforeRefresh, snapshotOpenMs: afterOpen, snapshotRefreshMs: afterRefresh, noSnapshotResponseMs: startup, retainedAfterFailure: true }));
+}
+(async () => { await unit(); await background(); if (process.argv.includes('--live')) await live(); })()
   .catch(error => { console.error(error.message); process.exitCode = 1; });

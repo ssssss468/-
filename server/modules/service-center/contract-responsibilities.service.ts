@@ -1,7 +1,8 @@
 import { Inject, Optional } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { ReadCache } from './read-cache';
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ResponsibilitySnapshot, type SnapshotStatus } from './responsibility-snapshot';
+import { setInterval, clearInterval } from 'node:timers';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, type OnModuleInit, type OnModuleDestroy } from '@nestjs/common';
 import type {
   BusinessRecord, ContractResponsibilityBatchQuery, ContractResponsibilityBatchResult,
   ContractResponsibilityGroup, ContractResponsibilityQuery, ContractResponsibilityResult,
@@ -24,6 +25,8 @@ interface ResponsibilityIndex {
   clauses: BaseRow[];
   batches: BaseRow[];
   clauseContracts: Map<string, string>;
+  snapshotStatus?: SnapshotStatus;
+  snapshotUpdatedAt?: string;
 }
 interface ResponsibilityScope {
   index: ResponsibilityIndex;
@@ -65,18 +68,35 @@ export function matchesBatch(
 }
 
 @Injectable()
-export class ContractResponsibilitiesService {
-  private readonly reads: ReadCache;
+export class ContractResponsibilitiesService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(ContractResponsibilitiesService.name);
+  private readonly snapshot?: ResponsibilitySnapshot;
+  private timer?: NodeJS.Timeout;
+  private indexedRows?: { rows: [BaseRow[], BaseRow[]]; index: ResponsibilityIndex };
   constructor(private readonly base: BaseRepository, @Optional() @Inject(DRIZZLE_DATABASE) db?: PostgresJsDatabase) {
-    this.reads = new ReadCache(db);
+    if (db) this.snapshot = new ResponsibilitySnapshot(db, [CLAUSE_INDEX_FIELDS, BATCH_INDEX_FIELDS]);
   }
+  onModuleInit() {
+    if (!this.snapshot || !this.base.configured()) return;
+    const tick = () => { void this.readSnapshot(false).catch(() => this.logger.warn('责任索引后台检查失败')); };
+    tick();
+    this.timer = setInterval(tick, 30_000);
+    this.timer.unref();
+  }
+
+  onModuleDestroy() {
+    clearInterval(this.timer);
+  }
+
   private cached?: { expires: number; value: ResponsibilityIndex };
   private loading?: Promise<ResponsibilityIndex>;
   recordCreated(row: BaseRow): void {
-    if (!this.cached) return;
-    const batches: BaseRow[] = this.cached.value.batches;
+    const complete = this.indexedRows?.index ?? this.cached?.value;
+    if (!complete) { this.queueRefresh(true); return; }
+    const batches = complete.batches;
     const position: number = batches.findIndex((item: BaseRow) => item.record_id === row.record_id);
     if (position < 0) batches.push(row); else batches[position] = row;
+    this.queueRefresh(true);
   }
 
   private async all(key: BaseTableKey, fields: string[]): Promise<BaseRow[]> {
@@ -86,7 +106,8 @@ export class ContractResponsibilitiesService {
     do {
       const page: RowsResult = await this.base.search(key, fields,
         { conjunction: 'and', conditions: [] }, cursor, 500);
-      rows.push(...(page.items ?? []));
+      if (!Array.isArray(page.items)) throw new ConflictException('服务责任索引返回不完整');
+      rows.push(...page.items);
       if (!page.has_more) break;
       if (!page.page_token || tokens.has(page.page_token))
         throw new ConflictException('服务责任分页异常，请刷新重试');
@@ -97,10 +118,11 @@ export class ContractResponsibilitiesService {
   }
 
   private async index(refresh = false): Promise<ResponsibilityIndex> {
+    if (this.snapshot) return this.readSnapshot(refresh);
     if (this.loading) return this.loading;
     if (!refresh && this.cached && this.cached.expires > Date.now()) return this.cached.value;
     this.cached = undefined;
-    const pending: Promise<ResponsibilityIndex> = this.loadIndex(refresh);
+    const pending = this.loadRows().then(rows => this.makeIndex(rows));
     this.loading = pending;
     try {
       const value: ResponsibilityIndex = await pending;
@@ -109,16 +131,41 @@ export class ContractResponsibilitiesService {
     } finally { this.loading = undefined; }
   }
 
-  private async loadIndex(refresh: boolean): Promise<ResponsibilityIndex> {
-    // Cache lightweight metadata server-side; originals and batch details are loaded on selection.
-    const [clauses, batches]: [BaseRow[], BaseRow[]] = await this.reads.read(
-      ['responsibility-v1', CLAUSE_INDEX_FIELDS, BATCH_INDEX_FIELDS], 120, () => Promise.all([
+  private loadRows(): Promise<[BaseRow[], BaseRow[]]> {
+    return Promise.all([
       this.all('responsibilityClauses', CLAUSE_INDEX_FIELDS),
-      this.all('responsibilities', BATCH_INDEX_FIELDS),
-    ]), refresh, 780);
-    const clauseContracts: Map<string, string> = new Map(clauses.map((row: BaseRow) =>
-      [row.record_id || '', text(row.fields['合同号']).trim()]));
+      this.all('responsibilities', [...BATCH_INDEX_FIELDS, '起算规则', '出库单号']),
+    ]);
+  }
+
+  private makeIndex([clauses, batches]: [BaseRow[], BaseRow[]]): ResponsibilityIndex {
+    const clauseContracts = new Map(clauses.map(row => [row.record_id || '', text(row.fields['合同号']).trim()]));
     return { clauses, batches, clauseContracts };
+  }
+
+  private queueRefresh(manual: boolean) {
+    this.snapshot?.enqueue(() => this.loadRows(), manual, () => this.logger.warn('服务责任索引重建失败，保留上一份完整索引'));
+  }
+
+  private async readSnapshot(refresh: boolean): Promise<ResponsibilityIndex> {
+    const source = this.snapshot!;
+    let current: Awaited<ReturnType<ResponsibilitySnapshot['read']>>;
+    try { current = await source.read(); }
+    catch { current = { snapshot: source.lastComplete(), stale: true, retry: true, status: 'failed' }; }
+    const { snapshot } = current;
+    const shouldRefresh = current.status !== 'refreshing' && (refresh || (current.stale && current.retry));
+    if (shouldRefresh) this.queueRefresh(refresh);
+    if (!snapshot) return {
+      ...this.makeIndex([[], []]),
+      snapshotStatus: current.status === 'failed' && !refresh ? 'failed' : 'preparing',
+    };
+    if (this.indexedRows?.rows !== snapshot.rows)
+      this.indexedRows = { rows: snapshot.rows, index: this.makeIndex(snapshot.rows) };
+    return {
+      ...this.indexedRows.index,
+      snapshotStatus: shouldRefresh ? 'refreshing' : current.status,
+      snapshotUpdatedAt: new Date(snapshot.version).toISOString(),
+    };
   }
 
   private async scope(query: ContractResponsibilityQuery): Promise<ResponsibilityScope> {
@@ -216,6 +263,7 @@ export class ContractResponsibilitiesService {
     const offset: number = this.offset(query.cursor), size: number = query.pageSize ?? 12;
     const end: number = offset + size;
     return { items: groups.slice(offset, end), total: groups.length, hasMore: end < groups.length,
+      snapshotStatus: scope.index.snapshotStatus, snapshotUpdatedAt: scope.index.snapshotUpdatedAt,
       nextCursor: end < groups.length ? String(end) : undefined,
       unassignedCount: query.contractType || query.clauseStatus ? 0
         : this.matchingRows('', [], batchMap.get('') ?? [], query).length };
@@ -233,7 +281,13 @@ export class ContractResponsibilitiesService {
     rows.sort((a: BaseRow, b: BaseRow) => (b.record_id || '').localeCompare(a.record_id || ''));
     const offset: number = this.offset(query.cursor), size: number = query.pageSize ?? 20;
     const selectedIds: string[] = rows.slice(offset, offset + size).map((row: BaseRow) => row.record_id || '');
-    const details: BaseRow[] = await this.base.batchGet('responsibilities', selectedIds);
+    const selected = rows.slice(offset, offset + size);
+    // A snapshot published by this release contains the same columns as the batch cards.
+    const details: BaseRow[] = scope.index.snapshotUpdatedAt && this.snapshot?.hasDetails(scope.index.snapshotUpdatedAt)
+      ? selected : await this.base.batchGet('responsibilities', selectedIds).catch(error => {
+        if (!scope.index.snapshotUpdatedAt) throw error;
+        return selected;
+      });
     const byId: Map<string, BaseRow> = new Map(details.map((row: BaseRow) => [row.record_id || '', row]));
     const items: BusinessRecord[] = selectedIds.flatMap((id: string) => {
       const row: BaseRow | undefined = byId.get(id);

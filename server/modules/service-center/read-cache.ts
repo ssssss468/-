@@ -37,7 +37,7 @@ export class ReadCache {
             on conflict(cache_key) do update set payload=excluded.payload, _updated_at=now()`);
           if (Date.now() - this.lastCleanup > 3600000) {
             this.lastCleanup = Date.now();
-            await db.execute(sql`delete from service_read_cache where _updated_at < now() - interval '1 day'`);
+            await db.execute(sql`delete from service_read_cache where cache_key not like 'ledger:%' and _updated_at < now() - interval '1 day'`);
           }
         } catch { this.logger.warn('Archive read cache write unavailable'); }
         return value;
