@@ -1,6 +1,6 @@
 # 01 交付工单 PC 与下游详情移除运营方信息
 
-Status: ready-for-agent
+Status: wontfix
 
 **What to build**
 
@@ -21,3 +21,5 @@ None (can start immediately).
 2026-12-15 用户确认派单完成开发。进度与审查结果后续追加。
 
 2026-12-15 已实现、主会话审查并发布，release 7719520116631784385 finished @81cf899。验收范围与边界见 verification.md。
+
+2026-12-15 用户更正要求保留字段，删除需求已撤销并恢复上线，release 7719524371446696891 @276ee4d。原实现记录保留供追溯。
