@@ -50,6 +50,7 @@ export const constructionStateSchema = z
       .nullable()
       .default(null),
     submittedAt: z.string().nullable().default(null),
+    checklistPolicyVersion: z.literal(1).optional(),
     completedAt: z.string().nullable().default(null),
     customerToken: z.string().nullable().default(null),
     customerReceivedAt: z.string().nullable().default(null),
@@ -119,6 +120,7 @@ export const CONSTRUCTION_BASE_REQUIREMENTS: ConstructionRequirement[] = [
   { key: 'front', label: '设备正面照', min: 4, max: 4, stage: 'finish' },
   { key: 'angle', label: '设备左右45°照', min: 4, max: 4, stage: 'finish' },
   { key: 'route', label: '完工线路走向图', min: 1, max: 1, stage: 'finish' },
+  { key: 'checklist', label: '施工检查清单', min: 1, max: 2, stage: 'finish' },
 ];
 export interface CustomerAcceptanceView {
   ticketNo: string;
