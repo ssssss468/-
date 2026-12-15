@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Execution:** completed, isolated-browser-passed, production-end-to-end-pending
+
 - [ ] 三项任务的保存、完成、缺项和未签到提示与服务端校验一致，刷新后保存结果及完成标记准确。
 - [ ] 只有前三项完成且符合条件才可提交回单，客户评价显示二维码等待及客户提交后的回读状态。
 - [ ] 暂存签退不把回程打卡标为已完成，回单后回程打卡的入口、结果和状态清楚。

@@ -78,7 +78,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  }
  const goToAssociation = () => {
    if (!associationDetails.current) return;
-  associationDetails.current.open = true;
+   associationDetails.current.open = true;
    associationDetails.current.scrollIntoView({ behavior:'smooth', block:'start' });
  };
  const arrival = (index: number) => {

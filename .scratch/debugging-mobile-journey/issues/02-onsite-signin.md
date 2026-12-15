@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Execution:** completed, isolated-browser-passed, production-end-to-end-pending
+
 - [ ] 手机端依次完成预约、关联、出发、拍照签到，按钮与服务端允许的状态一致，缺档案有可理解的提示。
 - [ ] 签到提交后刷新回读到场时间、文字地址、照片和到访次数。提交前更正到场时间保留原记录和历史。
 - [ ] 暂存签退后可再次出发并签到，两个到访记录不互相覆盖，重复点击不产生重复记录。

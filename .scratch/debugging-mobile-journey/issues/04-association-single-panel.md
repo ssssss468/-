@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Execution:** completed, isolated-browser-passed
+
 - [ ] 点击选择、保存及刷新关联资料时，页面始终只有一份关联面板。
 - [ ] 保存后数量、选项和签到前置状态一致，刷新回读相同。
 - [ ] 未保存选择仍受离开保护，版本冲突不产生重复表单。

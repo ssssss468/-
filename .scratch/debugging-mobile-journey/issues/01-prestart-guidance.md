@@ -6,6 +6,8 @@
 
 **Status:** ready-for-agent
 
+**Execution:** completed, isolated-browser-passed, production-readonly-confirmed
+
 - [ ] 施工阶段的调试任务进度不误报为可办理的待关联状态，执行页不引导用户在此时关联或签到。
 - [ ] 进入调试节点后页面及列表刷新回读实际状态，指定调试人员可办理，协助人员仍只读。
 - [ ] 服务端继续拒绝施工阶段的调试命令，页面提示与拒绝原因一致。
