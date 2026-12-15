@@ -52,7 +52,7 @@ export default function ConstructionExecutionPanel({
         })
       ).data,
     retry: false,
-    refetchInterval: 15000,
+    refetchInterval: current => current.state.data?.state.submittedAt ? 15000 : false,
   });
   const [stage, setStage] = useState<ConstructionStep>('appointment'),
     [draft, setDraft] = useState<ConstructionDraft | null>(null),
@@ -126,7 +126,7 @@ export default function ConstructionExecutionPanel({
         body.action === 'save' ? '暂存成功' : body.action === 'submit' ? '提交成功，已进入施工审核' : body.action === 'sign' ? '已签到' : '已保存',
       );
     },
-    onError: (error, body) => { if(body.action==='correctArrival'||body.action==='sign')void query.refetch(); if (body.action !== 'appointment') toast.error(getErrorMessage(error, '施工操作失败')); },
+    onError: (error, body) => { if(body.action==='correctArrival'||body.action==='sign'||body.action==='submit')void query.refetch(); if (body.action !== 'appointment') toast.error(getErrorMessage(error, '施工操作失败')); },
   });
   const qrAttempted=useRef(false);
   useEffect(()=>{if(stage!=='customer'){qrAttempted.current=false;return;}if(!readOnly&&doc?.needsCustomer&&!doc.state.customerToken&&!doc.state.customerReceivedAt&&!mutation.isPending&&!qrAttempted.current){qrAttempted.current=true;mutation.mutate({action:'qr',revision:doc.revision});}},[stage,doc?.needsCustomer,doc?.state.customerToken,readOnly,mutation.isPending]);
@@ -143,7 +143,7 @@ export default function ConstructionExecutionPanel({
         category,
         file: {
           name: file.name,
-          url: result.data.download_url,
+          url: resolveAppUrl(result.data.download_url),
           filePath: result.data.file_path ?? path,
         },
       };
@@ -204,8 +204,9 @@ export default function ConstructionExecutionPanel({
     mutation.mutate({ action, revision: doc.revision, draft });
   }
   const missing = constructionMissingItems(doc.requirements, draft);
-  const canSubmit = signed && !constructionSubmitErrors(doc,draft).length;
-  const materials = stage === 'execution' || stage === 'finish';
+  const canSubmit = signed && Boolean(doc.appointmentAt) && !constructionSubmitErrors(doc,draft).length;
+  const materials = stage === 'execution' || stage === 'process' || stage === 'finish';
+  const budgetItems = doc.budgetItems ?? [];
   const blockers = missing.filter(item => stage === 'finish' || item.stage === stage);
   const recordedAt = doc.state.signIn?.time ?? ticket.checkinAt;
   const qrBlock = doc.needsCustomer ? (
@@ -276,8 +277,22 @@ export default function ConstructionExecutionPanel({
           )}
         </div>
       ) : null}
-      {stage === 'execution' || stage === 'finish' ? (
+      {materials ? (
         <div className="space-y-5">
+          {stage === 'process' && (
+            <section className="space-y-2">
+              <h3 className="font-medium">施工清单逐项资料</h3>
+              {budgetItems.map(item => (
+                <p key={item.key} className="text-sm">
+                  第 {item.row} 行 · {item.name} · 合计 {item.quantity}
+                  {item.photo && <span className="block text-muted-foreground">{item.photo}</span>}
+                </p>
+              ))}
+              {!budgetItems.length && doc.requirementsReady && !doc.state.submittedAt && (
+                <p className="text-sm text-muted-foreground">清单中没有合计数量大于 0 的明细。</p>
+              )}
+            </section>
+          )}
           {doc.requirements
             .filter((rule) => rule.stage === stage)
             .map((rule) => (
@@ -333,7 +348,7 @@ export default function ConstructionExecutionPanel({
                 ) : null}
               </section>
             ))}
-          {stage === 'execution' ? (
+          {stage === 'process' ? (
             <>
               <h3 data-missing="hiddenRecords" tabIndex={-1} className="scroll-mt-16 font-medium focus:ring-2 focus:ring-primary">隐蔽工程随工记录表</h3>
               {!locked && missing.some(item => item.key === 'hiddenRecords') && <p className="text-sm text-muted-foreground">至少填写一条记录，各项必填，数量不得小于 0。</p>}
@@ -403,25 +418,58 @@ export default function ConstructionExecutionPanel({
                   onChange={(event) => update({ ...draft, progressNote: event.target.value })}
                 />
               </label>
-              {doc.state.progress.map((entry, index) => (
+              {(doc.state.progress ?? []).map((entry, index) => (
                 <p key={index} className="text-sm">
                   {formatDateTime(entry.time)}：{entry.pct}% {entry.note}
                 </p>
               ))}
             </>
           ) : null}
-          {!doc.requirementsReady ? (
-            <p className="text-sm text-muted-foreground">施工清单逐项校验待接入，可先保存资料。</p>
-          ) : null}
+          {!doc.requirementsReady && !locked && (
+            <div role="alert" className="space-y-2 text-sm text-destructive">
+              <p>{doc.budgetError || '施工清单校验尚未就绪'}，可先暂存资料。</p>
+              <Button variant="outline" disabled={busy || query.isFetching} onClick={() => void query.refetch()}>重新读取清单</Button>
+            </div>
+          )}
 
         </div>
       ) : null}
+      {materials && (doc.state.submissions?.length ?? 0) > 0 && (
+        <section className="space-y-3 border-t pt-4">
+          <h3 className="font-medium">施工提交记录</h3>
+          {doc.state.submissions.map((submission, index) => (
+            <details key={index} className="space-y-2 rounded-lg border p-3 text-sm">
+              <summary className="cursor-pointer">
+                第 {index + 1} 次提交 · {formatDateTime(submission.submittedAt)} ·
+                {submission.review.result === 'pending' ? '待审核' : submission.review.result === 'approved' ? '已通过' : '已退回'}
+              </summary>
+              {submission.review.reason && <p>审核说明：{submission.review.reason}</p>}
+              <a className="text-primary underline" href={submission.sourceUrl} target="_blank" rel="noreferrer">本次施工清单</a>
+              {submission.budget.map(item => (
+                <p key={item.key}>第 {item.row} 行 · {item.name} · 合计 {item.quantity} · {item.photo || '无附加拍照要求'}</p>
+              ))}
+              {Object.entries(submission.draft.files).map(([category, files]) => (
+                <div key={category} className="space-y-2">
+                  <p>{submission.budget.find(item => item.key === category)?.name
+                    || doc.requirements.find(rule => rule.key === category)?.label
+                    || '历史施工资料'}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {files.map((file, fileIndex) => (
+                      <TicketAttachment key={fileIndex} url={file.url} name={file.name} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </details>
+          ))}
+        </section>
+      )}
       {materials && !locked && (
         <footer className="space-y-3 border-t pt-4">
-          {(!signed && stage === 'finish' || blockers.length > 0) && (
+          {((!signed || !doc.appointmentAt) && stage === 'finish' || blockers.length > 0) && (
             <div className="space-y-1 text-sm">
               <p className="font-medium">待补资料 · 点击前往</p>
-              {!signed && stage === 'finish' && (
+              {(!signed || !doc.appointmentAt) && stage === 'finish' && (
                 <Button variant="ghost" className="text-primary px-0" disabled={busy} onClick={() => jump(doc.appointmentAt ? 'sign' : 'appointment')}>
                   {doc.appointmentAt ? '完成签到' : '先预约上门，再签到'}
                 </Button>
@@ -430,7 +478,7 @@ export default function ConstructionExecutionPanel({
                 <Button key={item.key} variant="ghost" disabled={busy}
                   className="h-auto w-full justify-start whitespace-normal px-0 text-left text-primary"
                   onClick={() => jump(item.stage, item.key)}>
-                  {item.stage !== stage ? '施工影像 · ' : ''}{item.label}
+                  {item.stage !== stage ? ({ execution: '施工前影像 · ', process: '施工过程影像 · ', finish: '完工影像 · ' } as Record<string,string>)[item.stage] : ''}{item.label}
                 </Button>
               ))}
             </div>
@@ -446,7 +494,9 @@ export default function ConstructionExecutionPanel({
             {stage === 'finish'
               ? <Button className="min-h-11 flex-[2]" disabled={busy || !canSubmit}
                   onClick={() => saveMaterials('submit')}>提交施工资料</Button>
-              : <Button className="min-h-11 flex-[2]" disabled={busy} onClick={() => jump('finish')}>前往完工影像</Button>}
+              : <Button className="min-h-11 flex-[2]" disabled={busy} onClick={() => jump(stage === 'execution' ? 'process' : 'finish')}>
+                  {stage === 'execution' ? '前往施工过程影像' : '前往完工影像'}
+                </Button>}
           </div>
         </footer>
       )}

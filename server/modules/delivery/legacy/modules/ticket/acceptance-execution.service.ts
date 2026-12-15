@@ -103,6 +103,7 @@ export class AcceptanceExecutionService {
   async notify(id:string){try{await this.sendNotification(id);}catch{/* Preserve committed workflow state; the durable task is retried independently. */}}
   private async sendNotification(id:string){
     const {row,job}=await this.job(id);
+    if(job.requirement==='online')return;
     if(job.card==='sent'||job.state==='complete'||job.attempts>=5||(job.nextAttemptAt&&Date.parse(job.nextAttemptAt)>Date.now()))return;
     const leased=JSON.stringify({...job,card:'sending',nextAttemptAt:new Date(Date.now()+120000).toISOString()});
     const claimed=await this.db.update(sysParam).set({paramValue:leased,updatedAt:new Date()}).where(and(eq(sysParam.paramKey,key(id)),eq(sysParam.paramValue,row.paramValue))).returning({id:sysParam.id});
@@ -116,7 +117,7 @@ export class AcceptanceExecutionService {
       if(!receiver)throw new Error('验收人员飞书身份未匹配');
       const data=await this.bot.associationCard(receiver,{
         header:{template:'blue',title:{tag:'plain_text',content:'交付工单：请提交验收资料'}},
-        elements:[{tag:'div',text:{tag:'plain_text',content:'工单号：'+ticketRow.ticketNo+'\n'+ticketRow.title+'\n'+(job.requirement==='online'?'线上验收':'线下验收－客户模板')+'，请上传附件并提交，完成本工单验收节点。'}},
+        elements:[{tag:'div',text:{tag:'plain_text',content:'工单号：'+ticketRow.ticketNo+'\n'+ticketRow.title+'\n线下验收－客户模板，请上传附件并提交，完成本工单验收节点。'}},
         {tag:'action',actions:[{tag:'button',type:'primary',text:{tag:'plain_text',content:'查看执行工单'},url:'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/'+id+'?category=acceptance&task=acceptance'}]}],
       },'accept-'+id,'user_id');
       job.card='sent';job.messageId=data.message_id;delete job.error;
@@ -126,7 +127,7 @@ export class AcceptanceExecutionService {
     await this.db.insert(ticketLog).values({ticketId:id,operator:row.createdBy,action:'delivery_acceptance_notification',content:job.card==='sent'?'已向'+job.name+'个人推送验收任务（含具体交付工单入口）':'验收通知发送失败：'+job.error});
   }
   async retryPending(){
-    const rows=await this.db.select().from(sysParam).where(sql`${sysParam.paramKey} LIKE ${prefix+'%'} AND ${sysParam.paramValue}::jsonb->>'state'='pending' AND ${sysParam.paramValue}::jsonb->>'card'<>'sent' AND COALESCE((${sysParam.paramValue}::jsonb->>'attempts')::int,0)<5`).limit(100);
+    const rows=await this.db.select().from(sysParam).where(sql`${sysParam.paramKey} LIKE ${prefix+'%'} AND ${sysParam.paramValue}::jsonb->>'state'='pending' AND ${sysParam.paramValue}::jsonb->>'requirement'<>'online' AND ${sysParam.paramValue}::jsonb->>'card'<>'sent' AND COALESCE((${sysParam.paramValue}::jsonb->>'attempts')::int,0)<5`).limit(100);
     for(const row of rows)await this.notify(row.paramKey.slice(prefix.length));
   }
 }

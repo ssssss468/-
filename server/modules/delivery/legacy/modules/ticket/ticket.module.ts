@@ -23,6 +23,7 @@ import { BriefingService } from './briefing.service';
 import { DeliveryDispatchOpenapiController } from './delivery-dispatch.openapi.controller';
 import { ConstructionExecutionController, ConstructionCustomerController } from './construction-execution.controller';
 import { ConstructionExecutionService } from './construction-execution.service';
+import { ConstructionBudgetService } from '../../../construction-budget.service';
 import { Module } from '@nestjs/common';
 
 import { TicketController } from './ticket.controller';
@@ -39,7 +40,7 @@ import { SubsystemAssociationService } from './subsystem-association.service';
 @Module({
   imports:[ArchiveModule,ProjectModule,ServiceCenterModule],
   controllers: [AcceptanceExecutionController,DeliveryMapController,ProviderAssignmentController,ProjectAssociationController,ReviewScenesController,ReviewChatConfigController,MobileWorkController,DebuggingExecutionController,BriefingController,ConstructionExecutionController, ConstructionCustomerController, DeliveryDispatchOpenapiController, TicketController, TicketFlowController, DeliveryFieldsController],
-  providers: [DeliverySubsystemReader,SubsystemAssociationService,ReviewChatConfigService,ConstructionReviewNotificationsService,DebuggingReviewNotificationsService,DeliverySurveyApprovalService,ErpContractService,AcceptanceExecutionService,ProviderAssignmentService,ProjectAssociationService,ReviewScenesService,DebuggingExecutionService,BriefingService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
+  providers: [DeliverySubsystemReader,SubsystemAssociationService,ReviewChatConfigService,ConstructionReviewNotificationsService,DebuggingReviewNotificationsService,DeliverySurveyApprovalService,ErpContractService,AcceptanceExecutionService,ProviderAssignmentService,ProjectAssociationService,ReviewScenesService,DebuggingExecutionService,BriefingService,ConstructionBudgetService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
   exports: [TicketService],
 })
 export class TicketModule {}

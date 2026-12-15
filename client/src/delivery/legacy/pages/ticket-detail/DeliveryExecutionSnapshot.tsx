@@ -112,7 +112,9 @@ export function DeliveryExecutionSnapshot({ ticket }: { ticket: TicketDetail }) 
         {groups.map(([category, files]) => (
           <section key={category}>
             <h3 className="mb-2 text-sm font-medium">
-              {CONSTRUCTION_BASE_REQUIREMENTS.find((rule) => rule.key === category)?.label ??
+              {query.data.requirements.find((rule) => rule.key === category)?.label ??
+                CONSTRUCTION_BASE_REQUIREMENTS.find((rule) => rule.key === category)?.label ??
+                state.submittedBudget?.find((item) => item.key === category)?.name ??
                 '附件'}
             </h3>
             <div className="flex flex-wrap gap-3">
@@ -122,6 +124,35 @@ export function DeliveryExecutionSnapshot({ ticket }: { ticket: TicketDetail }) 
             </div>
           </section>
         ))}
+        {(state.submissions?.length ?? 0) > 0 && (
+          <section className="space-y-3">
+            <h3 className="text-sm font-medium">施工提交记录</h3>
+            {state.submissions.map((submission, index) => (
+              <details key={index} className="space-y-2 rounded-lg border p-3 text-sm">
+                <summary className="cursor-pointer">
+                  第 {index + 1} 次提交 · {formatDateTime(submission.submittedAt)} ·
+                  {submission.review.result === 'pending' ? '待审核' : submission.review.result === 'approved' ? '已通过' : '已退回'}
+                </summary>
+                {submission.review.reason && <p>审核说明：{submission.review.reason}</p>}
+                {submission.budget.map(item => (
+                  <p key={item.key}>第 {item.row} 行 · {item.name} · 合计 {item.quantity} · {item.photo || '无附加拍照要求'}</p>
+                ))}
+                {Object.entries(submission.draft.files).map(([category, files]) => (
+                  <section key={category}>
+                    <h4>{submission.budget.find(item => item.key === category)?.name
+                      || CONSTRUCTION_BASE_REQUIREMENTS.find(rule => rule.key === category)?.label
+                      || '历史施工资料'}</h4>
+                    <div className="flex flex-wrap gap-3">
+                      {files.map((file, fileIndex) => (
+                        <TicketAttachment key={fileIndex} url={file.url} name={file.name} />
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </details>
+            ))}
+          </section>
+        )}
         {state.customerReceivedAt ? (
           <p className="text-sm">客户已提交验收信息 · {formatDateTime(state.customerReceivedAt)}</p>
         ) : null}
