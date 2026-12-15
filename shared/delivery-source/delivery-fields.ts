@@ -81,10 +81,12 @@ export const deliveryFieldValuesSchema = z
     plannedConstructionEnd: optionalTime.default(''),
     constructionStaffId: optionalId.default(''),
     debugStaffId: optionalId.default(''),
-    /** 服务商确认页填写的「施工交底资料」（2026-12-15 由「施工项目清单」改名，存储键不变；单选，选项取施工管理后台底表）。 */
+    /** 服务商确认页填写的「施工交底资料」（2026-12-15 由「施工项目清单」改名，存储键不变；单选，选项取交底资料文档）。 */
     constructionProjectList: z.string().trim().max(200).default(''),
+    constructionProjectListUrl: z.union([z.url({ protocol: /^https?$/ }).max(3000), z.literal('')]).default(''),
     /** 服务商确认页填写的「调试交底资料」（2026-12-15 由「调试项目清单」改名，存储键不变；选了调试服务商才填写，单选）。 */
     debugProjectList: z.string().trim().max(200).default(''),
+    debugProjectListUrl: z.union([z.url({ protocol: /^https?$/ }).max(3000), z.literal('')]).default(''),
     /** 协助调试服务商：在工单调试执行页指派后回填工单并通知本人；与调试服务商并行，不改变调试服务商语义。 */
     assistDebugStaffId: optionalId.default(''),
     /** 服务商确认页填写的「施工清单」飞书在线文档链接，点击可直接查看。 */
