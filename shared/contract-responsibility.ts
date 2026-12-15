@@ -25,6 +25,8 @@ export interface ContractResponsibilityGroup {
 }
 
 export interface ContractResponsibilityResult {
+  snapshotStatus?: 'ready' | 'refreshing' | 'failed' | 'preparing';
+  snapshotUpdatedAt?: string;
   items: ContractResponsibilityGroup[];
   total: number;
   hasMore: boolean;

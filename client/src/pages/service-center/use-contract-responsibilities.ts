@@ -13,6 +13,10 @@ export function useResponsibilityContracts(query: ContractResponsibilityQuery, e
       return serviceCenter.responsibilityContracts({ ...query, refresh });
     },
     enabled,
+    refetchInterval: (query) => {
+      const state = query.state.data?.snapshotStatus;
+      return state === 'refreshing' || state === 'preparing' ? 4000 : state === 'failed' ? 15000 : false;
+    },
   });
   return { ...result, refresh: () => { fresh.current = true; return result.refetch(); } };
 }
