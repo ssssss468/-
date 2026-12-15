@@ -22,8 +22,8 @@ export default function ProviderAssignmentDetails({ data }: { data: Details }) {
     ['项目负责人', d.projectManagerName], ['预期施工开始时间', v.plannedConstructionStart],
     ['预期施工结束时间', v.plannedConstructionEnd], ['施工服务商', person(v.constructionStaffId)], ['调试服务商', person(v.debugStaffId)],
     ['施工清单', v.constructionChecklistUrl ? <UniversalLink className="break-all text-primary" to={v.constructionChecklistUrl} target="_blank" rel="noreferrer">点击查看文档</UniversalLink> : null],
-    ['施工项目清单', v.constructionProjectList || null],
-    ['调试项目清单', v.debugProjectList || null],
+    ['施工交底资料', v.constructionProjectList || null],
+    ['调试交底资料', v.debugProjectList || null],
   ];
   return <div className="space-y-6">
     <dl className="grid gap-5 sm:grid-cols-2">{rows.map(([label, value]) => <div key={String(label)} className="min-w-0 space-y-1">

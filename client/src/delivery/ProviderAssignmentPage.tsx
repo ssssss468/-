@@ -239,10 +239,10 @@ export default function ProviderAssignmentPage() {
                     </p>
                   ) : null}
                   {q.data.constructionProjectList ? (
-                    <p>施工项目清单：{q.data.constructionProjectList}</p>
+                    <p>施工交底资料：{q.data.constructionProjectList}</p>
                   ) : null}
                   {q.data.needsDebug && q.data.debugProjectList ? (
-                    <p>调试项目清单：{q.data.debugProjectList}</p>
+                    <p>调试交底资料：{q.data.debugProjectList}</p>
                   ) : null}
 
                 </div>
@@ -253,11 +253,11 @@ export default function ProviderAssignmentPage() {
                     e.preventDefault();
                     setError('');
                     if (!construction || !checklist.trim() || !constructionProject) {
-                      setError('请填写施工服务商、施工清单和施工项目清单');
+                      setError('请填写施工服务商、施工清单和施工交底资料');
                       return;
                     }
                     if (q.data.needsDebug && debug && !debugProject) {
-                      setError('填写了调试服务商时调试项目清单必填');
+                      setError('填写了调试服务商时调试交底资料必填');
                       return;
                     }
                     setBusy(true);
@@ -319,17 +319,17 @@ export default function ProviderAssignmentPage() {
                     )}
                   </div>
                   <div className="space-y-2">
-                    <Label>施工项目清单 *</Label>
+                    <Label>施工交底资料 *</Label>
                     <Select
                       value={constructionProject || undefined}
                       onValueChange={setConstructionProject}
                     >
-                      <SelectTrigger className="w-full" aria-label="施工项目清单">
-                        <SelectValue placeholder={projectLists.isLoading ? '正在加载…' : '请选择施工项目清单'} />
+                      <SelectTrigger className="w-full" aria-label="施工交底资料">
+                        <SelectValue placeholder={projectLists.isLoading ? '正在加载…' : '请选择施工交底资料'} />
                       </SelectTrigger>
                       <SelectContent className="max-h-60">
                         {projectLists.isLoading ? (
-                          <p className="p-2 text-sm text-muted-foreground">正在加载项目清单…</p>
+                          <p className="p-2 text-sm text-muted-foreground">正在加载交底资料选项…</p>
                         ) : projectLists.isError ? (
                           <p className="p-2 text-sm text-destructive">{getApiErrorMessage(projectLists.error)}</p>
                         ) : (
@@ -344,17 +344,17 @@ export default function ProviderAssignmentPage() {
                   </div>
                   {q.data.needsDebug && debug ? (
                     <div className="space-y-2">
-                      <Label>调试项目清单 *</Label>
+                      <Label>调试交底资料 *</Label>
                       <Select
                         value={debugProject || undefined}
                         onValueChange={setDebugProject}
                       >
-                        <SelectTrigger className="w-full" aria-label="调试项目清单">
-                          <SelectValue placeholder={projectLists.isLoading ? '正在加载…' : '请选择调试项目清单'} />
+                        <SelectTrigger className="w-full" aria-label="调试交底资料">
+                          <SelectValue placeholder={projectLists.isLoading ? '正在加载…' : '请选择调试交底资料'} />
                         </SelectTrigger>
                         <SelectContent className="max-h-60">
                           {projectLists.isLoading ? (
-                            <p className="p-2 text-sm text-muted-foreground">正在加载项目清单…</p>
+                            <p className="p-2 text-sm text-muted-foreground">正在加载交底资料选项…</p>
                           ) : projectLists.isError ? (
                             <p className="p-2 text-sm text-destructive">{getApiErrorMessage(projectLists.error)}</p>
                           ) : (
