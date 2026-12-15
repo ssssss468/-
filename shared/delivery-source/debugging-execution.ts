@@ -21,7 +21,7 @@ export const debuggingState=z.object({
   appointmentAt:z.string().nullable().default(null),
   departedAt:z.string().nullable().default(null),
   returnPunch:z.object({at:z.string(),longitude:z.number(),latitude:z.number(),staffId:z.string(),userId:z.string()}).nullable().default(null),
-  visits:z.array(z.object({departedAt:z.string().nullable().default(null),at:z.string(),longitude:z.number(),latitude:z.number(),staffId:z.string(),userId:z.string(),outAt:z.string().nullable(),outFile:debugFile.nullable(),signFile:debugFile})).default([]),
+  visits:z.array(z.object({departedAt:z.string().nullable().default(null),at:z.string(),longitude:z.number(),latitude:z.number(),address:z.string().default(''),staffId:z.string(),userId:z.string(),outAt:z.string().nullable(),outFile:debugFile.nullable(),signFile:debugFile})).default([]),
   receiptAt:z.string().nullable().default(null),customerToken:z.string().nullable().default(null),
   customerAt:z.string().nullable().default(null),reviewRequired:z.boolean().nullable().default(null),
   reviewResult:z.enum(['approved','returned']).nullable().default(null),reviewNote:z.string().default(''),

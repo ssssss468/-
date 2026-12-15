@@ -16,5 +16,22 @@ const {resolveCheckinAddress}=compile(root+'/server/modules/delivery/legacy/modu
   global.fetch=async()=>({ok:true,json:async()=>({status:'0',infocode:'10001'})});await assert.rejects(resolveCheckinAddress(113,23),/10001/);
   global.fetch=async()=>{throw Error('network')};await assert.rejects(resolveCheckinAddress(113,23),/解析失败/);
  }finally{global.fetch=originalFetch;if(originalKey===undefined)delete process.env.AMAP_WEB_SERVICE_KEY;else process.env.AMAP_WEB_SERVICE_KEY=originalKey;}
- console.log('PASS: AMap GCJ02 location, zero/IP rejection, permission failure, server address resolution and failure handling');
+ // ---------- 调试签到对齐施工标准形态（2026-12-15 工单01）：schema 兼容 + 服务端/前端接线 ----------
+ const {debuggingState}=compile(root+'/shared/delivery-source/debugging-execution.ts',id=>require(id));
+ const oldVisit={departedAt:null,at:'2026-12-15T01:00:00.000Z',longitude:113.1,latitude:23.03,staffId:'s1',userId:'u1',outAt:null,outFile:null,signFile:{name:'a.jpg',url:'https://example.com/a.jpg',filePath:'debugging/t/a.jpg'}};
+ assert.equal(debuggingState.parse({visits:[oldVisit]}).visits[0].address,'','历史签到记录无地址时兜底空串，不破坏存量数据');
+ assert.equal(debuggingState.parse({visits:[{...oldVisit,address:'广东省佛山市禅城区'}]}).visits[0].address,'广东省佛山市禅城区','新签到记录保存逆地理地址');
+ const svc=fs.readFileSync(root+'/server/modules/delivery/legacy/modules/ticket/debugging-execution.service.ts','utf8');
+ assert.ok(svc.includes("import {resolveCheckinAddress} from './amap-checkin-address'"),'调试签到服务必须复用施工已有逆地理解析入口');
+ const resolveAt=svc.indexOf('const address=await resolveCheckinAddress(cmd.longitude,cmd.latitude)');
+ const pushAt=svc.indexOf('state.visits.push({departedAt:state.departedAt,at:now');
+ const pushEnd=svc.indexOf('signFile:cmd.file});',pushAt);
+ assert.ok(resolveAt>0&&pushAt>resolveAt&&pushEnd>pushAt,'签到落库前必须先解析地址：无效坐标先拒绝、不落库');
+ assert.ok(svc.slice(resolveAt,pushEnd).includes('address,'),'解析出的地址必须写入 visits 签到记录');
+ const panel=fs.readFileSync(root+'/client/src/delivery/legacy/pages/m/components/DebuggingExecutionPanel.tsx','utf8');
+ assert.ok(panel.includes("import ConstructionCheckinMap from '../../ticket-detail/ConstructionCheckinMap'"),'调试签到必须复用施工同款地图组件');
+ assert.ok(panel.includes('<ConstructionCheckinMap autoLocate'),'现场签到步骤必须自动定位并展示地图');
+ const visitFrom=panel.indexOf('const visitAction='),visitTo=panel.indexOf('const taskNames=');
+ assert.ok(visitFrom>0&&visitTo>visitFrom&&!panel.slice(visitFrom,visitTo).includes('navigator.geolocation'),'调试签到不再使用浏览器定位取坐标（改用高德高精度定位）');
+ console.log('PASS: AMap GCJ02 location, zero/IP rejection, permission failure, server address resolution and failure handling, debugging checkin alignment (schema compat + wiring)');
 })().catch(e=>{console.error(e);process.exitCode=1});

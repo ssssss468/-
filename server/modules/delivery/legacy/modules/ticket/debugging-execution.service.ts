@@ -14,6 +14,7 @@ import { DEBUG_PHOTO_RULES } from '@shared/delivery-source/debug-photo-rules';
 import { staff,ticket,ticketExecRecord,ticketLog } from '../../database/schema';
 import { TicketSupportService,type TicketRow } from './ticket-support.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
+import {resolveCheckinAddress} from './amap-checkin-address';
 const SNAPSHOT='调试执行快照';
 export const DEBUG_ACTION_LABELS={appointment:'填写调试预约上门时间',depart:'调试出发打卡',sign:'调试到场打卡',return:'回程打卡（回到驻点）',save:'保存调试草稿',temporary:'暂存签退',task:'保存调试阶段结果',receipt:'提交验收回单',review:'调试内部审核',customer:'客户提交评价'};
 @Injectable() export class DebuggingExecutionService {
@@ -73,7 +74,7 @@ export const DEBUG_ACTION_LABELS={appointment:'填写调试预约上门时间',d
    if(doc.fields.debugMode==='none'||!doc.fields.values.subsystemIds.length)throw new BadRequestException('请先在PC完成调试准备并关联子系统');
    if(!state.appointmentAt)throw new BadRequestException('请先填写预约上门时间');
    if(doc.fields.debugMode!=='remote'&&!state.departedAt)throw new BadRequestException('请先出发打卡');
-   this.file(id,cmd.file.filePath);state.visits.push({departedAt:state.departedAt,at:now,longitude:cmd.longitude,latitude:cmd.latitude,staffId:actor!.id,userId,outAt:null,outFile:null,signFile:cmd.file});
+   this.file(id,cmd.file.filePath);const address=await resolveCheckinAddress(cmd.longitude,cmd.latitude);state.visits.push({departedAt:state.departedAt,at:now,longitude:cmd.longitude,latitude:cmd.latitude,address,staffId:actor!.id,userId,outAt:null,outFile:null,signFile:cmd.file});
   }  else if(cmd.action==='receipt'){
    if(doc.fields.debugMode!=='remote'&&(!active||active.outAt))throw new BadRequestException('请先调试签到');
    // 客户评价（acceptance）不再人工提交，由客户扫码提交后自动完成；回单校验只看前三项任务。
