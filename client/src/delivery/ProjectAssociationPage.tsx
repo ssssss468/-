@@ -252,6 +252,19 @@ export default function ProjectAssociationPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
+            {q.data.canComplete && (
+              <div className="flex gap-2">
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/projects" target="_blank" rel="noreferrer">
+                    新建项目
+                  </Link>
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => void list.refetch()}>
+                  <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                  刷新
+                </Button>
+              </div>
+            )}
             <div className="grid grid-cols-1 gap-3 rounded-md border border-card-border bg-muted/40 p-4 sm:grid-cols-2">
               <InfoField label="销售合同" className="sm:col-span-2">
                 {q.data.contractNo} · {q.data.contractName}
@@ -329,17 +342,6 @@ export default function ProjectAssociationPage() {
               <p className="text-sm text-muted-foreground">已关联并自动回填工单。</p>
             ) : q.data.job.state === 'voided' ? null : q.data.canComplete ? (
               <>
-                <div className="flex gap-2">
-                  <Button asChild variant="outline" size="sm">
-                    <Link to="/projects" target="_blank" rel="noreferrer">
-                      新建项目
-                    </Link>
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => void list.refetch()}>
-                    <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                    刷新
-                  </Button>
-                </div>
                 {list.isError && <p role="alert">{getApiErrorMessage(list.error)}</p>}
                 <div className="space-y-2">
                   <Label aria-label="项目档案项目名称">项目名称</Label>
