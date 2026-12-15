@@ -288,12 +288,36 @@ export default function ProviderAssignmentPage() {
                   }}
                 >
                   {people.isError && <p role="alert">{getApiErrorMessage(people.error)}</p>}
-                  {field('施工服务商', construction, setConstruction, constructionProvider, setConstructionProvider, constructionStaff.data, constructionStaff.isLoading, constructionStaff.isError)}
                   {q.data.needsDebug ? (
                     field('调试服务商', debug, setDebug, debugProvider, setDebugProvider, debugStaff.data, debugStaff.isLoading, debugStaff.isError, false)
                   ) : (
                     <p className="text-sm text-muted-foreground">无需调试</p>
                   )}
+                  {field('施工服务商', construction, setConstruction, constructionProvider, setConstructionProvider, constructionStaff.data, constructionStaff.isLoading, constructionStaff.isError)}
+                  <div className="space-y-2">
+                    <Label htmlFor="construction-checklist">施工清单（飞书在线文档链接） *</Label>
+                    <Input
+                      id="construction-checklist"
+                      type="url"
+                      inputMode="url"
+                      placeholder="https://xxx.feishu.cn/docs/..."
+                      value={checklist}
+                      onChange={(e) => setChecklist(e.target.value)}
+                    />
+                    {checklist && /^https?:\/\//i.test(checklist.trim()) && (
+                      <p className="text-sm text-muted-foreground">
+                        提交后将回填工单，点击可{' '}
+                        <a
+                          className="text-primary underline"
+                          href={checklist.trim()}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          查看文档
+                        </a>
+                      </p>
+                    )}
+                  </div>
                   <div className="space-y-2">
                     <Label>施工项目清单 *</Label>
                     <Select
@@ -344,30 +368,6 @@ export default function ProviderAssignmentPage() {
                       </Select>
                     </div>
                   ) : null}
-                  <div className="space-y-2">
-                    <Label htmlFor="construction-checklist">施工清单（飞书在线文档链接） *</Label>
-                    <Input
-                      id="construction-checklist"
-                      type="url"
-                      inputMode="url"
-                      placeholder="https://xxx.feishu.cn/docs/..."
-                      value={checklist}
-                      onChange={(e) => setChecklist(e.target.value)}
-                    />
-                    {checklist && /^https?:\/\//i.test(checklist.trim()) && (
-                      <p className="text-sm text-muted-foreground">
-                        提交后将回填工单，点击可{' '}
-                        <a
-                          className="text-primary underline"
-                          href={checklist.trim()}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          查看文档
-                        </a>
-                      </p>
-                    )}
-                  </div>
                   {error && (
                     <p role="alert" className="text-destructive">
                       {error}
