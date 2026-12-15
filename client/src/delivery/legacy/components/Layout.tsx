@@ -72,7 +72,6 @@ const Layout = () => {
             item.to === "/delivery/projects" ? <details key="project-management" open><summary className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-muted-foreground"><ClipboardList className="h-4 w-4" />项目管理</summary><div className="ml-5 flex flex-col gap-1 border-l pl-2"><NavEntry item={{to:"/delivery/projects",label:"项目列表",icon:ClipboardList,end:false}}/><CanRole roles={["aiservice_admin","delivery_manager"]}><NavEntry item={{to:"/delivery/subsystems",label:"子系统管理",icon:Database,end:false}}/><NavEntry item={{to:"/delivery/licenses",label:"软件授权申请",icon:ClipboardList,end:false}}/></CanRole></div></details> : item.to === "/delivery/tickets" ? <details key={item.to} open className="rounded-md">
               <summary className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-muted-foreground"><LifeBuoy className="h-4 w-4" />工单管理</summary>
               <div className="ml-5 flex flex-col gap-1 border-l pl-2">
-                <NavEntry item={{to:"/delivery/tickets/survey",label:"勘察工单",icon:ClipboardList,end:false}} />
                 <NavEntry item={{to:"/delivery/tickets/delivery",label:"交付工单",icon:ClipboardList,end:false}} />
                 <NavEntry item={{to:"/delivery/tickets/aftersales",label:"售后工单",icon:ClipboardList,end:false}} />
               </div>

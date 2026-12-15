@@ -16,7 +16,6 @@ import { CompleteForm, FaultForm } from './components/forms/FaultCompleteForms';
 import { InspectionForm } from './components/forms/InspectionForm';
 import { ProcedureForm } from './components/forms/ProcedureForm';
 import { CheckinForm, RespondForm } from './components/forms/RespondCheckinForms';
-import { SurveyForm } from './components/forms/SurveyForm';
 import { TicketInfoCard } from './components/TicketInfoCard';
 import { useCurrentStaff } from './hooks';
 import { readErrorMessage } from './utils';
@@ -28,7 +27,6 @@ type ActionKey =
   | 'procedure'
   | 'inspection'
   | 'checkout'
-  | 'survey'
   | 'fault'
   | 'complete'
   | 'transfer'
@@ -65,11 +63,6 @@ const ACTION_META: Record<ActionKey, { label: string; title: string; description
     title: '现场签退',
     description: '记录离场方式与发生工时',
   },
-  survey: {
-    label: '勘察填报',
-    title: '勘察填报',
-    description: '提交勘察结论、报告与报价信息',
-  },
   fault: {
     label: '故障处理',
     title: '故障处理填报',
@@ -102,7 +95,6 @@ const actionsForTicket = (ticket: TicketDetail): ActionKey[] => {
   }
   if (ticket.status !== 'in_progress' && ticket.status !== 'pending_debugging') return [];
   const core: ActionKey[] = ['procedure', 'inspection', 'checkout', 'transfer'];
-  if (ticket.ticketType === 'survey') return ['survey', ...core];
   if (ticket.ticketType === 'aftersales') return ['fault', 'complete', ...core];
   return core;
 };
@@ -264,14 +256,6 @@ const MTicketPage = () => {
             description={ACTION_META.checkout.description}
           >
             <CheckoutForm ticketId={ticket.id} staffId={staffId} onDone={closeAction} />
-          </ActionDialog>
-          <ActionDialog
-            open={activeAction === 'survey'}
-            onOpenChange={changeAction('survey')}
-            title={ACTION_META.survey.title}
-            description={ACTION_META.survey.description}
-          >
-            <SurveyForm ticketId={ticket.id} staffId={staffId} onDone={closeAction} />
           </ActionDialog>
           <ActionDialog
             open={activeAction === 'fault'}

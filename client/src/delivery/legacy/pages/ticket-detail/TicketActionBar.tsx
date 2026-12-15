@@ -3,7 +3,6 @@ import {
   ArrowRightLeft,
   Ban,
   BadgeCheck,
-  ClipboardCheck,
   FolderPlus,
   MessageSquare,
   Send,
@@ -18,7 +17,6 @@ import {
   CancelTicketDialog,
   FollowUpDialog,
   RespondTicketDialog,
-  SurveyReviewDialog,
 } from './TicketActionDialogs';
 
 type DialogKey =
@@ -26,7 +24,6 @@ type DialogKey =
   | 'transfer'
   | 'cancel'
   | 'respond'
-  | 'surveyReview'
   | 'acceptance'
   | 'followUp'
   | 'project';
@@ -46,8 +43,6 @@ export const TicketActionBar = ({ ticket }: { ticket: TicketDetail }) => {
   const canTransfer =
     !externalConstruction && Boolean(ticket.handlerStaffId) && TRANSFERABLE_STATUSES.includes(ticket.status);
   const canRespond = ticket.status === 'accepted';
-  const canSurveyReview =
-    ticket.ticketType === 'survey' && ticket.status === 'pending_acceptance';
   const canAcceptance =
     ticket.status === 'pending_acceptance' &&
     ticket.ticketType === 'aftersales';
@@ -61,7 +56,6 @@ export const TicketActionBar = ({ ticket }: { ticket: TicketDetail }) => {
     canDispatch ||
     canTransfer ||
     canRespond ||
-    canSurveyReview ||
     canAcceptance ||
     canFollowUp ||
     canCreateProject;
@@ -89,12 +83,6 @@ export const TicketActionBar = ({ ticket }: { ticket: TicketDetail }) => {
           <Button size="sm" variant="outline" onClick={() => setDialog('respond')}>
             <MessageSquare className="h-4 w-4" />
             响应记录
-          </Button>
-        )}
-        {canSurveyReview && (
-          <Button size="sm" onClick={() => setDialog('surveyReview')}>
-            <ClipboardCheck className="h-4 w-4" />
-            勘察审核
           </Button>
         )}
         {canAcceptance && (
@@ -161,15 +149,6 @@ export const TicketActionBar = ({ ticket }: { ticket: TicketDetail }) => {
       )}
       {dialog === 'respond' && (
         <RespondTicketDialog
-          ticketId={ticket.id}
-          open
-          onOpenChange={(next) => {
-            if (!next) closeDialog();
-          }}
-        />
-      )}
-      {dialog === 'surveyReview' && (
-        <SurveyReviewDialog
           ticketId={ticket.id}
           open
           onOpenChange={(next) => {
