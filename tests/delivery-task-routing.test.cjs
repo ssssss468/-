@@ -77,7 +77,8 @@ test('验收：草稿不推进、必填附件、版本及目录校验、指定�
 });
 test('调试完成边界：内部客户回传和外派审核通过才启动验收，审核退回不通知',async()=>{
  for(const branch of ['internal','approve','return']){
-  const f=fixture({status:branch==='internal'?'pending_customer_acceptance':'pending_internal_acceptance'});
+  // Notification assertions exercise the customer template branch; online acceptance never pushes cards.
+  const f=fixture({requirement:'offline_customer',status:branch==='internal'?'pending_customer_acceptance':'pending_internal_acceptance'});
   const state=debuggingState.parse({receiptAt:now().toISOString(),customerToken:'fixture-token',customerAt:branch==='internal'?null:now().toISOString(),reviewRequired:branch!=='internal'});
   const support={getTicketOrThrow:async()=>f.row,nextExecRecordNo:async()=>'EXR-FIXTURE'};
   const service=new DebuggingExecutionService(f.db,support,f.fields,undefined,f.acceptance);
@@ -158,7 +159,7 @@ for (const node of ['construction', 'debugging']) {
   const support = {getTicketOrThrow:async()=>row,nextExecRecordNo:async()=>'FIXTURE'};
   const fields = {get:async()=>({...await f.fields.get(), debugMode:'onsite', subsystems:[],surveyAttachments:[]})};
   const service = node === 'construction'
-    ? new ConstructionExecutionService(f.db,support,fields,new BriefingService(f.db,support,fields))
+    ? new ConstructionExecutionService(f.db,support,fields,new BriefingService(f.db,support,fields),undefined,{parse:async()=>({items:[],error:'测试清单未就绪'})})
     : new DebuggingExecutionService(f.db,support,fields);
   const recordedAt='2026-12-10T01:23:00.000Z', first='2026-12-09T23:45:00.000Z', second='2026-12-10T01:00:00.000Z';
   const point={longitude:113.1,latitude:23.03,address:'测试路'};

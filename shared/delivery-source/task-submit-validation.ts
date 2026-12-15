@@ -8,15 +8,20 @@ export function briefingSubmitErrors(state: Pick<BriefingState, 'appointmentAt' 
   return [...(!state.appointmentAt ? ['预约交底时间'] : []), ...(!state.files.length ? ['交底资料'] : []), ...(!hasWorker ? ['施工执行人员'] : [])];
 }
 
-export function constructionSubmitErrors(doc: Pick<ConstructionDocument, 'requirementsReady' | 'requirements'>, draft: ConstructionDraft): string[] {
-  if (!doc.requirementsReady) return ['施工清单逐项校验尚未接入，暂不能正式提交；可先暂存资料'];
+export function constructionSubmitErrors(
+  doc: Pick<ConstructionDocument, 'requirementsReady' | 'requirements' | 'budgetError'>,
+  draft: ConstructionDraft,
+): string[] {
+  if (!doc.requirementsReady || doc.budgetError) {
+    return [doc.budgetError || '施工清单校验尚未就绪，可先暂存资料'];
+  }
   return constructionMissingItems(doc.requirements, draft).map(item => item.label);
 }
 
 /** The same checks drive both the server gate and links back to the form. */
 export function constructionMissingItems(requirements: ConstructionDocument['requirements'], draft: ConstructionDraft) {
-  const errors: { key: string; label: string; stage: 'execution' | 'finish' }[] = [];
-  if (!draft.hiddenRecords.length || draft.hiddenRecords.some(r => !r.part.trim() || !r.item.trim() || !r.spec.trim() || !r.quantity.trim() || !Number.isFinite(Number(r.quantity)) || Number(r.quantity) < 0)) errors.push({ key: 'hiddenRecords', label: '隐蔽工程随工记录表', stage: 'execution' });
+  const errors: { key: string; label: string; stage: 'execution' | 'process' | 'finish' }[] = [];
+  if (!draft.hiddenRecords.length || draft.hiddenRecords.some(r => !r.part.trim() || !r.item.trim() || !r.spec.trim() || !r.quantity.trim() || !Number.isFinite(Number(r.quantity)) || Number(r.quantity) < 0)) errors.push({ key: 'hiddenRecords', label: '隐蔽工程随工记录表', stage: 'process' });
   for (const rule of requirements) {
     const count = draft.files[rule.key]?.length ?? 0;
     if (count < rule.min || count > rule.max) errors.push({ key: rule.key, stage: rule.stage, label: rule.label + '（' + rule.min + '–' + rule.max + (rule.key === 'checklist' ? '份）' : '张）') });
