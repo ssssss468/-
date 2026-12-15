@@ -174,7 +174,7 @@ export const TicketInfoCards = ({ ticket }: { ticket: TicketDetail }) => {
       {hasCompletion && (
         <InfoSection title="完工 / 验收信息">
           <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
-            <InfoRow label="签到时间" value={formatDateTime(ticket.checkinAt)} />
+            <InfoRow label={ticket.ticketType === 'delivery' ? '原始签到时间' : '签到时间'} value={formatDateTime(ticket.checkinAt)} />
             <InfoRow label="签退时间" value={formatDateTime(ticket.checkoutAt)} />
             <InfoRow
               label="发生工时"

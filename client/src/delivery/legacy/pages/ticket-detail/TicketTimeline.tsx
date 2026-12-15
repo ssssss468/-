@@ -27,6 +27,7 @@ import { formatDateTime } from '@client/src/delivery/legacy/pages/tickets/format
 import { DeliveryExecutionSnapshot } from './DeliveryExecutionSnapshot';
 
 const ACTION_LABELS: Record<string, string> = {review_operation:'评审执行操作',review_scene_created:'PC评审建单',review_dispatch_fixture:'评审派单前置准备',review_fixture_repair:'评审前置字段校正',review_external_result:'PC模拟外部回传',
+  debugging_correctArrival:'更正调试到场时间',
   debugging_depart:'调试出发打卡',debugging_sign:'调试签到',debugging_save:'保存调试草稿',debugging_temporary:'暂存签退',debugging_task:'保存调试阶段结果',debugging_receipt:'提交验收回单',debugging_customer:'客户提交调试验收',debugging_review:'调试内部审核',
   construction_briefing_appointment:'预约项目交底',
   construction_briefing_checkin:'项目交底打卡',
@@ -128,8 +129,21 @@ const execEvent = (record: ExecRecord): TimelineEvent => ({
     执行时间: record.happenedAt,
     ...Object.fromEntries(
       Object.entries(record.executionPayload ?? {}).filter(
-        ([key]) => !['advanceNode', 'revision', 'staffId', 'ticketId'].includes(key),
-      ),
+        ([key]) => !['advanceNode', 'revision', 'staffId', 'ticketId'].includes(key)
+          && !(record.deliveryNode === 'construction' && record.recordType === 'checkin' && ['longitude','latitude'].includes(key))
+        ).map(([key,value]) => {
+          if (record.deliveryNode !== 'debugging' || key !== 'debugging' || !value || typeof value !== 'object') return [key,value];
+          const details = value as Record<string, unknown>;
+          if (!Array.isArray(details.visits)) return [key,value];
+          const visits = details.visits.map(visit => {
+            if (!visit || typeof visit !== 'object') return visit;
+            const display = { ...visit };
+            delete display.longitude;
+            delete display.latitude;
+            return display;
+          });
+          return [key, { ...details, visits }];
+        }),
     ),
   },
 });

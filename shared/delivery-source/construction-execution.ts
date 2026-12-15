@@ -1,3 +1,4 @@
+import { arrivalHistory, correctArrival } from './arrival-time';
 import { briefingState } from './briefing';
 import { z } from 'zod';
 
@@ -38,12 +39,13 @@ export const constructionStateSchema = z
     review:z.object({result:z.enum(['pending','approved','rejected']),reason:z.string().default(''),reviewer:z.string().nullable().default(null),at:z.string().nullable().default(null)}).nullable().default(null),
     briefing: briefingState.default(() => briefingState.parse({})),
     draft: constructionDraftSchema.default(() => constructionDraftSchema.parse({})),
+    arrivalHistory,
     signIn: z
       .object({
         time: z.string(),
         longitude: z.number(),
         latitude: z.number(),
-        address: z.string(),
+        address: z.string().default(''),
       })
       .nullable()
       .default(null),
@@ -58,6 +60,7 @@ export const constructionStateSchema = z
   .strict();
 export type ConstructionState = z.infer<typeof constructionStateSchema>;
 export const constructionCommandSchema = z.discriminatedUnion('action', [
+  correctArrival,
   z.object({action:z.literal('qr'),revision:z.number().int().nonnegative()}).strict(),
   z
     .object({

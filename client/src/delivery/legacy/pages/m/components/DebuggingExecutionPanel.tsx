@@ -1,5 +1,7 @@
+import { useExecutionGuard, type ExecutionGuard } from '../../ticket-detail/useExecutionGuard';
+import AppointmentStep from '../../ticket-detail/AppointmentStep';
 import {debuggingSubmitErrors} from '@shared/delivery-source/task-submit-validation';
-import { useEffect,useState } from 'react';
+import { useEffect,useRef,useState } from 'react';
 import { useQuery,useMutation,useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -12,33 +14,59 @@ import { getTicketStatusLabel } from '@shared/delivery-source/api.interface';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';import { Input } from '@client/src/delivery/legacy/components/ui/input';
 import { Textarea } from '@client/src/delivery/legacy/components/ui/textarea';import { Image } from '@client/src/delivery/legacy/components/ui/image';
 import { TicketAttachment } from '../../ticket-detail/TicketAttachment';import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
-import ConstructionCheckinMap from '../../ticket-detail/ConstructionCheckinMap';import type {CheckinLocation} from '../../ticket-detail/amap-checkin';
+import { ArrivalRecord } from '../../ticket-detail/ArrivalRecord';
+import { CheckinAction } from '../../ticket-detail/CheckinAction';
 const category=(type:string)=>type.includes('引导')?'1':type.includes('路边')?'2':type.includes('门禁')?'3':'0';
-export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewSceneId,reviewAccess=false}:{ticketId:string;readOnly?:boolean;reviewSceneId?:string;reviewAccess?:boolean}){
+export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewSceneId,reviewAccess=false,onGuardChange}:{onGuardChange?:(value:ExecutionGuard)=>void;ticketId:string;readOnly?:boolean;reviewSceneId?:string;reviewAccess?:boolean}){
  // reviewAccess：审核群成员经调试审核页进入，数据与审核均走群成员校验的 review 接口，不再使用管理人员接口。
  const endpoint=reviewAccess?'/api/delivery-migrated/debugging/tickets/'+ticketId+'/review-execution':reviewSceneId?'/api/delivery-migrated/review-scenes/'+reviewSceneId+'/task/debugging?role=trainer':null;
  const cache=useQueryClient(),key=['debugging-execution',ticketId,readOnly?'manager':'worker',reviewSceneId,reviewAccess];
- const query=useQuery({queryKey:key,queryFn:async()=>(await http.get<DebuggingDocument>(endpoint??('/api/delivery-migrated/debugging/'+(readOnly?'manager/':'')+'tickets/'+ticketId))).data,retry:false,refetchOnWindowFocus:'always',refetchOnMount:'always',refetchInterval:reviewAccess?false:query=>query.state.data?.canEdit===false?10000:false});
- const [draft,setDraft]=useState<DebuggingDraft>({values:{},files:{}}),[dirty,setDirty]=useState(false),[step,setStep]=useState('service'),[task,setTask]=useState<DebuggingTask>('inspection'),[busy,setBusy]=useState(false),[qr,setQr]=useState(''),[note,setNote]=useState(''),[appointment,setAppointment]=useState('');
- const [signPoint,setSignPoint]=useState<CheckinLocation>();
+ const query=useQuery({queryKey:key,queryFn:async()=>(await http.get<DebuggingDocument>(endpoint??('/api/delivery-migrated/debugging/'+(readOnly?'manager/':'')+'tickets/'+ticketId))).data,retry:false,refetchOnWindowFocus:'always',refetchOnMount:'always',refetchInterval:reviewAccess?false:query=>{const d=query.state.data;return d?.canEdit===false||(d?.state.receiptAt&&!d.state.customerAt)?10000:false;}});
+ const [draft,setDraft]=useState<DebuggingDraft>({values:{},files:{}}),[dirty,setDirty]=useState(false),[step,setStep]=useState('service'),[task,setTask]=useState<DebuggingTask>('inspection'),[busy,setBusy]=useState(false),[qr,setQr]=useState(''),[note,setNote]=useState('');
+ const [checkoutError,setCheckoutError]=useState('');
  const doc=query.data,state=doc?.state,active=state?.visits.at(-1);
  useEffect(()=>{if(doc&&!dirty)setDraft(doc.state.draft);},[doc,dirty]);
- useEffect(()=>{if(!doc)return;if(doc.fields.debugMode==='onsite'&&state?.receiptAt&&!state.returnPunch)setStep('checkout');else if(state?.receiptAt){setStep('service');setTask('acceptance');}else if(!state?.appointmentAt)setStep('appointment');else if(doc.fields.debugMode==='onsite'&&!state?.visits.at(-1))setStep('checkin');},[doc?.fields.debugMode,state?.receiptAt,state?.appointmentAt]);
- useEffect(()=>{if(doc)setAppointment(doc.state.appointmentAt?new Date(new Date(doc.state.appointmentAt).getTime()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16):'');},[doc?.state.appointmentAt]);
+ useEffect(()=>{if(!doc)return;if(doc.fields.debugMode==='onsite'&&state?.receiptAt&&state.customerAt&&!state.returnPunch)setStep('checkout');else if(state?.receiptAt){setStep('service');setTask('acceptance');}else if(!state?.appointmentAt)setStep('appointment');else if(doc.fields.debugMode==='onsite'&&!state?.visits.at(-1))setStep('checkin');},[ticketId,doc?.fields.debugMode,state?.receiptAt,state?.customerAt]);
  useEffect(()=>{let live=true;setQr('');if(state?.customerToken)void QRCode.toDataURL(resolveAppUrl('/delivery/m/debugging-acceptance/'+ticketId+'/'+state.customerToken),{width:220,margin:2}).then(v=>{if(live)setQr(v);}).catch(()=>toast.error('二维码生成失败'));return()=>{live=false;};},[state?.customerToken,ticketId]);
- const mutation=useMutation({mutationFn:async(body:Record<string,unknown>)=>(await http.post<DebuggingDocument>(endpoint??('/api/delivery-migrated/debugging/'+(body.action==='review'?'manager/tickets/'+ticketId+'/review':'tickets/'+ticketId)),body.action==='review'?{revision:body.revision,approve:body.approve,note:body.note}:body)).data,onSuccess:async(d,body)=>{setDirty(false);setDraft(d.state.draft);cache.setQueryData(key,d);await Promise.all([cache.invalidateQueries({queryKey:['ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-delivery-list']}),cache.invalidateQueries({queryKey:['m-tickets']}),cache.invalidateQueries({queryKey:['my-work']})]);toast.success(body.action==='appointment'?'预约上门时间已自动保存':body.action==='save'?'暂存成功':body.action==='task'?'提交成功':body.action==='receipt'?'提交成功':body.action==='temporary'?'暂存签退成功':body.action==='sign'?'已签到':body.action==='depart'?'已出发打卡':body.action==='return'?'已回程打卡':'操作成功');},onError:e=>toast.error(getErrorMessage(e,'调试操作失败'))});
+ const sending = useRef(false);
+ const mutation=useMutation({onSettled:()=>{sending.current=false;},mutationFn:async(body:Record<string,unknown>)=>(await http.post<DebuggingDocument>(endpoint??('/api/delivery-migrated/debugging/'+(body.action==='review'?'manager/tickets/'+ticketId+'/review':'tickets/'+ticketId)),body.action==='review'?{revision:body.revision,approve:body.approve,note:body.note}:body)).data,onSuccess:async(d,body)=>{
+  if(body.action==='appointment') await cache.cancelQueries({queryKey:key});
+  if ('draft' in body) { setDirty(false); setDraft(d.state.draft); }
+  cache.setQueryData(key,d);await Promise.all([cache.invalidateQueries({queryKey:['ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-delivery-list']}),cache.invalidateQueries({queryKey:['m-tickets']}),cache.invalidateQueries({queryKey:['my-work']})]);if(body.action!=='appointment')toast.success(body.action==='save'?'进度已保存':body.action==='task'?'当前任务已完成':body.action==='receipt'?'回单已提交':body.action==='temporary'?'暂存签退成功':body.action==='sign'?'已签到':body.action==='depart'?'已出发打卡':body.action==='return'?'已回程打卡':'操作成功');},onError:(e,body)=>{if(body.action==='sign'||body.action==='correctArrival')void query.refetch();if(body.action!=='appointment')toast.error(getErrorMessage(e,'调试操作失败'));}});
+ useExecutionGuard(dirty, busy || mutation.isPending, onGuardChange);
  if(query.isLoading)return <p>正在读取调试资料…</p>;
  if(!doc||!state)return <div className="rounded-xl border p-4"><p>{getErrorMessage(query.error,'调试资料读取失败')}</p><Button onClick={()=>void query.refetch()}>重试</Button></div>;
  const editable=!readOnly&&doc.canEdit&&!state.receiptAt&&['pending_debugging','pending_subsystem','pending_accept','accepted','appointed','in_progress'].includes(doc.status);
- const locked=!editable||(doc.fields.debugMode!=='remote'&&(!active||!!active.outAt))||mutation.isPending||busy;
- const command=(body:Record<string,unknown>)=>mutation.mutate({...body,revision:doc.revision});
+ const needsCheckin = doc.fields.debugMode!=='remote'&&(!active||!!active.outAt);
+ const processing = mutation.isPending || busy;
+ const locked = !editable || needsCheckin || processing;
+ const command=(body:Record<string,unknown>)=>{
+  if(sending.current || mutation.isPending)return;
+  sending.current=true;
+  mutation.mutate({...body,revision:doc.revision});
+ };
  const value=(name:string)=>draft.values[name]??'';
  const update=(name:string,v:string)=>{setDraft(d=>({...d,values:{...d.values,[name]:v}}));setDirty(true);};
- const field=(name:string,label?:string)=>{const rule=DEBUGGING_VALUE_FIELDS[name],title=label??rule?.label??name;return <label key={name} className="block space-y-1 text-sm"><span>{title}</span>{readOnly?<p className="whitespace-pre-wrap">{value(name)||'未填写'}</p>:rule?.options?<select className="w-full rounded border bg-background p-2" value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}><option value="">请选择</option>{rule.options.map(v=><option key={v}>{v}</option>)}</select>:rule?.type==='textarea'?<Textarea value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}/>:<Input type={rule?.type??'text'} value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}/>}</label>;};
+ const field=(name:string,label?:string)=>{const rule=DEBUGGING_VALUE_FIELDS[name],title=label??rule?.label??name;return <label key={name} className="block space-y-1 text-sm"><span>{title}</span>{!editable?<p className="whitespace-pre-wrap">{value(name)||'未填写'}</p>:rule?.options?<select className="w-full rounded border bg-background p-2" value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}><option value="">请选择</option>{rule.options.map(v=><option key={v}>{v}</option>)}</select>:rule?.type==='textarea'?<Textarea value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}/>:<Input type={rule?.type??'text'} value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}/>}</label>;};
  const upload=async(file:File)=>{const store=await getDataloom(),path='debugging/'+ticketId+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^\p{L}\p{N}._-]/gu,'_'),result=await store.storage.from(getDefaultBucketId()).uploadFile(file,{filePath:path});if(result.error!==null)throw result.error;if(!result.data?.download_url)throw Error('上传未返回地址');return {name:file.name,url:result.data.download_url,filePath:result.data.file_path??path};};
- const files=(name:string,label:string,min=0,max=30,hint='')=><section key={name} className="space-y-2 rounded-lg border p-3"><div className="flex justify-between text-sm"><span>{label}</span><span>已上传 {draft.files[name]?.length??0} 份</span></div>{min>0&&<p className="text-xs text-muted-foreground">需上传 {min}–{max} 份</p>}{hint&&<p className="text-xs text-muted-foreground">{hint}</p>}{(draft.files[name]??[]).map((f,i)=><div className="flex items-center justify-between" key={f.filePath}><TicketAttachment name={f.name} url={f.url}/>{!readOnly&&<Button variant="ghost" disabled={locked} onClick={()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));setDirty(true);}}>移除</Button>}</div>)}{!readOnly&&<Input aria-label={label} type="file" multiple disabled={locked} onChange={async e=>{const selected=Array.from(e.target.files??[]);if(selected.length+(draft.files[name]?.length??0)>max){toast.error('超出附件数量上限');return;}setBusy(true);try{const added=await Promise.all(selected.map(upload));setDraft(d=>({...d,files:{...d.files,[name]:[...(d.files[name]??[]),...added]}}));setDirty(true);}catch(err){toast.error(getErrorMessage(err,'上传失败'));}finally{setBusy(false);}}}/>}</section>;
- const visitAction=async(action:'sign'|'temporary',file:File)=>{setBusy(true);try{const uploaded=await upload(file);if(action==='temporary'){command({action,draft,file:uploaded});return;}if(!signPoint)throw Error('请等待自动定位成功后再签到');command({action,file:uploaded,longitude:signPoint.longitude,latitude:signPoint.latitude});}catch(err){toast.error(getErrorMessage(err,'操作失败'));}finally{setBusy(false);}};
- const taskNames=DEBUGGING_TASKS.map(([v])=>v);
+ const files=(name:string,label:string,min=0,max=30,hint='')=><section key={name} className="space-y-2 rounded-lg border p-3"><div className="flex justify-between text-sm"><span>{label}</span><span>已上传 {draft.files[name]?.length??0} 份</span></div>{min>0&&<p className="text-xs text-muted-foreground">需上传 {min}–{max} 份</p>}{hint&&<p className="text-xs text-muted-foreground">{hint}</p>}{(draft.files[name]??[]).map((f,i)=><div className="flex min-w-0 flex-wrap items-center justify-between" key={f.filePath}><TicketAttachment name={f.name} url={f.url}/>{editable&&<Button variant="ghost" disabled={locked} onClick={()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));setDirty(true);}}>移除</Button>}</div>)}{editable&&<Input aria-label={label} type="file" multiple disabled={locked} onChange={async e=>{const selected=Array.from(e.target.files??[]);e.target.value='';if(!selected.length)return;if(selected.length+(draft.files[name]?.length??0)>max){toast.error('超出附件数量上限');return;}setBusy(true);try{const added=await Promise.all(selected.map(upload));setDraft(d=>({...d,files:{...d.files,[name]:[...(d.files[name]??[]),...added]}}));setDirty(true);}catch(err){toast.error(getErrorMessage(err,'上传失败'));}finally{setBusy(false);}}}/>}</section>;
+ const visitAction=async(action:'temporary',file:File)=>{setCheckoutError('');setBusy(true);try{const uploaded=await upload(file);command({action,draft,file:uploaded});}catch(err){setCheckoutError('签退照片上传失败，请重新拍照或选择照片。');toast.error(getErrorMessage(err,'操作失败'));}finally{setBusy(false);}};
+ const taskNames=DEBUGGING_TASKS.filter(([id])=>id!=='acceptance');
+ const unfinished = taskNames.filter(([id]) => !state.done.includes(id)
+   || debuggingSubmitErrors(id, draft, doc.fields, doc.fields.source.acceptanceRequirement).length > 0);
+ const currentLabel = taskNames.find(([id]) => id===task)?.[1];
+ function goToTask(id: DebuggingTask){
+   setStep('service');
+   setTask(id);
+ }
+ const arrival = (index: number) => {
+   const visit = state.visits[index];
+   const submittedCount = state.submittedVisitCount ?? (state.reviewResult ? state.visits.length : 0);
+   return <ArrivalRecord key={ticketId + visit.at} recordedAt={visit.at} visitIndex={index} revision={doc.revision}
+     history={visit.arrivalHistory} address={visit.address} disabled={busy || mutation.isPending}
+     correct={editable && doc.fields.debugMode === 'onsite' && index >= submittedCount
+       ? body => mutation.mutateAsync(body) : undefined} />;
+ };
  const submitErrors=debuggingSubmitErrors(task,draft,doc.fields,doc.fields.source.acceptanceRequirement);
  const progressNodes:Array<{id:string;label:string;task?:DebuggingTask}>=[
   {id:'appointment',label:'预约上门'},
@@ -46,34 +74,109 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   ...DEBUGGING_TASKS.map(([id,label])=>({id,label,task:id})),
   ...DEBUGGING_STEPS.filter(([id])=>id==='checkout'&&doc.fields.debugMode==='onsite').map(([id,label])=>({id,label})),
  ];
- const receiptContent=(<div className="space-y-3">{DEBUGGING_TASKS.map(([id,label])=><p key={id} className="text-sm">{label}：{state.done.includes(id)?'已完成':'未完成'}</p>)}{!readOnly&&!state.receiptAt&&<Button disabled={!editable||busy||mutation.isPending||dirty||!taskNames.every(t=>state.done.includes(t))} onClick={()=>command({action:'receipt'})}>检查并提交回单</Button>}{dirty&&<p className="text-sm">请先保存当前资料。</p>}<p className="text-sm">客户评价：{state.customerAt?'已提交':'尚未提交'}</p>{readOnly&&!reviewAccess&&doc.status==='pending_internal_acceptance'&&<div className="space-y-2"><Textarea aria-label="审核意见或退回原因" value={note} onChange={e=>setNote(e.target.value)}/><Button disabled={mutation.isPending} onClick={()=>command({action:'review',approve:true,note})}>审核通过</Button><Button variant="outline" disabled={mutation.isPending||!note.trim()} onClick={()=>command({action:'review',approve:false,note})}>退回整改</Button></div>}</div>);
- return <section className="space-y-4 rounded-xl border bg-background p-4">
-  <h3 className="font-semibold">调试节点已保存资料</h3>
+ const receiptContent=(
+  <div className="space-y-2">
+   {!state.receiptAt && editable && <>
+    {unfinished.map(([id,label])=>
+     <Button key={id} variant="outline" className="w-full" disabled={processing}
+      onClick={()=>goToTask(id)}>前往完成{label}</Button>
+    )}
+    {dirty && <p className="text-sm">请在任务步骤保存修改，再提交回单。</p>}
+    {needsCheckin && <Button variant="outline" disabled={processing} onClick={()=>setStep('checkin')}>前往签到</Button>}
+    <Button className="min-h-11 w-full" disabled={locked || dirty || unfinished.length>0}
+     onClick={()=>command({action:'receipt'})}>{mutation.isPending?'正在提交…':'提交调试回单'}</Button>
+   </>}
+  </div>);
+ const managerReview=readOnly&&!reviewAccess&&doc.status==='pending_internal_acceptance'&&<div className="space-y-2"><Textarea aria-label="审核意见或退回原因" value={note} onChange={e=>setNote(e.target.value)}/><Button disabled={mutation.isPending} onClick={()=>command({action:'review',approve:true,note})}>审核通过</Button><Button variant="outline" disabled={mutation.isPending||!note.trim()} onClick={()=>command({action:'review',approve:false,note})}>退回整改</Button></div>;
+ return <section className="min-w-0 space-y-4 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
+  <h3 className="font-semibold">调试执行情况</h3>
+  {state.receiptAt ? <p className="text-sm text-emerald-700">调试回单已提交</p> :
+    !editable && <p className="text-sm text-muted-foreground">当前调试资料仅可查看</p>}
+  {processing && <p role="status" className="text-sm">{mutation.isPending ? '正在保存操作结果…' : '正在处理，请稍候…'}</p>}
+  {mutation.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(mutation.error,'操作失败，请重试')}</p>}
   <p className="text-sm">节点状态：{getTicketStatusLabel(doc.status,'delivery','debugging')}</p>
-  <nav aria-label="服务进度" className="flex gap-1 overflow-x-auto pb-2">
+  <nav aria-label="服务进度" className="grid grid-cols-4 gap-1 pb-1">
    {progressNodes.map((node,index)=>{
     const current=step==='service'?task:step;
     const selected=current===node.id;
-    const completed=node.task?state.done.includes(node.task):node.id==='appointment'?!!state.appointmentAt:node.id==='checkin'?!!active:!!state.returnPunch;
+    const completed=node.task?state.done.includes(node.task):node.id==='appointment'?!!state.appointmentAt:node.id==='checkin'?!!active&&!active.outAt:!!state.returnPunch||!!active?.outAt;
     return <Button key={node.id} variant="ghost" aria-current={selected?'step':undefined}
-     className="flex min-w-16 flex-1 flex-col gap-2 whitespace-normal text-xs"
-     onClick={()=>{if(node.task){setStep('service');setTask(node.task);}else setStep(node.id);}}>
-     <span className={'flex size-9 items-center justify-center rounded-full text-sm '+(selected?'bg-primary text-primary-foreground':completed?'bg-emerald-100 text-emerald-700':'bg-muted text-muted-foreground')}>{completed?'✓':index+1}</span>
+     disabled={processing} className="flex min-w-0 flex-col gap-1 whitespace-normal px-1 py-1 text-xs"
+     onClick={()=>{if(node.task)goToTask(node.task);else setStep(node.id);}}>
+     <span className={'flex size-7 items-center justify-center rounded-full text-sm '+(selected?'bg-primary text-primary-foreground':completed?'bg-emerald-100 text-emerald-700':'bg-muted text-muted-foreground')}>{completed?'✓':index+1}</span>
      <span className={selected?'text-primary':'text-muted-foreground'}>{node.label}</span>
     </Button>;
    })}
   </nav>
   {state.reviewResult==='returned'&&<p className="rounded bg-amber-50 p-3 text-sm">审核退回：{state.reviewNote}</p>}
-  {step==='appointment'?<div className="space-y-3"><label className="block text-sm space-y-1">预约上门时间<Input aria-label="预约上门时间" type="datetime-local" value={appointment} disabled={readOnly||mutation.isPending} onBlur={()=>{if(!appointment)setAppointment(state.appointmentAt?new Date(new Date(state.appointmentAt).getTime()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16):'');}} onChange={e=>{const v=e.target.value;setAppointment(v);if(v&&Number.isFinite(Date.parse(v)))command({action:'appointment',appointmentAt:new Date(v).toISOString()});}}/></label><p className="text-sm text-muted-foreground">选择时间后自动保存；签到前需先完成预约上门。</p></div>:
-  step==='checkin'&&doc.fields.debugMode==='onsite'?<div className="space-y-4"><section><p className="font-medium">出发打卡</p><p className="text-sm">{(active?.departedAt||state.departedAt)?new Date(active?.departedAt||state.departedAt!).toLocaleString():'尚未打卡'}</p>{!readOnly&&editable&&!state.departedAt&&(!active||active.outAt)&&<Button disabled={busy||mutation.isPending} onClick={()=>command({action:'depart'})}>出发打卡</Button>}</section><section className="space-y-3"><p className="font-medium">到场签到</p>{active&&!active.outAt?<div className="space-y-1 text-sm"><p>签到时间：{new Date(active.at).toLocaleString()}</p><p>签到地址：{active.address||'未记录地址'}（{active.longitude}，{active.latitude}）</p><TicketAttachment name={active.signFile.name} url={active.signFile.url}/></div>:!readOnly&&editable?<><ConstructionCheckinMap autoLocate={!readOnly} onLocated={setSignPoint}/><label className="block space-y-1 text-sm">到场打卡照片<Input aria-label="到场打卡照片" type="file" accept="image/*" disabled={!state.departedAt||!signPoint||busy||mutation.isPending} onChange={e=>{if(e.target.files?.[0])void visitAction('sign',e.target.files[0]);}}/></label><p className="text-sm text-muted-foreground">{!state.departedAt?'请先完成出发打卡。':!signPoint?'正在定位当前位置，定位成功后即可签到。':'已获取当前位置，选择照片后即以该位置签到。'}</p></>:<p>尚未打卡</p>}</section></div>:step==='checkout'&&doc.fields.debugMode==='onsite'?<div className="space-y-3"><p className="font-medium">暂存签退</p><p className="text-sm text-muted-foreground">本次签退后，尚未完成的内容会保留；下次上门需要重新出发并签到。拍照签退入口在调试服务页底部的「暂存签退照片」。</p>{active?.outAt?<div className="space-y-1 text-sm"><p>签退时间：{new Date(active.outAt).toLocaleString()}</p>{active.outFile&&<TicketAttachment name={active.outFile.name} url={active.outFile.url}/>}</div>:<p className="text-sm text-muted-foreground">尚未签退</p>}<p className="font-medium">回程打卡（回到驻点）</p>{state.returnPunch?<><p>已打卡：{new Date(state.returnPunch.at).toLocaleString()}</p><p className="text-sm">经纬度：{state.returnPunch.longitude}，{state.returnPunch.latitude}</p></>:!readOnly?<Button disabled={!doc.canEdit||!state.receiptAt||mutation.isPending||busy} onClick={()=>{if(!navigator.geolocation){toast.error('当前环境不支持定位');return;}setBusy(true);navigator.geolocation.getCurrentPosition(p=>{setBusy(false);command({action:'return',longitude:p.coords.longitude,latitude:p.coords.latitude});},()=>{setBusy(false);toast.error('定位失败，请授权后重试');},{enableHighAccuracy:true,timeout:15000});}}>回程打卡</Button>:<p>尚未打卡</p>}</div>:step==='service'?<>
+  {step==='appointment'?<AppointmentStep key={ticketId} appointmentAt={state.appointmentAt} revision={doc.revision}
+    busy={busy||mutation.isPending}
+    lockedReason={state.receiptAt?'调试回单已提交，不能修改预约。':!editable?'当前仅可查看预约时间。':''}
+    save={async command=>{const updated=await mutation.mutateAsync(command);return {revision:updated.revision,appointmentAt:updated.state.appointmentAt};}}
+    read={async()=>{const latest=(await query.refetch({throwOnError:true})).data!;return {revision:latest.revision,appointmentAt:latest.state.appointmentAt};}}
+    next={doc.fields.debugMode==='onsite'&&(!active||active.outAt)?'下一步：现场签到':'下一步：现场核查'}
+    onNext={()=>{if(doc.fields.debugMode==='onsite'&&(!active||active.outAt))setStep('checkin');else{setStep('service');setTask('inspection');}}}/>:
+  step==='checkin'&&doc.fields.debugMode==='onsite'?<div className="space-y-3">
+    {active && !active.outAt ? <>
+      <p role="status" className="text-emerald-700">已签到</p>
+      {arrival(state.visits.length - 1)}
+      <TicketAttachment name={active.signFile.name} url={active.signFile.url}/>
+    </> : !editable ? <p>{active?.outAt ? '本次已签退' : '尚未签到'}</p>
+      : !state.appointmentAt ? <Button className="w-full" disabled={busy || mutation.isPending} onClick={() => setStep('appointment')}>去预约</Button>
+      : !state.departedAt ? <Button className="w-full" disabled={busy || mutation.isPending} onClick={() => command({action:'depart'})}>出发打卡</Button>
+      : !doc.fields.values.subsystemIds.length ? <p>请先在 PC 端关联子系统，再拍照签到。</p>
+      : <CheckinAction key={ticketId} photo busy={busy || mutation.isPending} submit={async (getPoint, file) => {
+          setBusy(true);
+          try {
+            const uploaded = await upload(file);
+            const { longitude, latitude } = getPoint();
+            await mutation.mutateAsync({ action:'sign', revision:doc.revision, longitude, latitude, file:uploaded });
+          } finally { setBusy(false); }
+        }} />}
+    {state.departedAt && <p className="text-sm text-muted-foreground">出发打卡：{new Date(state.departedAt).toLocaleString()}</p>}
+  </div>:step==='checkout'&&doc.fields.debugMode==='onsite'?(
+   <div className="space-y-3">
+    {!state.receiptAt && <p className="font-medium">暂存签退</p>}
+    {editable && active && !active.outAt && <>
+     <p className="text-sm text-muted-foreground">拍照后保存当前资料并签退，暂不提交回单。下次上门需重新出发和签到。</p>
+     <label className="block space-y-1 text-sm">拍照暂存签退
+      <Input type="file" accept="image/*" capture="environment" disabled={locked} onChange={e=>{
+       const file=e.target.files?.[0];
+       e.target.value='';
+       if(file) void visitAction('temporary',file);
+      }}/>
+     </label>
+     {checkoutError && <p role="alert" className="text-sm text-destructive">{checkoutError}</p>}
+     <Button variant="outline" disabled={processing} onClick={()=>goToTask('acceptance')}>查看正式回单条件</Button>
+    </>}
+    {editable && needsCheckin && <Button variant="outline" disabled={processing} onClick={()=>setStep('checkin')}>前往签到</Button>}
+    {active?.outAt?<div className="space-y-1 text-sm"><p>签退时间：{new Date(active.outAt).toLocaleString()}</p>{active.outFile&&<TicketAttachment name={active.outFile.name} url={active.outFile.url}/>}</div>:null}
+    <p className="font-medium">回程打卡（回到驻点）</p>{state.returnPunch?<><p>已打卡：{new Date(state.returnPunch.at).toLocaleString()}</p><p className="text-sm">经纬度：{state.returnPunch.longitude}，{state.returnPunch.latitude}</p></>:!readOnly&&doc.canEdit&&state.receiptAt&&doc.status!=='cancelled'&&state.visits.length>0?<Button disabled={processing} onClick={()=>{if(!navigator.geolocation){toast.error('当前环境不支持定位');return;}setBusy(true);navigator.geolocation.getCurrentPosition(p=>{setBusy(false);command({action:'return',longitude:p.coords.longitude,latitude:p.coords.latitude});},()=>{setBusy(false);toast.error('定位失败，请授权后重试');},{enableHighAccuracy:true,timeout:15000});}}>回程打卡</Button>:<p className="text-sm text-muted-foreground">{state.receiptAt?'尚未打卡':'提交调试回单后可回程打卡。'}</p>}
+   </div>
+  ):step==='service'?<>
 
    {task==='inspection'&&<div className="space-y-3">{field('equipmentConsistent')}{value('equipmentConsistent')==='不一致'&&field('inconsistentNote')}<section className="space-y-2 rounded-lg border p-3"><p className="text-sm">施工检查清单</p><p className="text-sm text-muted-foreground">勘察工单已取消，检查清单由现场核查结果填写。</p></section>{field('constructionResult')}{value('constructionResult')&&value('constructionResult')!=='合格'&&field('abnormalNote')}</div>}
    {task==='devices'&&<div className="space-y-3"><p className="text-sm">关联子系统：关联几个就调试几个</p>{!doc.fields.subsystems.length&&<p className="text-sm text-muted-foreground">请在PC端关联子系统后刷新。</p>}<p className="text-xs text-muted-foreground">设备查询、扫码绑定和业务系统通道同步接口尚未接通。</p>{files('debugInspection','调试检查清单',1)}{doc.fields.subsystems.map(s=><section key={s.id} className="space-y-3 rounded-lg border p-3"><strong>{s.name}</strong><p className="text-sm">车场编码：{s.parkcode||'未取得'} · {s.systemSoftware}</p>{field('subsystem:'+s.id,'子系统调试说明')}{(DEBUG_PHOTO_RULES[category(s.productType)]??[]).map(r=>files('sub:'+s.id+':'+r.key,r.name,r.required?r.min:0,r.max,r.requirement??r.description??''))}</section>)}</div>}
    {task==='training'&&<div className="space-y-3">{field('trainingStart')}{field('trainingEnd')}<p className="text-sm">培训时长：{Date.parse(value('trainingEnd'))>Date.parse(value('trainingStart'))?((Date.parse(value('trainingEnd'))-Date.parse(value('trainingStart')))/60000)+' 分钟':'待填写时间'}</p>{files('training','客户签字培训记录',1,1)}</div>}
-   {task==='acceptance'&&<div className="space-y-3"><p className="text-sm">请将客户评价二维码出示给客户，客户扫码提交后调试执行完成。</p>{qr?<div className="space-y-2"><Image src={qr} width={220} alt="客户评价二维码"/><p className="text-xs text-muted-foreground">客户填写入口目前要求飞书平台登录与应用访问权限。</p></div>:<p className="text-sm text-muted-foreground">{state.receiptAt?'二维码已生成，等待客户扫码提交。':'完成现场核查、设备调试、客户培训并提交回单后，生成客户评价二维码。'}</p>}<p className="text-sm">客户评价：{state.customerAt?'已提交':'尚未提交'}</p></div>}
-   {!readOnly&&!state.receiptAt&&<div className="flex flex-wrap gap-2"><Button variant="outline" disabled={locked} onClick={()=>command({action:'save',draft})}>暂存</Button><Button disabled={locked||submitErrors.length>0} onClick={()=>command({action:'task',task,draft})}>提交</Button>{doc.fields.debugMode!=='remote'&&<label className="block text-sm">暂存签退照片<Input type="file" accept="image/*" disabled={locked} onChange={e=>{if(e.target.files?.[0])void visitAction('temporary',e.target.files[0]);}}/></label>}</div>}
-   {!readOnly&&!state.receiptAt&&<p className="text-sm text-muted-foreground">{!editable?'施工完成并流转到调试节点后可办理。':locked?'请先完成调试签到；暂存签退后需再次签到。':submitErrors.length?'请补齐：'+submitErrors.join('、'):''}</p>}
-  </>:receiptContent}
-  <details className="rounded-lg border p-3"><summary>历次执行记录（{state.visits.length}）</summary>{state.visits.map((v,i)=><div key={v.at} className="space-y-1 border-b py-3 text-sm"><p>第 {i+1} 次到场打卡：{new Date(v.at).toLocaleString()}</p><p>出发打卡：{v.departedAt?new Date(v.departedAt).toLocaleString():'历史记录未保存出发时间'}</p><p>经纬度：{v.longitude}，{v.latitude}</p><TicketAttachment name={v.signFile.name} url={v.signFile.url}/><p>暂存签退：{v.outAt?new Date(v.outAt).toLocaleString():'未暂存签退'}</p>{v.outFile&&<TicketAttachment name={v.outFile.name} url={v.outFile.url}/>}</div>)}</details>
+   {task==='acceptance'&&<div className="space-y-3">{state.receiptAt&&!state.customerAt&&<p className="text-sm">请出示二维码，等待客户扫码评价。</p>}{state.customerAt?null:qr?<div className="space-y-2"><Image src={qr} width={220} alt="客户评价二维码"/><p className="text-xs text-muted-foreground">客户填写入口目前要求飞书平台登录与应用访问权限。</p></div>:<p className="text-sm text-muted-foreground">{state.receiptAt?'正在准备客户评价二维码，若长时间未显示，请刷新页面。':'完成现场核查、设备调试、客户培训并提交回单后，生成客户评价二维码。'}</p>}<p className="text-sm">客户评价：{state.customerAt?'已提交':'尚未提交'}</p>{receiptContent}{state.receiptAt&&doc.fields.debugMode==='onsite'&&doc.canEdit&&!readOnly&&!state.returnPunch&&doc.status!=='cancelled'&&<Button variant="outline" disabled={processing} onClick={()=>setStep('checkout')}>前往回程打卡</Button>}</div>}
+   {editable && task!=='acceptance' && (
+    <footer className="space-y-3 border-t pt-4">
+     {needsCheckin ? <Button className="w-full" variant="outline" disabled={processing} onClick={()=>setStep('checkin')}>前往签到后填写资料</Button> : <>
+      <p role="status" className="text-sm text-muted-foreground">
+       {dirty ? '修改尚未保存' : state.done.includes(task) ? currentLabel+'已完成' :
+         mutation.isSuccess && mutation.variables?.action==='save' ? '进度已保存' : '保存进度后可稍后继续填写'}
+      </p>
+      {submitErrors.length>0 && <p className="text-sm">待补资料：{submitErrors.join('、')}</p>}
+      <div className="flex flex-wrap gap-2">
+       <Button className="min-h-11 flex-1" variant="outline" disabled={locked} onClick={()=>command({action:'save',draft})}>保存进度</Button>
+       {state.done.includes(task) && !dirty && !submitErrors.length
+         ? <Button className="min-h-11 flex-1" disabled={locked} onClick={()=>goToTask(unfinished[0]?.[0]??'acceptance')}>{unfinished.length?'继续下一项':'前往回单'}</Button>
+         : <Button className="min-h-11 flex-1" disabled={locked||submitErrors.length>0} onClick={()=>command({action:'task',task,draft})}>完成{currentLabel}</Button>}
+      </div>
+     </>}
+    </footer>
+   )}
+  </>:managerReview}
+  <details className="rounded-lg border p-3"><summary>历次执行记录（{state.visits.length}）</summary>{state.visits.map((v,i)=><div key={v.at} className="space-y-1 border-b py-3 text-sm">{arrival(i)}<p>出发打卡：{v.departedAt?new Date(v.departedAt).toLocaleString():'历史记录未保存出发时间'}</p><TicketAttachment name={v.signFile.name} url={v.signFile.url}/><p>暂存签退：{v.outAt?new Date(v.outAt).toLocaleString():'未暂存签退'}</p>{v.outFile&&<TicketAttachment name={v.outFile.name} url={v.outFile.url}/>}</div>)}</details>
  </section>;
 }

@@ -12,7 +12,9 @@ interface MapInstance { on(name: string, callback: (event: MapEvent) => void): v
 interface Marker { on(name: string, callback: (event: MapEvent) => void): void; setPosition(point: Point): void }
 interface GeoResult { position?: LngLat;formattedAddress?:string;location_type?:string }
 interface Geolocation { getCurrentPosition(callback:(status:string,result:GeoResult)=>void):void }
-interface MapSdk { Map: new(element: HTMLElement, options: {zoom: number;center?: Point}) => MapInstance; Marker: new(options:{position?:Point;draggable:boolean})=>Marker; Geolocation:new(options:{enableHighAccuracy:boolean;timeout:number;convert:boolean;GeoLocationFirst?:boolean;noIpLocate?:number;maximumAge?:number;needAddress?:boolean})=>Geolocation; plugin(names:string[], callback:()=>void):void }
+interface MapSdk {
+  Geocoder?: new() => { getAddress(point: Point, callback: (status: string, result?: { regeocode?: { formattedAddress?: string } }) => void): void };
+  Map: new(element: HTMLElement, options: {zoom: number;center?: Point}) => MapInstance; Marker: new(options:{position?:Point;draggable:boolean})=>Marker; Geolocation:new(options:{enableHighAccuracy:boolean;timeout:number;convert:boolean;GeoLocationFirst?:boolean;noIpLocate?:number;maximumAge?:number;needAddress?:boolean})=>Geolocation; plugin(names:string[], callback:()=>void):void }
 interface MapWindow extends Window { AMap?: MapSdk; _AMapSecurityConfig?: {serviceHost?:string;securityJsCode?:string} }
 export interface PickedLocation {longitude:number;latitude:number;province:string;city:string;district:string;town:string;serviceAddress:string}
 interface Props {longitude:number|null;latitude:number|null;address:string;onClose:()=>void;onSelect:(location:PickedLocation)=>void}
