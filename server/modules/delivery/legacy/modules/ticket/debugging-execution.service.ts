@@ -1,3 +1,4 @@
+import { appendArrival } from '@shared/delivery-source/arrival-time';
 import {AcceptanceExecutionService} from './acceptance-execution.service';
 import {DebuggingReviewNotificationsService} from './debugging-review-notifications.service';
 import {DebugTaskNotificationService} from '../../../debug-task-notification.service';
@@ -16,7 +17,7 @@ import { TicketSupportService,type TicketRow } from './ticket-support.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import {resolveCheckinAddress} from './amap-checkin-address';
 const SNAPSHOT='调试执行快照';
-export const DEBUG_ACTION_LABELS={appointment:'填写调试预约上门时间',depart:'调试出发打卡',sign:'调试到场打卡',return:'回程打卡（回到驻点）',save:'保存调试草稿',temporary:'暂存签退',task:'保存调试阶段结果',receipt:'提交验收回单',review:'调试内部审核',customer:'客户提交评价'};
+export const DEBUG_ACTION_LABELS={correctArrival:'更正调试到场时间',appointment:'填写调试预约上门时间',depart:'调试出发打卡',sign:'调试到场打卡',return:'回程打卡（回到驻点）',save:'保存调试草稿',temporary:'暂存签退',task:'保存调试阶段结果',receipt:'提交验收回单',review:'调试内部审核',customer:'客户提交评价'};
 @Injectable() export class DebuggingExecutionService {
  constructor(@Inject(DRIZZLE_DATABASE)private readonly db:PostgresJsDatabase,private readonly support:TicketSupportService,private readonly fields:DeliveryFieldsService,@Optional()private readonly directory?:DeliveryDirectoryService,@Optional()private readonly acceptance?:AcceptanceExecutionService,@Optional()private readonly reviews?:DebuggingReviewNotificationsService,@Optional()private readonly debugNotifications?:DebugTaskNotificationService){}
  async actor(userId:string){if(this.directory)await this.directory.syncIdentity(userId);return (await this.db.select().from(staff).where(and(eq(staff.platformUserId,userId),eq(staff.status,'active'))).limit(1))[0]??null;}
@@ -38,7 +39,7 @@ export const DEBUG_ACTION_LABELS={appointment:'填写调试预约上门时间',d
    await tx.insert(ticketLog).values({ticketId:row.id,action:'debugging_'+action,content:DEBUG_ACTION_LABELS[action]+(action==='review'?'：'+state.reviewNote:''),operator:userId});
   });
   if(acceptancePlan)await this.acceptance!.notify(row.id);
-  if(this.reviews)void this.reviews.flush().catch(()=>{});
+  if(this.reviews && action!=='correctArrival')void this.reviews.flush().catch(()=>{});
  }
  async command(id:string,input:unknown,userId:string,manager=false){
   const parsed=debuggingCommand.safeParse(input);if(!parsed.success)throw new BadRequestException('调试资料格式不正确');const cmd=parsed.data,doc=await this.get(id,userId,manager),row=await this.support.getTicketOrThrow(id),actor=await this.actor(userId),state=debuggingState.parse(doc.state);
@@ -62,6 +63,18 @@ export const DEBUG_ACTION_LABELS={appointment:'填写调试预约上门时间',d
   if(!doc.canEdit)throw new ForbiddenException('仅本工单调试执行人员可填写');
   if(!['pending_debugging','pending_subsystem','pending_accept','accepted','appointed','in_progress'].includes(row.status)||state.receiptAt)throw new BadRequestException('调试资料已提交，当前只可查看');
   const active=state.visits.at(-1),now=new Date().toISOString();
+  if(cmd.action==='correctArrival'){
+   const visit = state.visits[cmd.visitIndex];
+   if(doc.fields.debugMode !== 'onsite' || !visit || visit.at !== cmd.recordedAt)
+    throw new BadRequestException('调试签到记录不匹配，请刷新后重试');
+   const submittedCount = state.submittedVisitCount ?? (state.reviewResult ? state.visits.length : 0);
+   if(cmd.visitIndex < submittedCount)throw new BadRequestException('已提交的到场记录不可更正');
+   const history = appendArrival(visit.arrivalHistory, cmd, userId);
+   if(history === visit.arrivalHistory)return doc;
+   visit.arrivalHistory = history;
+   await this.persist(row,state,userId,actor!.id,'correctArrival');
+   return this.get(id,userId,manager);
+  }
   if(cmd.action==='appointment'){
    if(Number.isFinite(Date.parse(cmd.appointmentAt))===false)throw new BadRequestException('预约上门时间格式不正确');
    if(state.receiptAt)throw new BadRequestException('调试资料已提交，当前只可查看');
@@ -80,7 +93,7 @@ export const DEBUG_ACTION_LABELS={appointment:'填写调试预约上门时间',d
    // 客户评价（acceptance）不再人工提交，由客户扫码提交后自动完成；回单校验只看前三项任务。
    const missing=DEBUGGING_TASKS.filter(([task])=>task!=='acceptance').flatMap(([task])=>debuggingTaskErrors(task,state.draft,doc.fields.values.subsystemIds,doc.fields.source.acceptanceRequirement));
    if(missing.length||!DEBUGGING_TASKS.every(([task])=>task==='acceptance'||state.done.includes(task)))throw new BadRequestException('请完成任务：'+[...new Set(missing)].join('、'));
-   this.photoErrors(doc,state);state.receiptAt=now;state.customerToken=randomBytes(24).toString('hex');
+   this.photoErrors(doc,state);state.submittedVisitCount=state.visits.length;state.receiptAt=now;state.customerToken=randomBytes(24).toString('hex');
    // 内部/外派身份取现有人员档案，不由执行人选择或自行改变审核分支。
    if(['provider_engineer','provider_dispatcher','dealer_service'].includes(actor!.staffType))state.reviewRequired=true;
    else if(['internal_engineer','internal_service','grid_staff','construction_manager','hq_dispatcher'].includes(actor!.staffType))state.reviewRequired=false;

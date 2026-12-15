@@ -1,3 +1,4 @@
+import { ArrivalRecord } from './ArrivalRecord';
 import { useQuery } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import {
@@ -37,10 +38,11 @@ export function DeliveryExecutionSnapshot({ ticket }: { ticket: TicketDetail }) 
     );
   if (!query.data) return null;
   const { state, appointmentAt } = query.data;
+  const recordedAt = state.signIn?.time ?? ticket.checkinAt;
   const groups = Object.entries(state.draft.files).filter(([, files]) => files.length);
   if (
     !appointmentAt &&
-    !state.signIn &&
+    !recordedAt &&
     !groups.length &&
     !state.draft.hiddenRecords.length &&
     !state.progress.length &&
@@ -58,25 +60,12 @@ export function DeliveryExecutionSnapshot({ ticket }: { ticket: TicketDetail }) 
               <dd className="mt-1">{formatDateTime(appointmentAt)}</dd>
             </div>
           ) : null}
-          {state.signIn ? (
-            <>
-              <div>
-                <dt className="text-xs text-muted-foreground">实际进场时间</dt>
-                <dd className="mt-1">{formatDateTime(state.signIn.time)}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted-foreground">经纬度</dt>
-                <dd className="mt-1">
-                  {state.signIn.longitude}，{state.signIn.latitude}
-                </dd>
-              </div>
-              {state.signIn.address ? (
-                <div>
-                  <dt className="text-xs text-muted-foreground">服务地址打卡</dt>
-                  <dd className="mt-1">{state.signIn.address}</dd>
-                </div>
-              ) : null}
-            </>
+          {recordedAt ? (
+            <div className="sm:col-span-2">
+              <dt className="text-xs text-muted-foreground">施工签到</dt>
+              <dd className="mt-1"><ArrivalRecord recordedAt={recordedAt} revision={query.data.revision}
+                history={state.arrivalHistory} address={state.signIn?.address} /></dd>
+            </div>
           ) : null}
         </dl>
         {state.draft.hiddenRecords.length ? (

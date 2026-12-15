@@ -1,3 +1,4 @@
+import { appendArrival } from '@shared/delivery-source/arrival-time';
 import {Optional,ForbiddenException} from '@nestjs/common';
 import {z} from 'zod';
 import {ConstructionReviewNotificationsService} from './construction-review-notifications.service';
@@ -64,6 +65,7 @@ export class ConstructionExecutionService {
     state: ConstructionState,
     patch: Partial<typeof ticket.$inferInsert>,
     revision: number,
+    flushReviews = true,
   ) {
     const acceptancePlan = patch.currentNode === 'acceptance' && patch.status === 'pending_acceptance' ? await this.acceptance.plan(row.id) : null;
     await this.db.transaction(async tx => {
@@ -84,7 +86,7 @@ export class ConstructionExecutionService {
     if(row.status==='pending_internal_acceptance'&&state.review?.result==='rejected'&&patch.status==='in_progress')await this.reviews?.enqueue(tx,row,'reject',state.review.reason);
     });
     if(acceptancePlan)await this.acceptance.notify(row.id);
-    if(this.reviews)void this.reviews.flush().catch(()=>{});
+    if(this.reviews && flushReviews)void this.reviews.flush().catch(()=>{});
   }
   async command(id: string, input: unknown, operatorId: string): Promise<ConstructionDocument> {
     await this.briefing.requireWorker(id, operatorId);
@@ -100,7 +102,7 @@ export class ConstructionExecutionService {
       ['closed', 'completed', 'cancelled', 'pending_dispatch'].includes(row.status)
     )
       throw new BadRequestException('当前不能办理施工执行');
-    if (body.revision !== doc.revision) throw new ConflictException('工单已更新，请刷新后重试');
+    if (body.revision !== doc.revision || body.revision !== (row.deliveryRevision ?? 0)) throw new ConflictException('工单已更新，请刷新后重试');
     if(body.action==='qr'){
       if(!doc.needsCustomer)throw new BadRequestException('本工单无需施工扫码验收');
       if(state.customerToken)return doc;
@@ -115,6 +117,18 @@ export class ConstructionExecutionService {
       patch: Partial<typeof ticket.$inferInsert> = { updatedBy: operatorId };
     let content = '',
       recordType: 'checkin' | 'procedure' = 'procedure';
+    if (body.action === 'correctArrival') {
+      const recordedAt = state.signIn?.time ?? row.checkinAt?.toISOString();
+      if (state.review || ['pending_internal_acceptance', 'pending_customer_acceptance'].includes(row.status))
+        throw new BadRequestException('已提交的到场记录不可更正');
+      if (body.visitIndex !== 0 || !recordedAt || recordedAt !== body.recordedAt)
+        throw new BadRequestException('施工签到记录不匹配，请刷新后重试');
+      const history = appendArrival(state.arrivalHistory, body, operatorId);
+      if (history === state.arrivalHistory) return doc;
+      state.arrivalHistory = history;
+      await this.persist(row, state, patch, body.revision, false);
+      return this.get(id);
+    }
     if (body.action === 'appointment') {
       if (state.signIn || row.checkinAt) throw new BadRequestException('已签到，不能更改本次预约');
       patch.appointmentAt = new Date(body.appointmentAt);

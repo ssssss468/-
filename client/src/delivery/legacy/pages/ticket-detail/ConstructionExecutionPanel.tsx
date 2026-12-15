@@ -1,6 +1,7 @@
-import ConstructionCheckinMap from './ConstructionCheckinMap';
-import {locateForCheckin,type CheckinLocation} from './amap-checkin';
-import {constructionSubmitErrors} from '@shared/delivery-source/task-submit-validation';
+import { CheckinAction } from './CheckinAction';
+import { ArrivalRecord } from './ArrivalRecord';
+import { useExecutionGuard, type ExecutionGuard } from './useExecutionGuard';
+import {constructionMissingItems,constructionSubmitErrors} from '@shared/delivery-source/task-submit-validation';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -26,14 +27,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@client/src/de
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { TicketAttachment } from './TicketAttachment';
 import { formatDateTime } from '../tickets/format';
-const appointmentValue=(value?:string|null)=>value?new Date(new Date(value).getTime()-new Date(value).getTimezoneOffset()*60000).toISOString().slice(0,16):'';
+import AppointmentStep from './AppointmentStep';
 
 export default function ConstructionExecutionPanel({
   ticket,
+  onGuardChange,
   readOnly = false,
   reviewSceneId,reviewGps,reviewAccess=false,
 }: {
   ticket: TicketDetail;
+  onGuardChange?: (value: ExecutionGuard) => void;
   readOnly?: boolean;reviewAccess?:boolean;reviewSceneId?:string;reviewGps?:string;
 }) {
   const endpoint=reviewAccess?'/api/delivery-migrated/construction/tickets/'+ticket.id+'/review-execution':reviewSceneId?'/api/delivery-migrated/review-scenes/'+reviewSceneId+'/task/construction?role=worker':`/api/delivery-migrated/construction/tickets/${ticket.id}`;
@@ -53,12 +56,10 @@ export default function ConstructionExecutionPanel({
   });
   const [stage, setStage] = useState<ConstructionStep>('appointment'),
     [draft, setDraft] = useState<ConstructionDraft | null>(null),
-    [dirty, setDirty] = useState(false);
-  const [appointment, setAppointment] = useState(''),
-    [locating, setLocating] = useState(false),
+    [dirty, setDirty] = useState(false),
     [qr, setQr] = useState(''),
     [qrOpen, setQrOpen] = useState(false);
-  const [,setCurrentLocation]=useState<CheckinLocation>();
+
   const doc = query.data,
     signed = Boolean(doc?.state.signIn ? !(doc.state.signIn.longitude===0&&doc.state.signIn.latitude===0) : ticket.checkinAt),
     locked = readOnly || Boolean(doc?.state.submittedAt) || ticket.currentNode !== 'construction';
@@ -67,6 +68,7 @@ export default function ConstructionExecutionPanel({
   }, [doc, dirty]);
   useEffect(() => {
     if (!doc) return;
+    if (stage === 'sign' && signed && !doc.state.submittedAt) return;
     setStage(
       doc.state.submittedAt
         ? (doc.needsCustomer?'customer':'finish')
@@ -77,7 +79,6 @@ export default function ConstructionExecutionPanel({
             : 'appointment',
     );
   }, [doc?.state.submittedAt, doc?.needsCustomer, signed]);
-  useEffect(()=>{if(doc)setAppointment(appointmentValue(doc.appointmentAt));},[doc?.appointmentAt]);
   const token = doc?.state.customerToken;
   const acceptanceUrl = token
     ? resolveAppUrl(`/delivery/construction-acceptance/${ticket.id}/${token}`)
@@ -95,7 +96,9 @@ export default function ConstructionExecutionPanel({
       active = false;
     };
   }, [acceptanceUrl]);
+  const saving = useRef(false);
   const mutation = useMutation({
+    onSettled: () => { saving.current = false; },
     mutationFn: async (body: ConstructionCommand) =>
       (
         await axiosForBackend<ConstructionDocument>({
@@ -106,7 +109,7 @@ export default function ConstructionExecutionPanel({
       ).data,
     retry: false,
     onSuccess: async (value, body) => {
-      if(body.action==='appointment')setAppointment(appointmentValue(value.appointmentAt));
+      if (body.action === 'appointment') await cache.cancelQueries({ queryKey: key });
       if(['save','progress','submit'].includes(body.action)){setDirty(false);setDraft(value.state.draft);}
       cache.setQueryData(key, value);
       await Promise.all([
@@ -119,11 +122,11 @@ export default function ConstructionExecutionPanel({
         setStage('customer');
         setQrOpen(true);
       }
-      if(body.action!=='qr')toast.success(
-        body.action === 'save' ? '暂存成功' : body.action === 'submit' ? '提交成功，已进入施工审核' : body.action === 'sign' ? '已签到' : body.action === 'appointment' ? '预约上门时间已自动保存' : '已保存',
+      if(body.action!=='qr' && body.action!=='appointment')toast.success(
+        body.action === 'save' ? '暂存成功' : body.action === 'submit' ? '提交成功，已进入施工审核' : body.action === 'sign' ? '已签到' : '已保存',
       );
     },
-    onError: (error: unknown,body) => {if(body.action==='appointment'){setAppointment(appointmentValue(doc?.appointmentAt));toast.error('预约时间未保存，已恢复原时间：'+getErrorMessage(error,'请重试'));}else toast.error(getErrorMessage(error, '施工操作失败'));},
+    onError: (error, body) => { if(body.action==='correctArrival'||body.action==='sign')void query.refetch(); if (body.action !== 'appointment') toast.error(getErrorMessage(error, '施工操作失败')); },
   });
   const qrAttempted=useRef(false);
   useEffect(()=>{if(stage!=='customer'){qrAttempted.current=false;return;}if(!readOnly&&doc?.needsCustomer&&!doc.state.customerToken&&!doc.state.customerReceivedAt&&!mutation.isPending&&!qrAttempted.current){qrAttempted.current=true;mutation.mutate({action:'qr',revision:doc.revision});}},[stage,doc?.needsCustomer,doc?.state.customerToken,readOnly,mutation.isPending]);
@@ -160,17 +163,22 @@ export default function ConstructionExecutionPanel({
     },
     onError: (error: unknown) => toast.error(getErrorMessage(error, '上传失败')),
   });
+  const busy = mutation.isPending || upload.isPending;
+  useExecutionGuard(dirty, busy, onGuardChange);
+  const panel = useRef<HTMLElement>(null);
+  function jump(next: ConstructionStep, key?: string) {
+    setStage(next);
+    requestAnimationFrame(() => {
+      const target = key
+        ? Array.from(panel.current?.querySelectorAll<HTMLElement>('[data-missing]') ?? []).find(el => el.dataset.missing === key)
+        : panel.current?.querySelector<HTMLElement>('nav');
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'start' });
+    });
+  }
   const update = (next: ConstructionDraft) => {
     setDraft(next);
     setDirty(true);
-  };
-  const sign = () => {
-    if (!doc?.appointmentAt) {
-      toast.error('请先填写预约上门时间');
-      return;
-    }
-    setLocating(true);
-    void locateForCheckin().then(location=>{setCurrentLocation(location);mutation.mutate({action:'sign',revision:doc.revision,longitude:location.longitude,latitude:location.latitude});}).catch(error=>toast.error(getErrorMessage(error,'定位失败，请允许定位后重试'))).finally(()=>setLocating(false));
   };
   if (query.isLoading)
     return (
@@ -179,7 +187,7 @@ export default function ConstructionExecutionPanel({
         <Skeleton className="h-64 w-full" />
       </div>
     );
-  if (query.isError || !doc || !draft)
+  if ((query.isError && stage !== 'appointment') || !doc || !draft)
     return (
       <div className="rounded-lg border p-4">
         <p className="text-sm text-destructive">
@@ -190,8 +198,16 @@ export default function ConstructionExecutionPanel({
         </Button>
       </div>
     );
-  const busy = mutation.isPending || upload.isPending || locating;
-  const submitErrors=constructionSubmitErrors(doc,draft);
+  function saveMaterials(action: 'save'|'submit') {
+    if (saving.current || busy || locked || !doc || !draft) return;
+    saving.current = true;
+    mutation.mutate({ action, revision: doc.revision, draft });
+  }
+  const missing = constructionMissingItems(doc.requirements, draft);
+  const canSubmit = signed && !constructionSubmitErrors(doc,draft).length;
+  const materials = stage === 'execution' || stage === 'finish';
+  const blockers = missing.filter(item => stage === 'finish' || item.stage === stage);
+  const recordedAt = doc.state.signIn?.time ?? ticket.checkinAt;
   const qrBlock = doc.needsCustomer ? (
     <div className="space-y-3 text-sm">
       {doc.state.customerReceivedAt?<>
@@ -207,9 +223,10 @@ export default function ConstructionExecutionPanel({
     </div>
   ) : null;
   return (
-    <section className="space-y-5 rounded-xl border bg-background p-5">
+    <section ref={panel} className="min-w-0 space-y-5 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
       <h2 className="font-semibold">施工执行情况</h2>{doc.state.review&&<p>施工审核：{doc.state.review.result==='pending'?'待审核':doc.state.review.result==='approved'?'已通过':'不通过：'+doc.state.review.reason}</p>}
-      <nav aria-label="施工服务进度" className="flex gap-2 overflow-x-auto">
+      {locked && <p role="status" className="text-sm text-muted-foreground">{doc.state.submittedAt ? '施工资料已提交' : '当前施工资料仅可查看'}</p>}
+      <nav aria-label="施工服务进度" tabIndex={-1} className="grid scroll-mt-16 grid-cols-2 gap-2 sm:grid-cols-3">
         {CONSTRUCTION_STEPS.filter(
           ([value]) => value !== 'customer' || doc.needsCustomer,
         ).map(([value, label], index) => (
@@ -218,35 +235,44 @@ export default function ConstructionExecutionPanel({
             size="sm"
             variant={stage === value ? 'default' : 'outline'}
             aria-pressed={stage === value}
+            aria-current={stage === value ? 'step' : undefined}
+            className="min-h-10"
+            disabled={busy}
             onClick={() => setStage(value)}
           >
             {index + 1}. {label}
           </Button>
         ))}
       </nav>
-      {stage === 'appointment' ? (
-        <div className="space-y-3">
-          <label className="block text-sm">预约上门时间<Input aria-label="预约上门时间" type="datetime-local" value={appointment} disabled={busy||locked||signed} onBlur={()=>{if(!appointment)setAppointment(appointmentValue(doc.appointmentAt));}} onChange={event=>{const value=event.target.value;setAppointment(value);if(value&&Number.isFinite(Date.parse(value)))mutation.mutate({action:'appointment',revision:doc.revision,appointmentAt:new Date(value).toISOString()});}}/></label>
-        </div>
-      ) : null}
+      {stage === 'appointment' && (
+        <AppointmentStep key={ticket.id} appointmentAt={doc.appointmentAt} revision={doc.revision} busy={busy}
+          lockedReason={doc.state.signIn || ticket.checkinAt ? '已签到，不能修改本次预约。'
+            : locked || doc.state.completedAt || ['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)
+              ? '当前仅可查看预约时间。' : ''}
+          save={command => mutation.mutateAsync(command)}
+          read={async () => (await query.refetch({ throwOnError: true })).data!}
+          next="下一步：签到" onNext={() => setStage('sign')} />
+      )}
       {stage === 'sign' ? (
         <div className="space-y-3">
-          <ConstructionCheckinMap autoLocate={!readOnly} saved={signed&&doc.state.signIn?{longitude:doc.state.signIn.longitude,latitude:doc.state.signIn.latitude,address:doc.state.signIn.address}:undefined} onLocated={setCurrentLocation}/>
-          {!signed&&doc.state.signIn&&<p className="text-sm">原签到记录为模拟坐标，请补充真实定位；原签到时间保留。</p>}
-          {signed ? (
+          {signed && recordedAt ? (
             <>
-              <p className="text-emerald-700">已签到</p>
-              <p>实际进场时间：{formatDateTime(doc.state.signIn?.time ?? ticket.checkinAt)}</p>
-              {doc.state.signIn ? (
-                <p>
-                  签到地址：{doc.state.signIn.address||'历史记录未保存地址'}<br/>经纬度：{doc.state.signIn.longitude}，{doc.state.signIn.latitude}
-                </p>
-              ) : null}
+              <p role="status" className="text-emerald-700">已签到</p>
+              <ArrivalRecord key={ticket.id} recordedAt={recordedAt} revision={doc.revision}
+                history={doc.state.arrivalHistory} address={doc.state.signIn?.address} disabled={busy}
+                correct={locked || doc.state.completedAt || doc.state.review ? undefined :
+                  body => mutation.mutateAsync(body)} />
             </>
+          ) : locked ? <p>尚未签到</p> : !doc.appointmentAt ? (
+            <Button className="w-full" disabled={busy} onClick={() => setStage('appointment')}>去预约</Button>
           ) : (
-            <Button disabled={busy || locked} onClick={sign}>
-              {locating?'正在定位…':mutation.isPending?'正在签到…':doc.state.signIn?'补充签到位置':'点击签到'}
-            </Button>
+            <>
+              <CheckinAction photo={false} key={ticket.id} busy={busy} repair={!!doc.state.signIn} submit={getPoint => {
+                const { longitude, latitude } = getPoint();
+                return mutation.mutateAsync({ action: 'sign', revision: doc.revision, longitude, latitude });
+              }} />
+              {doc.state.signIn && <p className="text-sm">请补充真实定位，保留原签到时间。</p>}
+            </>
           )}
         </div>
       ) : null}
@@ -255,11 +281,18 @@ export default function ConstructionExecutionPanel({
           {doc.requirements
             .filter((rule) => rule.stage === stage)
             .map((rule) => (
-              <section key={rule.key} className="space-y-2 rounded-md border p-3">
+              <section key={rule.key} data-missing={rule.key} tabIndex={-1} className="min-w-0 scroll-mt-16 space-y-2 rounded-md border p-3 focus:ring-2 focus:ring-primary">
                 <h3 className="text-sm font-medium">{rule.label}</h3>
                 <p className="text-xs text-muted-foreground">
                   已上传 {draft.files[rule.key]?.length ?? 0} 张；需上传 {rule.min}–{rule.max} 张
                 </p>
+                {upload.variables?.category === rule.key && upload.isPending && <p role="status" className="text-sm">正在上传 {upload.variables.file.name}…</p>}
+                {!locked && upload.isError && upload.variables?.category === rule.key && (
+                  <div role="alert" className="space-y-1 text-sm text-destructive">
+                    <p>{upload.variables.file.name} 上传失败，请重试或重新选择。</p>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => upload.mutate(upload.variables!)}>重试上传</Button>
+                  </div>
+                )}
                 {(draft.files[rule.key] ?? []).map((file, index) => (
                   <div key={file.filePath}>
                     <TicketAttachment url={file.url} name={file.name} />
@@ -302,7 +335,8 @@ export default function ConstructionExecutionPanel({
             ))}
           {stage === 'execution' ? (
             <>
-              <h3 className="font-medium">隐蔽工程随工记录表</h3>
+              <h3 data-missing="hiddenRecords" tabIndex={-1} className="scroll-mt-16 font-medium focus:ring-2 focus:ring-primary">隐蔽工程随工记录表</h3>
+              {!locked && missing.some(item => item.key === 'hiddenRecords') && <p className="text-sm text-muted-foreground">至少填写一条记录，各项必填，数量不得小于 0。</p>}
               {draft.hiddenRecords.map((record, index) => (
                 <div key={index} className="grid gap-3 rounded-md border p-3 sm:grid-cols-2">
                   {!locked&&<div className="flex justify-end sm:col-span-2"><Button type="button" variant="ghost" className="text-destructive" disabled={busy} aria-label={'删除第'+(index+1)+'条随工记录'} onClick={()=>{update({...draft,hiddenRecords:draft.hiddenRecords.filter((_,i)=>i!==index)});toast.success('已删除记录，请暂存保存');}}>删除</Button></div>}
@@ -335,6 +369,7 @@ export default function ConstructionExecutionPanel({
               {!locked ? (
                 <Button
                   variant="outline"
+                  disabled={busy}
                   onClick={() =>
                     update({
                       ...draft,
@@ -381,7 +416,40 @@ export default function ConstructionExecutionPanel({
 
         </div>
       ) : null}
-      {!readOnly&&!doc.state.submittedAt&&<div className="space-y-2 border-t pt-4"><div className="flex gap-3"><Button variant="outline" disabled={locked||busy} onClick={()=>mutation.mutate({action:'save',revision:doc.revision,draft})}>暂存</Button><Button disabled={locked||busy||!signed||stage!=='finish'||submitErrors.length>0} onClick={()=>mutation.mutate({action:'submit',revision:doc.revision,draft})}>提交</Button></div><p className="text-sm text-muted-foreground">{locked?'当前施工任务不可办理。':!signed?'可先填写和暂存资料，提交前需完成预约上门和签到。':stage!=='finish'?'填写施工资料后，请在完工影像节点提交。':submitErrors.length?'请补齐：'+submitErrors.join('、'):''}</p></div>}
+      {materials && !locked && (
+        <footer className="space-y-3 border-t pt-4">
+          {(!signed && stage === 'finish' || blockers.length > 0) && (
+            <div className="space-y-1 text-sm">
+              <p className="font-medium">待补资料 · 点击前往</p>
+              {!signed && stage === 'finish' && (
+                <Button variant="ghost" className="text-primary px-0" disabled={busy} onClick={() => jump(doc.appointmentAt ? 'sign' : 'appointment')}>
+                  {doc.appointmentAt ? '完成签到' : '先预约上门，再签到'}
+                </Button>
+              )}
+              {blockers.map(item => (
+                <Button key={item.key} variant="ghost" disabled={busy}
+                  className="h-auto w-full justify-start whitespace-normal px-0 text-left text-primary"
+                  onClick={() => jump(item.stage, item.key)}>
+                  {item.stage !== stage ? '施工影像 · ' : ''}{item.label}
+                </Button>
+              ))}
+            </div>
+          )}
+          <p role="status" className="text-sm text-muted-foreground">
+            {mutation.isPending ? (mutation.variables?.action === 'submit' ? '正在提交…' : '正在保存…')
+              : mutation.isError && ['save','submit'].includes(mutation.variables?.action ?? '') ? '操作失败，当前资料已保留，请重试。'
+              : dirty ? '资料有变更，尚未暂存' : mutation.isSuccess && mutation.variables.action === 'save' ? '资料已暂存' : '暂存后可稍后继续填写'}
+          </p>
+          <div className="flex gap-2">
+            <Button variant="outline" className="min-h-11 flex-1" disabled={busy}
+              onClick={() => saveMaterials('save')}>暂存</Button>
+            {stage === 'finish'
+              ? <Button className="min-h-11 flex-[2]" disabled={busy || !canSubmit}
+                  onClick={() => saveMaterials('submit')}>提交施工资料</Button>
+              : <Button className="min-h-11 flex-[2]" disabled={busy} onClick={() => jump('finish')}>前往完工影像</Button>}
+          </div>
+        </footer>
+      )}
       {stage === 'customer' ? qrBlock : null}
       <Dialog open={qrOpen} onOpenChange={setQrOpen}>
         <DialogContent>

@@ -42,7 +42,12 @@ test('项目关联/待施工两种时点：通知准确个人、具体工单和H
   await service.queueCurrent(id,'operator');await service.queueCurrent(id,'operator');assert.equal(f.calls.length,1);
   assert.equal(f.calls[0][0],'lark-fixture');assert.equal(f.calls[0][3],'user_id');assert(f.calls[0][1].elements[1].actions[0].url.includes('/'+id+'?category=debugging'));
   assert(mobileTasks(f.row,person).some(t=>t.id==='debugging'));
-  if(need)assert.deepEqual(mobileTasks(f.row,person).map(t=>t.id),['briefing','signature','construction','debugging']);
+  if(need){
+    // 交底已移到 PC 派单，只有已有交底资料时移动端才追加签字任务。
+    assert.deepEqual(mobileTasks(f.row,person).map(t=>t.id),['construction','debugging']);
+    f.row.constructionExecution={briefing:{submittedAt:'2026-12-15T01:00:00.000Z'}};
+    assert.deepEqual(mobileTasks(f.row,person).map(t=>t.id),['signature','construction','debugging']);
+  }
  }
 });
 test('无需调试不通知；待派单不提前通知；失败有退避且可重试，改派后旧任务取消',async()=>{
@@ -143,3 +148,82 @@ test('调试转派通知补发：首次排队、已发送后重新排队且uuid�
  // 仍只有一条记录：queueCurrent 的既有去重键未被改变
  assert.equal(f.db.data.dly_sys_param[0].paramKey,paramKey);await s.queueCurrent(id,'operator');assert.equal(f.calls.length,3);
 });
+
+for (const node of ['construction', 'debugging']) {
+ test(node + ' 到场时间更正保留原始记录和历史，按权限、版本及到访锁定，不推进或重发', async () => {
+  const { ConstructionExecutionService } = require('../dist/server/modules/delivery/legacy/modules/ticket/construction-execution.service.js');
+  const { BriefingService } = require('../dist/server/modules/delivery/legacy/modules/ticket/briefing.service.js');
+  const f = fixture({ need:true, mode:'onsite', node, status:'in_progress' });
+  const row = f.row, user = f.db.data.dly_staff[0].platformUserId;
+  const support = {getTicketOrThrow:async()=>row,nextExecRecordNo:async()=>'FIXTURE'};
+  const fields = {get:async()=>({...await f.fields.get(), debugMode:'onsite', subsystems:[],surveyAttachments:[]})};
+  const service = node === 'construction'
+    ? new ConstructionExecutionService(f.db,support,fields,new BriefingService(f.db,support,fields))
+    : new DebuggingExecutionService(f.db,support,fields);
+  const recordedAt='2026-12-10T01:23:00.000Z', first='2026-12-09T23:45:00.000Z', second='2026-12-10T01:00:00.000Z';
+  const point={longitude:113.1,latitude:23.03,address:'测试路'};
+  const signFile={name:'sign.jpg',url:'https://test.invalid/sign.jpg',filePath:'debugging/'+id+'/sign.jpg'};
+  const visit={...point,at:recordedAt,userId:user,staffId:person,signFile,outAt:'2026-12-10T02:00:00Z',outFile:null};
+  const later={...visit,at:'2026-12-11T02:00:00Z',outAt:null};
+  row.constructionExecution={signIn:{...point,time:recordedAt}};
+  row.checkinAt=new Date(recordedAt);
+  row.appointmentAt=new Date(first);
+  const snapshots=f.db.data.dly_ticket_exec_record;
+  const latest=()=>snapshots.at(-1).executionPayload.debugging;
+  if(node==='debugging'){
+    snapshots.push({executionPayload:{debugging:{visits:[visit,later]}}});
+    // The fixture does not sort SQL results. Read the last appended snapshot.
+    service.state=async()=>debuggingState.parse(latest());
+  }
+  const command=(arrivalAt,overrides={},who=user)=>service.command(id,{
+    action:'correctArrival',recordedAt,visitIndex:0,arrivalAt,revision:row.deliveryRevision,...overrides
+  },who);
+  await assert.rejects(command(first,{},'outsider'),/仅本工单/);
+  await assert.rejects(command(first,{visitIndex:1}),/不匹配/);
+  await assert.rejects(command('2026-02-30T01:00:00.000Z'));
+  assert.equal(row.deliveryRevision,0);
+  const baseTransaction=f.db.transaction;
+  f.db.transaction=async run=>baseTransaction(async tx=>{await run(tx);throw Error('transaction aborted');});
+  await assert.rejects(command(first),/transaction aborted/);
+  assert.equal(f.db.data.dly_ticket[0].deliveryRevision,0);
+  assert.equal(f.db.data.dly_ticket_exec_record.length,node==='debugging'?1:0);
+  assert.equal(f.db.data.dly_ticket_log.length,0);
+  // Restore fixture references after rollback replaced the in-memory table arrays.
+  Object.assign(row,f.db.data.dly_ticket[0]);f.db.data.dly_ticket[0]=row;
+  snapshots.splice(0,snapshots.length,...f.db.data.dly_ticket_exec_record);
+  f.db.data.dly_ticket_exec_record=snapshots;
+  f.db.transaction=baseTransaction;
+  await command(first);
+  await command(first);
+  assert.equal(row.deliveryRevision,1);
+  await assert.rejects(command(second,{revision:0}),/更新/);
+  await command(second);
+  const doc=await service.get(id,user);
+  const history=node==='construction'?doc.state.arrivalHistory:doc.state.visits[0].arrivalHistory;
+  assert.deepEqual(history.map(h=>[h.recordedAt,h.previous,h.arrivalAt,h.operatorId]),[
+    [recordedAt,recordedAt,first,user],[recordedAt,first,second,user]]);
+  assert(history.every(h=>Number.isFinite(Date.parse(h.changedAt))));
+  assert.equal(row.deliveryRevision,2);
+  assert.equal(row.checkinAt.toISOString(),recordedAt);
+  assert.equal(row.appointmentAt.toISOString(),first);
+  assert.deepEqual(row.constructionExecution.signIn,{...point,time:recordedAt});
+  assert.equal(row.status,'in_progress');
+  assert.equal(f.calls.length,0);
+  if(node==='construction'){
+    row.constructionExecution.submittedAt=second;
+    await assert.rejects(command(first),/已提交/);
+    row.constructionExecution.submittedAt=null;
+    row.constructionExecution.review={result:'rejected'};
+  }else{
+    assert.deepEqual(doc.state.visits[1],{...later,departedAt:null});
+    assert.equal(doc.state.visits[0].at,recordedAt);
+    assert.deepEqual(doc.state.visits[0].signFile,signFile);
+    latest().receiptAt=second;
+    await assert.rejects(command(first),/已提交/);
+    latest().receiptAt=null;
+    latest().reviewResult='returned';
+  }
+  await assert.rejects(command(first),/已提交/);
+  assert.equal(row.deliveryRevision,2);
+ });
+}

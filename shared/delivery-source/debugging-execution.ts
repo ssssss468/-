@@ -1,3 +1,4 @@
+import { arrivalHistory, correctArrival } from './arrival-time';
 import { z } from 'zod';
 import type { DeliveryFieldDocument } from './delivery-fields';
 export const DEBUGGING_STEPS = [['checkin','签到'],['service','调试服务'],['receipt','验收回单'],['checkout','签退']] as const;
@@ -21,7 +22,8 @@ export const debuggingState=z.object({
   appointmentAt:z.string().nullable().default(null),
   departedAt:z.string().nullable().default(null),
   returnPunch:z.object({at:z.string(),longitude:z.number(),latitude:z.number(),staffId:z.string(),userId:z.string()}).nullable().default(null),
-  visits:z.array(z.object({departedAt:z.string().nullable().default(null),at:z.string(),longitude:z.number(),latitude:z.number(),address:z.string().default(''),staffId:z.string(),userId:z.string(),outAt:z.string().nullable(),outFile:debugFile.nullable(),signFile:debugFile})).default([]),
+  submittedVisitCount:z.number().int().nonnegative().optional(),
+  visits:z.array(z.object({arrivalHistory,departedAt:z.string().nullable().default(null),at:z.string(),longitude:z.number(),latitude:z.number(),address:z.string().default(''),staffId:z.string(),userId:z.string(),outAt:z.string().nullable(),outFile:debugFile.nullable(),signFile:debugFile})).default([]),
   receiptAt:z.string().nullable().default(null),customerToken:z.string().nullable().default(null),
   customerAt:z.string().nullable().default(null),reviewRequired:z.boolean().nullable().default(null),
   reviewResult:z.enum(['approved','returned']).nullable().default(null),reviewNote:z.string().default(''),
@@ -29,6 +31,7 @@ export const debuggingState=z.object({
 export type DebuggingState=z.infer<typeof debuggingState>;
 const revision=z.number().int().nonnegative();
 export const debuggingCommand=z.discriminatedUnion('action',[
+  correctArrival,
   z.object({action:z.literal('appointment'),revision,appointmentAt:z.string().min(1)}).strict(),
   z.object({action:z.literal('depart'),revision}).strict(),
   z.object({action:z.literal('return'),revision,longitude:z.number().min(-180).max(180),latitude:z.number().min(-90).max(90)}).strict(),
