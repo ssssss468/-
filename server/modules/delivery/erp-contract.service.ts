@@ -202,7 +202,7 @@ export class ErpContractService {
     const rows = await this.k3Call<unknown[][]>('Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery.common.kdsvc', {
       data: JSON.stringify({
         FormId: CONTRACT_K3CLOUD_SOURCE.formId,
-        FieldKeys: 'FID,FBillNo,F_ora_Assistant3,FDocumentStatus',
+        FieldKeys: 'FID,FBillNo,F_ora_Assistant3,FDocumentStatus,FSalerId,FCustId',
         FilterString: filters.join(' and '),
         TopRowCount: 10000,
         StartRow: (page - 1) * pageSize,
@@ -215,19 +215,45 @@ export class ErpContractService {
     return { items, total };
   }
 
-  /** 金蝶行 [FID,FBillNo,assistantId,status] → 台账行；项目名批量反查。 */
+  /** 金蝶行 [FID,FBillNo,assistantId,status,salerId,custId] → 台账行；项目名/销售员/客户名批量反查。 */
   private async toLedgerRows(contractRows: unknown[][]): Promise<LedgerContractRow[]> {
     const assistantIds = [...new Set(contractRows.map((row) => String(row[2] ?? '').trim()).filter(Boolean))];
+    const salerIds = [...new Set(contractRows.map((row) => String(row[4] ?? '').trim()).filter(Boolean))];
+    const custIds = [...new Set(contractRows.map((row) => String(row[5] ?? '').trim()).filter(Boolean))];
     const projectNameById = assistantIds.length ? await this.lookupProjectNames(assistantIds) : new Map<string, string>();
+    // 内码过滤键每表不同：BD_Saler 用 FID，BD_Customer 用 FCUSTID（FSALERID/其他变体均 500）
+    const salerNameById = salerIds.length ? await this.lookupBdNames('BD_Saler', 'FID', salerIds) : new Map<string, string>();
+    const custNameById = custIds.length ? await this.lookupBdNames('BD_Customer', 'FCUSTID', custIds) : new Map<string, string>();
     return contractRows.map((row) => ({
       id: String(row[0] ?? ''),
       crmContractNo: String(row[1] ?? '').trim(),
       projectName: projectNameById.get(String(row[2] ?? '').trim()) || '',
-      customerName: '',
-      salesperson: '',
+      customerName: custNameById.get(String(row[5] ?? '').trim()) || '',
+      salesperson: salerNameById.get(String(row[4] ?? '').trim()) || '',
       contractType: '',
       contractStatus: String(row[3] ?? ''),
     }));
+  }
+
+  /** 金蝶基础资料内码 → 显示名（BD_Saler/BD_Customer 等通用批量反查，100 个一批）。 */
+  private async lookupBdNames(formId: string, idKey: string, ids: string[]): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    for (let i = 0; i < ids.length; i += 100) {
+      const chunk = ids.slice(i, i + 100);
+      const filter = chunk.map((id) => `${idKey}='${id}'`).join(' or ');
+      const rows = await this.k3Call<unknown[][]>('Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery.common.kdsvc', {
+        data: JSON.stringify({
+          FormId: formId,
+          FieldKeys: `${idKey},FName`,
+          FilterString: filter,
+          TopRowCount: chunk.length,
+        }),
+      });
+      for (const row of Array.isArray(rows) ? rows : []) {
+        result.set(String(row[0] ?? ''), String(row[1] ?? '').trim());
+      }
+    }
+    return result;
   }
 
   /** 辅助资料条目内码 → 项目显示名（FDATAVALUE），分批（in 条件 100 个一批）。 */
