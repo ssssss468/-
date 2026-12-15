@@ -1,0 +1,198 @@
+// Exercise the real service against an isolated in-memory database boundary.
+// No live application, object storage, message delivery, or external API is used.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const Module = require('node:module');
+const root = path.resolve(__dirname, '..');
+const ts = require(root + '/node_modules/typescript');
+const modules = new Map();
+class BusinessError extends Error {}
+const decorator = () => () => {};
+const tables = {staff:{id:'staff.id'},ticket:{id:'ticket.id'},ticketExecRecord:{id:'record.id'},ticketLog:{}};
+
+function load(file) {
+  file = path.resolve(file);
+  if (modules.has(file)) return modules.get(file).exports;
+  const m = new Module(file, module);
+  modules.set(file, m);
+  m.paths = Module._nodeModulePaths(root);
+  const native = m.require.bind(m);
+  m.require = id => {
+    if (id === '@nestjs/common') return {
+      Inject:decorator, Optional:decorator, Injectable:decorator,
+      BadRequestException:BusinessError, ForbiddenException:BusinessError, ConflictException:BusinessError,
+    };
+    if (id === '@lark-apaas/fullstack-nestjs-core') return {};
+    if (id === 'drizzle-orm') return {and:()=>null,desc:()=>null,eq:()=>null,inArray:()=>null,sql:()=>null};
+    if (id.endsWith('/database/schema')) return tables;
+    if (id.startsWith('@shared/')) return load(root + '/shared/' + id.slice(8) + '.ts');
+    if (id.startsWith('.')) {
+      const next = path.resolve(path.dirname(file), id) + '.ts';
+      if (next.includes(path.sep + 'shared' + path.sep) || id === './debugging-inspection-context')
+        return load(next);
+      return {};
+    }
+    return native(id);
+  };
+  m._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,experimentalDecorators:true},
+  }).outputText, file);
+  return m.exports;
+}
+const debugging = load(root + '/shared/delivery-source/debugging-execution.ts');
+const construction = load(root + '/shared/delivery-source/construction-execution.ts');
+const delivery = load(root + '/shared/delivery-source/delivery-fields.ts');
+const {DebuggingExecutionService} = load(root + '/server/modules/delivery/legacy/modules/ticket/debugging-execution.service.ts');
+const checklist = {name:'施工检查清单.pdf',url:'https://files.example.test/checklist.pdf',filePath:'construction/order-1/checklist.pdf'};
+const debugFile = {name:'调试记录.pdf',url:'https://files.example.test/debug.pdf',filePath:'debugging/order-1/debug.pdf'};
+const now = '2026-12-15T10:00:00.000Z';
+let checks = 0;
+function equal(actual, expected) { assert.deepEqual(actual, expected); checks++; }
+async function rejects(promise, pattern) { await assert.rejects(promise, pattern); checks++; }
+
+function fixture(options = {}) {
+  const row = {
+    id:'order-1',ticketType:'delivery',currentNode:'debugging',status:'pending_debugging',
+    handlerStaffId:'11111111-1111-4111-8111-111111111111',deliveryRevision:0,updatedAt:new Date(now),
+    constructionExecution:options.constructionExecution ?? construction.constructionStateSchema.parse({}),
+  };
+  const fieldDoc = {
+    ticketId:row.id,revision:0,contractId:null,contractNo:null,projectId:'project-1',projectName:'隔离验收项目',
+    projectAddress:'测试地址',projectManagerName:null,erpOrderNo:null,needConstruction:options.needConstruction ?? true,
+    debugMode:options.debugMode ?? 'remote',surveyTicketNo:null,materialRows:[],surveyAttachments:[],
+    source:delivery.contractDeliverySourceSchema.parse({acceptanceRequirement:'online'}),
+    values:delivery.deliveryFieldValuesSchema.parse({debugStaffId:'11111111-1111-4111-8111-111111111111',constructionStaffId:'22222222-2222-4222-8222-222222222222',subsystemIds:['44444444-4444-4444-8444-444444444444']}),
+    subsystems:[],missingFields:[],
+  };
+  let state = debugging.debuggingState.parse(options.state ?? {});
+  const logs = [], snapshots = [];
+  const staffType = options.constructionStaffType ?? 'provider_engineer';
+  const db = {
+    select: selection => {
+      const terminal = {
+        limit:async() => selection && 'staffType' in selection
+          ? [{staffType}]
+          : [{payload:{debugging:structuredClone(state)}}],
+        orderBy:() => terminal,
+      };
+      return {from:() => ({where:() => terminal})};
+    },
+    transaction:async callback => callback({
+      update:() => ({set:patch => ({where:() => ({returning:async() => {Object.assign(row,patch);return [{id:row.id}];}})})}),
+      insert:table => ({values:async value => {
+        if(table === tables.ticketExecRecord) {
+          snapshots.push(structuredClone(value));
+          state = debugging.debuggingState.parse(value.executionPayload.debugging);
+        } else logs.push(value);
+      }}),
+    }),
+  };
+  const service = new DebuggingExecutionService(db,
+    {getTicketOrThrow:async() => row,nextExecRecordNo:async() => 'R-' + (snapshots.length + 1)},
+    {get:async() => structuredClone(fieldDoc)});
+  service.actor = async user => ({
+    id:user === 'worker' ? '11111111-1111-4111-8111-111111111111' : user === 'assistant' ? '33333333-3333-4333-8333-333333333333' : 'other-worker',
+    staffType:'internal_engineer',
+  });
+  const get = (user='worker', manager=false) => service.get(row.id,user,manager);
+  const send = (body,user='worker') => service.command(row.id,{revision:row.deliveryRevision,...body},user);
+  return {row,fieldDoc,service,get,send,snapshots,logs,get state(){return state;}};
+}
+const inspection = values => ({values:{equipmentConsistent:'一致',constructionResult:'合格',...values},files:{}});
+const completed = () => ({
+  draft:{
+    values:{equipmentConsistent:'一致',constructionResult:'合格','subsystem:44444444-4444-4444-8444-444444444444':'调试正常',
+      trainingStart:'2026-12-15T08:00',trainingEnd:'2026-12-15T09:00'},
+    files:{training:[debugFile],debugInspection:[debugFile]},
+  },done:['inspection','devices','training'],
+});
+
+(async() => {
+  let f = fixture({needConstruction:false});
+  equal((await f.get()).inspectionContext.checklistStatus,'not_applicable');
+  await f.send({action:'task',task:'inspection',draft:inspection()});
+  equal(f.state.done,['inspection']);
+  equal(f.snapshots.length,1);
+
+  f = fixture({constructionExecution:construction.constructionStateSchema.parse({submittedAt:now})});
+  equal((await f.get()).inspectionContext.checklistStatus,'legacy');
+  await f.send({action:'task',task:'inspection',draft:inspection()});
+  equal(f.state.done,['inspection']);
+  f = fixture({constructionExecution:construction.constructionStateSchema.parse({submittedAt:now,checklistPolicyVersion:1})});
+  equal((await f.get()).inspectionContext.checklistStatus,'missing');
+  await rejects(f.send({action:'task',task:'inspection',draft:inspection()}),/施工检查清单/);
+  equal(f.snapshots.length,0);
+  await f.send({action:'save',draft:inspection()});
+  equal(f.state.done,[]);
+
+  f = fixture({constructionExecution:construction.constructionStateSchema.parse({
+    submittedAt:now,checklistPolicyVersion:1,draft:{files:{checklist:[checklist]}},
+  })});
+  const doc = await f.get();
+  equal(doc.inspectionContext.checklistStatus,'available');
+  equal(doc.inspectionContext.files,[checklist]);
+  equal(doc.state.draft.files.constructionInspection,undefined);
+  await f.send({action:'task',task:'inspection',draft:inspection()});
+  equal(f.state.done,['inspection']);
+  const refresh = await f.get();
+  equal(refresh.inspectionContext.files,[checklist]);
+  const review = await f.get('reviewer',true);
+  equal(review.inspectionContext.files,refresh.inspectionContext.files);
+  await rejects(f.send({action:'save',draft:{...inspection(),files:{constructionInspection:[checklist]}}}),/不可上传或修改/);
+  equal(f.snapshots.length,1);
+
+  f = fixture({needConstruction:false,constructionStaffType:'provider_engineer'});
+  equal((await f.get()).inspectionContext.constructionInternal,false);
+  await rejects(f.send({action:'save',draft:inspection({constructionResult:'我司施工不合格',abnormalNote:'问题及整改措施'})}),/不可选择/);
+  f = fixture({needConstruction:false,constructionStaffType:'internal_engineer'});
+  equal((await f.get()).inspectionContext.constructionInternal,true);
+  await f.send({action:'task',task:'inspection',draft:inspection({constructionResult:'我司施工不合格',abnormalNote:'问题及整改措施'})});
+  equal(f.state.draft.values.abnormalNote,'问题及整改措施');
+
+  f = fixture({needConstruction:false});
+  await rejects(f.send({action:'task',task:'inspection',draft:inspection({
+    equipmentConsistent:'不一致',inconsistentNote:'   ',constructionResult:'非我司施工不合格',abnormalNote:'   ',
+  })}),/不一致说明.*异常说明/);
+  await f.send({action:'task',task:'inspection',draft:inspection({
+    equipmentConsistent:'不一致',inconsistentNote:'设备增加',constructionResult:'非我司施工不合格',abnormalNote:'接线整改',
+  })});
+  equal(f.state.draft.values.inconsistentNote,'设备增加');
+  equal(f.state.draft.values.abnormalNote,'接线整改');
+  await f.send({action:'save',draft:inspection({inconsistentNote:'旧差异',abnormalNote:'旧异常'})});
+  equal(f.state.draft.values.inconsistentNote,undefined);
+  equal(f.state.draft.values.abnormalNote,undefined);
+  equal((await f.get('reviewer',true)).state.draft.values,inspection().values);
+  equal(f.state.done,[]);
+
+  f = fixture({constructionExecution:construction.constructionStateSchema.parse({submittedAt:now,checklistPolicyVersion:1}),state:completed()});
+  await rejects(f.send({action:'receipt'}),/施工检查清单/);
+  equal(f.state.receiptAt,null);
+  equal(f.snapshots.length,0);
+  f = fixture({needConstruction:false,state:completed()});
+  await f.send({action:'receipt'});
+  equal(f.row.status,'pending_customer_acceptance');
+  equal(typeof f.state.customerToken,'string');
+  equal(f.state.done,['inspection','devices','training']);
+
+  f = fixture({needConstruction:false,debugMode:'onsite'});
+  await rejects(f.send({action:'save',draft:inspection()}),/请先调试签到/);
+  f = fixture({needConstruction:false});
+  await rejects(f.send({action:'save',draft:inspection()},'other'),/仅本工单调试人员/);
+  await rejects(f.send({action:'save',revision:99,draft:inspection()}),/刷新/);
+  equal(f.snapshots.length,0);
+  f.fieldDoc.values.assistDebugStaffId='33333333-3333-4333-8333-333333333333';
+  equal((await f.get('assistant')).canEdit,false);
+  await rejects(f.send({action:'save',draft:inspection()},'assistant'),/仅本工单调试执行人员/);
+
+  f = fixture({constructionExecution:construction.constructionStateSchema.parse({draft:{files:{checklist:[{...checklist,filePath:'construction/other-order/checklist.pdf'}]}}})});
+  equal((await f.get()).inspectionContext.checklistStatus,'unavailable');
+  await rejects(f.send({action:'task',task:'inspection',draft:inspection()}),/读取失败/);
+  f = fixture({constructionExecution:{draft:{files:{checklist:[{name:'坏附件'}]}}}});
+  equal((await f.get()).inspectionContext.checklistStatus,'unavailable');
+  f = fixture({needConstruction:false,state:{...completed(),receiptAt:now}});
+  await rejects(f.send({action:'save',draft:inspection()}),/已提交/);
+  equal(f.snapshots.length,0);
+  console.log(`PASS: ${checks} real debugging service assertions with isolated persistence, construction evidence, permissions, lifecycle and review readback`);
+})().catch(error => {console.error(error);process.exitCode=1;});
+

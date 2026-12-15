@@ -151,6 +151,9 @@ export class ConstructionExecutionService {
       recordType = 'checkin';
     } else {
       if (body.action==='submit'&&!state.signIn&&!row.checkinAt) throw new BadRequestException('提交前请先完成签到');
+      const checklist=body.draft.files.checklist??[];
+      if(checklist.length>2)throw new BadRequestException('施工检查清单最多上传2份');
+      if(checklist.some(file=>!file.filePath.startsWith('construction/'+id+'/')))throw new BadRequestException('施工检查清单必须上传到当前工单');
       state.draft = body.draft;
       content = body.action === 'save' ? '保存施工执行资料（未提交）' : '保存当日进度';
       if (body.action === 'progress') {
@@ -174,6 +177,7 @@ export class ConstructionExecutionService {
         const errors=constructionSubmitErrors(doc,body.draft);
         if(errors.length)throw new BadRequestException('请补齐：'+errors.join('、'));
         state.submittedAt = now.toISOString();
+        state.checklistPolicyVersion = 1;
         content = '完工影像提交';
         state.review={result:'pending',reason:'',reviewer:null,at:null};
         patch.status='pending_internal_acceptance';

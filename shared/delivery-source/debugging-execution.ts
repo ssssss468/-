@@ -10,9 +10,25 @@ export const debuggingDraft = z.object({
   files:z.record(z.string().max(150),z.array(debugFile).max(100)).default({}),
 }).strict();
 export type DebuggingDraft=z.infer<typeof debuggingDraft>;
+export interface DebuggingInspectionContext {
+  constructionInternal: boolean;
+  checklistStatus: 'available' | 'missing' | 'legacy' | 'not_applicable' | 'unavailable';
+  files: z.infer<typeof debugFile>[];
+}
+export function debuggingConstructionResults(context?: DebuggingInspectionContext): string[] {
+  return context?.constructionInternal
+    ? ['合格','非我司施工不合格','我司施工不合格']
+    : ['合格','非我司施工不合格'];
+}
+export function debuggingSubsystemDescription(productType: string) {
+  const parking = /停车收费|车场|出入口/.test(productType);
+  return parking
+    ? { label: '车场调试说明', placeholder: '请填写该车场整体调试情况' }
+    : { label: '系统调试说明', placeholder: '请填写该系统整体调试情况' };
+}
 export function debugTaskData(task:DebuggingTask,draft:DebuggingDraft,acceptanceRequirement?:string|null):string {
  const skipAcceptance=task==='acceptance'&&acceptanceRequirement==='none';
- const keys=task==='inspection'?['equipmentConsistent','inconsistentNote','constructionResult','abnormalNote']:task==='training'?['trainingStart','trainingEnd']:skipAcceptance?[]:['acceptanceNormal','acceptor','acceptanceAt','acceptanceResult','handoverNote','acceptanceMinutes'];
+ const keys=task==='inspection'?['equipmentConsistent',...(draft.values.equipmentConsistent==='不一致'?['inconsistentNote']:[]),'constructionResult',...(['非我司施工不合格','我司施工不合格'].includes(draft.values.constructionResult)?['abnormalNote']:[])]:task==='devices'?Object.keys(draft.values).filter(k=>k.startsWith('subsystem:')):task==='training'?['trainingStart','trainingEnd']:skipAcceptance?[]:['acceptanceNormal','acceptor','acceptanceAt','acceptanceResult','handoverNote','acceptanceMinutes'];
  const fileKeys=task==='inspection'?['constructionInspection']:task==='training'?['training']:skipAcceptance?[]:task==='acceptance'?['acceptance']:Object.keys(draft.files).filter(k=>k==='debugInspection'||k.startsWith('sub:'));
  return JSON.stringify({values:keys.sort().map(k=>[k,draft.values[k]??'']),files:fileKeys.sort().map(k=>[k,draft.files[k]??[]])});
 }
@@ -42,26 +58,28 @@ export const debuggingCommand=z.discriminatedUnion('action',[
   z.object({action:z.literal('receipt'),revision}).strict(),
   z.object({action:z.literal('review'),revision,approve:z.boolean(),note:z.string().trim().max(4000)}).strict(),
 ]);
-export interface DebuggingDocument {ticketId:string;revision:number;status:string;state:DebuggingState;canEdit:boolean;fields:DeliveryFieldDocument;}
-export const DEBUGGING_VALUE_FIELDS:Record<string,{label:string;type?:string;options?:string[]}>={
+export interface DebuggingDocument {ticketId:string;revision:number;status:string;state:DebuggingState;canEdit:boolean;fields:DeliveryFieldDocument;inspectionContext?:DebuggingInspectionContext;}
+export const DEBUGGING_VALUE_FIELDS:Record<string,{label:string;type?:string;options?:string[];placeholder?:string}>={
   equipmentConsistent:{label:'设备清单是否一致',options:['一致','不一致']},
-  inconsistentNote:{label:'不一致说明',type:'textarea'},
+  inconsistentNote:{label:'不一致说明',type:'textarea',placeholder:'请填写现场设备与工单清单不一致的原因'},
   constructionResult:{label:'施工结果',options:['合格','非我司施工不合格','我司施工不合格']},
-  abnormalNote:{label:'异常说明',type:'textarea'},
+  abnormalNote:{label:'异常说明',type:'textarea',placeholder:'请填写施工问题及整改措施'},
   trainingStart:{label:'培训开始时间',type:'datetime-local'},trainingEnd:{label:'培训结束时间',type:'datetime-local'},
   acceptanceNormal:{label:'是否验收正常',options:['是','否']},acceptor:{label:'验收人'},acceptanceAt:{label:'验收时间',type:'datetime-local'},
   acceptanceResult:{label:'验收结果',type:'textarea'},handoverNote:{label:'移交内容说明',type:'textarea'},acceptanceMinutes:{label:'客户评价时长（分钟）',type:'number'},
 };
-export function debuggingTaskErrors(task:DebuggingTask,draft:DebuggingDraft,subsystemIds:string[],acceptanceRequirement?:string|null):string[]{
+export function debuggingTaskErrors(task:DebuggingTask,draft:DebuggingDraft,subsystemIds:string[],acceptanceRequirement?:string|null,context?:DebuggingInspectionContext):string[]{
   const v=draft.values,errors:string[]=[];
   const required=(keys:string[])=>keys.forEach(k=>{if(!v[k]?.trim())errors.push(DEBUGGING_VALUE_FIELDS[k]?.label??k);});
   const file=(key:string,label:string)=>{if(!draft.files[key]?.length)errors.push(label);};
   if(task==='inspection'){
     required(['equipmentConsistent','constructionResult']);
     if(!['一致','不一致'].includes(v.equipmentConsistent))errors.push('设备清单是否一致选项');
-    if(!['合格','非我司施工不合格','我司施工不合格'].includes(v.constructionResult))errors.push('施工结果选项');
+    if(!(context?debuggingConstructionResults(context):['合格','非我司施工不合格','我司施工不合格']).includes(v.constructionResult))errors.push('施工结果选项');
     if(v.equipmentConsistent==='不一致')required(['inconsistentNote']);
-    if(v.constructionResult!=='合格')required(['abnormalNote']);
+    if(['非我司施工不合格','我司施工不合格'].includes(v.constructionResult))required(['abnormalNote']);
+    if(context?.checklistStatus==='missing'||context?.checklistStatus==='available'&&!context.files.length)errors.push('请先由施工服务商在施工节点上传施工检查清单');
+    if(context?.checklistStatus==='unavailable')errors.push('施工检查清单读取失败，请刷新重试');
   }
   if(task==='devices'){
     file('debugInspection','调试检查清单');if(!subsystemIds.length)errors.push('关联子系统');
@@ -69,6 +87,7 @@ export function debuggingTaskErrors(task:DebuggingTask,draft:DebuggingDraft,subs
   }
   if(task==='training'){
     required(['trainingStart','trainingEnd']);file('training','客户签字培训记录');
+    if((draft.files.training?.length??0)>1)errors.push('客户签字培训记录须为1份');
     if(!Number.isFinite(Date.parse(v.trainingStart))||!Number.isFinite(Date.parse(v.trainingEnd))||Date.parse(v.trainingEnd)<=Date.parse(v.trainingStart))errors.push('培训结束时间须晚于开始时间');
   }
   if(task==='acceptance'&&acceptanceRequirement==='none')return errors;

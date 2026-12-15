@@ -95,7 +95,7 @@ assert(!constructionView('execution').labels.includes('提交施工资料'));
 const finish=constructionView('finish');assert(finish.button('提交施工资料').disabled);
 assert(finish.labels.some(label=>label.includes('隐蔽工程随工记录表')));
 assert(finish.labels.some(label=>label.includes('现场全景照')));
-assert.deepEqual(rules.constructionMissingItems(construction.CONSTRUCTION_BASE_REQUIREMENTS,empty).map(m=>m.key),['hiddenRecords','before','material','process','wiring','panorama','front','angle','route']);
+assert.deepEqual(rules.constructionMissingItems(construction.CONSTRUCTION_BASE_REQUIREMENTS,empty).map(m=>m.key),['hiddenRecords','before','material','process','wiring','panorama','front','angle','route','checklist']);
 console.log('PASS: actions only on relevant steps, required fields gate submission, receipt before customer feedback, checkout on its own step');
 
 // Exercise the real briefing command: saving must never imply submission/signature.
