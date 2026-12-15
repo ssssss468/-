@@ -75,6 +75,13 @@ result.button('保存进度').onClick();assert.equal(result.commands[0].action,'
 result=debugView(debugDoc);assert(!result.button('完成现场核查').disabled);
 result.button('完成现场核查').onClick();assert.equal(result.commands[0].action,'task');
 assert(!debugView({...debugDoc,canEdit:false}).labels.includes('保存进度'));
+const constructionStageDoc={...debugDoc,currentNode:'construction',status:'pending_construction',canEdit:false,fields:{...debugFields,debugMode:'onsite',values:{subsystemIds:[]}}};
+const prestart=debugView(constructionStageDoc,'inspection',{values:{},files:{}},'checkin');
+assert.match(prestart.html,/待施工完成后办理/);
+assert.match(prestart.html,/施工环节/);
+assert(!prestart.labels.includes('出发打卡'));
+assert(!prestart.labels.includes('前往签到后填写资料'));
+assert(!prestart.html.includes('请先关联子系统并保存，再填写或提交调试资料'));
 result=debugView(debugDoc,'acceptance');
 assert(result.button('提交调试回单').disabled);assert(!result.labels.includes('完成客户评价'));
 const doneDoc={...debugDoc,state:{...debugDoc.state,done:['inspection','devices','training']}};

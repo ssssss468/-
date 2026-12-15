@@ -28,7 +28,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const stepNav=useRef<HTMLElement>(null);
  const associationDetails=useRef<HTMLDetailsElement>(null);
  const doc=query.data,state=doc?.state,active=state?.visits.at(-1);
- useEffect(()=>{if(doc&&!doc.fields.values.subsystemIds.length&&associationDetails.current)associationDetails.current.open=true;},[doc?.fields.values.subsystemIds.length,ticketId]);
+ useEffect(()=>{if(doc?.currentNode==='debugging'&&!doc.fields.values.subsystemIds.length&&associationDetails.current)associationDetails.current.open=true;},[doc?.currentNode,doc?.fields.values.subsystemIds.length,ticketId]);
  useEffect(()=>{
   const nav=stepNav.current,selected=nav?.querySelector<HTMLElement>('[aria-current="step"]');
   if(!nav||!selected)return;
@@ -104,10 +104,11 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  return <section className="min-w-0 space-y-4 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
   <h3 className="font-semibold">调试执行情况</h3>
   {state.receiptAt ? <p className="text-sm text-emerald-700">调试回单已提交</p> :
-    !editable && <p className="text-sm text-muted-foreground">当前调试资料仅可查看</p>}
+    doc.currentNode==='construction' ? <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">当前仍在施工环节。调试任务已提前通知，待施工完成并流转到调试后，可在本页预约、关联子系统并签到。</p> :
+    !editable && <p className="text-sm text-muted-foreground">当前调试资料仅可查看。若你是协助调试人员，请由本单调试人员办理。</p>}
   {(busy || mutation.isPending || associationGuard === 'busy') && <p role="status" className="text-sm">{mutation.isPending ? '正在保存操作结果…' : '正在处理，请稍候…'}</p>}
   {mutation.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(mutation.error,'操作失败，请重试')}</p>}
-  <p className="text-sm">节点状态：{getTicketStatusLabel(doc.status,'delivery','debugging')}</p>
+  <p className="text-sm">节点状态：{doc.currentNode==='construction'?'待施工完成后办理':getTicketStatusLabel(doc.status,'delivery','debugging')}</p>
   {needsAssociation && editable && <p role="status" className="text-sm text-amber-700">请先关联子系统并保存，再填写或提交调试资料。预约与出发打卡仍可操作。</p>}
   <p className="text-xs text-muted-foreground">左右滑动查看全部 {progressNodes.length} 个节点</p>
   <nav ref={stepNav} aria-label="服务进度，可左右滑动" className="work-steps debugging-steps grid grid-cols-4 gap-1 pb-1">
@@ -133,7 +134,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   {state.reviewResult==='returned'&&<p className="rounded bg-amber-50 p-3 text-sm">审核退回：{state.reviewNote}</p>}
   {step==='appointment'?<AppointmentStep key={ticketId} appointmentAt={state.appointmentAt} revision={doc.revision}
     busy={processing}
-    lockedReason={state.receiptAt?'调试回单已提交，不能修改预约。':!editable?'当前仅可查看预约时间。':''}
+    lockedReason={state.receiptAt?'调试回单已提交，不能修改预约。':doc.currentNode==='construction'?'待施工完成并进入调试环节后可预约。':!editable?'当前仅可查看预约时间。':''}
     save={async command=>{const updated=await mutation.mutateAsync(command);return {revision:updated.revision,appointmentAt:updated.state.appointmentAt};}}
     read={async()=>{const latest=(await query.refetch({throwOnError:true})).data!;return {revision:latest.revision,appointmentAt:latest.state.appointmentAt};}}
     next={doc.fields.debugMode==='onsite'&&(!active||active.outAt)?'下一步：现场签到':'下一步：现场核查'}
