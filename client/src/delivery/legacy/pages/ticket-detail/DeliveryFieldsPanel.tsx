@@ -481,6 +481,23 @@ function DeliveryFieldsForm({
                   />
                 )}
               </div>
+              {editing ? (
+                <FormField
+                  control={form.control}
+                  name="operatorInfo"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>运营方/使用方</FormLabel>
+                      <FormControl>
+                        <Input {...field} value={field.value ?? ''} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : (
+                <ReadField label="运营方/使用方" value={document.values.operatorInfo} />
+              )}
               {input('parkingContact', '车场联系人')}
               {input('parkingContactPhone', '车场联系人联系方式')}
             </CardContent>

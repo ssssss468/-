@@ -237,7 +237,8 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
   }, [context.data, contractId, form]);
   type TextName =
     | 'values.parkingContact'
-    | 'values.parkingContactPhone';
+    | 'values.parkingContactPhone'
+    | 'values.operatorInfo';
   const text = (name: TextName, label: string, required = true) => (
     <FormField
       control={form.control}
@@ -500,6 +501,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                 )}
                 {text('values.parkingContact', '车场联系人')}
                 {text('values.parkingContactPhone', '车场联系人联系方式')}
+                {text('values.operatorInfo', '运营方/使用方信息', false)}
                 {read(
                   '项目负责人 *',
                   manager.isFetching ? (
