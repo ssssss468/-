@@ -15,7 +15,7 @@ import { staff,ticket,ticketExecRecord,ticketLog } from '../../database/schema';
 import { TicketSupportService,type TicketRow } from './ticket-support.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
 const SNAPSHOT='调试执行快照';
-export const DEBUG_ACTION_LABELS={depart:'调试出发打卡',sign:'调试到场打卡',return:'回程打卡（回到驻点）',save:'保存调试草稿',temporary:'暂存签退',task:'保存调试阶段结果',receipt:'提交验收回单',review:'调试内部审核',customer:'客户提交评价'};
+export const DEBUG_ACTION_LABELS={appointment:'填写调试预约上门时间',depart:'调试出发打卡',sign:'调试到场打卡',return:'回程打卡（回到驻点）',save:'保存调试草稿',temporary:'暂存签退',task:'保存调试阶段结果',receipt:'提交验收回单',review:'调试内部审核',customer:'客户提交评价'};
 @Injectable() export class DebuggingExecutionService {
  constructor(@Inject(DRIZZLE_DATABASE)private readonly db:PostgresJsDatabase,private readonly support:TicketSupportService,private readonly fields:DeliveryFieldsService,@Optional()private readonly directory?:DeliveryDirectoryService,@Optional()private readonly acceptance?:AcceptanceExecutionService,@Optional()private readonly reviews?:DebuggingReviewNotificationsService,@Optional()private readonly debugNotifications?:DebugTaskNotificationService){}
  async actor(userId:string){if(this.directory)await this.directory.syncIdentity(userId);return (await this.db.select().from(staff).where(and(eq(staff.platformUserId,userId),eq(staff.status,'active'))).limit(1))[0]??null;}
@@ -61,10 +61,17 @@ export const DEBUG_ACTION_LABELS={depart:'调试出发打卡',sign:'调试到场
   if(!doc.canEdit)throw new ForbiddenException('仅本工单调试执行人员可填写');
   if(!['pending_debugging','pending_subsystem','pending_accept','accepted','appointed','in_progress'].includes(row.status)||state.receiptAt)throw new BadRequestException('调试资料已提交，当前只可查看');
   const active=state.visits.at(-1),now=new Date().toISOString();
+  if(cmd.action==='appointment'){
+   if(Number.isFinite(Date.parse(cmd.appointmentAt))===false)throw new BadRequestException('预约上门时间格式不正确');
+   if(state.receiptAt)throw new BadRequestException('调试资料已提交，当前只可查看');
+   state.appointmentAt=new Date(cmd.appointmentAt).toISOString();
+   await this.persist(row,state,userId,actor?.id??null,'appointment');return this.get(id,userId,manager);
+  }
   if(cmd.action==='depart'){if(doc.fields.debugMode==='remote')throw new BadRequestException('远程调试无需出发打卡');if(active&&!active.outAt)throw new BadRequestException('本次已到场打卡');if(state.departedAt)throw new BadRequestException('已出发打卡，请勿重复提交');state.departedAt=now;}
   else if(cmd.action==='sign'){
    if(doc.fields.debugMode==='remote')throw new BadRequestException('线上调试无需签到');if(active&&!active.outAt)throw new BadRequestException('已签到，请勿重复签到');
    if(doc.fields.debugMode==='none'||!doc.fields.values.subsystemIds.length)throw new BadRequestException('请先在PC完成调试准备并关联子系统');
+   if(!state.appointmentAt)throw new BadRequestException('请先填写预约上门时间');
    if(doc.fields.debugMode!=='remote'&&!state.departedAt)throw new BadRequestException('请先出发打卡');
    this.file(id,cmd.file.filePath);state.visits.push({departedAt:state.departedAt,at:now,longitude:cmd.longitude,latitude:cmd.latitude,staffId:actor!.id,userId,outAt:null,outFile:null,signFile:cmd.file});
   }  else if(cmd.action==='receipt'){
