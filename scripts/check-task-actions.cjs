@@ -93,7 +93,12 @@ assert(debugView(siteDoc,'inspection',debugDraft,'checkout').inputs.some(input=>
 assert(!debugView(siteDoc).inputs.some(input=>input.type==='file'));
 assert(!debugView({...siteDoc,canEdit:false},'inspection',debugDraft,'checkout').inputs.length);
 assert(!debugView(siteDoc,'inspection',debugDraft,'checkout').labels.includes('回程打卡'));
-assert(debugView({...siteDoc,state:{...siteDoc.state,receiptAt:'now'}},'inspection',debugDraft,'checkout').labels.includes('回程打卡'));
+assert(!debugView({...siteDoc,state:{...siteDoc.state,receiptAt:'now'}},'inspection',debugDraft,'checkout').labels.includes('回程打卡'));
+assert(debugView({...siteDoc,state:{...siteDoc.state,receiptAt:'now'}},'inspection',debugDraft,'return').labels.includes('回程打卡'));
+const tempSignedOut={...siteDoc,state:{...siteDoc.state,visits:[{...siteDoc.state.visits[0],outAt:'now',outFile:attachment}]}};
+assert.match(debugView(tempSignedOut,'inspection',debugDraft,'checkout').html,/暂存签退只结束本次到访/);
+assert(!debugView(tempSignedOut,'inspection',debugDraft,'return').html.includes('已打卡：'));
+assert(debugView({...siteDoc,state:{...siteDoc.state,receiptAt:'now',customerAt:'now',returnPunch:{at:'now',longitude:113,latitude:23,staffId:'a',userId:'b'}}},'inspection',debugDraft,'return').html.includes('已打卡：'));
 assert(!debugView({...siteDoc,status:'pending_internal_acceptance'},'acceptance',debugDraft,'service',false,{readOnly:true}).labels.includes('审核通过'));
 result=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({signIn:{time:'now',longitude:113,latitude:23,address:''}}),requirementsReady:true,requirements:[]},['finish',empty,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'}});assert(!result.button('暂存').disabled);assert(result.button('提交施工资料').disabled);
 result=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({signIn:{time:'now',longitude:113,latitude:23,address:''}}),requirementsReady:true,requirements:[]},['finish',complete,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'}});assert(!result.button('提交施工资料').disabled);
