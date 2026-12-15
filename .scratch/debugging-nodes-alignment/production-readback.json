@@ -1,0 +1,18 @@
+{
+  "at": "2026-12-15T13:31:49.874Z",
+  "method": "GET",
+  "status": 200,
+  "authenticated": true,
+  "hasInspectionContext": true,
+  "checklistStatus": "not_applicable",
+  "attachmentCount": 0,
+  "bodyKind": "json",
+  "construction": {
+    "status": 200,
+    "hasChecklistRequirement": true,
+    "min": 1,
+    "max": 2,
+    "stage": "finish",
+    "requirementsReady": false
+  }
+}
