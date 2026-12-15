@@ -1,3 +1,4 @@
+import './mobile.css';
 import DebuggingExecutionPanel from './components/DebuggingExecutionPanel';
 import ConstructionRolePanel from './components/ConstructionRolePanel';
 import { useState } from 'react';
@@ -139,7 +140,7 @@ const MTicketPage = () => {
     setActiveAction(open ? next : null);
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-md flex-col bg-muted/40">
+    <div className="delivery-mobile mx-auto flex min-h-screen w-full max-w-md flex-col bg-muted/40">
       <header className="sticky top-0 z-10 flex items-center gap-2 border-b bg-background px-4 py-3">
         <Button variant="ghost" size="icon" aria-label="返回" onClick={() => navigate(-1)}>
           <ArrowLeft className="h-5 w-5" />

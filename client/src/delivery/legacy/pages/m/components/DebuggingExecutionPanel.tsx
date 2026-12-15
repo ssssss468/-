@@ -25,7 +25,16 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const [draft,setDraft]=useState<DebuggingDraft>({values:{},files:{}}),[dirty,setDirty]=useState(false),[step,setStep]=useState('service'),[task,setTask]=useState<DebuggingTask>('inspection'),[busy,setBusy]=useState(false),[qr,setQr]=useState(''),[note,setNote]=useState('');
  const [checkoutError,setCheckoutError]=useState('');
  const [associationGuard,setAssociationGuard]=useState<ExecutionGuard>();
+ const stepNav=useRef<HTMLElement>(null);
+ const associationDetails=useRef<HTMLDetailsElement>(null);
  const doc=query.data,state=doc?.state,active=state?.visits.at(-1);
+ useEffect(()=>{if(doc&&!doc.fields.values.subsystemIds.length&&associationDetails.current)associationDetails.current.open=true;},[doc?.fields.values.subsystemIds.length,ticketId]);
+ useEffect(()=>{
+  const nav=stepNav.current,selected=nav?.querySelector<HTMLElement>('[aria-current="step"]');
+  if(!nav||!selected)return;
+  const navRect=nav.getBoundingClientRect(),selectedRect=selected.getBoundingClientRect();
+  nav.scrollLeft+=selectedRect.left-navRect.left-(nav.clientWidth-selected.clientWidth)/2;
+ },[step,task,doc?.fields.debugMode]);
  useEffect(()=>{if(doc&&!dirty)setDraft(doc.state.draft);},[doc,dirty]);
  useEffect(()=>{if(!doc)return;if(doc.fields.debugMode==='onsite'&&state?.receiptAt&&state.customerAt&&!state.returnPunch)setStep('checkout');else if(state?.receiptAt){setStep('service');setTask('acceptance');}else if(!state?.appointmentAt)setStep('appointment');else if(doc.fields.debugMode==='onsite'&&!state?.visits.at(-1))setStep('checkin');},[ticketId,doc?.fields.debugMode,state?.receiptAt,state?.customerAt]);
  useEffect(()=>{let live=true;setQr('');if(state?.customerToken)void QRCode.toDataURL(resolveAppUrl('/delivery/m/debugging-acceptance/'+ticketId+'/'+state.customerToken),{width:220,margin:2}).then(v=>{if(live)setQr(v);}).catch(()=>toast.error('二维码生成失败'));return()=>{live=false;};},[state?.customerToken,ticketId]);
@@ -100,11 +109,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   {mutation.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(mutation.error,'操作失败，请重试')}</p>}
   <p className="text-sm">节点状态：{getTicketStatusLabel(doc.status,'delivery','debugging')}</p>
   {needsAssociation && editable && <p role="status" className="text-sm text-amber-700">请先关联子系统并保存，再填写或提交调试资料。预约与出发打卡仍可操作。</p>}
-  <SubsystemAssociationPanel ticketId={ticketId} readOnly={readOnly || !doc.canEdit || !!reviewSceneId || reviewAccess}
-    readOnlyItems={readOnly || !doc.canEdit || !!reviewSceneId || reviewAccess ? doc.fields.subsystems : undefined}
-    disabled={busy || mutation.isPending} onGuardChange={setAssociationGuard}/>
-  {associationGuard === 'unsaved' && <p role="status" className="text-sm text-amber-700">请先保存或取消未保存的子系统关联，再继续其他调试操作。</p>}
-  <nav aria-label="服务进度" className="grid grid-cols-4 gap-1 pb-1">
+  <p className="text-xs text-muted-foreground">左右滑动查看全部 {progressNodes.length} 个节点</p>
+  <nav ref={stepNav} aria-label="服务进度，可左右滑动" className="work-steps debugging-steps grid grid-cols-4 gap-1 pb-1">
    {progressNodes.map((node,index)=>{
     const current=step==='service'?task:step;
     const selected=current===node.id;
@@ -112,11 +118,18 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     return <Button key={node.id} variant="ghost" aria-current={selected?'step':undefined}
      disabled={processing} className="flex min-w-0 flex-col gap-1 whitespace-normal px-1 py-1 text-xs"
      onClick={()=>{if(node.task)goToTask(node.task);else setStep(node.id);}}>
-     <span className={'flex size-7 items-center justify-center rounded-full text-sm '+(selected?'bg-primary text-primary-foreground':completed?'bg-emerald-100 text-emerald-700':'bg-muted text-muted-foreground')}>{completed?'✓':index+1}</span>
+     <span className={'step-index flex size-7 items-center justify-center rounded-full text-sm '+(selected?'bg-primary text-primary-foreground':completed?'bg-emerald-100 text-emerald-700':'bg-muted text-muted-foreground')}>{completed?'✓':index+1}</span>
      <span className={selected?'text-primary':'text-muted-foreground'}>{node.label}</span>
     </Button>;
    })}
   </nav>
+  <details ref={associationDetails} className="subsystem-details rounded-lg border px-3" key={ticketId}>
+   <summary className="flex items-center justify-between gap-2 text-sm font-medium">关联子系统 <span className="text-muted-foreground">已关联 {doc.fields.subsystems.length} 项</span></summary>
+   <SubsystemAssociationPanel ticketId={ticketId} readOnly={readOnly || !doc.canEdit || !!reviewSceneId || reviewAccess}
+     readOnlyItems={readOnly || !doc.canEdit || !!reviewSceneId || reviewAccess ? doc.fields.subsystems : undefined}
+     disabled={busy || mutation.isPending} onGuardChange={setAssociationGuard}/>
+  </details>
+  {associationGuard === 'unsaved' && <p role="status" className="text-sm text-amber-700">请先保存或取消未保存的子系统关联，再继续其他调试操作。</p>}
   {state.reviewResult==='returned'&&<p className="rounded bg-amber-50 p-3 text-sm">审核退回：{state.reviewNote}</p>}
   {step==='appointment'?<AppointmentStep key={ticketId} appointmentAt={state.appointmentAt} revision={doc.revision}
     busy={processing}
