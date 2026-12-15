@@ -97,6 +97,11 @@ export class CustomerAccess {
   }
 
   async verify(value: unknown, code: unknown, audience: 'customer' | 'bridge' = 'customer') {
+    const { session, profile } = await this.verifyCustomer(value, code, audience);
+    return { session, profile };
+  }
+
+  async verifyCustomer(value: unknown, code: unknown, audience: 'customer' | 'bridge') {
     const phone = this.phone(value);
     if (typeof code !== 'string' || !/^\d{6}$/.test(code)) throw new BadRequestException('请输入六位验证码。');
     const customer = await this.eligible(phone, audience);
@@ -104,7 +109,7 @@ export class CustomerAccess {
       throw new BadRequestException('手机号或验证码有误。');
     const maxAge = sessionHours * 3600000;
     const data = Buffer.from(JSON.stringify({ id: customer.id, phone, aud: audience, expiry: Date.now() + maxAge })).toString('base64url');
-    return { session: data + '.' + signature(data).toString('base64url'), profile: this.profile(customer) };
+    return { session: data + '.' + signature(data).toString('base64url'), profile: this.profile(customer), customer };
   }
 
   async login(value: unknown, code: unknown, res: Response) {

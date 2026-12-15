@@ -57,7 +57,8 @@ type Job = {
   name: string;
   email?: string;
   completionCard?: 'sent' | 'failed';
-  state: 'pending' | 'complete';
+  state: 'pending' | 'complete' | 'voided';
+  voidReason?: string;
   card: 'pending' | 'sending' | 'sent' | 'failed';
   messageId?: string;
   cardError?: string;
@@ -99,16 +100,21 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         )
         .limit(100);
       for (const row of rows) {
-        const job = JSON.parse(row.paramValue) as Job;
-        if (job.target === 'group' && c.target !== 'group') continue;
-        if (job.state === 'complete') {
-          if (job.completionCard !== 'sent') await this.refreshCard(row.paramKey.slice(29));
-        } else if (
-          job.card !== 'sent' &&
-          (job.attempts ?? 0) < 5 &&
-          (!job.nextAttemptAt || Date.parse(job.nextAttemptAt) < Date.now())
-        )
-          await this.notify(row.paramKey.slice(29), row.createdBy || '');
+        try {
+          const job = JSON.parse(row.paramValue) as Job;
+          if (job.state === 'voided') continue;
+          if (job.target === 'group' && c.target !== 'group') continue;
+          if (job.state === 'complete') {
+            if (job.completionCard !== 'sent') await this.refreshCard(row.paramKey.slice(29));
+          } else if (
+            job.card !== 'sent' &&
+            (job.attempts ?? 0) < 5 &&
+            (!job.nextAttemptAt || Date.parse(job.nextAttemptAt) < Date.now())
+          )
+            await this.notify(row.paramKey.slice(29), row.createdBy || '');
+        } catch {
+          /* 单个任务异常不阻塞本轮巡检，下一轮继续处理。 */
+        }
       }
     } catch {
       /* Retry state remains persisted for the next cycle. */
@@ -174,6 +180,58 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       .where(eq(sysParam.paramKey, key(id)));
     if (!r) throw new BadRequestException('本工单没有待关联项目任务');
     return JSON.parse(r.paramValue) as Job;
+  }
+  /**
+   * 幽灵卡防护：任务对应的工单已删除或已不在待关联项目状态时，把任务标记作废并收回已发卡片，
+   * 返回是否已作废。工单被删除时跳过写日志（日志外键依赖工单存在）。
+   */
+  private async voidIfDoomed(id: string, job: Job, operator = 'system'): Promise<Job> {
+    if (job.state === 'voided') return job;
+    const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    if (row && row.status === 'pending_project') return job;
+    const reason = !row
+      ? '工单已删除，关联任务自动作废'
+      : `工单已离开待关联项目状态（当前状态：${TICKET_STATUS_LABELS[row.status as TicketStatus] ?? row.status}），关联任务自动作废`;
+    const marked: Job = { ...job, state: 'voided', voidReason: reason };
+    await this.db
+      .update(sysParam)
+      .set({ paramValue: JSON.stringify(marked), updatedBy: operator, updatedAt: new Date() })
+      .where(eq(sysParam.paramKey, key(id)));
+    if (job.messageId) {
+      try {
+        await this.bot.updateCard(job.messageId, {
+          header: {
+            template: 'grey',
+            title: { tag: 'plain_text', content: '交付工单：关联任务已作废' },
+          },
+          elements: [
+            {
+              tag: 'div',
+              text: {
+                tag: 'plain_text',
+                content: reason,
+              },
+            },
+          ],
+        });
+        marked.completionCard = 'sent';
+      } catch {
+        /* 卡片收回失败不阻塞作废：任务已标记 voided，不会再补发 */
+      }
+      await this.db
+        .update(sysParam)
+        .set({ paramValue: JSON.stringify(marked), updatedAt: new Date() })
+        .where(eq(sysParam.paramKey, key(id)));
+    }
+    if (row) {
+      await this.db.insert(ticketLog).values({
+        ticketId: id,
+        action: 'project_association_voided',
+        content: reason,
+        operator,
+      });
+    }
+    return marked;
   }
   private async member(job: Job, user: string) {
     if (job.target !== 'group') return job.userId === user;
@@ -297,8 +355,10 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     };
   }
   async notify(id: string, operator: string) {
-    const job = await this.job(id),
-      originalValue = JSON.stringify(job);
+    const current = await this.job(id);
+    const job = current.state === 'voided' ? current : await this.voidIfDoomed(id, current, operator);
+    if (job.state === 'voided') return job;
+    const originalValue = JSON.stringify(job);
     let original = originalValue;
     if (job.target === 'group' && !job.chatId) {
       const c = await this.config();
@@ -414,7 +474,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       .strict()
       .safeParse(input);
     if (!p.success) throw new BadRequestException('请选择项目档案中的项目');
-    const job = await this.job(id);
+    const job = await this.voidIfDoomed(id, await this.job(id), user);
+    if (job.state === 'voided') throw new ConflictException(job.voidReason ?? '关联任务已作废');
     if (!(await this.member(job, user)))
       throw new ForbiddenException('仅本任务目标群成员可关联项目');
     if (job.state === 'complete') {
