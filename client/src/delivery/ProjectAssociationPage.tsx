@@ -1,44 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Badge } from '@/components/ui/badge';
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from '@/components/ui/card';
 import { getApiErrorMessage } from '@/lib/api-error';
 const api = '/api/delivery-migrated/project-association';
-/** 工单状态色：与 legacy/components/ticket/badges.tsx 的 STATUS_TONE 保持一致 */
-const STATUS_TONE: Record<string, string> = {
-  pending_project: 'border-transparent bg-amber-100 text-amber-700',
-  pending_dispatch: 'border-transparent bg-amber-100 text-amber-700',
-  completed: 'border-transparent bg-emerald-100 text-emerald-700',
-  closed: 'border-transparent bg-emerald-100 text-emerald-700',
-  cancelled: 'border-transparent bg-red-100 text-red-700',
-};
-/** 工单信息卡字段项：标签弱化、值突出，两列网格内纵向排布 */
-const InfoField = ({
-  label,
-  className,
-  children,
-}: {
-  label: string;
-  className?: string;
-  children: ReactNode;
-}) => (
-  <div className={className ? 'space-y-0.5 ' + className : 'space-y-0.5'}>
-    <dt className="text-xs text-muted-foreground">{label}</dt>
-    <dd className="text-sm">{children}</dd>
-  </div>
-);
 type AssociationConfig =
   | { target?: 'user'; userId: string; name: string; email: string }
   | { target: 'group'; chatId: string; name: string };
@@ -208,7 +175,6 @@ export default function ProjectAssociationPage() {
           parkingContact: string;
           parkingContactPhone: string;
           operatorInfo: string;
-          operatorPhone: string;
           plannedConstructionStart: string;
           plannedConstructionEnd: string;
           projectManager: string;
@@ -222,211 +188,166 @@ export default function ProjectAssociationPage() {
     acceptance: '验收',
   };
   return (
-    <main className="mx-auto max-w-3xl space-y-4 p-6">
-      <Link className="text-primary text-sm" to="/delivery/tickets/delivery">
-        返回交付工单
-      </Link>
-      {q.isLoading ? (
-        <Card>
-          <CardContent className="space-y-3 pt-6">
-            <Skeleton className="h-6 w-64" />
-            <Skeleton className="h-4 w-48" />
-            <Skeleton className="h-40 w-full" />
-          </CardContent>
-        </Card>
-      ) : q.isError ? (
-        <p role="alert">{getApiErrorMessage(q.error)}</p>
-      ) : q.data ? (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <CardTitle className="text-lg">关联合同与项目</CardTitle>
-              {q.data.job.state === 'voided' ? (
-                <Badge className="border-transparent bg-red-100 text-red-700">已作废</Badge>
-              ) : q.data.job.state === 'complete' ? (
-                <Badge className="border-transparent bg-emerald-100 text-emerald-700">已完成</Badge>
-              ) : (
-                <Badge className="border-transparent bg-amber-100 text-amber-700">待关联项目</Badge>
-              )}
-            </div>
-            <CardDescription>
-              {q.data.ticketNo} · 办理人：{q.data.job.name}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="grid grid-cols-1 gap-3 rounded-md border border-card-border bg-muted/40 p-4 sm:grid-cols-2">
-              <InfoField label="销售合同" className="sm:col-span-2">
-                {q.data.contractNo} · {q.data.contractName}
-              </InfoField>
-              {detail.isError ? (
-                <p role="alert" className="text-sm sm:col-span-2">
-                  工单详情加载失败：{getApiErrorMessage(detail.error)}
-                </p>
-              ) : detail.data ? (
-                <dl aria-label="工单整单信息" className="contents">
-                  <InfoField label="工单号">{detail.data.ticketNo}</InfoField>
-                  <InfoField label="工单标题">{detail.data.title}</InfoField>
-                  <InfoField label="工单状态">{detail.data.statusLabel}</InfoField>
-                  <InfoField label="当前节点">
-                    {detail.data.currentNode
-                      ? (nodeLabels[detail.data.currentNode] ?? detail.data.currentNode)
-                      : '—'}
-                  </InfoField>
-                  <InfoField label="销售员">{detail.data.salesName || '—'}</InfoField>
-                  <InfoField label="服务等级">{detail.data.serviceLevel || '—'}</InfoField>
-                  <InfoField label="施工要求">{detail.data.constructionText}</InfoField>
-                  <InfoField label="调试要求">{detail.data.debugText}</InfoField>
-                  <InfoField label="验收要求">{detail.data.acceptanceText || '—'}</InfoField>
-                  <InfoField label="项目负责人">{detail.data.projectManager || '—'}</InfoField>
-                  {detail.data.plannedConstructionStart || detail.data.plannedConstructionEnd ? (
-                    <InfoField label="预期施工" className="sm:col-span-2">
-                      {detail.data.plannedConstructionStart || '—'} ~{' '}
-                      {detail.data.plannedConstructionEnd || '—'}
-                    </InfoField>
-                  ) : null}
-                  <InfoField label="服务地址" className="sm:col-span-2">
-                    {detail.data.serviceAddress || '—'}
-                  </InfoField>
-                  <InfoField label="车场联系人">
-                    {detail.data.parkingContact || '—'}
-                    {detail.data.parkingContactPhone ? ' · ' + detail.data.parkingContactPhone : ''}
-                  </InfoField>
-                  <InfoField label="运营方/使用方">
-                    {detail.data.operatorInfo || '—'}
-                    {detail.data.operatorPhone ? ' · ' + detail.data.operatorPhone : ''}
-                  </InfoField>
-                </dl>
-              ) : null}
-            </div>
-            {q.data.job.state === 'voided' ? (
-              <div
-                role="alert"
-                className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-              >
-                <p className="font-medium">关联任务已作废</p>
+    <main className="p-8 space-y-5">
+      <Link to="/delivery/tickets/delivery">返回交付工单</Link>
+      <h1>关联合同与项目</h1>
+      {q.isLoading && <p>正在读取…</p>}
+      {q.isError && <p role="alert">{getApiErrorMessage(q.error)}</p>}
+      {q.data && (
+        <>
+          <p>
+            {q.data.ticketNo} · 办理人：{q.data.job.name}
+          </p>
+          <p>
+            销售合同：{q.data.contractNo} · {q.data.contractName}
+          </p>
+          {detail.isError ? (
+            <p role="alert" className="text-sm">
+              工单详情加载失败：{getApiErrorMessage(detail.error)}
+            </p>
+          ) : detail.data ? (
+            <section aria-label="工单整单信息" className="rounded border p-4 space-y-1 text-sm">
+              <p className="font-medium">
+                工单信息（{detail.data.statusLabel}
+                {detail.data.currentNode
+                  ? ' · 当前节点：' + (nodeLabels[detail.data.currentNode] ?? detail.data.currentNode)
+                  : ''}
+                ）
+              </p>
+              <p>工单号：{detail.data.ticketNo} · {detail.data.title}</p>
+              <p>销售合同：{detail.data.contractNo} · {detail.data.contractName}</p>
+              <p>销售员：{detail.data.salesName || '—'} · 服务等级：{detail.data.serviceLevel || '—'}</p>
+              <p>
+                施工要求：{detail.data.constructionText} · 调试要求：{detail.data.debugText} · 验收要求：
+                {detail.data.acceptanceText || '—'}
+              </p>
+              {detail.data.plannedConstructionStart || detail.data.plannedConstructionEnd ? (
                 <p>
-                  {q.data.job.voidReason ||
-                    '该工单已删除或已离开待关联项目状态，此任务不再办理。'}
+                  预期施工：{detail.data.plannedConstructionStart || '—'} ~{' '}
+                  {detail.data.plannedConstructionEnd || '—'}
                 </p>
-              </div>
-            ) : q.data.job.card === 'failed' && q.data.job.state === 'pending' && q.data.canRetry ? (
-              <div
-                role="alert"
-                className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700"
+              ) : null}
+              <p>服务地址：{detail.data.serviceAddress || '—'}</p>
+              <p>
+                车场联系人：{detail.data.parkingContact || '—'}
+                {detail.data.parkingContactPhone ? ' · ' + detail.data.parkingContactPhone : ''}
+              </p>
+              <p>
+                运营方/使用方：{detail.data.operatorInfo || '—'}
+              </p>
+              <p>项目负责人：{detail.data.projectManager || '—'}</p>
+            </section>
+          ) : null}
+          {q.data.job.state === 'voided' ? (
+            <div role="alert" className="rounded border p-4 space-y-1">
+              <p className="font-medium">关联任务已作废</p>
+              <p className="text-sm">{q.data.job.voidReason || '该工单已删除或已离开待关联项目状态，此任务不再办理。'}</p>
+            </div>
+          ) : q.data.job.card === 'failed' && q.data.job.state === 'pending' && q.data.canRetry && (
+            <div role="alert">
+              <p>飞书卡片未发送成功，关联任务已保留。</p>
+              <p>{q.data.job.cardError}</p>
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void http
+                    .post(api + '/' + id + '/notify')
+                    .then(() => q.refetch())
+                    .catch((e) => setMessage(getApiErrorMessage(e)))
+                }
               >
-                <p className="font-medium">飞书卡片未发送成功，关联任务已保留。</p>
-                <p>{q.data.job.cardError}</p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    void http
-                      .post(api + '/' + id + '/notify')
-                      .then(() => q.refetch())
-                      .catch((e) => setMessage(getApiErrorMessage(e)))
-                  }
-                >
-                  重试发送卡片
+                重试发送卡片
+              </Button>
+            </div>
+          )}
+          {q.data.job.state === 'voided' ? null : q.data.job.state === 'complete' ? (
+            <p>已关联并自动回填工单。</p>
+          ) : q.data.canComplete ? (
+            <>
+              <div className="flex gap-3">
+                <Button asChild variant="outline">
+                  <Link to="/projects" target="_blank" rel="noreferrer">
+                    新建项目
+                  </Link>
+                </Button>
+                <Button variant="outline" onClick={() => void list.refetch()}>
+                  刷新项目档案
                 </Button>
               </div>
-            ) : null}
-            {q.data.job.state === 'complete' ? (
-              <p className="text-sm text-muted-foreground">已关联并自动回填工单。</p>
-            ) : q.data.job.state === 'voided' ? null : q.data.canComplete ? (
-              <>
-                <div className="flex gap-2">
-                  <Button asChild variant="outline" size="sm">
-                    <Link to="/projects" target="_blank" rel="noreferrer">
-                      新建项目
-                    </Link>
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => void list.refetch()}>
-                    刷新项目档案
-                  </Button>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="project-keyword">项目名称</Label>
-                  <Input
-                    id="project-keyword"
-                    aria-label="搜索项目档案名称"
-                    placeholder="输入项目名称搜索"
-                    value={keyword}
-                    onChange={(e) => {
-                      setKeyword(e.target.value);
-                      setCursor(undefined);
-                    }}
-                  />
-                </div>
-                {list.isError && <p role="alert">{getApiErrorMessage(list.error)}</p>}
-                <select
-                  className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
-                  aria-label="项目档案项目名称"
-                  value={choice?.id ?? ''}
-                  onChange={(e) =>
-                    setChoice(list.data?.items.find((x) => x.id === e.target.value) ?? null)
-                  }
+              <label>
+                项目名称
+                <Input
+                  aria-label="搜索项目档案名称"
+                  placeholder="输入项目名称搜索"
+                  value={keyword}
+                  onChange={(e) => {
+                    setKeyword(e.target.value);
+                    setCursor(undefined);
+                  }}
+                />
+              </label>
+              {list.isError && <p role="alert">{getApiErrorMessage(list.error)}</p>}
+              <select
+                className="w-full rounded border p-3"
+                aria-label="项目档案项目名称"
+                value={choice?.id ?? ''}
+                onChange={(e) =>
+                  setChoice(list.data?.items.find((x) => x.id === e.target.value) ?? null)
+                }
+              >
+                <option value="">请选择项目档案中的项目</option>
+                {choice && !list.data?.items.some((x) => x.id === choice.id) && (
+                  <option value={choice.id}>{choice.name}</option>
+                )}
+                {list.data?.items.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              <div className="flex gap-3">
+                <Button variant="outline" disabled={!cursor} onClick={() => setCursor(undefined)}>
+                  首页
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={!list.data?.next}
+                  onClick={() => setCursor(list.data?.next ?? undefined)}
                 >
-                  <option value="">请选择项目档案中的项目</option>
-                  {choice && !list.data?.items.some((x) => x.id === choice.id) && (
-                    <option value={choice.id}>{choice.name}</option>
-                  )}
-                  {list.data?.items.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!cursor}
-                    onClick={() => setCursor(undefined)}
-                  >
-                    首页
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!list.data?.next}
-                    onClick={() => setCursor(list.data?.next ?? undefined)}
-                  >
-                    下一页
-                  </Button>
-                </div>
-                <div className="flex items-center gap-3 border-t border-card-border pt-4">
-                  <Button disabled={!choice || busy} onClick={async () => {
-                    if (!choice) return;
-                    setBusy(true);
-                    setMessage('');
-                    try {
-                      await http.post(api + '/' + id + '/complete', {
-                        projectRecordId: choice.id,
-                        revision: q.data.revision,
-                      });
-                      setMessage('关联成功，项目已自动回填工单');
-                      await cache.invalidateQueries({ queryKey: ['project-association', id] });
-                      await cache.invalidateQueries({ queryKey: ['tickets'] });
-                      await cache.invalidateQueries({ queryKey: ['ticket', id] });
-                    } catch (e) {
-                      setMessage(getApiErrorMessage(e));
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}>
-                    确认关联并回填工单
-                  </Button>
-                  <p role="status" className="text-sm text-muted-foreground">
-                    {message}
-                  </p>
-                </div>
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">请由指定办理人登录后完成关联。</p>
-            )}
-          </CardContent>
-        </Card>
-      ) : null}
+                  下一页
+                </Button>
+              </div>
+              <Button
+                disabled={!choice || busy}
+                onClick={async () => {
+                  if (!choice) return;
+                  setBusy(true);
+                  setMessage('');
+                  try {
+                    await http.post(api + '/' + id + '/complete', {
+                      projectRecordId: choice.id,
+                      revision: q.data.revision,
+                    });
+                    setMessage('关联成功，项目已自动回填工单');
+                    await cache.invalidateQueries({ queryKey: ['project-association', id] });
+                    await cache.invalidateQueries({ queryKey: ['tickets'] });
+                    await cache.invalidateQueries({ queryKey: ['ticket', id] });
+                  } catch (e) {
+                    setMessage(getApiErrorMessage(e));
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                确认关联并回填工单
+              </Button>
+            </>
+          ) : (
+            <p>请由指定办理人登录后完成关联。</p>
+          )}
+          <p role="status">{message}</p>
+        </>
+      )}
     </main>
   );
 }
