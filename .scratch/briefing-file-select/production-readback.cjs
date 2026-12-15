@@ -1,0 +1,5 @@
+const fs=require('fs'),assert=require('node:assert/strict');
+const c=JSON.parse(fs.readFileSync('C:/Users/AZP-G0568/.pw-browser/aiservice-session.json','utf8'));
+const headers={cookie:c.map(x=>x.name+'='+x.value).join('; '),'x-suda-csrf-token':c.find(x=>x.name==='suda-csrf-token')?.value??''};
+const expected=JSON.parse(fs.readFileSync(__dirname+'/file-links.json','utf8').replace(/^\uFEFF/,''));
+(async()=>{const r=await fetch('https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/api/delivery-migrated/provider-assignment/403082f3-3968-42bf-9db1-d5d317dc9de2/project-lists',{headers,redirect:'manual',signal:AbortSignal.timeout(20000)});const data=await r.json();const result={at:new Date().toISOString(),status:r.status,items:data.items,message:data.error?.message};fs.writeFileSync(__dirname+'/production-readback.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));assert.equal(r.status,200);assert.deepEqual(data.items,expected)})().catch(e=>{console.error(e.message);process.exitCode=1});
