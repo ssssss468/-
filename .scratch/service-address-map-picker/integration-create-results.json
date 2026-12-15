@@ -1,0 +1,14 @@
+{
+  "passed": 9,
+  "checks": [
+    "map cancel preserves blank address",
+    "candidate selection does not modify form",
+    "map confirm fills normalized address",
+    "late geocode cannot overwrite map choice or manager",
+    "create submits top-level map source",
+    "source excluded from persisted values",
+    "create submits final administrative area",
+    "create preserves selected coordinates",
+    "unrelated operator field preserved"
+  ]
+}

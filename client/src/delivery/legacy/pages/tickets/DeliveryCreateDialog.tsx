@@ -42,6 +42,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@client/src/delivery/le
 import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { useCreateDeliveryTicket } from './useTickets';
+import DeliveryLocationPicker, { type PickedLocation } from '../ticket-detail/DeliveryLocationPicker';
 
 interface ResolvedAddress {
   province: string;
@@ -98,6 +99,10 @@ interface ErpContractItem {
 
 export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
   const create = useCreateDeliveryTicket();
+  const [mapOpen, setMapOpen] = useState(false);
+  useEffect(() => {
+    if (!open) setMapOpen(false);
+  }, [open]);
   const [contractSearch, setContractSearch] = useState(''),
     [contractPage, setContractPage] = useState(1);
   const [selectedContract, setSelectedContract] = useState<ErpContractItem | null>(null);
@@ -158,6 +163,8 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     const address = rawAddress.trim();
     if (resolveTimer.current) clearTimeout(resolveTimer.current);
     const request = ++resolveSequence.current;
+    form.setValue('addressSource', 'text');
+    setResolving(false);
     setResolved(null);
     setResolveError('');
     for (const key of ['province', 'city', 'district', 'town'] as const)
@@ -188,9 +195,20 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     if (immediate) void run();
     else resolveTimer.current = setTimeout(() => void run(), 600);
   };
+  const selectLocation = (location: PickedLocation) => {
+    if (resolveTimer.current) clearTimeout(resolveTimer.current);
+    ++resolveSequence.current;
+    setResolving(false);
+    setResolveError('');
+    setResolved(location);
+    form.setValue('addressSource', 'map');
+    form.setValue('values', { ...form.getValues('values'), ...location }, { shouldDirty: true, shouldValidate: true });
+    form.clearErrors('values.serviceAddress');
+  };
   useEffect(
     () => () => {
       if (resolveTimer.current) clearTimeout(resolveTimer.current);
+      ++resolveSequence.current;
     },
     [],
   );
@@ -292,7 +310,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
       });
       return;
     }
-    if (!manager.data?.staffId) {
+    if (manager.isFetching || !manager.data?.staffId) {
       form.setError('values.serviceAddress', { message: values.values.town ? '服务地址未匹配到启用的网格员，请核对地址或网格配置' : '地址未能识别出所属行政区，请补充更详细的地址以确定网格员' });
       return;
     }
@@ -454,17 +472,22 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>服务地址 *</FormLabel>
-                    <FormControl>
-                      <Input
-                        aria-label="服务地址"
-                        placeholder="输入或粘贴完整地址，如：广东省深圳市南山区粤海街道软件园"
-                        value={field.value || ''}
-                        onChange={(event) => {
-                          field.onChange(event.target.value);
-                          resolveAddress(event.target.value);
-                        }}
-                      />
-                    </FormControl>
+                    <div className="flex items-start gap-2">
+                      <FormControl>
+                        <Input
+                          className="min-w-0 flex-1"
+                          aria-label="服务地址"
+                          disabled={create.isPending}
+                          placeholder="输入或粘贴完整地址，如：广东省深圳市南山区粤海街道软件园"
+                          value={field.value || ''}
+                          onChange={(event) => {
+                            field.onChange(event.target.value);
+                            resolveAddress(event.target.value);
+                          }}
+                        />
+                      </FormControl>
+                      <Button type="button" variant="outline" disabled={create.isPending} onClick={() => setMapOpen(true)}>地图选址</Button>
+                    </div>
                     <div aria-live="polite" className="space-y-1 text-sm">
                       {resolving ? (
                         <p className="text-muted-foreground">正在识别地址…</p>
@@ -575,6 +598,13 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
             </DialogFooter>
           </form>
         </Form>
+        {mapOpen && <DeliveryLocationPicker
+          longitude={form.getValues('values.longitude') ?? null}
+          latitude={form.getValues('values.latitude') ?? null}
+          address={form.getValues('values.serviceAddress') || ''}
+          onClose={() => setMapOpen(false)}
+          onSelect={selectLocation}
+        />}
       </DialogContent>
     </Dialog>
   );

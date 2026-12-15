@@ -1,0 +1,37 @@
+{
+  "businessWrites": false,
+  "results": [
+    {
+      "route": "/delivery/map-config",
+      "status": 200,
+      "json": true,
+      "configured": true
+    },
+    {
+      "route": "/maps/search",
+      "status": 200,
+      "json": true,
+      "count": 8,
+      "first": {
+        "name": "佛山市顺德区伦教街道办事处",
+        "address": "广东省佛山市顺德区南苑西路1号",
+        "longitude": 113.220897,
+        "latitude": 22.868406
+      }
+    },
+    {
+      "route": "/maps/reverse",
+      "status": 200,
+      "json": true,
+      "location": {
+        "longitude": 113.220148,
+        "latitude": 22.867626,
+        "province": "广东省",
+        "city": "佛山市",
+        "district": "顺德区",
+        "town": "伦教街道",
+        "serviceAddress": "广东省佛山市顺德区伦教街道南苑中路佛山市顺德区伦教街道办事处"
+      }
+    }
+  ]
+}
