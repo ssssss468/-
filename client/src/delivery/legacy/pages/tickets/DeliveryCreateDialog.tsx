@@ -1,4 +1,3 @@
-import RegionSelect from './RegionSelect';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
@@ -41,9 +40,18 @@ import {
 } from '@client/src/delivery/legacy/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@client/src/delivery/legacy/components/ui/popover';
 import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
-import DeliveryLocationPicker from '../ticket-detail/DeliveryLocationPicker';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { useCreateDeliveryTicket } from './useTickets';
+
+interface ResolvedAddress {
+  province: string;
+  city: string;
+  district: string;
+  town: string;
+  serviceAddress: string;
+  longitude: number;
+  latitude: number;
+}
 
 type Values = z.input<typeof manualDeliveryCreateSchema>;
 type Result = z.output<typeof manualDeliveryCreateSchema>;
@@ -90,10 +98,15 @@ interface ErpContractItem {
 
 export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
   const create = useCreateDeliveryTicket();
-  const [mapOpen, setMapOpen] = useState(false),
-    [contractSearch, setContractSearch] = useState(''),
+  const [contractSearch, setContractSearch] = useState(''),
     [contractPage, setContractPage] = useState(1);
   const [selectedContract, setSelectedContract] = useState<ErpContractItem | null>(null);
+  /* 服务地址单字段识别状态：识别中、错误信息、已识别结果、序列号（忽略乱序返回）。 */
+  const [resolving, setResolving] = useState(false),
+    [resolveError, setResolveError] = useState(''),
+    [resolved, setResolved] = useState<ResolvedAddress | null>(null);
+  const resolveSequence = useRef(0),
+    resolveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const contracts = useQuery({
     queryKey: ['delivery-create-erp-contracts', contractSearch, contractPage],
     queryFn: async () =>
@@ -136,6 +149,51 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     form.watch('values.district'),
     form.watch('values.town'),
   ];
+  /**
+   * 服务地址单字段识别：停止输入 600ms 后自动请求；
+   * 修改地址立即失效旧结果并清空行政区坐标；乱序响应按序列号丢弃。
+   * 输入框保留用户原文（serviceAddress 不回写识别结果），识别只回填行政区与坐标。
+   */
+  const resolveAddress = (rawAddress: string, immediate = false) => {
+    const address = rawAddress.trim();
+    if (resolveTimer.current) clearTimeout(resolveTimer.current);
+    const request = ++resolveSequence.current;
+    setResolved(null);
+    setResolveError('');
+    for (const key of ['province', 'city', 'district', 'town'] as const)
+      form.setValue(`values.${key}`, '', { shouldDirty: true });
+    form.setValue('values.longitude', null, { shouldDirty: true });
+    form.setValue('values.latitude', null, { shouldDirty: true });
+    if (!address) return;
+    const run = async () => {
+      setResolving(true);
+      try {
+        const { data } = await axiosForBackend.get<ResolvedAddress>('/api/delivery-migrated/maps/geocode', {
+          params: { address },
+        });
+        if (request !== resolveSequence.current) return; // 乱序返回，丢弃
+        setResolved(data);
+        setResolveError('');
+        for (const key of ['province', 'city', 'district', 'town'] as const)
+          form.setValue(`values.${key}`, data[key], { shouldDirty: true, shouldValidate: true });
+        form.setValue('values.longitude', data.longitude, { shouldDirty: true, shouldValidate: true });
+        form.setValue('values.latitude', data.latitude, { shouldDirty: true, shouldValidate: true });
+      } catch (cause) {
+        if (request !== resolveSequence.current) return;
+        setResolveError(getErrorMessage(cause, '地址识别失败，请修改地址后重试'));
+      } finally {
+        if (request === resolveSequence.current) setResolving(false);
+      }
+    };
+    if (immediate) void run();
+    else resolveTimer.current = setTimeout(() => void run(), 600);
+  };
+  useEffect(
+    () => () => {
+      if (resolveTimer.current) clearTimeout(resolveTimer.current);
+    },
+    [],
+  );
   const context = useQuery({
     queryKey: ['delivery-create-context', contractId],
     queryFn: async () =>
@@ -181,12 +239,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     | 'values.parkingContact'
     | 'values.parkingContactPhone'
     | 'values.operatorInfo'
-    | 'values.operatorPhone'
-    | 'values.serviceAddress'
-    | 'values.province'
-    | 'values.city'
-    | 'values.district'
-    | 'values.town';
+    | 'values.operatorPhone';
   const text = (name: TextName, label: string, required = true) => (
     <FormField
       control={form.control}
@@ -234,8 +287,14 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     />
   );
   const submit = async (values: Result) => {
+    if (!resolved) {
+      form.setError('values.serviceAddress', {
+        message: resolving ? '正在识别服务地址…' : resolveError || '请填写服务地址并等待自动识别完成',
+      });
+      return;
+    }
     if (!manager.data?.staffId) {
-      form.setError('values.province', { message: values.values.town ? '服务地址未匹配到启用的网格员，请核对镇街名称' : '请通过地图补齐所属镇／街道，以确定网格员' });
+      form.setError('values.serviceAddress', { message: values.values.town ? '服务地址未匹配到启用的网格员，请核对地址或网格配置' : '地址未能识别出所属镇／街道，请补充更详细的地址以确定网格员' });
       return;
     }
     try {
@@ -390,38 +449,61 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
             </section>
             <section className="space-y-4">
               <h3 className="border-b pb-2 text-sm font-semibold">服务信息</h3>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <RegionSelect value={{province:region[0]||'',city:region[1]||'',district:region[2]||''}} onChange={(value)=>{for(const key of ['province','city','district'] as const)form.setValue(`values.${key}`,value[key],{shouldDirty:true,shouldValidate:true});form.setValue('values.town','');form.setValue('values.longitude',null);form.setValue('values.latitude',null);}} errors={{province:form.formState.errors.values?.province?.message,city:form.formState.errors.values?.city?.message,district:form.formState.errors.values?.district?.message}}/>
-              </div>
               <FormField
                 control={form.control}
-                name="values.longitude"
-                render={() => (
+                name="values.serviceAddress"
+                render={({ field }) => (
                   <FormItem>
-                    <FormLabel>经纬度 *</FormLabel>
-                    <div className="flex gap-2">
+                    <FormLabel>服务地址 *</FormLabel>
+                    <FormControl>
                       <Input
-                        readOnly
-                        aria-label="经纬度"
-                        value={
-                          form.watch('values.longitude') !== null &&
-                          form.watch('values.latitude') !== null
-                            ? form.watch('values.longitude') + '，' + form.watch('values.latitude')
-                            : ''
-                        }
-                        placeholder="请选择位置"
+                        aria-label="服务地址"
+                        placeholder="输入或粘贴完整地址，如：广东省深圳市南山区粤海街道软件园"
+                        value={field.value || ''}
+                        onChange={(event) => {
+                          field.onChange(event.target.value);
+                          resolveAddress(event.target.value);
+                        }}
                       />
-                      <Button type="button" variant="outline" onClick={() => setMapOpen(true)}>
-                        选择位置
-                      </Button>
+                    </FormControl>
+                    <div aria-live="polite" className="space-y-1 text-sm">
+                      {resolving ? (
+                        <p className="text-muted-foreground">正在识别地址…</p>
+                      ) : resolveError ? (
+                        <p role="alert" className="text-destructive">
+                          {resolveError} 请修改地址后自动重新识别，或
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="h-auto px-1 py-0"
+                            onClick={() => resolveAddress(field.value || '', true)}
+                          >
+                            重新识别
+                          </Button>
+                        </p>
+                      ) : resolved ? (
+                        <p className="text-muted-foreground">
+                          已识别：{resolved.province} {resolved.city} {resolved.district}
+                          {resolved.town ? ' ' + resolved.town : ''}（经度 {resolved.longitude}，纬度{' '}
+                          {resolved.latitude}）
+                        </p>
+                      ) : (
+                        <p className="text-muted-foreground">输入地址后自动识别省市区与经纬度</p>
+                      )}
                     </div>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-              {text('values.town', '所属镇／街道', false)}
-              {text('values.serviceAddress', '详细地址')}
               <div className="grid gap-4 sm:grid-cols-2">
+                {read(
+                  '经纬度 *',
+                  resolved ? resolved.longitude + '，' + resolved.latitude : '待地址识别',
+                )}
+                {read(
+                  '所属镇／街道',
+                  resolving ? '识别中…' : (region[3] || '待地址识别'),
+                )}
                 {text('values.parkingContact', '车场联系人')}
                 {text('values.parkingContactPhone', '车场联系人联系方式')}
                 {text('values.operatorInfo', '运营方/使用方信息', false)}
@@ -499,28 +581,6 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
             </DialogFooter>
           </form>
         </Form>
-        {mapOpen ? (
-          <DeliveryLocationPicker
-            longitude={form.getValues('values.longitude') ?? null}
-            latitude={form.getValues('values.latitude') ?? null}
-            address={form.getValues('values.serviceAddress') || ''}
-            onClose={() => setMapOpen(false)}
-            onSelect={(location) => {
-              for (const key of [
-                'province',
-                'city',
-                'district',
-                'serviceAddress',
-                'longitude',
-                'latitude',
-              ] as const)
-                form.setValue(`values.${key}`, location[key], {
-                  shouldDirty: true,
-                  shouldValidate: true,
-                });
-            }}
-          />
-        ) : null}
       </DialogContent>
     </Dialog>
   );

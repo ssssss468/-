@@ -9,7 +9,7 @@ import { Injectable,Inject,BadRequestException,ForbiddenException,ConflictExcept
 import { DRIZZLE_DATABASE,type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and,desc,eq,inArray,sql } from 'drizzle-orm';
 import { randomBytes,timingSafeEqual } from 'node:crypto';
-import { debuggingCommand,debuggingState,debuggingTaskErrors,DEBUGGING_TASKS,DEBUGGING_VALUE_FIELDS,debugTaskData,type DebuggingState,type DebuggingDocument } from '@shared/delivery-source/debugging-execution';
+import { debuggingCommand,debuggingState,debuggingTaskErrors,DEBUGGING_TASKS,DEBUGGING_VALUE_FIELDS,debugTaskData,type DebuggingState,type DebuggingTask,type DebuggingDocument } from '@shared/delivery-source/debugging-execution';
 import { DEBUG_PHOTO_RULES } from '@shared/delivery-source/debug-photo-rules';
 import { staff,ticket,ticketExecRecord,ticketLog } from '../../database/schema';
 import { TicketSupportService,type TicketRow } from './ticket-support.service';
@@ -163,7 +163,7 @@ export const DEBUG_ACTION_LABELS={depart:'调试出发打卡',sign:'调试到场
  }
  async customer(id:string,token:string,userId?:string){
   const row=await this.support.getTicketOrThrow(id),state=await this.state(id);const a=Buffer.from(state.customerToken??''),b=Buffer.from(token);if(!a.length||a.length!==b.length||!timingSafeEqual(a,b))throw new ForbiddenException('验收链接无效或已失效');
-  if(userId&&!state.customerAt){if(row.currentNode!=='debugging'||row.status!=='pending_customer_acceptance'||!state.receiptAt)throw new BadRequestException('当前不可提交客户评价');state.customerAt=new Date().toISOString();state.done=[...new Set([...state.done,'acceptance'])];const fields=await this.fields.get(id);await this.persist(row,state,userId,null,'customer',state.reviewRequired?{status:'pending_internal_acceptance'}:this.next({fields} as DebuggingDocument));}
+  if(userId&&!state.customerAt){if(row.currentNode!=='debugging'||row.status!=='pending_customer_acceptance'||!state.receiptAt)throw new BadRequestException('当前不可提交客户评价');state.customerAt=new Date().toISOString();state.done=[...new Set<DebuggingTask>([...state.done,'acceptance'])];const fields=await this.fields.get(id);await this.persist(row,state,userId,null,'customer',state.reviewRequired?{status:'pending_internal_acceptance'}:this.next({fields} as DebuggingDocument));}
   return {ticketNo:row.ticketNo,receivedAt:state.customerAt};
  }
 }
