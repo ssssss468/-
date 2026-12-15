@@ -131,7 +131,7 @@ export default function ProjectAssociationPage() {
     queryFn: async () =>
       (
         await http.get<{
-          job: { state: string; name: string; card: string; cardError?: string };
+          job: { state: string; name: string; card: string; cardError?: string; voidReason?: string };
           contractNo?: string;
           contractName?: string;
           ticketNo: string;
@@ -240,7 +240,12 @@ export default function ProjectAssociationPage() {
               <p>项目负责人：{detail.data.projectManager || '—'}</p>
             </section>
           ) : null}
-          {q.data.job.card === 'failed' && q.data.job.state === 'pending' && q.data.canRetry && (
+          {q.data.job.state === 'voided' ? (
+            <div role="alert" className="rounded border p-4 space-y-1">
+              <p className="font-medium">关联任务已作废</p>
+              <p className="text-sm">{q.data.job.voidReason || '该工单已删除或已离开待关联项目状态，此任务不再办理。'}</p>
+            </div>
+          ) : q.data.job.card === 'failed' && q.data.job.state === 'pending' && q.data.canRetry && (
             <div role="alert">
               <p>飞书卡片未发送成功，关联任务已保留。</p>
               <p>{q.data.job.cardError}</p>
@@ -257,7 +262,7 @@ export default function ProjectAssociationPage() {
               </Button>
             </div>
           )}
-          {q.data.job.state === 'complete' ? (
+          {q.data.job.state === 'voided' ? null : q.data.job.state === 'complete' ? (
             <p>已关联并自动回填工单。</p>
           ) : q.data.canComplete ? (
             <>
