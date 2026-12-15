@@ -1,7 +1,7 @@
 # 03: 调试负责人从 H5 和任务卡完成关联
 
 Status: ready-for-agent
-Execution: in-progress
+Execution: implemented-awaiting-release
 
 **What to build:** 当前调试负责人从既有飞书任务卡进入 H5，在允许阶段选择已有子系统并保存，随后继续签到或远程调试，全程不必切到 PC。
 
@@ -22,3 +22,5 @@ Execution: in-progress
 - 卡片不必另开一套专属任务存储或补发循环，只需把既有任务落点接到真实可办理路径。
 
 - 2026-12-15：批准派单；执行与验收由主会话单独登记。
+
+- 2026-12-15：代码已完成，主会话集成验收28项、页面15项、Base只读往返及工程检查通过；待最终发布核验。04—05未开放。
