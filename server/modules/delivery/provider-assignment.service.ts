@@ -320,7 +320,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     const items = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
     return { items };
   }
-  /** 施工项目清单/调试项目清单下拉选项：施工管理后台底表（暂 A3 能力标签，正式表创建后只换坐标配置）。 */
+  /** 施工交底资料/调试交底资料下拉选项：施工管理后台底表（暂 A3 能力标签，正式表创建后只换坐标配置）。 */
   async projectListOptions(id: string, user: string, roles: string[]) {
     await this.get(id, user, roles);
     const data = await this.base.search('projectLists', ['能力标签']);
@@ -481,17 +481,17 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       const needsDebug = row.dispatchMode !== 'none';
       if (!needsDebug && body.debugStaffId)
         throw new BadRequestException('无需调试的工单不填写调试服务商');
-      // 项目清单选项与施工管理后台底表实时比对，防止前端绕过校验提交脏值。
+      // 交底资料选项与施工管理后台底表实时比对，防止前端绕过校验提交脏值。
       const listOptions = await this.projectListOptions(id, user, []);
       const validList = new Set(listOptions.items.map((o) => o.name));
       if (!validList.has(body.constructionProjectList))
-        throw new BadRequestException('施工项目清单选项无效，请重新选择');
+        throw new BadRequestException('施工交底资料选项无效，请重新选择');
       if (needsDebug && body.debugStaffId && !body.debugProjectList)
-        throw new BadRequestException('请选择调试项目清单');
+        throw new BadRequestException('请选择调试交底资料');
       if (body.debugProjectList && (!needsDebug || !body.debugStaffId))
-        throw new BadRequestException('未填写调试服务商时不填写调试项目清单');
+        throw new BadRequestException('未填写调试服务商时不填写调试交底资料');
       if (body.debugProjectList && !validList.has(body.debugProjectList))
-        throw new BadRequestException('调试项目清单选项无效，请重新选择');
+        throw new BadRequestException('调试交底资料选项无效，请重新选择');
       const selected = [...new Set([body.constructionStaffId, body.debugStaffId].filter(Boolean))];
       // 人员可来自底表 A5（派生 id），本地 staff 表没有的自动落库（无飞书账号也允许，
       // 调试个人通知对无账号人员跳过）；只拦本地存在但已停用的。
@@ -637,9 +637,9 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
                 ? '；调试服务商待定'
                 : '；无需调试') +
             '；施工清单已登记' +
-            '；施工项目清单 ' + body.constructionProjectList +
+            '；施工交底资料 ' + body.constructionProjectList +
             (needsDebug && body.debugStaffId && body.debugProjectList
-              ? '；调试项目清单 ' + body.debugProjectList
+              ? '；调试交底资料 ' + body.debugProjectList
               : '') +
             '；施工节点进入待施工',
           operator: user,
