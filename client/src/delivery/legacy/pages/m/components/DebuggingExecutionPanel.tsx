@@ -78,7 +78,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  }
  const goToAssociation = () => {
    if (!associationDetails.current) return;
-   associationDetails.current.open = true;
+  associationDetails.current.open = true;
    associationDetails.current.scrollIntoView({ behavior:'smooth', block:'start' });
  };
  const arrival = (index: number) => {
@@ -135,7 +135,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     </Button>;
    })}
   </nav>
-  <details ref={associationDetails} className="subsystem-details rounded-lg border px-3" key={ticketId}>
+  <details ref={associationDetails} className="subsystem-details rounded-lg border px-3">
    <summary className="flex items-center justify-between gap-2 text-sm font-medium">关联子系统 <span className="text-muted-foreground">已关联 {doc.fields.subsystems.length} 项</span></summary>
    <SubsystemAssociationPanel ticketId={ticketId} readOnly={readOnly || !doc.canEdit || !!reviewSceneId || reviewAccess}
      readOnlyItems={readOnly || !doc.canEdit || !!reviewSceneId || reviewAccess ? doc.fields.subsystems : undefined}

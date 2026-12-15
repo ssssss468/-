@@ -58,3 +58,5 @@ Status: ready-for-agent
 ## Further Notes
 
 Production read-only API inspection found 030 at `pending_construction`, with debugging `canEdit=false`, no appointment, departure or visit. The current service rejects debugging commands until `currentNode=debugging`. Existing debugging-node alignment and H5 field interaction work already implemented task fields and arrival correction. These tickets cover the remaining mobile journey and its end-to-end acceptance.
+
+During isolated mobile interaction, changing the subsystem checkbox caused multiple old association panels to remain in the DOM. The follow-up ticket 04 covers this newly observed defect. Its browser acceptance checks the actual panel count after selection, save and refresh.
