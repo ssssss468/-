@@ -284,7 +284,7 @@ export default function ConstructionExecutionPanel({
               <section key={rule.key} data-missing={rule.key} tabIndex={-1} className="min-w-0 scroll-mt-16 space-y-2 rounded-md border p-3 focus:ring-2 focus:ring-primary">
                 <h3 className="text-sm font-medium">{rule.label}</h3>
                 <p className="text-xs text-muted-foreground">
-                  已上传 {draft.files[rule.key]?.length ?? 0} 张；需上传 {rule.min}–{rule.max} 张
+                  已上传 {draft.files[rule.key]?.length ?? 0} {rule.key === 'checklist' ? '份' : '张'}；需上传 {rule.min}–{rule.max} {rule.key === 'checklist' ? '份' : '张'}
                 </p>
                 {upload.variables?.category === rule.key && upload.isPending && <p role="status" className="text-sm">正在上传 {upload.variables.file.name}…</p>}
                 {!locked && upload.isError && upload.variables?.category === rule.key && (
@@ -322,7 +322,7 @@ export default function ConstructionExecutionPanel({
                   <Input
                     type="file" className="text-transparent file:text-foreground"
                     aria-label={rule.label}
-                    accept="image/*"
+                    accept={rule.key === 'checklist' ? 'image/*,.pdf,.doc,.docx,.xls,.xlsx' : 'image/*'}
                     disabled={busy || (draft.files[rule.key]?.length ?? 0) >= rule.max}
                     onChange={(event) => {
                       const file = event.target.files?.[0];

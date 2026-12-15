@@ -1,6 +1,6 @@
 import type { BriefingState } from './briefing';
 import type { ConstructionDocument, ConstructionDraft } from './construction-execution';
-import { debuggingTaskErrors, type DebuggingDraft, type DebuggingTask } from './debugging-execution';
+import { debuggingTaskErrors, type DebuggingDraft, type DebuggingTask, type DebuggingInspectionContext } from './debugging-execution';
 import type { DeliveryFieldDocument } from './delivery-fields';
 import { DEBUG_PHOTO_RULES } from './debug-photo-rules';
 
@@ -19,7 +19,7 @@ export function constructionMissingItems(requirements: ConstructionDocument['req
   if (!draft.hiddenRecords.length || draft.hiddenRecords.some(r => !r.part.trim() || !r.item.trim() || !r.spec.trim() || !r.quantity.trim() || !Number.isFinite(Number(r.quantity)) || Number(r.quantity) < 0)) errors.push({ key: 'hiddenRecords', label: '隐蔽工程随工记录表', stage: 'execution' });
   for (const rule of requirements) {
     const count = draft.files[rule.key]?.length ?? 0;
-    if (count < rule.min || count > rule.max) errors.push({ key: rule.key, stage: rule.stage, label: rule.label + '（' + rule.min + '–' + rule.max + '张）' });
+    if (count < rule.min || count > rule.max) errors.push({ key: rule.key, stage: rule.stage, label: rule.label + '（' + rule.min + '–' + rule.max + (rule.key === 'checklist' ? '份）' : '张）') });
   }
   return errors;
 }
@@ -34,6 +34,6 @@ export function debuggingPhotoErrors(draft: DebuggingDraft, subsystems: Delivery
   });
 }
 
-export function debuggingSubmitErrors(task: DebuggingTask, draft: DebuggingDraft, fields: Pick<DeliveryFieldDocument, 'values' | 'subsystems'>, acceptanceRequirement?: string | null): string[] {
-  return [...debuggingTaskErrors(task, draft, fields.values.subsystemIds, acceptanceRequirement), ...(task === 'devices' ? debuggingPhotoErrors(draft, fields.subsystems) : [])];
+export function debuggingSubmitErrors(task: DebuggingTask, draft: DebuggingDraft, fields: Pick<DeliveryFieldDocument, 'values' | 'subsystems'>, acceptanceRequirement?: string | null, inspectionContext?: DebuggingInspectionContext): string[] {
+  return [...debuggingTaskErrors(task, draft, fields.values.subsystemIds, acceptanceRequirement, inspectionContext), ...(task === 'devices' ? debuggingPhotoErrors(draft, fields.subsystems) : [])];
 }
