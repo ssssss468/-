@@ -6,55 +6,112 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { getApiErrorMessage } from '@/lib/api-error';
 const api = '/api/delivery-migrated/project-association';
-interface Config {
-  userId: string;
-  email: string;
-  name: string;
-}
+type AssociationConfig =
+  | { target?: 'user'; userId: string; name: string; email: string }
+  | { target: 'group'; chatId: string; name: string };
 export function AssociationSettings() {
   const q = useQuery({
       queryKey: ['association-config'],
-      queryFn: async () => (await http.get<Config>(api + '/config')).data,
+      queryFn: async () => (await http.get<AssociationConfig>(api + '/config')).data,
     }),
-    [value, setValue] = useState<Config | null>(null),
+    [value, setValue] = useState<AssociationConfig | null>(null),
     [message, setMessage] = useState('');
   const c = value ?? q.data;
+  const isGroup = c?.target === 'group';
+  const save = () => {
+    if (!c) return;
+    const payload = isGroup
+      ? { target: 'group', chatId: c.chatId.trim(), name: c.name.trim() }
+      : { userId: c.userId.trim(), name: c.name.trim(), email: c.email.trim() };
+    void http
+      .post(api + '/config', payload)
+      .then(() => setMessage('配置已保存'))
+      .catch((e) => setMessage(getApiErrorMessage(e)));
+  };
+  const switchMode = (group: boolean) => {
+    if (!c) return;
+    if (group) {
+      const chatId = c.target === 'group' ? c.chatId : '';
+      const name = c.name;
+      setValue({ target: 'group', chatId, name });
+    } else {
+      const prev = c.target === 'group' ? { userId: '', email: '' } : c;
+      setValue({ userId: prev.userId, name: c.name, email: prev.email });
+    }
+    setMessage('');
+  };
   return (
     <main className="p-8 space-y-4">
       <Link to="/delivery/tickets/delivery">返回交付工单</Link>
       <h1>项目关联接收人设置</h1>
-      <p>新建工单通过艾服务助手私聊通知指定办理人，提交关联后自动回填原工单。</p>
+      <p>
+        新建交付工单后推送「请关联合同和项目」卡片：私聊模式通知指定办理人，群模式推送到项目关联群；提交关联后自动回填原工单。
+      </p>
       {q.isError && <p role="alert">{getApiErrorMessage(q.error)}</p>}
       {c && (
         <>
-          <label className="block">
-            办理人姓名
-            <Input value={c.name} onChange={(e) => setValue({ ...c, name: e.target.value })} />
-          </label>
-          <label className="block">
-            妙搭用户ID
-            <Input
-              value={c.userId || ''}
-              onChange={(e) => setValue({ ...c, userId: e.target.value })}
-            />
-          </label>
-          <label className="block">
-            飞书邮箱
-            <Input
-              value={c.email || ''}
-              onChange={(e) => setValue({ ...c, email: e.target.value })}
-            />
-          </label>
-          <Button
-            onClick={() =>
-              void http
-                .post(api + '/config', { userId: c.userId, name: c.name, email: c.email })
-                .then(() => setMessage('配置已保存'))
-                .catch((e) => setMessage(getApiErrorMessage(e)))
-            }
-          >
-            保存配置
-          </Button>
+          <div className="flex gap-2" role="radiogroup" aria-label="推送模式">
+            <Button
+              type="button"
+              variant={isGroup ? 'outline' : 'default'}
+              onClick={() => switchMode(false)}
+            >
+              私聊办理人
+            </Button>
+            <Button
+              type="button"
+              variant={isGroup ? 'default' : 'outline'}
+              onClick={() => switchMode(true)}
+            >
+              项目关联群
+            </Button>
+          </div>
+          {isGroup ? (
+            <>
+              <p className="text-sm text-muted-foreground">
+                群模式需先把「艾服务助手」机器人拉进群，卡片发到群内，群成员均可办理关联。
+              </p>
+              <label className="block">
+                群名称
+                <Input
+                  value={c.name}
+                  aria-label="项目关联群名称"
+                  onChange={(e) => setValue({ ...c, name: e.target.value })}
+                />
+              </label>
+              <label className="block">
+                群ID（oc_ 开头）
+                <Input
+                  value={c.chatId}
+                  aria-label="项目关联群ID"
+                  placeholder="oc_xxxxxxxx"
+                  onChange={(e) => setValue({ ...c, chatId: e.target.value })}
+                />
+              </label>
+            </>
+          ) : (
+            <>
+              <label className="block">
+                办理人姓名
+                <Input value={c.name} onChange={(e) => setValue({ ...c, name: e.target.value })} />
+              </label>
+              <label className="block">
+                妙搭用户ID
+                <Input
+                  value={c.userId || ''}
+                  onChange={(e) => setValue({ ...c, userId: e.target.value })}
+                />
+              </label>
+              <label className="block">
+                飞书邮箱
+                <Input
+                  value={c.email || ''}
+                  onChange={(e) => setValue({ ...c, email: e.target.value })}
+                />
+              </label>
+            </>
+          )}
+          <Button onClick={save}>保存配置</Button>
           <p role="status">{message}</p>
         </>
       )}
@@ -97,6 +154,40 @@ export default function ProjectAssociationPage() {
     enabled: !!q.data?.canComplete,
     retry: false,
   });
+  const detail = useQuery({
+    queryKey: ['association-ticket', id],
+    queryFn: async () =>
+      (
+        await http.get<{
+          ticketNo: string;
+          title: string;
+          statusLabel: string;
+          currentNode: string;
+          contractNo: string;
+          contractName: string;
+          salesName: string;
+          serviceLevel: string;
+          constructionText: string;
+          debugText: string;
+          acceptanceText: string;
+          orderNo: string;
+          serviceAddress: string;
+          parkingContact: string;
+          parkingContactPhone: string;
+          operatorInfo: string;
+          operatorPhone: string;
+          plannedConstructionStart: string;
+          plannedConstructionEnd: string;
+          projectManager: string;
+        }>(api + '/' + id + '/ticket')
+      ).data,
+    retry: false,
+  });
+  const nodeLabels: Record<string, string> = {
+    construction: '施工',
+    debugging: '调试',
+    acceptance: '验收',
+  };
   return (
     <main className="p-8 space-y-5">
       <Link to="/delivery/tickets/delivery">返回交付工单</Link>
@@ -111,6 +202,44 @@ export default function ProjectAssociationPage() {
           <p>
             销售合同：{q.data.contractNo} · {q.data.contractName}
           </p>
+          {detail.isError ? (
+            <p role="alert" className="text-sm">
+              工单详情加载失败：{getApiErrorMessage(detail.error)}
+            </p>
+          ) : detail.data ? (
+            <section aria-label="工单整单信息" className="rounded border p-4 space-y-1 text-sm">
+              <p className="font-medium">
+                工单信息（{detail.data.statusLabel}
+                {detail.data.currentNode
+                  ? ' · 当前节点：' + (nodeLabels[detail.data.currentNode] ?? detail.data.currentNode)
+                  : ''}
+                ）
+              </p>
+              <p>工单号：{detail.data.ticketNo} · {detail.data.title}</p>
+              <p>销售合同：{detail.data.contractNo} · {detail.data.contractName}</p>
+              <p>销售员：{detail.data.salesName || '—'} · 服务等级：{detail.data.serviceLevel || '—'}</p>
+              <p>
+                施工要求：{detail.data.constructionText} · 调试要求：{detail.data.debugText} · 验收要求：
+                {detail.data.acceptanceText || '—'}
+              </p>
+              {detail.data.plannedConstructionStart || detail.data.plannedConstructionEnd ? (
+                <p>
+                  预期施工：{detail.data.plannedConstructionStart || '—'} ~{' '}
+                  {detail.data.plannedConstructionEnd || '—'}
+                </p>
+              ) : null}
+              <p>服务地址：{detail.data.serviceAddress || '—'}</p>
+              <p>
+                车场联系人：{detail.data.parkingContact || '—'}
+                {detail.data.parkingContactPhone ? ' · ' + detail.data.parkingContactPhone : ''}
+              </p>
+              <p>
+                运营方/使用方：{detail.data.operatorInfo || '—'}
+                {detail.data.operatorPhone ? ' · ' + detail.data.operatorPhone : ''}
+              </p>
+              <p>项目负责人：{detail.data.projectManager || '—'}</p>
+            </section>
+          ) : null}
           {q.data.job.card === 'failed' && q.data.job.state === 'pending' && q.data.canRetry && (
             <div role="alert">
               <p>飞书卡片未发送成功，关联任务已保留。</p>

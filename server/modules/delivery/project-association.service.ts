@@ -25,11 +25,15 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { DeliveryBaseReader } from './base-reader.service';
 import { text, ids } from '../service-center/base-value';
-import { ticket, contract, sysParam, serviceProject, ticketLog } from './legacy/database/schema';
+import { ticket, contract, sysParam, serviceProject, ticketLog, staff } from './legacy/database/schema';
 import {
   readDeliveryFieldValues,
   readContractDeliverySource,
+  ACCEPTANCE_REQUIREMENT_LABELS,
+  type DeliveryFieldValues,
+  type ContractDeliverySource,
 } from '@shared/delivery-source/delivery-fields';
+import { TICKET_STATUS_LABELS, type TicketStatus } from '@shared/delivery-source/api.interface';
 const CONFIG = 'delivery-project-associator',
   key = (id: string) => 'delivery-project-association:' + id;
 const configSchema = z
@@ -203,6 +207,69 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       projectId: r?.projectId,
       canRetry: roles.includes('aiservice_admin'),
       canComplete: job.state === 'pending' && (await this.member(job, user)),
+    };
+  }
+  /** 整单查看：办理人（目标群成员/私聊收件人）与管理员可在关联页查看工单全量字段。 */
+  async ticketView(id: string, user: string, roles: string[]) {
+    const job = await this.job(id);
+    if (!(await this.member(job, user)) && !roles.some((r) => ['aiservice_admin', 'delivery_manager'].includes(r)))
+      throw new ForbiddenException('仅本任务办理人或管理员可查看工单详情');
+    const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    if (!row) throw new BadRequestException('工单不存在');
+    const values: DeliveryFieldValues = readDeliveryFieldValues(row.deliveryFields);
+    const [c] = row.contractId
+      ? await this.db
+          .select({ docNo: contract.docNo, title: contract.title })
+          .from(contract)
+          .where(eq(contract.id, row.contractId))
+      : [];
+    let contractSource: ContractDeliverySource | null = null;
+    if (!values.manualSource) {
+      const [full] = row.contractId
+        ? await this.db
+            .select({ deliverySource: contract.deliverySource })
+            .from(contract)
+            .where(eq(contract.id, row.contractId))
+        : [];
+      contractSource = full?.deliverySource ? readContractDeliverySource(full.deliverySource) : null;
+    }
+    const source = values.manualSource ?? contractSource;
+    const debugLabels = { onsite: '线下调试', remote: '线上调试', none: '无需调试' } as const;
+    const staffName = async (staffId: string | null) => {
+      if (!staffId) return '';
+      const [s] = await this.db
+        .select({ name: staff.name })
+        .from(staff)
+        .where(eq(staff.id, staffId));
+      return s?.name ?? '';
+    };
+    const status = row.status as TicketStatus;
+    return {
+      ticketNo: row.ticketNo,
+      title: row.title,
+      status: row.status,
+      statusLabel: TICKET_STATUS_LABELS[status] ?? row.status,
+      currentNode: row.currentNode ?? '',
+      contractNo: c?.docNo ?? '',
+      contractName: c?.title ?? '',
+      salesName: source?.salesName ?? '',
+      serviceLevel: values.serviceLevel,
+      constructionText: row.needConstruction ? '需施工' : '无需施工',
+      debugText: debugLabels[row.dispatchMode] ?? row.dispatchMode,
+      acceptanceText: source?.acceptanceRequirement
+        ? ACCEPTANCE_REQUIREMENT_LABELS[source.acceptanceRequirement]
+        : '',
+      orderNo: values.orderNo,
+      serviceAddress:
+        [row.province, row.city, row.district].filter(Boolean).join(' ') +
+        (row.serviceAddress ? ' ' + row.serviceAddress : ''),
+      parkingContact: values.parkingContact,
+      parkingContactPhone: values.parkingContactPhone,
+      operatorInfo: values.operatorInfo,
+      operatorPhone: values.operatorPhone,
+      plannedConstructionStart: values.plannedConstructionStart,
+      plannedConstructionEnd: values.plannedConstructionEnd,
+      projectManager: await staffName(values.projectManagerStaffId || null),
     };
   }
   async projects(id: string, user: string, roles: string[], keyword: string, cursor?: string) {
@@ -494,7 +561,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
               {
                 tag: 'button',
                 text: { tag: 'plain_text', content: '查看工单' },
-                url: baseUrl + '/delivery/tickets/' + id,
+                url: baseUrl + '/delivery/associate/' + id,
               },
             ],
           },
