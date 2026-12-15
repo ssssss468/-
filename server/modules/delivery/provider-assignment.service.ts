@@ -271,12 +271,12 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       .offset((page - 1) * 30);
     return { items: rows.slice(0, 30), hasMore: rows.length > 30 };
   }
-  /** 服务商下拉（第一级）：底表 A1 服务商档案（准入通过且仍在合作）。 */
+  /** 服务商下拉（第一级）：底表 A1 服务商档案（准入状态=通过）。2026-12-15 起不再依赖「是否仍在合作」字段：底表已删除该列，改为仅按准入状态过滤（选项只含 待审批/通过/待提交）。 */
   async providerOptions(id: string, user: string, roles: string[]) {
     await this.get(id, user, roles);
     const data = await this.base.search(
       'providerArchive',
-      ['服务商名称', '准入状态', '是否仍在合作'],
+      ['服务商名称', '准入状态'],
       undefined,
       undefined,
       500,
@@ -285,8 +285,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     for (const row of data.items ?? []) {
       const name = text(row.fields['服务商名称']).trim();
       const admit = text(row.fields['准入状态']).trim();
-      const coop = text(row.fields['是否仍在合作']).trim();
-      if (!name || admit !== '通过' || coop === '否') continue;
+      if (!name || admit !== '通过') continue;
       const key = text(row.fields['服务商ID']).trim() || row.record_id || '';
       if (!key || seen.has(key)) continue;
       seen.set(key, { id: uuidKind('providers', key), name });
