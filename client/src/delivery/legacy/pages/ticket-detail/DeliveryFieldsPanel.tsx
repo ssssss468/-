@@ -1,3 +1,4 @@
+import { briefingFile } from '../../../BriefingFile';
 import { useEffect, useRef, useState } from 'react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -325,12 +326,12 @@ function DeliveryFieldsForm({
               />
               <ReadField
                 label="施工交底资料"
-                value={document.values.constructionProjectList || '待服务商确认页填写后自动回填'}
+                value={briefingFile(document.values.constructionProjectList, document.values.constructionProjectListUrl) || '待服务商确认页填写后自动回填'}
               />
               <ReadField
                 label="调试交底资料"
                 value={
-                  document.values.debugProjectList ||
+                  briefingFile(document.values.debugProjectList, document.values.debugProjectListUrl) ||
                   (document.debugMode === 'none' ? '无需调试' : '待服务商确认页填写后自动回填')
                 }
               />

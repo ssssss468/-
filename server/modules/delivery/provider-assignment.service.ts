@@ -6,6 +6,8 @@ import { DeliveryFieldsService } from './legacy/modules/ticket/delivery-fields.s
 import { DeliverySurveyApprovalService } from './survey-approval.service';
 import {
   Injectable,
+  Logger,
+  ServiceUnavailableException,
   Inject,
   OnModuleInit,
   OnModuleDestroy,
@@ -228,11 +230,13 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       projectId: r?.projectId,
       projectName: project?.name,
       needsDebug: r?.dispatchMode !== 'none',
-      constructionStaffId: readDeliveryFieldValues(r?.deliveryFields).constructionStaffId,
-      debugStaffId: readDeliveryFieldValues(r?.deliveryFields).debugStaffId,
-      constructionChecklistUrl: readDeliveryFieldValues(r?.deliveryFields).constructionChecklistUrl,
-      constructionProjectList: readDeliveryFieldValues(r?.deliveryFields).constructionProjectList,
-      debugProjectList: readDeliveryFieldValues(r?.deliveryFields).debugProjectList,
+      constructionStaffId: values.constructionStaffId,
+      debugStaffId: values.debugStaffId,
+      constructionChecklistUrl: values.constructionChecklistUrl,
+      constructionProjectListUrl: values.constructionProjectListUrl,
+      constructionProjectList: values.constructionProjectList,
+      debugProjectListUrl: values.debugProjectListUrl,
+      debugProjectList: values.debugProjectList,
       canRetry: roles.includes('aiservice_admin'),
       canComplete: job.state === 'pending' && (await this.member(job, user)),
     };
@@ -320,24 +324,14 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     const items = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
     return { items };
   }
-  /** 施工交底资料/调试交底资料下拉选项：施工管理后台底表（暂 A3 能力标签，正式表创建后只换坐标配置）。 */
   async projectListOptions(id: string, user: string, roles: string[]) {
     await this.get(id, user, roles);
-    const data = await this.base.search('projectLists', ['能力标签']);
-    const seen = new Set<string>();
-    const items: { id: string; name: string }[] = [];
-    for (const row of data.items ?? []) {
-      // 单选底表可能返回字符串或多选数组，两种形态都兼容。
-      const raw = row.fields['能力标签'];
-      const names = Array.isArray(raw) ? raw.map((v) => text(v)) : text(raw) ? [text(raw)] : [];
-      for (const name of names) {
-        const value = name.trim();
-        if (!value || seen.has(value)) continue;
-        seen.add(value);
-        items.push({ id: value, name: value });
-      }
+    try {
+      return { items: await this.base.briefingFiles() };
+    } catch (error) {
+      if (!(error instanceof ServiceUnavailableException)) throw error;
+      throw new ServiceUnavailableException(error.message + '，请重试或联系管理员检查交底资料文档及应用阅读权限');
     }
-    return { items: items.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN')) };
   }
 
   async notify(id: string, operator: string) {
@@ -466,6 +460,12 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       await this.debugNotifications.deliver(id);
       return { success: true };
     }
+    // 在行锁外重新读取。仅信任文档返回的链接，读取故障时保留文件名。
+    const files = await this.base.briefingFiles().catch((error: unknown) => {
+      if (!(error instanceof ServiceUnavailableException)) throw error;
+      Logger.warn('工单 ' + id + ' 交底资料暂无法校验，仅保存文件名：' + error.message, 'ProviderAssignmentService');
+      return null;
+    });
     await this.db.transaction(async (tx) => {
       const [row] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
       if (
@@ -481,17 +481,18 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       const needsDebug = row.dispatchMode !== 'none';
       if (!needsDebug && body.debugStaffId)
         throw new BadRequestException('无需调试的工单不填写调试服务商');
-      // 交底资料选项与施工管理后台底表实时比对，防止前端绕过校验提交脏值。
-      const listOptions = await this.projectListOptions(id, user, []);
-      const validList = new Set(listOptions.items.map((o) => o.name));
-      if (!validList.has(body.constructionProjectList))
-        throw new BadRequestException('施工交底资料选项无效，请重新选择');
       if (needsDebug && body.debugStaffId && !body.debugProjectList)
         throw new BadRequestException('请选择调试交底资料');
       if (body.debugProjectList && (!needsDebug || !body.debugStaffId))
         throw new BadRequestException('未填写调试服务商时不填写调试交底资料');
-      if (body.debugProjectList && !validList.has(body.debugProjectList))
-        throw new BadRequestException('调试交底资料选项无效，请重新选择');
+      const resolveFile = (name: string, label: string) => {
+        if (!name || !files) return '';
+        const file = files.find(item => item.name === name);
+        if (!file) throw new BadRequestException(label + '交底资料选项无效，请重新选择');
+        return file.url;
+      };
+      const constructionProjectListUrl = resolveFile(body.constructionProjectList, '施工');
+      const debugProjectListUrl = resolveFile(body.debugProjectList, '调试');
       const selected = [...new Set([body.constructionStaffId, body.debugStaffId].filter(Boolean))];
       // 人员可来自底表 A5（派生 id），本地 staff 表没有的自动落库（无飞书账号也允许，
       // 调试个人通知对无账号人员跳过）；只拦本地存在但已停用的。
@@ -586,6 +587,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         constructionStaffId: body.constructionStaffId,
         debugStaffId: body.debugStaffId,
         constructionChecklistUrl: body.constructionChecklistUrl,
+        constructionProjectListUrl,
+        debugProjectListUrl,
         constructionProjectList: body.constructionProjectList,
         debugProjectList: needsDebug && body.debugStaffId ? body.debugProjectList : '',
       };

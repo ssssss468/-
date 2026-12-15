@@ -9,6 +9,8 @@ export interface MobileWorkInfo {
  debugRequirement:string|null;
  /** 服务商确认页回填的三个字段，2026-12-15 用户要求施工人员在执行工单可见。 */
  constructionChecklistUrl:string|null;
+ constructionProjectListUrl?:string|null;
  constructionProjectList:string|null;
+ debugProjectListUrl?:string|null;
  debugProjectList:string|null;
 }

@@ -1,3 +1,4 @@
+import { briefingFile } from './BriefingFile';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -72,12 +73,29 @@ export default function ProviderAssignmentPage() {
   const projectLists = useQuery({
     queryKey: ['assignment-project-lists', id],
     queryFn: async () =>
-      (await http.get<{ items: { id: string; name: string }[] }>(
+      (await http.get<{ items: { id: string; name: string; url: string }[] }>(
         api + '/' + id + '/project-lists',
       )).data,
     enabled: !!q.data?.canComplete,
     retry: false,
   });
+  const fileUrl = (name: string) => projectLists.data?.items.find(file => file.name === name)?.url;
+  const fileSelect = (label: string, name: string, onChange: (name: string) => void) => (
+    <div className="min-w-0 space-y-2">
+      <Label>{label} *</Label>
+      <Select value={name} onValueChange={onChange}>
+        <SelectTrigger className="w-full" aria-label={label}>
+          <SelectValue placeholder={projectLists.isLoading ? '正在加载…' : '请选择' + label} />
+        </SelectTrigger>
+        <SelectContent className="max-h-60">
+          {projectLists.data?.items.map(file => (
+            <SelectItem key={file.id} value={file.name}>{file.name}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {name && fileUrl(name) && <p className="text-sm">{briefingFile('查看文件', fileUrl(name))}</p>}
+    </div>
+  );
   const [constructionProvider, setConstructionProvider] = useState(''),
     [debugProvider, setDebugProvider] = useState('');
   const constructionStaff = useQuery({
@@ -239,10 +257,10 @@ export default function ProviderAssignmentPage() {
                     </p>
                   ) : null}
                   {q.data.constructionProjectList ? (
-                    <p>施工交底资料：{q.data.constructionProjectList}</p>
+                    <p>施工交底资料：{briefingFile(q.data.constructionProjectList, q.data.constructionProjectListUrl)}</p>
                   ) : null}
                   {q.data.needsDebug && q.data.debugProjectList ? (
-                    <p>调试交底资料：{q.data.debugProjectList}</p>
+                    <p>调试交底资料：{briefingFile(q.data.debugProjectList, q.data.debugProjectListUrl)}</p>
                   ) : null}
 
                 </div>
@@ -272,6 +290,8 @@ export default function ProviderAssignmentPage() {
                         debugStaffId: q.data.needsDebug ? debug : '',
                         constructionChecklistUrl: checklist.trim(),
                         constructionProjectList: constructionProject,
+                        constructionProjectListUrl: fileUrl(constructionProject),
+                        debugProjectListUrl: q.data.needsDebug && debug ? fileUrl(debugProject) : undefined,
                         debugProjectList: q.data.needsDebug && debug ? debugProject : '',
                         revision: q.data.revision,
                       });
@@ -318,56 +338,14 @@ export default function ProviderAssignmentPage() {
                       </p>
                     )}
                   </div>
-                  <div className="space-y-2">
-                    <Label>施工交底资料 *</Label>
-                    <Select
-                      value={constructionProject || undefined}
-                      onValueChange={setConstructionProject}
-                    >
-                      <SelectTrigger className="w-full" aria-label="施工交底资料">
-                        <SelectValue placeholder={projectLists.isLoading ? '正在加载…' : '请选择施工交底资料'} />
-                      </SelectTrigger>
-                      <SelectContent className="max-h-60">
-                        {projectLists.isLoading ? (
-                          <p className="p-2 text-sm text-muted-foreground">正在加载交底资料选项…</p>
-                        ) : projectLists.isError ? (
-                          <p className="p-2 text-sm text-destructive">{getApiErrorMessage(projectLists.error)}</p>
-                        ) : (
-                          (projectLists.data?.items ?? []).map((o) => (
-                            <SelectItem key={o.id} value={o.name}>
-                              {o.name}
-                            </SelectItem>
-                          ))
-                        )}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  {q.data.needsDebug && debug ? (
-                    <div className="space-y-2">
-                      <Label>调试交底资料 *</Label>
-                      <Select
-                        value={debugProject || undefined}
-                        onValueChange={setDebugProject}
-                      >
-                        <SelectTrigger className="w-full" aria-label="调试交底资料">
-                          <SelectValue placeholder={projectLists.isLoading ? '正在加载…' : '请选择调试交底资料'} />
-                        </SelectTrigger>
-                        <SelectContent className="max-h-60">
-                          {projectLists.isLoading ? (
-                            <p className="p-2 text-sm text-muted-foreground">正在加载交底资料选项…</p>
-                          ) : projectLists.isError ? (
-                            <p className="p-2 text-sm text-destructive">{getApiErrorMessage(projectLists.error)}</p>
-                          ) : (
-                            (projectLists.data?.items ?? []).map((o) => (
-                              <SelectItem key={o.id} value={o.name}>
-                                {o.name}
-                              </SelectItem>
-                            ))
-                          )}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  ) : null}
+                  {fileSelect('施工交底资料', constructionProject, setConstructionProject)}
+                  {q.data.needsDebug && debug && fileSelect('调试交底资料', debugProject, setDebugProject)}
+                  {projectLists.isError && (
+                    <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(projectLists.error)}</p>
+                  )}
+                  {projectLists.data?.items.length === 0 && (
+                    <p role="status" className="text-sm text-muted-foreground">交底资料文档暂无文件，请联系管理员添加文件。</p>
+                  )}
                   {error && (
                     <p role="alert" className="text-destructive">
                       {error}
