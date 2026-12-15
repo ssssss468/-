@@ -1,3 +1,21 @@
+# 2026-12-15 工作区入口（用户最新确认）
+
+当前项目仓库是 D:\workbuddy数据\艾服务开发\aiservice-src。原 D:\chatgpt数据\aiservice-miaoda 主工作区已废弃，不再要求打开或读取该目录。开发、合并与验证继续使用当前仓库的独立 git worktree，避免并行会话互相覆盖；保留其他会话尚未提交的改动。
+
+## Agent skills
+
+### Issue tracker
+
+需求规格和任务使用本地 Markdown，存放于 `.scratch/<feature-slug>/`。见 `docs/agents/issue-tracker.md`。
+
+### Triage labels
+
+采用五个默认分诊标签，通过 `Status:` 行记录。见 `docs/agents/triage-labels.md`。
+
+### Domain docs
+
+采用 single-context 布局：根目录 `GLOSSARY.md` 和 `docs/adr/`。见 `docs/agents/domain.md`。
+
 # UI development conventions
 
 子系统管理与项目档案子系统必须共用 SubsystemCatalogService，唯一来源为艾服务Base子系统档案；子系统归属项目，不直接关联合同，合同通过独立项目—合同关系表关联。两个入口当前只读，授权缺失值不得猜填。禁止重新接回 dly_service_subsystem。发布构建须通过 scripts/check-subsystem-source.cjs；变更这一业务约定前需用户明确确认。详见 docs/subsystem-catalog.md。
