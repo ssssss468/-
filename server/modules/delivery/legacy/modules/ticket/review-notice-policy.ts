@@ -66,3 +66,36 @@ export function reviewNoticeLog(
   }
   return `${label}审核通知失败，保留重试：${job.error ?? '通知失败'}`;
 }
+
+/** 未绑定身份终止后向审核群推送的运维提醒卡；文案只含工单号与标题，不暴露平台内部标识（工单 17）。 */
+export function reviewOpsAlertCard(
+  job: { ticketNo?: string; title?: string; error?: string },
+  label: string,
+): {
+  header: { template: string; title: { tag: string; content: string } };
+  elements: { tag: string; text: { tag: string; content: string } }[];
+} {
+  return {
+    header: { template: 'red', title: { tag: 'plain_text', content: label + '审核通知无法送达，请处理' } },
+    elements: [
+      {
+        tag: 'div',
+        text: {
+          tag: 'plain_text',
+          content:
+            '工单号：' + (job.ticketNo ?? '-') + '\n' +
+            (job.title ?? '') + '\n' +
+            '原因：' + (job.error ?? '接收人未绑定飞书身份') + '\n' +
+            '请为该服务商绑定飞书身份后人工补发审核通知。',
+        },
+      },
+    ],
+  };
+}
+
+/** 运维提醒发送结果的工单日志文案。 */
+export function reviewAlertLog(job: { alert?: string }, label: string): string {
+  return job.alert === 'sent'
+    ? label + '审核通知已终止：运维提醒已推送到审核群'
+    : label + '审核通知已终止：运维提醒推送失败，稍后自动重试';
+}
