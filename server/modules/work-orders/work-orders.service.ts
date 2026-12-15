@@ -525,6 +525,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
         if (task?.status !== 'waiting') throw new ConflictException('工单已接单或不可接单。');
         task.status = 'accepted';
         task.acceptedAt = at;
+        if (task.messageId) task.acceptedCardPending = true;
         ticket.status = 'accepted';
         const coordination = task.stage === 'coordination';
         event(ticket, coordination ? '外派协调员接单' : '接单', actor.name, at);
@@ -802,12 +803,21 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
       const ticket = await this.forCustomer(id, customer);
       if (ticket.status !== 'closed') throw new ConflictException('办结后可以评价。');
       if (ticket.rating) return this.publicTicket(ticket);
-      const score = body.score;
-      if (typeof score !== 'number' || !Number.isInteger(score) || score < 1 || score > 5)
-        throw new BadRequestException('请选择有效评分。');
       const comment = typeof body.comment === 'string' ? body.comment.trim() : '';
       if (comment.length > 300) throw new BadRequestException('评价不能超过 300 字。');
-      ticket.rating = { score, comment };
+      const ratedAt = stamp();
+      const validScore = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5;
+      if (body.scores !== undefined || body.resolved !== undefined) {
+        if (typeof body.resolved !== 'boolean') throw new BadRequestException('请选择问题是否已解决。');
+        const { attitude, technical, timeliness, clarity } = body.scores as Record<string, unknown> ?? {};
+        if (!validScore(attitude) || !validScore(technical) || !validScore(timeliness) || !validScore(clarity))
+          throw new BadRequestException('请填写四项有效评分。');
+        const score = Math.round((attitude + technical + timeliness + clarity) / 4);
+        ticket.rating = { score, comment, resolved: body.resolved, scores: { attitude, technical, timeliness, clarity }, ratedAt };
+      } else {
+        if (!validScore(body.score)) throw new BadRequestException('请选择有效评分。');
+        ticket.rating = { score: body.score, comment, ratedAt };
+      }
       await this.save(ticket);
       return this.publicTicket(ticket);
     });

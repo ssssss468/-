@@ -623,6 +623,8 @@ function WorkOrdersContent() {
   if (id && isProject) return <WorkProject id={id} staff={staff} back={myOrdersPath + '/' + id + query} />;
   if (id) return <WorkDetail key={id + staff} id={id} staff={staff} back={myOrdersPath + query} />;
   const orders = list.data?.orders ?? [];
+  const counts = { waiting: 0, working: 0, visit: 0, closed: 0 };
+  for (const order of orders) counts[orderTab(order)] += 1;
   const keyword = search.trim().toLowerCase();
   const filtered = orders.filter((order) => orderTab(order) === tab);
   const visible = filtered.filter((order) => !keyword ||
@@ -654,7 +656,8 @@ function WorkOrdersContent() {
                 if (item.value !== 'waiting') next.set('view', item.value);
                 else next.delete('view');
                 return next;
-              })}>{item.label}</Button>)}
+              })}>{item.label}{list.data && item.value !== 'closed' &&
+                <span className="work-filter-count" aria-label={counts[item.value] + ' 张工单'}>{counts[item.value]}</span>}</Button>)}
           </div>
           <label className="work-search">
             <Search size={17} />

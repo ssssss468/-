@@ -20,7 +20,11 @@ export interface WorkTask {
   notify?: boolean;
   synced?: string;
   messageId?: string;
+  acceptedCardPending?: boolean;
 }
+export type WorkRatingScores = Record<'attitude' | 'technical' | 'timeliness' | 'clarity', number>;
+export type WorkRating = { score: number; comment: string; ratedAt?: string } &
+  ({ resolved: boolean; scores: WorkRatingScores } | { resolved?: never; scores?: never });
 export interface SiteCheckIn {
   taskId: string;
   at: string;
@@ -60,7 +64,7 @@ export interface WorkOrder {
   externalDispatch?: ExternalDispatch;
   externalDeliveries?: DispatchDelivery[];
   timeline: { status: 'submitted' | 'accepted' | 'in_progress' | 'completed'; at: string; message?: string }[];
-  rating?: { score: number; comment: string };
+  rating?: WorkRating;
   createdAt: string;
   updatedAt: string;
 }
