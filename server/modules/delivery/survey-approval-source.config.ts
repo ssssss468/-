@@ -9,9 +9,6 @@ export const SURVEY_APPROVAL_SOURCES = {
   providerArchive: { base: 'VswwbhMI8ajShCsrhzpcjBHbnve', table: 'tbli5zmdEcO7A6mN' },
   /** 施工管理组工作台底表：A5 服务商联系人（服务商确认页第二级人员下拉数据源）。 */
   providerContacts: { base: 'VswwbhMI8ajShCsrhzpcjBHbnve', table: 'tblkpYhWlXsiz8jN' },
-  /** A3 能力标签历史坐标，交底资料已改读飞书文档。 */
+  /** A3 能力标签历史坐标，交底资料已改为文件链接清单。 */
   projectLists: { base: 'VswwbhMI8ajShCsrhzpcjBHbnve', table: 'tbliOzHmCxraDTHI' },
 } as const;
-
-// 施工与调试共用飞书「交底资料」文档。
-export const BRIEFING_DOCUMENT = 'YkYyd6HPGofCe3xeFc2c3YzrnCd';

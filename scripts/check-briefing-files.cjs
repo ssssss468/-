@@ -1,20 +1,15 @@
-// node scripts/check-briefing-files.cjs  (optional: pipe Feishu blocks JSON as --stdin)
+// node scripts/check-briefing-files.cjs
 const assert = require('node:assert/strict');
 const ts=require('typescript'),Module=require('module'),resolve=Module._resolveFilename;
 Module._resolveFilename=function(id,...args){return resolve.call(this,id.startsWith('@shared/')?process.cwd()+'/shared/'+id.slice(8):id,...args)};
 require.extensions['.tsx']=require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(require('fs').readFileSync(f,'utf8'),{fileName:f,compilerOptions:{module:1,target:9,jsx:4,experimentalDecorators:true,esModuleInterop:true}}).outputText,f);
 
-const {DeliveryBaseReader} = require('../server/modules/delivery/base-reader.service');
+const {BRIEFING_FILES} = require('../server/modules/delivery/briefing-files.config');
 const {ProviderAssignmentService} = require('../server/modules/delivery/provider-assignment.service');
 const {readDeliveryFieldValues} = require('../shared/delivery-source/delivery-fields');
-const {Logger,ServiceUnavailableException} = require('@nestjs/common');
-const file = (title, token) => ({obj_type:12, title, url:'https://akeparking.feishu.cn/file/'+token});
-const mention = mention_doc => ({text:{elements:[{mention_doc}]}});
-const one = file('施工.pdf','A'), two = file('调试.pdf','B');
-const reader = new DeliveryBaseReader();
-reader.token = async () => 'fixture';
+const [one,two] = BRIEFING_FILES.map(f=>({...f,title:f.name}));
 const service = Object.create(ProviderAssignmentService.prototype);
-service.base = reader;
+service.base = {search:async()=>{throw Error("不得读取飞书基础资料")}};
 service.get = async () => ({});
 service.job = async () => ({state:'pending'});
 service.member = async () => true;
@@ -37,19 +32,8 @@ const input = {constructionStaffId:staffId, debugStaffId:staffId, revision:1,
 const submit = changes => service.complete('1',{...input,...changes},'user');
 const list = () => service.projectListOptions('1','user',[]);
 async function check(){
-  if(process.argv.includes('--stdin')){
-    const data = JSON.parse(require('fs').readFileSync(0,'utf8').replace(/^\uFEFF/,''));
-    reader.json = async()=>({data});
-    const expected = data.items.flatMap(b=>b.text?.elements??[]).map(e=>e.mention_doc)
-      .filter(m=>m?.obj_type===12).map(m=>({id:m.title,name:m.title,url:m.url}));
-    assert.ok(expected.length);
-    assert.deepEqual((await list()).items,expected);
-    console.log('Document matches:',expected.map(f=>f.name));
-  }
-  reader.json = async path => ({data:path.includes('page_token=next') ?
-    {items:[mention(two),mention(one)]} :
-    {items:[mention(one),mention({...two,obj_type:2})],has_more:true,page_token:'next'}});
-  assert.deepEqual((await list()).items.map(i=>i.url),[one.url,two.url]);
+  assert.deepEqual((await list()).items,BRIEFING_FILES);
+  assert.equal(BRIEFING_FILES.length,4);
   await assert.rejects(submit({constructionProjectList:'无效'}),{status:400});
   await assert.rejects(submit({debugProjectList:'无效'}),{status:400});
   await assert.rejects(submit({debugProjectList:''}),{status:400});
@@ -61,19 +45,7 @@ async function check(){
   await submit({debugStaffId:'',debugProjectList:''});
   assert.equal(saved.debugProjectListUrl,'');
   assert.equal(saved.debugProjectList,'');
-  reader.json = async()=>({data:{items:[]}});
-  assert.deepEqual((await list()).items,[]);
-  await assert.rejects(submit({}),{status:400});
-  reader.json = async()=>{throw new ServiceUnavailableException('权限不足')};
-  await assert.rejects(list(),/管理员/);
-  const warn = Logger.warn;
-  let warnings = 0;
-  Logger.warn = ()=>{warnings++};
-  try {await submit({constructionProjectListUrl:two.url})} finally {Logger.warn=warn}
-  assert.equal(warnings,1);
-  assert.equal(saved.constructionProjectList,one.title);
-  assert.equal(saved.constructionProjectListUrl,'');
-  console.log('PASS list, submission, validation, fallback, storage');
+  console.log('PASS file links, submission, validation, storage without document access');
   checkViews(complete);
 }
 check().catch(e=>{console.error(e);process.exitCode=1});

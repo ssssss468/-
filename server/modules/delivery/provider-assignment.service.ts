@@ -1,3 +1,4 @@
+import { BRIEFING_FILES } from './briefing-files.config';
 import { providerAssignmentSchema } from '@shared/provider-assignment';
 import { associationGroupConfigSchema } from '@shared/delivery-association';
 import { DeliveryBotService } from './delivery-bot.service';
@@ -6,8 +7,6 @@ import { DeliveryFieldsService } from './legacy/modules/ticket/delivery-fields.s
 import { DeliverySurveyApprovalService } from './survey-approval.service';
 import {
   Injectable,
-  Logger,
-  ServiceUnavailableException,
   Inject,
   OnModuleInit,
   OnModuleDestroy,
@@ -326,12 +325,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
   }
   async projectListOptions(id: string, user: string, roles: string[]) {
     await this.get(id, user, roles);
-    try {
-      return { items: await this.base.briefingFiles() };
-    } catch (error) {
-      if (!(error instanceof ServiceUnavailableException)) throw error;
-      throw new ServiceUnavailableException(error.message + '，请重试或联系管理员检查交底资料文档及应用阅读权限');
-    }
+    return { items: BRIEFING_FILES };
   }
 
   async notify(id: string, operator: string) {
@@ -460,12 +454,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       await this.debugNotifications.deliver(id);
       return { success: true };
     }
-    // 在行锁外重新读取。仅信任文档返回的链接，读取故障时保留文件名。
-    const files = await this.base.briefingFiles().catch((error: unknown) => {
-      if (!(error instanceof ServiceUnavailableException)) throw error;
-      Logger.warn('工单 ' + id + ' 交底资料暂无法校验，仅保存文件名：' + error.message, 'ProviderAssignmentService');
-      return null;
-    });
+    const files = BRIEFING_FILES;
     await this.db.transaction(async (tx) => {
       const [row] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
       if (
@@ -486,7 +475,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       if (body.debugProjectList && (!needsDebug || !body.debugStaffId))
         throw new BadRequestException('未填写调试服务商时不填写调试交底资料');
       const resolveFile = (name: string, label: string) => {
-        if (!name || !files) return '';
+        if (!name) return '';
         const file = files.find(item => item.name === name);
         if (!file) throw new BadRequestException(label + '交底资料选项无效，请重新选择');
         return file.url;
