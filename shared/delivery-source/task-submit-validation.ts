@@ -2,7 +2,7 @@ import type { BriefingState } from './briefing';
 import type { ConstructionDocument, ConstructionDraft } from './construction-execution';
 import { debuggingTaskErrors, type DebuggingDraft, type DebuggingTask, type DebuggingInspectionContext } from './debugging-execution';
 import type { DeliveryFieldDocument } from './delivery-fields';
-import { DEBUG_PHOTO_RULES } from './debug-photo-rules';
+import { subsystemPhotoRules } from './subsystem-association';
 
 export function briefingSubmitErrors(state: Pick<BriefingState, 'appointmentAt' | 'files'>, hasWorker: boolean): string[] {
   return [...(!state.appointmentAt ? ['预约交底时间'] : []), ...(!state.files.length ? ['交底资料'] : []), ...(!hasWorker ? ['施工执行人员'] : [])];
@@ -26,11 +26,11 @@ export function constructionMissingItems(requirements: ConstructionDocument['req
 
 export function debuggingPhotoErrors(draft: DebuggingDraft, subsystems: DeliveryFieldDocument['subsystems']): string[] {
   return subsystems.flatMap(s => {
-    const category = s.productType.includes('引导') ? '1' : s.productType.includes('路边') ? '2' : s.productType.includes('门禁') ? '3' : '0';
-    return (DEBUG_PHOTO_RULES[category] ?? []).flatMap(r => {
+    const { rules, errors } = subsystemPhotoRules(s);
+    return [...errors.map(error => s.name + '：' + error), ...rules.flatMap(r => {
       const count = draft.files['sub:' + s.id + ':' + r.key]?.length ?? 0;
       return (r.required && count < r.min) || count > r.max ? [s.name + '：' + r.name + ' ' + r.min + '–' + r.max + '张'] : [];
-    });
+    })];
   });
 }
 

@@ -65,6 +65,7 @@ const ACTION_LABELS: Record<string, string> = {review_operation:'评审执行操
   construction_customer_acceptance: '客户扫码验收',
   construction_dispatch_received: '施工派单结果回填',
   subsystem_create: '创建子系统',
+  subsystem_association: '关联子系统',
 };
 
 interface TimelineEvent {
@@ -148,13 +149,26 @@ const execEvent = (record: ExecRecord): TimelineEvent => ({
   },
 });
 
+const logDescription = (log: TicketLogItem): string => {
+  const content = log.content ?? '';
+  if (log.action !== 'subsystem_association') return content;
+  try {
+    const parsed: unknown = JSON.parse(content);
+    if (parsed && typeof parsed === 'object' && 'summary' in parsed
+      && typeof parsed.summary === 'string' && parsed.summary.trim()) return parsed.summary;
+  } catch {
+    // Historical/malformed entries remain readable as originally recorded.
+  }
+  return content;
+};
+
 const logEvent = (log: TicketLogItem): TimelineEvent => ({
   id: `log-${log.id}`,
   at: log.createdAt,
   title: `操作日志 · ${ACTION_LABELS[log.action] ?? log.action}`,
   operatorId: log.operatorId,
   description: joinParts([
-    log.content ?? '',
+    logDescription(log),
     log.operatorName ? `操作人：${log.operatorName}` : '',
   ]),
 });

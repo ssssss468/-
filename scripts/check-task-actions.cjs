@@ -29,6 +29,10 @@ function render(panel,doc,states,props={}){
   if(id.includes('/ui/input'))return {Input:p=>{inputs.push(p);return React.createElement('input',{disabled:p.disabled,type:p.type})}};
   if(id.includes('/ui/'))return new Proxy({},{get:()=>box});
   if(id.endsWith('/AppointmentStep'))return {__esModule:true,default:p=>{appointments.push(p);return null;}};
+  // This suite isolates execution actions. The association editor has its own
+  // browser/API suite and must not issue archive queries from this fixture.
+  if(id.endsWith('/SubsystemAssociationPanel'))return {__esModule:true,default:()=>null};
+  if(id.endsWith('/subsystem-association-contract'))return shared(root+'/shared/delivery-source/subsystem-association.ts');
   if(id.includes('CheckinAction')||id.includes('ArrivalRecord')){
     const source=root+'/client/src/delivery/legacy/pages/ticket-detail/'+path.basename(id)+'.tsx';
     const component=new Module(source,module);

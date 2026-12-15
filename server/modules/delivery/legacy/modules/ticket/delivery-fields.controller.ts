@@ -6,11 +6,22 @@ import { DeliveryFieldsService } from './delivery-fields.service';
 import { DeliverySurveyApprovalService } from '../../../survey-approval.service';
 import { ErpContractService } from '../../../erp-contract.service';
 import { SaveContractDeliverySourceDto, SaveDeliveryFieldsDto } from './delivery-fields.dto';
+import { SubsystemAssociationService } from './subsystem-association.service';
 
 @Controller('api/delivery-migrated/delivery')
 @NeedLogin()
 export class DeliveryFieldsController {
-  constructor(private readonly fields: DeliveryFieldsService, private readonly surveyApprovals: DeliverySurveyApprovalService, private readonly erpContracts: ErpContractService) {}
+  constructor(private readonly fields: DeliveryFieldsService, private readonly surveyApprovals: DeliverySurveyApprovalService, private readonly erpContracts: ErpContractService, private readonly associations: SubsystemAssociationService) {}
+
+  @Get('tickets/:id/subsystem-association')
+  association(@Param('id') id: string, @Req() req: Request, @Query() query: { search?: string; cursor?: string; pageSize?: string }) {
+    return this.associations.get(id, req.userContext.userId, !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)), query);
+  }
+
+  @Put('tickets/:id/subsystem-association')
+  saveAssociation(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
+    return this.associations.save(id, body, req.userContext.userId, !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)));
+  }
 
   @Get('contracts/:id/survey-approvals')
   @CanRole(['aiservice_admin','delivery_manager'])

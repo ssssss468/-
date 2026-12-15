@@ -1,4 +1,5 @@
 export * from './debugging-execution';
+export * from './subsystem-association';
 export * from './construction-execution';
 export {
   SERVICE_LEVELS,

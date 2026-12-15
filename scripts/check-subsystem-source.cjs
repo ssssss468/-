@@ -23,4 +23,11 @@ const page=fs.readFileSync('client/src/delivery/legacy/pages/subsystems/Subsyste
 assert.ok(!page.includes('关联合同'),'Subsystem belongs to project; no direct contract field');
 assert.match(page,/ProjectResourceResult/,'Manager must use the Base pagination contract');
 assert.ok(!/\.post\(|\.put\(|\.patch\(|method:\s*['"](?:POST|PUT|PATCH|DELETE)['"]/.test(page),'Read-only viewer must not send business writes');
-console.log('PASS: subsystem manager and project tab share Base; write endpoints disabled');
+// Historical SQL reads remain available to old work orders. New work orders must
+// not reintroduce a second subsystem master through the former create endpoint.
+const fieldsService=fs.readFileSync('server/modules/delivery/legacy/modules/ticket/delivery-fields.service.ts','utf8');
+assert.ok(!/\.insert\s*\(\s*serviceSubsystem\s*\)/.test(fieldsService),'Work orders must not create a second SQL subsystem master');
+const reader=fs.readFileSync('server/modules/delivery/legacy/modules/ticket/delivery-subsystem-reader.service.ts','utf8');
+assert.match(reader,/this\.catalog\.list\(/,'Work order candidates must reuse the shared Base catalog');
+assert.ok(!/\.(?:insert|update|delete|write)\s*\(/.test(reader),'The work order archive reader must remain read-only');
+console.log('PASS: subsystem viewers and work order candidates share Base; archive writes and new SQL masters disabled');

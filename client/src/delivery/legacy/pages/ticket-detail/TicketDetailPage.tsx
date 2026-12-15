@@ -18,6 +18,7 @@ import { TicketTimeline } from './TicketTimeline';
 import { useTicketDetail } from './useTicketDetail';
 import DeliveryFieldsPanel from './DeliveryFieldsPanel';
 import TicketInfoEditor from './TicketInfoEditor';
+import SubsystemAssociationPanel from '../../components/SubsystemAssociationPanel';
 
 const DetailSkeleton = () => (
   <div className="mt-4 grid gap-6">
@@ -149,7 +150,10 @@ const TicketDetailPage = () => {
             </TabsList>
             <TabsContent value="info">
               {ticket.ticketType === 'delivery' ? (
-                <DeliveryFieldsPanel ticket={ticket} />
+                <div className="space-y-4">
+                  <DeliveryFieldsPanel ticket={ticket} />
+                  <SubsystemAssociationPanel ticketId={ticket.id} />
+                </div>
               ) : (
                 <div className="space-y-4">
                   <TicketInfoEditor ticket={ticket} />

@@ -32,11 +32,14 @@ import { TicketService } from './ticket.service';
 import { TicketSupportService } from './ticket-support.service';
 import { DeliveryFieldsController } from './delivery-fields.controller';
 import { DeliveryFieldsService } from './delivery-fields.service';
+import { ServiceCenterModule } from '../../../../service-center/service-center.module';
+import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
+import { SubsystemAssociationService } from './subsystem-association.service';
 
 @Module({
-  imports:[ArchiveModule,ProjectModule],
+  imports:[ArchiveModule,ProjectModule,ServiceCenterModule],
   controllers: [AcceptanceExecutionController,DeliveryMapController,ProviderAssignmentController,ProjectAssociationController,ReviewScenesController,ReviewChatConfigController,MobileWorkController,DebuggingExecutionController,BriefingController,ConstructionExecutionController, ConstructionCustomerController, DeliveryDispatchOpenapiController, TicketController, TicketFlowController, DeliveryFieldsController],
-  providers: [ReviewChatConfigService,ConstructionReviewNotificationsService,DebuggingReviewNotificationsService,DeliverySurveyApprovalService,ErpContractService,AcceptanceExecutionService,ProviderAssignmentService,ProjectAssociationService,ReviewScenesService,DebuggingExecutionService,BriefingService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
+  providers: [DeliverySubsystemReader,SubsystemAssociationService,ReviewChatConfigService,ConstructionReviewNotificationsService,DebuggingReviewNotificationsService,DeliverySurveyApprovalService,ErpContractService,AcceptanceExecutionService,ProviderAssignmentService,ProjectAssociationService,ReviewScenesService,DebuggingExecutionService,BriefingService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
   exports: [TicketService],
 })
 export class TicketModule {}
