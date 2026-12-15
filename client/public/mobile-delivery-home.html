@@ -358,30 +358,10 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
     <div class="field-card">
 
       <div class="field">
-        <div class="lab"><span class="req">*</span> 所在地区</div>
-        <div class="geo-cascade">
-          <button type="button" class="trigger" id="fProvince" data-required="1"><span class="val placeholder">选择省</span><span class="arrow"></span></button>
-          <button type="button" class="trigger" id="fCity" data-required="1"><span class="val placeholder">选择市</span><span class="arrow"></span></button>
-          <button type="button" class="trigger" id="fDistrict" data-required="1"><span class="val placeholder">选择区</span><span class="arrow"></span></button>
-        </div>
-      </div>
-
-      <div class="field">
-        <div class="lab">所属镇／街道</div><div class="control"><input id="fTown" type="text" placeholder="地图选点自动带出，也可填写完整镇街名称" maxlength="64"></div></div><div class="field"><div class="lab"><span class="req">*</span> 经纬度</div>
-        <div class="geo-row">
-          <div class="control">
-            <input type="text" id="fLatLng" placeholder="请选择位置" readonly />
-          </div>
-          <button type="button" class="pick-btn" id="btnPickLocation">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-            选择位置
-          </button>
-        </div>
-      </div>
-
-      <div class="field">
-        <div class="lab"><span class="req">*</span> 详细地址</div>
-        <div class="control"><input type="text" id="fAddress" placeholder="请输入详细地址" data-required="1" /></div>
+        <div class="lab"><span class="req">*</span> 服务地址</div>
+        <div class="control"><input type="text" id="fAddress" placeholder="输入或粘贴完整地址，如：广东省深圳市南山区粤海街道软件园" data-required="1" maxlength="200" autocomplete="off" /></div>
+        <p class="field-error" id="fAddressError" hidden></p>
+        <p class="geo-hint" id="fAddressResolved" hidden></p>
       </div>
 
       <div class="field">
@@ -519,6 +499,9 @@ var ERP_CONTRACTS_API = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/erp-c
 var ERP_CONTRACT_ENSURE_API = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/erp-contracts/ensure';
 var CONTRACT_PAGE_SIZE = 30;
 function detectMiaodaOrigin(){
+  /* 页面始终经 React 壳以 iframe srcDoc 嵌入（about:srcdoc），不存在 file:// 直开场景；
+   * about:srcdoc 视为应用内环境，与线上 feishuapp 域名同级处理。 */
+  if (/^about:srcdoc/.test(String(location.href || ''))) return true;
   var h = location.hostname || '';
   if (/(^|\.)feishuapp\.com$/.test(h) || /(^|\.)miaoda\.feishu\.cn$/.test(h)) return true;
   if (!h && window.parent !== window) {
@@ -678,58 +661,6 @@ var CONTRACTS = [
 ];
 var ORDERS_BY_CONTRACT = {}; /* 关联订单已下线，保留空映射兜底旧数据展示 */
 var SLA_OPTIONS = ['SLA-A','SLA-B','SLA-C'];
-/* 省市区演示数据：覆盖常用省市；真实接入后替换为完整行政区划接口 */
-var GEO = {
-  '北京市':['北京市'], '天津市':['天津市'], '上海市':['上海市'], '重庆市':['重庆市'],
-  '广东省':['广州市','深圳市','珠海市','佛山市','东莞市'],
-  '江苏省':['南京市','苏州市','无锡市','常州市'],
-  '浙江省':['杭州市','宁波市','温州市'],
-  '山东省':['济南市','青岛市','烟台市'],
-  '四川省':['成都市','绵阳市'],
-  '湖北省':['武汉市','宜昌市'],
-  '湖南省':['长沙市','株洲市'],
-  '河南省':['郑州市','洛阳市'],
-  '福建省':['福州市','厦门市'],
-  '安徽省':['合肥市'],
-  '河北省':['石家庄市'],
-  '辽宁省':['沈阳市','大连市']
-};
-var DISTRICTS = {
-  '广州市':['天河区','海珠区','越秀区','白云区','番禺区','黄埔区'],
-  '深圳市':['南山区','福田区','罗湖区','宝安区','龙岗区'],
-  '珠海市':['香洲区','斗门区','金湾区'],
-  '佛山市':['禅城区','南海区','顺德区'],
-  '东莞市':['东城街道','南城街道'],
-  '南京市':['玄武区','秦淮区','鼓楼区','建邺区'],
-  '苏州市':['姑苏区','虎丘区','吴中区','工业园区'],
-  '无锡市':['梁溪区','滨湖区','新吴区'],
-  '常州市':['天宁区','钟楼区','新北区'],
-  '杭州市':['上城区','拱墅区','西湖区','滨江区','余杭区'],
-  '宁波市':['海曙区','江北区','鄞州区'],
-  '温州市':['鹿城区','龙湾区'],
-  '济南市':['历下区','市中区','槐荫区'],
-  '青岛市':['市南区','市北区','崂山区'],
-  '烟台市':['芝罘区','福山区'],
-  '成都市':['锦江区','青羊区','金牛区','武侯区','高新区'],
-  '绵阳市':['涪城区','游仙区'],
-  '武汉市':['江岸区','江汉区','硚口区','汉阳区','洪山区'],
-  '宜昌市':['西陵区','伍家岗区'],
-  '长沙市':['岳麓区','芙蓉区','天心区','雨花区'],
-  '株洲市':['荷塘区','芦淞区'],
-  '郑州市':['中原区','二七区','金水区'],
-  '洛阳市':['老城区','西工区'],
-  '福州市':['鼓楼区','台江区','仓山区'],
-  '厦门市':['思明区','湖里区'],
-  '合肥市':['蜀山区','庐阳区','包河区'],
-  '石家庄市':['长安区','桥西区'],
-  '沈阳市':['和平区','沈河区','铁西区'],
-  '大连市':['中山区','西岗区','沙河口区'],
-  '北京市':['东城区','西城区','朝阳区','海淀区','丰台区','石景山区'],
-  '天津市':['和平区','河东区','河西区','南开区'],
-  '上海市':['黄浦区','徐汇区','静安区','浦东新区','闵行区'],
-  '重庆市':['渝中区','江北区','南岸区','沙坪坝区']
-};
-
 /* ---------- 状态 ---------- */
 /* 当前用户（演示态）：真实接入后替换为妙搭登录态返回的 user_info */
 var CURRENT_USER = (function(){
@@ -757,7 +688,7 @@ var sessionTickets = (function(){
 
 var state = {
   contract:null, sla:null,
-  province:null, city:null, district:null,
+  province:null, city:null, district:null, town:'', resolved:null,
   /* 项目负责人：按省/市/区/镇街调 project-manager 接口匹配（与 PC 端一致，无网格员禁止提交） */
   manager:{ staffId:null, staffName:'' }, managerLoading:false, managerError:'',
   submitting:false,
@@ -785,7 +716,7 @@ function loadManager(){
   state.managerLoading = true; state.managerError = '';
   var url = ERP_PROJECT_MANAGER_API + '?province=' + encodeURIComponent(state.province) +
     '&city=' + encodeURIComponent(state.city) + '&district=' + encodeURIComponent(state.district) +
-    '&town=' + encodeURIComponent($('fTown').value.trim());
+    '&town=' + encodeURIComponent(state.town || '');
   $('btnSubmit').disabled = true;
   fetch(url, {credentials:'include', headers:{'accept':'application/json', 'x-suda-csrf-token': miaodaCsrfToken()}})
     .then(function(r){
@@ -1086,67 +1017,60 @@ $('fSla').addEventListener('click', function(){
   });
 });
 
-// 省市区级联
-$('fProvince').addEventListener('click', function(){
-  sheet.open({
-    title:'选择省份',
-    items: Object.keys(GEO).map(function(p){ return {text:p, selected: state.province===p}; }),
-    onSelect:function(it){
-      state.province = it.text; state.city = null; state.district = null; $('fTown').value=''; $('fLatLng').value='';
-      setTriggerVal($('fProvince'), it.text);
-      clearTrigger($('fCity'), '选择市');
-      clearTrigger($('fDistrict'), '选择区');
-      resetManager();
-    }
-  });
+// 服务地址单字段识别（与 PC 端 DeliveryCreateDialog 同口径）：
+// 停止输入 600ms 后自动调 maps/geocode；成功写 state 并显示识别结果，失败显示错误可重试；
+// 修改地址立即失效旧结果并清空行政区坐标；序列号忽略乱序返回。
+var resolveSeq = 0, resolveTimer = null;
+function setAddressError(msg){
+  var el = $('fAddressError');
+  if (msg){ el.textContent = msg; el.hidden = false; $('fAddress').classList.add('invalid'); }
+  else { el.hidden = true; $('fAddress').classList.remove('invalid'); }
+}
+function clearResolvedAddress(){
+  state.province = null; state.city = null; state.district = null; state.town = '';
+  state.resolved = null;
+  $('fAddressResolved').hidden = true;
+  resetManager();
+}
+function resolveAddress(){
+  var address = $('fAddress').value.trim();
+  clearTimeout(resolveTimer);
+  var seq = ++resolveSeq;
+  clearResolvedAddress();
+  setAddressError('');
+  if (!address) return;
+  resolveTimer = setTimeout(function(){
+    var hint = $('fAddressResolved');
+    hint.hidden = false; hint.textContent = '正在识别地址…';
+    var base = MIAODA_APP_BASE; /* dev(vite) 与线上同挂 /app/app_17jva2s4uvj 前缀，统一走前缀 */
+    fetch(base + '/api/delivery-migrated/maps/geocode?address=' + encodeURIComponent(address), {
+      credentials: 'include', headers: { 'accept': 'application/json', 'x-suda-csrf-token': miaodaCsrfToken() }
+    })
+      .then(function(r){ return r.json().then(function(j){ return {status:r.status, json:j}; }); })
+      .then(function(res){
+        if (seq !== resolveSeq) return; /* 乱序返回，丢弃 */
+        if (res.status !== 200) throw Error((res.json && res.json.error && res.json.error.message) || '地址识别失败，请修改地址后重试');
+        var d = res.json;
+        state.province = d.province; state.city = d.city; state.district = d.district; state.town = d.town || '';
+        state.resolved = d;
+        hint.textContent = '已识别：' + d.province + ' ' + d.city + ' ' + d.district + (d.town ? ' ' + d.town : '') + '（经度 ' + d.longitude + '，纬度 ' + d.latitude + '）';
+        loadManager();
+      })
+      .catch(function(err){
+        if (seq !== resolveSeq) return;
+        state.resolved = null;
+        hint.textContent = '';
+        setAddressError(String(err && err.message || err) + ' 请修改地址后自动重新识别，或点击右侧「重新识别」。');
+      });
+  }, 600);
+}
+$('fAddress').addEventListener('input', resolveAddress);
+$('fAddressResolved').addEventListener('click', function(){
+  /* 识别失败时点击提示行 = 重新识别 */
+  if ($('fAddressError') && !$('fAddressError').hidden) resolveAddress();
 });
-$('fCity').addEventListener('click', function(){
-  if (!state.province){ showToast('请先选择省份'); return; }
-  sheet.open({
-    title:'选择城市',
-    items: (GEO[state.province]||[]).map(function(c){ return {text:c, selected: state.city===c}; }),
-    onSelect:function(it){
-      state.city = it.text; state.district = null; $('fTown').value=''; $('fLatLng').value='';
-      setTriggerVal($('fCity'), it.text);
-      clearTrigger($('fDistrict'), '选择区');
-      resetManager();
-    }
-  });
-});
-$('fDistrict').addEventListener('click', function(){
-  if (!state.city){ showToast('请先选择城市'); return; }
-  var list = DISTRICTS[state.city] || [];
-  if (!list.length){ showToast('该城市暂无区县数据'); return; }
-  sheet.open({
-    title:'选择区县',
-    items: list.map(function(d){ return {text:d, selected: state.district===d}; }),
-    onSelect:function(it){
-      state.district = it.text; $('fTown').value=''; $('fLatLng').value='';
-      setTriggerVal($('fDistrict'), it.text);
-      loadManager(); /* 省市区齐全即匹配项目负责人（与 PC 端 enabled 条件一致） */
-    }
-  });
-});
-
-// 经纬度：选择位置（演示：模拟地图选点；真实接入后替换为地图 SDK）
-$('btnPickLocation').addEventListener('click', function(){
-  if (!IS_MIAODA_ORIGIN || window.parent === window) { showToast('请通过线上建单入口使用真实地图'); return; }
-  window.parent.postMessage({type:'delivery:pick-location',address:$('fAddress').value,coordinates:$('fLatLng').value}, 'https://m9odojouw5.feishuapp.com');
-});
-window.addEventListener('message', function(event){
-  if(event.source !== window.parent || event.origin !== 'https://m9odojouw5.feishuapp.com' || !event.data || event.data.type !== 'delivery:location-selected') return;
-  var p=event.data.location; if(!p || !Number.isFinite(p.longitude) || !Number.isFinite(p.latitude))return;
-  $('fLatLng').value=p.longitude+','+p.latitude; $('fAddress').value=p.serviceAddress;
-  state.province=p.province;state.city=p.city;state.district=p.district;$('fTown').value=p.town||'';
-  setTriggerVal($('fProvince'),p.province);setTriggerVal($('fCity'),p.city);setTriggerVal($('fDistrict'),p.district);
-  loadManager();
-});
-// 所属镇／街道变化 → 重新匹配项目负责人（防抖，与 PC 端按镇街实时取数一致）
-var townTimer = null;
-$('fTown').addEventListener('input', function(){
-  clearTimeout(townTimer);
-  townTimer = setTimeout(loadManager, 400);
-});
+/* 重新识别按钮跟随错误提示显示 */
+$('fAddressError').addEventListener('click', resolveAddress);
 
 // 车场联系人联系方式：仅做非空校验（与 PC 端一致，不再限 11 位手机号）
 $('fOperatorPhone').addEventListener('input', function(){
@@ -1161,13 +1085,10 @@ function validateForm(){
 
   if (!state.contract){ markFail($('fContract')); errs.push('销售合同'); } else markOk($('fContract'));
   if (!state.contract){ /* 已在上面标记 */ } else markOk($('fSalesman'));
-  if (!state.province){ markFail($('fProvince')); errs.push('省'); } else markOk($('fProvince'));
-  if (!state.city){ markFail($('fCity')); errs.push('市'); } else markOk($('fCity'));
-  if (!state.district){ markFail($('fDistrict')); errs.push('区'); } else markOk($('fDistrict'));
-  var ll = $('fLatLng');
-  if (!ll.value.trim()){ markFail(ll.closest('.control')); errs.push('经纬度'); } else markOk(ll.closest('.control'));
   var addr = $('fAddress');
-  if (!addr.value.trim()){ markFail(addr.closest('.control')); errs.push('详细地址'); } else markOk(addr.closest('.control'));
+  if (!addr.value.trim()){ markFail(addr.closest('.control')); errs.push('服务地址'); }
+  else if (!state.resolved){ markFail(addr.closest('.control')); errs.push('服务地址识别'); }
+  else markOk(addr.closest('.control'));
   var ct = $('fContact');
   if (!ct.value.trim()){ markFail(ct.closest('.control')); errs.push('车场联系人'); } else markOk(ct.closest('.control'));
   var ph = $('fContactPhone');
@@ -1181,7 +1102,7 @@ function managerError(){
   if (state.managerLoading) return '正在匹配项目负责人，请稍候';
   if (state.managerError) return state.managerError;
   if (state.manager.staffId) return '';
-  return $('fTown').value.trim() ? '服务地址未匹配到启用的网格员，请核对镇街名称' : '请通过地图补齐所属镇／街道，以确定网格员';
+  return state.town ? '服务地址未匹配到启用的网格员，请核对地址或网格配置' : '地址未能识别出所属镇／街道，请补充更详细的地址以确定网格员';
 }
 
 /* ---------- 提交流转 ---------- */
@@ -1207,8 +1128,8 @@ function buildTicketPayload(){
     checklist: '', /* 施工清单：创建后由服务商确认页填写回填 */
     province: state.province || '',
     city: state.city || '',
-    district: state.district || '', town: $('fTown').value.trim(),
-    latlng: $('fLatLng').value.trim(),
+    district: state.district || '', town: state.town || '',
+    latlng: state.resolved ? (state.resolved.longitude + ',' + state.resolved.latitude) : '',
     address: $('fAddress').value.trim(),
     contact: $('fContact').value.trim(),
     contactPhone: $('fContactPhone').value.trim(),
@@ -1393,7 +1314,7 @@ $('btnGoPc').addEventListener('click', function(){
 
 function resetForm(){
   state.contract = null; state.sla = null;
-  state.province = null; state.city = null; state.district = null; $('fTown').value='';
+  state.province = null; state.city = null; state.district = null; state.town = ''; state.resolved = null;
   $('ticketForm').reset();
   setTriggerVal($('fContract'), ''); clearTrigger($('fContract'), '请选择销售合同');
   clearTrigger($('fSalesman'), '待选择合同');
@@ -1402,7 +1323,8 @@ function resetForm(){
   ar.value = '';
   $('fAcceptReqHint').textContent = '选合同后自动带出';
   document.querySelectorAll('.invalid').forEach(function(el){ el.classList.remove('invalid'); });
-  $('fLatLng').value = '';
+  setAddressError('');
+  var hint = $('fAddressResolved'); hint.hidden = true; hint.textContent = '';
   resetManager();
   $('fBuildReq').value = ''; $('fDebugReq').value = ''; $('constructionDates').hidden = true;
 }
