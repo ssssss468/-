@@ -14,6 +14,12 @@ import {
   CardDescription,
   CardContent,
 } from '@/components/ui/card';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import { ChevronDown, RefreshCw } from 'lucide-react';
 import { getApiErrorMessage } from '@/lib/api-error';
 const api = '/api/delivery-migrated/project-association';
 /** 工单信息卡字段项：标签弱化、值突出，两列网格内纵向排布 */
@@ -149,6 +155,7 @@ export default function ProjectAssociationPage() {
     [keyword, setKeyword] = useState(''),
     [cursor, setCursor] = useState<string | undefined>(),
     [choice, setChoice] = useState<{ id: string; name: string } | null>(null),
+    [pickerOpen, setPickerOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState('');
   const q = useQuery({
@@ -329,58 +336,96 @@ export default function ProjectAssociationPage() {
                     </Link>
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => void list.refetch()}>
-                    刷新项目档案
+                    <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                    刷新
                   </Button>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="project-keyword">项目名称</Label>
-                  <Input
-                    id="project-keyword"
-                    aria-label="搜索项目档案名称"
-                    placeholder="输入项目名称搜索"
-                    value={keyword}
-                    onChange={(e) => {
-                      setKeyword(e.target.value);
-                      setCursor(undefined);
-                    }}
-                  />
                 </div>
                 {list.isError && <p role="alert">{getApiErrorMessage(list.error)}</p>}
-                <select
-                  className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
-                  aria-label="项目档案项目名称"
-                  value={choice?.id ?? ''}
-                  onChange={(e) =>
-                    setChoice(list.data?.items.find((x) => x.id === e.target.value) ?? null)
-                  }
-                >
-                  <option value="">请选择项目档案中的项目</option>
-                  {choice && !list.data?.items.some((x) => x.id === choice.id) && (
-                    <option value={choice.id}>{choice.name}</option>
-                  )}
-                  {list.data?.items.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!cursor}
-                    onClick={() => setCursor(undefined)}
-                  >
-                    首页
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!list.data?.next}
-                    onClick={() => setCursor(list.data?.next ?? undefined)}
-                  >
-                    下一页
-                  </Button>
+                <div className="space-y-2">
+                  <Label aria-label="项目档案项目名称">项目名称</Label>
+                  <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-9 w-full justify-between truncate font-normal"
+                        aria-label="项目档案项目名称"
+                      >
+                        <span className="truncate">
+                          {choice ? choice.name : '请选择项目档案中的项目'}
+                        </span>
+                        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-80 space-y-2 p-3">
+                      <Input
+                        aria-label="搜索项目档案名称"
+                        placeholder="输入项目名称搜索"
+                        value={keyword}
+                        onChange={(e) => {
+                          setKeyword(e.target.value);
+                          setCursor(undefined);
+                        }}
+                      />
+                      <div className="max-h-52 overflow-y-auto">
+                        {list.isLoading ? (
+                          <div className="space-y-2 p-1">
+                            <Skeleton className="h-8 w-full" />
+                            <Skeleton className="h-8 w-full" />
+                            <Skeleton className="h-8 w-full" />
+                          </div>
+                        ) : (
+                          (list.data?.items.length ?? 0) > 0 &&
+                          list.data?.items.map((p) => (
+                            <Button
+                              key={p.id}
+                              type="button"
+                              variant="ghost"
+                              className="h-auto w-full justify-start whitespace-normal text-left"
+                              onClick={() => {
+                                setChoice(p);
+                                setPickerOpen(false);
+                              }}
+                            >
+                              <span className="min-w-0">
+                                <span className="block truncate">{p.name}</span>
+                                {p.address ? (
+                                  <span className="block truncate text-xs text-muted-foreground">
+                                    {p.address}
+                                  </span>
+                                ) : null}
+                              </span>
+                            </Button>
+                          ))
+                        )}
+                        {(list.data?.items.length ?? 0) === 0 && !list.isLoading && (
+                          <p className="py-6 text-center text-sm text-muted-foreground">
+                            没有匹配的项目
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between gap-2 border-t pt-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={!cursor}
+                          onClick={() => setCursor(undefined)}
+                        >
+                          上一页
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={!list.data?.next}
+                          onClick={() => setCursor(list.data?.next ?? undefined)}
+                        >
+                          下一页
+                        </Button>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
                 </div>
                 <div className="flex items-center gap-3 border-t border-card-border pt-4">
                   <Button disabled={!choice || busy} onClick={async () => {
