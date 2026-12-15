@@ -75,6 +75,13 @@ result.button('保存进度').onClick();assert.equal(result.commands[0].action,'
 result=debugView(debugDoc);assert(!result.button('完成现场核查').disabled);
 result.button('完成现场核查').onClick();assert.equal(result.commands[0].action,'task');
 assert(!debugView({...debugDoc,canEdit:false}).labels.includes('保存进度'));
+const constructionStageDoc={...debugDoc,currentNode:'construction',status:'pending_construction',canEdit:false,fields:{...debugFields,debugMode:'onsite',values:{subsystemIds:[]}}};
+const prestart=debugView(constructionStageDoc,'inspection',{values:{},files:{}},'checkin');
+assert.match(prestart.html,/待施工完成后办理/);
+assert.match(prestart.html,/施工环节/);
+assert(!prestart.labels.includes('出发打卡'));
+assert(!prestart.labels.includes('前往签到后填写资料'));
+assert(!prestart.html.includes('请先关联子系统并保存，再填写或提交调试资料'));
 result=debugView(debugDoc,'acceptance');
 assert(result.button('提交调试回单').disabled);assert(!result.labels.includes('完成客户评价'));
 const doneDoc={...debugDoc,state:{...debugDoc.state,done:['inspection','devices','training']}};
@@ -86,7 +93,12 @@ assert(debugView(siteDoc,'inspection',debugDraft,'checkout').inputs.some(input=>
 assert(!debugView(siteDoc).inputs.some(input=>input.type==='file'));
 assert(!debugView({...siteDoc,canEdit:false},'inspection',debugDraft,'checkout').inputs.length);
 assert(!debugView(siteDoc,'inspection',debugDraft,'checkout').labels.includes('回程打卡'));
-assert(debugView({...siteDoc,state:{...siteDoc.state,receiptAt:'now'}},'inspection',debugDraft,'checkout').labels.includes('回程打卡'));
+assert(!debugView({...siteDoc,state:{...siteDoc.state,receiptAt:'now'}},'inspection',debugDraft,'checkout').labels.includes('回程打卡'));
+assert(debugView({...siteDoc,state:{...siteDoc.state,receiptAt:'now'}},'inspection',debugDraft,'return').labels.includes('回程打卡'));
+const tempSignedOut={...siteDoc,state:{...siteDoc.state,visits:[{...siteDoc.state.visits[0],outAt:'now',outFile:attachment}]}};
+assert.match(debugView(tempSignedOut,'inspection',debugDraft,'checkout').html,/暂存签退只结束本次到访/);
+assert(!debugView(tempSignedOut,'inspection',debugDraft,'return').html.includes('已打卡：'));
+assert(debugView({...siteDoc,state:{...siteDoc.state,receiptAt:'now',customerAt:'now',returnPunch:{at:'now',longitude:113,latitude:23,staffId:'a',userId:'b'}}},'inspection',debugDraft,'return').html.includes('已打卡：'));
 assert(!debugView({...siteDoc,status:'pending_internal_acceptance'},'acceptance',debugDraft,'service',false,{readOnly:true}).labels.includes('审核通过'));
 result=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,appointmentAt:'2026-12-11T10:00:00Z',state:construction.constructionStateSchema.parse({signIn:{time:'now',longitude:113,latitude:23,address:''}}),requirementsReady:true,requirements:[],budgetItems:[]},['finish',empty,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'}});assert(!result.button('暂存').disabled);assert(result.button('提交施工资料').disabled);
 result=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,appointmentAt:'2026-12-11T10:00:00Z',state:construction.constructionStateSchema.parse({signIn:{time:'now',longitude:113,latitude:23,address:''}}),requirementsReady:true,requirements:[],budgetItems:[]},['finish',complete,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'}});assert(!result.button('提交施工资料').disabled);
@@ -368,15 +380,32 @@ for(const readOnly of [false,true]){
   assert.equal(saved.buttonText.some(text=>text.includes('修改')),!readOnly);
   assert.doesNotMatch(saved.html,/113.12345|23.12345|经纬度|位置地图|重新定位/);
 }
-const fieldView=(state, readOnly=false)=>render('pages/m/components/DebuggingExecutionPanel.tsx',
+const formalSubsystem={id:'a',name:'测试车场',source:'base',productType:'车场',photoCategories:['0'],missingFields:[]};
+const fieldView=(state, readOnly=false, subsystemIds=['a'], subsystems=[formalSubsystem])=>render('pages/m/components/DebuggingExecutionPanel.tsx',
   {revision:2,canEdit:!readOnly,status:'pending_debugging',state:debugging.debuggingState.parse({appointmentAt:time,...state}),
-   fields:{source:{},debugMode:'onsite',values:{subsystemIds:['a']},subsystems:[],surveyAttachments:[]}},
+   fields:{source:{},debugMode:'onsite',values:{subsystemIds},subsystems,surveyAttachments:[]}},
   [{values:{},files:{}},false,'checkin','inspection',false,'','',''],{readOnly});
 assert(fieldView({}).labels.includes('出发打卡'));
+assert.match(fieldView({}).html,/现场签到准备/);
+assert.match(fieldView({}).html,/关联子系统：已关联 1 项/);
+const associationView=fieldView({},false,[],[]);
+assert(associationView.labels.includes('去关联子系统'));
+assert(!associationView.labels.includes('出发打卡'));
+assert.match(associationView.html,/请先关联本工单的正式子系统/);
+const incompleteArchiveView=fieldView({},false,['a'],[{...formalSubsystem,missingFields:['正式 parkcode']}]);
+assert(incompleteArchiveView.labels.includes('查看关联子系统'));
+assert.match(incompleteArchiveView.html,/正式 parkcode/);
+assert(!incompleteArchiveView.labels.includes('出发打卡'));
 assert(fieldView({departedAt:time}).labels.includes('正在定位…'));
 assert(!fieldView({departedAt:time},true).labels.includes('重新定位'));
 const signedView=fieldView({visits:[{...original,at:time,userId:'worker',staffId:'person',signFile:attachment,outAt:null,outFile:null,arrivalHistory:history}]});
 assert.match(signedView.html,/工业路 30 号/);
 assert.match(signedView.html,/第 1 次到场时间/);
+assert(signedView.labels.includes('继续现场核查'));
+const revisitView=fieldView({visits:[{...original,at:time,userId:'worker',staffId:'person',signFile:attachment,outAt:'2026-12-10T03:00:00.000Z',outFile:attachment,arrivalHistory:history}]});
+assert.match(revisitView.html,/第 2 次到访/);
+assert(revisitView.labels.includes('出发打卡'));
+assert.match(revisitView.html,/再次到访需重新出发和拍照签到/);
+assert(!fieldView({},true,[],[]).labels.includes('去关联子系统'));
 assert.doesNotMatch(signedView.html,/113.12345|23.12345|经纬度|位置地图|重新定位/);
-console.log('PASS: construction and on-site check-in actions, address-only history, read-only access');
+console.log('PASS: construction and on-site check-in prerequisites, archive guidance, revisit, address-only history and read-only access');

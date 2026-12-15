@@ -85,6 +85,7 @@ function render(task, draft, context = external, options = {}) {
     if (id.includes('AppointmentStep')) return { __esModule: true, default: () => null };
     if (id.includes('CheckinAction')) return { CheckinAction: () => null };
     if (id.includes('ArrivalRecord')) return { ArrivalRecord: () => null };
+    if (id.includes('SubsystemAssociationPanel')) return { __esModule:true,default:() => null };
     if (id === 'qrcode') return {};
     if (id === 'sonner') return { toast: {} };
     if (id.startsWith('@lark-apaas/')) return {};

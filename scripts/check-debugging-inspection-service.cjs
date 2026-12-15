@@ -63,7 +63,7 @@ function fixture(options = {}) {
     debugMode:options.debugMode ?? 'remote',surveyTicketNo:null,materialRows:[],surveyAttachments:[],
     source:delivery.contractDeliverySourceSchema.parse({acceptanceRequirement:'online'}),
     values:delivery.deliveryFieldValuesSchema.parse({debugStaffId:'11111111-1111-4111-8111-111111111111',constructionStaffId:'22222222-2222-4222-8222-222222222222',subsystemIds:['44444444-4444-4444-8444-444444444444']}),
-    subsystems:[],missingFields:[],
+    subsystems:[{id:'44444444-4444-4444-8444-444444444444',source:'legacy',name:'隔离测试车场',productType:'停车收费',systemSoftware:'测试系统',parkcode:'TEST',sourceParkcode:null,missingFields:[]}],missingFields:[],
   };
   let state = debugging.debuggingState.parse(options.state ?? {});
   const logs = [], snapshots = [];
@@ -104,7 +104,12 @@ const completed = () => ({
   draft:{
     values:{equipmentConsistent:'一致',constructionResult:'合格','subsystem:44444444-4444-4444-8444-444444444444':'调试正常',
       trainingStart:'2026-12-15T08:00',trainingEnd:'2026-12-15T09:00'},
-    files:{training:[debugFile],debugInspection:[debugFile]},
+    files:{training:[debugFile],debugInspection:[debugFile],
+      'sub:44444444-4444-4444-8444-444444444444:overview':[debugFile],
+      'sub:44444444-4444-4444-8444-444444444444:deviceFront':[debugFile,debugFile],
+      'sub:44444444-4444-4444-8444-444444444444:deviceSide':[debugFile,debugFile,debugFile,debugFile],
+      'sub:44444444-4444-4444-8444-444444444444:night':[debugFile],
+      'sub:44444444-4444-4444-8444-444444444444:runningVideo':[debugFile]},
   },done:['inspection','devices','training'],
 });
 

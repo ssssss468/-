@@ -58,7 +58,7 @@ export const debuggingCommand=z.discriminatedUnion('action',[
   z.object({action:z.literal('receipt'),revision}).strict(),
   z.object({action:z.literal('review'),revision,approve:z.boolean(),note:z.string().trim().max(4000)}).strict(),
 ]);
-export interface DebuggingDocument {ticketId:string;revision:number;status:string;state:DebuggingState;canEdit:boolean;fields:DeliveryFieldDocument;inspectionContext?:DebuggingInspectionContext;}
+export interface DebuggingDocument {ticketId:string;revision:number;status:string;currentNode?:string|null;state:DebuggingState;canEdit:boolean;fields:DeliveryFieldDocument;inspectionContext?:DebuggingInspectionContext;}
 export const DEBUGGING_VALUE_FIELDS:Record<string,{label:string;type?:string;options?:string[];placeholder?:string}>={
   equipmentConsistent:{label:'设备清单是否一致',options:['一致','不一致']},
   inconsistentNote:{label:'不一致说明',type:'textarea',placeholder:'请填写现场设备与工单清单不一致的原因'},
