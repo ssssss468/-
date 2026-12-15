@@ -58,8 +58,7 @@ interface ResolvedAddress {
 type FormInput = z.input<typeof deliveryFieldValuesSchema>;
 type TextName =
   | 'parkingContact'
-  | 'parkingContactPhone'
-  | 'operatorPhone';
+  | 'parkingContactPhone';
 
 function ReadField({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -447,7 +446,6 @@ function DeliveryFieldsForm({
                       <ReadField label="省" value={document.values.province} />
                       <ReadField label="市" value={document.values.city} />
                       <ReadField label="区" value={document.values.district} />
-                      <ReadField label="所属镇／街道" value={document.values.town} />
                     </div>
                     <ReadField
                       label="详细地址"
@@ -499,7 +497,6 @@ function DeliveryFieldsForm({
               ) : (
                 <ReadField label="运营方/使用方" value={document.values.operatorInfo} />
               )}
-              {input('operatorPhone', '运营方/使用方联系方式', false)}
               {input('parkingContact', '车场联系人')}
               {input('parkingContactPhone', '车场联系人联系方式')}
             </CardContent>

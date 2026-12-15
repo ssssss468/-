@@ -238,8 +238,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
   type TextName =
     | 'values.parkingContact'
     | 'values.parkingContactPhone'
-    | 'values.operatorInfo'
-    | 'values.operatorPhone';
+    | 'values.operatorInfo';
   const text = (name: TextName, label: string, required = true) => (
     <FormField
       control={form.control}
@@ -294,7 +293,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
       return;
     }
     if (!manager.data?.staffId) {
-      form.setError('values.serviceAddress', { message: values.values.town ? '服务地址未匹配到启用的网格员，请核对地址或网格配置' : '地址未能识别出所属镇／街道，请补充更详细的地址以确定网格员' });
+      form.setError('values.serviceAddress', { message: values.values.town ? '服务地址未匹配到启用的网格员，请核对地址或网格配置' : '地址未能识别出所属行政区，请补充更详细的地址以确定网格员' });
       return;
     }
     try {
@@ -500,14 +499,9 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                   '经纬度 *',
                   resolved ? resolved.longitude + '，' + resolved.latitude : '待地址识别',
                 )}
-                {read(
-                  '所属镇／街道',
-                  resolving ? '识别中…' : (region[3] || '待地址识别'),
-                )}
                 {text('values.parkingContact', '车场联系人')}
                 {text('values.parkingContactPhone', '车场联系人联系方式')}
                 {text('values.operatorInfo', '运营方/使用方信息', false)}
-                {text('values.operatorPhone', '运营方/使用方联系方式', false)}
                 {read(
                   '项目负责人 *',
                   manager.isFetching ? (
