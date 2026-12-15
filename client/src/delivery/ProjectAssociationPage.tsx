@@ -253,6 +253,95 @@ export default function ProjectAssociationPage() {
           </CardHeader>
           <CardContent className="space-y-5">
             {q.data.canComplete && (
+              <div className="space-y-2">
+                <Label aria-label="项目档案项目名称">项目名称</Label>
+                <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-9 w-full justify-between truncate font-normal"
+                      aria-label="项目档案项目名称"
+                    >
+                      <span className="truncate">
+                        {choice ? choice.name : '请选择项目档案中的项目'}
+                      </span>
+                      <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-80 space-y-2 p-3">
+                    <Input
+                      aria-label="搜索项目档案名称"
+                      placeholder="输入项目名称搜索"
+                      value={keyword}
+                      onChange={(e) => {
+                        setKeyword(e.target.value);
+                        setCursor(undefined);
+                      }}
+                    />
+                    <div className="max-h-52 overflow-y-auto">
+                      {list.isLoading ? (
+                        <div className="space-y-2 p-1">
+                          <Skeleton className="h-8 w-full" />
+                          <Skeleton className="h-8 w-full" />
+                          <Skeleton className="h-8 w-full" />
+                        </div>
+                      ) : (
+                        (list.data?.items.length ?? 0) > 0 &&
+                        list.data?.items.map((p) => (
+                          <Button
+                            key={p.id}
+                            type="button"
+                            variant="ghost"
+                            className="h-auto w-full justify-start whitespace-normal text-left"
+                            onClick={() => {
+                              setChoice(p);
+                              setPickerOpen(false);
+                            }}
+                          >
+                            <span className="min-w-0">
+                              <span className="block truncate">{p.name}</span>
+                              {p.address ? (
+                                <span className="block truncate text-xs text-muted-foreground">
+                                  {p.address}
+                                </span>
+                              ) : null}
+                            </span>
+                          </Button>
+                        ))
+                      )}
+                      {(list.data?.items.length ?? 0) === 0 && !list.isLoading && (
+                        <p className="py-6 text-center text-sm text-muted-foreground">
+                          没有匹配的项目
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t pt-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={!cursor}
+                        onClick={() => setCursor(undefined)}
+                      >
+                        上一页
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={!list.data?.next}
+                        onClick={() => setCursor(list.data?.next ?? undefined)}
+                      >
+                        下一页
+                      </Button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+                {list.isError && <p role="alert">{getApiErrorMessage(list.error)}</p>}
+              </div>
+            )}
+            {q.data.canComplete && (
               <div className="flex gap-2">
                 <Button asChild variant="outline" size="sm">
                   <Link to="/projects" target="_blank" rel="noreferrer">
@@ -342,93 +431,6 @@ export default function ProjectAssociationPage() {
               <p className="text-sm text-muted-foreground">已关联并自动回填工单。</p>
             ) : q.data.job.state === 'voided' ? null : q.data.canComplete ? (
               <>
-                {list.isError && <p role="alert">{getApiErrorMessage(list.error)}</p>}
-                <div className="space-y-2">
-                  <Label aria-label="项目档案项目名称">项目名称</Label>
-                  <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-                    <PopoverTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="h-9 w-full justify-between truncate font-normal"
-                        aria-label="项目档案项目名称"
-                      >
-                        <span className="truncate">
-                          {choice ? choice.name : '请选择项目档案中的项目'}
-                        </span>
-                        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent align="start" className="w-80 space-y-2 p-3">
-                      <Input
-                        aria-label="搜索项目档案名称"
-                        placeholder="输入项目名称搜索"
-                        value={keyword}
-                        onChange={(e) => {
-                          setKeyword(e.target.value);
-                          setCursor(undefined);
-                        }}
-                      />
-                      <div className="max-h-52 overflow-y-auto">
-                        {list.isLoading ? (
-                          <div className="space-y-2 p-1">
-                            <Skeleton className="h-8 w-full" />
-                            <Skeleton className="h-8 w-full" />
-                            <Skeleton className="h-8 w-full" />
-                          </div>
-                        ) : (
-                          (list.data?.items.length ?? 0) > 0 &&
-                          list.data?.items.map((p) => (
-                            <Button
-                              key={p.id}
-                              type="button"
-                              variant="ghost"
-                              className="h-auto w-full justify-start whitespace-normal text-left"
-                              onClick={() => {
-                                setChoice(p);
-                                setPickerOpen(false);
-                              }}
-                            >
-                              <span className="min-w-0">
-                                <span className="block truncate">{p.name}</span>
-                                {p.address ? (
-                                  <span className="block truncate text-xs text-muted-foreground">
-                                    {p.address}
-                                  </span>
-                                ) : null}
-                              </span>
-                            </Button>
-                          ))
-                        )}
-                        {(list.data?.items.length ?? 0) === 0 && !list.isLoading && (
-                          <p className="py-6 text-center text-sm text-muted-foreground">
-                            没有匹配的项目
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex items-center justify-between gap-2 border-t pt-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          disabled={!cursor}
-                          onClick={() => setCursor(undefined)}
-                        >
-                          上一页
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          disabled={!list.data?.next}
-                          onClick={() => setCursor(list.data?.next ?? undefined)}
-                        >
-                          下一页
-                        </Button>
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-                </div>
                 <div className="flex items-center gap-3 border-t border-card-border pt-4">
                   <Button disabled={!choice || busy} onClick={async () => {
                     if (!choice) return;
