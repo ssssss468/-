@@ -375,11 +375,6 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
       </div>
 
       <div class="field">
-        <div class="lab">运营方/使用方信息</div>
-        <div class="control"><input type="text" id="fOperator" placeholder="请输入运营方/使用方信息" /></div>
-      </div>
-
-      <div class="field">
         <div class="lab"><span class="req">*</span> 项目负责人</div>
         <button type="button" class="trigger" id="fManager" readonly-ctx="1">
           <span class="val placeholder">尚未匹配到服务网格的网格员</span>
@@ -825,7 +820,6 @@ function openTicketDetail(t){
     ['详细地址', t.address],
     ['车场联系人', t.contact],
     ['联系方式', t.contactPhone],
-    ['运营方信息', t.operator],
     ['项目负责人', t.manager],
     ['当前节点', t.currentNode],
     ['节点状态', t.nodeStatus],
@@ -1124,7 +1118,6 @@ function buildTicketPayload(){
     address: $('fAddress').value.trim(),
     contact: $('fContact').value.trim(),
     contactPhone: $('fContactPhone').value.trim(),
-    operator: $('fOperator').value.trim(),
     manager: state.manager.staffName || '', /* 按服务网格自动匹配（project-manager） */
     currentNode: '待关联项目',
     nodeStatus: '进行中',
@@ -1181,7 +1174,6 @@ function submitTicketToApi(p){
       serviceAddress: p.address,
       longitude: isFinite(lng) ? lng : null,
       latitude: isFinite(lat) ? lat : null,
-      operatorInfo: p.operator || '',
       parkingContact: p.contact,
       parkingContactPhone: p.contactPhone,
       serviceMaterialCode: '',
