@@ -257,15 +257,32 @@ for(const readOnly of [false,true]){
   assert.equal(saved.buttonText.some(text=>text.includes('修改')),!readOnly);
   assert.doesNotMatch(saved.html,/113.12345|23.12345|经纬度|位置地图|重新定位/);
 }
-const fieldView=(state, readOnly=false)=>render('pages/m/components/DebuggingExecutionPanel.tsx',
+const formalSubsystem={id:'a',name:'测试车场',source:'base',productType:'车场',photoCategories:['0'],missingFields:[]};
+const fieldView=(state, readOnly=false, subsystemIds=['a'], subsystems=[formalSubsystem])=>render('pages/m/components/DebuggingExecutionPanel.tsx',
   {revision:2,canEdit:!readOnly,status:'pending_debugging',state:debugging.debuggingState.parse({appointmentAt:time,...state}),
-   fields:{source:{},debugMode:'onsite',values:{subsystemIds:['a']},subsystems:[],surveyAttachments:[]}},
+   fields:{source:{},debugMode:'onsite',values:{subsystemIds},subsystems,surveyAttachments:[]}},
   [{values:{},files:{}},false,'checkin','inspection',false,'','',''],{readOnly});
 assert(fieldView({}).labels.includes('出发打卡'));
+assert.match(fieldView({}).html,/现场签到准备/);
+assert.match(fieldView({}).html,/关联子系统：已关联 1 项/);
+const associationView=fieldView({},false,[],[]);
+assert(associationView.labels.includes('去关联子系统'));
+assert(!associationView.labels.includes('出发打卡'));
+assert.match(associationView.html,/请先关联本工单的正式子系统/);
+const incompleteArchiveView=fieldView({},false,['a'],[{...formalSubsystem,missingFields:['正式 parkcode']}]);
+assert(incompleteArchiveView.labels.includes('查看关联子系统'));
+assert.match(incompleteArchiveView.html,/正式 parkcode/);
+assert(!incompleteArchiveView.labels.includes('出发打卡'));
 assert(fieldView({departedAt:time}).labels.includes('正在定位…'));
 assert(!fieldView({departedAt:time},true).labels.includes('重新定位'));
 const signedView=fieldView({visits:[{...original,at:time,userId:'worker',staffId:'person',signFile:attachment,outAt:null,outFile:null,arrivalHistory:history}]});
 assert.match(signedView.html,/工业路 30 号/);
 assert.match(signedView.html,/第 1 次到场时间/);
+assert(signedView.labels.includes('继续现场核查'));
+const revisitView=fieldView({visits:[{...original,at:time,userId:'worker',staffId:'person',signFile:attachment,outAt:'2026-12-10T03:00:00.000Z',outFile:attachment,arrivalHistory:history}]});
+assert.match(revisitView.html,/第 2 次到访/);
+assert(revisitView.labels.includes('出发打卡'));
+assert.match(revisitView.html,/再次到访需重新出发和拍照签到/);
+assert(!fieldView({},true,[],[]).labels.includes('去关联子系统'));
 assert.doesNotMatch(signedView.html,/113.12345|23.12345|经纬度|位置地图|重新定位/);
-console.log('PASS: construction and on-site check-in actions, address-only history, read-only access');
+console.log('PASS: construction and on-site check-in prerequisites, archive guidance, revisit, address-only history and read-only access');

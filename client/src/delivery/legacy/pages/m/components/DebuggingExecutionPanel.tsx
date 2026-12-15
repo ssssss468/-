@@ -49,6 +49,10 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const editable=!readOnly&&doc.canEdit&&!state.receiptAt&&['pending_debugging','pending_subsystem','pending_accept','accepted','appointed','in_progress'].includes(doc.status);
  const needsCheckin = doc.fields.debugMode!=='remote'&&(!active||!!active.outAt);
  const needsAssociation = !doc.fields.values.subsystemIds.length;
+ const associationErrors = doc.fields.values.subsystemIds.flatMap(id => {
+   const subsystem = doc.fields.subsystems.find(item => item.id === id);
+   return subsystem ? subsystemPhotoRules(subsystem).errors.map(error => subsystem.name + '：' + error) : ['关联的子系统档案不可用'];
+ });
  const processing = mutation.isPending || busy || associationGuard !== undefined;
  const locked = !editable || needsCheckin || needsAssociation || processing;
  const command=(body:Record<string,unknown>)=>{
@@ -72,6 +76,11 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    setStep('service');
    setTask(id);
  }
+ const goToAssociation = () => {
+   if (!associationDetails.current) return;
+   associationDetails.current.open = true;
+   associationDetails.current.scrollIntoView({ behavior:'smooth', block:'start' });
+ };
  const arrival = (index: number) => {
    const visit = state.visits[index];
    const submittedCount = state.submittedVisitCount ?? (state.reviewResult ? state.visits.length : 0);
@@ -142,23 +151,34 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     next={doc.fields.debugMode==='onsite'&&(!active||active.outAt)?'下一步：现场签到':'下一步：现场核查'}
     onNext={()=>{if(doc.fields.debugMode==='onsite'&&(!active||active.outAt))setStep('checkin');else{setStep('service');setTask('inspection');}}}/>:
   step==='checkin'&&doc.fields.debugMode==='onsite'?<div className="space-y-3">
+    <p className="font-medium">{active?.outAt ? `第 ${state.visits.length + 1} 次到访` : active ? `第 ${state.visits.length} 次到访` : '首次到访'}</p>
+    {editable && <ol aria-label="现场签到准备" className="space-y-1 rounded-lg border bg-muted/30 p-3 text-sm">
+      <li>1. 预约上门：{state.appointmentAt ? '已保存' : '待预约'}</li>
+      <li>2. 关联子系统：{needsAssociation ? '待关联' : associationErrors.length ? '档案资料待补齐' : `已关联 ${doc.fields.values.subsystemIds.length} 项`}</li>
+      <li>3. 出发打卡：{state.departedAt ? '已打卡' : '待打卡'}</li>
+      <li>4. 拍照签到：{active && !active.outAt ? '已签到' : '待签到'}</li>
+    </ol>}
     {active && !active.outAt ? <>
       <p role="status" className="text-emerald-700">已签到</p>
       {arrival(state.visits.length - 1)}
       <TicketAttachment name={active.signFile.name} url={active.signFile.url}/>
-    </> : !editable ? <p>{active?.outAt ? '本次已签退' : '尚未签到'}</p>
+      {editable && <Button className="w-full" variant="outline" disabled={processing} onClick={()=>goToTask('inspection')}>继续现场核查</Button>}
+    </> : !editable ? <p>{active?.outAt ? '上次到访已暂存签退，当前仅可查看' : '尚未签到，当前仅可查看'}</p>
       : !state.appointmentAt ? <Button className="w-full" disabled={processing} onClick={() => setStep('appointment')}>去预约</Button>
+      : needsAssociation ? <div className="space-y-2"><p role="status" className="text-sm text-amber-700">请先关联本工单的正式子系统并保存，之后即可出发和签到。</p><Button className="w-full" disabled={processing} onClick={goToAssociation}>去关联子系统</Button></div>
+      : associationErrors.length ? <div className="space-y-2"><p role="alert" className="text-sm text-amber-700">关联子系统资料缺失，请联系档案维护人员补齐后刷新。</p>{associationErrors.map(error=><p key={error} className="text-sm text-amber-700">{error}</p>)}<Button className="w-full" variant="outline" disabled={processing} onClick={goToAssociation}>查看关联子系统</Button></div>
       : !state.departedAt ? <Button className="w-full" disabled={processing} onClick={() => command({action:'depart'})}>出发打卡</Button>
-      : !doc.fields.values.subsystemIds.length ? <p>请先在本页上方关联子系统并保存，再拍照签到。</p>
       : <CheckinAction key={ticketId} photo busy={processing} submit={async (getPoint, file) => {
           setBusy(true);
           try {
+            getPoint();
             const uploaded = await upload(file);
             const { longitude, latitude } = getPoint();
             await mutation.mutateAsync({ action:'sign', revision:doc.revision, longitude, latitude, file:uploaded });
           } finally { setBusy(false); }
         }} />}
     {state.departedAt && <p className="text-sm text-muted-foreground">出发打卡：{new Date(state.departedAt).toLocaleString()}</p>}
+    {active?.outAt && <p className="text-sm text-muted-foreground">上次暂存签退：{new Date(active.outAt).toLocaleString()}。再次到访需重新出发和拍照签到。</p>}
   </div>:step==='checkout'&&doc.fields.debugMode==='onsite'?(
    <div className="space-y-3">
      <p className="font-medium">暂存签退（本次到访）</p>
