@@ -34,7 +34,7 @@ export class ProviderAssignmentController {
       r.userContext.roles ?? [],
     );
   }
-  /** 施工项目清单/调试项目清单下拉选项（施工管理后台底表）。 */
+  /** 施工交底资料/调试交底资料下拉选项（施工管理后台底表）。 */
   @Get(':id/project-lists') projectLists(@Param('id') id: string, @Req() r: Request) {
     return this.service.projectListOptions(id, r.userContext.userId, r.userContext.roles ?? []);
   }
