@@ -175,7 +175,6 @@ export default function ProjectAssociationPage() {
           parkingContact: string;
           parkingContactPhone: string;
           operatorInfo: string;
-          operatorPhone: string;
           plannedConstructionStart: string;
           plannedConstructionEnd: string;
           projectManager: string;
@@ -235,7 +234,6 @@ export default function ProjectAssociationPage() {
               </p>
               <p>
                 运营方/使用方：{detail.data.operatorInfo || '—'}
-                {detail.data.operatorPhone ? ' · ' + detail.data.operatorPhone : ''}
               </p>
               <p>项目负责人：{detail.data.projectManager || '—'}</p>
             </section>

@@ -380,11 +380,6 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
       </div>
 
       <div class="field">
-        <div class="lab">运营方/使用方联系方式</div>
-        <div class="control"><input type="tel" id="fOperatorPhone" placeholder="请输入联系方式" inputmode="numeric" maxlength="20" /></div>
-      </div>
-
-      <div class="field">
         <div class="lab"><span class="req">*</span> 项目负责人</div>
         <button type="button" class="trigger" id="fManager" readonly-ctx="1">
           <span class="val placeholder">尚未匹配到服务网格的网格员</span>
@@ -831,7 +826,6 @@ function openTicketDetail(t){
     ['车场联系人', t.contact],
     ['联系方式', t.contactPhone],
     ['运营方信息', t.operator],
-    ['运营方联系方式', t.operatorPhone],
     ['项目负责人', t.manager],
     ['当前节点', t.currentNode],
     ['节点状态', t.nodeStatus],
@@ -1073,9 +1067,6 @@ $('fAddressResolved').addEventListener('click', function(){
 $('fAddressError').addEventListener('click', resolveAddress);
 
 // 车场联系人联系方式：仅做非空校验（与 PC 端一致，不再限 11 位手机号）
-$('fOperatorPhone').addEventListener('input', function(){
-  this.value = this.value.replace(/\D/g, '').slice(0, 20);
-});
 
 /* ---------- 校验 ---------- */
 function validateForm(){
@@ -1102,7 +1093,7 @@ function managerError(){
   if (state.managerLoading) return '正在匹配项目负责人，请稍候';
   if (state.managerError) return state.managerError;
   if (state.manager.staffId) return '';
-  return state.town ? '服务地址未匹配到启用的网格员，请核对地址或网格配置' : '地址未能识别出所属镇／街道，请补充更详细的地址以确定网格员';
+  return state.town ? '服务地址未匹配到启用的网格员，请核对地址或网格配置' : '地址未能识别出所属行政区，请补充更详细的地址以确定网格员';
 }
 
 /* ---------- 提交流转 ---------- */
@@ -1134,7 +1125,6 @@ function buildTicketPayload(){
     contact: $('fContact').value.trim(),
     contactPhone: $('fContactPhone').value.trim(),
     operator: $('fOperator').value.trim(),
-    operatorPhone: $('fOperatorPhone').value.trim(),
     manager: state.manager.staffName || '', /* 按服务网格自动匹配（project-manager） */
     currentNode: '待关联项目',
     nodeStatus: '进行中',
@@ -1192,7 +1182,6 @@ function submitTicketToApi(p){
       longitude: isFinite(lng) ? lng : null,
       latitude: isFinite(lat) ? lat : null,
       operatorInfo: p.operator || '',
-      operatorPhone: p.operatorPhone || '',
       parkingContact: p.contact,
       parkingContactPhone: p.contactPhone,
       serviceMaterialCode: '',
