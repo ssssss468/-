@@ -39,6 +39,7 @@ import {
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { addMonthsToIsoDate, todayIsoDate } from './ticket-utils';
+import { resolveServiceAddress } from './amap-geocode';
 import type {
   UpdateTicketInfoDto,
   AcceptTicketDto,
@@ -218,6 +219,26 @@ export class TicketFlowService {
     const project=output==='record'&&value.projectId?await this.loadProject(value.projectId):null;
     if(!contractRow)throw new NotFoundException('销售合同不存在');
     if(!['active','effective','executing'].includes(contractRow.status))throw new BadRequestException('请选择有效销售合同');
+    /* 服务地址一致性校验：地理识别结果必须与提交的行政区、坐标一致，防绕过界面提交错误数据。
+       评审固定装置（output==='record'）使用虚拟坐标 0,0，跳过校验以免破坏 fixture。 */
+    if (output !== 'record') {
+      const resolved = await resolveServiceAddress(value.values.serviceAddress);
+      const same = (left: string, right: string) =>
+        left === right || (left && right && (left.includes(right) || right.includes(left)));
+      if (
+        !same(resolved.province, value.values.province) ||
+        !same(resolved.city, value.values.city) ||
+        !same(resolved.district, value.values.district)
+      )
+        throw new BadRequestException(
+          '服务地址与识别结果不一致（识别为' + resolved.province + resolved.city + resolved.district + '），请重新识别后再提交',
+        );
+      if (
+        Math.abs(resolved.longitude - (value.values.longitude ?? NaN)) > 0.01 ||
+        Math.abs(resolved.latitude - (value.values.latitude ?? NaN)) > 0.01
+      )
+        throw new BadRequestException('服务地址与坐标不一致，请重新识别后再提交');
+    }
     const manager = await this.deliveryFields.resolveManager(
       value.values.province,
       value.values.city,

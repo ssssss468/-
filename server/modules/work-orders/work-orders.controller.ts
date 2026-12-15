@@ -54,7 +54,7 @@ export class WorkOrdersController {
   @Header('Cache-Control', 'private, no-store')
   async detail(@Req() req: Request, @Param('id') id: string) {
     this.orders.store.ensure();
-    return this.orders.detail(id, await this.actor(req));
+    return this.orders.detail(id, this.actor(req));
   }
 
   @Get(':id/project')

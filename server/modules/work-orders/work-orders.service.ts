@@ -393,8 +393,13 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     return photos.map(({ id, name }) => ({ id, name, url: base + ticket.id + '/photos/' + id }));
   }
 
-  async detail(id: string, actor: StaffIdentity): Promise<WorkOrderDetail> {
-    return this.staffDetail(await this.get(id), actor);
+  async detail(id: string, actor: StaffIdentity | Promise<StaffIdentity>): Promise<WorkOrderDetail> {
+    // Resolve identity before reporting a lookup error or returning any fields.
+    const ticket = this.get(id).then(value => ({ value }), (error: unknown) => ({ error }));
+    const employee = await actor;
+    const result = await ticket;
+    if ('error' in result) throw result.error;
+    return this.staffDetail(result.value, employee);
   }
 
   async archive(cursor?: string, status?: WorkStatus, keyword?: string, handler?: string, projectId?: string, day?: string) {
@@ -690,7 +695,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
 
   private async visitAddressOptions(ticket: WorkOrder, customer: CustomerIdentity) {
     const [project, orders] = await Promise.all([
-      this.directory.project(ticket.projectId, false), this.store.list('客户ID', customer.id),
+      this.directory.project(ticket.projectId, false, customer), this.store.list('客户ID', customer.id),
     ]);
     const latest = orders.filter((order) => order.projectId === ticket.projectId)
       .flatMap((order) => [order.visit?.confirmed, order.previousVisit])
