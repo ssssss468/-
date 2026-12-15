@@ -27,6 +27,7 @@ import {
 import { ticket, ticketExecRecord } from '../../database/schema';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
+import { ConstructionBudgetService } from '../../../construction-budget.service';
 
 @Injectable()
 export class ConstructionExecutionService {
@@ -36,6 +37,7 @@ export class ConstructionExecutionService {
     private readonly fields: DeliveryFieldsService,
     private readonly briefing: BriefingService,
     private readonly acceptance: AcceptanceExecutionService,
+    private readonly budget: ConstructionBudgetService,
     @Optional() private readonly reviews?:ConstructionReviewNotificationsService,
   ) {}
 
@@ -48,16 +50,30 @@ export class ConstructionExecutionService {
     const row = await this.support.getTicketOrThrow(id);
     if (row.ticketType !== 'delivery') throw new BadRequestException('仅交付工单支持施工执行');
     const fields = await this.fields.get(id);
+    const state = this.state(row);
+    const budget = state.submittedAt
+      ? { items: state.submittedBudget ?? [], error: undefined }
+      : await this.budget.parse(fields.values.constructionChecklistUrl);
+    const photos = budget.items
+      .filter(item => item.photo && item.photo !== '公司发货无需拍照')
+      .map(item => ({
+        key: item.key,
+        label: item.name + '（第 ' + item.row + ' 行，合计 ' + item.quantity + '）· ' + item.photo,
+        min: 1,
+        max: 100,
+        stage: 'process' as const,
+      }));
     return {
       ticketId: id,
       revision: row.deliveryRevision ?? 0,
       appointmentAt: row.appointmentAt?.toISOString() ?? null,
-      state: this.state(row),
+      state,
       needsCustomer:
         fields.debugMode === 'none' && fields.source.acceptanceRequirement === 'online',
-      // 清单的完整映射尚未接入，不能以底线影像数量替代清单逐项核查。
-      requirementsReady: false,
-      requirements: CONSTRUCTION_BASE_REQUIREMENTS,
+      requirementsReady: !budget.error,
+      requirements: [...CONSTRUCTION_BASE_REQUIREMENTS, ...photos],
+      budgetItems: budget.items,
+      budgetError: budget.error,
     };
   }
   private async persist(
@@ -95,15 +111,17 @@ export class ConstructionExecutionService {
       throw new BadRequestException(parsed.error.issues[0]?.message ?? '施工字段格式不正确');
     const body = parsed.data,
       row = await this.support.getTicketOrThrow(id),
-      doc = await this.get(id),
-      state = doc.state;
+      state = this.state(row);
+    if (row.ticketType !== 'delivery') throw new BadRequestException('仅交付工单支持施工执行');
     if (
       row.currentNode !== 'construction' ||
       ['closed', 'completed', 'cancelled', 'pending_dispatch'].includes(row.status)
     )
       throw new BadRequestException('当前不能办理施工执行');
-    if (body.revision !== doc.revision || body.revision !== (row.deliveryRevision ?? 0)) throw new ConflictException('工单已更新，请刷新后重试');
+    if (body.revision !== (row.deliveryRevision ?? 0)) throw new ConflictException('工单已更新，请刷新后重试');
     if(body.action==='qr'){
+      const doc = await this.get(id);
+      if (body.revision !== doc.revision) throw new ConflictException('工单已更新，请刷新后重试');
       if(!doc.needsCustomer)throw new BadRequestException('本工单无需施工扫码验收');
       if(state.customerToken)return doc;
       state.customerToken=randomBytes(32).toString('hex');
@@ -124,7 +142,7 @@ export class ConstructionExecutionService {
       if (body.visitIndex !== 0 || !recordedAt || recordedAt !== body.recordedAt)
         throw new BadRequestException('施工签到记录不匹配，请刷新后重试');
       const history = appendArrival(state.arrivalHistory, body, operatorId);
-      if (history === state.arrivalHistory) return doc;
+      if (history === state.arrivalHistory) return this.get(id);
       state.arrivalHistory = history;
       await this.persist(row, state, patch, body.revision, false);
       return this.get(id);
@@ -174,12 +192,27 @@ export class ConstructionExecutionService {
         });
       }
       if (body.action === 'submit') {
-        const errors=constructionSubmitErrors(doc,body.draft);
+        if (!row.appointmentAt) throw new BadRequestException('提交前请先预约上门');
+        if (state.signIn?.longitude === 0 && state.signIn.latitude === 0) {
+          throw new BadRequestException('提交前请补充真实签到位置');
+        }
+        const doc = await this.get(id);
+        if (body.revision !== doc.revision) throw new ConflictException('工单已更新，请刷新后重试');
+        const errors = constructionSubmitErrors(doc, body.draft);
         if(errors.length)throw new BadRequestException('请补齐：'+errors.join('、'));
+        state.submittedBudget = doc.budgetItems;
         state.submittedAt = now.toISOString();
         state.checklistPolicyVersion = 1;
         content = '完工影像提交';
         state.review={result:'pending',reason:'',reviewer:null,at:null};
+        const fields = await this.fields.get(id);
+        state.submissions.push({
+          submittedAt: state.submittedAt,
+          sourceUrl: fields.values.constructionChecklistUrl,
+          budget: structuredClone(doc.budgetItems),
+          draft: structuredClone(body.draft),
+          review: { ...state.review },
+        });
         patch.status='pending_internal_acceptance';
         content+='，等待施工审核';
       }
@@ -207,7 +240,7 @@ export class ConstructionExecutionService {
     return this.get(id);
   }
   async reviewInfo(id:string,user:string){if(!this.reviews)throw new ForbiddenException('施工审核未配置');await this.reviews.requireReviewer(user);const row=await this.support.getTicketOrThrow(id),execution=await this.get(id);return {ticket:{id:row.id,ticketNo:row.ticketNo,title:row.title,currentNode:row.currentNode,status:row.status,checkinAt:row.checkinAt?.toISOString()??null},execution,revision:execution.revision,canReview:row.currentNode==='construction'&&row.status==='pending_internal_acceptance'&&execution.state.review?.result==='pending'};}
-  async review(id:string,input:unknown,user:string){const parsed=z.object({revision:z.number().int().nonnegative(),approve:z.boolean(),reason:z.string().trim().max(4000).default('')}).strict().safeParse(input);if(!parsed.success)throw new BadRequestException('审核结果格式不正确');const body=parsed.data;const info=await this.reviewInfo(id,user);if(!info.canReview)throw new BadRequestException('当前没有待审核施工资料');if(body.revision!==info.revision)throw new ConflictException('工单已更新，请刷新');if(!body.approve&&!body.reason)throw new BadRequestException('请填写不通过原因');const row=await this.support.getTicketOrThrow(id),state=info.execution.state;state.review={result:body.approve?'approved':'rejected',reason:body.reason,reviewer:user,at:new Date().toISOString()};let patch:Partial<typeof ticket.$inferInsert>={updatedBy:user};if(!body.approve){state.submittedAt=null;state.completedAt=null;patch.status='in_progress';}else if(info.execution.needsCustomer){state.customerToken??=randomBytes(32).toString('hex');patch.status='pending_customer_acceptance';}else{state.completedAt=new Date().toISOString();patch={...patch,...await this.nextNode(id)};}await this.persist(row,state,patch,body.revision);await this.support.writeLog(id,'construction_review',body.approve?'施工审核通过':'施工审核不通过：'+body.reason,user);return this.reviewInfo(id,user);}
+  async review(id:string,input:unknown,user:string){const parsed=z.object({revision:z.number().int().nonnegative(),approve:z.boolean(),reason:z.string().trim().max(4000).default('')}).strict().safeParse(input);if(!parsed.success)throw new BadRequestException('审核结果格式不正确');const body=parsed.data;const info=await this.reviewInfo(id,user);if(!info.canReview)throw new BadRequestException('当前没有待审核施工资料');if(body.revision!==info.revision)throw new ConflictException('工单已更新，请刷新');if(!body.approve&&!body.reason)throw new BadRequestException('请填写不通过原因');const row=await this.support.getTicketOrThrow(id),state=info.execution.state;state.review={result:body.approve?'approved':'rejected',reason:body.reason,reviewer:user,at:new Date().toISOString()};const submission=state.submissions.at(-1);if(submission?.submittedAt===state.submittedAt)submission.review={...state.review};let patch:Partial<typeof ticket.$inferInsert>={updatedBy:user};if(!body.approve){state.submittedAt=null;state.completedAt=null;patch.status='in_progress';}else if(info.execution.needsCustomer){state.customerToken??=randomBytes(32).toString('hex');patch.status='pending_customer_acceptance';}else{state.completedAt=new Date().toISOString();patch={...patch,...await this.nextNode(id)};}await this.persist(row,state,patch,body.revision);await this.support.writeLog(id,'construction_review',body.approve?'施工审核通过':'施工审核不通过：'+body.reason,user);return this.reviewInfo(id,user);}
   private async nextNode(id: string): Promise<Partial<typeof ticket.$inferInsert>> {
     const fields = await this.fields.get(id);
     return fields.debugMode !== 'none'

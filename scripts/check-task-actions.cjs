@@ -40,7 +40,7 @@ function render(panel,doc,states,props={}){
     component._compile(ts.transpileModule(fs.readFileSync(source,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,source);
     return component.exports;
   }
-  if(id.includes('amap-checkin'))return {};if(id.includes('TicketAttachment'))return {TicketAttachment:box};
+  if(id.includes('amap-checkin'))return {};if(id.includes('TicketAttachment'))return {TicketAttachment:p=>React.createElement('div',null,p.name)};
   if(id.includes('/tickets/format'))return {formatDateTime:v=>v};
   if(id.includes('api-error'))return {getErrorMessage:()=>''};
   if(id.endsWith('/useExecutionGuard'))return {useExecutionGuard:()=>{}};
@@ -50,7 +50,7 @@ function render(panel,doc,states,props={}){
   return req(id);
  };
  m._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,file);
- const html=renderToStaticMarkup(React.createElement(m.exports.default,{ticketId:'id',...props}));
+ const html=renderToStaticMarkup(React.createElement(m.exports.default??m.exports.DeliveryExecutionSnapshot,{ticketId:'id',...props}));
  const label=b=>React.Children.toArray(b.children).join('');
  return {html,commands,inputs,buttonText,appointments,button:name=>{const found=buttons.find(b=>label(b)===name);assert(found,panel+' missing '+name);return found;},labels:buttons.map(label)};
 }
@@ -88,14 +88,30 @@ assert(!debugView({...siteDoc,canEdit:false},'inspection',debugDraft,'checkout')
 assert(!debugView(siteDoc,'inspection',debugDraft,'checkout').labels.includes('回程打卡'));
 assert(debugView({...siteDoc,state:{...siteDoc.state,receiptAt:'now'}},'inspection',debugDraft,'checkout').labels.includes('回程打卡'));
 assert(!debugView({...siteDoc,status:'pending_internal_acceptance'},'acceptance',debugDraft,'service',false,{readOnly:true}).labels.includes('审核通过'));
-result=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({signIn:{time:'now',longitude:113,latitude:23,address:''}}),requirementsReady:true,requirements:[]},['finish',empty,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'}});assert(!result.button('暂存').disabled);assert(result.button('提交施工资料').disabled);
-result=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({signIn:{time:'now',longitude:113,latitude:23,address:''}}),requirementsReady:true,requirements:[]},['finish',complete,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'}});assert(!result.button('提交施工资料').disabled);
+result=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,appointmentAt:'2026-12-11T10:00:00Z',state:construction.constructionStateSchema.parse({signIn:{time:'now',longitude:113,latitude:23,address:''}}),requirementsReady:true,requirements:[],budgetItems:[]},['finish',empty,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'}});assert(!result.button('暂存').disabled);assert(result.button('提交施工资料').disabled);
+result=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,appointmentAt:'2026-12-11T10:00:00Z',state:construction.constructionStateSchema.parse({signIn:{time:'now',longitude:113,latitude:23,address:''}}),requirementsReady:true,requirements:[],budgetItems:[]},['finish',complete,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'}});assert(!result.button('提交施工资料').disabled);
 result.button('提交施工资料').onClick();result.button('提交施工资料').onClick();assert.equal(result.commands.length,1);assert.equal(result.commands[0].action,'submit');
-const constructionView=stage=>render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({}),requirementsReady:false,requirements:construction.CONSTRUCTION_BASE_REQUIREMENTS},[stage,empty,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'}});
+const constructionView=stage=>render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({progress:[]}),requirementsReady:false,requirements:construction.CONSTRUCTION_BASE_REQUIREMENTS,budgetItems:[]},[stage,empty,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'}});
 for(const stage of ['appointment','sign']){
  const panel=constructionView(stage); assert(!panel.labels.includes('暂存'));assert(!panel.labels.includes('提交施工资料'));
 }
 assert(!constructionView('execution').labels.includes('提交施工资料'));
+assert(!constructionView('process').labels.includes('提交施工资料'));
+const beforeNode=constructionView('execution');
+assert(beforeNode.labels.some(label=>label.includes('施工前现场现状图')));
+assert(!beforeNode.labels.some(label=>label.includes('施工材料图')));
+const processNode=constructionView('process');
+for(const label of ['施工材料图','施工过程图','接线图（一体机/PMS/道闸）'])assert(processNode.labels.some(text=>text.includes(label)));
+assert(!processNode.labels.some(text=>text.includes('施工前现场现状图')));
+const historicalDraft={...empty,files:{before:[attachment],material:[attachment],process:[attachment],wiring:[attachment]}};
+const historicalView=stage=>render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({progress:[]}),requirementsReady:false,requirements:construction.CONSTRUCTION_BASE_REQUIREMENTS},[stage,historicalDraft,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'}});
+assert(historicalView('execution').html.includes(attachment.name));
+assert(historicalView('process').html.includes(attachment.name));
+const readOnlyHistory=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({progress:[]}),requirementsReady:false,requirements:construction.CONSTRUCTION_BASE_REQUIREMENTS},['process',historicalDraft,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'},readOnly:true});
+assert(readOnlyHistory.html.includes(attachment.name));
+assert(readOnlyHistory.inputs.every(input => input.disabled && input.type !== 'file'));
+assert(beforeNode.labels.includes('前往施工过程影像'));
+assert(processNode.labels.includes('前往完工影像'));
 const finish=constructionView('finish');assert(finish.button('提交施工资料').disabled);
 assert(finish.labels.some(label=>label.includes('隐蔽工程随工记录表')));
 assert(finish.labels.some(label=>label.includes('现场全景照')));
@@ -139,10 +155,10 @@ let signatureView=render('pages/m/components/BriefingPanel.tsx',signatureBase,['
 assert(!signatureView.html.includes('预约交底时间'));assert(!signatureView.html.includes('由调试人员填写'));assert(!signatureView.labels.includes('提交'));
 signatureView=render('pages/m/components/BriefingPanel.tsx',{...signatureBase,state:briefingState.parse({appointmentAt:'2026-12-11',submittedAt:'now',files:[attachment]})},['','',[attachment],false,false,false],{purpose:'signature'});
 assert(signatureView.labels.includes('提交签字确认'));assert(!signatureView.labels.includes('暂存'));assert(!signatureView.html.includes('type="datetime-local"'));
-console.log('PASS: signature view hides trainer fields before submission and only exposes worker confirmation after submission');let freeEdit=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({}),appointmentAt:null,requirementsReady:true,requirements:[]},['execution',empty,false,'','',false],{ticket:{id:'id',currentNode:'construction'}});
+console.log('PASS: signature view hides trainer fields before submission and only exposes worker confirmation after submission');let freeEdit=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({}),appointmentAt:null,requirementsReady:true,requirements:[],budgetItems:[]},['execution',empty,false,'','',false],{ticket:{id:'id',currentNode:'construction'}});
 assert(!freeEdit.button('暂存').disabled);freeEdit.button('暂存').onClick();assert.equal(freeEdit.commands[0].action,'save');
-for(const label of ['1. 预约上门','2. 签到','3. 施工影像','4. 完工影像'])assert(!freeEdit.button(label).disabled);
-freeEdit=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({}),appointmentAt:null,requirementsReady:true,requirements:[]},['appointment',empty,false,'','',false],{ticket:{id:'id',currentNode:'construction'}});
+for(const label of ['1. 预约上门','2. 签到','3. 施工前影像','4. 施工过程影像','5. 完工影像'])assert(!freeEdit.button(label).disabled);
+freeEdit=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({}),appointmentAt:null,requirementsReady:true,requirements:[],budgetItems:[]},['appointment',empty,false,'','',false],{ticket:{id:'id',currentNode:'construction'}});
 const [appointmentStep]=freeEdit.appointments;
 assert.equal(appointmentStep.lockedReason,'');
 const appointmentCommand={action:'appointment',revision:0,appointmentAt:'2026-12-11T09:30:00.000Z'};
@@ -188,8 +204,74 @@ dm._compile(ts.transpileModule(fs.readFileSync(debugFile,'utf8'),{compilerOption
  console.log('PASS: debugging appointment preserves draft and status; conflicts, unauthorized edits and post-receipt changes rejected');
 })().catch(error=>{console.error(error);process.exitCode=1});
 const cr={id:'c',ticketType:'delivery',currentNode:'construction',status:'pending_construction',deliveryRevision:0,constructionExecution:construction.constructionStateSchema.parse({}),appointmentAt:null};
-const cs=new cm.exports.ConstructionExecutionService({insert:()=>({values:async()=>{}})},{getTicketOrThrow:async()=>cr,nextExecRecordNo:async()=> 'R',writeLog:async()=>{}},{get:async()=>({projectName:'项目'})},{requireWorker:async()=>{}},{});
-cs.get=async()=>({ticketId:'c',revision:cr.deliveryRevision,appointmentAt:cr.appointmentAt?.toISOString()??null,state:cr.constructionExecution,requirementsReady:false,requirements:[],needsCustomer:true});
+const {parseBudgetGrid}=shared(root+'/server/modules/delivery/construction-budget-workbook.ts');
+const grid = [[], [], [], [], []];
+grid[3][8] = '勘察预算数量';
+grid[3][62] = '安装验收是否拍照';
+grid[4][2] = '名称';
+grid[4][29] = '合计';
+grid[4][58] = '合计';
+grid[4][64] = '拍照要求';
+for (const index of [9,10,11,12]) {
+  const detail = grid[index] = [];
+  detail[0] = index - 8;
+  detail[2] = '31、32款PMS控制器';
+  detail[29] = [0,2,1,''][index - 9];
+  detail[58] = 7;
+  detail[62] = '是';
+}
+grid[9][64] = '控制器内部照';
+const merged = [{ first: 9, last: 12 }];
+const parsedBudget = parseBudgetGrid(grid, merged, 'test');
+assert.equal(parsedBudget.error, undefined);
+assert.deepEqual(parsedBudget.items.map(item => [item.row,item.quantity,item.photo]), [[11,2,'控制器内部照'],[12,1,'控制器内部照']]);
+assert.notEqual(parsedBudget.items[0].key, parsedBudget.items[1].key);
+const reorderGrid = structuredClone(grid);
+reorderGrid[10][29] = 2;
+reorderGrid[11][29] = 5;
+const beforeReorder = parseBudgetGrid(reorderGrid, merged, 'reorder-source');
+const beforeReorderDraft = structuredClone(complete);
+for (const item of beforeReorder.items) beforeReorderDraft.files[item.key] = [attachment];
+[reorderGrid[10][29], reorderGrid[11][29]] = [reorderGrid[11][29], reorderGrid[10][29]];
+const afterReorder = parseBudgetGrid(reorderGrid, merged, 'reorder-source');
+assert.deepEqual(afterReorder.items.map(item => item.quantity), [5,2]);
+for (const item of afterReorder.items) {
+ assert(!beforeReorder.items.some(previous => previous.key === item.key));
+}
+const reorderedRequirements = afterReorder.items.map(item => ({
+ key: item.key, label: item.name + ' 第 ' + item.row + ' 行 合计 ' + item.quantity,
+ min: 1, max: 100, stage: 'process',
+}));
+assert.equal(rules.constructionSubmitErrors({requirementsReady:true,requirements:reorderedRequirements},beforeReorderDraft).length,2);
+const correctedReorderDraft = structuredClone(beforeReorderDraft);
+for (const item of afterReorder.items) correctedReorderDraft.files[item.key] = [attachment];
+assert.deepEqual(rules.constructionSubmitErrors({requirementsReady:true,requirements:reorderedRequirements},correctedReorderDraft),[]);
+const changedSequenceGrid = structuredClone(reorderGrid);
+changedSequenceGrid[10][0] = 99;
+assert.notEqual(parseBudgetGrid(changedSequenceGrid, merged, 'reorder-source').items[0].key,afterReorder.items[0].key);
+assert.deepEqual(beforeReorder.items.map(item => item.quantity),[2,5]);
+console.log('PASS: same-name/photo budget rows with swapped quantities invalidate old photo bindings; corrected attachments pass and sequence changes also invalidate identity');
+assert(parseBudgetGrid(grid, [], 'test').error);
+assert(parseBudgetGrid([], [], 'test').error);
+const legacyHeaderGrid = structuredClone(grid);
+legacyHeaderGrid[4][64] = '';
+assert.deepEqual(parseBudgetGrid(legacyHeaderGrid, merged, 'test'), parsedBudget);
+legacyHeaderGrid.forEach(row => { if(row) row[64] = ''; });
+assert.match(parseBudgetGrid(legacyHeaderGrid, merged, 'test').error, /缺少拍照要求列/);
+const zeroGrid = structuredClone(grid);
+zeroGrid[10][29] = zeroGrid[11][29] = 0;
+assert.deepEqual(parseBudgetGrid(zeroGrid, merged, 'test'), {items:[],error:undefined});
+zeroGrid[10][29] = '#VALUE!';
+assert(parseBudgetGrid(zeroGrid, merged, 'test').error);
+let budgetResult = {items:[], error:'无权读取施工清单'};
+const checklistUrl = 'https://akeparking.feishu.cn/file/test';
+const cs = new cm.exports.ConstructionExecutionService(
+  {insert:()=>({values:async()=>{}})},
+  {getTicketOrThrow:async()=>cr,nextExecRecordNo:async()=> 'R',writeLog:async()=>{}},
+  {get:async()=>({values:{constructionChecklistUrl:checklistUrl},debugMode:'none',source:{acceptanceRequirement:'online'}})},
+  {requireWorker:async()=>{}}, {},
+  {parse:async url=>{assert.equal(url,checklistUrl);return budgetResult;}},
+);
 cs.persist=async(_,state,patch)=>{cr.constructionExecution=state;Object.assign(cr,patch);cr.deliveryRevision++};
 const constructionSend=body=>cs.command('c',{...body,revision:cr.deliveryRevision},'user');
 (async()=>{
@@ -206,32 +288,73 @@ const constructionSend=body=>cs.command('c',{...body,revision:cr.deliveryRevisio
  await assert.rejects(constructionSend(appointmentCommand),/已签到/);
  assert.equal(cr.appointmentAt.toISOString(),'2026-12-12T10:30:00.000Z');
  assert.equal(cr.status,'in_progress');await assert.rejects(constructionSend({action:'sign',longitude:113,latitude:23}),/重复签到/);const originalTime='2026-12-10T01:00:00.000Z';cr.constructionExecution.signIn={time:originalTime,longitude:0,latitude:0,address:''};cr.checkinAt=new Date(originalTime);await constructionSend({action:'sign',longitude:113.1,latitude:23.03});assert.equal(cr.constructionExecution.signIn.time,originalTime);assert.equal(cr.constructionExecution.signIn.address,'测试定位地址');assert.equal(cr.checkinAt.toISOString(),originalTime);
- const beforeGet=cs.get;cs.get=async()=>({...await beforeGet(),requirementsReady:true});cs.reviews={requireReviewer:async user=>{if(user!=='reviewer')throw new BusinessError('仅审核群成员')}};
- await constructionSend({action:'submit',draft:complete});assert.equal(cr.status,'pending_internal_acceptance');assert.equal(cr.constructionExecution.review.result,'pending');
+ await assert.rejects(constructionSend({action:'submit',draft:complete}),/无权读取施工清单/);
+ budgetResult = parsedBudget;
+ const live = await cs.get('c');
+ const processView = render('pages/ticket-detail/ConstructionExecutionPanel.tsx',live,
+   ['process',empty,false,'',false],{ticket:{id:'c',currentNode:'construction'}});
+ assert.equal(processView.inputs.filter(input => input['aria-label']?.includes('控制器内部照')).length,2);
+ const filled = structuredClone(complete);
+ for (const rule of construction.CONSTRUCTION_BASE_REQUIREMENTS) filled.files[rule.key] = Array(rule.min).fill(rule.key === 'checklist' ? {...attachment,filePath:'construction/c/checklist'} : attachment);
+ filled.files[parsedBudget.items[0].key] = [attachment];
+ await constructionSend({action:'save',draft:filled});
+ assert.equal(cr.status,'in_progress');
+ assert.deepEqual((await cs.get('c')).state.draft.files[parsedBudget.items[0].key],[attachment]);
+ await assert.rejects(constructionSend({action:'submit',draft:filled}),/第 12 行.*控制器内部照/);
+ filled.files[parsedBudget.items[1].key] = [attachment];
+ cs.reviews={requireReviewer:async user=>{if(user!=='reviewer')throw new BusinessError('仅审核群成员')}};
+ await constructionSend({action:'submit',draft:filled});assert.equal(cr.status,'pending_internal_acceptance');assert.equal(cr.constructionExecution.review.result,'pending');
+ assert.equal(cr.constructionExecution.submissions.length,1);
+ assert.equal(cr.constructionExecution.submissions[0].sourceUrl,checklistUrl);
+ assert.deepEqual(cr.constructionExecution.submissions[0].draft.files[parsedBudget.items[0].key],[attachment]);
+ budgetResult = {items:[],error:'原表已不可读'};
+ const archived = (await cs.reviewInfo('c','reviewer')).execution;
+ assert.deepEqual(archived.budgetItems,parsedBudget.items);
+ assert.equal(archived.requirements.length,construction.CONSTRUCTION_BASE_REQUIREMENTS.length + 2);
+ budgetResult = parsedBudget;
+ console.log('PASS: dispatch budget selection, merged photos, save, submission gate and review snapshot');
  await assert.rejects(cs.review('c',{revision:cr.deliveryRevision,approve:true,reason:''},'other'),/审核群成员/);
  await assert.rejects(cs.review('c',{revision:cr.deliveryRevision,approve:false,reason:''},'reviewer'),/不通过原因/);
  await cs.review('c',{revision:cr.deliveryRevision,approve:false,reason:'影像需补齐'},'reviewer');assert.equal(cr.status,'in_progress');assert.equal(cr.constructionExecution.submittedAt,null);assert.equal(cr.constructionExecution.review.reason,'影像需补齐');assert(cr.constructionExecution.draft.hiddenRecords.length);
- await constructionSend({action:'submit',draft:complete});await cs.review('c',{revision:cr.deliveryRevision,approve:true,reason:''},'reviewer');assert.equal(cr.status,'pending_customer_acceptance');assert.equal(cr.constructionExecution.review.result,'approved');
+ assert.equal(cr.constructionExecution.submissions[0].review.result,'rejected');
+ assert.equal(cr.constructionExecution.submissions[0].review.reason,'影像需补齐');
+ const firstSubmission = structuredClone(cr.constructionExecution.submissions[0]);
+ await constructionSend({action:'submit',draft:filled});await cs.review('c',{revision:cr.deliveryRevision,approve:true,reason:''},'reviewer');assert.equal(cr.status,'pending_customer_acceptance');assert.equal(cr.constructionExecution.review.result,'approved');
+ assert.equal(cr.constructionExecution.submissions.length,2);
+ assert.deepEqual(cr.constructionExecution.submissions[0],firstSubmission);
+ assert.equal(cr.constructionExecution.submissions[1].review.result,'approved');
+ const historyView = render('pages/ticket-detail/ConstructionExecutionPanel.tsx',await cs.get('c'),
+   ['process',filled,false,'',false],{ticket:{id:'c',currentNode:'construction'},readOnly:true});
+ assert.match(historyView.html,/施工提交记录/);
+ assert.match(historyView.html,/第 1 次提交/);
+ assert.match(historyView.html,/第 2 次提交/);
+ assert.match(historyView.html,/影像需补齐/);
+ const pcHistoryView = render('pages/ticket-detail/DeliveryExecutionSnapshot.tsx',await cs.get('c'),[],
+   {ticket:{id:'c',ticketType:'delivery',needConstruction:true}});
+ assert.match(pcHistoryView.html,/施工提交记录/);
+ assert.match(pcHistoryView.html,/控制器内部照/);
+ assert.match(pcHistoryView.html,/影像需补齐/);
+ console.log('PASS: strict budget template gate; rejected and approved submission history preserves original photos, rules and review reasons');
  await assert.rejects(cs.review('c',{revision:cr.deliveryRevision,approve:true,reason:''},'reviewer'),/没有待审核/);
  console.log('PASS: submitted construction awaits review; unauthorized review and blank rejection denied; reject preserves draft and supports resubmit; approve continues original branch');
  console.log('PASS: real construction saves before sign-in; submit still requires sign-in; saved timestamp enables sign-in');
 })().catch(error=>{console.error(error);process.exitCode=1});const acceptanceStates=(qr='')=>['customer',empty,false,'',qr,false];
-const acceptanceDoc={revision:0,state:construction.constructionStateSchema.parse({}),requirementsReady:true,requirements:[],needsCustomer:true};
+const acceptanceDoc={revision:0,state:construction.constructionStateSchema.parse({}),requirementsReady:true,requirements:[],budgetItems:[],needsCustomer:true};
 let customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',acceptanceDoc,acceptanceStates(),{ticket:{id:'id',currentNode:'construction'}});
-assert(!customerView.html.includes('请先在完工影像节点提交资料'));assert(customerView.html.includes('尚未确认'));assert(customerView.labels.includes('重新生成二维码'));assert(!customerView.labels.includes('暂存'));assert(!customerView.labels.includes('提交施工资料'));assert(customerView.labels.includes('5. 验收'));
+assert(!customerView.html.includes('请先在完工影像节点提交资料'));assert(customerView.html.includes('尚未确认'));assert(customerView.labels.includes('重新生成二维码'));assert(!customerView.labels.includes('暂存'));assert(!customerView.labels.includes('提交施工资料'));assert(customerView.labels.includes('6. 验收'));
 customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{...acceptanceDoc,state:construction.constructionStateSchema.parse({submittedAt:'2026-12-11T00:00:00Z',customerToken:'token'})},acceptanceStates('data:image/png;base64,test'),{ticket:{id:'id',currentNode:'construction'}});
 assert(customerView.html.includes('请客户扫码确认施工验收'));assert(customerView.html.includes('尚未确认'));
 customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{...acceptanceDoc,state:construction.constructionStateSchema.parse({submittedAt:'2026-12-11T00:00:00Z',customerReceivedAt:'2026-12-11T01:00:00Z'})},acceptanceStates(),{ticket:{id:'id',currentNode:'construction'}});
 assert(customerView.html.includes('客户已确认验收'));assert(customerView.html.includes('客户确认时间'));assert(!customerView.html.includes('尚未确认'));
 customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{...acceptanceDoc,needsCustomer:false,state:construction.constructionStateSchema.parse({submittedAt:'now'})},acceptanceStates(),{ticket:{id:'id',currentNode:'debugging'}});
-assert(!customerView.labels.includes('5. 验收'));assert(!customerView.html.includes('请客户扫码'));
+assert(!customerView.labels.includes('6. 验收'));assert(!customerView.html.includes('请客户扫码'));
 console.log('PASS: construction customer step before/after submit and confirmation, retained draft/submit actions, unnecessary step hidden');
 const time='2026-12-10T01:00:00.000Z';
 const original={time,longitude:113.12345,latitude:23.12345,address:'工业路 30 号'};
 const history=[{recordedAt:time,previous:time,arrivalAt:'2026-12-10T02:00:00.000Z',operatorId:'施工用户',visitIndex:0,changedAt:time}];
 function signScreen(state,readOnly=false,appointmentAt=time) {
   return render('pages/ticket-detail/ConstructionExecutionPanel.tsx',
-    {revision:1,state:construction.constructionStateSchema.parse(state),appointmentAt,requirements:[]},
+    {revision:1,state:construction.constructionStateSchema.parse(state),appointmentAt,requirements:[],budgetItems:[]},
     ['sign',empty,false,'','',false],{ticket:{id:'id',currentNode:'construction'},readOnly});
 }
 assert(signScreen({},false,null).labels.includes('去预约'));

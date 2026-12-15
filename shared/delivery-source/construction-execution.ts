@@ -1,6 +1,7 @@
 import { arrivalHistory, correctArrival } from './arrival-time';
 import { briefingState } from './briefing';
 import { z } from 'zod';
+import { budgetItem, type BudgetItem } from './construction-budget-checklist';
 
 const attachment = z
   .object({
@@ -34,12 +35,26 @@ export const constructionDraftSchema = z
   })
   .strict();
 export type ConstructionDraft = z.infer<typeof constructionDraftSchema>;
+const constructionReviewSchema = z.object({
+  result: z.enum(['pending', 'approved', 'rejected']),
+  reason: z.string().default(''),
+  reviewer: z.string().nullable().default(null),
+  at: z.string().nullable().default(null),
+});
 export const constructionStateSchema = z
   .object({
-    review:z.object({result:z.enum(['pending','approved','rejected']),reason:z.string().default(''),reviewer:z.string().nullable().default(null),at:z.string().nullable().default(null)}).nullable().default(null),
+    review: constructionReviewSchema.nullable().default(null),
     briefing: briefingState.default(() => briefingState.parse({})),
     draft: constructionDraftSchema.default(() => constructionDraftSchema.parse({})),
     arrivalHistory,
+    submittedBudget: z.array(budgetItem).optional(),
+    submissions: z.array(z.object({
+      submittedAt: z.string(),
+      sourceUrl: z.string(),
+      budget: z.array(budgetItem),
+      draft: constructionDraftSchema,
+      review: constructionReviewSchema,
+    })).default([]),
     signIn: z
       .object({
         time: z.string(),
@@ -92,7 +107,7 @@ export interface ConstructionRequirement {
   label: string;
   min: number;
   max: number;
-  stage: 'execution' | 'finish';
+  stage: 'execution' | 'process' | 'finish';
 }
 export interface ConstructionDocument {
   ticketId: string;
@@ -102,20 +117,23 @@ export interface ConstructionDocument {
   needsCustomer: boolean;
   requirementsReady: boolean;
   requirements: ConstructionRequirement[];
+  budgetItems: BudgetItem[];
+  budgetError?: string;
 }
 export const CONSTRUCTION_STEPS = [
   ['appointment', '预约上门'],
   ['sign', '签到'],
-  ['execution', '施工影像'],
+  ['execution', '施工前影像'],
+  ['process', '施工过程影像'],
   ['finish', '完工影像'],
   ['customer', '验收'],
 ] as const;
 export type ConstructionStep = (typeof CONSTRUCTION_STEPS)[number][0];
 export const CONSTRUCTION_BASE_REQUIREMENTS: ConstructionRequirement[] = [
   { key: 'before', label: '施工前现场现状图', min: 1, max: 2, stage: 'execution' },
-  { key: 'material', label: '施工材料图', min: 4, max: 8, stage: 'execution' },
-  { key: 'process', label: '施工过程图', min: 4, max: 6, stage: 'execution' },
-  { key: 'wiring', label: '接线图（一体机/PMS/道闸）', min: 1, max: 2, stage: 'execution' },
+  { key: 'material', label: '施工材料图', min: 4, max: 8, stage: 'process' },
+  { key: 'process', label: '施工过程图', min: 4, max: 6, stage: 'process' },
+  { key: 'wiring', label: '接线图（一体机/PMS/道闸）', min: 1, max: 2, stage: 'process' },
   { key: 'panorama', label: '现场全景照', min: 1, max: 2, stage: 'finish' },
   { key: 'front', label: '设备正面照', min: 4, max: 4, stage: 'finish' },
   { key: 'angle', label: '设备左右45°照', min: 4, max: 4, stage: 'finish' },

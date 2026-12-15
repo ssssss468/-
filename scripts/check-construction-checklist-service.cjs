@@ -46,6 +46,7 @@ mod._compile(ts.transpileModule(fs.readFileSync(source, 'utf8'), {
 }).outputText, source);
 
 function harness(ready = false) {
+  const budgetResult = ready ? { items: [] } : { items: [], error: '施工清单校验尚未接入' };
   const row = {
     id: 'construction-test', ticketType: 'delivery', currentNode: 'construction',
     status: 'in_progress', deliveryRevision: 0, updatedAt: new Date(),
@@ -82,12 +83,13 @@ function harness(ready = false) {
       nextExecRecordNo: async () => 'R-' + (records.length + 1),
       writeLog: async (...args) => logs.push(args),
     },
-    { get: async () => ({ debugMode: 'remote', source: { acceptanceRequirement: 'online' } }) },
+    { get: async () => ({ debugMode: 'remote', source: { acceptanceRequirement: 'online' }, values: { constructionChecklistUrl: '' } }) },
     { requireWorker: async (id, operator) => {
       assert.equal(id, row.id);
       assert.equal(operator, 'worker');
     } },
     {},
+    { parse: async () => budgetResult },
   );
   if (ready) {
     const realGet = service.get.bind(service);
@@ -141,7 +143,7 @@ function completeDraft(id, count) {
   assert.equal(initial.row.deliveryRevision, rejectedRevision);
   assert.equal(initial.writes.length, 1);
   assert.deepEqual((await initial.service.get(initial.row.id)).state.draft.files.checklist, draft.files.checklist);
-  await assert.rejects(initial.send('submit', draft), /施工清单逐项校验尚未接入/);
+  await assert.rejects(initial.send('submit', draft), /施工清单校验尚未接入/);
   assert.equal(initial.row.deliveryRevision, rejectedRevision);
   assert.equal(initial.row.constructionExecution.submittedAt, null);
   assert.equal(initial.row.constructionExecution.checklistPolicyVersion, undefined);
