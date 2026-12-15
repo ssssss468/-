@@ -5,7 +5,7 @@ import { callLarkFile, callLarkJson } from '../../common/lark-openapi';
 import type { BaseFilter } from '../service-center/base.repository';
 import { BASE_TOKEN } from '../service-center/service-center.config';
 import { ids, text, type BaseRow } from '../service-center/base-value';
-import { activeTask, appointment, demoMode, localWorkPilot, onlineWorkPilot, pilotProject, pilotStaff, taskStage, transferMessage, type StoredPhoto, type UploadedPhoto, type WorkOrder } from './work-order.model';
+import { activeTask, appointment, demoMode, localWorkPilot, onlineWorkPilot, pilotProject, pilotStaff, transferMessage, type StoredPhoto, type UploadedPhoto, type WorkOrder } from './work-order.model';
 import { randomUUID } from 'node:crypto';
 import { syncVisitCalendar } from './work-calendar';
 import { externalEndpoint, sendExternalDispatch } from './external-dispatch';
@@ -239,6 +239,7 @@ export class WorkStore {
     if (!ticket.rowId) return;
     await this.deliverExternalEvents(ticket);
     const notification = await this.sendAssignment(ticket);
+    const cardPending = await this.syncAcceptedCards(ticket);
     await syncVisitCalendar(ticket, () => this.save(ticket));
     const tasks = ticket.tasks.filter((task) => task.synced !== taskVersion(task));
     const history = ticket.history.slice(ticket.syncedHistory ?? 0);
@@ -266,10 +267,10 @@ export class WorkStore {
     ticket.syncedHistory = ticket.history.length;
     const { rowId, ...snapshot } = ticket;
     await this.put('orders', {
-      同步状态: notification === 'pending' || ticket.externalDeliveries?.length ? '待同步' : '已同步',
+      同步状态: notification === 'pending' || cardPending || ticket.externalDeliveries?.length ? '待同步' : '已同步',
       工单数据: JSON.stringify(snapshot),
     }, ticket.id, rowId);
-    if (runtime) await runtime.save(ticket, notification === 'pending' || !!ticket.externalDeliveries?.length);
+    if (runtime) await runtime.save(ticket, notification === 'pending' || cardPending || !!ticket.externalDeliveries?.length);
   }
 
   private async deliverExternalEvents(ticket: WorkOrder) {
@@ -311,7 +312,7 @@ export class WorkStore {
       const next = ticket.externalDeliveries?.[0];
       if (next && (!receiverReady || (next.retryAt ?? 0) > Date.now()) &&
           !ticket.calendar?.pending && ticket.syncedHistory === ticket.history.length &&
-          ticket.tasks.every((task) => task.synced === taskVersion(task)) &&
+          ticket.tasks.every((task) => task.synced === taskVersion(task) && !task.acceptedCardPending) &&
           !(active?.status === 'waiting' && active.notify && !active.messageId)) continue;
       try {
         await serial(async () => {
@@ -323,7 +324,25 @@ export class WorkStore {
     }
   }
 
-  private async notify(ticket: WorkOrder, openId: string, uuid: string) {
+  private async syncAcceptedCards(ticket: WorkOrder) {
+    let pending = false;
+    for (const task of ticket.tasks) {
+      if (!task.acceptedCardPending || !task.messageId) continue;
+      try {
+        const messageId = task.messageId;
+        await callLarkJson({ operation: 'im.message.patch.workOrders' }, (client) => client.im.message.patch({
+          path: { message_id: messageId }, data: { content: this.assignmentContent(ticket, task, true) },
+        }));
+        delete task.acceptedCardPending;
+      } catch {
+        pending = true;
+        this.logger.warn('工单 ' + ticket.number + ' 的飞书接单卡片待更新。');
+      }
+    }
+    return pending;
+  }
+
+  private assignmentContent(ticket: WorkOrder, task: WorkOrder['tasks'][number], accepted = false) {
     const base = process.env.AISERVICE_EMPLOYEE_URL;
     const endpoint = base ? new URL(base) : undefined;
     const localPilot = localWorkPilot() && pilotProject() === ticket.projectId && endpoint?.protocol === 'http:' &&
@@ -332,27 +351,34 @@ export class WorkStore {
       throw new ServiceUnavailableException('员工工单访问地址尚未配置。');
     const url = endpoint.toString().replace(/\/+$/, '') + '/my-work-orders/' + encodeURIComponent(ticket.id);
     const booked = appointment(ticket);
-    const visit = taskStage(ticket) === 'visit' && booked;
+    const visit = task.stage === 'visit' && task === activeTask(ticket) && booked;
     const visitTime = visit ? new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(visit.start)) : '';
     const mobile = localPilot ? url : 'https://applink.feishu.cn/client/web_url/open?url=' + encodeURIComponent(url);
-    const handoff = transferMessage(ticket);
+    const handoff = task === activeTask(ticket) ? transferMessage(ticket) : task.transferMessage;
+    const action = accepted ? '已接单' : '待接单';
+    return JSON.stringify({
+      schema: '2.0',
+      config: { width_mode: 'compact', enable_forward: false, update_multi: true },
+      header: { template: 'blue', title: { tag: 'plain_text', content: '售后工单' } },
+      body: { direction: 'vertical', elements: [
+        { tag: 'div', text: { tag: 'plain_text', content: ticket.projectName + '\n工单号 ' + ticket.number + (visitTime ? '\n预约上门 · ' + visitTime : '') } },
+        ...(task.stage === 'coordination' ? [{ tag: 'div', text: { tag: 'plain_text', content: '外派协调' } }] : []),
+        ...(handoff ? [{ tag: 'div', text: { tag: 'plain_text', content: handoff.from + ' 的转派说明\n' + handoff.note } }] : []),
+        { tag: 'button', text: { tag: 'plain_text', content: action }, type: accepted ? 'default' : 'primary_filled', width: 'fill',
+          behaviors: [{ type: 'open_url', default_url: url, pc_url: url, ios_url: mobile, android_url: mobile }] },
+      ] },
+    });
+  }
+
+  private async notify(ticket: WorkOrder, openId: string, uuid: string) {
+    const task = activeTask(ticket);
+    if (!task) throw new BadGatewayException('未找到待接单任务。');
     const result = await callLarkJson({ operation: 'im.message.create.workOrders' }, (client) =>
       client.im.message.create({
         params: { receive_id_type: 'open_id' },
         data: {
           receive_id: openId, msg_type: 'interactive', uuid,
-          content: JSON.stringify({
-            schema: '2.0',
-            config: { width_mode: 'compact', enable_forward: false },
-            header: { template: 'blue', title: { tag: 'plain_text', content: taskStage(ticket) === 'coordination'
-              ? '艾服务 · 待外派协调' : pilotProject() ? '艾服务 · 测试待接单' : '艾服务 · 待接单' } },
-            body: { direction: 'vertical', elements: [
-              { tag: 'div', text: { tag: 'plain_text', content: ticket.projectName + '\n工单号 ' + ticket.number + (visitTime ? '\n预约上门 · ' + visitTime : '') } },
-              ...(handoff ? [{ tag: 'div', text: { tag: 'plain_text', content: handoff.from + ' 的转派说明\n' + handoff.note } }] : []),
-              { tag: 'button', text: { tag: 'plain_text', content: '查看工单' }, type: 'primary_filled', width: 'fill',
-                behaviors: [{ type: 'open_url', default_url: url, pc_url: url, ios_url: mobile, android_url: mobile }] },
-            ] },
-          }),
+          content: this.assignmentContent(ticket, task),
         },
       }));
     if (!result.data?.message_id) throw new BadGatewayException('飞书派单通知待确认。');
