@@ -246,7 +246,7 @@ export class DeliveryFieldsService {
       values.constructionProjectList !== current.values.constructionProjectList ||
       values.debugProjectList !== current.values.debugProjectList
     ) {
-      throw new BadRequestException('项目清单由服务商确认待办回填，不能通过普通编辑修改');
+      throw new BadRequestException('交底资料由服务商确认待办回填，不能通过普通编辑修改');
     }
     const personIds: string[] = [...new Set([values.debugStaffId, values.assistDebugStaffId].filter(Boolean))];
     if (personIds.length) {

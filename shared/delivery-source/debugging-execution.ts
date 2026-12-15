@@ -18,6 +18,7 @@ export function debugTaskData(task:DebuggingTask,draft:DebuggingDraft,acceptance
 export const debuggingState=z.object({
   draft:debuggingDraft.default({values:{},files:{}}),
   done:z.array(z.enum(['inspection','devices','training','acceptance'])).default([]),
+  appointmentAt:z.string().nullable().default(null),
   departedAt:z.string().nullable().default(null),
   returnPunch:z.object({at:z.string(),longitude:z.number(),latitude:z.number(),staffId:z.string(),userId:z.string()}).nullable().default(null),
   visits:z.array(z.object({departedAt:z.string().nullable().default(null),at:z.string(),longitude:z.number(),latitude:z.number(),staffId:z.string(),userId:z.string(),outAt:z.string().nullable(),outFile:debugFile.nullable(),signFile:debugFile})).default([]),
@@ -28,6 +29,7 @@ export const debuggingState=z.object({
 export type DebuggingState=z.infer<typeof debuggingState>;
 const revision=z.number().int().nonnegative();
 export const debuggingCommand=z.discriminatedUnion('action',[
+  z.object({action:z.literal('appointment'),revision,appointmentAt:z.string().min(1)}).strict(),
   z.object({action:z.literal('depart'),revision}).strict(),
   z.object({action:z.literal('return'),revision,longitude:z.number().min(-180).max(180),latitude:z.number().min(-90).max(90)}).strict(),
   z.object({action:z.literal('sign'),revision,longitude:z.number().min(-180).max(180),latitude:z.number().min(-90).max(90),file:debugFile}).strict(),

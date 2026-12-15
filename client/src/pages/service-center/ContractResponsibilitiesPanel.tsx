@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { hashKey, useQueryClient } from '@tanstack/react-query';
 import { LoaderCircle, ChevronLeft, ChevronRight, Plus, RefreshCw, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -43,23 +43,24 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
   const originalData = useResponsibilityClause(original?.id, projectId);
   const resetBatches = (): void => { setBatchCursor(undefined); setBatchPrevious([]); };
   const client = useQueryClient();
+  const updatedAt = contracts.data?.snapshotUpdatedAt;
+  useEffect(() => {
+    if (updatedAt) void client.invalidateQueries({ queryKey: ['responsibility-contract-batches'] });
+  }, [client, updatedAt]);
   const [submitted, setSubmitted] = useState(false);
   const connected = Boolean(projectId || metadata?.connected);
-  const searching = contracts.isFetching || contracts.isPaused;
+  const searching = (contracts.isFetching || contracts.isPaused) && !contracts.data;
   const loadingBatches = batches.isFetching || batches.isPaused || batches.isPending;
   const filtered = Object.values(query).some(Boolean);
   const refresh = async (): Promise<void> => {
     setSaved(false);
-    const result = await contracts.refresh();
-    if (result.isSuccess) {
-      await client.invalidateQueries({ queryKey: ['responsibility-contract-batches'] });
-    }
+    await contracts.refresh();
   };
   const apply = (value: ContractResponsibilityQuery): void => {
     if (!connected || searching) return;
     setSubmitted(true);
     setSaved(false);
-    if (!cursor && hashKey([query]) === hashKey([value])) void refresh();
+    if (!cursor && hashKey([query]) === hashKey([value])) void contracts.refetch();
     setQuery(value); setCursor(undefined); setPrevious([]); setSelectedNo(''); setUnassigned(false); resetBatches();
   };
 
@@ -98,9 +99,14 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
     </div>
 
     {saved && <p role="status" className="px-5 pt-3 text-sm text-blue-700">批次服务责任已新增</p>}
+    {contracts.data?.snapshotStatus === "refreshing" && <p role="status" className="px-5 pt-3 text-sm text-blue-700">正在后台刷新，当前显示上一次完整结果。</p>}
+    {contracts.data?.snapshotStatus === "failed" && contracts.data.snapshotUpdatedAt && <p role="status" className="px-5 pt-3 text-sm text-amber-700">刷新失败，当前显示上一次完整结果。</p>}
+    {contracts.error && contracts.data && <p role="status" className="px-5 pt-3 text-sm text-amber-700">暂时无法查询，当前显示上一次结果。</p>}
     {!connected ? <div role="alert" className="empty-state"><h3>数据源未连接，暂时无法查询服务责任</h3></div>
       : searching || contracts.isPending ? <Progress paused={contracts.isPaused} label={cursor ? '正在加载合同列表' : submitted || contracts.data ? '正在查询合同服务责任' : '正在加载服务责任台账'} />
-      : contracts.error ? <ErrorState title="合同查询失败" error={contracts.error} onRetry={() => void refresh()} />
+      : contracts.error && !contracts.data ? <ErrorState title="合同查询失败" error={contracts.error} onRetry={() => void refresh()} />
+      : contracts.data?.snapshotStatus === "preparing" ? <Progress paused={contracts.isPaused} label="正在后台准备首份服务责任索引" />
+      : contracts.data?.snapshotStatus === "failed" && !contracts.data.snapshotUpdatedAt ? <div role="status" className="empty-state"><h3>服务责任索引暂未准备完成</h3><Button variant="outline" onClick={() => void refresh()}>重试</Button></div>
       : !active && !isUnassigned ? <div role="status" className="empty-state">
         <ShieldCheck /><h3>{filtered ? '未查到符合条件的合同' : projectId ? '该项目暂无合同服务责任' : '暂无合同服务责任'}</h3>
         {filtered && <Button variant="outline" onClick={() => { setDraft({}); apply({}); }}>清空筛选</Button>}
