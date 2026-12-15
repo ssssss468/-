@@ -22,7 +22,8 @@ export class CustomerPilotBridge {
     if (smsEnabled && body.operation === 'login') return this.access.verify(body.phone, body.code, 'bridge');
     const pilotPhone = process.env.AISERVICE_PILOT_H5_CONTACT_PHONE;
     const pilotProject = configuredPilotProject();
-    const customer = smsEnabled ? await this.access.fromSession(body.session, 'bridge') :
+    const reportProject = body.operation === 'create' && typeof body.projectId === 'string' ? body.projectId.trim() : undefined;
+    const customer = smsEnabled ? await this.access.fromSession(body.session, 'bridge', reportProject) :
       pilotPhone && pilotProject ? await this.orders.directory.customer(pilotPhone) : undefined;
     if (!customer) throw new NotFoundException('试点联系人不可用。');
     const identity = smsEnabled ? customer : { ...customer, projectScope: pilotProject };
