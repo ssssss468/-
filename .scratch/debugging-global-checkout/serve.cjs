@@ -12,4 +12,3 @@ http.createServer((req,res)=>{
   res.end('<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"><div id="root"></div><script type="module" src="/app.js"></script>')
  }
 }).listen(5193,'127.0.0.1',()=>console.log('ready 5193'))
-

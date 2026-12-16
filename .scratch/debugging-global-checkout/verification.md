@@ -25,3 +25,8 @@
 
 ## 工作树
 C:/Users/AZP-G0568/.codex/worktrees/ais-debug-global-checkout/aiservice-src。Desktop attach返回Choose a registered linked Git worktree，未能关联，但独立Git工作树正常。
+
+## 并发集成后复验
+发布前发现origin/main 18685c7包装761423b调试签到更新，已合入并保留最新定位文字地址→点击签到、历史照片兼容规则。先前报告中的重新出发/拍照属于旧版验证历史，不再是当前要求。集成后重新构建实际React预览，以相同DOM点击重测save失败、temporary失败重试、签退立即锁写、刷新后直接点击定位签到及第二次到访草稿保留，通过；只读和远程边界再次通过。既有服务回归已扩展为73断言。
+
+集成后双端类型、全树Oxlint和Nest/Vite构建再次通过；最新服务回归73+独立105=178项断言通过，包含无需出发和照片的直接定位再次签到。

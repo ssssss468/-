@@ -33,7 +33,7 @@ const invoke=async(url:string,method:string,body:any)=>{
  if(body.action==='appointment')s.appointmentAt=body.appointmentAt
  else if(body.action==='depart'){if(s.departedAt||active&&!active.outAt)throw Error('已出发或签到');s.departedAt=at}
  else if(body.action==='sign'){
-  if(!s.appointmentAt||!s.departedAt||!d.fields.values.subsystemIds.length)throw Error('请先预约、关联子系统并出发')
+  if(!s.appointmentAt||!d.fields.values.subsystemIds.length)throw Error('请先预约、关联子系统并出发')
   s.visits.push({at,departedAt:s.departedAt,address:'演示地址 030 号',longitude:body.longitude,latitude:body.latitude,staffId:'worker',userId:'worker',signFile:body.file,outAt:null,outFile:null,arrivalHistory:[]})
  }else if(body.action==='correctArrival'){
   s.visits[body.visitIndex].arrivalHistory.push({recordedAt:body.recordedAt,previous:s.visits[body.visitIndex].arrivalHistory.at(-1)?.arrivalAt||body.recordedAt,arrivalAt:body.arrivalAt,operatorId:'worker',visitIndex:body.visitIndex,changedAt:at})
@@ -53,4 +53,3 @@ const invoke=async(url:string,method:string,body:any)=>{
  return answer(d)
 }
 export const axiosForBackend:any={get:(url:string)=>invoke(url,'GET',null),post:(url:string,body:any)=>invoke(url,'POST',body),put:(url:string,body:any)=>invoke(url,'PUT',body)}
-

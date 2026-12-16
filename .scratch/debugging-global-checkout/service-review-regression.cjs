@@ -63,15 +63,22 @@ const snapshot = f => structuredClone(f.state.draft);
     {action:'task',task:'inspection',draft:snapshot(f)},
     {action:'receipt'},
   ]) await denied(f,command,/请先调试签到/);
-  await denied(f,{action:'sign',longitude:113,latitude:23,file:debugFile},/先出发/);
   const ended = structuredClone(f.state.visits[0]);
-  await f.send({action:'depart'});
-  ok(f.state.departedAt); eq(f.state.visits,[ended]); eq(f.state.draft,originalDraft); eq(f.state.done,originalDone);
-  await denied(f,{action:'depart'},/重复/);
-  await f.send({action:'sign',longitude:113,latitude:23,file:debugFile});
+  const revisitRevision = f.row.deliveryRevision;
+  await denied(f,{action:'sign',revision:revisitRevision-1,longitude:113.1,latitude:23.1},/刷新/);
+  // Current onsite rule: locate and sign again directly, without depart or photo.
+  await f.send({action:'sign',revision:revisitRevision,longitude:113.1,latitude:23.1});
+  eq(f.row.deliveryRevision,revisitRevision+1); eq(f.state.departedAt,null);
   eq(f.state.visits.length,2); eq(f.state.visits[0],ended);
+  eq(f.state.visits[1].departedAt,null); eq(f.state.visits[1].signFile,null);
+  eq(f.state.visits[1].longitude,113.1); eq(f.state.visits[1].latitude,23.1);
+  eq(f.state.visits[1].address,'隔离地址（非真实定位验收）');
   eq(f.state.visits[1].outAt,null); eq(f.state.draft,originalDraft); eq(f.state.done,originalDone);
-  await denied(f,{action:'sign',longitude:113,latitude:23,file:debugFile},/重复签到/);
+  eq(f.snapshots.at(-1).recordType,'checkin');
+  const reopened = await f.get();
+  eq(reopened.state.visits,f.state.visits); eq(reopened.state.draft,originalDraft); eq(reopened.state.done,originalDone);
+  await denied(f,{action:'sign',revision:revisitRevision,longitude:113.1,latitude:23.1},/刷新/);
+  await denied(f,{action:'sign',longitude:113.1,latitude:23.1},/重复签到/);
   await f.send({action:'save',draft:snapshot(f)});
   eq(f.state.done,originalDone);
   await f.send({action:'receipt'}); ok(f.state.receiptAt); eq(f.row.status,'pending_customer_acceptance');
@@ -79,7 +86,7 @@ const snapshot = f => structuredClone(f.state.draft);
   await denied(f,{action:'temporary',draft:snapshot(f),file:debugFile},/只可查看/);
   await f.send({action:'return',longitude:113,latitude:23}); ok(f.state.returnPunch);
   await denied(f,{action:'return',longitude:113,latitude:23},/重复/);
-  console.log('PASS: save -> explicit temporary -> blocked writes -> depart/sign -> receipt/return');
+  console.log('PASS: save -> explicit temporary -> blocked writes -> direct location-only revisit/sign -> receipt/return; draft/files/done/history preserved');
 
   f = onsite({draft:{values:{equipmentConsistent:'一致'},files:{}},done:[]});
   await f.send({action:'save',draft:snapshot(f)}); eq(f.state.visits[0].outAt,null);

@@ -17,8 +17,8 @@ await page.waitForFunction(()=>document.body.innerText.includes('第 2 次到访
 check(!await page.evaluate(()=>!!document.querySelector('[role=dialog]')),'Dialog did not close');
 check(!(await read()).state.returnPunch,'Checkout incorrectly returned');
 await page.reload();await page.waitForFunction(()=>document.body.innerText.includes('第 2 次到访'));
-await click('出发打卡');await page.waitForFunction(()=>!!window.demo.load().state.departedAt);
-await page.setInputFiles('input[aria-label="到场打卡照片"]',['C:/Users/AZP-G0~1/AppData/Local/Temp/codex-clipboard-356429e5-01f5-4e04-8d08-4b66654d11ee.png']);
+await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent==='点击签到'&&!b.disabled));
+await click('点击签到');
 await page.waitForFunction(()=>window.demo.load().state.visits.length===2);
 check((await read()).state.draft.values.equipmentConsistent==='一致','Second visit lost draft');
 check(await page.evaluate(()=>![...document.querySelectorAll('nav button')].some(b=>b.textContent.includes('暂存签退'))),'Checkout still a progress node');
@@ -29,5 +29,3 @@ await page.evaluate(()=>{const d=window.demo.load();d.fields.debugMode='remote';
 await page.goto('http://127.0.0.1:5193/');await page.waitForFunction(()=>document.body.innerText.includes('调试执行情况'));
 check(!await page.evaluate(()=>!!document.querySelector('footer[aria-label="调试全局操作"]')),'Remote exposed checkout');
 console.log('PASS readonly and remote boundaries');
-
-
