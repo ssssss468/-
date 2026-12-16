@@ -10,6 +10,23 @@ Module._resolveFilename = function (name, parent, ...rest) {
 };
 const { MobileWorkController } = require('../dist/server/modules/delivery/legacy/modules/ticket/mobile-work.controller.js');
 const { PgDialect } = require('drizzle-orm/pg-core');
+const { TicketSupportService } = require('../dist/server/modules/delivery/legacy/modules/ticket/ticket-support.service.js');
+
+test('管理列表直接返回本单服务地址，历史或异常字段回退已有地址且不阻塞读取', async () => {
+  let fields = {serviceAddress: '本单最新服务地址'};
+  const chain = {from: () => chain, leftJoin: () => chain, where: async () => [
+    {ticketId: 'ticket-list', projectId: null, deliveryFields: fields},
+  ]};
+  const service = new TicketSupportService({select: () => chain});
+  service.loadNameMaps = async () => ({projectName: new Map(),customerName: new Map(),staffName: new Map(),providerName: new Map()});
+  const row = {id: 'ticket-list',ticketType: 'delivery',ticketNo: 'QA',createdAt: new Date(),
+    projectId: null,customerId: null,handlerStaffId: null,providerId: null,serviceAddress: '历史保存地址'};
+  assert.equal((await service.mapTicketItems([row]))[0].serviceAddress, '本单最新服务地址');
+  fields = {serviceAddress: 123, legacyUnrelated: true};
+  assert.equal((await service.mapTicketItems([row]))[0].serviceAddress, '历史保存地址');
+  fields = null;
+  assert.equal((await service.mapTicketItems([row]))[0].serviceAddress, '历史保存地址');
+});
 
 test('本人上下文使用真实绑定人员并保留管理权限边界，未绑定不返回演示身份', async () => {
   let actor = 'real-staff';
