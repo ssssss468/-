@@ -187,7 +187,7 @@ test('外部转派群卡待办、成员授权、成功回填和重放拦截', as
   assert.equal(info.state, 'pending');
   assert.equal(info.ticketNo, 'TEST-TRANSFER');
   assert.equal(info.requestId, result.requestId);
-  assert.equal(info.debugRequirement, '线上调试');
+  assert.equal(info.debugRequirement, '需调试');
   assert.equal(info.debugProjectList, '资料');
   assert.equal(info.serviceAddress, null);
   assert.deepEqual(info.options.map(person => person.id), [external]);

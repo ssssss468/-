@@ -1,3 +1,4 @@
+import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { Transform, Type } from 'class-transformer';
 import {
   IsISO8601,
@@ -190,7 +191,8 @@ export class CreateDeliveryTicketDto implements CreateDeliveryTicketRequest {
   /** 关联订单已从创建页移除：可选透传，服务端以合同行 orderNo 为准。 */
   @IsOptional() @IsString() @MaxLength(100) orderNo?: string;
   @IsBoolean() needConstruction!: boolean;
-  @IsIn(['onsite', 'remote', 'none']) debugMode!: 'onsite' | 'remote' | 'none';
+  @Transform(({ value }) => normalizeDebugMode(value) ?? value)
+  @IsIn(['onsite', 'none']) debugMode!: 'onsite' | 'none';
   @IsObject() source!: CreateDeliveryTicketRequest['source'];
   @IsObject() values!: CreateDeliveryTicketRequest['values'];
 }

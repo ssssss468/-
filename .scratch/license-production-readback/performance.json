@@ -1,0 +1,37 @@
+[
+  {
+    "name": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/api/delivery-migrated/software-licenses/configuration",
+    "initiatorType": "xmlhttprequest",
+    "duration": 274.5,
+    "responseStatus": 200,
+    "startTime": 1549.199999988079
+  },
+  {
+    "name": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/api/delivery-migrated/software-licenses/list",
+    "initiatorType": "xmlhttprequest",
+    "duration": 675,
+    "responseStatus": 201,
+    "startTime": 1887.7999999821186
+  },
+  {
+    "name": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/api/delivery-migrated/software-licenses/service-companies",
+    "initiatorType": "xmlhttprequest",
+    "duration": 24269,
+    "responseStatus": 503,
+    "startTime": 7078.699999988079
+  },
+  {
+    "name": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/api/delivery-migrated/software-licenses/options",
+    "initiatorType": "xmlhttprequest",
+    "duration": 178.40000000596046,
+    "responseStatus": 201,
+    "startTime": 7079.0999999940395
+  },
+  {
+    "name": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/api/delivery-migrated/software-licenses/approval-options?apply_type=0",
+    "initiatorType": "xmlhttprequest",
+    "duration": 645.9000000059605,
+    "responseStatus": 200,
+    "startTime": 7079.699999988079
+  }
+]

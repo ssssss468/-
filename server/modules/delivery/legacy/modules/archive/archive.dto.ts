@@ -1,3 +1,4 @@
+import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
@@ -219,8 +220,9 @@ export class SaveContractDto implements SaveContractRequest {
   needSiteVisit?: boolean;
 
   @IsOptional()
+  @Transform(({ value }) => normalizeDebugMode(value) ?? value)
   @IsIn(DEBUG_MODES)
-  debugMode?: 'onsite' | 'remote' | 'none';
+  debugMode?: 'onsite' | 'none';
 
   @IsOptional()
   @IsBoolean()

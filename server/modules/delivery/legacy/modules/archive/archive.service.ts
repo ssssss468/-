@@ -1,3 +1,4 @@
+import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import {
   BadRequestException,
   ConflictException,
@@ -18,7 +19,6 @@ import {
   CONTRACT_STATUSES,
   CUSTOMER_NATURES,
   CUSTOMER_TYPES,
-  DEBUG_MODES,
   DEVICE_STATUSES,
   DOC_TYPES,
   PROJECT_SOURCES,
@@ -35,7 +35,6 @@ import type {
   Contract,
   ContractStatus,
   Customer,
-  DebugMode,
   Device,
   DeviceStatus,
   DocType,
@@ -204,7 +203,7 @@ const mapContractRow = (
   projectName,
   projectLocation: row.projectLocation ?? null,
   needSiteVisit: row.needSiteVisit,
-  debugMode: pickRequiredEnum<DebugMode>(DEBUG_MODES, row.debugMode, 'onsite'),
+  debugMode: normalizeDebugMode(row.debugMode) ?? 'onsite',
   needConstruction: row.needConstruction,
   warrantyStartRule: pickRequiredEnum<WarrantyStartRule>(
     WARRANTY_START_RULES,
@@ -723,7 +722,7 @@ export class ArchiveService {
           projectId: dto.projectId ?? null,
           projectLocation: textOrNull(dto.projectLocation),
           needSiteVisit: dto.needSiteVisit ?? true,
-          debugMode: dto.debugMode ?? 'onsite',
+          debugMode: normalizeDebugMode(dto.debugMode) ?? 'onsite',
           needConstruction: dto.needConstruction ?? false,
           warrantyStartRule: dto.warrantyStartRule ?? 'after_acceptance',
           warrantyMonths: dto.warrantyMonths ?? 12,
@@ -751,7 +750,7 @@ export class ArchiveService {
       projectId: dto.projectId ?? null,
       projectLocation: textOrNull(dto.projectLocation),
       needSiteVisit: dto.needSiteVisit ?? true,
-      debugMode: dto.debugMode ?? 'onsite',
+      debugMode: normalizeDebugMode(dto.debugMode) ?? 'onsite',
       needConstruction: dto.needConstruction ?? false,
       warrantyStartRule: dto.warrantyStartRule ?? 'after_acceptance',
       warrantyMonths: dto.warrantyMonths ?? 12,
