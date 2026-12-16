@@ -1,4 +1,5 @@
 import { SubmissionFeedback, type SubmissionIssue } from './SubmissionFeedback';
+import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
 import { CheckinAction } from './CheckinAction';
 import { ArrivalRecord } from './ArrivalRecord';
 import { useExecutionGuard, type ExecutionGuard } from './useExecutionGuard';
@@ -163,7 +164,7 @@ export default function ConstructionExecutionPanel({
         category,
         file: {
           name: file.name,
-          url: resolveAppUrl(result.data.download_url),
+          url: deliveryStorageUrl(result.data.download_url, window.location.origin),
           filePath: result.data.file_path ?? path,
         },
       };

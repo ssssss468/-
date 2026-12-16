@@ -11,3 +11,5 @@
 - Windows precommit 调用 npm 的环境问题沿用自验清单已登记替代方案：单独类型、Oxlint、Stylelint、业务门禁及构建通过后允许使用 SKIP_GIT_HOOKS=1 提交。
 
 发布及生产只读回验结果在release.json、production-after.json，完成后追加。
+
+已上线：release7719789162514205883 finished @42fbf0bbfe4d685606ee00d265059d90452e0dc9，error_logs=[]。相对上一线上5bd7a30业务差异仅三个施工前端、施工服务与共享schema；其他为验证/文档增量。总基线v3.61及外部HTML已更新。真实服务固定两天及失败/版本/权限/提交锁定回归通过；实际React+真实服务HTTP九项DOM覆盖上传暂存刷新、跨天、失败重试、PC/审核和409读回。双端类型/Oxlint/Stylelint/Nest/Vite及任务/清单/来源门禁通过。生产SC-063接口、新提交资源与真实页面只读回验，未代填生产资料；真实生产跨两个自然日续填未本轮实测。
