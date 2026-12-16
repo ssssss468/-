@@ -14,7 +14,7 @@ import type { PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, asc, desc, eq, ilike, sql } from 'drizzle-orm';
 import { licenseApply, licenseFlowLog } from '../../database/schema';
 import { LicenseApprovalService } from './license-approval.service';
-import type { LicenseApprovalSubmissionContext } from './license-form-mapper';
+import type { LicenseApprovalSubmissionContext, LicenseApprovalWidget } from './license-form-mapper';
 import { licenseSubmissionError } from '@shared/delivery-source/license-validation';
 import {
   LICENSE_CHANNEL_APPLY_REASONS,
@@ -57,13 +57,26 @@ function auditStatusFromLevel(level: number): number {
   return 1;
 }
 
-function licenseApprovalContext(source: Record<string, unknown>): LicenseApprovalSubmissionContext {
-  const channelReasonName = LICENSE_CHANNEL_APPLY_REASONS.find(
-    option => option.value === Number(source.channel_apply_reason),
-  )?.label;
-  const channelAdjustReasonName = LICENSE_CHANNEL_APPLY_REASONS.find(
-    option => option.value === Number(source.channel_adjust_reason),
-  )?.label;
+function licenseApprovalContext(
+  source: Record<string, unknown>,
+  createdAt?: Date,
+): LicenseApprovalSubmissionContext {
+  const channelReasonName = typeof source.channel_apply_reason === 'string'
+    ? source.channel_apply_reason
+    : LICENSE_CHANNEL_APPLY_REASONS.find(option => option.value === Number(source.channel_apply_reason))?.label;
+  const channelAdjustReasonName = typeof source.channel_adjust_reason === 'string'
+    ? source.channel_adjust_reason
+    : LICENSE_CHANNEL_APPLY_REASONS.find(option => option.value === Number(source.channel_adjust_reason))?.label;
+  const file = Array.isArray(source.file_list)
+    ? (source.file_list as Array<{ url?: unknown }>).find(item => item && typeof item.url === 'string' && item.url.trim())
+    : undefined;
+  const departments = Array.isArray(source.applicant_departments)
+    ? (source.applicant_departments as Array<{ larkDepartmentID?: unknown }>)
+      .map(item => String(item?.larkDepartmentID ?? '').trim())
+      .filter(Boolean)
+    : typeof (source.applicant_departments as { larkDepartmentID?: unknown } | undefined)?.larkDepartmentID === 'string'
+      ? [(source.applicant_departments as { larkDepartmentID: string }).larkDepartmentID]
+      : [];
   return {
     fields: {
       service_company: source.service_company,
@@ -78,8 +91,39 @@ function licenseApprovalContext(source: Record<string, unknown>): LicenseApprova
       channel_adjust_reason_name: channelAdjustReasonName,
       programs_type: source.programs_type,
       time_range: source.time_range,
+      applicant_unit_name: source.applicant_unit_name,
+      dealer_name: source.dealer_name,
+      apply_user_phone: source.applicant_contact,
+      authorization_description: source.authorization_description,
+      develop_environment: source.develop_environment,
+      project_cooperation_mode_name: source.project_cooperation_mode,
+      meets_ten_parks_name: source.meets_ten_parks,
+      confirmed_open_name: source.confirmed_open,
+      apply_file_link: file?.url,
+      erp_order_rows: source.erp_order_rows ?? source.erp_order_list,
+      channel_rows: source.channel_rows ?? source.channel_result,
+      created_at: createdAt?.toISOString(),
+    },
+    contacts: {
+      日常跟进人员: source.follow_up_contact_ids,
+      业务员: source.salesman_contact_ids,
+    },
+    departments: {
+      部门: { open_ids: departments },
     },
   };
+}
+
+function publicApprovalWidgets(widgets: LicenseApprovalWidget[]): LicenseApprovalWidget[] {
+  return widgets.map(widget => ({
+    id: widget.id,
+    name: widget.name,
+    type: widget.type,
+    required: widget.required,
+    visible: widget.visible,
+    option: Array.isArray(widget.option) ? widget.option : undefined,
+    children: widget.children ? publicApprovalWidgets(widget.children) : undefined,
+  }));
 }
 
 /**
@@ -151,6 +195,17 @@ export class LicenseController {
   @Get('service-companies')
   serviceCompanies() {
     return this.serviceCompanyDirectory.list();
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Get('approval-options')
+  async approvalOptions(@Query() query: { apply_type?: string }) {
+    const applyType = Number(query.apply_type);
+    if (![0, 1, 2].includes(applyType)) throw new BadRequestException('请选择申请类型');
+    return {
+      applyType,
+      widgets: publicApprovalWidgets(await this.approval.definitionOptionsFor(applyType)),
+    };
   }
 
   /** 创建下拉字典（9527 get_select_option 本地化；申请类型/软件类型静态枚举）。 */
@@ -369,7 +424,7 @@ export class LicenseController {
         },
         userId,
         userName,
-        licenseApprovalContext(body),
+        licenseApprovalContext(body, now),
       );
     } catch (error) {
       const reason =
@@ -410,7 +465,7 @@ export class LicenseController {
       },
       userId,
       userName,
-      licenseApprovalContext(payload),
+      licenseApprovalContext(payload, row.createdAt ?? undefined),
     );
     return { code: 0, data: { id: row.id } };
   }
@@ -515,11 +570,21 @@ export class LicenseController {
     const names: Record<number, string> = {
       0: 'ACMS',
       1: 'MPGS',
-      2: 'MQTT / 嵌入式',
+      2: 'MQTT/嵌入式',
       3: '智泊云',
       4: 'PGS',
       5: 'P600',
       6: 'P500',
+      7: '智汇云',
+      8: '云门禁',
+      9: 'RPMS',
+      10: '定制固件三方系统',
+      11: 'TCP对接三方系统',
+      12: 'SDK对接三方系统',
+      13: '本地门禁',
+      14: '全域管理平台',
+      15: '城市诱导',
+      16: '充电平台',
     };
     return code === null ? '' : names[code] ?? '';
   }

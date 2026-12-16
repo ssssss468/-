@@ -71,6 +71,32 @@ export class LicenseApprovalService {
     return map;
   }
 
+  private async convertSubmissionContacts(
+    context?: LicenseApprovalSubmissionContext,
+  ): Promise<LicenseApprovalSubmissionContext | undefined> {
+    if (!context?.contacts) return context;
+    const convertedEntries = await Promise.all(Object.entries(context.contacts).map(async ([name, value]) => {
+      const ids = this.contactPlatformIds(value);
+      const larkIds = await this.toLarkUserIds(ids);
+      const invalid = ids.filter(id => id.startsWith('ou_') ? false : !larkIds.has(id));
+      if (invalid.length) {
+        throw new ConflictException(`「${name}」所选平台账号无法关联飞书用户，无法发起审批`);
+      }
+      return [name, ids.map(id => id.startsWith('ou_') ? id : larkIds.get(id) as string)] as const;
+    }));
+    return { ...context, contacts: Object.fromEntries(convertedEntries) };
+  }
+
+  private contactPlatformIds(value: unknown): string[] {
+    if (typeof value === 'string' || typeof value === 'number') return [String(value).trim()].filter(Boolean);
+    if (Array.isArray(value)) return value.flatMap(item => this.contactPlatformIds(item));
+    if (value && typeof value === 'object') {
+      const record = value as Record<string, unknown>;
+      return this.contactPlatformIds(record.value ?? record.user_ids ?? record.ids);
+    }
+    return [];
+  }
+
   /** 读某类型的 approval_code（dly_sys_param），未配置返回空。 */
   async approvalCodeFor(applyTypeCode: number): Promise<string> {
     const key = APPROVAL_CODE_KEYS[applyTypeCode];
@@ -81,6 +107,17 @@ export class LicenseApprovalService {
       .where(eq(sysParam.paramKey, key))
       .limit(1);
     return rows[0]?.paramValue ?? '';
+  }
+
+  /** 只读生产定义，供表单使用当前选项与控件类型；不创建实例、不改流程。 */
+  async definitionOptionsFor(applyTypeCode: number): Promise<LicenseApprovalWidget[]> {
+    const approvalCode = await this.approvalCodeFor(applyTypeCode);
+    if (!approvalCode) {
+      throw new ConflictException(
+        `「${APPROVAL_TYPE_LABEL[applyTypeCode] ?? applyTypeCode}」的 approval_code 尚未配置，无法读取生产审批选项`,
+      );
+    }
+    return this.assertDefinitionUsable(approvalCode, applyTypeCode);
   }
 
   /** 发起前读取生产定义，返回可映射控件并缓存六十秒。 */
@@ -138,7 +175,8 @@ export class LicenseApprovalService {
         `「${APPROVAL_TYPE_LABEL[applyTypeCode] ?? applyTypeCode}」的 approval_code 尚未配置，请管理员将飞书审批后台流程 code 写入系统参数 ${APPROVAL_CODE_KEYS[applyTypeCode] ?? 'license_approval_code_*'}`,
       );
     const widgets = await this.assertDefinitionUsable(approvalCode, applyTypeCode);
-    const form = JSON.stringify(buildLicenseApprovalForm(widgets, formSource(values), submissionContext));
+    const convertedContext = await this.convertSubmissionContacts(submissionContext);
+    const form = JSON.stringify(buildLicenseApprovalForm(widgets, formSource(values), convertedContext));
     const larkIds = await this.toLarkUserIds([applyUserMiaodaId]);
     const launcherLarkId = larkIds.get(applyUserMiaodaId);
     if (!launcherLarkId) throw new ConflictException('申请人账号无法关联飞书用户，无法发起审批');

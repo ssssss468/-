@@ -68,6 +68,11 @@ const REGULAR_SOURCE_FIELDS: SourceFields = {
   "合同客户名": ['contract_customer'],
   "合同项目名": ['contract_pro_name'],
   "业务员": ['contract_seller', 'seller_user'],
+  "ERP单号": ['erp_number', 'order_no'],
+  "物料名称": ['material_name'],
+  "通道名称": ['channel_name'],
+  "使用数量": ['use_count', 'quantity'],
+  "MAC地址": ['channel_mac', 'mac_addr'],
   ERP订单明细: ['erp_order_rows'],
   "云车场通道明细": ['channel_rows'],
   DateInterval: ['time_range'],
@@ -200,7 +205,7 @@ function mapWidget(
       return codes.length ? [{ id: widget.id, type, value: codes }] : [];
     }
     case 'fieldList': {
-      const rows = fieldListRows(rawValue);
+      const rows = licenseFieldListRows(rawValue, widget);
       return rows.length ? [{ id: widget.id, type, value: rows }] : [];
     }
     case 'amount': {
@@ -283,12 +288,47 @@ function departmentIds(value: unknown): string[] {
   return stringList(value);
 }
 
-function fieldListRows(value: unknown): LicenseApprovalFieldValue[][] {
-  if (!Array.isArray(value)) throw new ConflictException('审批明细控件值必须是行数组');
-  return value.map(row => {
-    if (!Array.isArray(row)) throw new ConflictException('审批明细控件每一行必须是控件值数组');
-    return row as LicenseApprovalFieldValue[];
+export function licenseFieldListRows(value: unknown, widget?: LicenseApprovalWidget): LicenseApprovalFieldValue[][] {
+  if (!Array.isArray(value)) throw new ConflictException(`审批明细「${widget?.name ?? ''}」的值必须是行数组`);
+  if (!value.length) return [];
+  const children = widget?.children ?? [];
+  return value.map((row, rowIndex) => {
+    if (Array.isArray(row)) return row as LicenseApprovalFieldValue[];
+    if (!row || typeof row !== 'object') {
+      throw new ConflictException(`审批明细「${widget?.name ?? ''}」第${rowIndex + 1}行格式不正确`);
+    }
+    if (!children.length) {
+      throw new ConflictException(`审批明细「${widget?.name ?? ''}」缺少生产定义子控件，无法格式化`);
+    }
+    return children.map(child => childValue(child, row as Record<string, unknown>));
   });
+}
+
+function childValue(widget: LicenseApprovalWidget, row: Record<string, unknown>): LicenseApprovalFieldValue {
+  const value = sourceValue(String(widget.name ?? ''), widget, row, {});
+  if (value === undefined || value === null || `${value}`.trim() === '') {
+    throw new ConflictException(`审批明细「${widget.name ?? ''}」缺少真实值`);
+  }
+  const type = String(widget.type ?? '');
+  if (type === 'date') return rfc3339(value);
+  if (type === 'amount') {
+    const amount = amountValue(value);
+    if (amount === undefined) throw new ConflictException(`审批明细「${widget.name ?? ''}」金额无效`);
+    return amount.value;
+  }
+  if (type === 'radio' || type === 'radioV2') return optionValue(widget, value, false);
+  if (type === 'checkbox' || type === 'checkboxV2') return optionValue(widget, value, true);
+  if (type === 'contact' || type === 'department') {
+    const ids = type === 'contact' ? contactIds(value) : departmentIds(value);
+    if (!ids.length) throw new ConflictException(`审批明细「${widget.name ?? ''}」缺少真实账号`);
+    return type === 'contact' ? ids : ids.map(id => ({ open_id: id }));
+  }
+  if (type === 'attachmentV2' || type === 'image' || type === 'imageV2') {
+    const codes = stringList(value);
+    if (!codes.length) throw new ConflictException(`审批明细「${widget.name ?? ''}」缺少真实附件编码`);
+    return codes;
+  }
+  return `${value}`;
 }
 
 function amountValue(value: unknown): { value: number; currency: string } | undefined {

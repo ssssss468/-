@@ -59,8 +59,22 @@ const regularWidgets = [
   widget('合同客户名', 'input'),
   widget('合同项目名', 'input', true),
   widget('业务员', 'input'),
-  widget('ERP订单明细', 'fieldList', true),
-  widget('云车场通道明细', 'fieldList', true),
+  {
+    ...widget('ERP订单明细', 'fieldList', true),
+    children: [
+      widget('ERP单号', 'input'),
+      widget('物料名称', 'input'),
+      widget('通道名称', 'input'),
+      widget('使用数量', 'input'),
+    ],
+  },
+  {
+    ...widget('云车场通道明细', 'fieldList', true),
+    children: [
+      widget('通道名称', 'input'),
+      widget('MAC地址', 'input'),
+    ],
+  },
   widget('DateInterval', 'dateInterval', true),
   widget('日常跟进人员', 'contact', true),
   widget('申请文件', 'attachmentV2'),
@@ -122,8 +136,13 @@ const regularContext = {
     contract_code: 'AKE-001',
     contract_customer: '真实客户',
     contract_pro_name: 'ERP项目',
-    erp_order_rows: [[{ id: 'row-order', type: 'input', value: 'ERP-001' }]],
-    channel_rows: [[{ id: 'row-channel', type: 'input', value: 'CHANNEL-001' }]],
+    erp_order_rows: [{
+      erp_number: 'ERP-001',
+      material_name: '真实物料',
+      channel_name: '真实通道',
+      use_count: 2,
+    }],
+    channel_rows: [{ channel_name: '真实通道', channel_mac: '00:11:22:33:44:55' }],
     time_range: ['2026-12-01', '2026-12-10'],
     contract_total_amount: { value: 1000.5, currency: 'CNY' },
     delivery_total_amount: 900,
@@ -250,7 +269,12 @@ describe('license approval form mapping', () => {
     assert.deepEqual(byName.get('widget-ERP订单明细'), {
       id: 'widget-ERP订单明细',
       type: 'fieldList',
-      value: [[{ id: 'row-order', type: 'input', value: 'ERP-001' }]],
+      value: [['ERP-001', '真实物料', '真实通道', '2']],
+    });
+    assert.deepEqual(byName.get('widget-云车场通道明细'), {
+      id: 'widget-云车场通道明细',
+      type: 'fieldList',
+      value: [['真实通道', '00:11:22:33:44:55']],
     });
     assert.deepEqual(byName.get('widget-DateInterval'), {
       id: 'widget-DateInterval',
