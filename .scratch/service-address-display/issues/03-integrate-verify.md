@@ -1,7 +1,7 @@
 # 03 服务地址跨页面联验与交付记录
 
 Status: ready-for-agent
-Execution: implemented-isolated-verified-production-write-unverified
+Execution: released-production-readonly-verified-business-write-unverified
 
 ## What to build
 
