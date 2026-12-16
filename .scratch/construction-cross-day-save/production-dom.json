@@ -1,0 +1,14 @@
+{
+  "at": "2026-12-16T06:48:06.897Z",
+  "ticketNo": "SC-202612-063",
+  "hasHistory": true,
+  "continuesNextDay": true,
+  "noInventedOldSaves": true,
+  "currentView": "施工前影像",
+  "inputTypes": [
+    "file"
+  ],
+  "hasSavedLegacyDetails": true,
+  "overflow": false,
+  "businessWrites": 0
+}
