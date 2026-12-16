@@ -38,6 +38,7 @@ type Job = {
   /** 补发序号：首次通知缺省（视为 0），转派通知每次补发加 1；参与消息 uuid 计算，保证补发卡片不被飞书按 uuid 去重吞掉。 */
   seq?: number;
   state: 'pending' | 'sending' | 'sent' | 'failed' | 'cancelled' | 'completed';
+  target?: 'personal' | 'group';
   attempts: number; nextAttemptAt?: string; messageId?: string; error?: string;
 };
 
@@ -266,16 +267,16 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
             chatId,
             {
               config: { wide_screen_mode: true },
-              header: { template: 'blue', title: { tag: 'plain_text', content: '交付工单：调试任务待分配' } },
+              header: { template: 'blue', title: { tag: 'plain_text', content: '交付工单：调试任务身份待核对' } },
               elements: [
-                { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + '\n调试服务商 ' + person.name + ' 暂未绑定飞书账号，请群内协助完成调试任务分配。' } },
+                { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + '\n当前选定的调试服务人员档案「' + person.name + '」缺少可用登录账号关联，请核对服务人员来源及绑定。' } },
                 cardEntry('查看执行工单', debugExecutionUrl(row.id)),
               ],
             },
             this.uuid('debug-group-', job, paramKey),
             'chat_id',
           );
-          job.state = 'sent'; job.messageId = result.message_id; delete job.error;
+          job.state = 'sent'; job.target = 'group'; job.messageId = result.message_id; delete job.error;
         } else {
           const [receiver] = await this.auth.getBatchLarkUserIds([person.platformUserId]);
           if (!receiver) throw new Error('调试服务商飞书身份未匹配，通知待重试');
@@ -290,7 +291,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
               cardEntry('查看执行工单', debugExecutionUrl(row.id)),
             ],
           }, this.uuid('debug-', job, paramKey), 'user_id');
-          job.state = 'sent'; job.messageId = result.message_id; delete job.error;
+          job.state = 'sent'; job.target = 'personal'; job.messageId = result.message_id; delete job.error;
         }
       }
     } catch (error) {
@@ -314,7 +315,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
       });
     } else if (saved.length && job.state !== 'cancelled') await this.db.insert(ticketLog).values({
       ticketId: job.ticketId, operator: job.operator, action: 'debug_task_notification',
-      content: job.state === 'sent' ? (job.kind === 'assist' ? '已向协助调试服务商个人发送调试任务通知（含H5执行入口）' : '已向调试服务商个人发送调试任务通知（含H5执行入口）') : '调试任务个人通知发送失败：' + job.error,
+      content: job.state === 'sent' ? (job.target === 'group' ? '选定调试服务人员档案缺少登录账号关联，已向服务商确认群发送身份核对提醒，未发送个人通知' : job.kind === 'assist' ? '已向协助调试服务商个人发送调试任务通知（含H5执行入口）' : '已向调试服务商个人发送调试任务通知（含H5执行入口）') : '调试任务通知发送失败：' + job.error,
     });
   }
 }

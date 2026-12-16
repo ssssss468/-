@@ -1,0 +1,90 @@
+{
+  "at": "2026-12-16T07:16:28.220Z",
+  "matrix": [
+    {
+      "status": 200,
+      "passed": true,
+      "preservedResponse": true
+    },
+    {
+      "status": 201,
+      "passed": true,
+      "preservedResponse": true
+    },
+    {
+      "status": 204,
+      "passed": true,
+      "preservedResponse": true
+    },
+    {
+      "status": 400,
+      "passed": true,
+      "rejected": true,
+      "preservedResponse": true
+    },
+    {
+      "status": 403,
+      "passed": true,
+      "rejected": true,
+      "preservedResponse": true
+    },
+    {
+      "status": 404,
+      "passed": true,
+      "rejected": true,
+      "preservedResponse": true
+    },
+    {
+      "status": 409,
+      "passed": true,
+      "rejected": true,
+      "preservedResponse": true
+    },
+    {
+      "status": 500,
+      "passed": true,
+      "rejected": true,
+      "preservedResponse": true
+    },
+    {
+      "status": 503,
+      "passed": true,
+      "rejected": true,
+      "preservedResponse": true
+    },
+    {
+      "write403": true,
+      "status": 403,
+      "message": "未获分配本工单任务"
+    }
+  ],
+  "manifest": [
+    {
+      "file": "client/src/lib/backend-http-errors.ts",
+      "sha256": "8ff9c72b54b1fdb688a1dba8531852d1ce17d6dfa38941701ca0ff05335b2b67"
+    },
+    {
+      "file": "client/src/index.tsx",
+      "sha256": "29ba6f03c394e090396c31a2cf7be7175aab8448e78fcd0b754928054129afeb"
+    },
+    {
+      "file": "client/src/delivery/legacy/pages/m/MyWorkPage.tsx",
+      "sha256": "8d98302a77ce90c93eb3daf572293a81e47447701af56dd2c79b1a4953b79f47"
+    },
+    {
+      "file": "client/src/delivery/legacy/pages/ticket-detail/ConstructionExecutionPanel.tsx",
+      "sha256": "b00815096538686efc558b1e09ce95cb3de483ae2d97353d597104dad234c276"
+    },
+    {
+      "file": "client/src/delivery/legacy/pages/m/components/DebuggingExecutionPanel.tsx",
+      "sha256": "803fe184106a441daa39c449e328e0b6e4146f1c62df3d020280d324095a4ed1"
+    },
+    {
+      "file": "client/src/delivery/legacy/pages/m/components/AcceptanceExecutionPanel.tsx",
+      "sha256": "fdf8a945322429ca40854948980c229219b5a0df78a260c25b19b84eaf4088c0"
+    }
+  ],
+  "isolated": true,
+  "productionWrites": 0,
+  "systemInputUsed": false
+}

@@ -25,6 +25,7 @@ import { and, eq, sql, ilike, inArray } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { DeliveryBaseReader } from './base-reader.service';
+import { DeliveryDirectoryService } from './directory.service';
 import { text, ids, type BaseRow } from '../service-center/base-value';
 import {
   ticket,
@@ -72,6 +73,18 @@ type Job = {
   debugStaffId?: string;
   completedAt?: string;
   completedBy?: string;
+};
+type ProviderContactCandidate = {
+  id: string;
+  name: string;
+  providerId: string;
+  sourceStaffId: string;
+  sourceRecordId: string;
+  providerKey: string;
+  providerName: string;
+  userId?: string;
+  staffRecord?: BaseRow;
+  unavailableReason?: string;
 };
 const baseUrl = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj';
 @Injectable()
@@ -133,6 +146,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     private readonly fields: DeliveryFieldsService,
     private readonly debugNotifications: DebugTaskNotificationService,
     private readonly surveyApprovals: DeliverySurveyApprovalService,
+    private readonly directory: DeliveryDirectoryService,
   ) {}
   async config() {
     const [r] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, CONFIG));
@@ -279,7 +293,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     return { items: providers.map(({ id, name }) => ({ id, name }))
       .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN')) };
   }
-  private async providerDirectoryRows(key: 'providerArchive' | 'providerContacts', fields: string[]) {
+  private async providerDirectoryRows(key: 'providerArchive' | 'providerContacts' | 'staff', fields: string[]) {
     const rows: BaseRow[] = [];
     let cursor: string | undefined;
     const cursors = new Set<string>();
@@ -319,9 +333,16 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     if (providerId && !selected)
       throw new BadRequestException('所选服务商未通过准入或已移除，请重新选择');
     const byKey = new Map(providers.map(provider => [provider.key, provider]));
-    const contacts = await this.providerDirectoryRows('providerContacts', ['姓名', '服务商ID', '角色状态']);
+    const contacts = await this.providerDirectoryRows('providerContacts', ['姓名', '服务商ID', '角色状态', '飞书用户ID']);
+    const staffRows = contacts.some(row => text(row.fields['飞书用户ID']).trim())
+      ? await this.providerDirectoryRows('staff', []) : [];
+    const byUser = new Map<string, BaseRow[]>();
+    for (const row of staffRows) {
+      const userId = text(row.fields['妙搭用户ID']).trim();
+      if (userId) byUser.set(userId, [...(byUser.get(userId) ?? []), row]);
+    }
     const seen = new Set<string>();
-    const people: { id: string; name: string; providerId: string }[] = [];
+    const people: ProviderContactCandidate[] = [];
     for (const row of contacts) {
       const recordId = row.record_id || '';
       if (!recordId) continue;
@@ -330,17 +351,77 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       seen.add(recordId);
       const provider = byKey.get(text(row.fields['服务商ID']).trim());
       const name = text(row.fields['姓名']).trim();
-      if (!provider || !name || text(row.fields['角色状态']).trim() !== '启用' ||
-        (selected && selected.id !== provider.id)) continue;
-      people.push({ id: uuidKind('staff', recordId), name, providerId: provider.id });
+      if (!provider || !name || text(row.fields['角色状态']).trim() !== '启用') continue;
+      const sourceStaffId = uuidKind('staff', recordId);
+      const userId = text(row.fields['飞书用户ID']).trim();
+      const matches = byUser.get(userId) ?? [];
+      const staffRecord = matches.length === 1 ? matches[0] : undefined;
+      const unavailableReason = !userId ? undefined : !/^\d{1,30}$/.test(userId)
+        ? '飞书用户ID不是有效的妙搭登录用户ID，请核实服务商联系人档案'
+        : matches.length > 1 ? '该飞书账号对应多个正式服务人员档案，请核实后重新选择'
+        : !staffRecord ? '该飞书账号尚未关联正式服务人员档案，请先维护服务人员账号'
+        : text(staffRecord.fields['状态']) !== '在岗' ? '该飞书账号关联的正式服务人员已停用，请重新选择'
+        : !staffRecord.record_id ? '正式服务人员记录标识缺失，请核实后重新选择' : undefined;
+      people.push({
+        id: staffRecord?.record_id && !unavailableReason ? uuidKind('staff', staffRecord.record_id) : sourceStaffId,
+        name: staffRecord && !unavailableReason ? text(staffRecord.fields['姓名']).trim() || name : name,
+        providerId: provider.id, sourceStaffId, sourceRecordId: recordId,
+        providerKey: provider.key, providerName: provider.name,
+        ...(userId ? { userId } : {}),
+        ...(staffRecord ? { staffRecord } : {}),
+        ...(unavailableReason ? { unavailableReason } : {}),
+      });
     }
-    return people.sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
+    const bindings = new Map<string, number>();
+    for (const person of people) if (person.userId) bindings.set(person.userId, (bindings.get(person.userId) ?? 0) + 1);
+    for (const person of people) if (person.userId && bindings.get(person.userId)! > 1)
+      person.unavailableReason = '该飞书账号绑定多个启用服务商联系人，请核实后重新选择';
+    return people.filter(person => !selected || person.providerId === selected.id)
+      .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
+  }
+  async resolveExternalStaff(id: string, candidates?: ProviderContactCandidate[]) {
+    const matches = (candidates ?? await this.eligibleExternalStaff())
+      .filter(person => person.id === id || person.sourceStaffId === id);
+    if (matches.length !== 1)
+      throw new BadRequestException(matches.length ? '所选人员对应多个服务商联系人，请核实后重新选择' : '所选人员不属于已准入服务商的启用联系人，请重新选择');
+    const person = matches[0];
+    if (person.unavailableReason) throw new BadRequestException(person.unavailableReason);
+    return person;
+  }
+  async materializeExternalStaff(person: ProviderContactCandidate, database: PostgresJsDatabase = this.db) {
+    if (person.unavailableReason) throw new BadRequestException(person.unavailableReason);
+    if (person.userId) {
+      const [receiver] = await this.auth.getBatchLarkUserIds([person.userId]);
+      if (!receiver) throw new BadRequestException('所选执行人员的飞书身份无法匹配，请核实账号后重试');
+    }
+    if (person.staffRecord) {
+      await this.directory.syncStaffRecords([person.staffRecord], database);
+    } else {
+      await database.insert(serviceProvider).values({
+        id: person.providerId, providerNo: 'BASE-' + person.providerKey,
+        name: person.providerName, providerType: 'external',
+      }).onConflictDoNothing();
+      await database.insert(staff).values({
+        id: person.id, staffNo: 'BASE-' + person.sourceRecordId,
+        name: person.name, phone: '-', staffType: 'provider_engineer',
+        providerId: person.providerId, status: 'active', platformUserId: null,
+      }).onConflictDoUpdate({
+        target: staff.id, set: {
+          name: person.name, providerId: person.providerId,
+          status: 'active', platformUserId: null, updatedAt: new Date(),
+        },
+      });
+    }
+    const [record] = await database.select().from(staff).where(eq(staff.id, person.id));
+    if (!record || record.status !== 'active' || (person.userId && record.platformUserId !== person.userId))
+      throw new BadRequestException('执行人员账号同步结果不一致，请刷新后重试');
+    return record;
   }
   /** 某服务商下的联系人姓名（第二级）：底表 A5 服务商联系人（角色状态启用）。 */
   async providerStaffOptions(id: string, providerId: string, user: string, roles: string[]) {
     await this.get(id, user, roles);
     if (!providerId) return { items: [] };
-    return { items: (await this.eligibleExternalStaff(providerId)).map(({ id, name }) => ({ id, name })) };
+    return { items: (await this.eligibleExternalStaff(providerId)).map(({ id, name, unavailableReason }) => ({ id, name, ...(unavailableReason ? { unavailableReason } : {}) })) };
   }
   async projectListOptions(id: string, user: string, roles: string[]) {
     await this.get(id, user, roles);
@@ -502,96 +583,16 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       const constructionProjectListUrl = resolveFile(body.constructionProjectList, '施工');
       const debugProjectListUrl = resolveFile(body.debugProjectList, '调试');
       const selected = [...new Set([body.constructionStaffId, body.debugStaffId].filter(Boolean))];
-      // 人员可来自底表 A5（派生 id），本地 staff 表没有的自动落库（无飞书账号也允许，
-      // 调试个人通知对无账号人员跳过）；只拦本地存在但已停用的。
-      const local = await tx
-        .select({
-          id: staff.id,
-          name: staff.name,
-          status: staff.status,
-        })
-        .from(staff)
-        .where(inArray(staff.id, selected));
-      const localById = new Map(local.map((p) => [p.id, p]));
-      const missing = selected.filter((sid) => !localById.has(sid));
-      const people = [
-        ...local.map((p) => ({ id: p.id, name: p.name })),
-        ...missing.map((sid) => ({ id: sid, name: '' })),
-      ];
-      if (missing.length) {
-        const archive = await this.base.search(
-          'providerContacts',
-          ['姓名', '服务商ID'],
-          undefined,
-          undefined,
-          500,
-        );
-        const byDerivedId = new Map<string, { name: string; providerKey: string }>();
-        for (const r of archive.items ?? []) {
-          const name = text(r.fields['姓名']).trim();
-          const rid = r.record_id || '';
-          if (!name || !rid) continue;
-          byDerivedId.set(uuidKind('staff', rid), { name, providerKey: text(r.fields['服务商ID']).trim() });
-        }
-        // 服务商档案也一并落库，保证 staff.providerId 外键语义完整
-        const providerNames = new Map<string, string>();
-        const providerRows = await this.base.search(
-          'providerArchive',
-          ['服务商名称', '服务商ID'],
-          undefined,
-          undefined,
-          500,
-        );
-        for (const r of providerRows.items ?? []) {
-          const pKey = text(r.fields['服务商ID']).trim() || r.record_id || '';
-          const pName = text(r.fields['服务商名称']).trim();
-          if (pKey && pName && !providerNames.has(pKey)) providerNames.set(pKey, pName);
-        }
-        for (const sid of missing) {
-          const meta = byDerivedId.get(sid);
-          if (!meta)
-            throw new BadRequestException('所选人员不在服务商联系人底表中，请重新选择');
-          const [providerId, providerName] = (() => {
-            const pKey = meta.providerKey;
-            if (!pKey) return [null as string | null, null as string | null];
-            const pid = uuidKind('providers', pKey);
-            return [pid, providerNames.get(pKey) ?? null];
-          })();
-          if (providerId && providerName)
-            await tx
-              .insert(serviceProvider)
-              .values({
-                id: providerId,
-                providerNo: 'BASE-' + meta.providerKey,
-                name: providerName,
-                providerType: 'external',
-              })
-              .onConflictDoNothing();
-          await tx
-            .insert(staff)
-            .values({
-              id: sid,
-              staffNo: 'BASE-' + sid.slice(0, 8),
-              name: meta.name,
-              phone: '-',
-              staffType: 'provider_engineer',
-              providerId,
-              status: 'active',
-            })
-            .onConflictDoNothing();
-          localById.set(sid, { id: sid, name: meta.name, status: 'active' });
-        }
-      }
-      const inactive = selected.filter(
-        (sid) => localById.get(sid)?.status && localById.get(sid)!.status !== 'active',
-      );
-      if (inactive.length)
-        throw new BadRequestException('所选执行人员已停用，请重新选择');
-      const selectedNames = selected.map(
-        (sid) => localById.get(sid)?.name || '',
-      );
+      const candidates = await this.eligibleExternalStaff();
+      const resolved = new Map<string, ProviderContactCandidate>();
+      for (const selectedId of selected)
+        resolved.set(selectedId, await this.resolveExternalStaff(selectedId, candidates));
+      for (const person of new Map([...resolved.values()].map(person => [person.id, person])).values())
+        await this.materializeExternalStaff(person, tx);
+      const constructionStaffId = resolved.get(body.constructionStaffId)!.id;
+      const selectedNames = selected.map(selectedId => resolved.get(selectedId)!.name);
       const existingValues = readDeliveryFieldValues(row.deliveryFields);
-      let debugStaffId = body.debugStaffId;
+      let debugStaffId = body.debugStaffId ? resolved.get(body.debugStaffId)!.id : '';
       let debugGrid: { gridId: string; staffId: string; name: string } | null = null;
       if (needsDebug && !debugStaffId) {
         const manager = await this.fields.resolveManager(
@@ -612,7 +613,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       }
       const values = {
         ...existingValues,
-        constructionStaffId: body.constructionStaffId,
+        constructionStaffId,
         debugStaffId,
         ...(debugGrid ? { projectManagerStaffId: debugGrid.staffId } : {}),
         constructionChecklistUrl: body.constructionChecklistUrl,
@@ -627,7 +628,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           deliveryFields: values,
           ...(debugGrid ? { gridId: debugGrid.gridId } : {}),
           deliveryRevision: body.revision + 1,
-          handlerStaffId: body.constructionStaffId,
+          handlerStaffId: constructionStaffId,
           status: 'pending_construction',
           updatedBy: user,
           updatedAt: new Date(),
