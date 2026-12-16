@@ -3,7 +3,7 @@
 - Date: 2026-12-16
 - Branch: `feat/license-source-fields`
 - Base: `d03a922`
-- Status: **Ready for integration review; not production accepted and not published**
+- Status: **Production integrated and published; complete real submission/relaunch acceptance remains open**
 
 ## Scope completed
 
@@ -39,3 +39,4 @@ DOM checks confirmed the regular and platform layouts, production option labels,
 - New endpoint: `GET /api/delivery-migrated/software-licenses/approval-options?apply_type=0|1|2`, restricted to `aiservice_admin`.
 - Relaunch uses the same context builder as creation, so existing records receive the production source fields when a new live definition is read.
 - Temporary Vite/browser files were removed. Keep `status.md`, `dom-round-03.mjs`, and `dom-validation.json` as validation evidence.
+- 2026-12-16 production release: `7719755177763917057 finished @58b467f`. Production static bundle, configuration, options/list, and `approval-options?apply_type=0|1|2` readbacks passed. No approval instance or business submission was created. Legacy 9527 company-directory connectivity remains a production boundary.
