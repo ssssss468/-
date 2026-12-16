@@ -531,10 +531,6 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                 </p>
               ) : null}
               <div className="grid gap-4 sm:grid-cols-2">
-                {read(
-                  '经纬度 *',
-                  resolved ? resolved.longitude + '，' + resolved.latitude : '待地址识别',
-                )}
                 {text('values.parkingContact', '车场联系人')}
                 {text('values.parkingContactPhone', '车场联系人联系方式')}
                 {text('values.operatorInfo', '运营方/管理方')}
