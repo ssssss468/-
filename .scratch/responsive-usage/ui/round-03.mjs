@@ -1,0 +1,23 @@
+import fs from 'node:fs/promises';
+const task=await useTaskSpace('手机与PC页面兼容核查');
+const page=task.page('p1');
+await page.cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+await page.evaluate(()=>document.querySelector('button[aria-label="打开系统导航"]').click());
+await page.waitForFunction(()=>!!document.querySelector('[data-slot="sheet-content"]'));
+await page.evaluate(()=>document.querySelector('[data-slot="sheet-content"] a[href="/directory/contacts"]').click());
+await page.waitForFunction(()=>!document.querySelector('[data-slot="sheet-content"]'));
+await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='新建项目').click());
+await page.waitForFunction(()=>!!document.querySelector('[data-slot="dialog-content"]'));
+const dialog=await page.evaluate(()=>{
+ const node=document.querySelector('[data-slot="dialog-content"]'),r=node.getBoundingClientRect();
+ const close=node.querySelector('[data-slot="dialog-close"]').getBoundingClientRect();
+ const field=node.querySelector('input');
+ node.scrollTop=node.scrollHeight;
+ const save=[...node.querySelectorAll('button')].find(b=>b.textContent==='保存并关闭').getBoundingClientRect();
+ return {width:innerWidth,top:r.top,bottom:r.bottom,height:r.height,viewportHeight:innerHeight,scrollable:node.scrollHeight>node.clientHeight,closeWidth:close.width,closeHeight:close.height,inputFont:getComputedStyle(field).fontSize,saveReachable:save.top>=r.top&&save.bottom<=r.bottom+1};
+});
+if(dialog.top<0||dialog.bottom>dialog.viewportHeight||!dialog.scrollable||!dialog.saveReachable||dialog.closeWidth<44)throw Error(JSON.stringify(dialog));
+await page.evaluate(()=>[...document.querySelectorAll('[data-slot="dialog-content"] button')].find(b=>b.textContent==='保存并关闭').click());
+await page.waitForFunction(()=>!document.querySelector('[data-slot="dialog-content"]'));
+await fs.writeFile('C:/Users/AZP-G0568/.codex/worktrees/ais-responsive-usage/aiservice-src/.scratch/responsive-usage/ui-dialog.json',JSON.stringify({routeNavigationClosedMenu:true,dialog,saveClosed:true},null,2));
+console.log(dialog);

@@ -8,13 +8,17 @@ import { createHash } from 'node:crypto';
 import type { Client } from '@larksuiteoapi/node-sdk';
 import type { FieldValue } from '@shared/api.interface';
 import {
-  gridProjectCreateSchema, gridSubsystemCreateSchema,
-  type GridCreatedRecord, type GridCreateOptions,
+  gridProjectCreateSchema, gridSubsystemCreateSchema, legacyGridSubsystemCreateSchema,
+  type GridCreatedRecord, type GridCreateOptions, type GridSubsystemCreateResult,
 } from '@shared/grid-association-create';
-import { formalPhotoCategories } from '@shared/delivery-source/subsystem-association';
+import {
+  SOFTWARE_SYSTEM_OPTIONS, SOFTWARE_TYPES_BY_SYSTEM, SOLUTION_OPTIONS,
+  type SubsystemCreateOptions, type ValidCreateSubsystemRequest,
+} from '@shared/subsystem-management';
 import { callLarkJson } from '../../common/lark-openapi';
 import { BaseRepository } from '../service-center/base.repository';
 import { ProjectSetupService } from '../service-center/project-setup.service';
+import { SubsystemCreateService } from '../service-center/subsystem-create.service';
 import { BASE_TOKEN, TABLES, definition } from '../service-center/service-center.config';
 import { ids, text, validateValues, type BaseRow } from '../service-center/base-value';
 import { ProjectAssociationService } from './project-association.service';
@@ -36,6 +40,7 @@ export class GridAssociationCreateService {
     private readonly projectSetup: ProjectSetupService,
     private readonly association: ProjectAssociationService,
     private readonly subsystems: SubsystemAssociationService,
+    private readonly subsystemCreate: SubsystemCreateService,
   ) {}
 
   private async scope(id: string, user: string, roles: string[], revision?: number) {
@@ -66,17 +71,24 @@ export class GridAssociationCreateService {
     return result.data.items;
   }
 
-  async options(id: string, user: string, roles: string[], kind = 'subsystem'): Promise<GridCreateOptions> {
+  async options(id: string, user: string, roles: string[], kind = 'subsystem'): Promise<GridCreateOptions | SubsystemCreateOptions> {
     if (!['project', 'subsystem'].includes(kind)) throw new BadRequestException('创建类型无效');
+    if (kind === 'subsystem') {
+      const { project } = await this.subsystemContext(id, user, roles);
+      await this.base.assertSubsystemCreateSchema();
+      return {
+        projects: [{ id: project.record_id!, name: text(project.fields['项目名称']), number: text(project.fields['项目编号']) }],
+        hasMore: false, softwareSystems: SOFTWARE_SYSTEM_OPTIONS, softwareTypes: SOFTWARE_TYPES_BY_SYSTEM,
+        solutions: SOLUTION_OPTIONS, readOnly: false,
+        // Keep already-open older pages readable while their create requests switch to recovery only.
+        solutionOptions: [...SOLUTION_OPTIONS], softwareTypeInput: 'text', projectFields: [], providers: [], staff: [],
+      };
+    }
     await this.scope(id, user, roles);
-    if (kind === 'subsystem') await this.subsystemPermission(id, user, roles);
-    const fields = await this.tableFields(kind === 'project' ? 'projects' : 'subsystems');
-    this.checkFields(fields, kind === 'project'
-      ? { 项目名称: 1, 详细地址: 1, 所属服务网格: 21, 接单责任归属: 3, 演示数据: 7 }
-      : { 业务系统名称: 1, 软件类型: 1, 所属项目: 21, 实例核实状态: 3, 演示数据: 7, 备注: 1, 解决方案标签: 4 });
+    const fields = await this.tableFields('projects');
+    this.checkFields(fields, { 项目名称: 1, 详细地址: 1, 所属服务网格: 21, 接单责任归属: 3, 演示数据: 7 });
     return {
-      solutionOptions: fields.find(field => field.field_name === '解决方案标签')?.property?.options
-        ?.map(option => option.name || '').filter(option => !formalPhotoCategories([option]).missingFields.length) || [],
+      solutionOptions: [],
       softwareTypeInput: 'text',
       projectFields: definition('projects').fields.filter(field => !field.readOnly).map(field => field.key),
       providers: kind === 'project' ? (await this.candidates('providers')).map(row => ({ id: row.record_id, name: text(row.fields['服务商名称']) })) : [],
@@ -226,45 +238,95 @@ export class GridAssociationCreateService {
     return { id: row.record_id, recordId: row.record_id, name: text(row.fields['项目名称']), address: text(row.fields['详细地址']) };
   }
 
-  async createSubsystem(id: string, input: unknown, user: string, roles: string[]): Promise<GridCreatedRecord> {
+  async createSubsystem(id: string, input: unknown, user: string, roles: string[]): Promise<GridCreatedRecord | GridSubsystemCreateResult> {
     const parsed = gridSubsystemCreateSchema.safeParse(input);
-    if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message || '子系统资料格式错误');
-    return this.recoverableRequest('subsystems', id, parsed.data.requestId, () => this.performSubsystem(id, input, user, roles));
+    if (parsed.success) return this.recoverableRequest('subsystems', id, parsed.data.requestId,
+      () => this.performSubsystem(id, parsed.data, user, roles));
+    const legacy = legacyGridSubsystemCreateSchema.safeParse(input);
+    if (legacy.success) return this.recoverableRequest('subsystems', id, legacy.data.requestId,
+      () => this.recoverLegacySubsystem(id, legacy.data, user, roles));
+    throw new BadRequestException(parsed.error.issues[0]?.message || '子系统资料格式错误');
   }
 
-  private async performSubsystem(id: string, input: unknown, user: string, roles: string[]): Promise<GridCreatedRecord> {
-    const parsed = gridSubsystemCreateSchema.safeParse(input);
-    if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message || '子系统资料格式错误');
-    const body = parsed.data, context = await this.scope(id, user, roles, body.revision);
+  private async subsystemContext(id: string, user: string, roles: string[], revision?: number, projectId?: string) {
+    const context = await this.scope(id, user, roles, revision);
     await this.subsystemPermission(id, user, roles);
-    const project = await this.base.get('projects', body.projectRecordId);
-    if (!project || project.fields['演示数据'] === true)
-      throw new ForbiddenException('只能在本人网格内的正式项目下创建子系统');
-    await this.association.assertGridProject(id, user, roles, project);
     if (!context.row.projectId) throw new BadRequestException('请先保存本单关联项目，再创建子系统');
     const [mapped] = await this.db.select().from(serviceProject)
       .where(eq(serviceProject.id, context.row.projectId));
-    if (!mapped || ![mapped.source, mapped.projectNo].some(value => value === `target_base:${body.projectRecordId}` || value === `BASE-${body.projectRecordId}`))
+    const recordIds = [...new Set([mapped?.source?.replace(/^target_base:/, ''), mapped?.projectNo?.replace(/^BASE-/, '')]
+      .filter((value): value is string => Boolean(value && /^rec[a-zA-Z0-9]+$/.test(value))))];
+    if (recordIds.length !== 1 || (projectId && projectId !== recordIds[0]))
       throw new ConflictException('所选项目与工单当前关联项目不同，请刷新');
-    const metadata = await this.tableFields('subsystems');
-    this.checkFields(metadata, { 业务系统名称: 1, 软件类型: 1, 所属项目: 21, 实例核实状态: 3, 演示数据: 7, 备注: 1, 解决方案标签: 4 });
-    const validTags = metadata.find(field => field.field_name === '解决方案标签')?.property?.options?.map(option => option.name) || [];
-    if (body.solutionTags.some(tag => !validTags.includes(tag)))
-      throw new BadRequestException('解决方案标签已变化，请刷新选项');
-    const classification = formalPhotoCategories(body.solutionTags);
-    if (classification.missingFields.length || !classification.photoCategories.length)
-      throw new BadRequestException('请选择支持执行影像分类的解决方案标签：' + classification.missingFields.join('、'));
-    if (!metadata.find(field => field.field_name === '实例核实状态')?.property?.options?.some(option => option.name === '待核实'))
-      throw new ConflictException('正式子系统缺少待核实状态，请管理员核实');
-    await this.scope(id, user, roles, body.revision);
+    const project = await this.base.get('projects', recordIds[0]);
+    if (!project || project.record_id !== recordIds[0] || project.fields['演示数据'] === true)
+      throw new ForbiddenException('只能在本人网格内的正式项目下创建子系统');
+    await this.association.assertGridProject(id, user, roles, project);
+    return { ...context, project };
+  }
+
+  private async performSubsystem(id: string, body: ValidCreateSubsystemRequest & { revision: number }, user: string, roles: string[]): Promise<GridSubsystemCreateResult> {
+    const { revision, ...values } = body;
+    await this.subsystemContext(id, user, roles, revision, body.projectId);
+    if (process.env.AISERVICE_GRID_ASSOCIATION_CREATE_MODE === 'disabled')
+      throw new ForbiddenException('工单内正式档案创建已暂停');
+    await this.base.assertSubsystemCreateSchema();
+    const key = `delivery-grid-create:${id}:subsystems:${body.requestId}`;
+    const fingerprint = createHash('sha256').update(JSON.stringify(values)).digest('hex');
+    await this.db.insert(sysParam).values({
+      paramKey: key, paramValue: JSON.stringify({ fingerprint, kind: 'subsystems' }), createdBy: user,
+    }).onConflictDoNothing();
+    const [stored] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, key));
+    const state = JSON.parse(stored.paramValue) as CreationState;
+    if (state.fingerprint !== fingerprint || state.kind !== 'subsystems')
+      throw new ConflictException('创建请求内容已变化，请保留原请求核对结果');
+    await this.scope(id, user, roles, revision);
     await this.subsystemPermission(id, user, roles);
-    const row = await this.create('subsystems', id, body.requestId, {
+    const attemptedValue = JSON.stringify({ ...state, writeAttempted: true });
+    await this.db.update(sysParam).set({ paramValue: attemptedValue, updatedBy: user, updatedAt: new Date() })
+      .where(and(eq(sysParam.paramKey, key), eq(sysParam.paramValue, stored.paramValue))).returning({ id: sysParam.id });
+    // Ownership may change during recovery. The durable creation identity belongs to the original request.
+    const requestActor = stored.createdBy || user;
+    const result = await this.subsystemCreate.create(values, requestActor);
+    await this.db.transaction(async transaction => {
+      const updated = await transaction.update(sysParam).set({
+        paramValue: JSON.stringify({ ...state, writeAttempted: true, recordId: result.record.id }), updatedBy: user, updatedAt: new Date(),
+      }).where(and(eq(sysParam.paramKey, key), eq(sysParam.paramValue, attemptedValue))).returning({ id: sysParam.id });
+      if (updated.length && !state.recordId) await transaction.insert(ticketLog).values({
+        ticketId: id, action: 'grid_association_archive_created', operator: user,
+        content: JSON.stringify({ kind: 'subsystems', recordId: result.record.id, requestId: body.requestId,
+          number: result.number, summary: '网格关联办理新建正式子系统，待明确保存工单关联' }),
+      });
+    });
+    return {
+      ...result, id: `base:${result.record.id}`, recordId: result.record.id, name: result.number,
+      softwareSystem: String(result.record.values['软件系统'] ?? ''), softwareType: String(result.record.values['软件类型'] ?? ''),
+      parkcode: String(result.record.values['业务系统parkcode'] ?? '') || null,
+    };
+  }
+
+  private async recoverLegacySubsystem(id: string, body: ReturnType<typeof legacyGridSubsystemCreateSchema.parse>, user: string, roles: string[]): Promise<GridCreatedRecord> {
+    await this.subsystemContext(id, user, roles, body.revision, body.projectRecordId);
+    const [stored] = await this.db.select().from(sysParam)
+      .where(eq(sysParam.paramKey, `delivery-grid-create:${id}:subsystems:${body.requestId}`));
+    if (!stored) throw new BadRequestException('子系统创建表单已更新，本次旧请求尚未创建，请刷新后使用新版表单');
+    const state = JSON.parse(stored.paramValue) as CreationState;
+    const values = {
       业务系统名称: body.name, 软件类型: body.softwareType, 所属项目: [body.projectRecordId],
       解决方案标签: body.solutionTags, 实例核实状态: '待核实', 演示数据: false, 备注: body.remark,
-    }, user);
-    if (ids(row.fields['所属项目']).length !== 1 || ids(row.fields['所属项目'])[0] !== body.projectRecordId)
-      throw new ConflictException('已创建子系统的所属项目回读不一致，请联系管理员核实');
-    return { id: `base:${row.record_id}`, recordId: row.record_id, name: text(row.fields['业务系统名称']),
+    };
+    if (state.kind !== 'subsystems' || state.fingerprint !== createHash('sha256').update(JSON.stringify(values)).digest('hex'))
+      throw new ConflictException('旧创建请求内容已变化，请保留原请求核对');
+    if (!state.recordId) {
+      if (!state.writeAttempted) throw new BadRequestException('旧请求尚未写入，请刷新后使用新版表单');
+      throw new BadGatewayException('旧请求的正式创建结果仍待核实，请保留请求并联系管理员核对');
+    }
+    const row = await this.base.get('subsystems', state.recordId);
+    if (!row || row.record_id !== state.recordId || row.fields['演示数据'] === true || ids(row.fields['所属项目']).length !== 1 ||
+      ids(row.fields['所属项目'])[0] !== body.projectRecordId)
+      throw new ConflictException('旧请求创建的正式档案与当前项目不一致，请核实');
+    return { id: `base:${row.record_id}`, recordId: row.record_id!, name: text(row.fields['业务系统名称']),
+      number: text(row.fields['子系统编号']) || undefined, legacy: true,
       softwareType: text(row.fields['软件类型']), parkcode: text(row.fields['业务系统parkcode']) || null };
   }
 }

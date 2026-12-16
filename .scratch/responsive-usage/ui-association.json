@@ -1,0 +1,33 @@
+[
+  {
+    "page": "项目关联",
+    "width": 320,
+    "scrollWidth": 320
+  },
+  {
+    "page": "项目关联",
+    "width": 360,
+    "scrollWidth": 360
+  },
+  {
+    "page": "项目关联",
+    "width": 390,
+    "scrollWidth": 390
+  },
+  {
+    "page": "项目关联",
+    "width": 768,
+    "scrollWidth": 768
+  },
+  {
+    "page": "项目关联",
+    "width": 1440,
+    "scrollWidth": 1425
+  },
+  {
+    "page": "关联保存后",
+    "width": 320,
+    "scrollWidth": 320,
+    "saved": true
+  }
+]

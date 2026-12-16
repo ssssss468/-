@@ -14,7 +14,7 @@ import {
   ForbiddenException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { AuthNPaasService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, eq, sql, inArray } from 'drizzle-orm';
 import {
   contractDeliverySourceSchema,
@@ -56,6 +56,7 @@ export class DeliveryFieldsService {
     @Optional() private readonly directory?: DeliveryDirectoryService,
     @Optional() private readonly debugNotifications?: DebugTaskNotificationService,
     @Optional() private readonly subsystemReader?: DeliverySubsystemReader,
+    @Optional() private readonly userDirectory?: AuthNPaasService,
   ) {}
 
   async context(id: string) {
@@ -149,6 +150,16 @@ export class DeliveryFieldsService {
       : [];
     const providerName = (staffId: string) =>
       providerRows.find(person => person.id === staffId)?.name ?? null;
+    const salesRows = !source.salesName && source.salesUserId
+      ? await this.db.select({ name: staff.name }).from(staff)
+          .where(eq(staff.platformUserId, source.salesUserId)).limit(1)
+      : [];
+    const salesProfiles = !source.salesName && !salesRows[0]?.name && source.salesUserId && this.userDirectory
+      ? await this.userDirectory.listUsersByIds([source.salesUserId]).catch(() => [])
+      : [];
+    const platformName = salesProfiles[0]?.name;
+    const platformSalesName = typeof platformName === 'string'
+      ? platformName : platformName?.zh_cn || platformName?.en_us || null;
     const selected: DeliverySubsystem[] = this.subsystemReader
       ? await this.subsystemReader.selected(values.subsystemIds, projectId ?? '', project?.address ?? null, this.subsystemReader.projectReference(project, false))
       : legacyIds.length ? (await this.db.select().from(serviceSubsystem).where(inArray(serviceSubsystem.id, legacyIds)))
@@ -160,10 +171,12 @@ export class DeliveryFieldsService {
       revision: row.deliveryRevision ?? 0,
       contractId: row.contractId,
       contractNo: sourceContract?.docNo ?? null,
+      contractName: sourceContract?.title ?? null,
       projectId,
       projectName: project?.name ?? null,
       projectAddress: project?.address ?? null,
       projectManagerName: managerRows[0]?.name ?? null,
+      salesDisplayName: source.salesName || salesRows[0]?.name || platformSalesName || null,
       erpOrderNo: values.orderNo || sourceContract?.orderNo || null,
       needConstruction: row.needConstruction ?? sourceContract?.needConstruction ?? null,
       debugMode: normalizeDebugMode(row.dispatchMode) ?? normalizeDebugMode(sourceContract?.debugMode),

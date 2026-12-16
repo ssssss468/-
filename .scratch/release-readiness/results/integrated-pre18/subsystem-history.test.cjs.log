@@ -1,0 +1,28 @@
+✔ full pagination records page counts, terminal cursor and unique IDs without writes (21.3344ms)
+✔ pagination duplicates, missing/repeated tokens, changing totals and incomplete results reject (1.205ms)
+✔ software aliases are explicit, unknown and ambiguous names remain unmapped (0.2511ms)
+✔ preview preserves duplicate project/software rows, original values and multi-solutions (2.5178ms)
+✔ unknown software, missing/multiple project, conflicting classification and malformed/duplicate numbers are exceptions (4.4148ms)
+✔ tampered plan content rejects before data operations (0.7295ms)
+✔ execute reserves shared numbers and changes only the two permitted fields (15.6736ms)
+✔ checkpoint resumes after committed response loss without reallocation or rewriting (1.4725ms)
+✔ failure before commit is retryable and uses the persisted same reservation (1.6791ms)
+✔ unavailable readback stops before later records and preserves uncertainty (1.3735ms)
+✔ latest data and a concurrent change during allocation are never overwritten (1.2816ms)
+✔ targeted restore only undoes this run and rejects later user changes (2.5735ms)
+✔ an already numbered and classified row is unchanged, no reservation is made (0.5468ms)
+✔ restore recovers a committed update whose transport response was lost (1.8399ms)
+✔ batch execution uses a shared reservation batch, preserves old fields and is idempotent (120.4415ms)
+✔ partial batch commit is recovered by each readback and unfinished rows can resume (2.1474ms)
+✔ SDK adapter keeps preview read-only (437.0842ms)
+✔ SDK adapter posts batch reservations through the authenticated application route (49.6808ms)
+✔ SDK batch patch refuses original-field conflicts and sends only permitted deltas (2.0088ms)
+✔ CLI rejects ambiguous commands or malformed flags before any data access (0.425ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 922.441

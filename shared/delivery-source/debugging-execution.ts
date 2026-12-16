@@ -50,6 +50,7 @@ const makeupRecord = makeupInput.extend({...author, source:z.literal('manual'), 
 export const hoursRecord = hoursInput.extend(author);
 export type AssistHours = z.infer<typeof hoursRecord>;
 export const debuggingState=z.object({
+  deviceTemplates:z.record(z.string(),z.object({softwareSystem:z.string(),photoCategories:z.array(z.string())})).optional(),
   draft:debuggingDraft.default({values:{},files:{}}),
   done:z.array(z.enum(['inspection','devices','training','acceptance'])).default([]),
   appointmentAt:z.string().nullable().default(null),
@@ -93,7 +94,8 @@ export const debuggingCommand=z.discriminatedUnion('action',[
   z.object({action:z.literal('receipt'),revision}).strict(),
   z.object({action:z.literal('review'),revision,approve:z.boolean(),note:z.string().trim().max(4000)}).strict(),
 ]);
-export interface DebuggingDocument {readiness?:import('./debugging-readiness').DebuggingReadiness;assistHours?:AssistHours[]; assistHoursStaffId?:string; makeupStaffId?:string;saves?:VisitSave[];ticketId:string;revision:number;status:string;currentNode?:string|null;state:DebuggingState;canEdit:boolean;fields:DeliveryFieldDocument;inspectionContext?:DebuggingInspectionContext;}
+export interface DeviceTemplateChange {subsystemId:string;name:string;previous:string[];current:string[];}
+export interface DebuggingDocument {templateChanges?:DeviceTemplateChange[];readiness?:import('./debugging-readiness').DebuggingReadiness;assistHours?:AssistHours[]; assistHoursStaffId?:string; makeupStaffId?:string;saves?:VisitSave[];ticketId:string;revision:number;status:string;currentNode?:string|null;state:DebuggingState;canEdit:boolean;fields:DeliveryFieldDocument;inspectionContext?:DebuggingInspectionContext;}
 export const DEBUGGING_VALUE_FIELDS:Record<string,{label:string;type?:string;options?:string[];placeholder?:string}>={
   equipmentConsistent:{label:'设备清单是否一致',options:['一致','不一致']},
   inconsistentNote:{label:'不一致说明',type:'textarea',placeholder:'请填写现场设备与工单清单不一致的原因'},
@@ -108,11 +110,14 @@ export function debuggingTaskErrors(task:DebuggingTask,draft:DebuggingDraft,subs
   const required=(keys:string[])=>keys.forEach(k=>{if(!v[k]?.trim())errors.push(DEBUGGING_VALUE_FIELDS[k]?.label??k);});
   const file=(key:string,label:string)=>{if(!draft.files[key]?.length)errors.push(label);};
   if(task==='inspection'){
-    required(['equipmentConsistent','constructionResult']);
+    required(['equipmentConsistent']);
     if(!['一致','不一致'].includes(v.equipmentConsistent))errors.push('设备清单是否一致选项');
-    if(!(context?debuggingConstructionResults(context):['合格','非我司施工不合格','我司施工不合格']).includes(v.constructionResult))errors.push('施工结果选项');
     if(v.equipmentConsistent==='不一致')required(['inconsistentNote']);
-    if(['非我司施工不合格','我司施工不合格'].includes(v.constructionResult))required(['abnormalNote']);
+    if(context?.checklistStatus!=='not_applicable'){
+      required(['constructionResult']);
+      if(!(context?debuggingConstructionResults(context):['合格','非我司施工不合格','我司施工不合格']).includes(v.constructionResult))errors.push('施工结果选项');
+      if(['非我司施工不合格','我司施工不合格'].includes(v.constructionResult))required(['abnormalNote']);
+    }
     if(context?.checklistStatus==='missing'||context?.checklistStatus==='available'&&!context.files.length)errors.push('请先由施工服务商在施工节点上传施工检查清单');
     if(context?.checklistStatus==='unavailable')errors.push('施工检查清单读取失败，请刷新重试');
   }

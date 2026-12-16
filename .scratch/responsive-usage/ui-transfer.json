@@ -1,0 +1,30 @@
+{
+  "popup": {
+    "left": 36.933143615722656,
+    "right": 283.73352813720703,
+    "width": 246.80038452148438
+  },
+  "rows": [
+    {
+      "width": 320,
+      "scrollWidth": 320,
+      "text": true
+    },
+    {
+      "width": 390,
+      "scrollWidth": 390,
+      "text": true
+    },
+    {
+      "width": 768,
+      "scrollWidth": 768,
+      "text": true
+    },
+    {
+      "width": 1440,
+      "scrollWidth": 1440,
+      "text": true
+    }
+  ],
+  "saved": true
+}

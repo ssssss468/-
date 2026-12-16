@@ -1,0 +1,30 @@
+✔ full pagination records page counts, terminal cursor and unique IDs without writes (30.3563ms)
+✔ pagination duplicates, missing/repeated tokens, changing totals and incomplete results reject (1.6533ms)
+✔ software aliases are explicit, unknown and ambiguous names remain unmapped (0.3631ms)
+✔ preview preserves duplicate project/software rows, original values and multi-solutions (4.3273ms)
+✔ unknown software, missing/multiple project, conflicting classification and malformed/duplicate numbers are exceptions (6.0865ms)
+✔ tampered plan content rejects before data operations (0.9543ms)
+✔ execute reserves shared numbers and changes only the two permitted fields (21.7144ms)
+✔ checkpoint resumes after committed response loss without reallocation or rewriting (2.4354ms)
+✔ failure before commit is retryable and uses the persisted same reservation (2.6661ms)
+✔ unavailable readback stops before later records and preserves uncertainty (2.8873ms)
+✔ latest data and a concurrent change during allocation are never overwritten (2.8123ms)
+✔ targeted restore only undoes this run and rejects later user changes (3.8253ms)
+✔ an already numbered and classified row is unchanged, no reservation is made (0.7382ms)
+✔ restore recovers a committed update whose transport response was lost (2.3194ms)
+✔ batch execution uses a shared reservation batch, preserves old fields and is idempotent (146.8904ms)
+✔ partial batch commit is recovered by each readback and unfinished rows can resume (2.6086ms)
+✔ SDK adapter keeps preview read-only (566.4189ms)
+✔ SDK adapter posts batch reservations through the authenticated application route (86.0516ms)
+✔ SDK batch patch refuses original-field conflicts and sends only permitted deltas (2.7469ms)
+✔ CLI rejects ambiguous commands or malformed flags before any data access (0.6023ms)
+✔ batch allocation failure retains its diagnostic and resumes with the same record keys (3.0853ms)
+✔ checkpoint replacement retries a brief Windows file lock without losing the previous file (122.3297ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1314.0843

@@ -1,0 +1,526 @@
+diff --git a/client/public/mobile-delivery-home.html b/client/public/mobile-delivery-home.html
+index ec2636e974539a07600e758ff1f7f25f6fb29ebb..9eca8f38ada15f6c8ea111a350133203e5cbf6ec 100755
+--- a/client/public/mobile-delivery-home.html
++++ b/client/public/mobile-delivery-home.html
+@@ -619,6 +619,10 @@ function loadContractContext(c){
+       c.salesName = s.salesName || '';
+       /* 施工/调试要求：只读，由销售合同决定（与 PC 端 create-context 回填一致，创建页不可编辑、不进提交 body 由用户改写） */
+       if (state.contract === c) {
++        if (!state.sla && SLA_OPTIONS.indexOf(c.serviceLevel) !== -1) {
++          state.sla = c.serviceLevel;
++          setTriggerVal($('fSla'), state.sla);
++        }
+         $('constructionDates').hidden = !c.needConstruction;
+         $('fBuildReq').value = c.needConstruction ? '需施工' : '无需施工';
+         $('fDebugReq').value = ({none:'无需调试',onsite:'需调试'})[c.debugMode] || '';
+@@ -767,7 +771,9 @@ function escapeHtml(s){
+ }
+ function formatDate(value){
+   var d = value && new Date(value);
+-  return d && Number.isFinite(d.getTime()) ? d.toLocaleString('zh-CN', {hour12:false}) : '—';
++  if (!d || !Number.isFinite(d.getTime())) return '—';
++  var pad=function(part){return String(part).padStart(2,'0');};
++  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
+ }
+ function statusLabel(t){
+   var labels = {pending_project:'待关联项目',pending_dispatch:'待派单',pending_subsystem:'待关联子系统',pending_debug_approval:'待审批及编码回填',
+@@ -776,13 +782,14 @@ function statusLabel(t){
+     in_progress:'进行中',pending_acceptance:'待验收',pending_follow_up:'已完成',pending_settle:'已完成',
+     completed:'已完成',closed:'已完成',cancelled:'已作废'};
+   if(t.currentNode==='construction'){
++    if(t.status==='pending_internal_acceptance') return '待审核';
+     if(['pending_accept','accepted','appointed'].includes(t.status)) return '待施工';
+     if(t.status==='in_progress') return '施工中';
+   }
+   if(t.currentNode==='debugging'){
+     if(t.status==='pending_dispatch') return '待关联子系统';
+     if(['pending_accept','accepted','appointed'].includes(t.status)) return '待调试';
+-    if(t.status==='in_progress') return '调试中';
++    if(t.status==='in_progress') return '待调试';
+     if(t.status==='pending_acceptance') return '待内部验收';
+   }
+   return labels[t.status] || t.status || '—';
+@@ -948,24 +955,26 @@ function renderTicketDetail(t,doc){
+   var acceptance={online:'线上验收',offline_customer:'线下验收-客户模板',offline_ours:'线下验收-我方模板',none:'无需验收'};
+   var providers=doc.providerStaffNames || {};
+   var rows = [
++    ['工单标题', t.title],
++    ['当前节点', ({construction:'施工',debugging:'调试',acceptance:'验收'})[t.currentNode]],
+     ['项目名称', doc.projectName || '尚未关联项目'],
+     ['销售合同', doc.contractNo],
+-    ['销售员', s.salesName || s.salesUserId],
++    ['销售员', doc.salesDisplayName || s.salesName || (s.salesUserId ? '人员姓名暂不可用' : '')],
+     ['服务等级', v.serviceLevel || s.serviceLevel],
+     ['施工要求', doc.needConstruction===null?'—':doc.needConstruction?'需施工':'无需施工'],
+     ['调试要求', normalizeDebugRequirement(doc.debugMode)==='onsite'?'需调试':doc.debugMode==='none'?'无需调试':'—'],
+     ['验收要求', acceptance[s.acceptanceRequirement]],
+     ['预期施工开始时间', formatDate(v.plannedConstructionStart)],
+     ['预期施工结束时间', formatDate(v.plannedConstructionEnd)],
+-    ['施工清单', v.constructionChecklistUrl],
+-    ['施工交底资料', v.constructionProjectListUrl || v.constructionProjectList],
+-    ['调试交底资料', v.debugProjectListUrl || v.debugProjectList],
++    ['施工清单', v.constructionChecklistUrl ? '点击查看文档' : '待服务商确认页填写后自动回填', v.constructionChecklistUrl],
++    ['施工交底资料', v.constructionProjectList || '待服务商确认页填写后自动回填', v.constructionProjectListUrl],
++    ['调试交底资料', v.debugProjectList || (doc.debugMode === 'none' ? '无需调试' : '待服务商确认页填写后自动回填'), v.debugProjectListUrl],
+     ['服务地址', v.serviceAddress || t.serviceAddress],
+-    ['经纬度', v.longitude!==null && v.longitude!==undefined && v.latitude!==null && v.latitude!==undefined ? v.longitude+'，'+v.latitude : ''],
+     ['项目负责人', doc.projectManagerName],
++    ['经纬度', v.longitude!==null && v.longitude!==undefined && v.latitude!==null && v.latitude!==undefined ? v.longitude+'，'+v.latitude : ''],
++    ['运营方/管理方', v.operatorInfo],
+     ['现场联系人', v.parkingContact || t.contactName],
+     ['现场联系人联系方式', v.parkingContactPhone || t.contactPhone],
+-    ['运营方/管理方', v.operatorInfo],
+     ['施工服务商', providers.constructionStaffName],
+     ['调试服务商', providers.debugStaffName],
+     ['协助调试服务商', providers.assistDebugStaffName],
+@@ -973,8 +982,18 @@ function renderTicketDetail(t,doc){
+     ['创建时间', formatDate(t.createdAt)]
+   ];
+   var html = rows.map(function(r){
+-    return '<div class="dt-row"><div class="dt-k">' + escapeHtml(r[0]) + '</div><div class="dt-v">' + escapeHtml(r[1]===null || r[1]===undefined || r[1]===''?'—':String(r[1])) + '</div></div>';
++    var text = escapeHtml(r[1]===null || r[1]===undefined || r[1]===''?'—':String(r[1]));
++    if (r[2] && /^https?:\/\//i.test(r[2])) text = '<a href="'+escapeHtml(r[2])+'" target="_blank" rel="noopener noreferrer">'+text+'</a>';
++    return '<div class="dt-row" data-detail-field="'+escapeHtml(r[0])+'"><div class="dt-k">' + escapeHtml(r[0]) + '</div><div class="dt-v">' + text + '</div></div>';
+   }).join('');
++  var subsystems = doc.subsystems || [];
++  html += '<div class="dt-row" data-detail-field="关联子系统"><div class="dt-k">关联子系统</div><div class="dt-v">'+(subsystems.length ? subsystems.map(function(item){
++    return '<p>'+escapeHtml(item.name)+'</p><p>正式ParkCode　'+escapeHtml(item.parkcode || '未取得')+'</p>'+(item.sourceParkcode?'<p>来源ParkCode（待核实）　'+escapeHtml(item.sourceParkcode)+'</p>':'');
++  }).join('') : '尚未关联子系统')+'</div></div>';
++  var materials = doc.materialRows || [];
++  html += '<section aria-label="物料清单"><h3>物料清单</h3>'+(materials.length ? '<table style="width:100%;table-layout:fixed;overflow-wrap:anywhere"><thead><tr><th>服务物料编码</th><th>物料清单</th></tr></thead><tbody>'+materials.map(function(row){
++    return '<tr><td>'+escapeHtml(row.serviceMaterialCode || '—')+'</td><td style="white-space:pre-wrap">'+escapeHtml(row.materialList)+'</td></tr>';
++  }).join('')+'</tbody></table>' : '<p>暂未同步物料明细</p>')+'</section>';
+   $('dtBody').innerHTML = html;
+   $('dtSource').textContent = '已从服务端读取最新详情 · '+formatDate(new Date());
+ }
+@@ -1121,6 +1140,9 @@ function pickErpContract(c){
+ }
+ function applyContract(c){
+   state.contract = c;
++  state.sla = SLA_OPTIONS.indexOf(c.serviceLevel) !== -1 ? c.serviceLevel : null;
++  if (state.sla) setTriggerVal($('fSla'), state.sla);
++  else clearTrigger($('fSla'), '请选择服务等级');
+   setTriggerVal($('fContract'), c.id + ' · ' + c.name);
+   $('fContract').classList.remove('invalid');
+   // 自动带出：验收要求（其余由 create-context 异步回填；ERP 合同的销售员以姓名展示）
+@@ -1539,7 +1561,6 @@ function submitTicketToApi(p){
+       var s = (ctx && ctx.source) || {};
+       body.source.salesUserId = s.salesUserId || '';
+       body.source.salesName = s.salesName || body.source.salesName;
+-      body.source.serviceLevel = s.serviceLevel || body.source.serviceLevel;
+       body.source.acceptanceRequirement = s.acceptanceRequirement || null;
+       /* ② 创建工单 */
+       return fetch(MIAODA_APP_BASE + '/api/delivery-migrated/tickets/delivery', {
+diff --git a/client/src/delivery/DeliveryReadonlyFields.tsx b/client/src/delivery/DeliveryReadonlyFields.tsx
+index cb828dba89c55bca467c38a41428d8fdac5c629b..47e95143d252a8dca7249cb85e30966295eee0ee 100644
+--- a/client/src/delivery/DeliveryReadonlyFields.tsx
++++ b/client/src/delivery/DeliveryReadonlyFields.tsx
+@@ -23,7 +23,9 @@ export default function DeliveryReadonlyFields({ document: d }: { document: Deli
+     ['项目名称', d.projectId ? <Link className="text-primary hover:underline" to={'/delivery/projects/'+d.projectId}>{d.projectName || '—'}</Link> : d.projectName || '尚未关联项目'],
+     ['销售合同', d.contractNo],
+     ['服务等级', v.serviceLevel || d.source.serviceLevel],
+-    ['销售员', d.source.salesName || (d.source.salesUserId ? <UserDisplay value={[d.source.salesUserId]} size="small"/> : null)],
++    ['销售员', d.salesDisplayName || d.source.salesName || (d.source.salesUserId
++      ? d.salesDisplayName === undefined ? <UserDisplay value={[d.source.salesUserId]} size="small"/> : '人员姓名暂不可用'
++      : null)],
+     ['施工要求', d.needConstruction === null ? null : d.needConstruction ? '需施工' : '无需施工'],
+     ['调试要求', debugModeLabel(d.debugMode)],
+     ['验收要求', d.source.acceptanceRequirement ? ACCEPTANCE_REQUIREMENT_LABELS[d.source.acceptanceRequirement] : null],
+@@ -36,8 +38,8 @@ export default function DeliveryReadonlyFields({ document: d }: { document: Deli
+   ];
+   const service: [string, ReactNode][] = [
+     ['服务地址', v.serviceAddress],
+-    ['经纬度', v.longitude !== null && v.latitude !== null ? `${v.longitude}，${v.latitude}` : null],
+     ['项目负责人', d.projectManagerName],
++    ['经纬度', v.longitude !== null && v.latitude !== null ? `${v.longitude}，${v.latitude}` : null],
+     ['运营方/管理方', v.operatorInfo], ['现场联系人', v.parkingContact], ['现场联系人联系方式', v.parkingContactPhone],
+   ];
+   return <div className="grid gap-5" data-delivery-readonly-fields>
+diff --git a/client/src/delivery/ProjectAssociationPage.tsx b/client/src/delivery/ProjectAssociationPage.tsx
+index d3fe068880398dea0ac07777a74b31da9fdd47df..f06568fb5425096252567e213c90abda381e0fd2 100644
+--- a/client/src/delivery/ProjectAssociationPage.tsx
++++ b/client/src/delivery/ProjectAssociationPage.tsx
+@@ -23,6 +23,10 @@ import { ChevronDown, RefreshCw } from 'lucide-react';
+ import { getApiErrorMessage } from '@/lib/api-error';
+ import SubsystemAssociationPanel from './legacy/components/SubsystemAssociationPanel';
+ import { GridAssociationCreate } from './GridAssociationCreate';
++import DeliveryReadonlyFields from './DeliveryReadonlyFields';
++import type { DeliveryFieldDocument } from '@shared/delivery-source/delivery-fields';
++import { DELIVERY_NODE_LABELS, type DeliveryNode } from '@shared/delivery-source/api.interface';
++import { formatDateTime } from './legacy/pages/tickets/format';
+ type ProjectChoice = { id: string; name: string; address?: string };
+ const api = '/api/delivery-migrated/project-association';
+ /** 工单信息卡字段项：标签弱化、值突出，两列网格内纵向排布 */
+@@ -234,8 +238,10 @@ export default function ProjectAssociationPage() {
+         await http.get<{
+           ticketNo: string;
+           title: string;
++          createdAt: string;
++          document: DeliveryFieldDocument;
+           statusLabel: string;
+-          currentNode: string;
++          currentNode: DeliveryNode | null;
+           contractNo: string;
+           contractName: string;
+           salesName: string;
+@@ -255,11 +261,6 @@ export default function ProjectAssociationPage() {
+       ).data,
+     retry: false,
+   });
+-  const nodeLabels: Record<string, string> = {
+-    construction: '施工',
+-    debugging: '调试',
+-    acceptance: '验收',
+-  };
+   return (
+     <main className="mx-auto max-w-3xl space-y-4 p-6">
+       <Link className="text-primary text-sm" to="/delivery/tickets/delivery">
+@@ -442,50 +443,32 @@ export default function ProjectAssociationPage() {
+                   void cache.invalidateQueries({ queryKey: ['association-projects', id] });
+                 }} />
+             )}
+-            <div className="grid grid-cols-1 gap-3 rounded-md border border-card-border bg-muted/40 p-4 sm:grid-cols-2">
+-              <InfoField label="销售合同" className="sm:col-span-2">
+-                {q.data.contractNo} · {q.data.contractName}
+-              </InfoField>
+-              {detail.isError ? (
+-                <div role="alert" className="space-y-2 text-sm sm:col-span-2">
++            <section aria-label="工单整单信息" className="space-y-4">
++              {detail.isFetching ? <Skeleton className="h-64 w-full"/> : detail.isError ? (
++                <div role="alert" className="space-y-2 text-sm">
+                   <p>工单详情加载失败：{getApiErrorMessage(detail.error)}</p>
+                   <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>重试读取整单信息</Button>
+                 </div>
+-              ) : detail.data ? (
+-                <dl aria-label="工单整单信息" className="contents">
++              ) : detail.data?.document ? (
++                <>
++                <dl className="grid gap-3 rounded-md border bg-muted/40 p-4 sm:grid-cols-2">
+                   <InfoField label="工单号">{detail.data.ticketNo}</InfoField>
++                  <InfoField label="创建时间">{formatDateTime(detail.data.createdAt)}</InfoField>
+                   <InfoField label="工单标题">{detail.data.title}</InfoField>
+                   <InfoField label="工单状态">{detail.data.statusLabel}</InfoField>
+                   <InfoField label="当前节点">
+                     {detail.data.currentNode
+-                      ? (nodeLabels[detail.data.currentNode] ?? detail.data.currentNode)
++                      ? (DELIVERY_NODE_LABELS[detail.data.currentNode] ?? detail.data.currentNode)
+                       : '—'}
+                   </InfoField>
+-                  <InfoField label="销售员">{detail.data.salesName || '—'}</InfoField>
+-                  <InfoField label="服务等级">{detail.data.serviceLevel || '—'}</InfoField>
+-                  <InfoField label="施工要求">{detail.data.constructionText}</InfoField>
+-                  <InfoField label="调试要求">{detail.data.debugText}</InfoField>
+-                  <InfoField label="验收要求">{detail.data.acceptanceText || '—'}</InfoField>
+-                  {detail.data.plannedConstructionStart || detail.data.plannedConstructionEnd ? (
+-                    <InfoField label="预期施工" className="sm:col-span-2">
+-                      {detail.data.plannedConstructionStart || '—'} ~{' '}
+-                      {detail.data.plannedConstructionEnd || '—'}
+-                    </InfoField>
+-                  ) : null}
+-                  <InfoField label="服务地址" className="sm:col-span-2">
+-                    {detail.data.serviceAddress || '—'}
+-                  </InfoField>
+-                  <InfoField label="项目负责人" className="sm:col-span-2">
+-                    {detail.data.projectManager || '—'}
+-                  </InfoField>
+-                  <InfoField label="现场联系人">
+-                    {detail.data.parkingContact || '—'}
+-                    {detail.data.parkingContactPhone ? ' · ' + detail.data.parkingContactPhone : ''}
+-                  </InfoField>
+-                  <InfoField label="运营方/管理方">{detail.data.operatorInfo || '—'}</InfoField>
++                  <InfoField label="施工服务商">{detail.data.document.providerStaffNames.constructionStaffName || '—'}</InfoField>
++                  <InfoField label="调试服务商">{detail.data.document.providerStaffNames.debugStaffName || '—'}</InfoField>
++                  <InfoField label="协助调试服务商">{detail.data.document.providerStaffNames.assistDebugStaffName || '—'}</InfoField>
+                 </dl>
+-              ) : null}
+-            </div>
++                <DeliveryReadonlyFields document={detail.data.document}/>
++                </>
++              ) : <p role="alert">工单详情格式不完整，请刷新后重试。</p>}
++            </section>
+             {q.data.gridAssociation && q.data.projectRecordId && (
+               <section aria-label="已关联项目" className="space-y-2 rounded-lg border p-4 text-sm">
+                 <h2 className="font-medium">已关联项目</h2>
+diff --git a/client/src/delivery/legacy/pages/m/components/WorkInfoDetails.tsx b/client/src/delivery/legacy/pages/m/components/WorkInfoDetails.tsx
+index ce21d6e7fc2943606cbe1dddf816bd036b2fbbc5..58cc0877c70862270cbf2307b713926a3c585684 100644
+--- a/client/src/delivery/legacy/pages/m/components/WorkInfoDetails.tsx
++++ b/client/src/delivery/legacy/pages/m/components/WorkInfoDetails.tsx
+@@ -3,8 +3,9 @@ import { briefingFile } from '../../../../BriefingFile';
+ import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source/api.interface';
+ import type { MobileWorkInfo } from '@shared/delivery-source/mobile-work-info';
+ import { TicketAttachment } from '../../ticket-detail/TicketAttachment';
+-import { formatDateTime } from '../utils';
++import { formatDateTime } from '../../tickets/format';
+ import SubsystemParkCodeList from '../../../../SubsystemParkCodeList';
++import { UserDisplay } from '../../../components/business-ui/user-display';
+ 
+ interface WorkDetails {
+   ticketNo: string;
+@@ -24,8 +25,13 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
+     ['工单状态', getTicketStatusLabel(context.status, 'delivery', context.currentNode)],
+     ['当前节点', context.currentNode ? DELIVERY_NODE_LABELS[context.currentNode] : null],
+     ['项目名称', work.projectName],
++    ['销售合同', info?.contractNo],
++    ['销售员', info?.salesName || (info?.salesUserId
++      ? info.salesName === undefined ? <UserDisplay value={[info.salesUserId]} size="small"/> : '人员姓名暂不可用'
++      : null)],
+     ['服务地址', work.serviceAddress],
+     ['项目负责人', info?.projectManagerName],
++    ['经纬度', info?.longitude != null && info?.latitude != null ? `${info.longitude}，${info.latitude}` : null],
+     ['运营方/管理方', info?.operatorInfo],
+     ['现场联系人', info?.parkingContact],
+     ['现场联系人联系方式', info?.parkingContactPhone],
+@@ -39,12 +45,12 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
+     ['调试服务商', info?.debugStaffName],
+     ['协助调试服务商', info?.assistDebugStaffName],
+     ['施工清单', info?.constructionChecklistUrl
+-      ? <TicketAttachment url={info.constructionChecklistUrl} name="打开施工清单" /> : null],
+-    ['施工交底资料', briefingFile(info?.constructionProjectList, info?.constructionProjectListUrl)],
+-    ['调试交底资料', briefingFile(info?.debugProjectList, info?.debugProjectListUrl)],
++      ? <TicketAttachment url={info.constructionChecklistUrl} name="点击查看文档" /> : '待服务商确认页填写后自动回填'],
++    ['施工交底资料', briefingFile(info?.constructionProjectList, info?.constructionProjectListUrl) || '待服务商确认页填写后自动回填'],
++    ['调试交底资料', briefingFile(info?.debugProjectList, info?.debugProjectListUrl) || (info?.debugRequirement === '无需调试' ? '无需调试' : '待服务商确认页填写后自动回填')],
+     ['关联子系统', info?.subsystemDetails?.length
+       ? <SubsystemParkCodeList items={info.subsystemDetails} />
+-      : info?.subsystems?.join('、')],
++      : info?.subsystems?.join('、') || '尚未关联子系统'],
+   ];
+ 
+   const displayedRows = compact ? rows.filter(([label]) => !['工单号', '项目名称'].includes(label)) : rows;
+@@ -53,12 +59,21 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
+       {!compact && <h2 className="font-semibold">工单详情</h2>}
+       <dl className="divide-y">
+         {displayedRows.map(([label, value]) => (
+-          <div key={label} className="grid gap-1 py-3 text-sm min-[360px]:grid-cols-[120px_minmax(0,1fr)]">
++          <div key={label} data-detail-field={label} className="grid gap-1 py-3 text-sm min-[360px]:grid-cols-[120px_minmax(0,1fr)]">
+             <dt className="text-muted-foreground">{label}</dt>
+-            <dd className="break-words">{value || '待来源系统回填'}</dd>
++            <dd className="break-words">{value === '' || value === null || value === undefined ? (label === '项目名称' ? '尚未关联项目' : '—') : value}</dd>
+           </div>
+         ))}
+       </dl>
++      <section className="space-y-2 border-t pt-4" aria-label="物料清单">
++        <h3 className="font-medium">物料清单</h3>
++        {info?.materialRows?.length ? <div className="overflow-x-auto"><table className="w-full text-left text-sm">
++          <thead><tr><th className="p-2 font-medium">服务物料编码</th><th className="p-2 font-medium">物料清单</th></tr></thead>
++          <tbody>{info.materialRows.map((row, index) => <tr key={index} className="border-t">
++            <td className="p-2">{row.serviceMaterialCode || '—'}</td><td className="whitespace-pre-wrap break-words p-2">{row.materialList}</td>
++          </tr>)}</tbody>
++        </table></div> : <p className="text-sm text-muted-foreground">暂未同步物料明细</p>}
++      </section>
+       <section className="space-y-3 border-t pt-4">
+         <h3 className="font-medium">已提交记录</h3>
+         {info?.records?.length ? (
+diff --git a/server/modules/delivery/legacy/modules/ticket/delivery-fields.service.ts b/server/modules/delivery/legacy/modules/ticket/delivery-fields.service.ts
+index 68ebd8cc109fe948a3e642bf417137e602ec652c..3c5e6af8d7ec236493baa0e2db4c4381f4cfe9c1 100644
+--- a/server/modules/delivery/legacy/modules/ticket/delivery-fields.service.ts
++++ b/server/modules/delivery/legacy/modules/ticket/delivery-fields.service.ts
+@@ -14,7 +14,7 @@ import {
+   ForbiddenException,
+   ServiceUnavailableException,
+ } from '@nestjs/common';
+-import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
++import { AuthNPaasService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+ import { and, eq, sql, inArray } from 'drizzle-orm';
+ import {
+   contractDeliverySourceSchema,
+@@ -56,6 +56,7 @@ export class DeliveryFieldsService {
+     @Optional() private readonly directory?: DeliveryDirectoryService,
+     @Optional() private readonly debugNotifications?: DebugTaskNotificationService,
+     @Optional() private readonly subsystemReader?: DeliverySubsystemReader,
++    @Optional() private readonly userDirectory?: AuthNPaasService,
+   ) {}
+ 
+   async context(id: string) {
+@@ -149,6 +150,16 @@ export class DeliveryFieldsService {
+       : [];
+     const providerName = (staffId: string) =>
+       providerRows.find(person => person.id === staffId)?.name ?? null;
++    const salesRows = !source.salesName && source.salesUserId
++      ? await this.db.select({ name: staff.name }).from(staff)
++          .where(eq(staff.platformUserId, source.salesUserId)).limit(1)
++      : [];
++    const salesProfiles = !source.salesName && !salesRows[0]?.name && source.salesUserId && this.userDirectory
++      ? await this.userDirectory.listUsersByIds([source.salesUserId]).catch(() => [])
++      : [];
++    const platformName = salesProfiles[0]?.name;
++    const platformSalesName = typeof platformName === 'string'
++      ? platformName : platformName?.zh_cn || platformName?.en_us || null;
+     const selected: DeliverySubsystem[] = this.subsystemReader
+       ? await this.subsystemReader.selected(values.subsystemIds, projectId ?? '', project?.address ?? null, this.subsystemReader.projectReference(project, false))
+       : legacyIds.length ? (await this.db.select().from(serviceSubsystem).where(inArray(serviceSubsystem.id, legacyIds)))
+@@ -164,6 +175,7 @@ export class DeliveryFieldsService {
+       projectName: project?.name ?? null,
+       projectAddress: project?.address ?? null,
+       projectManagerName: managerRows[0]?.name ?? null,
++      salesDisplayName: source.salesName || salesRows[0]?.name || platformSalesName || null,
+       erpOrderNo: values.orderNo || sourceContract?.orderNo || null,
+       needConstruction: row.needConstruction ?? sourceContract?.needConstruction ?? null,
+       debugMode: normalizeDebugMode(row.dispatchMode) ?? normalizeDebugMode(sourceContract?.debugMode),
+diff --git a/server/modules/delivery/legacy/modules/ticket/mobile-work.info.ts b/server/modules/delivery/legacy/modules/ticket/mobile-work.info.ts
+index b40b8d1f3d960196b1b17bd43ec163ead1184eb9..c5b0bc561fbc57bd18fdd807353430910d367245 100644
+--- a/server/modules/delivery/legacy/modules/ticket/mobile-work.info.ts
++++ b/server/modules/delivery/legacy/modules/ticket/mobile-work.info.ts
+@@ -65,16 +65,26 @@ export function mobileWorkInfo(
+   }
+ 
+   return {
++    contractNo: doc.contractNo,
++    salesName: doc.salesDisplayName || doc.source.salesName || null,
++    salesUserId: doc.source.salesUserId || null,
++    materialRows: doc.materialRows,
++    longitude: values.longitude,
++    latitude: values.latitude,
+     operatorInfo: values.operatorInfo || null,
+     parkingContact: values.parkingContact || row.contactName || null,
+     parkingContactPhone: values.parkingContactPhone || row.contactPhone || null,
+     plannedConstructionStart: values.plannedConstructionStart || null,
+     plannedConstructionEnd: values.plannedConstructionEnd || null,
+-    constructionStaffName: ids.construction ? staffNames.get(ids.construction) ?? null : null,
+-    debugStaffName: ids.debugging ? staffNames.get(ids.debugging) ?? null : null,
+-    assistDebugStaffName: values.assistDebugStaffId
+-      ? staffNames.get(values.assistDebugStaffId) ?? null
+-      : null,
++    constructionStaffName: doc.providerStaffNames
++      ? doc.providerStaffNames.constructionStaffName
++      : ids.construction ? staffNames.get(ids.construction) ?? null : null,
++    debugStaffName: doc.providerStaffNames
++      ? doc.providerStaffNames.debugStaffName
++      : ids.debugging ? staffNames.get(ids.debugging) ?? null : null,
++    assistDebugStaffName: doc.providerStaffNames
++      ? doc.providerStaffNames.assistDebugStaffName
++      : values.assistDebugStaffId ? staffNames.get(values.assistDebugStaffId) ?? null : null,
+     projectManagerName: doc.projectManagerName,
+     serviceLevel: values.serviceLevel || doc.source.serviceLevel || null,
+     constructionRequirement: doc.needConstruction === null ? null : doc.needConstruction ? '需施工' : '无需施工',
+diff --git a/server/modules/delivery/legacy/modules/ticket/ticket-column-filters.ts b/server/modules/delivery/legacy/modules/ticket/ticket-column-filters.ts
+index f93e8636446868699ab3e484516a3d5a2c652b9c..9b37b8831be171376499dd871f4364726e4babf5 100644
+--- a/server/modules/delivery/legacy/modules/ticket/ticket-column-filters.ts
++++ b/server/modules/delivery/legacy/modules/ticket/ticket-column-filters.ts
+@@ -11,7 +11,10 @@ export function ticketColumnConditions(q:TicketListParams):SQL[]{
+  if(q.projectName?.trim())result.push(sql`EXISTS(SELECT 1 FROM ${serviceProject} WHERE ${serviceProject.id}=${project} AND ${serviceProject.name} ILIKE ${pattern(q.projectName)})`);
+  if(q.projectManagerName?.trim())result.push(sql`EXISTS(SELECT 1 FROM ${staff} WHERE ${staff.id}=${gridManagerId} AND ${staff.name} ILIKE ${pattern(q.projectManagerName)})`);
+  if(q.salesUserId?.trim())result.push(sql`(COALESCE(NULLIF(${ticket.deliveryFields}->'manualSource','null'::jsonb),(SELECT ${contract.deliverySource} FROM ${contract} WHERE ${contract.id}=${ticket.contractId})))->>'salesUserId'=${q.salesUserId.trim()}`);
+- if(q.salesName?.trim())result.push(sql`EXISTS(SELECT 1 FROM ${staff} WHERE ${staff.platformUserId}=(COALESCE(NULLIF(${ticket.deliveryFields}->'manualSource','null'::jsonb),(SELECT ${contract.deliverySource} FROM ${contract} WHERE ${contract.id}=${ticket.contractId})))->>'salesUserId' AND ${staff.name} ILIKE ${pattern(q.salesName)})`);
++ if(q.salesName?.trim()){
++  const source=sql`COALESCE(NULLIF(${ticket.deliveryFields}->'manualSource','null'::jsonb),(SELECT ${contract.deliverySource} FROM ${contract} WHERE ${contract.id}=${ticket.contractId}))`;
++  result.push(sql`((${source}->>'salesName') ILIKE ${pattern(q.salesName)} OR EXISTS(SELECT 1 FROM ${staff} WHERE ${staff.platformUserId}=(${source}->>'salesUserId') AND ${staff.name} ILIKE ${pattern(q.salesName)}))`);
++ }
+  if(q.contractNo?.trim())result.push(sql`EXISTS(SELECT 1 FROM ${contract} WHERE ${contract.id}=${ticket.contractId} AND ${contract.docNo} ILIKE ${pattern(q.contractNo)})`);
+  if(q.currentNode)result.push(eq(ticket.currentNode,q.currentNode));
+  if(q.createdFrom&&q.createdTo&&new Date(q.createdFrom)>=new Date(q.createdTo))throw new BadRequestException('创建时间结束日期不得早于开始日期');
+diff --git a/server/modules/delivery/project-association.service.ts b/server/modules/delivery/project-association.service.ts
+index 7f3f5c1807426626e8e5ba6061c507e1a5a4e04f..5f323c70ded9de83a7a62cad2f8d33f5250cc64f 100644
+--- a/server/modules/delivery/project-association.service.ts
++++ b/server/modules/delivery/project-association.service.ts
+@@ -34,9 +34,8 @@ import {
+   readContractDeliverySource,
+   ACCEPTANCE_REQUIREMENT_LABELS,
+   type DeliveryFieldValues,
+-  type ContractDeliverySource,
+ } from '@shared/delivery-source/delivery-fields';
+-import { TICKET_STATUS_LABELS, type TicketStatus } from '@shared/delivery-source/api.interface';
++import { TICKET_STATUS_LABELS, getTicketStatusLabel, type TicketStatus, type DeliveryNode } from '@shared/delivery-source/api.interface';
+ import { SubsystemAssociationService } from './legacy/modules/ticket/subsystem-association.service';
+ const CONFIG = 'delivery-project-associator',
+   key = (id: string) => 'delivery-project-association:' + id;
+@@ -359,45 +358,34 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy
+       throw new ForbiddenException('仅本任务办理人或管理员可查看工单详情');
+     const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+     if (!row) throw new BadRequestException('工单不存在');
+-    const values: DeliveryFieldValues = readDeliveryFieldValues(row.deliveryFields);
++    const document = await this.deliveryFields.get(id);
++    const values = document.values;
+     const [c] = row.contractId
+       ? await this.db
+           .select({ docNo: contract.docNo, title: contract.title })
+           .from(contract)
+           .where(eq(contract.id, row.contractId))
+       : [];
+-    let contractSource: ContractDeliverySource | null = null;
+-    if (!values.manualSource) {
+-      const [full] = row.contractId
+-        ? await this.db
+-            .select({ deliverySource: contract.deliverySource })
+-            .from(contract)
+-            .where(eq(contract.id, row.contractId))
+-        : [];
+-      contractSource = full?.deliverySource ? readContractDeliverySource(full.deliverySource) : null;
+-    }
+-    const source = values.manualSource ?? contractSource;
+-    const staffName = async (staffId: string | null) => {
+-      if (!staffId) return '';
+-      const [s] = await this.db
+-        .select({ name: staff.name })
+-        .from(staff)
+-        .where(eq(staff.id, staffId));
+-      return s?.name ?? '';
+-    };
+-    const status = row.status as TicketStatus;
++    const source = document.source;
+     return {
++      document: {
++        ...document,
++        source: { ...source, erpSource: undefined },
++        values: { ...values, manualSource: undefined, constructionDraft: undefined, acceptanceFiles: [] },
++        surveyAttachments: [],
++      },
++      createdAt: row.createdAt.toISOString(),
+       ticketNo: row.ticketNo,
+       title: row.title,
+       status: row.status,
+-      statusLabel: TICKET_STATUS_LABELS[status] ?? row.status,
++      statusLabel: getTicketStatusLabel(row.status, 'delivery', row.currentNode as DeliveryNode | null),
+       currentNode: row.currentNode ?? '',
+       contractNo: c?.docNo ?? '',
+       contractName: c?.title ?? '',
+-      salesName: source?.salesName ?? '',
+-      serviceLevel: values.serviceLevel,
+-      constructionText: row.needConstruction ? '需施工' : '无需施工',
+-      debugText: debugModeLabel(row.dispatchMode),
++      salesName: document.salesDisplayName || source.salesName || '',
++      serviceLevel: values.serviceLevel || source.serviceLevel,
++      constructionText: document.needConstruction === null ? '' : document.needConstruction ? '需施工' : '无需施工',
++      debugText: debugModeLabel(document.debugMode),
+       acceptanceText: source?.acceptanceRequirement
+         ? ACCEPTANCE_REQUIREMENT_LABELS[source.acceptanceRequirement]
+         : '',
+@@ -409,7 +397,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy
+       operatorPhone: values.operatorPhone,
+       plannedConstructionStart: values.plannedConstructionStart,
+       plannedConstructionEnd: values.plannedConstructionEnd,
+-      projectManager: await staffName(values.projectManagerStaffId || null),
++      projectManager: document.projectManagerName || '',
+     };
+   }
+   async projects(id: string, user: string, roles: string[], keyword: string, cursor?: string) {
+diff --git a/shared/delivery-source/delivery-fields.ts b/shared/delivery-source/delivery-fields.ts
+index 818ea845d69095537f1ed9f5bf1809d7964e0856..405c653d0530a1f00f18cc12e9da69008de22597 100644
+--- a/shared/delivery-source/delivery-fields.ts
++++ b/shared/delivery-source/delivery-fields.ts
+@@ -309,6 +309,8 @@ export interface DeliveryFieldDocument {
+   projectName: string | null;
+   projectAddress: string | null;
+   projectManagerName: string | null;
++  /** Resolved display name for authorized detail clients without the user directory UI. */
++  salesDisplayName?: string | null;
+   erpOrderNo: string | null;
+   needConstruction: boolean | null;
+   debugMode: string | null;
+diff --git a/shared/delivery-source/mobile-work-info.ts b/shared/delivery-source/mobile-work-info.ts
+index 0a05b9c6bb054a7bc014af95aa6ad9792cdcf582..e300200ac6dd36d5f0f853d502c27bd9965915dc 100644
+--- a/shared/delivery-source/mobile-work-info.ts
++++ b/shared/delivery-source/mobile-work-info.ts
+@@ -19,6 +19,12 @@ export interface MobileWorkSubsystem {
+ 
+ /** Read-only operational information for staff assigned to this work order. */
+ export interface MobileWorkInfo {
++  contractNo?: string | null;
++  salesName?: string | null;
++  salesUserId?: string | null;
++  materialRows?: { serviceMaterialCode: string; materialList: string }[];
++  longitude?: number | null;
++  latitude?: number | null;
+   operatorInfo?: string | null;
+   parkingContact: string | null;
+   parkingContactPhone: string | null;

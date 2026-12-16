@@ -1,10 +1,11 @@
 import './mobile.css';
-import {ChevronLeft, ChevronDown, Clock3, MapPin, SlidersHorizontal} from 'lucide-react';
+import {ChevronLeft, ChevronDown, Clock3, MapPin, RefreshCw, SlidersHorizontal} from 'lucide-react';
 import type { ExecutionGuard } from '../ticket-detail/useExecutionGuard';
 import { toast } from 'sonner';
 import {Tabs,TabsList,TabsTrigger} from '@client/src/components/ui/tabs';
 import WorkInfoDetails from './components/WorkInfoDetails';
 import type {MobileWorkInfo} from '@shared/delivery-source/mobile-work-info';
+import {deliveryRequirementVisibility} from '@shared/delivery-source/requirement-visibility';
 import {mobileTaskProgress} from '@shared/delivery-source/mobile-task-progress';
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@client/src/delivery/legacy/components/ui/dialog';
 import AcceptanceExecutionPanel from './components/AcceptanceExecutionPanel';
@@ -15,6 +16,10 @@ const visibleWork=(work:Work):Work=>({...work,tasks:work.tasks.filter(task=>!tas
 type TaskType='construction'|'debugging'|'acceptance';
 const groups=[['construction','施工任务'],['debugging','调试任务'],['acceptance','验收任务']];
 const belongs=(id:string,group:string)=>group==='construction'?['signature','construction'].includes(id):id===group;
+function preferredTask(tasks:Work['tasks'],task:string,category:string) {
+ const group=tasks.filter(item=>belongs(item.id,category));
+ return tasks.find(item=>item.id===task)??group.find(item=>!item.complete)??group[0]??tasks.find(item=>!item.complete)??tasks[0];
+}
 export interface ReviewPreview {sceneId:string;role:'worker'|'trainer';gps:string;}
 export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={}){
  const [guard,setGuard]=useState<ExecutionGuard>();
@@ -36,11 +41,11 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    </DialogContent>
  </Dialog>;
  const [params,setParams]=useSearchParams();
- const category=params.get('category')||'construction';
+ const category=params.get('category')||'';
  const [expanded,setExpanded]=useState(false);
  const {id:pathId}=useParams(),id=baseReview?params.get('work')||undefined:pathId;
  const [keyword,setKeyword]=useState(params.get('keyword')||''),[project,setProject]=useState(params.get('project')||''),[address,setAddress]=useState(params.get('address')||'');
- const [task,setTask]=useState(params.get('task')==='briefing'&&baseReview?.role==='worker'?'signature':params.get('task')||'');
+ const task=params.get('task')==='briefing'&&baseReview?.role==='worker'?'signature':params.get('task')||'';
  const initialType=params.get('type'),[filterType,setFilterType]=useState<TaskType|''>(['construction','debugging','acceptance'].includes(initialType||'')?initialType as TaskType:'');
  const [progress,setProgress]=useState(params.get('progress')||'');
  const review=baseReview,cache=useQueryClient();
@@ -86,9 +91,33 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
  const info=params.get('view')==='info';
  const list=identityReady&&!query.isError&&Array.isArray(query.data)?query.data.map(visibleWork).filter(w=>w.tasks.length):[];
  const work=identityReady&&!query.isError&&query.data&&!Array.isArray(query.data)?visibleWork(query.data):null;
- const selected=work?.tasks.find(t=>t.id===task)??work?.tasks.find(t=>!t.complete)??work?.tasks[0];
+ const selected=work?preferredTask(work.tasks,task,category):undefined;
+ const unavailableTask=!!work&&(task?!work.tasks.some(item=>item.id===task):!!category&&!work.tasks.some(item=>belongs(item.id,category)));
+ function setTask(nextTask:string) {
+   const next=new URLSearchParams(params);
+   next.set('task',nextTask);
+   const group=groups.find(([value])=>belongs(nextTask,value))?.[0];
+   if(group)next.set('category',group);else next.delete('category');
+   setParams(next);
+ }
+ useEffect(()=>{
+   if(!work||!selected||unavailableTask||info)return;
+   const next=new URLSearchParams(params);
+   next.set('task',selected.id);
+   const group=groups.find(([value])=>belongs(selected.id,value))?.[0];
+   if(group)next.set('category',group);
+   if(next.toString()!==params.toString())setParams(next,{replace:true});
+ },[work?.id,selected?.id,unavailableTask,info,params,setParams]);
  const workLink=(workId?:string,showInfo=false)=>{
-   const q=new URLSearchParams({category});
+   const q=new URLSearchParams();
+   if(category)q.set('category',category);
+   const target=workId===work?.id?work:list.find(item=>item.id===workId);
+   const targetTask=target?preferredTask(target.tasks,workId===work?.id?selected?.id||'':'',filterType||category):undefined;
+   if(targetTask){
+     q.set('task',targetTask.id);
+     const group=groups.find(([value])=>belongs(targetTask.id,value))?.[0];
+     if(group)q.set('category',group);
+   }
    for(const [key,value]of Object.entries({keyword,project,address,type:filterType,progress}))if(value)q.set(key,value);
    if(showInfo)q.set('view','info');
    if(!review)return (workId?'/delivery/m/work/'+workId:'/delivery/m')+'?'+q.toString();
@@ -106,13 +135,15 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    <h2 className="text-base font-semibold">{w.projectName||'未关联项目'}</h2>
    <p className="text-xs text-muted-foreground">{w.ticketNo}{review&&w.sceneLabel&&` · ${w.sceneLabel}`}</p>
    <p className="flex items-start gap-1 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden/>{w.serviceAddress||'未填写地址'}</p>
-   {w.info?.plannedConstructionStart&&<p className="flex items-start gap-1 text-sm text-muted-foreground"><Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden/>计划施工 {new Date(w.info.plannedConstructionStart).toLocaleString('zh-CN',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}</p>}
+   {deliveryRequirementVisibility(w.info??{}).construction&&w.info?.plannedConstructionStart&&<p className="flex items-start gap-1 text-sm text-muted-foreground"><Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden/>计划施工 {new Date(w.info.plannedConstructionStart).toLocaleString('zh-CN',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}</p>}
  </>;
- return <main className="delivery-mobile work-page mx-auto min-h-screen max-w-xl space-y-3">
-   <header className="flex items-center justify-between gap-2">
+ return <main className={'delivery-mobile work-page mx-auto min-h-screen w-full min-w-0 space-y-3 '+(id?'max-w-4xl':'max-w-xl')}>
+   <header className="flex flex-wrap items-center justify-between gap-2">
+     {!id&&!review&&<Link to="/delivery/m/start" aria-label="返回客户端首页" className="inline-flex min-h-11 min-w-11 items-center justify-center text-primary"><ChevronLeft size={20}/></Link>}
      {id&&<Link onClick={e=>{if(guard){e.preventDefault();requestLeave(()=>navigate(workLink()));}}} to={workLink()} className="inline-flex min-h-11 items-center text-sm text-primary"><ChevronLeft size={18}/>返回我的工单</Link>}
-     <h1 className={id?'text-base font-semibold':'text-xl font-semibold'}>{id?(info?'工单详情':'我的任务'):'我的工单'}</h1>
+     <h1 className={id?'text-base font-semibold':'flex-1 text-xl font-semibold'}>{id?(info?'工单详情':'我的任务'):'我的工单'}</h1>
      {!id&&identityReady&&!query.isLoading&&!query.isError&&<span role="status" className="text-sm text-muted-foreground">共 {filtered.length} 条</span>}
+     {!id&&<Button variant="ghost" aria-label="刷新工单" title="刷新工单" className="min-h-11 min-w-11 shrink-0" disabled={query.isFetching||!review&&identity.isFetching} onClick={()=>void refreshList()}><RefreshCw size={18}/></Button>}
    </header>
    {review?<section aria-label="评审预览范围" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
      <p className="font-medium">管理员评审 · PC测试工单</p>
@@ -122,22 +153,15 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
        <Link to="/delivery/m/home" className="underline">手机建单与已提交工单（管理权限）</Link>
      </nav>
    </section>:<>
-     {identityReady&&<section aria-label="本人任务范围" className="space-y-2 text-sm text-muted-foreground">
-       <p>{identity.data?.staffId?`当前执行人员 ${identity.data.staffName||'已绑定人员'}，按本人分工展示任务。`:'当前账号已登录，尚未绑定执行人员档案。已有验收资格的任务仍按权限展示。'}</p>
-       {!id&&<p>PC新单完成项目关联并指派给本人后，适用任务会出现在这里。</p>}
-       {!id&&identity.data?.canManage&&<Link to="/delivery/m/home" className="inline-flex min-h-9 items-center text-primary underline">手机建单与全部已提交工单</Link>}
-     </section>}
+     {identityReady&&!identity.data?.staffId&&<p className="text-sm text-muted-foreground">尚未绑定执行人员档案，可查看已获授权的任务。</p>}
      {identity.isError&&<div role="alert">{getErrorMessage(identity.error,'当前登录身份读取失败，请重新登录或重试')} <Button variant="outline" disabled={identity.isFetching} onClick={()=>void identity.refetch()}>重新读取身份</Button></div>}
    </>}
    {discardDialog}
    {(!review&&(identity.isPending||identity.isFetching)||identityReady&&query.isLoading)&&<p role="status">正在读取…</p>}
    {query.isError&&<div role="alert">{getErrorMessage(query.error,'读取失败')} <Button variant="outline" disabled={query.isFetching} onClick={()=>void query.refetch()}>重新加载</Button></div>}
+   {unavailableTask&&!info&&<p role="alert" className="rounded border p-3 text-sm">链接指定的任务已失效或不属于本人，当前显示本人可查看的任务。请选择需要办理的任务。</p>}
    {!id&&<>
-     <div className="flex items-center justify-between gap-3">
-       <span className="text-xs text-muted-foreground">{identityReady&&query.isSuccess&&query.dataUpdatedAt?`已更新 ${new Date(query.dataUpdatedAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}`:'刷新后读取最新任务分工'}</span>
-       <Button variant="outline" className="h-9 shrink-0" disabled={query.isFetching||!review&&identity.isFetching} onClick={()=>void refreshList()}>刷新工单</Button>
-     </div>
-     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
+     <div className="work-filters grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
        <label className="block min-w-0 space-y-1">
          <span className="block text-xs text-muted-foreground">任务类型</span>
          <select aria-label="任务类型" className="h-9 w-full rounded-lg border bg-background px-2 text-sm" value={filterType} onChange={e=>{const type=e.target.value as TaskType|'';setFilterType(type);setProgress('');}}>
@@ -152,7 +176,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
            {filterType&&mobileTaskProgress(filterType).map(v=><option key={v}>{v}</option>)}
          </select>
        </label>
-       <Button variant="outline" className="h-9 bg-background" onClick={()=>{setDraft({keyword,project,address});setExpanded(true);}}><SlidersHorizontal/>筛选</Button>
+       <Button variant="outline" className="col-span-2 h-9 bg-background sm:col-span-1" onClick={()=>{setDraft({keyword,project,address});setExpanded(true);}}><SlidersHorizontal/>筛选</Button>
      </div>
      {activeFilters.length>0&&<div className="flex items-center justify-between gap-2 text-sm">
        <span>{[keyword&&'编号 '+keyword,project&&'项目 '+project,address&&'地址 '+address,filterType&&`任务类型 ${taskTypeLabel}`,progress].filter(Boolean).join(' · ')}</span>
@@ -191,6 +215,6 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
          <WorkInfoDetails work={work} compact/>
        </details>
      </section>
-     {roles.length>1&&<Tabs value={groups.find(([group])=>belongs(selected?.id??'',group))?.[0]||''} onValueChange={group=>requestLeave(()=>setTask((work.tasks.find(t=>belongs(t.id,group)&&!t.complete)??work.tasks.find(t=>belongs(t.id,group)))?.id||''))}><TabsList aria-label="本工单本人负责的任务" className="flex h-auto flex-wrap gap-1">{roles.map(([group,label])=><TabsTrigger key={group} value={group}>{label}</TabsTrigger>)}</TabsList></Tabs>}{belongs(selected?.id??'','construction')&&work.tasks.filter(t=>belongs(t.id,'construction')).length>1&&<nav className="flex flex-wrap gap-2" aria-label="本人施工环节">{work.tasks.filter(t=>belongs(t.id,'construction')).map(t=><Button key={t.id} size="sm" variant={selected?.id===t.id?'default':'outline'} onClick={()=>t.id!==selected?.id&&requestLeave(()=>setTask(t.id))}>{t.label}</Button>)}</nav>}{['briefing','signature'].includes(selected?.id??'')&&<BriefingPanel key={selected?.id} purpose={selected?.id==='signature'?'signature':'briefing'} ticketId={work.id} reviewSceneId={work.sceneId??review?.sceneId} reviewRole={review?.role}/>} {selected?.id==='construction'&&<ConstructionExecutionPanel key={work.id} onGuardChange={setGuard} ticket={work.context} reviewSceneId={work.sceneId??review?.sceneId} reviewGps={review?.gps}/>} {selected?.id==='acceptance'&&<AcceptanceExecutionPanel ticketId={work.id} managerView={!!review} readOnly={!!review}/>} {selected?.id==='debugging'&&<DebuggingExecutionPanel key={work.id} onGuardChange={setGuard} ticketId={work.id} reviewSceneId={work.sceneId??review?.sceneId}/>}</>}</>}</main>;}
+     {roles.length>1&&<Tabs value={groups.find(([group])=>belongs(selected?.id??'',group))?.[0]||''} onValueChange={group=>requestLeave(()=>setTask((work.tasks.find(t=>belongs(t.id,group)&&!t.complete)??work.tasks.find(t=>belongs(t.id,group)))?.id||''))}><TabsList aria-label="本工单本人负责的任务" className="flex h-auto flex-wrap gap-1">{roles.map(([group,label])=><TabsTrigger key={group} value={group}>{label}</TabsTrigger>)}</TabsList></Tabs>}{belongs(selected?.id??'','construction')&&work.tasks.filter(t=>belongs(t.id,'construction')).length>1&&<nav className="flex flex-wrap gap-2" aria-label="本人施工环节">{work.tasks.filter(t=>belongs(t.id,'construction')).map(t=><Button key={t.id} size="sm" variant={selected?.id===t.id?'default':'outline'} onClick={()=>t.id!==selected?.id&&requestLeave(()=>setTask(t.id))}>{t.label}</Button>)}</nav>}{['briefing','signature'].includes(selected?.id??'')&&<BriefingPanel key={selected?.id} purpose={selected?.id==='signature'?'signature':'briefing'} ticketId={work.id} reviewSceneId={work.sceneId??review?.sceneId} reviewRole={review?.role}/>} {selected?.id==='construction'&&<ConstructionExecutionPanel key={work.id} onGuardChange={setGuard} ticket={work.context} reviewSceneId={work.sceneId??review?.sceneId} reviewGps={review?.gps}/>} {selected?.id==='acceptance'&&<AcceptanceExecutionPanel key={work.id} onGuardChange={setGuard} ticketId={work.id} managerView={!!review} readOnly={!!review}/>} {selected?.id==='debugging'&&<DebuggingExecutionPanel key={work.id} onGuardChange={setGuard} ticketId={work.id} reviewSceneId={work.sceneId??review?.sceneId}/>}</>}</>}</main>;}
 
 

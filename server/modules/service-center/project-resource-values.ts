@@ -5,6 +5,8 @@ const field = (
   type: FieldDefinition['type'] = 'text',
 ): FieldDefinition => ({ key, label: key, type });
 export const SUBSYSTEM_FIELDS: FieldDefinition[] = [
+  field('子系统编号'),
+  field('软件系统'),
   field('业务系统名称'),
   field('业务系统parkcode'),
   field('软件类型'),

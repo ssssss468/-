@@ -46,7 +46,12 @@ function database(initialRow) {
     insert: () => ({ values: input => Promise.resolve().then(() => {
       rows.dly_license_flow_log.push(structuredClone(input));
     }) }),
-    execute: async () => [],
+    execute: async statement => {
+      const query = dialect.sqlToQuery(statement);
+      if (query.sql.includes('pg_advisory_xact_lock'))
+        assert.match(query.sql, /::text AS locked/i, '生产驱动不能序列化PostgreSQL void结果');
+      return [];
+    },
   };
   const db = {
     ...operation,

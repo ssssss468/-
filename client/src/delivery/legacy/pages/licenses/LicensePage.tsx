@@ -5,6 +5,7 @@ import { getErrorMessage } from '../../utils/api-error';
 import { TicketAttachment } from '../ticket-detail/TicketAttachment';
 import { licenseAttachmentsError, type LicenseAttachment } from '@shared/delivery-source/license-attachments';
 import { useState, useEffect, useRef } from 'react';
+import type { Dayjs } from 'dayjs';
 import { Table, Modal, Form, Input, Select, Button, Alert, Descriptions, Steps, DatePicker } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -147,6 +148,9 @@ export default function LicensePage() {
   const [detailDefinitionError, setDetailDefinitionError] = useState('');
   const [retryingParkCodeId, setRetryingParkCodeId] = useState<string | null>(null);
   const detailRequest = useRef(0);
+  const listRequest = useRef(0);
+  const currentPage = useRef(page);
+  useEffect(() => () => { listRequest.current += 1; }, []);
   useEffect(() => {
     let cancelled = false;
     setDetailDefinition(null);
@@ -159,8 +163,9 @@ export default function LicensePage() {
     return () => { cancelled = true; };
   }, [mode, detail.id, detail.apply_type_code, detail.apply_type]);
 
-  async function load(current = page) {
+  async function load(current = currentPage.current) {
     if (!config?.readConfigured) return;
+    const request = ++listRequest.current;
     setLoading(true);
     try {
       const fv = filters.getFieldsValue();
@@ -170,16 +175,18 @@ export default function LicensePage() {
         page: current,
         page_size: 50,
         ...fv,
-        create_time: fv?.create_time?.map((d: unknown) => String(d)) ?? undefined,
+        create_time: fv?.create_time?.map((date: Dayjs) => date.format('YYYY-MM-DD')) ?? undefined,
       });
+      if (request !== listRequest.current) return;
       if (!Array.isArray(r.data.data?.items)) throw Error();
       setRows(r.data.data.items);
       setTotal(r.data.data.total);
       setError('');
     } catch {
-      setError('无法读取授权列表，请核对接口配置及当前用户数据范围');
+      if (request === listRequest.current)
+        setError('无法读取授权列表，请核对接口配置及当前用户数据范围');
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
   }
   useEffect(() => {
@@ -363,6 +370,7 @@ export default function LicensePage() {
         form={filters}
         layout="inline"
         onFinish={() => {
+          currentPage.current = 1;
           setPage(1);
           void load(1);
         }}
@@ -377,7 +385,8 @@ export default function LicensePage() {
           <Input placeholder="请输入编号" />
         </Form.Item>
         <Form.Item name="apply_type" label="申请类型">
-          <Select allowClear placeholder="全部" style={{ width: 160 }} options={LICENSE_APPLY_TYPE_FILTER} />
+          <Select allowClear placeholder="全部" style={{ width: 160 }}
+            options={LICENSE_APPLY_TYPE_FILTER.map(option => ({ label: option.name, value: option.id }))} />
         </Form.Item>
         <Form.Item name="apply_status" label="申请状态">
           <Select allowClear placeholder="全部" style={{ width: 160 }} options={LICENSE_APPLY_STATUS_OPTIONS} />
@@ -400,6 +409,7 @@ export default function LicensePage() {
           pageSize: 50,
           total,
           onChange: (n) => {
+            currentPage.current = n;
             setPage(n);
             void load(n);
           },

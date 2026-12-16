@@ -1,0 +1,135 @@
+{
+  "at": "2026-12-16T13:43:52.607Z",
+  "release": {
+    "commit_id": "abadef87e10e1eb7c459c409eb2283e9645d7ddb",
+    "created_at": "1797428428000",
+    "creator": {
+      "email": "suliufang@akeparking.cn",
+      "username": "苏柳方"
+    },
+    "error_logs": [],
+    "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+    "release_id": "7719896202473508118",
+    "status": "finished",
+    "updated_at": "1797428505000"
+  },
+  "rows": [
+    {
+      "path": "/app/app_17jva2s4uvj/projects",
+      "width": 320,
+      "scrollWidth": 320,
+      "mainLeft": 0,
+      "toggleVisible": true,
+      "hasError": false
+    },
+    {
+      "path": "/app/app_17jva2s4uvj/projects",
+      "width": 390,
+      "scrollWidth": 390,
+      "mainLeft": 0,
+      "toggleVisible": true,
+      "hasError": false
+    },
+    {
+      "path": "/app/app_17jva2s4uvj/projects",
+      "width": 768,
+      "scrollWidth": 768,
+      "mainLeft": 0,
+      "toggleVisible": true,
+      "hasError": false
+    },
+    {
+      "path": "/app/app_17jva2s4uvj/projects",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "mainLeft": 232,
+      "toggleVisible": false,
+      "hasError": false
+    },
+    {
+      "path": "/app/app_17jva2s4uvj/delivery/tickets/delivery",
+      "width": 320,
+      "scrollWidth": 320,
+      "mainLeft": 0,
+      "toggleVisible": true,
+      "hasError": false
+    },
+    {
+      "path": "/app/app_17jva2s4uvj/delivery/tickets/delivery",
+      "width": 390,
+      "scrollWidth": 390,
+      "mainLeft": 0,
+      "toggleVisible": true,
+      "hasError": false
+    },
+    {
+      "path": "/app/app_17jva2s4uvj/delivery/tickets/delivery",
+      "width": 768,
+      "scrollWidth": 768,
+      "mainLeft": 0,
+      "toggleVisible": true,
+      "hasError": false
+    },
+    {
+      "path": "/app/app_17jva2s4uvj/delivery/tickets/delivery",
+      "width": 1440,
+      "scrollWidth": 1425,
+      "mainLeft": 232,
+      "toggleVisible": false,
+      "hasError": false
+    },
+    {
+      "path": "/app/app_17jva2s4uvj/permissions",
+      "width": 320,
+      "scrollWidth": 320,
+      "mainLeft": 0,
+      "toggleVisible": true,
+      "hasError": false
+    },
+    {
+      "path": "/app/app_17jva2s4uvj/permissions",
+      "width": 390,
+      "scrollWidth": 390,
+      "mainLeft": 0,
+      "toggleVisible": true,
+      "hasError": false
+    },
+    {
+      "path": "/app/app_17jva2s4uvj/permissions",
+      "width": 768,
+      "scrollWidth": 768,
+      "mainLeft": 0,
+      "toggleVisible": true,
+      "hasError": false
+    },
+    {
+      "path": "/app/app_17jva2s4uvj/permissions",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "mainLeft": 232,
+      "toggleVisible": false,
+      "hasError": false
+    }
+  ],
+  "nav": {
+    "text": "系统导航艾服务项目管理项目列表子系统管理软件授权申请服务责任台账工单管理我的工单交付工单售后工单档案管理运营／使用方联系人服务商服务人员服务网格权限配置Close",
+    "labelsVisible": true
+  },
+  "entry": {
+    "created": true,
+    "tasks": true,
+    "width": 390,
+    "scrollWidth": 390
+  },
+  "myWork": {
+    "width": 390,
+    "scrollWidth": 390,
+    "filters": "repeat(2, minmax(0px, 1fr))",
+    "hasBasicReturn": true
+  },
+  "assets": [
+    "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/abadef87e10e1eb7c459c409eb2283e9645d7ddb/client/assets/index-8sT0I88J.js"
+  ],
+  "versionMatches": true,
+  "businessWrites": 0
+}

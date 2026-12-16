@@ -1,0 +1,16 @@
+✔ parses the legacy company_list/name response and rejects duplicate names (543.2551ms)
+✔ maps missing, empty, blank, HTTP, timeout and connection failures to actionable errors (29.9047ms)
+✔ reads the 9527 business envelope and rejects an expired login response (25.4913ms)
+✔ Nest can instantiate the real service without a fetch-function provider (438.0696ms)
+✔ validation always reads the current directory and rejects stale selections (17.3296ms)
+✔ 手填真实服务单位在目录不可用时仍可提交预检，名称校验在业务写入前执行 (2436.4416ms)
+✔ 重新发起沿用原申请真实单位并保留所有者门禁，无需旧目录在线 (1.8444ms)
+✔ sends the legacy token only from server-side configuration (9.8402ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4040.5222

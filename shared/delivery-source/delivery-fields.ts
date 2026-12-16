@@ -271,6 +271,11 @@ export interface DeliveryProjectManager {
 }
 
 export interface DeliverySubsystem {
+  number?: string;
+  softwareSystem?: string;
+  solutionTags?: string[];
+  /** Historical classification is retained only to compare or render existing execution. */
+  legacyPhotoCategories?: string[];
   source?: 'base' | 'legacy';
   missingFields?: string[];
   sourceParkcode?: string | null;
@@ -305,10 +310,13 @@ export interface DeliveryFieldDocument {
   revision: number;
   contractId: string | null;
   contractNo: string | null;
+  contractName?: string | null;
   projectId: string | null;
   projectName: string | null;
   projectAddress: string | null;
   projectManagerName: string | null;
+  /** Resolved display name for authorized detail clients without the user directory UI. */
+  salesDisplayName?: string | null;
   erpOrderNo: string | null;
   needConstruction: boolean | null;
   debugMode: string | null;

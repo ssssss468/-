@@ -1,0 +1,2160 @@
+{
+  "at": "2026-12-16T13:41:05.298Z",
+  "operation": "read-only bitable.appTableField.list",
+  "configured": true,
+  "canonicalExpectedCount": 72,
+  "entities": [
+    {
+      "key": "projects",
+      "status": "read",
+      "fields": [
+        {
+          "name": "项目名称",
+          "type": 1,
+          "primary": true,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "项目编号",
+          "type": 1005,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "项目等级",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "明星",
+            "重要",
+            "A",
+            "B",
+            "C",
+            "D"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "集团标签",
+          "type": 3,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "详细地址",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "历史直接关联运营／使用方",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "parties",
+          "multiple": true
+        },
+        {
+          "name": "历史直接关联联系人",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "contacts",
+          "multiple": true
+        },
+        {
+          "name": "子系统清单",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "subsystems",
+          "multiple": true
+        },
+        {
+          "name": "关联合同",
+          "type": 15,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "所属服务网格",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "grids",
+          "multiple": true
+        },
+        {
+          "name": "我方项目负责人",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "staff",
+          "multiple": true
+        },
+        {
+          "name": "经销商项目负责人",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "staff",
+          "multiple": true
+        },
+        {
+          "name": "关联服务商",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "providers",
+          "multiple": true
+        },
+        {
+          "name": "服务范围说明",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "设备系统查询说明",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "建档来源",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "交付工单",
+            "经销商授权申请",
+            "历史补录",
+            "演示"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "定位",
+          "type": 22,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "演示数据",
+          "type": 7,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "备注",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "设备清单",
+          "type": 15,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "迁移项目键",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "项目状态",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "使用中",
+            "待投入使用",
+            "状态待核实"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "省",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "市",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "区／县",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "项目合同关联",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": true
+        },
+        {
+          "name": "关联合同链接",
+          "type": 20,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "历史服务责任",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": true
+        },
+        {
+          "name": "运营／使用方关系",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "partyRelations",
+          "multiple": true
+        },
+        {
+          "name": "项目联系关系记录",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "contactRelations",
+          "multiple": true
+        },
+        {
+          "name": "当前运营／使用方",
+          "type": 20,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "当前项目联系人",
+          "type": 20,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "默认接单负责人",
+          "type": 18,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "staff",
+          "multiple": true
+        },
+        {
+          "name": "项目指定接单负责人",
+          "type": 18,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "staff",
+          "multiple": true
+        },
+        {
+          "name": "接单责任归属",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "我方网格负责",
+            "服务商负责",
+            "待核实"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "接单负责人来源",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "项目指定",
+            "跟随网格",
+            "待配置",
+            "跟随经销商"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "签到经度",
+          "type": 2,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "签到纬度",
+          "type": 2,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "签到半径（米）",
+          "type": 2,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "售后负责经销商",
+          "type": 18,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "providers",
+          "multiple": true
+        },
+        {
+          "name": "网格归属核验状态",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "已确认",
+            "已确认（网格停用）",
+            "待复核（关联不一致）"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        }
+      ],
+      "comparisons": [
+        {
+          "field": "项目名称",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "项目编号",
+          "expectedType": "text",
+          "actualType": 1005,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "项目状态",
+          "expectedType": "select",
+          "actualType": 3,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [
+            "初始化",
+            "服务中",
+            "服务完结"
+          ],
+          "extraOptions": [
+            "使用中",
+            "待投入使用",
+            "状态待核实"
+          ],
+          "targetMatches": true
+        },
+        {
+          "field": "详细地址",
+          "expectedType": "textarea",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "省",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "市",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "区／县",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "所属服务网格",
+          "expectedType": "link",
+          "actualType": 21,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "项目指定接单负责人",
+          "expectedType": "link",
+          "actualType": 18,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "默认接单负责人",
+          "expectedType": "link",
+          "actualType": 18,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "接单责任归属",
+          "expectedType": "select",
+          "actualType": 3,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "售后负责经销商",
+          "expectedType": "link",
+          "actualType": 18,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "接单负责人来源",
+          "expectedType": "text",
+          "actualType": 3,
+          "found": true,
+          "typeCompatible": false,
+          "expectedOptionsMissing": [],
+          "extraOptions": [
+            "项目指定",
+            "跟随网格",
+            "待配置",
+            "跟随经销商"
+          ],
+          "targetMatches": true
+        },
+        {
+          "field": "关联服务商",
+          "expectedType": "link",
+          "actualType": 21,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "备注",
+          "expectedType": "textarea",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        }
+      ]
+    },
+    {
+      "key": "parties",
+      "status": "read",
+      "fields": [
+        {
+          "name": "主体名称",
+          "type": 1,
+          "primary": true,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "历史直接关联项目",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "projects",
+          "multiple": true
+        },
+        {
+          "name": "联系人清单",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "contacts",
+          "multiple": true
+        },
+        {
+          "name": "关联合同",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": true
+        },
+        {
+          "name": "CRM客户ID",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "统一社会信用代码",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "地址",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "状态",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "有效",
+            "停用"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "演示数据",
+          "type": 7,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "备注",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "项目使用关系",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "partyRelations",
+          "multiple": true
+        },
+        {
+          "name": "项目联系关系",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "contactRelations",
+          "multiple": true
+        }
+      ],
+      "comparisons": [
+        {
+          "field": "主体名称",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "统一社会信用代码",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "地址",
+          "expectedType": "textarea",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "状态",
+          "expectedType": "select",
+          "actualType": 3,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "备注",
+          "expectedType": "textarea",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "CRM客户ID",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        }
+      ]
+    },
+    {
+      "key": "contacts",
+      "status": "read",
+      "fields": [
+        {
+          "name": "姓名",
+          "type": 1,
+          "primary": true,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "所属单位",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "parties",
+          "multiple": true
+        },
+        {
+          "name": "历史直接关联项目",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "projects",
+          "multiple": true
+        },
+        {
+          "name": "角色标签",
+          "type": 4,
+          "primary": false,
+          "options": [
+            "运营联系人",
+            "使用方联系人",
+            "现场联系人",
+            "报修联系人",
+            "验收联系人",
+            "服务商对接人"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "是否允许提单",
+          "type": 7,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "电话",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "CRM联系人ID",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "状态",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "有效",
+            "停用"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "演示数据",
+          "type": 7,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "备注",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "项目联系关系",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "contactRelations",
+          "multiple": true
+        }
+      ],
+      "comparisons": [
+        {
+          "field": "姓名",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "电话",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "所属单位",
+          "expectedType": "link",
+          "actualType": 21,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "状态",
+          "expectedType": "select",
+          "actualType": 3,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "备注",
+          "expectedType": "textarea",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "CRM联系人ID",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        }
+      ]
+    },
+    {
+      "key": "providers",
+      "status": "read",
+      "fields": [
+        {
+          "name": "服务商名称",
+          "type": 1,
+          "primary": true,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "服务商编号",
+          "type": 1005,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "承接类型",
+          "type": 4,
+          "primary": false,
+          "options": [
+            "施工",
+            "调试",
+            "维保",
+            "巡检",
+            "维修"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "服务区域",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "grids",
+          "multiple": true
+        },
+        {
+          "name": "服务项目",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "projects",
+          "multiple": true
+        },
+        {
+          "name": "对接电话",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "服务人员清单",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "staff",
+          "multiple": true
+        },
+        {
+          "name": "准入状态",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "待准入",
+            "已准入",
+            "暂停合作"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "演示数据",
+          "type": 7,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "备注",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "默认接单负责人",
+          "type": 18,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "staff",
+          "multiple": true
+        },
+        {
+          "name": "联系人",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        }
+      ],
+      "comparisons": [
+        {
+          "field": "服务商名称",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "联系人",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "默认接单负责人",
+          "expectedType": "link",
+          "actualType": 18,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "承接类型",
+          "expectedType": "multiSelect",
+          "actualType": 4,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "对接电话",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "准入状态",
+          "expectedType": "select",
+          "actualType": 3,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "服务区域",
+          "expectedType": "link",
+          "actualType": 21,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "备注",
+          "expectedType": "textarea",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        }
+      ]
+    },
+    {
+      "key": "staff",
+      "status": "read",
+      "fields": [
+        {
+          "name": "姓名",
+          "type": 1,
+          "primary": true,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "人员类型",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "内部",
+            "外部"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "所属部门",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "所属服务商",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "providers",
+          "multiple": true
+        },
+        {
+          "name": "服务区域",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "grids",
+          "multiple": true
+        },
+        {
+          "name": "负责网格",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "grids",
+          "multiple": true
+        },
+        {
+          "name": "协作网格",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "grids",
+          "multiple": true
+        },
+        {
+          "name": "我方负责项目",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "projects",
+          "multiple": true
+        },
+        {
+          "name": "经销商负责项目",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "projects",
+          "multiple": true
+        },
+        {
+          "name": "电话",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "状态",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "在岗",
+            "休假",
+            "停用"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "演示数据",
+          "type": 7,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "备注",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "CRM人员标识",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "飞书OpenID",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "妙搭用户ID",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "对外服务电话",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        }
+      ],
+      "comparisons": [
+        {
+          "field": "姓名",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "电话",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "人员类型",
+          "expectedType": "select",
+          "actualType": 3,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "所属服务商",
+          "expectedType": "link",
+          "actualType": 21,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "所属部门",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "状态",
+          "expectedType": "select",
+          "actualType": 3,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "备注",
+          "expectedType": "textarea",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        }
+      ]
+    },
+    {
+      "key": "grids",
+      "status": "read",
+      "fields": [
+        {
+          "name": "网格名称",
+          "type": 1,
+          "primary": true,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "网格编号",
+          "type": 1005,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "地域范围",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "网格负责人",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "staff",
+          "multiple": true
+        },
+        {
+          "name": "协作人员",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "staff",
+          "multiple": true
+        },
+        {
+          "name": "服务项目",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "projects",
+          "multiple": true
+        },
+        {
+          "name": "区域服务商",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "providers",
+          "multiple": true
+        },
+        {
+          "name": "区域服务人员",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "staff",
+          "multiple": true
+        },
+        {
+          "name": "省",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "市",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "区／县",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "所属镇街",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "状态",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "有效",
+            "停用"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "演示数据",
+          "type": 7,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "备注",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "CRM来源记录ID",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "CRM网格ID",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "最近同步时间",
+          "type": 5,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "CRM同步状态",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "已同步",
+            "来源已移除"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "CRM来源链接",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "CRM最后修改时间",
+          "type": 5,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        }
+      ],
+      "comparisons": [
+        {
+          "field": "网格名称",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "网格编号",
+          "expectedType": "text",
+          "actualType": 1005,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "地域范围",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "省",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "市",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "区／县",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "网格负责人",
+          "expectedType": "link",
+          "actualType": 21,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "协作人员",
+          "expectedType": "link",
+          "actualType": 21,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "状态",
+          "expectedType": "select",
+          "actualType": 3,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "所属镇街",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "CRM同步状态",
+          "expectedType": "text",
+          "actualType": 3,
+          "found": true,
+          "typeCompatible": false,
+          "expectedOptionsMissing": [],
+          "extraOptions": [
+            "已同步",
+            "来源已移除"
+          ],
+          "targetMatches": true
+        },
+        {
+          "field": "最近同步时间",
+          "expectedType": "text",
+          "actualType": 5,
+          "found": true,
+          "typeCompatible": false,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "CRM来源链接",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        }
+      ]
+    },
+    {
+      "key": "partyRelations",
+      "status": "read",
+      "fields": [
+        {
+          "name": "关系名称",
+          "type": 1,
+          "primary": true,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "所属项目",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "projects",
+          "multiple": true
+        },
+        {
+          "name": "运营／使用方",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "parties",
+          "multiple": true
+        },
+        {
+          "name": "负责范围",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "关系确认状态",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "有效",
+            "待核实",
+            "停用"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "生效日期",
+          "type": 5,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "结束日期",
+          "type": 5,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "变更说明",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "迁移来源键",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "演示数据",
+          "type": 7,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "当前关系状态",
+          "type": 20,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "单位信息",
+          "type": 20,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        }
+      ],
+      "comparisons": [
+        {
+          "field": "所属项目",
+          "expectedType": "link",
+          "actualType": 21,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "运营／使用方",
+          "expectedType": "link",
+          "actualType": 21,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "负责范围",
+          "expectedType": "text",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "关系确认状态",
+          "expectedType": "select",
+          "actualType": 3,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "生效日期",
+          "expectedType": "date",
+          "actualType": 5,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "结束日期",
+          "expectedType": "date",
+          "actualType": 5,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "变更说明",
+          "expectedType": "textarea",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        }
+      ]
+    },
+    {
+      "key": "contactRelations",
+      "status": "read",
+      "fields": [
+        {
+          "name": "关系名称",
+          "type": 1,
+          "primary": true,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "所属项目",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "projects",
+          "multiple": true
+        },
+        {
+          "name": "联系人",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "contacts",
+          "multiple": true
+        },
+        {
+          "name": "对接运营／使用方",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "parties",
+          "multiple": true
+        },
+        {
+          "name": "项目职责",
+          "type": 4,
+          "primary": false,
+          "options": [
+            "运营联系人",
+            "使用方联系人",
+            "现场联系人",
+            "报修联系人",
+            "验收联系人",
+            "服务商对接人",
+            "技术联系人",
+            "其他"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "主要联系人",
+          "type": 7,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "允许提单",
+          "type": 7,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "关系确认状态",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "有效",
+            "待核实",
+            "停用"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "生效日期",
+          "type": 5,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "结束日期",
+          "type": 5,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "变更说明",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "迁移来源键",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "演示数据",
+          "type": 7,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "联系电话",
+          "type": 20,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "当前关系状态",
+          "type": 20,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "提单口径",
+          "type": 20,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "联系信息",
+          "type": 20,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        }
+      ],
+      "comparisons": [
+        {
+          "field": "所属项目",
+          "expectedType": "link",
+          "actualType": 21,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "联系人",
+          "expectedType": "link",
+          "actualType": 21,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "对接运营／使用方",
+          "expectedType": "link",
+          "actualType": 21,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "项目职责",
+          "expectedType": "multiSelect",
+          "actualType": 4,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "主要联系人",
+          "expectedType": "checkbox",
+          "actualType": 7,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "允许提单",
+          "expectedType": "checkbox",
+          "actualType": 7,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "关系确认状态",
+          "expectedType": "select",
+          "actualType": 3,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "生效日期",
+          "expectedType": "date",
+          "actualType": 5,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "结束日期",
+          "expectedType": "date",
+          "actualType": 5,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        },
+        {
+          "field": "变更说明",
+          "expectedType": "textarea",
+          "actualType": 1,
+          "found": true,
+          "typeCompatible": true,
+          "expectedOptionsMissing": [],
+          "extraOptions": [],
+          "targetMatches": true
+        }
+      ]
+    },
+    {
+      "key": "subsystems",
+      "status": "read",
+      "fields": [
+        {
+          "name": "业务系统名称",
+          "type": 1,
+          "primary": true,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "解决方案标签",
+          "type": 4,
+          "primary": false,
+          "options": [
+            "出入口",
+            "车位引导",
+            "人行门禁",
+            "充电",
+            "城市停车",
+            "其他"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "业务系统parkcode",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "来源parkcode",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "所属项目",
+          "type": 21,
+          "primary": false,
+          "options": [],
+          "linkedEntity": "projects",
+          "multiple": true
+        },
+        {
+          "name": "授权有效期",
+          "type": 5,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "演示数据",
+          "type": 7,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "备注",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "原系统项目ID",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "软件类型",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "实例核实状态",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "待核实",
+            "已核实"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "子系统编号",
+          "type": 1,
+          "primary": false,
+          "options": [],
+          "linkedEntity": null,
+          "multiple": null
+        },
+        {
+          "name": "软件系统",
+          "type": 3,
+          "primary": false,
+          "options": [
+            "停车收费系统",
+            "车位引导系统",
+            "路边停车系统",
+            "人行门禁系统"
+          ],
+          "linkedEntity": null,
+          "multiple": null
+        }
+      ],
+      "comparisons": []
+    }
+  ]
+}

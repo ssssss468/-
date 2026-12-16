@@ -41,6 +41,7 @@ const APPLY_TYPE_NAMES: Record<number, string> = {
   0: '常规软件授权',
   1: '特批授权',
   2: '平台功能申请',
+  3: '开放平台接口申请',
 };
 
 /** 9527 申请状态 → 文案（0待审批 1审批中 3完成 4重新提交 5拒绝 6撤回）。 */
@@ -52,6 +53,15 @@ const APPLY_STATUS_LABEL: Record<number, string> = {
   5: '拒绝',
   6: '撤回',
 };
+
+function licenseDateBoundary(value: unknown): Date {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+    throw new BadRequestException('申请时间必须使用YYYY-MM-DD格式');
+  const calendarDate = new Date(`${value}T00:00:00Z`);
+  if (!Number.isFinite(calendarDate.getTime()) || calendarDate.toISOString().slice(0, 10) !== value)
+    throw new BadRequestException('申请时间包含无效日期');
+  return new Date(`${value}T00:00:00+08:00`);
+}
 
 /** dly_license_approver 层级 → 9527 audit_status 语义（1=审核中/业务，2=待财务，3=已通过）。 */
 function auditStatusFromLevel(level: number): number {
@@ -239,11 +249,14 @@ export class LicenseController {
       conditions.push(eq(licenseApply.applyTypeCode, body.apply_type));
     if (body?.apply_status !== undefined && body?.apply_status !== null && body.apply_status !== -1)
       conditions.push(eq(licenseApply.applyStatus, body.apply_status));
-    if (Array.isArray(body?.create_time) && body.create_time.length === 2) {
-      const from = new Date(`${body.create_time[0]}T00:00:00`);
-      const to = new Date(`${body.create_time[1]}T23:59:59`);
-      if (!Number.isNaN(from.getTime()) && !Number.isNaN(to.getTime()))
-        conditions.push(and(sql`${licenseApply.createdAt} >= ${from}`, sql`${licenseApply.createdAt} <= ${to}`));
+    if (body?.create_time != null && !(Array.isArray(body.create_time) && body.create_time.length === 0)) {
+      if (!Array.isArray(body.create_time) || body.create_time.length !== 2)
+        throw new BadRequestException('请选择完整的申请时间范围');
+      const from = licenseDateBoundary(body.create_time[0]);
+      const to = licenseDateBoundary(body.create_time[1]);
+      if (from > to) throw new BadRequestException('申请时间结束日期不能早于开始日期');
+      const endExclusive = new Date(to.getTime() + 24 * 60 * 60 * 1000);
+      conditions.push(and(sql`${licenseApply.createdAt} >= ${from}`, sql`${licenseApply.createdAt} < ${endExclusive}`));
     }
     const where = conditions.length ? and(...conditions) : undefined;
     const rows = await this.db
@@ -402,7 +415,7 @@ export class LicenseController {
     const created = await this.db.transaction(async transaction => {
       if (body.id) {
         const id = String(body.id);
-        await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`license-application:${id}`}))`);
+        await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`license-application:${id}`}))::text AS locked`);
         const [existing] = await transaction.select().from(licenseApply).where(eq(licenseApply.id, id)).limit(1);
         if (!existing) throw new BadRequestException('授权申请不存在');
         if ((this.ownerId(existing.applyUser) || this.ownerId(existing.createdBy)) !== userId)
@@ -425,14 +438,14 @@ export class LicenseController {
         return updated;
       }
       if (requestId) {
-        await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`license-submit:${userId}:${requestId}`}))`);
+        await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`license-submit:${userId}:${requestId}`}))::text AS locked`);
         const [existing] = await transaction.select().from(licenseApply).where(and(
           eq(licenseApply.createdBy, userId),
           sql`${licenseApply.applyPayload}->>'request_id' = ${requestId}`,
         )).limit(1);
         if (existing) return existing;
       }
-      await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext('dly_license_daily_code'))`);
+      await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext('dly_license_daily_code'))::text AS locked`);
       const licenseCode = await this.nextLicenseCode(transaction);
       const [saved] = await transaction.insert(licenseApply).values({
         ...draft,

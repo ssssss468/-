@@ -1,0 +1,271 @@
+{
+  "at": "2026-12-16T13:08:32.182Z",
+  "total": 44,
+  "passed": 43,
+  "results": [
+    {
+      "file": "dealer-dispatch.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "construction-upload-save.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "debug-draft-preparation.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "contact-relation-write.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "debug-readiness-display.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "debug-approval-readiness-integration.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "debug-visit-records.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "debug-approval-readiness.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "debug-required-source.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "debugging-operator-info-component.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "debugging-operator-info.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "debugging-transfer.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "delivery-project-association.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "delivery-survey-approval.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "delivery-operator-required.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "delivery-task-routing.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "demo-write-guard.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "directory-relations.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "erp-contract-pagination.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "erp-contract-source.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "full-flow-notification.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "h5-contract-source.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "grid-association-create.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "grid-manager-scope.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "license-cloud-channel.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "license-service-company-directory.test.cjs",
+      "passed": false,
+      "code": 1,
+      "summary": []
+    },
+    {
+      "file": "license-parkcode-approval-sync.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "license-parkcode-backfill.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "mobile-work-summary.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "project-contacts.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "project-dispatch.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "project-creation.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "performance-runtime.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "project-resources.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "provider-directory.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "provider-grid-fallback.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "provider-fields-transfer.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "responsibility-model.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "staff-account-binding.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "review-subsystem-guard.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "subsystem-association-consumer.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "subsystem-association-backend.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "work-transfer.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    },
+    {
+      "file": "subsystem-catalog.test.cjs",
+      "passed": true,
+      "code": 0,
+      "summary": []
+    }
+  ]
+}

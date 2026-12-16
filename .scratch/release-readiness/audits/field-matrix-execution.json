@@ -1,0 +1,119 @@
+{
+  "baseline": "4730e05",
+  "scope": ["construction", "debugging", "acceptance", "reviews", "customer-confirmation", "legacy-mobile-redirect"],
+  "evidenceLevel": "source-and-existing-verification-materials",
+  "newBrowserTestsExecuted": false,
+  "productionWrites": false,
+  "modules": [
+    {
+      "module": "construction",
+      "component": "client/src/delivery/legacy/pages/ticket-detail/ConstructionExecutionPanel.tsx",
+      "entries": [
+        {"entry": "MyWorkPage", "access": "assigned-person-execution", "componentShared": true},
+        {"entry": "DeliveryExecutionPanels", "access": "manager-read-only", "componentShared": true},
+        {"entry": "ConstructionReviewPage", "access": "review-read-only-evidence", "componentShared": true},
+        {"entry": "MTicketPage/ConstructionRolePanel", "access": "legacy-fallback", "componentShared": true, "issue": "EX-02"}
+      ],
+      "fields": [
+        {"field": "appointmentAt", "widget": "AppointmentStep", "options": {"hour": "00-23", "minute": "00-59"}, "save": "explicit-confirm", "cancel": "no-write"},
+        {"field": "arrival", "source": "real-location", "historical": "correction-reason-and-history"},
+        {"field": "before", "label": "施工前现场现状图", "min": 1, "max": 2},
+        {"field": "budget-process", "label": "施工过程影像", "source": "order-construction-list-link", "selection": "positive-total-effective-photo-requirements", "dynamic": true},
+        {"field": "panorama", "label": "现场全景照", "min": 1, "max": 2},
+        {"field": "front", "label": "设备正面照", "min": 4, "max": 4},
+        {"field": "angle", "label": "设备左右45°照", "min": 4, "max": 4},
+        {"field": "route", "label": "完工线路走向图", "min": 1, "max": 1},
+        {"field": "checklist", "label": "施工检查清单", "min": 1, "max": 2, "types": ["image", "pdf", "word", "excel"]},
+        {"field": "node-complete", "source": "current-field-completeness", "formalSubmitSeparate": true},
+        {"field": "save-submit", "scope": "unified-bottom-actions", "history": "per-save-snapshot"}
+      ]
+    },
+    {
+      "module": "debugging",
+      "component": "client/src/delivery/legacy/pages/m/components/DebuggingExecutionPanel.tsx",
+      "entries": [
+        {"entry": "MyWorkPage", "access": "assigned-person-execution", "componentShared": true},
+        {"entry": "DeliveryExecutionPanels", "access": "manager-read-only", "componentShared": true},
+        {"entry": "DebuggingReviewPage", "access": "review-read-only-evidence", "componentShared": true},
+        {"entry": "MTicketPage", "access": "legacy-fallback", "componentShared": true, "issue": "EX-02"}
+      ],
+      "fields": [
+        {"field": "appointmentAt", "widget": "AppointmentStep", "options": {"hour": "00-23", "minute": "00-59"}},
+        {"field": "equipmentConsistent", "options": ["一致", "不一致"]},
+        {"field": "inconsistentNote", "requiredWhen": "equipmentConsistent=不一致"},
+        {"field": "constructionInspection", "source": "construction-submitted-checklist", "statusOptions": ["available", "missing", "legacy", "not_applicable", "unavailable"], "manualReplacement": false},
+        {"field": "constructionResult", "options": ["合格", "非我司施工不合格"], "extraOptionWhenInternal": "我司施工不合格"},
+        {"field": "abnormalNote", "requiredWhen": "constructionResult is a nonqualified choice"},
+        {"field": "debugInspection", "label": "调试检查清单", "required": true},
+        {"field": "subsystem:<id>", "source": "associated-subsystems", "label": {"parkingOrEntrance": "车场调试说明", "other": "系统调试说明"}},
+        {"field": "sub:<id>:<rule>", "source": "explicit-solution-tag-photo-rules", "dynamic": true},
+        {"field": "trainingStart", "type": "datetime-local", "required": true},
+        {"field": "trainingEnd", "type": "datetime-local", "required": true, "constraint": "later-than-trainingStart"},
+        {"field": "training", "label": "客户签字培训记录", "min": 1, "max": 1},
+        {"field": "customerAt", "source": "customer-fixed-token-confirmation", "manualNewEntry": false},
+        {"field": "visit-history", "fields": ["departure", "arrival", "checkout", "returned", "makeupReason", "saveSummary", "assistHours"]},
+        {"field": "save-before-first-visit", "permittedFor": "actual-assignee-in-debugging-stage", "blockedByMissingSubsystem": false, "blockedByMissingCheckin": false, "formalCompletionGatesRetained": true},
+        {"field": "scan-and-channel-sync", "status": "existing-external-contract-gap", "sourceLine": "DebuggingExecutionPanel.tsx:287"}
+      ]
+    },
+    {
+      "module": "acceptance",
+      "component": "client/src/delivery/legacy/pages/m/components/AcceptanceExecutionPanel.tsx",
+      "entries": [
+        {"entry": "MyWorkPage", "access": "actual-assignee", "componentShared": true, "issues": ["EX-03", "EX-04"]},
+        {"entry": "DeliveryExecutionPanels", "access": "manager-read-only", "componentShared": true}
+      ],
+      "fields": [
+        {"field": "files", "label": "验收附件", "requiredForSubmit": true, "max": 30, "multipleUpload": true, "issue": "EX-04"},
+        {"field": "note", "label": "备注", "required": false, "maxLength": 4000, "issue": "EX-03"},
+        {"field": "save", "allowedDuring": ["debugging-preparation", "acceptance"], "advancesWorkflow": false},
+        {"field": "submit", "requires": ["started", "canSubmit", "at-least-one-file"], "advancesWorkflow": true},
+        {"field": "draft-conflict-and-leave", "status": "missing", "issue": "EX-03"}
+      ],
+      "intentionalRouting": {
+        "online": "designated-online-acceptance-assignee",
+        "offline_customer": "service-address-grid-project-manager",
+        "offline_ours": "debugging-receipt",
+        "none": "no-independent-acceptance"
+      }
+    },
+    {
+      "module": "customer-confirmation",
+      "entries": [
+        {"entry": "ConstructionAcceptancePage", "fields": ["ticketNo", "projectName", "receivedAt", "ready"], "pendingFeedback": "disabled-waiting-button"},
+        {"entry": "DebuggingAcceptancePage", "fields": ["ticketNo", "receivedAt"], "missing": ["ready-or-equivalent-stage-feedback"], "issue": "EX-05"}
+      ],
+      "sharedRules": ["fixed-token", "reuse-after-return-and-resubmit", "server-final-stage-check", "idempotent-confirmation"]
+    },
+    {
+      "module": "reviews",
+      "entries": [
+        {"entry": "ConstructionReviewPage", "options": ["approved", "returned"], "noteMax": 4000, "history": true, "savedResultEditing": true},
+        {"entry": "DebuggingReviewPage", "options": ["approved", "returned"], "returnReasonConditional": true, "savedResultEditing": false}
+      ],
+      "differenceClassification": "explicit-user-scope-construction-only-result-editing"
+    }
+  ],
+  "confirmedIssues": [
+    {"id": "EX-01", "severity": "P1", "summary": "Entry task selection differs across card, filtered list and query navigation", "reuse": "execution-entry-parity"},
+    {"id": "EX-02", "severity": "P1", "summary": "Legacy redirect drops task context and all-error fallback renders another execution path", "reuse": "execution-entry-parity"},
+    {"id": "EX-03", "severity": "P1", "summary": "Acceptance unsaved draft overwritten by changed remote revision and lacks leave guard"},
+    {"id": "EX-04", "severity": "P2", "summary": "Acceptance partial batch upload failure drops successful uploaded refs", "combineWith": "EX-03"},
+    {"id": "EX-05", "severity": "P2", "summary": "Debug customer confirmation exposes enabled submit before server stage allows confirmation"}
+  ],
+  "observations": [
+    {"summary": "Cached child-query data after failed auth refresh may leave stale editable UI", "confirmedRuntime": false, "notAnEstablishedWriteBypass": true}
+  ],
+  "requiredRegression": [
+    "same-ID-role-and-field-parity",
+    "explicit-task-category-and-default-entry",
+    "legacy-query-preservation-and-probe-errors",
+    "acceptance-dirty-background-revision",
+    "acceptance-leave-upload-busy-and-partial-failure",
+    "acceptance-save-reopen-and-conflict-recovery",
+    "fixed-debug-token-return-resubmit-and-readiness",
+    "construction-live-node-state-and-unified-actions",
+    "debug-preparation-without-subsystem-and-checkin",
+    "debug-visit-history-and-shared-component-readonly"
+  ]
+}

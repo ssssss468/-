@@ -1,0 +1,9 @@
+✔ 授权新建及重提使用可序列化的事务锁结果，保留幂等键和编号锁 (9.1839ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4809.6337

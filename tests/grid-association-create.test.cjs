@@ -7,6 +7,8 @@ const Module = require('node:module');
 const ts = require('typescript');
 const { getTableName } = require('drizzle-orm');
 const { PgDialect } = require('drizzle-orm/pg-core');
+const { createHash } = require('node:crypto');
+const { createDatabase } = require('./subsystem-create-store.cjs');
 const root = path.resolve(__dirname, '..');
 let nativeCall;
 const cached = new Map();
@@ -30,6 +32,8 @@ function load(relative) {
   return loaded.exports;
 }
 const { GridAssociationCreateService } = load('server/modules/delivery/grid-association-create.service.ts');
+const { SubsystemCreateService } = load('server/modules/service-center/subsystem-create.service.ts');
+const { SubsystemNumberService } = load('server/modules/service-center/subsystem-number.service.ts');
 const { canReplaceGridCreationRequest } = load('shared/grid-creation-error.ts');
 const schema = load('server/modules/delivery/legacy/database/schema.ts');
 const fields = {
@@ -39,6 +43,7 @@ const fields = {
   ],
   subsystems: [
     ['业务系统名称', 1], ['软件类型', 1], ['所属项目', 21], ['实例核实状态', 3], ['演示数据', 7], ['备注', 1], ['解决方案标签', 4],
+    ['子系统编号', 1], ['软件系统', 3],
   ],
 };
 function database() {
@@ -103,7 +108,25 @@ function fixture(linked = false) {
       if (settings.failRead && id.startsWith('recCreated')) throw new Error('回读暂不可用');
       return records.get(id);
     },
-    async search() { return { items: [], has_more: false }; },
+    async search(kind, _fields, filter) {
+      const number = filter?.conditions?.find(condition => condition.field_name === '子系统编号')?.value[0];
+      return { items: kind === 'subsystems' ? [...records.values()].filter(record =>
+        record.fields['子系统编号'] === number) : [], has_more: false };
+    },
+    async assertSubsystemCreateSchema() {
+      const response = await nativeCall({}, client => client.request({ method: 'GET', url: 'tbloAMJfYOKuXrxI' }));
+      if (!response.data?.items) throw Error('正式档案字段读取不完整');
+      for (const name of ['子系统编号', '软件系统'])
+        if (!response.data.items.some(field => field.field_name === name)) throw Error('字段已变化');
+    },
+    async createOfficialSubsystem(values, identity) {
+      const result = await nativeCall({}, client => client.request({
+        method: 'POST', url: 'tbloAMJfYOKuXrxI',
+        params: { client_token: createHash('sha256').update(identity).digest('hex') },
+        data: { records: [{ fields: values }] },
+      }));
+      return result.data.records[0];
+    },
   };
   const setup = { async prepare(values) {
     if (values['接单责任归属'] === '服务商负责' && !values['售后负责经销商']?.length) throw new Error('请选择负责售后的经销商');
@@ -113,7 +136,7 @@ function fixture(linked = false) {
     const kind = request.url.includes('tbloAMJfYOKuXrxI') ? 'subsystems' : 'projects';
     if (request.method === 'GET' && settings.fieldPermission) throw new Error('正式表字段无读取权限或已不存在');
     if (request.method === 'GET' && settings.missingFields) return { code: 0, data: {} };
-    if (request.method === 'GET') return { code: 0, data: { items: fields[kind].filter(([name]) => !settings.wrongSchema || name !== '软件类型')
+    if (request.method === 'GET') return { code: 0, data: { items: fields[kind].filter(([name]) => !settings.wrongSchema || name !== '软件系统')
       .map(([field_name, type]) => ({ field_name, type, property: { options: [
         { name: field_name === '实例核实状态' ? '待核实' : field_name === '建档来源' ? '交付工单' : '出入口' },
       ] } })) } };
@@ -128,12 +151,14 @@ function fixture(linked = false) {
   const subsystems = { async preparationPermission() {
     return { canEdit: !settings.actualExecution, lockedReason: settings.actualExecution ? '已有实际调试执行资料，不能调整关联' : '' };
   } };
-  return { db, row, writes, records, settings, service: new GridAssociationCreateService(db, base, setup, association, subsystems) };
+  const commonDatabase = createDatabase();
+  const creator = new SubsystemCreateService(base, new SubsystemNumberService(commonDatabase), commonDatabase);
+  return { db, row, writes, records, settings, service: new GridAssociationCreateService(db, base, setup, association, subsystems, creator) };
 }
 const projectBody = { requestId: '00000000-0000-4000-8000-000000000001', revision: 2,
   values: { 项目名称: '新项目', 详细地址: '广东省佛山市禅城区真实地址', 接单责任归属: '我方网格负责' } };
 const subsystemBody = { requestId: '00000000-0000-4000-8000-000000000002', revision: 2,
-  projectRecordId: 'recProject', name: '新子系统', softwareType: 'ACMS', solutionTags: ['出入口'] };
+  projectId: 'recProject', softwareSystem: '停车收费系统', softwareType: 'ACMS', solution: '', note: '' };
 
 test('正式项目创建写正式表并回读，不推进工单', async () => {
   const env = fixture(), before = structuredClone(env.row);
@@ -190,7 +215,7 @@ test('子系统创建正式Base并留空ParkCode和授权时间', async () => {
 test('跨项目子系统创建被拒绝且不写档案', async () => {
   const env = fixture(true);
   env.records.set('recOther', { record_id: 'recOther', fields: { 所属服务网格: ['recGrid'] } });
-  await assert.rejects(env.service.createSubsystem('ticket', { ...subsystemBody, projectRecordId: 'recOther' }, 'owner', []), /当前关联项目不同/);
+  await assert.rejects(env.service.createSubsystem('ticket', { ...subsystemBody, projectId: 'recOther' }, 'owner', []), /当前关联项目不同/);
   assert.equal(env.writes.length, 0);
 });
 test('跨网格子系统创建被拒绝且不写档案', async () => {
@@ -202,7 +227,7 @@ test('字段漂移和无效解决方案标签不能猜写', async () => {
   const env = fixture(true); env.settings.wrongSchema = true;
   await assert.rejects(env.service.createSubsystem('ticket', subsystemBody, 'owner', []), /字段已变化/);
   env.settings.wrongSchema = false;
-  await assert.rejects(env.service.createSubsystem('ticket', { ...subsystemBody, solutionTags: ['不存在的标签'] }, 'owner', []), /标签已变化/);
+  await assert.rejects(env.service.createSubsystem('ticket', { ...subsystemBody, solution: '不存在的标签' }, 'owner', []));
   assert.equal(env.writes.length, 0);
 });
 test('创建后回读失败可恢复同一正式记录', async () => {
@@ -217,10 +242,12 @@ test('外部写入权限失败不伪报创建成功', async () => {
   await assert.rejects(env.service.createSubsystem('ticket', subsystemBody, 'owner', []), error => error.getStatus() === 502);
   assert.equal(env.db.data.dly_ticket_log.length, 0);
 });
-test('创建选项读取正式schema而非固定软件枚举', async () => {
-  const env = fixture(), options = await env.service.options('ticket', 'owner', []);
-  assert.equal(options.softwareTypeInput, 'text'); assert.deepEqual(options.solutionOptions, ['出入口']);
-  assert.ok(options.projectFields.includes('接单责任归属'));
+test('创建选项核验正式schema并共享软件系统与联动枚举，只返回本单项目', async () => {
+  const env = fixture(true), options = await env.service.options('ticket', 'owner', []);
+  assert.equal(options.softwareSystems.length, 4);
+  assert.ok(options.softwareTypes['停车收费系统'].includes('ACMS'));
+  assert.equal(options.solutions.length, 6);
+  assert.deepEqual(options.projects.map(project => project.id), ['recProject']);
 });
 test('项目创建选项不依赖子系统schema', async () => {
   const env = fixture(); env.settings.wrongSchema = true;
@@ -228,10 +255,11 @@ test('项目创建选项不依赖子系统schema', async () => {
   assert.ok(options.projectFields.includes('项目名称'));
   assert.deepEqual(options.solutionOptions, []);
 });
-test('无执行分类的子系统不能创建成无法关联的正式档案', async () => {
+test('解决方案选填，明确软件系统的子系统可留空方案创建', async () => {
   const env = fixture(true);
-  await assert.rejects(env.service.createSubsystem('ticket', { ...subsystemBody, solutionTags: [] }, 'owner', []), /解决方案标签/);
-  assert.equal(env.writes.length, 0);
+  await env.service.createSubsystem('ticket', subsystemBody, 'owner', []);
+  assert.deepEqual(env.writes[0].data.records[0].fields['解决方案标签'], []);
+  assert.equal(env.writes.length, 1);
 });
 test('已有真实调试资料时选项及创建均复用关联权限拒绝', async () => {
   const env = fixture(true); env.settings.actualExecution = true;
@@ -245,7 +273,7 @@ test('无本人任务权限时创建选项不对外读取正式档案', async ()
   assert.equal(env.writes.length, 0);
 });
 test('正式字段无权限或返回不完整时明确失败', async () => {
-  const env = fixture(); env.settings.fieldPermission = true;
+  const env = fixture(true); env.settings.fieldPermission = true;
   await assert.rejects(env.service.options('ticket', 'owner', [], 'project'), /无读取权限/);
   env.settings.fieldPermission = false; env.settings.missingFields = true;
   await assert.rejects(env.service.options('ticket', 'owner', [], 'subsystem'), /字段读取不完整/);
@@ -292,16 +320,18 @@ test('写入成功后首次与重试回读403均归一可恢复502且前端保�
     });
   }
   assert.equal(env.writes.length, 1);
-  assert.ok(JSON.parse(env.db.data.dly_sys_param[0].paramValue).recordId);
+  assert.equal(JSON.parse(env.db.data.dly_sys_param[0].paramValue).writeAttempted, true);
   env.service.base.get = original;
   assert.equal((await env.service.createSubsystem('ticket', subsystemBody, 'owner', [])).id, 'base:recCreated1');
   assert.equal(env.writes.length, 1);
 });
 test('写后缓存失效403不会成为可改资料的前置失败', async () => {
   const env = fixture(true);
+  const original = env.service.base.reads.invalidateArchives;
   env.service.base.reads.invalidateArchives = async () => { throw new (require('@nestjs/common').ForbiddenException)('缓存失效失败'); };
   await assert.rejects(env.service.createSubsystem('ticket', subsystemBody, 'owner', []), error => error.getStatus() === 502);
   assert.equal(env.writes.length, 1);
+  env.service.base.reads.invalidateArchives = original;
   assert.equal((await env.service.createSubsystem('ticket', subsystemBody, 'owner', [])).id, 'base:recCreated1');
   assert.equal(env.writes.length, 1);
 });

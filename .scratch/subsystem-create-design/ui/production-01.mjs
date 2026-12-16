@@ -1,0 +1,10 @@
+import fs from 'node:fs/promises';
+const task=await useTaskSpace('subsystem-create-development-20261216');
+const page=task.page('p1');
+await page.goto('http://127.0.0.1:5296/debug?category=0');
+await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(n=>n.textContent.includes('设备调试')));
+await page.evaluate(()=>[...document.querySelectorAll('button')].find(n=>n.textContent.includes('设备调试')).click());
+await page.waitForFunction(()=>document.body.innerText.includes('设备正面照'));
+console.log({mergedTemplate:true});
+await page.goto('https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/subsystems');
+console.log(await page.snapshot({scope:'full_page'}));

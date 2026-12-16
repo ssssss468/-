@@ -18,7 +18,9 @@
 
 # UI development conventions
 
-子系统管理与项目档案子系统必须共用 SubsystemCatalogService，唯一来源为艾服务Base子系统档案；子系统归属项目，不直接关联合同，合同通过独立项目—合同关系表关联。两个入口当前只读，授权缺失值不得猜填。禁止重新接回 dly_service_subsystem。发布构建须通过 scripts/check-subsystem-source.cjs；变更这一业务约定前需用户明确确认。详见 docs/subsystem-catalog.md。
+子系统管理与项目档案子系统共用SubsystemCatalogService，唯一来源为艾服务Base子系统档案。子系统归属项目，不直接关联合同。2026-12-16用户已确认并授权限定创建及历史编号/软件系统整理，子系统管理提供创建弹窗，通用编辑删除仍关闭，不恢复dly_service_subsystem主档。编号由共享持久化流水生成，旧名称、record_id及工单授权关联保留。同项目同软件允许多条，解决方案单选选填，设备调试模板按软件系统选择。发布构建通过scripts/check-subsystem-source.cjs，详见docs/subsystem-catalog.md与docs/delivery/subsystem-create.md。
+
+2026-12-16全模块核查覆盖：工单内新建子系统共用SubsystemCreateService、正式编号及同一创建弹窗，仍按本单人员、正式网格、项目、阶段和revision授权，新建后明确保存关联。19票及最终发布7719907156266372072 @06e26ce、43路由/17域覆盖、58测试及生产回读见.scratch/release-readiness/verification.md。PC/服务商/关联/本人/手机共同详情、任务入口、验收草稿、授权筛选分页及目录镜像兼容均已整合；真实业务接力与外部契约边界见coverage.md。
 
 每次提交与发布前必须获取远端最新代码和线上 finished release 的 commit，基于最新版本增量修改，并核对拟发布提交相对线上 commit 的完整差异，确保此前已发布功能不被覆盖。保留他人提交；发现并发更新时重新合入、核对和验证，禁止用旧版本整文件覆盖或强推。记录本次比较的线上 commit、拟发布 commit 和差异范围。
 

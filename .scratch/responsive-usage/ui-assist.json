@@ -1,0 +1,30 @@
+{
+  "selected": {
+    "width": 320,
+    "scrollWidth": 320,
+    "height": 77.33333587646484,
+    "left": 32.66666793823242,
+    "right": 287.3333396911621,
+    "text": "很长的协助调试服务商名称LongProviderNameForResponsiveLayoutAndReadableSelection"
+  },
+  "rows": [
+    {
+      "width": 320,
+      "scrollWidth": 320
+    },
+    {
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "width": 768,
+      "scrollWidth": 768
+    },
+    {
+      "width": 1440,
+      "scrollWidth": 1425
+    }
+  ],
+  "saved": true,
+  "boundary": "actual components; SDK returns isolated fixture data, no production notification"
+}

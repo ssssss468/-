@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { deliveryRequirementVisibility } from '@shared/delivery-source/requirement-visibility';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -23,6 +24,10 @@ import { ChevronDown, RefreshCw } from 'lucide-react';
 import { getApiErrorMessage } from '@/lib/api-error';
 import SubsystemAssociationPanel from './legacy/components/SubsystemAssociationPanel';
 import { GridAssociationCreate } from './GridAssociationCreate';
+import DeliveryReadonlyFields from './DeliveryReadonlyFields';
+import type { DeliveryFieldDocument } from '@shared/delivery-source/delivery-fields';
+import { DELIVERY_NODE_LABELS, type DeliveryNode } from '@shared/delivery-source/api.interface';
+import { formatDateTime } from './legacy/pages/tickets/format';
 type ProjectChoice = { id: string; name: string; address?: string };
 const api = '/api/delivery-migrated/project-association';
 /** 工单信息卡字段项：标签弱化、值突出，两列网格内纵向排布 */
@@ -35,9 +40,9 @@ const InfoField = ({
   className?: string;
   children: ReactNode;
 }) => (
-  <div className={className ? 'space-y-0.5 ' + className : 'space-y-0.5'}>
+  <div className={className ? 'min-w-0 space-y-0.5 ' + className : 'min-w-0 space-y-0.5'}>
     <dt className="text-xs text-muted-foreground">{label}</dt>
-    <dd className="text-sm">{children}</dd>
+    <dd className="text-sm [overflow-wrap:anywhere]">{children}</dd>
   </div>
 );
 type AssociationConfig =
@@ -75,7 +80,7 @@ export function AssociationSettings() {
     setMessage('');
   };
   return (
-    <main className="p-8 space-y-4">
+    <main className="space-y-4 p-4 [overflow-wrap:anywhere] sm:p-8">
       <Link to="/delivery/tickets/delivery">返回交付工单</Link>
       <h1>项目关联接收人设置</h1>
       <p>
@@ -84,7 +89,7 @@ export function AssociationSettings() {
       {q.isError && <p role="alert">{getApiErrorMessage(q.error)}</p>}
       {c && (
         <>
-          <div className="flex gap-2" role="radiogroup" aria-label="推送模式">
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="推送模式">
             <Button
               type="button"
               variant={isGroup ? 'outline' : 'default'}
@@ -234,8 +239,10 @@ export default function ProjectAssociationPage() {
         await http.get<{
           ticketNo: string;
           title: string;
+          createdAt: string;
+          document: DeliveryFieldDocument;
           statusLabel: string;
-          currentNode: string;
+          currentNode: DeliveryNode | null;
           contractNo: string;
           contractName: string;
           salesName: string;
@@ -255,20 +262,15 @@ export default function ProjectAssociationPage() {
       ).data,
     retry: false,
   });
-  const nodeLabels: Record<string, string> = {
-    construction: '施工',
-    debugging: '调试',
-    acceptance: '验收',
-  };
   return (
-    <main className="mx-auto max-w-3xl space-y-4 p-6">
+    <main className="mx-auto min-w-0 max-w-3xl space-y-4 p-3 [overflow-wrap:anywhere] sm:p-6">
       <Link className="text-primary text-sm" to="/delivery/tickets/delivery">
         返回交付工单
       </Link>
       {q.isLoading ? (
         <Card>
           <CardContent className="space-y-3 pt-6">
-            <Skeleton className="h-6 w-64" />
+            <Skeleton className="h-6 w-64 max-w-full" />
             <Skeleton className="h-4 w-48" />
             <Skeleton className="h-40 w-full" />
           </CardContent>
@@ -280,7 +282,7 @@ export default function ProjectAssociationPage() {
         </div>
       ) : q.data ? (
         <Card>
-          <CardHeader>
+          <CardHeader className="p-4 sm:p-6">
             {q.data.gridAssociation && (
               <div className="mb-3 rounded-lg border bg-muted/40 p-4">
                 <p className="text-sm text-muted-foreground">服务地址</p>
@@ -289,8 +291,8 @@ export default function ProjectAssociationPage() {
                 </p>
               </div>
             )}
-            <div className="flex items-center gap-2">
-              <CardTitle className="text-lg">
+            <div className="flex flex-wrap items-center gap-2">
+              <CardTitle className="min-w-0 text-lg leading-snug">
                 {q.data.gridAssociation ? '关联项目和子系统' : '关联合同与项目'}
               </CardTitle>
               {q.data.job.state === 'voided' ? (
@@ -307,7 +309,7 @@ export default function ProjectAssociationPage() {
               {q.data.ticketNo} · 办理人：{q.data.job.name}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-5">
+          <CardContent className="space-y-5 p-4 pt-0 sm:p-6 sm:pt-0">
             {q.data.canComplete && (
               <div className="space-y-2">
                 {q.data.gridAssociation && (
@@ -320,7 +322,7 @@ export default function ProjectAssociationPage() {
                     </p>
                     {list.data.suggestions.map(project => (
                       <Button key={project.id} type="button" variant={choice?.id === project.id ? 'default' : 'outline'}
-                        className="h-auto w-full justify-start whitespace-normal text-left"
+                        className="h-auto min-h-11 w-full min-w-0 justify-start whitespace-normal text-left [overflow-wrap:anywhere]"
                         onClick={() => { chosen.current = true; setChoice(project); }}>
                         <span><span className="block">{project.name}</span><span className="block text-xs">{project.address}</span></span>
                       </Button>
@@ -333,16 +335,16 @@ export default function ProjectAssociationPage() {
                     <Button
                       type="button"
                       variant="outline"
-                      className="h-9 w-full justify-between truncate font-normal"
+                      className="h-auto min-h-11 w-full min-w-0 justify-between whitespace-normal text-left font-normal sm:min-h-9"
                       aria-label="项目档案项目名称"
                     >
-                      <span className="truncate">
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
                         {choice ? choice.name : '请选择项目档案中的项目'}
                       </span>
                       <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent align="start" className="w-80 space-y-2 p-3">
+                  <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] max-h-[var(--radix-popover-content-available-height)] space-y-2 overflow-y-auto p-3">
                     <Input
                       aria-label="搜索项目档案名称"
                       placeholder="输入项目名称搜索"
@@ -366,7 +368,7 @@ export default function ProjectAssociationPage() {
                             key={p.id}
                             type="button"
                             variant="ghost"
-                            className="h-auto w-full justify-start whitespace-normal text-left"
+                            className="h-auto min-h-11 w-full min-w-0 justify-start whitespace-normal text-left [overflow-wrap:anywhere]"
                             onClick={() => {
                               chosen.current = true;
                               setChoice(p);
@@ -374,9 +376,9 @@ export default function ProjectAssociationPage() {
                             }}
                           >
                             <span className="min-w-0">
-                              <span className="block truncate">{p.name}</span>
+                              <span className="block [overflow-wrap:anywhere]">{p.name}</span>
                               {p.address ? (
-                                <span className="block truncate text-xs text-muted-foreground">
+                                <span className="block [overflow-wrap:anywhere] text-xs text-muted-foreground">
                                   {p.address}
                                 </span>
                               ) : null}
@@ -442,50 +444,38 @@ export default function ProjectAssociationPage() {
                   void cache.invalidateQueries({ queryKey: ['association-projects', id] });
                 }} />
             )}
-            <div className="grid grid-cols-1 gap-3 rounded-md border border-card-border bg-muted/40 p-4 sm:grid-cols-2">
-              <InfoField label="销售合同" className="sm:col-span-2">
-                {q.data.contractNo} · {q.data.contractName}
-              </InfoField>
-              {detail.isError ? (
-                <div role="alert" className="space-y-2 text-sm sm:col-span-2">
+            <section aria-label="工单整单信息" className="space-y-4">
+              {detail.isFetching ? <Skeleton className="h-64 w-full"/> : detail.isError ? (
+                <div role="alert" className="space-y-2 text-sm">
                   <p>工单详情加载失败：{getApiErrorMessage(detail.error)}</p>
                   <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>重试读取整单信息</Button>
                 </div>
-              ) : detail.data ? (
-                <dl aria-label="工单整单信息" className="contents">
+              ) : detail.data?.document ? (
+                <>
+                <dl className="grid gap-3 rounded-md border bg-muted/40 p-4 sm:grid-cols-2">
                   <InfoField label="工单号">{detail.data.ticketNo}</InfoField>
+                  <InfoField label="创建时间">{formatDateTime(detail.data.createdAt)}</InfoField>
                   <InfoField label="工单标题">{detail.data.title}</InfoField>
                   <InfoField label="工单状态">{detail.data.statusLabel}</InfoField>
                   <InfoField label="当前节点">
                     {detail.data.currentNode
-                      ? (nodeLabels[detail.data.currentNode] ?? detail.data.currentNode)
+                      ? (DELIVERY_NODE_LABELS[detail.data.currentNode] ?? detail.data.currentNode)
                       : '—'}
                   </InfoField>
-                  <InfoField label="销售员">{detail.data.salesName || '—'}</InfoField>
-                  <InfoField label="服务等级">{detail.data.serviceLevel || '—'}</InfoField>
-                  <InfoField label="施工要求">{detail.data.constructionText}</InfoField>
-                  <InfoField label="调试要求">{detail.data.debugText}</InfoField>
-                  <InfoField label="验收要求">{detail.data.acceptanceText || '—'}</InfoField>
-                  {detail.data.plannedConstructionStart || detail.data.plannedConstructionEnd ? (
-                    <InfoField label="预期施工" className="sm:col-span-2">
-                      {detail.data.plannedConstructionStart || '—'} ~{' '}
-                      {detail.data.plannedConstructionEnd || '—'}
-                    </InfoField>
-                  ) : null}
-                  <InfoField label="服务地址" className="sm:col-span-2">
-                    {detail.data.serviceAddress || '—'}
-                  </InfoField>
-                  <InfoField label="项目负责人" className="sm:col-span-2">
-                    {detail.data.projectManager || '—'}
-                  </InfoField>
-                  <InfoField label="现场联系人">
-                    {detail.data.parkingContact || '—'}
-                    {detail.data.parkingContactPhone ? ' · ' + detail.data.parkingContactPhone : ''}
-                  </InfoField>
-                  <InfoField label="运营方/管理方">{detail.data.operatorInfo || '—'}</InfoField>
+                  {deliveryRequirementVisibility(detail.data.document).construction && (
+                    <InfoField label="施工服务商">{detail.data.document.providerStaffNames.constructionStaffName || '—'}</InfoField>
+                  )}
+                  {deliveryRequirementVisibility(detail.data.document).debugging && (
+                    <>
+                      <InfoField label="调试服务商">{detail.data.document.providerStaffNames.debugStaffName || '—'}</InfoField>
+                      <InfoField label="协助调试服务商">{detail.data.document.providerStaffNames.assistDebugStaffName || '—'}</InfoField>
+                    </>
+                  )}
                 </dl>
-              ) : null}
-            </div>
+                <DeliveryReadonlyFields document={detail.data.document}/>
+                </>
+              ) : <p role="alert">工单详情格式不完整，请刷新后重试。</p>}
+            </section>
             {q.data.gridAssociation && q.data.projectRecordId && (
               <section aria-label="已关联项目" className="space-y-2 rounded-lg border p-4 text-sm">
                 <h2 className="font-medium">已关联项目</h2>
@@ -550,8 +540,8 @@ export default function ProjectAssociationPage() {
               </p>
             ) : q.data.job.state === 'voided' ? null : q.data.canComplete ? (
               <>
-                <div className="flex items-center gap-3 border-t border-card-border pt-4">
-                  <Button disabled={!choice || busy || creating !== null} onClick={async () => {
+                <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
+                  <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9" disabled={!choice || busy || creating !== null} onClick={async () => {
                     if (!choice || sending.current) return;
                     sending.current = true;
                     setBusy(true);
