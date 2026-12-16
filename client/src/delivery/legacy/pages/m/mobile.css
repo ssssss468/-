@@ -167,9 +167,40 @@
   scroll-snap-align: center;
 }
 
-.delivery-mobile .debugging-steps button > span:last-child {
+.delivery-mobile .debugging-steps button > .node-label {
   display: block;
   min-height: 36px;
+}
+
+/* Completion text is independent of the blue selected state. */
+.delivery-mobile .work-steps button {
+  height: auto;
+  min-height: 94px;
+  padding-block: 8px;
+}
+
+.delivery-mobile .construction-node-grid,
+.delivery-mobile .construction-node-grid:has(> :nth-child(5):last-child) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  overflow: visible;
+}
+
+.delivery-mobile .construction-node-grid button {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding-inline: 4px;
+}
+
+.delivery-mobile .construction-node-grid .node-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .delivery-mobile footer > .flex,
