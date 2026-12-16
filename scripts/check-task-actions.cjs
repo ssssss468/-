@@ -389,9 +389,9 @@ const fieldView=(state, readOnly=false, subsystemIds=['a'], subsystems=[formalSu
   {revision:2,canEdit:!readOnly,status:'pending_debugging',state:debugging.debuggingState.parse({appointmentAt:time,...state}),
    fields:{source:{},debugMode:'onsite',values:{subsystemIds},subsystems,surveyAttachments:[]}},
   [{values:{},files:{}},false,'checkin','inspection',false,'','',''],{readOnly});
-assert(fieldView({}).labels.includes('出发打卡'));
-assert.match(fieldView({}).html,/现场签到准备/);
-assert.match(fieldView({}).html,/关联子系统：已关联 1 项/);
+assert(fieldView({}).labels.includes('正在定位…'));assert(!fieldView({}).labels.includes('出发打卡'));
+assert(!fieldView({}).html.includes("现场签到准备"));
+assert.match(fieldView({}).html,/已关联 1 项/);
 const associationView=fieldView({},false,[],[]);
 assert(associationView.labels.includes('去关联子系统'));
 assert(!associationView.labels.includes('出发打卡'));
@@ -408,8 +408,8 @@ assert.match(signedView.html,/第 1 次到场时间/);
 assert(signedView.labels.includes('继续现场核查'));
 const revisitView=fieldView({visits:[{...original,at:time,userId:'worker',staffId:'person',signFile:attachment,outAt:'2026-12-10T03:00:00.000Z',outFile:attachment,arrivalHistory:history}]});
 assert.match(revisitView.html,/第 2 次到访/);
-assert(revisitView.labels.includes('出发打卡'));
-assert.match(revisitView.html,/再次到访需重新出发和拍照签到/);
+assert(revisitView.labels.includes('正在定位…'));assert(!revisitView.labels.includes('出发打卡'));
+assert.match(revisitView.html,/再次到访需重新定位签到/);
 assert(!fieldView({},true,[],[]).labels.includes('去关联子系统'));
 assert.doesNotMatch(signedView.html,/113.12345|23.12345|经纬度|位置地图|重新定位/);
 console.log('PASS: construction and on-site check-in prerequisites, archive guidance, revisit, address-only history and read-only access');
