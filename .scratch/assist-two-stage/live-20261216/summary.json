@@ -1,0 +1,26 @@
+{
+  "at": "2026-12-16T06:54:23.183Z",
+  "ticketNo": "SC-202612-063",
+  "recipient": "苏柳方",
+  "revision": 26,
+  "primaryUnchanged": true,
+  "assignmentCompleted": true,
+  "group": {
+    "name": "艾服务｜施工调试服务商确认",
+    "state": "sent",
+    "messageId": "om_x100b7d17009f0534c36e88cb349ebff",
+    "userReadback": true
+  },
+  "personalCopy": {
+    "state": "sent",
+    "messageId": "om_x100b7d17014588f4c0e134da6bd748f",
+    "userReadback": true
+  },
+  "personalNotification": {
+    "state": "sent",
+    "messageId": "om_x100b7d171de08ca8c0151f23fba345f",
+    "userReadback": true
+  },
+  "sameUserAcceptance": true,
+  "independentRoleHandoffTested": false
+}

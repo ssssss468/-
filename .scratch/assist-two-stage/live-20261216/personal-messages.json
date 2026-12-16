@@ -1,0 +1,63 @@
+{
+  "ok": true,
+  "identity": "user",
+  "data": {
+    "messages": [
+      {
+        "chat_id": "oc_33b8be4383b7fd5c460585420b6dc320",
+        "content": "\u003ccard title=\"交付工单：您有新的协助调试任务\"\u003e\n工单号：SC-202612-063\n深圳时间广场招商蛇口总部办公项目智能化工程 交付服务\n您已被指定为协助调试服务商，请查看执行工单。\n[查看执行工单](https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/0e25751b-0f74-4dee-ab37-b9ce727b37b9?category=debugging\u0026task=debugging)\n\u003c/card\u003e",
+        "create_time": "2026-12-16 14:52",
+        "deleted": false,
+        "message_app_link": "https://applink.feishu.cn/client/chat/open?openChatId=oc_33b8be4383b7fd5c460585420b6dc320\u0026position=99",
+        "message_id": "om_x100b7d171de08ca8c0151f23fba345f",
+        "message_position": "99",
+        "msg_type": "interactive",
+        "sender": {
+          "id": "cli_a576adb79db8500b",
+          "id_type": "app_id",
+          "name": "艾服务助手",
+          "open_bot_id": "ou_399d2b74ff687082881697ed030f1c15",
+          "sender_i18n_names": {
+            "en_us": "艾服务助手",
+            "zh_cn": "艾服务助手"
+          },
+          "sender_type": "app",
+          "tenant_key": "11db24611cce9740"
+        },
+        "updated": false
+      },
+      {
+        "chat_id": "oc_33b8be4383b7fd5c460585420b6dc320",
+        "content": "\u003ccard title=\"交付工单：协助调试服务商派单\"\u003e\n工单号：SC-202612-063\n深圳时间广场招商蛇口总部办公项目智能化工程 交付服务\n请填写协助调试服务商。提交后回填工单，并通知所选人员查看执行工单。\n[填写协助调试服务商](https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/debugging-assist/0e25751b-0f74-4dee-ab37-b9ce727b37b9/ba8f2cca-1bf2-402d-8d2f-009ac6068b83)\n\u003c/card\u003e",
+        "create_time": "2026-12-16 14:51",
+        "deleted": false,
+        "message_app_link": "https://applink.feishu.cn/client/chat/open?openChatId=oc_33b8be4383b7fd5c460585420b6dc320\u0026position=98",
+        "message_id": "om_x100b7d17014588f4c0e134da6bd748f",
+        "message_position": "98",
+        "msg_type": "interactive",
+        "sender": {
+          "id": "cli_a576adb79db8500b",
+          "id_type": "app_id",
+          "name": "艾服务助手",
+          "open_bot_id": "ou_399d2b74ff687082881697ed030f1c15",
+          "sender_i18n_names": {
+            "en_us": "艾服务助手",
+            "zh_cn": "艾服务助手"
+          },
+          "sender_type": "app",
+          "tenant_key": "11db24611cce9740"
+        },
+        "updated": false
+      }
+    ],
+    "total": 2
+  },
+  "_notice": {
+    "update": {
+      "command": "lark-cli update",
+      "current": "1.0.100",
+      "latest": "1.0.101",
+      "message": "lark-cli 1.0.101 available, current 1.0.100, run: lark-cli update"
+    }
+  }
+}
