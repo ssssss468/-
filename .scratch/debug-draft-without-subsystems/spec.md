@@ -1,6 +1,6 @@
 # 未关联子系统也可填写和暂存调试资料
 
-Status: in-progress
+Status: done
 
 2026-12-16用户要求取消必须关联子系统才能填写调试任务。开发基点main cb931cb，最新finished release7719856740485991692 @3b0e629。
 

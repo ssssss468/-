@@ -1,0 +1,52 @@
+{
+  "date": "2026-12-16",
+  "source": "production app tenant token; read-only field list using existing configured LARK_APP_ID/LARK_APP_SECRET",
+  "secretOutput": false,
+  "writesPerformed": false,
+  "userCliRead": { "code": 91403, "message": "Forbidden" },
+  "appRead": [
+    {
+      "table": "tbloAMJfYOKuXrxI",
+      "code": 0,
+      "fields": {
+        "业务系统名称": 1,
+        "解决方案标签": 4,
+        "业务系统parkcode": 1,
+        "来源parkcode": 1,
+        "所属项目": 21,
+        "授权有效期": 5,
+        "演示数据": 7,
+        "备注": 1,
+        "原系统项目ID": 1,
+        "软件类型": 1,
+        "实例核实状态": 3
+      },
+      "solutionOptions": ["出入口", "车位引导", "人行门禁", "充电", "城市停车", "其他"],
+      "supportedExecutionOptions": ["出入口", "车位引导", "人行门禁"],
+      "verificationOptions": ["待核实", "已核实"],
+      "projectLinkTable": "tbl9nf9AznlIrZZZ"
+    },
+    {
+      "table": "tbl9nf9AznlIrZZZ",
+      "code": 0,
+      "relevantFields": {
+        "项目名称": 1,
+        "项目编号": 1005,
+        "详细地址": 1,
+        "所属服务网格": 21,
+        "建档来源": 3,
+        "演示数据": 7,
+        "备注": 1,
+        "省": 1,
+        "市": 1,
+        "区／县": 1,
+        "项目指定接单负责人": 18,
+        "接单责任归属": 3,
+        "售后负责经销商": 18
+      },
+      "originOptions": ["交付工单", "经销商授权申请", "历史补录", "演示"],
+      "ownerOptions": ["我方网格负责", "服务商负责", "待核实"]
+    }
+  ],
+  "limit": "field read confirms live schema; it does not prove application record write permission or a successful production archive creation"
+}

@@ -1,0 +1,31 @@
+{
+  "scope": "真实ProviderAssignmentPage组件，隔离HTTP响应，非生产办理",
+  "checks": [
+    "适用需调试工单表单无调试人员及调试交底",
+    "409失败保留施工填写和已选项",
+    "提交完成态只显示施工结果",
+    "页面提交不发送任何调试字段",
+    "页面提交不发送任何调试字段",
+    "刷新后施工结果仍回显",
+    "390px手机宽度不横向溢出"
+  ],
+  "requests": [
+    {
+      "constructionProviderId": "55555555-5555-4555-8555-555555555555",
+      "constructionStaffId": "22222222-2222-4222-8222-222222222222",
+      "constructionChecklistUrl": "https://example.test/budget",
+      "constructionProjectList": "隔离施工交底.pdf",
+      "constructionProjectListUrl": "https://example.test/construction.pdf",
+      "revision": 1
+    },
+    {
+      "constructionProviderId": "55555555-5555-4555-8555-555555555555",
+      "constructionStaffId": "22222222-2222-4222-8222-222222222222",
+      "constructionChecklistUrl": "https://example.test/budget",
+      "constructionProjectList": "隔离施工交底.pdf",
+      "constructionProjectListUrl": "https://example.test/construction.pdf",
+      "revision": 1
+    }
+  ],
+  "limitation": "首轮409隔离响应为顶层message，因此页面显示兜底错误；已修fixture为真实error.message结构，实际服务错误契约未变"
+}

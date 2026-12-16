@@ -14,7 +14,7 @@ import { ResponsibilityBatchCreateService } from './responsibility-batch-create.
 import { ProjectSetupService } from './project-setup.service';
 @Module({
   controllers: [ServiceCenterController, AdminPermissionsController],
-  exports: [BaseRepository, SubsystemCatalogService],
+  exports: [BaseRepository, SubsystemCatalogService, ProjectSetupService],
   providers: [
     ServiceCenterService,
     BaseRepository,

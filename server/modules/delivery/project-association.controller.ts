@@ -11,5 +11,5 @@ export class ProjectAssociationController {
  @Get(':id/ticket') ticketView(@Param('id')id:string,@Req()r:Request){return this.service.ticketView(id,r.userContext.userId,r.userContext.roles??[]);}
  @Get(':id/projects') projects(@Param('id')id:string,@Query('keyword')q='',@Query('cursor')cursor:string,@Req()r:Request){return this.service.projects(id,r.userContext.userId,r.userContext.roles??[],q,cursor);}
  @Post(':id/notify') @CanRole(['aiservice_admin']) notify(@Param('id')id:string,@Req()r:Request){return this.service.notify(id,r.userContext.userId);}
- @Post(':id/complete') complete(@Param('id')id:string,@Body()b:unknown,@Req()r:Request){return this.service.complete(id,b,r.userContext.userId);}
+ @Post(':id/complete') complete(@Param('id')id:string,@Body()b:unknown,@Req()r:Request){return this.service.complete(id,b,r.userContext.userId,r.userContext.roles??[]);}
 }
