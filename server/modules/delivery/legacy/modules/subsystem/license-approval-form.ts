@@ -274,13 +274,17 @@ export function buildLicenseApprovalForm(
       if (!blank(extras[widget.id])) errors.push(`「${widget.name}」由审批或授权办理人填写`);
       continue;
     }
+      if (['云车场通道明细', '项目信息及车场编码'].includes(widget.name) && !blank(extras[widget.id])) {
+        errors.push(`「${widget.name}」必须通过正式来源选择，不能手填审批明细`);
+      }
     // Established application fields retain the saved request's canonical values.
     const protectedIdentity = [
       '艾服务申请人', '艾服务订单编号', '艾服务单据创建时间日期', '申请文件',
       '申请类型', '软件类型', '注册类型', '项目名称', '车场编码',
       '服务单位', '合同编号', '合同客户名', '合同项目名', '销售负责人',
       '设备品牌', '其他设备品牌名', 'mac地址', 'MPGS类型', '云门禁类型',
-      '授权时间', '有效天数', '项目编号', '项目序列号', '申请功能',
+        '授权时间', '有效天数', '项目编号', '项目序列号', '申请功能',
+        '云车场通道明细', '项目信息及车场编码',
     ].includes(widget.name);
     raw[widget.id] = protectedIdentity ? mapped[widget.name] : extras[widget.id] ?? mapped[widget.name];
   }

@@ -92,6 +92,7 @@ const common = {
 };
 function controller(db) {
   const approval = {
+    preflight: async () => ({ missing: [], errors: [] }),
     syncInstance: async () => ({ changed: false }),
     createInstance: async id => {
       const row = db.tables.dly_license_apply.find(item => item.id === id);
