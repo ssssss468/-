@@ -1,0 +1,33 @@
+{
+  "at": "2026-12-16T13:02:46.408Z",
+  "release": {
+    "commit_id": "4730e059020801d41fdc4e775bbab8ee29b3860e",
+    "created_at": "1797425936000",
+    "creator": {
+      "email": "suliufang@akeparking.cn",
+      "username": "苏柳方"
+    },
+    "error_logs": [],
+    "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+    "release_id": "7719885539461188634",
+    "status": "finished",
+    "updated_at": "1797426004000"
+  },
+  "legacy": {
+    "text": "妙搭生成\n艾服务\n项目管理\n项目列表\n子系统管理\n软件授权申请\n服务责任台账\n工单管理\n我的工单\n交付工单\n售后工单\n档案管理\n运营／使用方\n联系人\n服务商\n服务人员\n服务网格\n权限配置\n艾服务工作台\n资料管理\n返回交付工单\n关联合同与项目\n待关联项目\nSC-202612-065 · 办理人：艾服务｜项目关联群（新）\n项目名称\n请选择项目档案中的项目\n新建项目\n刷新\n销售合同\nAKE-X202612-125 · 宝鼎科技园停车场（增补）\n工单号\nSC-202612-065\n工单标题\n宝鼎科技园停车场（增补） 交付服务\n工单状态\n待关联项目\n当前节点\n—\n销售员\n柳路\n服务等级\n—\n施工要求\n需施工\n调试要求\n需调试\n验收要求\n—\n预期施工\n2026-12-17T01:00:00.000Z ~ 2026-12-17T10:00:00.000Z\n服务地址\n广东省佛山市禅城区祖庙街道祖庙路21号\n项目负责人\n霍志滢\n现场联系人\n苏柳方【PC-H5联通测试勿施工】 · 测试单，请勿联系或安排施工\n运营方/管理方\n【测试勿施工】PC修改后H5关闭重开实时回读-20261216-v3\n确认关联并回填工单",
+    "assets": [
+      "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/4730e059020801d41fdc4e775bbab8ee29b3860e/client/assets/index-BCNXJSSB.js"
+    ],
+    "hasProjectSelector": true,
+    "hasGridCreate": false
+  },
+  "provider": {
+    "text": "妙搭生成\n艾服务\n项目管理\n项目列表\n子系统管理\n软件授权申请\n服务责任台账\n工单管理\n我的工单\n交付工单\n售后工单\n档案管理\n运营／使用方\n联系人\n服务商\n服务人员\n服务网格\n权限配置\n艾服务工作台\n资料管理\n返回交付工单\n确认施工服务商\n\n工单号：SC-202612-064\n\n项目名称：【演示】星河商业中心\n\n查看工单\n\n服务商已确认并回填工单\n\n施工服务商：苏柳方\n\n施工清单：点击查看文档\n\n施工交底资料：智慧停车施工技术交底卡.pdf",
+    "assets": [
+      "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/4730e059020801d41fdc4e775bbab8ee29b3860e/client/assets/index-BCNXJSSB.js"
+    ],
+    "labels": []
+  },
+  "writes": 0,
+  "notifications": 0
+}

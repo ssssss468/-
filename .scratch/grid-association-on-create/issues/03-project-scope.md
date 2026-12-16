@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: backend-implemented-awaiting-dom-and-production
+Execution: released-service-and-dom-verified-live-grid-handoff-open
 
 - [ ] 候选、搜索、分页、详情、建议和保存服务端统一限制本人网格；伪造跨网格ID被拒绝。
 - [ ] 先网格过滤再按真实项目地址匹配；不以同区县代替项目地址匹配。

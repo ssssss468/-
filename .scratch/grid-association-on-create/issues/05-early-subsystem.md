@@ -5,7 +5,7 @@
 **Blocked by:** 02 — 建单后立即通知服务地址对应网格员；03 — 本人网格项目筛选与地址建议。
 
 **Status:** ready-for-agent
-Execution: backend-implemented-awaiting-dom-and-production
+Execution: released-service-and-dom-verified-live-association-write-open
 
 - [ ] 本单网格员可在适用准备期办理，不再要求主节点已到调试；任务和读取权限同时生效。
 - [ ] 正式子系统候选仅来自已关联项目的正式Base，跨项目伪造ID被拒。
