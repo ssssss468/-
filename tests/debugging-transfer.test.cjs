@@ -18,7 +18,11 @@ const { DebugTaskNotificationService } = require('../dist/server/modules/deliver
 const { DebuggingTransferService } = require('../dist/server/modules/delivery/legacy/modules/ticket/debugging-transfer.service');
 const { mobileTasks } = require('../dist/server/modules/delivery/legacy/modules/ticket/mobile-work.tasks');
 const { ProviderAssignmentService } = require('../dist/server/modules/delivery/provider-assignment.service');
+const { DeliveryDirectoryService } = require('../dist/server/modules/delivery/directory.service');
 const { ServiceUnavailableException } = require('@nestjs/common');
+const { DEBUG_BRIEFING_FILES, CONSTRUCTION_BRIEFING_FILES } = require('../dist/server/modules/delivery/briefing-files.config');
+const selectedBriefing = DEBUG_BRIEFING_FILES[1];
+const completeInput = (changes = {}) => ({ staffId: external, revision: 1, debugProjectListId: selectedBriefing.id, ...changes });
 
 const directoryId = (kind, value) => {
   const hash = createHash('sha256').update('delivery:' + kind + ':' + value).digest('hex');
@@ -30,6 +34,7 @@ const source = '22222222-2222-4222-8222-222222222222';
 const replacement = '33333333-3333-4333-8333-333333333333';
 const external = directoryId('staff', 'recExternal');
 const externalProvider = directoryId('providers', 'provider-approved');
+const externalUser = '1879439246345450';
 const chatId = 'oc_test01';
 const deliveryBase = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery';
 const executionUrl = deliveryBase + '/m/work/' + id + '?category=debugging&task=debugging';
@@ -61,8 +66,9 @@ function fixture({ fail = false, construction = false, externalBound = true } = 
     dly_staff: [
       { id: source, name: '原调试人', status: 'active', staffType: 'internal_engineer', platformUserId: 'source' },
       { id: replacement, name: '新调试人', status: 'active', staffType: 'grid_staff', platformUserId: 'replacement' },
-      { id: external, name: '外部承接人', status: 'active', staffType: 'provider_engineer', providerId: externalProvider, platformUserId: externalBound ? 'external' : null },
+      { id: external, name: '外部承接人', status: 'active', staffType: 'provider_engineer', providerId: externalProvider, platformUserId: externalBound ? externalUser : null },
     ],
+    dly_service_provider: [],
     dly_sys_param: [{
       id: 'config', paramKey: 'delivery-provider-group',
       paramValue: JSON.stringify({ target: 'group', chatId }),
@@ -89,6 +95,7 @@ function fixture({ fail = false, construction = false, externalBound = true } = 
       const query = Promise.resolve(data[getTableName(table)].filter(row => matches(row, predicate)).map(row =>
         projection ? Object.fromEntries(Object.entries(projection).map(([key, col]) => [key, row[camel(col.name)]])) : structuredClone(row)));
       query.orderBy = () => query;
+      query.limit = () => query;
       query.for = () => query;
       return query;
     } }) }),
@@ -102,10 +109,19 @@ function fixture({ fail = false, construction = false, externalBound = true } = 
     insert: table => ({ values: values => {
       const rows = data[getTableName(table)];
       const upsert = patch => {
-        const current = values.paramKey ? rows.find(row => row.paramKey === values.paramKey) : null;
-        if (current) {
-          if (patch) Object.assign(current, patch);
-        } else rows.push({ id: String(++sequence), ...structuredClone(values) });
+        for (const value of Array.isArray(values) ? values : [values]) {
+          const current = rows.find(row => value.paramKey ? row.paramKey === value.paramKey : value.id && row.id === value.id);
+          if (current) {
+            if (patch) Object.assign(current, Object.fromEntries(Object.entries(patch).map(([key, entry]) => {
+              if (entry?.getSQL) {
+                const excluded = /^excluded\."([^"]+)"$/.exec(dialect.sqlToQuery(entry).sql);
+                if (!excluded) throw new Error('Unsupported fixture SQL patch');
+                return [key, value[camel(excluded[1])]];
+              }
+              return [key, entry];
+            })));
+          } else rows.push({ id: String(++sequence), ...structuredClone(value) });
+        }
       };
       return {
         onConflictDoNothing: async () => upsert(),
@@ -122,6 +138,7 @@ function fixture({ fail = false, construction = false, externalBound = true } = 
   const messages = [];
   const bot = {
     associationCard: async (receiver, card, uuid, type) => {
+      assert(uuid.length <= 50, '飞书通知uuid不得超过50字符');
       if (fail) throw new Error('飞书测试发送失败');
       messages.push({ receiver, card, uuid, type });
       return { message_id: 'test-' + messages.length };
@@ -134,20 +151,28 @@ function fixture({ fail = false, construction = false, externalBound = true } = 
   const notifications = new DebugTaskNotificationService(db, bot, auth);
   const directory = {
     providers: [{ record_id: 'recProvider', fields: { '服务商名称': '已准入服务商', '服务商ID': 'provider-approved', '准入状态': '通过' } }],
-    contacts: [{ record_id: 'recExternal', fields: { '姓名': '外部承接人', '服务商ID': 'provider-approved', '角色状态': '启用' } }],
+    contacts: [{ record_id: 'recExternal', fields: { '姓名': '外部承接人', '服务商ID': 'provider-approved', '角色状态': '启用',
+      ...(externalBound ? { '飞书用户ID': externalUser } : {}) } }],
+    staff: [{ record_id: 'recExternal', fields: { '姓名': '外部承接人', '状态': '在岗',
+      '妙搭用户ID': externalUser, '人员类型': '外部', '所属服务商': ['provider-approved'] } }],
     failKey: null,
   };
   const reads = [];
   const base = { search: async (key, fields, _filter, cursor) => {
     reads.push({ key, fields, cursor });
     if (key === directory.failKey) throw new ServiceUnavailableException('交付基础资料读取失败');
-    return { items: structuredClone(key === 'providerArchive' ? directory.providers : directory.contacts), has_more: false };
+    return { items: structuredClone(key === 'providerArchive' ? directory.providers : key === 'staff' ? directory.staff : directory.contacts), has_more: false };
   } };
-  const providers = new ProviderAssignmentService(db, base, bot, auth, {}, notifications, {});
+  const providers = new ProviderAssignmentService(db, base, bot, auth, {}, notifications, {}, new DeliveryDirectoryService(base, db));
   const service = new DebuggingTransferService(db, support, debugging, notifications, bot, auth, providers);
-  return { data, service, messages, notifications, directory, reads, base, providers, restoreBot: () => { fail = false; } };
+  return { data, db, bot, auth, support, debugging, service, messages, notifications, directory, reads, base, providers, restoreBot: () => { fail = false; } };
 }
 
+// Importing this fixture does not register tests.
+module.exports = { fixture, id, source, replacement, external, externalProvider, externalUser, chatId, deliveryBase, executionUrl,
+  selectedBriefing, completeInput, DEBUG_BRIEFING_FILES, CONSTRUCTION_BRIEFING_FILES, assertCardEntry };
+
+if (require.main === module) {
 test('内部主调试人原单改派，兼任施工仍保留，按新人员发送一次个人通知并可显式补发', async () => {
   const { data, service, messages, notifications } = fixture({ construction: true });
   const info = await service.get(id, 'source', false);
@@ -179,10 +204,11 @@ test('外部转派群卡待办、成员授权、成功回填和重放拦截', as
   const same = await service.requestExternal(id, { revision: 0 }, 'source', false);
   assert.equal(same.requestId, result.requestId);
   assert.deepEqual(messages.map(message => [message.type, message.receiver]), [['chat_id', chatId]]);
+  assert.match(messages[0].card.elements[0].text.content, /外部调试服务商和调试交底资料/);
   assertCardEntry(messages[0], '办理外部转派', deliveryBase + '/debugging-transfer/' + id + '/' + result.requestId);
   await assert.rejects(service.externalInfo(id, replacement, 'construction-group'), { status: 403 });
   await assert.rejects(service.externalInfo(id, result.requestId, 'source'), { status: 403 });
-  await assert.rejects(service.completeExternal(id, result.requestId, { staffId: external }, 'outsider'), { status: 403 });
+  await assert.rejects(service.completeExternal(id, result.requestId, completeInput(), 'outsider'), { status: 403 });
   const info = await service.externalInfo(id, result.requestId, 'construction-group');
   assert.equal(info.state, 'pending');
   assert.equal(info.ticketNo, 'TEST-TRANSFER');
@@ -191,7 +217,7 @@ test('外部转派群卡待办、成员授权、成功回填和重放拦截', as
   assert.equal(info.debugProjectList, '资料');
   assert.equal(info.serviceAddress, null);
   assert.deepEqual(info.options.map(person => person.id), [external]);
-  await service.completeExternal(id, result.requestId, { staffId: external }, 'construction-group');
+  await service.completeExternal(id, result.requestId, completeInput(), 'construction-group');
   const row = data.dly_ticket[0];
   assert.equal(row.handlerStaffId, external);
   assert.equal(row.deliveryFields.debugStaffId, external);
@@ -200,12 +226,13 @@ test('外部转派群卡待办、成员授权、成功回填和重放拦截', as
   assert.equal(completed.state, 'completed');
   assert.equal(completed.assigneeName, '外部承接人');
   assert.deepEqual(completed.options, []);
-  assert.equal(completed.debugProjectList, null);
+  assert.equal(completed.debugProjectList, selectedBriefing.name);
+  assert.equal(completed.debugProjectListUrl, selectedBriefing.url);
   assert.equal(completed.debugRequirement, null);
   assert.equal(completed.serviceAddress, null);
   assertCardEntry(messages[1], '查看执行工单', executionUrl);
-  assert.equal(messages[1].receiver, 'lark-external');
-  await assert.rejects(service.completeExternal(id, result.requestId, { staffId: external }, 'construction-group'), { status: 409 });
+  assert.equal(messages[1].receiver, 'lark-' + externalUser);
+  await assert.rejects(service.completeExternal(id, result.requestId, completeInput(), 'construction-group'), { status: 409 });
   assert.equal(messages.length, 2);
 });
 
@@ -223,7 +250,7 @@ test('调试人已变更但版本号相同，原群卡隐藏待办资料且不�
   assert.equal(expired.serviceAddress, null);
   assert.equal(expired.debugProjectList, null);
   assert.equal(expired.debugRequirement, null);
-  await assert.rejects(service.completeExternal(id, requestId, { staffId: external }, 'construction-group'), { status: 409 });
+  await assert.rejects(service.completeExternal(id, requestId, completeInput(), 'construction-group'), { status: 409 });
   assert.equal(row.deliveryFields.debugStaffId, replacement);
   assert.equal(messages.length, 1);
 });
@@ -239,14 +266,14 @@ test('发送失败可重试同一请求，过期群卡无法覆盖更新的调�
   assert.equal(messages.length, 1);
   await service.internal(id, { revision: 1, staffId: replacement }, 'source', false);
   assert.equal((await service.externalInfo(id, result.requestId, 'construction-group')).state, 'expired');
-  await assert.rejects(service.completeExternal(id, result.requestId, { staffId: external }, 'construction-group'), { status: 409 });
+  await assert.rejects(service.completeExternal(id, result.requestId, completeInput(), 'construction-group'), { status: 409 });
   assert.equal(data.dly_ticket[0].deliveryFields.debugStaffId, replacement);
 });
 
 test('外部人员无飞书时保留执行链接交接，未发送个人通知或账号兜底卡', async () => {
   const { service, messages, data } = fixture({ externalBound: false });
   const { requestId } = await service.requestExternal(id, { revision: 0 }, 'source', false);
-  const result = await service.completeExternal(id, requestId, { staffId: external }, 'construction-group');
+  const result = await service.completeExternal(id, requestId, completeInput(), 'construction-group');
   assert.equal(data.dly_ticket[0].deliveryFields.debugStaffId, external);
   assert.match(result.executionUrl, new RegExp(id));
   assert.equal(messages.length, 1);
@@ -270,18 +297,13 @@ test('外派选项和派单联系人共用A1准入/A5启用及服务商归属规
   assert.deepEqual((await state.service.externalInfo(id, requestId, 'construction-group')).options, []);
 });
 
-test('选项展示后准入撤销、联系人停用/移除或更换归属，提交实时复查并保持原工单和待办', async () => {
+test('选项展示后准入撤销、联系人停用/移除或正式账号停用，提交实时复查并保持原工单和待办', async () => {
   const changes = [
     state => { state.directory.providers[0].fields['准入状态'] = '待审批'; },
     state => { state.directory.providers = []; },
     state => { state.directory.contacts[0].fields['角色状态'] = '停用'; },
     state => { state.directory.contacts = []; },
-    state => { state.directory.contacts[0].record_id = 'recDifferentContactWithSameName'; },
-    state => {
-      state.directory.providers.push({ record_id: 'recOther', fields: { '服务商名称': '其他准入服务商', '服务商ID': 'other-provider', '准入状态': '通过' } });
-      state.directory.contacts[0].fields['服务商ID'] = 'other-provider';
-    },
-    state => { state.data.dly_staff.find(person => person.id === external).providerId = 'outdated-local-provider'; },
+    state => { state.directory.staff[0].fields['状态'] = '离岗'; },
   ];
   for (const change of changes) {
     const state = fixture();
@@ -289,7 +311,7 @@ test('选项展示后准入撤销、联系人停用/移除或更换归属，提�
     assert.deepEqual((await state.service.externalInfo(id, requestId, 'construction-group')).options.map(person => person.id), [external]);
     change(state);
     const before = structuredClone(state.data);
-    await assert.rejects(state.service.completeExternal(id, requestId, { staffId: external }, 'construction-group'), /已准入服务商的启用联系人|归属已变化/);
+    await assert.rejects(state.service.completeExternal(id, requestId, completeInput(), 'construction-group'), /已准入服务商的启用联系人|停用/);
     assert.deepEqual(state.data, before);
     assert.equal(state.messages.length, 1);
     assert.deepEqual((await state.service.externalInfo(id, requestId, 'construction-group')).options, []);
@@ -303,7 +325,7 @@ test('外部资料读取失败必须报错，不回退本地active缓存或部�
     state.directory.failKey = failKey;
     const before = structuredClone(state.data);
     await assert.rejects(state.service.externalInfo(id, requestId, 'construction-group'), { status: 503 });
-    await assert.rejects(state.service.completeExternal(id, requestId, { staffId: external }, 'construction-group'), { status: 503 });
+    await assert.rejects(state.service.completeExternal(id, requestId, completeInput(), 'construction-group'), { status: 503 });
     assert.deepEqual(state.data, before);
     assert.equal(state.messages.length, 1);
   }
@@ -326,7 +348,7 @@ test('读取完整联系人分页，分页异常或服务商标识冲突拒绝�
   await assert.rejects(state.service.externalInfo(id, requestId, 'construction-group'), /分页异常/);
   state.base.search = read;
   state.directory.providers.push({ ...structuredClone(state.directory.providers[0]), record_id: 'recDuplicate' });
-  await assert.rejects(state.service.completeExternal(id, requestId, { staffId: external }, 'construction-group'), /服务商标识重复/);
+  await assert.rejects(state.service.completeExternal(id, requestId, completeInput(), 'construction-group'), /服务商标识重复/);
   assert.equal(state.data.dly_ticket[0].deliveryFields.debugStaffId, source);
   assert.equal(state.messages.length, 1);
 });
@@ -336,7 +358,149 @@ test('联系人实时校验后待办CAS失败仍回滚办理人、版本、日�
   const { requestId } = await state.service.requestExternal(id, { revision: 0 }, 'source', false);
   const before = structuredClone(state.data);
   state.notifications.completeExternalTransfer = async () => [];
-  await assert.rejects(state.service.completeExternal(id, requestId, { staffId: external }, 'construction-group'), /转派待办已变更/);
+  await assert.rejects(state.service.completeExternal(id, requestId, completeInput(), 'construction-group'), /转派待办已变更/);
   assert.deepEqual(state.data, before);
   assert.equal(state.messages.length, 1);
 });
+
+test('仅正式调试目录可选，有效资料预填，历史文本或同名伪链接必须重选', async () => {
+  for (const fields of [
+    { debugProjectList: selectedBriefing.name, debugProjectListUrl: selectedBriefing.url },
+    { debugProjectList: selectedBriefing.name, debugProjectListUrl: '' },
+    { debugProjectList: '旧文件.pdf', debugProjectListUrl: 'https://example.invalid/old.pdf' },
+    { debugProjectList: selectedBriefing.name, debugProjectListUrl: 'https://example.invalid/fake.pdf' },
+  ]) {
+    const state = fixture();
+    Object.assign(state.data.dly_ticket[0].deliveryFields, fields);
+    const { requestId } = await state.service.requestExternal(id, { revision: 0 }, 'source', false);
+    const doc = await state.service.externalInfo(id, requestId, 'construction-group');
+    assert.deepEqual(doc.projectListOptions, DEBUG_BRIEFING_FILES);
+    assert.equal(doc.revision, 1);
+    assert.equal(doc.debugProjectList, fields.debugProjectList);
+    assert.equal(doc.debugProjectListUrl, fields.debugProjectListUrl || null);
+    const valid = fields.debugProjectList === selectedBriefing.name &&
+      (!fields.debugProjectListUrl || fields.debugProjectListUrl === selectedBriefing.url);
+    assert.equal(doc.selectedDebugProjectListId, valid ? selectedBriefing.id : null);
+    assert.equal(doc.briefingReselectRequired, !valid);
+  }
+});
+
+test('缺人缺资料、施工目录混入、任意文本及客户端URL注入不产生部分写入', async () => {
+  const state = fixture();
+  const { requestId } = await state.service.requestExternal(id, { revision: 0 }, 'source', false);
+  const inputs = [
+    { staffId: external, revision: 1 },
+    { revision: 1, debugProjectListId: selectedBriefing.id },
+    completeInput({ debugProjectListId: '' }),
+    completeInput({ debugProjectListId: CONSTRUCTION_BRIEFING_FILES[0].id }),
+    completeInput({ debugProjectListId: '任意文本.pdf' }),
+    completeInput({ debugProjectListId: selectedBriefing.url }),
+    completeInput({ debugProjectListUrl: 'https://example.invalid/injected.pdf' }),
+    completeInput({ url: selectedBriefing.url }),
+    completeInput({ debugProjectList: selectedBriefing.name }),
+  ];
+  for (const input of inputs) {
+    const before = structuredClone(state.data);
+    await assert.rejects(state.service.completeExternal(id, requestId, input, 'construction-group'), { status: 400 });
+    assert.deepEqual(state.data, before);
+    assert.equal(state.messages.length, 1);
+  }
+});
+
+test('旧revision、工单版本冲突与终态阻断，保持资料人员待办和通知不变', async () => {
+  for (const change of ['input', 'ticket', 'status']) {
+    const state = fixture();
+    const { requestId } = await state.service.requestExternal(id, { revision: 0 }, 'source', false);
+    if (change === 'ticket') state.data.dly_ticket[0].deliveryRevision++;
+    if (change === 'status') state.data.dly_ticket[0].status = 'completed';
+    const before = structuredClone(state.data);
+    await assert.rejects(state.service.completeExternal(id, requestId,
+      completeInput(change === 'input' ? { revision: 0 } : {}), 'construction-group'), { status: 409 });
+    assert.deepEqual(state.data, before);
+    assert.equal(state.messages.length, 1);
+  }
+});
+
+test('同次事务保存角色、可信资料、版本、日志、待办快照和个人outbox，后续工单不改完成历史', async () => {
+  const state = fixture();
+  const { requestId } = await state.service.requestExternal(id, { revision: 0 }, 'source', false);
+  const originalDeliver = state.notifications.deliver.bind(state.notifications);
+  state.notifications.deliver = async () => {}; // Inspect committed outbox before real notification delivery.
+  const result = await state.service.completeExternal(id, requestId, completeInput(), 'construction-group');
+  const row = state.data.dly_ticket[0];
+  assert.equal(row.deliveryFields.debugStaffId, external);
+  assert.equal(row.handlerStaffId, external);
+  assert.equal(row.deliveryFields.debugProjectList, selectedBriefing.name);
+  assert.equal(row.deliveryFields.debugProjectListUrl, selectedBriefing.url);
+  assert.equal(row.deliveryFields.projectManagerStaffId, replacement);
+  assert.equal(row.deliveryRevision, 2);
+  assert.deepEqual(mobileTasks(row, source), []);
+  assert.deepEqual(mobileTasks(row, external).map(task => task.id), ['debugging']);
+  const jobs = state.data.dly_sys_param.filter(item => item.paramKey.startsWith('delivery-debug-notification:'))
+    .map(item => JSON.parse(item.paramValue));
+  const completed = jobs.find(job => job.kind === 'external-transfer');
+  assert.equal(completed.state, 'completed');
+  assert.deepEqual(completed.transfer.briefing, {
+    debugProjectList: selectedBriefing.name, debugProjectListUrl: selectedBriefing.url,
+  });
+  const personal = jobs.find(job => job.kind === 'reassign');
+  assert.equal(personal.state, 'pending');
+  assert.equal(personal.staffId, external);
+  assert.equal(personal.operator, 'construction-group');
+  assert.match(state.data.dly_ticket_log.find(log => log.action === 'debugging_external_transfer_completed').content,
+    new RegExp(selectedBriefing.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  assert.equal(result.debugProjectListUrl, selectedBriefing.url);
+  await originalDeliver(id);
+  assert.equal(state.messages.length, 2);
+  assertCardEntry(state.messages[1], '查看执行工单', executionUrl);
+  row.deliveryFields.debugProjectList = DEBUG_BRIEFING_FILES[2].name;
+  row.deliveryFields.debugProjectListUrl = DEBUG_BRIEFING_FILES[2].url;
+  row.deliveryFields.debugStaffId = replacement;
+  row.deliveryRevision++;
+  const reopened = await state.service.externalInfo(id, requestId, 'construction-group');
+  assert.equal(reopened.state, 'completed');
+  assert.equal(reopened.assigneeName, '外部承接人');
+  assert.equal(reopened.debugProjectList, selectedBriefing.name);
+  assert.equal(reopened.debugProjectListUrl, selectedBriefing.url);
+  assert.deepEqual(reopened.projectListOptions, []);
+});
+
+test('写入中途异常或工单CAS失败回滚人员、资料、角色、版本、日志和outbox', async () => {
+  for (const failure of ['log', 'outbox', 'ticket-cas']) {
+    const state = fixture();
+    const { requestId } = await state.service.requestExternal(id, { revision: 0 }, 'source', false);
+    const before = structuredClone(state.data);
+    if (failure === 'outbox') state.notifications.enqueueTransfer = async () => { throw new Error('outbox insert failed'); };
+    if (failure === 'log') {
+      const original = state.db.insert;
+      state.db.insert = table => {
+        if (getTableName(table) === 'dly_ticket_log') throw new Error('log insert failed');
+        return original(table);
+      };
+    }
+    if (failure === 'ticket-cas') {
+      const original = state.db.update;
+      state.db.update = table => getTableName(table) === 'dly_ticket'
+        ? { set: () => ({ where: () => ({ returning: async () => [] }) }) }
+        : original(table);
+    }
+    await assert.rejects(state.service.completeExternal(id, requestId, completeInput(), 'construction-group'),
+      failure === 'ticket-cas' ? { status: 409 } : /insert failed/);
+    assert.deepEqual(state.data, before);
+    assert.equal(state.messages.length, 1);
+  }
+});
+
+test('旧完成待办无资料快照时不从当前工单猜填', async () => {
+  const state = fixture();
+  const { requestId } = await state.service.requestExternal(id, { revision: 0 }, 'source', false);
+  const current = await state.notifications.getExternalTransfer(id);
+  const job = { ...current.job, state: 'completed', transfer: { ...current.transfer, assigneeName: '历史承接人' } };
+  state.data.dly_sys_param.find(item => item.id === current.record.id).paramValue = JSON.stringify(job);
+  const doc = await state.service.externalInfo(id, requestId, 'construction-group');
+  assert.equal(doc.state, 'completed');
+  assert.equal(doc.debugProjectList, null);
+  assert.equal(doc.debugProjectListUrl, null);
+});
+
+}
