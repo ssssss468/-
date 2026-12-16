@@ -308,3 +308,20 @@ test('controlled Base write uses the subsystem table, one field and verifies the
     larkModule.callLarkJson = original;
   }
 });
+
+test('reconciliation of an already-written target also invalidates old directory caches', async () => {
+  class RecoveredBase extends BaseRepository {
+    configured() { return true; }
+    async get() { return { record_id: 'recMain', fields: {
+      '业务系统parkcode': 'MAIN-A', '业务系统名称': '主子系统', '所属项目': ['recProject'],
+    } }; }
+  }
+  const repository = new RecoveredBase();
+  let cleared = 0;
+  repository.reads.invalidateArchives = async () => { cleared++; };
+  const result = await repository.writeApprovedSubsystemParkCode('recMain', 'MAIN-A', {
+    projectId: 'recProject', name: '主子系统',
+  });
+  assert.equal(result.result, 'already');
+  assert.equal(cleared, 1);
+});

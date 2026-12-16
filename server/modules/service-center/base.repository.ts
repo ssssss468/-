@@ -241,8 +241,10 @@ export class BaseRepository {
       text(before.fields['业务系统名称']).trim() !== expected.name)
       throw new BadRequestException('正式子系统所属项目或名称已改变，请核实原申请关联');
     const previous = text(before.fields['业务系统parkcode']).trim();
-    if (previous === parkCode) return { result: 'already', row: before, previous };
-    if (previous) return { result: 'conflict', row: before, previous };
+    if (previous) {
+      await this.reads.invalidateArchives();
+      return { result: previous === parkCode ? 'already' : 'conflict', row: before, previous };
+    }
     const result: NativeResult = await callLarkJson(
       { operation: 'bitable.appTableRecord.update' },
       (client: Client) => client.request<NativeResult>({
