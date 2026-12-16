@@ -1,0 +1,24 @@
+{
+  "projectAbsent": true,
+  "attempts": [
+    {
+      "value": "",
+      "posts": 0,
+      "error": true
+    },
+    {
+      "value": "   ",
+      "posts": 0,
+      "error": true
+    },
+    {
+      "value": "  隔离运营管理单位  ",
+      "posts": 1,
+      "error": false
+    }
+  ],
+  "stored": "隔离运营管理单位",
+  "contactPreserved": true,
+  "maxLength": 2000,
+  "text": "新建交付工单\n基础信息\n销售合同 *\nQA · 隔离合同\n销售员 *\n隔离销售\n服务等级\n请选择服务等级\nSLA-A\nSLA-B\nSLA-C\n\n施工要求\n\n无需施工\n\n调试要求\n\n无需调试\n验收要求\n无需验收\n服务信息\n服务地址 *\n地图选址\n\n已识别：广东省 佛山市 禅城区 祖庙街道（经度 113.1，纬度 23）\n\n经纬度 *\n\n113.1，23\n车场联系人 *\n车场联系人联系方式 *\n运营方/管理方 *\n\n项目负责人 *\n\n隔离负责人\n取消\n创建工单\nClose"
+}
