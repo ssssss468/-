@@ -1,6 +1,7 @@
 import ConstructionReviewPage from './delivery/ConstructionReviewPage';
 import DebuggingReviewPage from './delivery/DebuggingReviewPage';
 import DebuggingTransferPage from './delivery/DebuggingTransferPage';
+import DebuggingAssistAssignmentPage from './delivery/DebuggingAssistAssignmentPage';
 import DebuggingAssistTriggerPage from './delivery/DebuggingAssistTriggerPage';
 
 import ProviderAssignmentPage from './delivery/ProviderAssignmentPage';
@@ -37,6 +38,7 @@ const RoutesComponent = () => {
   return (
     <Routes><Route path="delivery/construction-review/:id" element={<ConstructionReviewPage/>}/>
       <Route path="delivery/debugging-review/:id" element={<DebuggingReviewPage/>}/>
+      <Route path="delivery/debugging-assist/:id/:requestId" element={<DebuggingAssistAssignmentPage/>}/>
       <Route path="delivery/debugging-assist" element={<DebuggingAssistTriggerPage/>}/>
       <Route path="delivery/debugging-transfer/:id/:requestId" element={<DebuggingTransferPage/>}/>
       <Route path="delivery/m" element={<DeliveryMobile/>}/>
