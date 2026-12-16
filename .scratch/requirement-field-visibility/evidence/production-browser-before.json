@@ -1,0 +1,19 @@
+{
+  "ticket": "SC-202612-067",
+  "present": {
+    "服务商信息": true,
+    "施工服务商": true,
+    "调试服务商": true,
+    "协助调试服务商": true,
+    "预期施工开始时间": true,
+    "预期施工结束时间": true,
+    "施工清单": true,
+    "施工交底资料": true,
+    "调试交底资料": true
+  },
+  "basis": {
+    "construction": true,
+    "debugging": true
+  },
+  "basicBeforeProviders": true
+}

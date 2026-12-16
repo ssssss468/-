@@ -396,7 +396,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       contractName: c?.title ?? '',
       salesName: source?.salesName ?? '',
       serviceLevel: values.serviceLevel,
-      constructionText: row.needConstruction ? '需施工' : '无需施工',
+        constructionText: row.needConstruction == null ? '' : row.needConstruction ? '需施工' : '无需施工',
       debugText: debugModeLabel(row.dispatchMode),
       acceptanceText: source?.acceptanceRequirement
         ? ACCEPTANCE_REQUIREMENT_LABELS[source.acceptanceRequirement]

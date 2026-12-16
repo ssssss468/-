@@ -235,7 +235,9 @@ export default function ProviderAssignmentPage() {
                 <p>项目名称：{q.data.projectName}</p>
                 <Button type="button" variant="outline" onClick={() => setDetailsOpen(true)}>查看工单</Button>
               </div>
-              {q.data.job.state === 'complete' ? (
+              {q.data.needConstruction === false ? (
+                <p role="status">本工单无需施工，无需办理施工派单。</p>
+              ) : q.data.job.state === 'complete' ? (
                 <div className="space-y-2">
                   <p className="text-green-700">服务商已确认并回填工单</p>
                   <p>施工服务商：{selectedPerson(q.data.constructionStaffId)?.name || '—'}</p>

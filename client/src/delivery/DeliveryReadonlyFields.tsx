@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { ACCEPTANCE_REQUIREMENT_LABELS, type DeliveryFieldDocument } from '@shared/delivery-source/delivery-fields';
 import { debugModeLabel } from '@shared/delivery-source/debug-mode';
+import { isDeliveryFieldVisible } from '@shared/delivery-source/requirement-visibility';
 import { briefingFile } from './BriefingFile';
 import { UserDisplay } from './legacy/components/business-ui/user-display';
 import { formatDateTime } from './legacy/pages/tickets/format';
@@ -47,7 +48,7 @@ export default function DeliveryReadonlyFields({ document: d, afterBasicInfo }: 
     <Card className="shadow-none">
       <CardHeader className="p-5"><CardTitle className="text-sm">基础信息</CardTitle></CardHeader>
       <CardContent className="space-y-6 p-5 pt-0">
-        <dl className="grid gap-x-10 gap-y-6 sm:grid-cols-2">{base.map(([label, value]) => <Field key={label} label={label} value={value}/>)}</dl>
+        <dl className="grid gap-x-10 gap-y-6 sm:grid-cols-2">{base.filter(([label]) => isDeliveryFieldVisible(label, d)).map(([label, value]) => <Field key={label} label={label} value={value}/>)}</dl>
         <section className="min-w-0 space-y-2"><h3 className="text-sm font-medium">物料清单</h3>
           {d.materialRows.length ? <div className="overflow-x-auto rounded-md border"><table className="w-full text-left text-sm">
             <thead className="bg-muted/40"><tr><th className="p-3 font-medium">服务物料编码</th><th className="p-3 font-medium">物料清单</th></tr></thead>

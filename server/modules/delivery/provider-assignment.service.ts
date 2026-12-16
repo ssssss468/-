@@ -246,6 +246,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       revision: r?.deliveryRevision,
       projectId: r?.projectId,
       projectName: project?.name,
+      needConstruction: r?.needConstruction ?? null,
       needsDebug: r?.dispatchMode !== 'none',
       constructionStaffId: values.constructionStaffId,
       debugStaffId: values.debugStaffId,

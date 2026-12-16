@@ -947,6 +947,17 @@ async function openTicketDetail(t){
     $('dtSource').textContent='本次读取未成功，未展示旧资料';
   }
 }
+/* This standalone page has no module imports. Keep these explicit no-service
+   branches aligned with shared/delivery-source/requirement-visibility. */
+function isDetailRequirementFieldVisible(label,doc){
+  var construction=['施工服务商','施工服务人员','施工人员','预期施工开始时间','预期施工结束时间','预期施工时间','施工清单','施工清单链接','施工交底资料','施工检查清单','施工结果','施工异常说明'];
+  var debugging=['调试服务商','调试服务人员','调试人员','协助调试服务商','协助调试人员','调试交底资料'];
+  var source=doc.source||{};
+  if(construction.indexOf(label)!==-1)return doc.needConstruction!==false;
+  if(debugging.indexOf(label)!==-1)return normalizeDebugRequirement(doc.debugMode)!=='none';
+  if(['验收附件','验收资料'].indexOf(label)!==-1)return source.acceptanceRequirement!=='none';
+  return true;
+}
 function renderTicketDetail(t,doc){
   var v=doc.values, s=doc.source, label=statusLabel(t);
   $('dtNo').textContent=t.ticketNo;
@@ -958,7 +969,7 @@ function renderTicketDetail(t,doc){
     ['销售合同', doc.contractNo],
     ['销售员', s.salesName || s.salesUserId],
     ['服务等级', v.serviceLevel || s.serviceLevel],
-    ['施工要求', doc.needConstruction===null?'—':doc.needConstruction?'需施工':'无需施工'],
+    ['施工要求', typeof doc.needConstruction!=='boolean'?'—':doc.needConstruction?'需施工':'无需施工'],
     ['调试要求', normalizeDebugRequirement(doc.debugMode)==='onsite'?'需调试':doc.debugMode==='none'?'无需调试':'—'],
     ['验收要求', acceptance[s.acceptanceRequirement]],
     ['预期施工开始时间', formatDate(v.plannedConstructionStart)],
@@ -978,7 +989,7 @@ function renderTicketDetail(t,doc){
     ['工单状态', label],
     ['创建时间', formatDate(t.createdAt)]
   ];
-  var html = rows.map(function(r){
+  var html = rows.filter(function(r){return isDetailRequirementFieldVisible(r[0],doc);}).map(function(r){
     return '<div class="dt-row"><div class="dt-k">' + escapeHtml(r[0]) + '</div><div class="dt-v">' + escapeHtml(r[1]===null || r[1]===undefined || r[1]===''?'—':String(r[1])) + '</div></div>';
   }).join('');
   var associated = Array.isArray(doc.subsystems) ? doc.subsystems : [];
