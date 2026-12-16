@@ -11,3 +11,5 @@ PC工单验收区域与H5验收任务复用 AcceptanceExecutionPanel。工单号
 验收API为 /api/delivery-migrated/acceptance/tickets/:id；管理角色只读入口为 /manager/tickets/:id，写入仍按指定办理人校验。通用验收接口不再允许绕过交付验收提交；普通资料编辑也不能覆盖由该任务管理的验收附件。只看到任务或收到通知不等于已完成。
 
 2026-12-16：验收任务增加“验收资料提交”节点与已完成/未完成文字，只有state=complete显示已完成；上传与暂存保持未完成，与施工、调试导航的文字状态保持一致。详见`.scratch/task-node-status/spec.md`。
+
+2026-12-16用户新增：调试期间指定验收人可提前上传、暂存附件和备注，正式提交仍须进入验收阶段。`canEdit`表示资料可准备，`canSubmit`表示可正式提交；提前暂存不创建正式任务、不发通知、不推进节点。附件与备注在节点启动后保留，施工阶段和无权人员不开放。PC/H5共用验收面板，管理只读不变。验证见`.scratch/acceptance-early-draft/`。

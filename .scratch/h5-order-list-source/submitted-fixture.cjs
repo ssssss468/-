@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'../..');
 const html=fs.readFileSync(path.join(root,'client/public/mobile-delivery-home.html'),'utf8');
 const mode={canManage:true,unauthorized:false,listFail:false,detailFail:false,version:1};
 const history=[];
-const rows=Array.from({length:101},(_,i)=>({id:'server-'+i,ticketNo:'QA-'+String(i).padStart(3,'0'),status:i%2?'completed':'pending_project',projectName:i%2?'服务端项目':null,currentNode:null,contractNo:'CONTRACT-'+i,contactName:'服务端联系人',contactPhone:'测试不可拨打',createdAt:'2026-12-16T00:00:00Z'}));
+const rows=Array.from({length:101},(_,i)=>({id:'server-'+i,ticketNo:'QA-'+String(i).padStart(3,'0'),status:i%2?'completed':'pending_project',projectName:i%2?'服务端项目':null,currentNode:null,contractNo:'CONTRACT-'+i,serviceAddress:'服务端列表地址'+i,contactName:'服务端联系人',contactPhone:'测试不可拨打',createdAt:'2026-12-16T00:00:00Z'}));
 const server=http.createServer(async(req,res)=>{
  const url=new URL(req.url,'http://127.0.0.1'),p=url.pathname;
  const json=(s,d)=>{res.writeHead(s,{'content-type':'application/json'});res.end(JSON.stringify(d));};

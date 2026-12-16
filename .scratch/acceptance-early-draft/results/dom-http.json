@@ -1,0 +1,605 @@
+{
+  "passed": true,
+  "report": [
+    {
+      "requirement": "online",
+      "step": "early-upload-save",
+      "earlySave": true,
+      "earlySubmitDisabled": true,
+      "earlyApiStatus": 400,
+      "noEarlyTransition": true
+    },
+    {
+      "requirement": "online",
+      "step": "reopen",
+      "reopenedAttachment": true,
+      "reopenedNote": true,
+      "attachmentBytesMatch": true
+    },
+    {
+      "requirement": "online",
+      "step": "pc-readonly",
+      "pcReadonly": true,
+      "draftVisible": true
+    },
+    {
+      "requirement": "online",
+      "step": "non-assignee",
+      "nonAssigneeStatuses": [
+        403,
+        403,
+        403
+      ]
+    },
+    {
+      "requirement": "online",
+      "step": "formal-submit",
+      "draftRetained": true,
+      "submitEnabled": true,
+      "completed": true,
+      "revision": 2
+    },
+    {
+      "requirement": "offline_customer",
+      "step": "early-upload-save",
+      "earlySave": true,
+      "earlySubmitDisabled": true,
+      "earlyApiStatus": 400,
+      "noEarlyTransition": true
+    },
+    {
+      "requirement": "offline_customer",
+      "step": "reopen",
+      "reopenedAttachment": true,
+      "reopenedNote": true,
+      "attachmentBytesMatch": true
+    },
+    {
+      "requirement": "offline_customer",
+      "step": "pc-readonly",
+      "pcReadonly": true,
+      "draftVisible": true
+    },
+    {
+      "requirement": "offline_customer",
+      "step": "non-assignee",
+      "nonAssigneeStatuses": [
+        403,
+        403,
+        403
+      ]
+    },
+    {
+      "requirement": "offline_customer",
+      "step": "formal-submit",
+      "draftRetained": true,
+      "submitEnabled": true,
+      "completed": true,
+      "revision": 2
+    }
+  ],
+  "traffic": [
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "online",
+        "assigneeName": "苏柳方",
+        "revision": 0,
+        "state": "pending",
+        "started": false,
+        "canEdit": true,
+        "canSubmit": false,
+        "files": [],
+        "note": ""
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "online",
+        "assigneeName": "苏柳方",
+        "revision": 1,
+        "state": "pending",
+        "started": false,
+        "canEdit": true,
+        "canSubmit": false,
+        "files": [
+          {
+            "name": "early-acceptance.txt",
+            "url": "http://127.0.0.1:56015/attachment/delivery-acceptance%2F11111111-1111-4111-8111-111111111111%2F10af2e8b-e7ef-4c16-9841-593cb785a02d-early-acceptance.txt",
+            "filePath": "delivery-acceptance/11111111-1111-4111-8111-111111111111/10af2e8b-e7ef-4c16-9841-593cb785a02d-early-acceptance.txt"
+          }
+        ],
+        "note": "调试期间提前准备验收资料"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "online",
+        "assigneeName": "苏柳方",
+        "revision": 1,
+        "state": "pending",
+        "started": false,
+        "canEdit": true,
+        "canSubmit": false,
+        "files": [
+          {
+            "name": "early-acceptance.txt",
+            "url": "http://127.0.0.1:56015/attachment/delivery-acceptance%2F11111111-1111-4111-8111-111111111111%2F10af2e8b-e7ef-4c16-9841-593cb785a02d-early-acceptance.txt",
+            "filePath": "delivery-acceptance/11111111-1111-4111-8111-111111111111/10af2e8b-e7ef-4c16-9841-593cb785a02d-early-acceptance.txt"
+          }
+        ],
+        "note": "调试期间提前准备验收资料"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "online",
+        "assigneeName": "苏柳方",
+        "revision": 1,
+        "state": "pending",
+        "started": false,
+        "canEdit": true,
+        "canSubmit": false,
+        "files": [
+          {
+            "name": "early-acceptance.txt",
+            "url": "http://127.0.0.1:56015/attachment/delivery-acceptance%2F11111111-1111-4111-8111-111111111111%2F10af2e8b-e7ef-4c16-9841-593cb785a02d-early-acceptance.txt",
+            "filePath": "delivery-acceptance/11111111-1111-4111-8111-111111111111/10af2e8b-e7ef-4c16-9841-593cb785a02d-early-acceptance.txt"
+          }
+        ],
+        "note": "调试期间提前准备验收资料"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 400,
+      "data": {
+        "message": "尚未进入验收阶段，仅可上传和暂存附件"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "online",
+        "assigneeName": "苏柳方",
+        "revision": 1,
+        "state": "pending",
+        "started": false,
+        "canEdit": true,
+        "canSubmit": false,
+        "files": [
+          {
+            "name": "early-acceptance.txt",
+            "url": "http://127.0.0.1:56015/attachment/delivery-acceptance%2F11111111-1111-4111-8111-111111111111%2F10af2e8b-e7ef-4c16-9841-593cb785a02d-early-acceptance.txt",
+            "filePath": "delivery-acceptance/11111111-1111-4111-8111-111111111111/10af2e8b-e7ef-4c16-9841-593cb785a02d-early-acceptance.txt"
+          }
+        ],
+        "note": "调试期间提前准备验收资料"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/manager/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "online",
+        "assigneeName": "苏柳方",
+        "revision": 1,
+        "state": "pending",
+        "started": false,
+        "canEdit": false,
+        "canSubmit": false,
+        "files": [
+          {
+            "name": "early-acceptance.txt",
+            "url": "http://127.0.0.1:56015/attachment/delivery-acceptance%2F11111111-1111-4111-8111-111111111111%2F10af2e8b-e7ef-4c16-9841-593cb785a02d-early-acceptance.txt",
+            "filePath": "delivery-acceptance/11111111-1111-4111-8111-111111111111/10af2e8b-e7ef-4c16-9841-593cb785a02d-early-acceptance.txt"
+          }
+        ],
+        "note": "调试期间提前准备验收资料"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 403,
+      "data": {
+        "message": "仅本工单指定验收人员可查看和办理"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 403,
+      "data": {
+        "message": "仅本工单指定验收人员可查看和办理"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 403,
+      "data": {
+        "message": "仅本工单指定验收人员可查看和办理"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 403,
+      "data": {
+        "message": "仅本工单指定验收人员可查看和办理"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "online",
+        "assigneeName": "苏柳方",
+        "revision": 1,
+        "state": "pending",
+        "started": true,
+        "canEdit": true,
+        "canSubmit": true,
+        "files": [
+          {
+            "name": "early-acceptance.txt",
+            "url": "http://127.0.0.1:56015/attachment/delivery-acceptance%2F11111111-1111-4111-8111-111111111111%2F10af2e8b-e7ef-4c16-9841-593cb785a02d-early-acceptance.txt",
+            "filePath": "delivery-acceptance/11111111-1111-4111-8111-111111111111/10af2e8b-e7ef-4c16-9841-593cb785a02d-early-acceptance.txt"
+          }
+        ],
+        "note": "调试期间提前准备验收资料"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "online",
+        "assigneeName": "苏柳方",
+        "revision": 2,
+        "state": "complete",
+        "started": true,
+        "canEdit": false,
+        "canSubmit": false,
+        "submittedAt": "2026-12-16T08:38:49.361Z",
+        "files": [
+          {
+            "name": "early-acceptance.txt",
+            "url": "http://127.0.0.1:56015/attachment/delivery-acceptance%2F11111111-1111-4111-8111-111111111111%2F10af2e8b-e7ef-4c16-9841-593cb785a02d-early-acceptance.txt",
+            "filePath": "delivery-acceptance/11111111-1111-4111-8111-111111111111/10af2e8b-e7ef-4c16-9841-593cb785a02d-early-acceptance.txt"
+          }
+        ],
+        "note": "调试期间提前准备验收资料"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "online",
+        "assigneeName": "苏柳方",
+        "revision": 2,
+        "state": "complete",
+        "started": true,
+        "canEdit": false,
+        "canSubmit": false,
+        "submittedAt": "2026-12-16T08:38:49.361Z",
+        "files": [
+          {
+            "name": "early-acceptance.txt",
+            "url": "http://127.0.0.1:56015/attachment/delivery-acceptance%2F11111111-1111-4111-8111-111111111111%2F10af2e8b-e7ef-4c16-9841-593cb785a02d-early-acceptance.txt",
+            "filePath": "delivery-acceptance/11111111-1111-4111-8111-111111111111/10af2e8b-e7ef-4c16-9841-593cb785a02d-early-acceptance.txt"
+          }
+        ],
+        "note": "调试期间提前准备验收资料"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "offline_customer",
+        "assigneeName": "夹具执行人",
+        "revision": 0,
+        "state": "pending",
+        "started": false,
+        "canEdit": true,
+        "canSubmit": false,
+        "files": [],
+        "note": ""
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "offline_customer",
+        "assigneeName": "夹具执行人",
+        "revision": 1,
+        "state": "pending",
+        "started": false,
+        "canEdit": true,
+        "canSubmit": false,
+        "files": [
+          {
+            "name": "early-acceptance.txt",
+            "url": "http://127.0.0.1:56015/attachment/delivery-acceptance%2F11111111-1111-4111-8111-111111111111%2F5cfcb9ff-0c41-4132-a61a-a7bc0575bf70-early-acceptance.txt",
+            "filePath": "delivery-acceptance/11111111-1111-4111-8111-111111111111/5cfcb9ff-0c41-4132-a61a-a7bc0575bf70-early-acceptance.txt"
+          }
+        ],
+        "note": "调试期间提前准备验收资料"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "offline_customer",
+        "assigneeName": "夹具执行人",
+        "revision": 1,
+        "state": "pending",
+        "started": false,
+        "canEdit": true,
+        "canSubmit": false,
+        "files": [
+          {
+            "name": "early-acceptance.txt",
+            "url": "http://127.0.0.1:56015/attachment/delivery-acceptance%2F11111111-1111-4111-8111-111111111111%2F5cfcb9ff-0c41-4132-a61a-a7bc0575bf70-early-acceptance.txt",
+            "filePath": "delivery-acceptance/11111111-1111-4111-8111-111111111111/5cfcb9ff-0c41-4132-a61a-a7bc0575bf70-early-acceptance.txt"
+          }
+        ],
+        "note": "调试期间提前准备验收资料"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "offline_customer",
+        "assigneeName": "夹具执行人",
+        "revision": 1,
+        "state": "pending",
+        "started": false,
+        "canEdit": true,
+        "canSubmit": false,
+        "files": [
+          {
+            "name": "early-acceptance.txt",
+            "url": "http://127.0.0.1:56015/attachment/delivery-acceptance%2F11111111-1111-4111-8111-111111111111%2F5cfcb9ff-0c41-4132-a61a-a7bc0575bf70-early-acceptance.txt",
+            "filePath": "delivery-acceptance/11111111-1111-4111-8111-111111111111/5cfcb9ff-0c41-4132-a61a-a7bc0575bf70-early-acceptance.txt"
+          }
+        ],
+        "note": "调试期间提前准备验收资料"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 400,
+      "data": {
+        "message": "尚未进入验收阶段，仅可上传和暂存附件"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "offline_customer",
+        "assigneeName": "夹具执行人",
+        "revision": 1,
+        "state": "pending",
+        "started": false,
+        "canEdit": true,
+        "canSubmit": false,
+        "files": [
+          {
+            "name": "early-acceptance.txt",
+            "url": "http://127.0.0.1:56015/attachment/delivery-acceptance%2F11111111-1111-4111-8111-111111111111%2F5cfcb9ff-0c41-4132-a61a-a7bc0575bf70-early-acceptance.txt",
+            "filePath": "delivery-acceptance/11111111-1111-4111-8111-111111111111/5cfcb9ff-0c41-4132-a61a-a7bc0575bf70-early-acceptance.txt"
+          }
+        ],
+        "note": "调试期间提前准备验收资料"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/manager/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "offline_customer",
+        "assigneeName": "夹具执行人",
+        "revision": 1,
+        "state": "pending",
+        "started": false,
+        "canEdit": false,
+        "canSubmit": false,
+        "files": [
+          {
+            "name": "early-acceptance.txt",
+            "url": "http://127.0.0.1:56015/attachment/delivery-acceptance%2F11111111-1111-4111-8111-111111111111%2F5cfcb9ff-0c41-4132-a61a-a7bc0575bf70-early-acceptance.txt",
+            "filePath": "delivery-acceptance/11111111-1111-4111-8111-111111111111/5cfcb9ff-0c41-4132-a61a-a7bc0575bf70-early-acceptance.txt"
+          }
+        ],
+        "note": "调试期间提前准备验收资料"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 403,
+      "data": {
+        "message": "仅本工单指定验收人员可查看和办理"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 403,
+      "data": {
+        "message": "仅本工单指定验收人员可查看和办理"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 403,
+      "data": {
+        "message": "仅本工单指定验收人员可查看和办理"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 403,
+      "data": {
+        "message": "仅本工单指定验收人员可查看和办理"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "offline_customer",
+        "assigneeName": "夹具执行人",
+        "revision": 1,
+        "state": "pending",
+        "started": true,
+        "canEdit": true,
+        "canSubmit": true,
+        "files": [
+          {
+            "name": "early-acceptance.txt",
+            "url": "http://127.0.0.1:56015/attachment/delivery-acceptance%2F11111111-1111-4111-8111-111111111111%2F5cfcb9ff-0c41-4132-a61a-a7bc0575bf70-early-acceptance.txt",
+            "filePath": "delivery-acceptance/11111111-1111-4111-8111-111111111111/5cfcb9ff-0c41-4132-a61a-a7bc0575bf70-early-acceptance.txt"
+          }
+        ],
+        "note": "调试期间提前准备验收资料"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "offline_customer",
+        "assigneeName": "夹具执行人",
+        "revision": 2,
+        "state": "complete",
+        "started": true,
+        "canEdit": false,
+        "canSubmit": false,
+        "submittedAt": "2026-12-16T08:38:50.722Z",
+        "files": [
+          {
+            "name": "early-acceptance.txt",
+            "url": "http://127.0.0.1:56015/attachment/delivery-acceptance%2F11111111-1111-4111-8111-111111111111%2F5cfcb9ff-0c41-4132-a61a-a7bc0575bf70-early-acceptance.txt",
+            "filePath": "delivery-acceptance/11111111-1111-4111-8111-111111111111/5cfcb9ff-0c41-4132-a61a-a7bc0575bf70-early-acceptance.txt"
+          }
+        ],
+        "note": "调试期间提前准备验收资料"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/delivery-migrated/acceptance/tickets/11111111-1111-4111-8111-111111111111",
+      "status": 200,
+      "data": {
+        "ticketId": "11111111-1111-4111-8111-111111111111",
+        "ticketNo": "SC-UNIT",
+        "projectName": "夹具项目",
+        "requirement": "offline_customer",
+        "assigneeName": "夹具执行人",
+        "revision": 2,
+        "state": "complete",
+        "started": true,
+        "canEdit": false,
+        "canSubmit": false,
+        "submittedAt": "2026-12-16T08:38:50.722Z",
+        "files": [
+          {
+            "name": "early-acceptance.txt",
+            "url": "http://127.0.0.1:56015/attachment/delivery-acceptance%2F11111111-1111-4111-8111-111111111111%2F5cfcb9ff-0c41-4132-a61a-a7bc0575bf70-early-acceptance.txt",
+            "filePath": "delivery-acceptance/11111111-1111-4111-8111-111111111111/5cfcb9ff-0c41-4132-a61a-a7bc0575bf70-early-acceptance.txt"
+          }
+        ],
+        "note": "调试期间提前准备验收资料"
+      }
+    }
+  ]
+}

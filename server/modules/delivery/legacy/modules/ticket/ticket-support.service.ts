@@ -229,6 +229,9 @@ export class TicketSupportService {
       const context = contexts.get(item.id);
       if (!context) return item;
       const fields = context.deliveryFields;
+      const serviceAddress = fields && typeof fields === 'object' && 'serviceAddress' in fields
+        && typeof fields.serviceAddress === 'string' && fields.serviceAddress
+        ? fields.serviceAddress : item.serviceAddress;
       const manual =
         fields && typeof fields === 'object' && 'manualSource' in fields
           ? fields.manualSource
@@ -250,6 +253,7 @@ export class TicketSupportService {
           : null;
       return {
         ...item,
+        serviceAddress,
         projectId: context.projectId,
         projectName: context.projectName,
         projectManagerName: context.projectManagerName,
@@ -445,6 +449,7 @@ export class TicketSupportService {
       customerId: row.customerId,
       customerName: row.customerId ? (maps.customerName.get(row.customerId) ?? null) : null,
       contactName: row.contactName,
+      serviceAddress: row.serviceAddress,
       contactPhone: row.contactPhone,
       handlerStaffId: row.handlerStaffId,
       handlerStaffName: row.handlerStaffId

@@ -1,0 +1,21 @@
+{
+  "at": "2026-12-16T08:27:46.916Z",
+  "release": "7719814838654241805",
+  "commit": "27dd42403d46aab9874c62a9c7131a7d9065edc8",
+  "pageStatus": 200,
+  "assets": [
+    {
+      "path": "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/27dd42403d46aab9874c62a9c7131a7d9065edc8/client/assets/index-DobSQNFM.js",
+      "hasBackfill": true,
+      "hasSharedCodes": true
+    }
+  ],
+  "applications": 0,
+  "ticketNo": "SC-202612-064",
+  "ticketId": "9f31c945-27e0-4de1-830e-d783c2b7fd72",
+  "formalSubsystems": 0,
+  "pcMobileSameSource": true,
+  "businessWrites": 0,
+  "approvalInstancesCreated": 0,
+  "productionApprovedWriteTested": false
+}
