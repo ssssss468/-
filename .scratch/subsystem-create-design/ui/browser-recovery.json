@@ -1,0 +1,294 @@
+{
+  "failed": {
+    "text": "创建子系统\n搜索所属项目\n所属项目 *\n隔离项目\n隔离项目\n子系统编号\n\n创建成功后自动生成，格式如 SYS-202612-000001\n\n软件系统 *\n停车收费系统\n停车收费系统\n车位引导系统\n路边停车系统\n人行门禁系统\n软件类型 *\nACMS\n智汇云\nACMS\n智泊云\nMQTT/嵌入式\n充电平台\n汇泽云\n通通系统\n定制固件三方系统\nTCP对接三方系统\nSDK对接三方系统\n解决方案\n出入口\n不填写\n出入口\n车位引导\n人行门禁\n充电\n城市停车\n其他\n备注\n\n新档案为待核实。ParkCode和授权有效期在后续授权流程维护。\n\n操作失败，请稍后重试\n\n已保留本次内容。请重试核对创建结果，避免另建重复档案。\n\n关闭并保留本次请求\n重试并核对创建结果\nClose",
+    "locked": true,
+    "evidence": {
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/delivery-migrated/subsystem-management?pageSize=20"
+        },
+        {
+          "method": "GET",
+          "url": "/api/delivery-migrated/subsystem-management/options"
+        },
+        {
+          "method": "POST",
+          "url": "/api/delivery-migrated/subsystem-management",
+          "body": {
+            "requestId": "b54afff6-b358-4ebb-b896-2c604fd7372c",
+            "projectId": "recProject",
+            "softwareSystem": "停车收费系统",
+            "softwareType": "ACMS",
+            "solution": "",
+            "note": "隔离创建并重开回读"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "/api/delivery-migrated/subsystem-management?pageSize=20"
+        },
+        {
+          "method": "GET",
+          "url": "/api/delivery-migrated/subsystem-management?pageSize=20&search=SYS-202612-000001"
+        },
+        {
+          "method": "GET",
+          "url": "/api/delivery-migrated/subsystem-management?pageSize=20"
+        },
+        {
+          "method": "GET",
+          "url": "/api/delivery-migrated/subsystem-management/options"
+        },
+        {
+          "method": "POST",
+          "url": "/api/delivery-migrated/subsystem-management",
+          "body": {
+            "requestId": "99b80863-a4b3-4c18-9e95-ffc5016f8787",
+            "projectId": "recProject",
+            "softwareSystem": "停车收费系统",
+            "softwareType": "ACMS",
+            "solution": "出入口",
+            "note": ""
+          }
+        }
+      ],
+      "writes": [
+        {
+          "operation": "create",
+          "fields": {
+            "子系统编号": "SYS-202612-000001",
+            "业务系统名称": "SYS-202612-000001",
+            "软件系统": "停车收费系统",
+            "软件类型": "ACMS",
+            "所属项目": [
+              "recProject"
+            ],
+            "解决方案标签": [],
+            "备注": "隔离创建并重开回读",
+            "实例核实状态": "待核实",
+            "演示数据": false
+          },
+          "requestId": "isolated-admin:b54afff6-b358-4ebb-b896-2c604fd7372c"
+        },
+        {
+          "operation": "create",
+          "fields": {
+            "子系统编号": "SYS-202612-000002",
+            "业务系统名称": "SYS-202612-000002",
+            "软件系统": "停车收费系统",
+            "软件类型": "ACMS",
+            "所属项目": [
+              "recProject"
+            ],
+            "解决方案标签": [
+              "出入口"
+            ],
+            "备注": "",
+            "实例核实状态": "待核实",
+            "演示数据": false
+          },
+          "requestId": "isolated-admin:99b80863-a4b3-4c18-9e95-ffc5016f8787"
+        }
+      ],
+      "rows": [
+        {
+          "record_id": "recCreated1",
+          "fields": {
+            "子系统编号": "SYS-202612-000001",
+            "业务系统名称": "SYS-202612-000001",
+            "软件系统": "停车收费系统",
+            "软件类型": "ACMS",
+            "所属项目": [
+              "recProject"
+            ],
+            "解决方案标签": [],
+            "备注": "隔离创建并重开回读",
+            "实例核实状态": "待核实",
+            "演示数据": false
+          }
+        },
+        {
+          "record_id": "recCreated2",
+          "fields": {
+            "子系统编号": "SYS-202612-000002",
+            "业务系统名称": "SYS-202612-000002",
+            "软件系统": "停车收费系统",
+            "软件类型": "ACMS",
+            "所属项目": [
+              "recProject"
+            ],
+            "解决方案标签": [
+              "出入口"
+            ],
+            "备注": "",
+            "实例核实状态": "待核实",
+            "演示数据": false
+          }
+        }
+      ]
+    }
+  },
+  "recovered": {
+    "text": "创建子系统\n\n子系统已创建\n\n子系统编号：SYS-202612-000002\n\n所属项目：隔离项目\n\n停车收费系统 · ACMS\n\n已新增正式档案，软件授权可另行申请。\n\n继续创建\n完成\nClose",
+    "evidence": {
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/delivery-migrated/subsystem-management?pageSize=20"
+        },
+        {
+          "method": "GET",
+          "url": "/api/delivery-migrated/subsystem-management/options"
+        },
+        {
+          "method": "POST",
+          "url": "/api/delivery-migrated/subsystem-management",
+          "body": {
+            "requestId": "b54afff6-b358-4ebb-b896-2c604fd7372c",
+            "projectId": "recProject",
+            "softwareSystem": "停车收费系统",
+            "softwareType": "ACMS",
+            "solution": "",
+            "note": "隔离创建并重开回读"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "/api/delivery-migrated/subsystem-management?pageSize=20"
+        },
+        {
+          "method": "GET",
+          "url": "/api/delivery-migrated/subsystem-management?pageSize=20&search=SYS-202612-000001"
+        },
+        {
+          "method": "GET",
+          "url": "/api/delivery-migrated/subsystem-management?pageSize=20"
+        },
+        {
+          "method": "GET",
+          "url": "/api/delivery-migrated/subsystem-management/options"
+        },
+        {
+          "method": "POST",
+          "url": "/api/delivery-migrated/subsystem-management",
+          "body": {
+            "requestId": "99b80863-a4b3-4c18-9e95-ffc5016f8787",
+            "projectId": "recProject",
+            "softwareSystem": "停车收费系统",
+            "softwareType": "ACMS",
+            "solution": "出入口",
+            "note": ""
+          }
+        },
+        {
+          "method": "POST",
+          "url": "/api/delivery-migrated/subsystem-management",
+          "body": {
+            "requestId": "99b80863-a4b3-4c18-9e95-ffc5016f8787",
+            "projectId": "recProject",
+            "softwareSystem": "停车收费系统",
+            "softwareType": "ACMS",
+            "solution": "出入口",
+            "note": ""
+          }
+        },
+        {
+          "method": "GET",
+          "url": "/api/delivery-migrated/subsystem-management?pageSize=20"
+        },
+        {
+          "method": "GET",
+          "url": "/api/delivery-migrated/subsystem-management?pageSize=20&search=SYS-202612-000002"
+        }
+      ],
+      "writes": [
+        {
+          "operation": "create",
+          "fields": {
+            "子系统编号": "SYS-202612-000001",
+            "业务系统名称": "SYS-202612-000001",
+            "软件系统": "停车收费系统",
+            "软件类型": "ACMS",
+            "所属项目": [
+              "recProject"
+            ],
+            "解决方案标签": [],
+            "备注": "隔离创建并重开回读",
+            "实例核实状态": "待核实",
+            "演示数据": false
+          },
+          "requestId": "isolated-admin:b54afff6-b358-4ebb-b896-2c604fd7372c"
+        },
+        {
+          "operation": "create",
+          "fields": {
+            "子系统编号": "SYS-202612-000002",
+            "业务系统名称": "SYS-202612-000002",
+            "软件系统": "停车收费系统",
+            "软件类型": "ACMS",
+            "所属项目": [
+              "recProject"
+            ],
+            "解决方案标签": [
+              "出入口"
+            ],
+            "备注": "",
+            "实例核实状态": "待核实",
+            "演示数据": false
+          },
+          "requestId": "isolated-admin:99b80863-a4b3-4c18-9e95-ffc5016f8787"
+        }
+      ],
+      "rows": [
+        {
+          "record_id": "recCreated1",
+          "fields": {
+            "子系统编号": "SYS-202612-000001",
+            "业务系统名称": "SYS-202612-000001",
+            "软件系统": "停车收费系统",
+            "软件类型": "ACMS",
+            "所属项目": [
+              "recProject"
+            ],
+            "解决方案标签": [],
+            "备注": "隔离创建并重开回读",
+            "实例核实状态": "待核实",
+            "演示数据": false
+          }
+        },
+        {
+          "record_id": "recCreated2",
+          "fields": {
+            "子系统编号": "SYS-202612-000002",
+            "业务系统名称": "SYS-202612-000002",
+            "软件系统": "停车收费系统",
+            "软件类型": "ACMS",
+            "所属项目": [
+              "recProject"
+            ],
+            "解决方案标签": [
+              "出入口"
+            ],
+            "备注": "",
+            "实例核实状态": "待核实",
+            "演示数据": false
+          }
+        }
+      ]
+    }
+  },
+  "cleanReopen": true,
+  "afterCancelRows": 2,
+  "linked": "关联子系统资料\n\nSYS-202612-000001\n\n停车收费系统 · ACMS\n\n正式ParkCode　未取得\n\nSYS-202612-000002\n\n停车收费系统 · ACMS\n\n正式ParkCode　未取得",
+  "checks": {
+    "uncertainError": true,
+    "sameRequestRecovery": true,
+    "noDuplicate": true,
+    "multipleSameSoftware": true,
+    "cancel": true,
+    "reopen": true,
+    "linkedDisplay": true
+  },
+  "productionWrites": 0
+}

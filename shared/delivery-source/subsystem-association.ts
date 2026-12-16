@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { DeliverySubsystem } from './delivery-fields';
 import { DEBUG_PHOTO_RULES } from './debug-photo-rules';
+import { softwareSystemPhotoCategories } from './software-system';
 
 export const subsystemReference = z.union([z.uuid(), z.string().regex(/^base:rec[a-zA-Z0-9]+$/)]);
 export const saveSubsystemAssociationSchema = z.object({
@@ -29,10 +30,13 @@ export function formalPhotoCategories(tags: string[]): { photoCategories: string
   };
 }
 /** Both UI and server must consume this union rather than choosing the first category. */
-export function subsystemPhotoRules(subsystem: Pick<DeliverySubsystem, 'source' | 'productType' | 'photoCategories' | 'missingFields'>) {
+export function subsystemPhotoRules(subsystem: Pick<DeliverySubsystem, 'source' | 'productType' | 'photoCategories' | 'missingFields'> & Partial<Pick<DeliverySubsystem, 'softwareSystem' | 'systemSoftware'>>) {
   const legacyCategory = subsystem.productType.includes('引导') ? '1' : subsystem.productType.includes('路边') ? '2' : subsystem.productType.includes('门禁') ? '3' : '0';
-  const categories = subsystem.source === 'base' ? subsystem.photoCategories ?? [] : [legacyCategory];
+  const formalClassification = subsystem.source === 'base' && subsystem.softwareSystem !== undefined
+    ? softwareSystemPhotoCategories(subsystem.softwareSystem, subsystem.systemSoftware ?? '') : undefined;
+  const categories = formalClassification ? formalClassification.photoCategories : subsystem.source === 'base' ? subsystem.photoCategories ?? [] : [legacyCategory];
   const errors = [...(subsystem.missingFields ?? [])];
+  if (formalClassification) errors.push(...formalClassification.missingFields);
   if (!categories.length) errors.push('缺少明确的影像执行分类');
   const merged = new Map<string, (typeof DEBUG_PHOTO_RULES)[string][number]>();
   for (const category of categories) {

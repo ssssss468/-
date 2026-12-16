@@ -108,12 +108,14 @@ function DeliveryFieldsForm({
   initiallyEditing = false,
   onSaved,
   onCancel,
+  providerInfo,
 }: {
   initiallyEditing?: boolean;
   onSaved?: () => void;
   onCancel?: () => void;
   document: DeliveryFieldDocument;
   ticket: TicketDetail;
+  providerInfo: React.ReactNode;
 }) {
   const cache = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -278,7 +280,7 @@ function DeliveryFieldsForm({
       : '—',
   ];
   const visible = deliveryRequirementVisibility(document);
-  if (!editing) return <DeliveryReadonlyFields document={document}/>;
+  if (!editing) return <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo}/>;
   return (
     <>
       <Form {...form}>
@@ -403,6 +405,7 @@ function DeliveryFieldsForm({
               </div>
             </CardContent>
           </Card>
+          {providerInfo}
           <Card className="shadow-none">
             <CardHeader className="p-5">
               <CardTitle className="text-sm">服务信息</CardTitle>
@@ -586,19 +589,6 @@ export default function DeliveryFieldsPanel({
   const visible = deliveryRequirementVisibility(query.data);
   return (
     <div className="grid gap-4">
-      {(visible.construction || visible.debugging) && <Card className="shadow-none">
-        <CardHeader className="p-5">
-          <CardTitle className="text-sm">服务商信息</CardTitle>
-        </CardHeader>
-        <CardContent className="p-5 pt-0">
-          <DeliveryProviderTransferFields
-            document={query.data}
-            refresh={async () => {
-              await query.refetch({ throwOnError: true });
-            }}
-          />
-        </CardContent>
-      </Card>}
       <DeliveryFieldsForm
         key={`${ticket.id}-${query.data.revision}-${JSON.stringify(query.data.source)}`}
         document={query.data}
@@ -606,6 +596,21 @@ export default function DeliveryFieldsPanel({
         initiallyEditing={initiallyEditing}
         onSaved={onSaved}
         onCancel={onCancel}
+        providerInfo={
+          (visible.construction || visible.debugging) ? <Card className="shadow-none">
+            <CardHeader className="p-5">
+              <CardTitle className="text-sm">服务商信息</CardTitle>
+            </CardHeader>
+            <CardContent className="p-5 pt-0">
+              <DeliveryProviderTransferFields
+                document={query.data}
+                refresh={async () => {
+                  await query.refetch({ throwOnError: true });
+                }}
+              />
+            </CardContent>
+          </Card> : null
+        }
       />
     </div>
   );

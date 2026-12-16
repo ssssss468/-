@@ -1,0 +1,12 @@
+import React from 'react';
+import {debuggingState} from '@shared/delivery-source/debugging-execution';
+export const resolveAppUrl=(value:string)=>value;
+export const UniversalLink=({children}:any)=><span>{children}</span>;
+export const getDefaultBucketId=()=> 'isolated';
+export const getDataloom=async()=>({});
+export const locateForCheckin=async()=>{throw Error('This UI-only fixture does not simulate location');};
+const context={id:'fixture',ticketNo:'QA-CLEANUP',ticketType:'delivery',title:'测试标题',status:'pending_construction',currentNode:'construction',needConstruction:true};
+const info={parkingContact:'现场联系人',parkingContactPhone:'测试不可拨打',projectManagerName:'项目负责人',plannedConstructionStart:'2026-12-17T02:30:00Z',constructionRequirement:'需施工',debugRequirement:'需调试',acceptanceRequirement:'客户确认',records:[]};
+const work={id:'fixture',ticketNo:'QA-CLEANUP',projectName:'真实组件隔离验收项目',serviceAddress:'测试地址仅用于页面验收',createdAt:'2026-12-16T00:00:00Z',tasks:[{id:'debugging',label:'调试任务',complete:false,progress:'待施工完成后办理'}],context,info};
+const doc={ticketId:'fixture',revision:1,status:'pending_construction',currentNode:'construction',canEdit:false,fields:{debugMode:'onsite',values:{subsystemIds:[]},subsystems:[],source:{acceptanceRequirement:'none'},surveyAttachments:[]},inspectionContext:{constructionInternal:false,checklistStatus:'not_applicable',files:[]},state:debuggingState.parse({})};
+export const axiosForBackend:any={async get(url:string){if(url.endsWith('/context'))return {data:{userId:'isolated',staffId:'worker',staffName:'验收人员',canManage:true}};if(url.endsWith('/mobile-work'))return {data:[work]};if(url.includes('/mobile-work/'))return {data:work};if(url.includes('/debugging/'))return {data:doc};throw Error('Unexpected GET '+url);},async post(){throw Error('Business writes are disabled in this UI fixture');},async put(){throw Error('Business writes are disabled in this UI fixture');}};

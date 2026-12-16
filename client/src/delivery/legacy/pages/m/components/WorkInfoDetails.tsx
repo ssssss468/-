@@ -48,8 +48,16 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
       : info?.subsystems?.join('、')],
   ];
 
-  const applicableRows = rows.filter(([label]) => isDeliveryFieldVisible(label, info ?? {}));
-  const displayedRows = compact ? applicableRows.filter(([label]) => !['工单号', '项目名称'].includes(label)) : applicableRows;
+  const summaryFields = new Set(['工单号', '项目名称', '服务地址', '预期施工开始时间']);
+  const optionalFields = new Set([
+    '运营方/管理方', '服务等级', '创建时间', '预期施工开始时间', '预期施工结束时间',
+    '施工服务商', '调试服务商', '协助调试服务商', '施工清单', '施工交底资料', '调试交底资料', '关联子系统',
+  ]);
+  const displayedRows = rows.filter(([label, value]) =>
+    isDeliveryFieldVisible(label, info ?? {}) &&
+    !(compact && summaryFields.has(label)) &&
+    !(optionalFields.has(label) && (value === null || value === undefined || value === '')),
+  );
   return (
     <section className={compact ? 'work-details space-y-4' : 'work-details space-y-4 rounded-xl border bg-background p-4'}>
       {!compact && <h2 className="font-semibold">工单详情</h2>}
@@ -57,7 +65,7 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
         {displayedRows.map(([label, value]) => (
           <div key={label} className="grid gap-1 py-3 text-sm min-[360px]:grid-cols-[120px_minmax(0,1fr)]">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="break-words">{value || '待来源系统回填'}</dd>
+            <dd className="break-words">{value || '未填写'}</dd>
           </div>
         ))}
       </dl>

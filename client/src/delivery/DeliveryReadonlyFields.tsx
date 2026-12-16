@@ -18,7 +18,10 @@ function Field({ label, value }: { label: string; value: ReactNode }) {
 }
 
 /** Only presentation: callers retain their own authorized read endpoint and edit controls. */
-export default function DeliveryReadonlyFields({ document: d }: { document: DeliveryFieldDocument }) {
+export default function DeliveryReadonlyFields({ document: d, afterBasicInfo }: {
+  document: DeliveryFieldDocument;
+  afterBasicInfo?: ReactNode;
+}) {
   const v = d.values;
   const base: [string, ReactNode][] = [
     ['项目名称', d.projectId ? <Link className="text-primary hover:underline" to={'/delivery/projects/'+d.projectId}>{d.projectName || '—'}</Link> : d.projectName || '尚未关联项目'],
@@ -54,6 +57,7 @@ export default function DeliveryReadonlyFields({ document: d }: { document: Deli
         </section>
       </CardContent>
     </Card>
+    {afterBasicInfo}
     <Card className="shadow-none">
       <CardHeader className="p-5"><CardTitle className="text-sm">服务信息</CardTitle></CardHeader>
     <CardContent className="p-5 pt-0"><dl className="grid gap-x-10 gap-y-6 sm:grid-cols-2">{service.map(([label, value]) => <div key={label} className={`min-w-0${label === '服务地址' || label === '项目负责人' ? ' sm:col-span-2' : ''}`}><Field label={label} value={value}/></div>)}</dl></CardContent>

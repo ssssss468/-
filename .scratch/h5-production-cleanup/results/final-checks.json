@@ -1,0 +1,53 @@
+{
+  "at": "2026-12-16T13:14:40.185Z",
+  "results": [
+    {
+      "name": "nest",
+      "exitCode": 0
+    },
+    {
+      "name": "tests",
+      "exitCode": 0
+    },
+    {
+      "name": "client-type",
+      "exitCode": 0
+    },
+    {
+      "name": "server-type",
+      "exitCode": 0
+    },
+    {
+      "name": "oxlint",
+      "exitCode": 0
+    },
+    {
+      "name": "stylelint",
+      "exitCode": 0
+    },
+    {
+      "name": "vite",
+      "exitCode": 0
+    },
+    {
+      "name": "source",
+      "exitCode": 0
+    },
+    {
+      "name": "actions",
+      "exitCode": 0
+    },
+    {
+      "name": "debugging-nodes",
+      "exitCode": 0
+    },
+    {
+      "name": "construction-customer",
+      "exitCode": 0
+    },
+    {
+      "name": "debugging-customer",
+      "exitCode": 0
+    }
+  ]
+}

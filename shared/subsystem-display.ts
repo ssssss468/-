@@ -1,0 +1,24 @@
+import type { BusinessRecord } from './api.interface';
+
+/** Display identity only. Stable Base IDs and historical names remain business references. */
+export interface SubsystemDisplayIdentity {
+  id: string;
+  name?: string | null;
+  number?: string | null;
+  softwareSystem?: string | null;
+  systemSoftware?: string | null;
+}
+
+export function subsystemIdentity(item: SubsystemDisplayIdentity): string {
+  return item.number?.trim() || `编号待补（${item.id.replace(/^base:/, '').slice(-6)}）`;
+}
+
+export function subsystemRecordIdentity(item: BusinessRecord): string {
+  return subsystemIdentity({ id: item.id, number: String(item.values['子系统编号'] ?? '') });
+}
+
+export function subsystemRecordLabel(item: BusinessRecord): string {
+  const project = (item.labels['所属项目'] ?? []).filter(Boolean).join('、');
+  const software = String(item.values['软件类型'] ?? '').trim();
+  return [subsystemRecordIdentity(item), project || item.name, software].filter(Boolean).join(' · ');
+}

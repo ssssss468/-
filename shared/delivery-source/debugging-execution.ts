@@ -50,6 +50,7 @@ const makeupRecord = makeupInput.extend({...author, source:z.literal('manual'), 
 export const hoursRecord = hoursInput.extend(author);
 export type AssistHours = z.infer<typeof hoursRecord>;
 export const debuggingState=z.object({
+  deviceTemplates:z.record(z.string(),z.object({softwareSystem:z.string(),photoCategories:z.array(z.string())})).optional(),
   draft:debuggingDraft.default({values:{},files:{}}),
   done:z.array(z.enum(['inspection','devices','training','acceptance'])).default([]),
   appointmentAt:z.string().nullable().default(null),
@@ -93,7 +94,8 @@ export const debuggingCommand=z.discriminatedUnion('action',[
   z.object({action:z.literal('receipt'),revision}).strict(),
   z.object({action:z.literal('review'),revision,approve:z.boolean(),note:z.string().trim().max(4000)}).strict(),
 ]);
-export interface DebuggingDocument {readiness?:import('./debugging-readiness').DebuggingReadiness;assistHours?:AssistHours[]; assistHoursStaffId?:string; makeupStaffId?:string;saves?:VisitSave[];ticketId:string;revision:number;status:string;currentNode?:string|null;state:DebuggingState;canEdit:boolean;fields:DeliveryFieldDocument;inspectionContext?:DebuggingInspectionContext;}
+export interface DeviceTemplateChange {subsystemId:string;name:string;previous:string[];current:string[];}
+export interface DebuggingDocument {templateChanges?:DeviceTemplateChange[];readiness?:import('./debugging-readiness').DebuggingReadiness;assistHours?:AssistHours[]; assistHoursStaffId?:string; makeupStaffId?:string;saves?:VisitSave[];ticketId:string;revision:number;status:string;currentNode?:string|null;state:DebuggingState;canEdit:boolean;fields:DeliveryFieldDocument;inspectionContext?:DebuggingInspectionContext;}
 export const DEBUGGING_VALUE_FIELDS:Record<string,{label:string;type?:string;options?:string[];placeholder?:string}>={
   equipmentConsistent:{label:'设备清单是否一致',options:['一致','不一致']},
   inconsistentNote:{label:'不一致说明',type:'textarea',placeholder:'请填写现场设备与工单清单不一致的原因'},

@@ -42,6 +42,8 @@ export class SubsystemCatalogService {
         {
           conjunction: 'or',
           conditions: [
+            '子系统编号',
+            '软件系统',
             '业务系统名称',
             '软件类型',
             '业务系统parkcode',
