@@ -9,6 +9,7 @@ Module._resolveFilename = function (name, parent, ...rest) {
     ? path.resolve(__dirname, '../dist/shared', name.slice(8)) : name, parent, ...rest);
 };
 const { MobileWorkController } = require('../dist/server/modules/delivery/legacy/modules/ticket/mobile-work.controller.js');
+const { PgDialect } = require('drizzle-orm/pg-core');
 
 test('本人任务列表给手机卡片提供实际施工时间和联系人，旧单保留联系人且不查询整单来源', async () => {
   const staffId = '22222222-2222-4222-8222-222222222222';
@@ -37,4 +38,28 @@ test('本人任务列表给手机卡片提供实际施工时间和联系人，�
   assert.deepEqual(historical.info, { parkingContact: '历史联系人', plannedConstructionStart: null });
   actor = 'unassigned-person';
   assert.deepEqual(await controller.list(request), []);
+});
+
+test('验收候选工单使用逐个 UUID 参数，空候选不扩大列表范围', async () => {
+  const ids = [
+    '11111111-1111-4111-8111-111111111111',
+    '22222222-2222-4222-8222-222222222222',
+  ];
+  let candidates = ids;
+  let query;
+  const db = {select: () => ({from: () => ({where: condition => {
+    query = new PgDialect().sqlToQuery(condition);
+    return {orderBy: async () => []};
+  }})})};
+  const controller = new MobileWorkController(
+    db, {actor: async () => null}, {}, {},
+    {candidateIds: async () => candidates}, {},
+  );
+  assert.deepEqual(await controller.list({userContext: {userId: 'owner'}}), []);
+  assert(!query.sql.includes('ANY(('));
+  assert.match(query.sql, /\bin \(\$2, \$3\)/i);
+  assert.deepEqual(query.params.slice(-2), ids);
+  candidates = [];
+  await controller.list({userContext: {userId: 'owner'}});
+  assert.match(query.sql, /\bfalse\b/i);
 });

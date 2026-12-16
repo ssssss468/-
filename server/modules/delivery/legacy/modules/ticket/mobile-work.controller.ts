@@ -1,6 +1,6 @@
 import { Controller, ForbiddenException, Get, Inject, Param, Req } from '@nestjs/common';
 import { DRIZZLE_DATABASE, NeedLogin, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { and, desc, eq, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { Request } from 'express';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { ticket } from '../../database/schema';
@@ -48,7 +48,8 @@ export class MobileWorkController {
       sql`${ticket.deliveryFields}->>'assistDebugStaffId'=${actor}`,
     ] : [];
     const rows = await this.db.select().from(ticket).where(
-      and(eq(ticket.ticketType, 'delivery'), or(...assigned, sql`${ticket.id}=ANY(${acceptanceIds}::uuid[])`)),
+      and(eq(ticket.ticketType, 'delivery'),
+        or(...assigned, ...(acceptanceIds.length ? [inArray(ticket.id, acceptanceIds)] : [])) ?? sql`false`),
     ).orderBy(desc(ticket.createdAt));
     const result = [];
     for (const row of rows) {
