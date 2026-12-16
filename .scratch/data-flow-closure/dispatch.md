@@ -1,11 +1,12 @@
 # 全量数据链路正式派单
 
 Status: ready-for-agent
-Execution: in-progress
+Execution: released-356e3f2-remaining-external-blockers-tracked
 Approval: 用户2026-12-15“你派单完成开发”。
 
 ## 版本与工具
 
+- 用户明确指令后已正式提交推送并发布：release7719706416105360652 finished @356e3f2，error_logs=[]。生产原基点c54cfed、远端原基点9160eaa，已保留其固定二维码及历史功能；线上实际授权/ERP/H5入口检查完成。其余旧基点/未发布文字为阶段历史。
 - 最后覆盖：调试手机四票并发发布release7719580729965120714 finished @16cafdc，error_logs=[]；主树已合入同一远端tip并保留新签到/子系统单面板/回单回程区分。本组剩余增量未提交发布，下面4bf1a73/0de1e30为此前阶段。安全stash be476506122020a1c4d6049ab4d2d287b680d58e保留。
 - 最新覆盖（2026-12-16）：再次fetch核实origin/sprint/default @4bf1a73；生产release7719576309349633043 finished @0eea8b2，error_logs=[]。本组已三方合入并保留并发施工上传修复等；以下0de1e30记录是前一轮。安全stash9036ce4b26e0f68812249c0c975174788861da39保留，本组其余增量仍未提交发布。
 - 已恢复CLI：`C:/Users/AZP-G0568/.workbuddy/binaries/node/cli-connector-packages/lark-cli.cmd`，每次命令将该目录与`node/versions/22.23.4-6`加入本进程PATH。

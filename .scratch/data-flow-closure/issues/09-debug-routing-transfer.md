@@ -1,7 +1,7 @@
 # 09: 网格兜底、调试转派与协助接力
 
 Status: ready-for-agent
-Execution: locally-integrated-awaiting-real-acceptance
+Execution: released-356e3f2-real-role-handoff-acceptance-pending
 
 **What to build:** 调试任务在指定人员、网格兜底、内部/外部转派及协助场景均由正确本人收到并接续办理，旧人权限与补发状态一致。
 

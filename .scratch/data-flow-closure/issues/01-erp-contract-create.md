@@ -1,7 +1,7 @@
 # 01: ERP 合同真实建单与跨端回显
 
 Status: ready-for-agent
-Execution: locally-integrated-awaiting-real-acceptance
+Execution: released-356e3f2-real-creation-acceptance-pending
 
 **What to build:** 建单人从 PC/H5 搜索真实金蝶销售合同，选择后创建工单，两端重新打开能核对正确的合同、工程项目、客户、销售员及服务等级快照。
 

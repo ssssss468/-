@@ -1,7 +1,7 @@
 # 20: 合同 PDF 到可核对服务条款
 
 Status: ready-for-agent
-Execution: locally-fixed-scheduler-verified-awaiting-real-new-event
+Execution: released-356e3f2-scheduler-verified-awaiting-real-new-event
 
 **What to build:** 用户看到真实合同全部 PDF 提取出的服务条款候选，并能核对原文位置和版本，已有人工或已核实内容不被覆盖。
 
