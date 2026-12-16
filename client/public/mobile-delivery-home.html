@@ -633,13 +633,23 @@ function mapErpContract(it){
 }
 
 /* 选中实时合同后拉 create-context 补全 source（销售员/服务等级/验收要求枚举） */
+function readContractResponse(response){
+  return response.json().then(function(payload){
+    if (!response.ok) {
+      var detail = payload && payload.error && payload.error.message || payload && payload.message;
+      throw new Error(Array.isArray(detail) ? detail.join('；') : detail || '合同来源读取失败，请重试');
+    }
+    return payload;
+  });
+}
 function loadContractContext(c){
   if (!c || !c.live || c.ctxLoaded) return;
   c.ctxLoaded = true; /* 防重复拉取 */
+  c.ctxError = '';
   var token = miaodaCsrfToken();
   var url = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/contracts/' + encodeURIComponent(c.contractId || c.recordId) + '/create-context';
   fetch(url, {credentials:'include', headers:{'accept':'application/json', 'x-suda-csrf-token': token}})
-    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(readContractResponse)
     .then(function(ctx){
       if (!ctx) return;
       var s = ctx.source || {};
@@ -665,7 +675,15 @@ function loadContractContext(c){
         $('fAcceptReqHint').textContent = c.acceptReq ? '已自动带出' : '';
       }
     })
-    .catch(function(){ c.ctxLoaded = false; /* 失败允许重试 */ });
+    .catch(function(error){
+      c.ctxLoaded = false;
+      c.ctxError = error.message || '合同来源读取失败，请重试';
+      if (state.contract === c) {
+        $('fBuildReq').value = ''; $('fDebugReq').value = ''; $('fAcceptReq').value = '';
+        $('fAcceptReqHint').textContent = c.ctxError;
+        showToast(c.ctxError);
+      }
+    });
 }
 
 /* ERP 台账合同搜索（与 PC 端同一接口）：keyword + 分页，返回 Promise */
@@ -694,7 +712,7 @@ function ensureErpContract(c){
       owner: c.salesman || null,
       salesName: c.salesman || null
     })
-  }).then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+  }).then(readContractResponse)
     .then(function(j){
       if (!j || !j.contractId) throw new Error(j && j.error || '合同同步失败');
       c.contractId = j.contractId;
@@ -1459,7 +1477,7 @@ function submitTicketToApi(p){
   /* ① create-context：拿合同 source 三件套与 salesUserId */
   var ctxUrl = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/contracts/' + encodeURIComponent(p.erpContractId) + '/create-context';
   return fetch(ctxUrl, {credentials:'include', headers:{'accept':'application/json', 'x-suda-csrf-token': miaodaCsrfToken()}})
-    .then(function(r){ return r.json(); })
+    .then(readContractResponse)
     .then(function(ctx){
       if (!ctx || !ctx.source || typeof ctx.needConstruction !== 'boolean') throw Error('合同上下文读取失败');
       body.needConstruction=ctx.needConstruction; body.debugMode=ctx.debugMode;

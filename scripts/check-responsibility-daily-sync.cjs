@@ -84,6 +84,12 @@ async function main() {
   await service.run('documents'); await service.run('documents'); await service.run('documents');
   assert.equal(parsed, 1); // Preserve existing verified clause; cache candidate once.
   assert.equal(writes, 2);
+  doc.updatedAt = '2026-12-15T00:00:00.000Z';
+  await service.run('documents');
+  assert.equal(parsed, 2);
+  assert.equal(writes, 2);
+  await service.run('documents');
+  assert.equal(parsed, 2);
 
   const repo = new BaseRepository();
   process.env.LARK_APP_ID = 'test'; process.env.LARK_APP_SECRET = 'test';

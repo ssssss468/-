@@ -47,6 +47,14 @@ const {DebuggingExecutionService} = load(root + '/server/modules/delivery/legacy
 const checklist = {name:'施工检查清单.pdf',url:'https://files.example.test/checklist.pdf',filePath:'construction/order-1/checklist.pdf'};
 const debugFile = {name:'调试记录.pdf',url:'https://files.example.test/debug.pdf',filePath:'debugging/order-1/debug.pdf'};
 const now = '2026-12-15T10:00:00.000Z';
+const subsystemId = '44444444-4444-4444-8444-444444444444';
+const subsystem = {id:subsystemId,name:'历史门禁子系统',productType:'人行门禁',systemSoftware:'门禁管理'};
+const {subsystemPhotoRules} = load(root + '/shared/delivery-source/subsystem-association.ts');
+const requiredSubsystemPhotos = Object.fromEntries(subsystemPhotoRules(subsystem).rules
+  .filter(rule => rule.required && rule.min > 0)
+  .map(rule => [`sub:${subsystemId}:${rule.key}`,Array.from({length:rule.min},(_,index) => ({
+    ...debugFile,filePath:`debugging/order-1/${rule.key}-${index}.png`,
+  }))]));
 let checks = 0;
 function equal(actual, expected) { assert.deepEqual(actual, expected); checks++; }
 async function rejects(promise, pattern) { await assert.rejects(promise, pattern); checks++; }
@@ -62,8 +70,8 @@ function fixture(options = {}) {
     projectAddress:'测试地址',projectManagerName:null,erpOrderNo:null,needConstruction:options.needConstruction ?? true,
     debugMode:options.debugMode ?? 'remote',surveyTicketNo:null,materialRows:[],surveyAttachments:[],
     source:delivery.contractDeliverySourceSchema.parse({acceptanceRequirement:'online'}),
-    values:delivery.deliveryFieldValuesSchema.parse({debugStaffId:'11111111-1111-4111-8111-111111111111',constructionStaffId:'22222222-2222-4222-8222-222222222222',subsystemIds:['44444444-4444-4444-8444-444444444444']}),
-    subsystems:[{id:'44444444-4444-4444-8444-444444444444',source:'legacy',name:'隔离测试车场',productType:'停车收费',systemSoftware:'测试系统',parkcode:'TEST',sourceParkcode:null,missingFields:[]}],missingFields:[],
+    values:delivery.deliveryFieldValuesSchema.parse({debugStaffId:'11111111-1111-4111-8111-111111111111',constructionStaffId:'22222222-2222-4222-8222-222222222222',subsystemIds:[subsystemId]}),
+    subsystems:options.subsystems ?? [subsystem],missingFields:[],
   };
   let state = debugging.debuggingState.parse(options.state ?? {});
   const logs = [], snapshots = [];
@@ -102,18 +110,17 @@ function fixture(options = {}) {
 const inspection = values => ({values:{equipmentConsistent:'一致',constructionResult:'合格',...values},files:{}});
 const completed = () => ({
   draft:{
-    values:{equipmentConsistent:'一致',constructionResult:'合格','subsystem:44444444-4444-4444-8444-444444444444':'调试正常',
+    values:{equipmentConsistent:'一致',constructionResult:'合格',['subsystem:'+subsystemId]:'调试正常',
       trainingStart:'2026-12-15T08:00',trainingEnd:'2026-12-15T09:00'},
-    files:{training:[debugFile],debugInspection:[debugFile],
-      'sub:44444444-4444-4444-8444-444444444444:overview':[debugFile],
-      'sub:44444444-4444-4444-8444-444444444444:deviceFront':[debugFile,debugFile],
-      'sub:44444444-4444-4444-8444-444444444444:deviceSide':[debugFile,debugFile,debugFile,debugFile],
-      'sub:44444444-4444-4444-8444-444444444444:night':[debugFile],
-      'sub:44444444-4444-4444-8444-444444444444:runningVideo':[debugFile]},
+    files:{training:[debugFile],debugInspection:[debugFile],...requiredSubsystemPhotos},
   },done:['inspection','devices','training'],
 });
 
 (async() => {
+  const unavailable = fixture({needConstruction:false,subsystems:[]});
+  await rejects(unavailable.send({action:'task',task:'inspection',draft:inspection()}),/子系统档案不可用/);
+  equal(unavailable.snapshots.length,0);
+
   let f = fixture({needConstruction:false});
   equal((await f.get()).inspectionContext.checklistStatus,'not_applicable');
   await f.send({action:'task',task:'inspection',draft:inspection()});

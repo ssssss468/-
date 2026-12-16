@@ -22,7 +22,11 @@ const blank = {
 };
 window.doc = JSON.parse(localStorage.getItem(scene)||'null') || blank;
 window.posts = [];
-window.api = async data => {
+window.api = async (data, url) => {
+  if (url?.endsWith('/subsystem-association')) {
+    return {data:{ticketId:'demo',revision:window.doc.revision,canEdit:false,lockedReason:'测试档案已关联',
+      selected:structuredClone(window.doc.fields.subsystems),items:[],hasMore:false}};
+  }
   if(!data)return {data:structuredClone(window.doc)};
   window.posts.push(structuredClone(data));
   if(data.revision!==window.doc.revision)throw Error('工单已更新，请刷新');
@@ -65,7 +69,7 @@ async function bundle() {
         if(id===fixture)return entry;
         if(id==='\\0boundary')return `
           import React from 'react';
-          export const axiosForBackend=Object.assign(({data})=>window.api(data),{get:()=>window.api(),post:(_,data)=>window.api(data)});
+          export const axiosForBackend=Object.assign(({data,url})=>window.api(data,url),{get:url=>window.api(undefined,url),post:(url,data)=>window.api(data,url)});
           export const resolveAppUrl=x=>x,getDataloom=()=>{},getDefaultBucketId=()=>{};
           export const UniversalLink=({to,children,...props})=>React.createElement('a',{href:to,...props},children);
           export const Image=props=>React.createElement('img',props);

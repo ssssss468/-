@@ -5,32 +5,37 @@ Module._resolveFilename=function(name,parent,...rest){if(name.startsWith('@share
 const {getTableName}=require('drizzle-orm'),{PgDialect}=require('drizzle-orm/pg-core');
 const {BadRequestException,ForbiddenException}=require('@nestjs/common');
 const {ProjectAssociationService}=require('../dist/server/modules/delivery/project-association.service.js');
+const {DebugTaskNotificationService}=require('../dist/server/modules/delivery/debug-task-notification.service.js');
+const {mobileTasks}=require('../dist/server/modules/delivery/legacy/modules/ticket/mobile-work.tasks.js');
 const id='11111111-1111-4111-8111-111111111111',GROUP='oc_e105600e958196ceaf83953a722c65c2',CONFIG='delivery-project-associator';
 // 线上现网私聊配置（默认值同款），群配置为项目关联群；均为配置夹具，不发送任何真实消息。
 const privateConfig={userId:'1879439246345450',name:'苏柳方',email:'suliufang@akeparking.cn'},groupConfig={target:'group',chatId:GROUP,name:'艾服务｜项目关联群'};
 // In-memory fixture: conditions are compiled from the actual Drizzle predicates (equality only).
 function database(seed={}){
- const data={dly_ticket:[],dly_sys_param:[],dly_ticket_log:[],...seed};let sequence=0;
+ const data={dly_ticket:[],dly_sys_param:[],dly_ticket_log:[],dly_contract:[],dly_service_project:[],dly_staff:[],...seed};let sequence=0;
  const dialect=new PgDialect();
  const matches=(row,predicate)=>{
   if(!predicate)return true;const q=dialect.sqlToQuery(predicate);
   for(const m of q.sql.matchAll(/"([a-z_]+)"\s*=\s*\$(\d+)/g)){const prop=m[1].replace(/_([a-z])/g,(_,c)=>c.toUpperCase());if(row[prop]!==q.params[+m[2]-1])return false;}
+  const like=q.sql.match(/"param_key" LIKE \$(\d+)/);
+  if(like&&!row.paramKey.startsWith(q.params[+like[1]-1].slice(0,-1)))return false;
   return true;
  };
- const db={data};
+ const db={data,transaction:async work=>work(db)};
  db.select=projection=>({from:table=>{let predicate;const b={where:p=>(predicate=p,b),for:()=>b,then:(ok,no)=>Promise.resolve(data[getTableName(table)].filter(r=>matches(r,predicate)).map(r=>projection?Object.fromEntries(Object.entries(projection).map(([k,c])=>[k,r[c.name.replace(/_([a-z])/g,(_,x)=>x.toUpperCase())]])):structuredClone(r))).then(ok,no)};return b;}});
  db.insert=table=>({values:values=>{let upsert;const run=()=>{const name=getTableName(table);for(const r of (Array.isArray(values)?values:[values])){const i=r.paramKey?data[name].findIndex(x=>x.paramKey===r.paramKey):-1;if(i<0)data[name].push({...structuredClone(r),id:r.id||'fixture-'+(++sequence)});else if(upsert)Object.assign(data[name][i],structuredClone(upsert));}return [];};
   const api={onConflictDoNothing:async()=>run(),onConflictDoUpdate:o=>(upsert=o.set,api),then:(ok,no)=>Promise.resolve().then(run).then(ok,no)};return api;}});
  db.update=table=>({set:patch=>({where:predicate=>{const run=()=>{const rows=data[getTableName(table)].filter(r=>matches(r,predicate));for(const row of rows)Object.assign(row,structuredClone(patch));return rows.map(r=>({id:r.id}));};return{returning:async()=>run(),then:(ok,no)=>Promise.resolve().then(run).then(ok,no)};}})});
  return db;
 }
-function fixture(config){
+function fixture(config, flow={}){
  const row={id,ticketNo:'SC-UNIT',title:'项目关联单元夹具（非业务）',ticketType:'delivery',status:'pending_project',deliveryRevision:0,createdBy:'operator',updatedAt:new Date()};
  const db=database({dly_ticket:[row],...(config?{dly_sys_param:[{id:1,paramKey:CONFIG,paramValue:JSON.stringify(config),createdBy:'admin-0'}]}:{})});
  const calls=[],members=new Set(),lark={};
- const bot={associationCard:async(...args)=>{calls.push(args);return{message_id:'om_fixture'};},groupMember:async(c,u)=>members.has(u)};
+ const bot={associationCard:async(...args)=>{calls.push(args);return{message_id:'om_fixture'};},groupMember:async(c,u)=>members.has(u),updateCard:async()=>{}};
  const auth={getBatchLarkUserIds:async([u])=>[lark[u]||null]};
- return {db,calls,bot,members,lark,service:new ProjectAssociationService(db,{},bot,auth,{},{},{})};
+ const notices=new DebugTaskNotificationService(db,bot,auth);
+ return {db,calls,bot,members,lark,service:new ProjectAssociationService(db,flow.base??{},bot,auth,flow.providers??{},notices,flow.acceptance??{},flow.fields??{})};
 }
 const stored=f=>f.db.data.dly_sys_param.find(r=>r.paramKey===CONFIG);
 const jobOf=f=>JSON.parse(f.db.data.dly_sys_param.find(r=>r.paramKey==='delivery-project-association:'+id).paramValue);
@@ -88,5 +93,114 @@ test('历史无群ID的群待办：群配置下补齐群ID后发卡，否则失�
   assert.equal(job.card,sent?'sent':'failed');assert.equal(f.calls.length,sent?1:0);
   if(sent)assert.equal(job.chatId,GROUP);else assert.match(job.cardError,/请先配置机器人接收群/);
   assert.equal(f.db.data.dly_ticket_log.length,1);
+ }
+});
+
+const gridStaff='22222222-2222-4222-8222-222222222222';
+const otherStaff='33333333-3333-4333-8333-333333333333';
+const manager={gridId:'grid-a',staffId:gridStaff,staffName:'网格员'};
+const associationInput={projectRecordId:'recproject',revision:0};
+const gridAddress=['广东省','佛山市','禅城区','祖庙街道'];
+
+async function pendingAssociation({previousStaff='',needConstruction=false,dispatchMode='onsite',match=manager,personStatus='active',bound=true}={}){
+ const args=[],providerCalls=[];
+ const gridState={match};
+ const f=fixture(privateConfig,{
+  base:{batchGet:async()=>[{fields:{项目名称:'测试车场',省:'不同省份',市:'不同城市','区／县':'不同区'}}]},
+  fields:{resolveManager:async(...address)=>{
+   args.push(address);
+   if(gridState.match instanceof Error)throw gridState.match;
+   return gridState.match;
+  }},
+  providers:{queue:async(...call)=>{providerCalls.push(call);}},
+  acceptance:{plan:async()=>null},
+ });
+ const order=f.db.data.dly_ticket[0];
+ Object.assign(order,{
+  contractId:'contract-fixture',needConstruction,dispatchMode,
+  deliveryFields:{
+   province:gridAddress[0],city:gridAddress[1],district:gridAddress[2],town:gridAddress[3],
+   debugStaffId:previousStaff,projectManagerStaffId:otherStaff,
+  },
+ });
+ f.db.data.dly_contract.push({id:'contract-fixture'});
+ f.db.data.dly_staff.push({id:gridStaff,platformUserId:bound?'apass-grid':null,status:personStatus});
+ f.lark['apass-grid']='lark-grid';
+ await f.service.queue(id,'operator');
+ f.calls.length=0;
+ return {...f,order,gridState,args,providerCalls,complete:()=>f.service.complete(id,associationInput,privateConfig.userId)};
+}
+
+test('无需施工需调试：按工单四级服务地址网格覆盖首次预填值，通知网格员并授权调试',async()=>{
+ for(const previousStaff of ['',gridStaff,otherStaff]){
+  const f=await pendingAssociation({previousStaff});
+  await f.complete();
+  assert.deepEqual(f.args,[gridAddress]);
+  assert.equal(f.order.status,'pending_subsystem');
+  assert.equal(f.order.currentNode,'debugging');
+  assert.equal(f.order.gridId,manager.gridId);
+  assert.equal(f.order.handlerStaffId,gridStaff);
+  assert.equal(f.order.deliveryFields.debugStaffId,gridStaff);
+  assert.equal(f.order.deliveryFields.projectManagerStaffId,gridStaff);
+  assert.deepEqual(mobileTasks(f.order,gridStaff).map(task=>task.id),['debugging']);
+  assert.deepEqual(mobileTasks(f.order,otherStaff),[]);
+  assert.equal(f.calls.length,1);
+  assert.equal(f.calls[0][0],'lark-grid');
+  assert.equal(f.calls[0][3],'user_id');
+  assert.match(f.calls[0][1].elements[1].actions[0].url,new RegExp('/'+id+'\\?category=debugging&task=debugging$'));
+  const notification=f.db.data.dly_sys_param.find(row=>row.paramKey==='delivery-debug-notification:'+id+':'+gridStaff);
+  assert.equal(JSON.parse(notification.paramValue).messageId,'om_fixture');
+ }
+});
+
+test('网格员不存在、匹配不唯一、停用或未绑飞书时保留待关联，修复后原待办可重试',async()=>{
+ for(const options of [
+  {match:{gridId:null,staffId:null},reason:/未匹配/},
+  {match:new BadRequestException('匹配到多个网格'),reason:/多个网格/},
+  {personStatus:'inactive',reason:/未启用/},
+  {bound:false,reason:/未绑定/},
+ ]){
+  const f=await pendingAssociation({...options,previousStaff:otherStaff});
+  await assert.rejects(f.complete(),options.reason);
+  assert.equal(f.order.status,'pending_project');
+  assert.equal(jobOf(f).state,'pending');
+  assert.equal(f.order.projectId,undefined);
+  assert.equal(f.calls.length,0);
+  assert.match(f.db.data.dly_ticket_log.find(row=>row.action==='debugging_grid_assignment_blocked').content,/重新提交项目关联/);
+  f.gridState.match=manager;
+  Object.assign(f.db.data.dly_staff[0],{status:'active',platformUserId:'apass-grid'});
+  await f.complete();
+  assert.equal(f.order.handlerStaffId,gridStaff);
+  assert.equal(f.calls.length,1);
+ }
+});
+
+test('已完成关联可以重复提交且不覆盖改派结果，也不重复飞书通知',async()=>{
+ const f=await pendingAssociation();
+ await f.complete();
+ f.order.deliveryFields.debugStaffId=otherStaff;
+ f.order.handlerStaffId=otherStaff;
+ f.order.deliveryRevision=2;
+ await f.complete();
+ assert.equal(jobOf(f).state,'complete');
+ assert.equal(f.order.deliveryFields.debugStaffId,otherStaff);
+ assert.equal(f.order.handlerStaffId,otherStaff);
+ assert.equal(f.order.deliveryRevision,2);
+ assert.equal(f.calls.length,1);
+ assert.equal(f.args.length,1);
+});
+
+test('需施工已选调试人员保留原值，无需调试不按网格派单',async()=>{
+ const construction=await pendingAssociation({previousStaff:otherStaff,needConstruction:true});
+ await construction.complete();
+ assert.equal(construction.order.status,'pending_dispatch');
+ assert.equal(construction.order.deliveryFields.debugStaffId,otherStaff);
+ assert.equal(construction.providerCalls.length,1);
+ const noDebugging=await pendingAssociation({dispatchMode:'none'});
+ await noDebugging.complete();
+ assert.equal(noDebugging.order.currentNode,'acceptance');
+ for(const f of [construction,noDebugging]){
+  assert.deepEqual(f.args,[]);
+  assert.deepEqual(f.calls,[]);
  }
 });

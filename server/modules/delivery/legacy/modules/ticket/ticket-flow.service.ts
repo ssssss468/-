@@ -1,4 +1,5 @@
 import {ProjectAssociationService} from '../../../project-association.service';
+import { erpContractRequirementIssues } from '@shared/delivery-source/erp-contract-source';
 import {
   BadRequestException,
   ConflictException,
@@ -219,6 +220,9 @@ export class TicketFlowService {
     const project=output==='record'&&value.projectId?await this.loadProject(value.projectId):null;
     if(!contractRow)throw new NotFoundException('销售合同不存在');
     if(!['active','effective','executing'].includes(contractRow.status))throw new BadRequestException('请选择有效销售合同');
+    const erpIssues = erpContractRequirementIssues(readContractDeliverySource(contractRow.deliverySource), contractRow);
+    if (erpIssues.length)
+      throw new BadRequestException('合同来源需完善：' + erpIssues.join('；') + '，请核实ERP字段和业务选项');
     /* 服务地址一致性校验：地理识别结果必须与提交的行政区、坐标一致，防绕过界面提交错误数据。
        评审固定装置（output==='record'）使用虚拟坐标 0,0，跳过校验以免破坏 fixture。 */
     if (output !== 'record') {

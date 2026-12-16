@@ -1,6 +1,7 @@
 import { ProviderAssignmentService } from './provider-assignment.service';
 import { DebugTaskNotificationService } from './debug-task-notification.service';
 import { AcceptanceExecutionService } from './legacy/modules/ticket/acceptance-execution.service';
+import { DeliveryFieldsService } from './legacy/modules/ticket/delivery-fields.service';
 import {
   associationGroupConfigSchema,
   type AssociationGroupConfig,
@@ -131,6 +132,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     private readonly providers: ProviderAssignmentService,
     private readonly debugNotifications: DebugTaskNotificationService,
     private readonly acceptance: AcceptanceExecutionService,
+    private readonly deliveryFields: DeliveryFieldsService,
   ) {}
   async config() {
     const [r] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, CONFIG));
@@ -189,17 +191,22 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     if (job.state === 'voided') return job;
     const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
     if (row && row.status === 'pending_project') return job;
+    // 上一次读取待办时，另一请求可能仍在提交项目关联。
+    const latest = await this.job(id);
+    if (latest.state === 'voided' || (row && latest.state === 'complete')) return latest;
     const reason = !row
       ? '工单已删除，关联任务自动作废'
       : `工单已离开待关联项目状态（当前状态：${TICKET_STATUS_LABELS[row.status as TicketStatus] ?? row.status}），关联任务自动作废`;
-    const marked: Job = { ...job, state: 'voided', voidReason: reason };
-    await this.db
+    const marked: Job = { ...latest, state: 'voided', voidReason: reason };
+    const claimed = await this.db
       .update(sysParam)
       .set({ paramValue: JSON.stringify(marked), updatedBy: operator, updatedAt: new Date() })
-      .where(eq(sysParam.paramKey, key(id)));
-    if (job.messageId) {
+      .where(and(eq(sysParam.paramKey, key(id)), eq(sysParam.paramValue, JSON.stringify(latest))))
+      .returning({ id: sysParam.id });
+    if (!claimed.length) return this.job(id);
+    if (latest.messageId) {
       try {
-        await this.bot.updateCard(job.messageId, {
+        await this.bot.updateCard(latest.messageId, {
           header: {
             template: 'grey',
             title: { tag: 'plain_text', content: '交付工单：关联任务已作废' },
@@ -503,7 +510,13 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         hash.slice(20, 32);
     const f = project.fields;
     const [pending] = await this.db.select().from(ticket).where(eq(ticket.id, id));
-    const acceptancePlan = !pending.needConstruction && pending.dispatchMode === 'none' ? await this.acceptance.plan(id) : null;
+    if (!pending || pending.status !== 'pending_project' || pending.deliveryRevision !== p.data.revision)
+      throw new ConflictException('工单已更新，请刷新');
+    const needsDirectDebugging = !pending.needConstruction && pending.dispatchMode !== 'none';
+    const debugGrid = needsDirectDebugging ? await this.resolveDebuggingGrid(pending, user) : null;
+    const acceptancePlan = !pending.needConstruction && pending.dispatchMode === 'none'
+      ? await this.acceptance.plan(id)
+      : null;
     await this.db.transaction(async (tx) => {
       const [r] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
       if (!r || r.status !== 'pending_project' || r.deliveryRevision !== p.data.revision)
@@ -551,7 +564,16 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           title: text(f['项目名称']) + ' 交付服务',
           currentNode: node,
           status,
-          handlerStaffId: node === 'debugging' ? values.debugStaffId || null : acceptancePlan?.staffId ?? null,
+          handlerStaffId: debugGrid?.staffId ?? acceptancePlan?.staffId ?? null,
+          ...(debugGrid ? {
+            gridId: debugGrid.gridId,
+            deliveryFields: {
+              ...values,
+              ...(r.deliveryFields as Record<string, unknown> | null),
+              projectManagerStaffId: debugGrid.staffId,
+              debugStaffId: debugGrid.staffId,
+            },
+          } : {}),
           deliveryRevision: p.data.revision + 1,
           updatedBy: user,
           updatedAt: new Date(),
@@ -580,8 +602,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         .set({ paramValue: JSON.stringify(completed), updatedBy: user, updatedAt: new Date() })
         .where(eq(sysParam.paramKey, key(id)));
       if (node === 'acceptance' && acceptancePlan) await this.acceptance.enqueue(tx, id, acceptancePlan, user);
-      if (node === 'debugging')
-        await this.debugNotifications.enqueue(tx, id, values.debugStaffId, user);
+      if (debugGrid)
+        await this.debugNotifications.enqueue(tx, id, debugGrid.staffId, user);
       await tx.insert(ticketLog).values({
         ticketId: id,
         action: 'project_association_completed',
@@ -599,6 +621,37 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     }
     return { success: true, projectId };
   }
+
+  private async resolveDebuggingGrid(row: typeof ticket.$inferSelect, user: string) {
+    const values = readDeliveryFieldValues(row.deliveryFields);
+    try {
+      const manager = await this.deliveryFields.resolveManager(
+        values.province || row.province || '',
+        values.city || row.city || '',
+        values.district || row.district || '',
+        values.town,
+      );
+      if (!manager.staffId || !manager.gridId)
+        throw new BadRequestException('服务地址未匹配到网格员，请检查服务地址及服务网格');
+      const [person] = await this.db.select().from(staff).where(eq(staff.id, manager.staffId));
+      if (person?.status !== 'active')
+        throw new BadRequestException('匹配到的网格员未启用，请检查服务网格');
+      if (!person.platformUserId)
+        throw new BadRequestException('匹配到的网格员未绑定飞书账号，请先绑定账号');
+      return { staffId: manager.staffId, gridId: manager.gridId };
+    } catch (error) {
+      if (!(error instanceof BadRequestException)) throw error;
+      const reason = error.message + '。处理后请重新提交项目关联。';
+      await this.db.insert(ticketLog).values({
+        ticketId: row.id,
+        action: 'debugging_grid_assignment_blocked',
+        content: reason,
+        operator: user,
+      });
+      throw new BadRequestException(reason);
+    }
+  }
+
   async refreshCard(id: string) {
     const job = await this.job(id);
     if (job.state !== 'complete' || !job.messageId || job.completionCard === 'sent') return;

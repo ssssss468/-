@@ -7,6 +7,9 @@ const {DebugTaskNotificationService}=require('../dist/server/modules/delivery/de
 const {AcceptanceExecutionService}=require('../dist/server/modules/delivery/legacy/modules/ticket/acceptance-execution.service.js');
 const {DebuggingExecutionService}=require('../dist/server/modules/delivery/legacy/modules/ticket/debugging-execution.service.js');
 const {mobileTasks}=require('../dist/server/modules/delivery/legacy/modules/ticket/mobile-work.tasks.js');
+const {MobileWorkController}=require('../dist/server/modules/delivery/legacy/modules/ticket/mobile-work.controller.js');
+const {BriefingService}=require('../dist/server/modules/delivery/legacy/modules/ticket/briefing.service.js');
+const {ConstructionExecutionService}=require('../dist/server/modules/delivery/legacy/modules/ticket/construction-execution.service.js');
 const {readDeliveryFieldValues,readContractDeliverySource}=require('../dist/shared/delivery-source/delivery-fields.js');
 const {debuggingState}=require('../dist/shared/delivery-source/debugging-execution.js');
 const id='11111111-1111-4111-8111-111111111111',person='22222222-2222-4222-8222-222222222222';
@@ -40,15 +43,98 @@ function fixture({need=false,mode='remote',requirement='online',status='pending_
 test('项目关联/待施工两种时点：通知准确个人、具体工单和H5任务，重复调用不重发',async()=>{
  for(const need of [false,true]){const f=fixture({need,node:need?'construction':'debugging',status:need?'pending_construction':'pending_subsystem'}),service=new DebugTaskNotificationService(f.db,f.bot,f.auth);
   await service.queueCurrent(id,'operator');await service.queueCurrent(id,'operator');assert.equal(f.calls.length,1);
-  assert.equal(f.calls[0][0],'lark-fixture');assert.equal(f.calls[0][3],'user_id');assert(f.calls[0][1].elements[1].actions[0].url.includes('/'+id+'?category=debugging'));
+  assert.equal(f.calls[0][0],'lark-fixture');assert.equal(f.calls[0][3],'user_id');
+  const [button] = f.calls[0][1].elements.find(element => element.tag === 'action').actions;
+  assert.equal(button.tag, 'button');
+  assert.equal(button.text.content, '查看执行工单');
+  assert.equal(button.url, 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/'+id+'?category=debugging&task=debugging');
   assert(mobileTasks(f.row,person).some(t=>t.id==='debugging'));
+  assert.deepEqual(mobileTasks(f.row,person).map(t=>t.id),need?['construction','debugging']:['debugging']);
   if(need){
-    // 交底已移到 PC 派单，只有已有交底资料时移动端才追加签字任务。
-    assert.deepEqual(mobileTasks(f.row,person).map(t=>t.id),['construction','debugging']);
-    f.row.constructionExecution={briefing:{submittedAt:'2026-12-15T01:00:00.000Z'}};
-    assert.deepEqual(mobileTasks(f.row,person).map(t=>t.id),['signature','construction','debugging']);
+   f.row.constructionExecution={briefing:{submittedAt:now().toISOString()}};
+   assert.deepEqual(mobileTasks(f.row,person).map(t=>t.id),['signature','construction','debugging']);
   }
  }
+});
+test('移动工单详情：调试本人可查看资料，施工任务只对本工单施工人开放', async () => {
+ const worker='33333333-3333-4333-8333-333333333333';
+ const f=fixture({need:true,node:'construction',status:'pending_construction'});
+ f.row.createdAt=now();
+ f.row.handlerStaffId=worker;
+ f.row.contactPhone='020-12345678';
+ f.row.serviceAddress='夹具旧地址';
+ f.row.deliveryFields=readDeliveryFieldValues({
+  debugStaffId:person,
+  constructionStaffId:worker,
+  parkingContact:'夹具联系人',
+  serviceAddress:'夹具现场地址',
+  constructionChecklistUrl:'https://example.test/checklist',
+  constructionProjectList:'夹具施工交底资料',
+  debugProjectList:'夹具调试交底资料',
+ });
+ const briefingFile={name:'交底文档.pdf',url:'https://example.test/briefing.pdf',filePath:'briefing/internal-path'};
+ f.row.constructionExecution={
+  briefing:{submittedAt:'2026-12-15T09:00:00+08:00',files:[briefingFile]},
+  draft:{files:{panorama:[{...briefingFile,name:'施工草稿照片.jpg'}]}},
+  customerToken:'private-token',
+ };
+ f.db.data.dly_staff.push({id:worker,name:'夹具施工人',status:'active',platformUserId:'construction-user'});
+ f.fields.get=async()=>({
+  values:readDeliveryFieldValues(f.row.deliveryFields),
+  source:readContractDeliverySource({acceptanceRequirement:'online'}),
+  projectName:'夹具项目',projectManagerName:'夹具网格员',needConstruction:true,debugMode:'remote',
+  subsystems:[{name:'夹具门禁'}],
+ });
+ const support={
+  getTicketOrThrow:async()=>f.row,
+  loadStaffNames:async ids=>new Map(f.db.data.dly_staff.filter(staff=>ids.includes(staff.id)).map(staff=>[staff.id,staff.name])),
+ };
+ const briefing=new BriefingService(f.db,support,f.fields);
+ const construction=new ConstructionExecutionService(f.db,support,f.fields,briefing,f.acceptance);
+ const trainingFile={name:'已提交培训记录.pdf',url:'https://example.test/training.pdf',filePath:'debugging/internal-path'};
+ const debugging={state:async()=>debuggingState.parse({
+  done:['training'],
+  draft:{files:{training:[trainingFile],debugInspection:[{...trainingFile,name:'调试草稿照片.jpg'}]}},
+  customerToken:'private-debug-token',
+ })};
+ const controller=new MobileWorkController(f.db,briefing,support,f.fields,{plannedTask:async()=>null},debugging);
+ const request=userId=>({userContext:{userId}});
+ const debugUser=request('1879439246345450');
+ const detail=await controller.detail(id,debugUser);
+ assert.deepEqual(detail.tasks.map(task=>task.id),['debugging']);
+ assert.equal(detail.projectName,'夹具项目');
+ assert.equal(detail.serviceAddress,'夹具现场地址');
+ assert.equal(detail.context.currentNode,'construction');
+ assert.equal(detail.context.status,'pending_construction');
+ assert.equal(detail.info.parkingContact,'夹具联系人');
+ assert.equal(detail.info.parkingContactPhone,'020-12345678');
+ assert.equal(detail.info.constructionStaffName,'夹具施工人');
+ assert.equal(detail.info.debugStaffName,'夹具执行人');
+ assert.equal(detail.info.constructionChecklistUrl,'https://example.test/checklist');
+ assert.equal(detail.info.constructionProjectList,'夹具施工交底资料');
+ assert.equal(detail.info.debugProjectList,'夹具调试交底资料');
+ assert.equal(detail.info.debugRequirement,'线上调试');
+ assert.equal(detail.info.acceptanceRequirement,'线上验收');
+ assert.deepEqual(detail.info.subsystems,['夹具门禁']);
+ assert.deepEqual(detail.info.records.map(record=>[record.label,record.files]),[
+  ['项目交底',[{name:briefingFile.name,url:briefingFile.url}]],
+  ['客户培训已提交',[{name:trainingFile.name,url:trainingFile.url}]],
+ ]);
+ assert.doesNotMatch(JSON.stringify(detail),/草稿照片|private-token|private-debug-token|internal-path/);
+ await assert.rejects(controller.detail(id,request('unrelated-user')),{status:403});
+ await assert.rejects(construction.command(id,{},debugUser.userContext.userId),/仅本工单施工人员可办理施工任务/);
+ const workerDetail=await controller.detail(id,request('construction-user'));
+ assert.deepEqual(workerDetail.tasks.map(task=>task.id),['signature','construction']);
+ assert.deepEqual(workerDetail.info.records.map(record=>record.label),['项目交底']);
+ f.row.deliveryFields.constructionStaffId=person;
+ assert.deepEqual((await controller.detail(id,debugUser)).tasks.map(task=>task.id),['signature','construction','debugging']);
+ assert.equal((await briefing.get(id,debugUser.userContext.userId)).canConstruct,true);
+
+ // 进入调试节点时，兼容的调试 handler 绝不能被施工接口当作施工人。
+ f.row.deliveryFields.constructionStaffId='';
+ f.row.handlerStaffId=person;
+ f.row.currentNode='debugging';
+ await assert.rejects(construction.command(id,{},debugUser.userContext.userId),/仅本工单施工人员可办理施工任务/);
 });
 test('无需调试不通知；待派单不提前通知；失败有退避且可重试，改派后旧任务取消',async()=>{
  for(const options of [{need:true,mode:'none',node:'construction',status:'pending_construction'},{need:true,node:'construction',status:'pending_dispatch'}]){const f=fixture(options),s=new DebugTaskNotificationService(f.db,f.bot,f.auth);await s.queueCurrent(id,'operator');assert.equal(f.calls.length,0);}
@@ -62,6 +148,28 @@ test('线上指定苏柳方；客户模板指定四级地址匹配的项目负�
  const offline=fixture({requirement:'offline_customer'});offline.db.data.dly_staff[0].platformUserId='grid-user';
  const plan=await offline.acceptance.plan(id);assert.equal(plan.userId,'grid-user');assert.equal(plan.staffId,person);
  for(const requirement of ['none','offline_ours']){const f=fixture({requirement});assert.equal(await f.acceptance.plan(id),null);}
+});
+test('线上验收新旧待办均不发卡，失败旧任务也不重发；线下客户模板通知照常',async()=>{
+ for(const card of ['pending','failed','sending']){
+  const f=fixture({node:'acceptance',status:'pending_acceptance'});
+  const plan=await f.acceptance.plan(id);
+  await f.acceptance.enqueue(f.db,id,plan,'operator');
+  const saved=f.db.data.dly_sys_param[0];
+  saved.paramValue=JSON.stringify({...JSON.parse(saved.paramValue),card,attempts:card==='failed'?2:0});
+  const before=saved.paramValue;
+  f.auth.getBatchLarkUserIds=async()=>{throw Error('线上不应查询收件人');};
+  await f.acceptance.notify(id);
+  await f.acceptance.retryPending();
+  assert.equal(f.calls.length,0);
+  assert.equal(saved.paramValue,before);
+  assert.equal((await f.acceptance.get(id,plan.userId)).canEdit,true);
+ }
+ const f=fixture({requirement:'offline_customer',node:'acceptance',status:'pending_acceptance'});
+ const plan=await f.acceptance.plan(id);
+ await f.acceptance.enqueue(f.db,id,plan,'operator');
+ await f.acceptance.notify(id);
+ assert.equal(f.calls.length,1);
+ assert.equal(JSON.parse(f.db.data.dly_sys_param[0].paramValue).card,'sent');
 });
 test('验收：草稿不推进、必填附件、版本及目录校验、指定人员权限、提交后完成且幂等',async()=>{
  const f=fixture({node:'acceptance',status:'pending_acceptance'}),s=f.acceptance,plan=await s.plan(id);await s.enqueue(f.db,id,plan,'operator');
@@ -87,7 +195,7 @@ test('调试完成边界：内部客户回传和外派审核通过才启动验�
   if(branch==='internal')await service.customer(id,'fixture-token','1879439246345450');
   else await service.command(id,{action:'review',revision:0,approve:branch==='approve',note:branch==='return'?'退回测试':''},'1879439246345450',true);
   if(branch==='return'){assert.equal(f.row.status,'pending_debugging');assert.equal(f.calls.length,0);}
-  else{assert.equal(f.row.currentNode,'acceptance');assert.equal(f.row.status,'pending_acceptance');assert.equal(f.row.handlerStaffId,person);assert.equal(f.calls.length,1);assert(f.calls[0][1].elements[1].actions[0].url.includes('category=acceptance'));}
+  else{assert.equal(f.row.currentNode,'acceptance');assert.equal(f.row.status,'pending_acceptance');assert.equal(f.row.handlerStaffId,person);assert.equal(f.calls.length,1);assert.equal(f.calls[0][0],'lark-fixture');assert.equal((await f.acceptance.get(id,'1879439246345450')).canEdit,true);}
  }
 });
 test('协助调试服务商：能打开执行页的人均可指派，回填并通知个人、仅可查看不可办理、重复提交不重发；转派通知复用调试任务通道，已发送后可补发',async()=>{
@@ -159,7 +267,7 @@ for (const node of ['construction', 'debugging']) {
   const support = {getTicketOrThrow:async()=>row,nextExecRecordNo:async()=>'FIXTURE'};
   const fields = {get:async()=>({...await f.fields.get(), debugMode:'onsite', subsystems:[],surveyAttachments:[]})};
   const service = node === 'construction'
-    ? new ConstructionExecutionService(f.db,support,fields,new BriefingService(f.db,support,fields),undefined,{parse:async()=>({items:[],error:'测试清单未就绪'})})
+    ? new ConstructionExecutionService(f.db,support,fields,new BriefingService(f.db,support,fields),f.acceptance,{parse:async()=>({items:[],error:'到场时间夹具不提供预算清单'})})
     : new DebuggingExecutionService(f.db,support,fields);
   const recordedAt='2026-12-10T01:23:00.000Z', first='2026-12-09T23:45:00.000Z', second='2026-12-10T01:00:00.000Z';
   const point={longitude:113.1,latitude:23.03,address:'测试路'};

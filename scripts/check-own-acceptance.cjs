@@ -41,6 +41,32 @@ service.plan=async()=>plan;
  saved.state='complete';assert.equal((await service.plannedTask('id','saved-owner')).complete,true);
  assert.equal((await service.get('id','saved-owner')).canEdit,false);
  saved=null;service.plan=async()=>null;assert.equal(await service.plannedTask('id','owner'),null);
- console.log({ownAcceptanceVisibleBeforeStage:true,unassignedHidden:true,previewWrites:0,prematureSubmitRejected:true,savedAssigneeAuthoritative:true,activeOwnerCanEdit:true,completedReadOnly:true,skippedExcluded:true});
+ // Exercise the real sender with isolated persistence and a recording bot, including old queued online jobs.
+ for(const card of ['pending','failed']){
+   let job={...plan,requirement:'online',state:'pending',card,attempts:1,note:''};
+   const sent=[];const updates=[];
+   const notificationDb={
+     select:()=>({from:table=>({where:()=>Promise.resolve(table===schema.sysParam?[{paramValue:JSON.stringify(job)}]:[row])})}),
+     update:()=>({set:patch=>({where:()=>{
+       updates.push(patch);job=JSON.parse(patch.paramValue);return {returning:async()=>[{id:'job'}]};
+     }})}),
+     insert:()=>({values:async()=>{}}),
+   };
+   const notificationService=new Service(notificationDb,{}, {associationCard:async (...args)=>{
+     sent.push(args);return {message_id:'test-notification'};
+   }},{getBatchLarkUserIds:async()=>['test-owner']});
+   await notificationService.notify('id');
+   assert.equal(updates.length,0);
+   assert.equal(sent.length,0);
+   assert.equal(job.card,card);
+   job={...job,requirement:'offline_customer'};
+   await notificationService.notify('id');
+   assert.equal(sent.length,1);
+   assert.equal(sent[0][0],'test-owner');
+   assert.match(sent[0][1].elements[1].actions[0].url,/\/work\/id\?category=acceptance/);
+   assert.equal(job.card,'sent');
+   assert.equal(job.messageId,'test-notification');
+ }
+ console.log({onlineNotificationSilent:true,offlineCustomerCardSent:true,ownAcceptanceVisibleBeforeStage:true,unassignedHidden:true,previewWrites:0,prematureSubmitRejected:true,savedAssigneeAuthoritative:true,activeOwnerCanEdit:true,completedReadOnly:true,skippedExcluded:true});
 })().catch(e=>{console.error(e);process.exitCode=1});
 

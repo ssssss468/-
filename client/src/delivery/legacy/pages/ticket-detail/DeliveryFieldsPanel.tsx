@@ -46,6 +46,7 @@ import {
   SelectValue,
 } from '@client/src/delivery/legacy/components/ui/select';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import { UserDisplay } from '@client/src/delivery/legacy/components/business-ui/user-display';
 import DeliveryLocationPicker, { type PickedLocation } from './DeliveryLocationPicker';
 
 interface ResolvedAddress {
@@ -340,7 +341,8 @@ function DeliveryFieldsForm({
               )}
               <ReadField
                 label="销售员 *"
-                value={document.source.salesName || document.source.salesUserId || null}
+                value={document.source.salesName || (document.source.salesUserId
+                  ? <UserDisplay value={[document.source.salesUserId]} size="small" /> : null)}
               />
               <ReadField label="施工要求 *" value={req[0]} />
               <ReadField label="调试要求 *" value={req[1]} />

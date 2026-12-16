@@ -1,6 +1,7 @@
 import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
 import { gridAddressCondition } from './grid-manager';
 import { DebugTaskNotificationService } from '../../../debug-task-notification.service';
+import { erpContractRequirementIssues } from '@shared/delivery-source/erp-contract-source';
 import { Optional } from '@nestjs/common';
 import { DeliveryDirectoryService } from '../../../directory.service';
 import {
@@ -399,6 +400,8 @@ export class DeliveryFieldsService {
     const rows = await this.db.select().from(contract).where(eq(contract.id, id)).limit(1);
     if (!rows.length) throw new NotFoundException('销售合同不存在');
     const current = readContractDeliverySource(rows[0].deliverySource);
+    if (current.erpSource && parsed.data.acceptanceRequirement !== current.acceptanceRequirement)
+      throw new ForbiddenException('ERP合同验收要求只能从ERP同步，不能在本地手动修改');
     const source = {
       ...current,
       salesUserId: parsed.data.salesUserId,
@@ -432,6 +435,10 @@ export class DeliveryFieldsService {
     const rows = await this.db.select().from(contract).where(eq(contract.id, id)).limit(1);
     const row = rows[0];
     if (!row) throw new NotFoundException('销售合同不存在');
+    const source = readContractDeliverySource(row.deliverySource);
+    const issues = erpContractRequirementIssues(source, row);
+    if (issues.length)
+      throw new BadRequestException('合同来源需完善：' + issues.join('；') + '，请核实ERP字段和业务选项');
     if (!['onsite', 'remote', 'none'].includes(row.debugMode))
       throw new BadRequestException('合同调试要求不正确');
     return {
@@ -441,7 +448,7 @@ export class DeliveryFieldsService {
       orderNo: row.orderNo,
       needConstruction: row.needConstruction,
       debugMode: row.debugMode as DeliveryCreateContext['debugMode'],
-      source: readContractDeliverySource(row.deliverySource),
+      source,
     };
   }
 

@@ -1,17 +1,112 @@
-import {AcceptanceExecutionService} from './acceptance-execution.service';
+import { Controller, ForbiddenException, Get, Inject, Param, Req } from '@nestjs/common';
+import { DRIZZLE_DATABASE, NeedLogin, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { and, desc, eq, or, sql } from 'drizzle-orm';
+import type { Request } from 'express';
+import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
+import { ticket } from '../../database/schema';
+import { AcceptanceExecutionService } from './acceptance-execution.service';
+import { BriefingService } from './briefing.service';
+import { DebuggingExecutionService } from './debugging-execution.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
-import type {MobileWorkInfo} from '@shared/delivery-source/mobile-work-info';
-import { Controller,Get,Param,Req,Inject,ForbiddenException } from '@nestjs/common';
-import { NeedLogin,DRIZZLE_DATABASE,type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { and,eq,or,sql,desc } from 'drizzle-orm';import type { Request } from 'express';
-import { ticket,staff } from '../../database/schema';import { BriefingService } from './briefing.service';import { TicketSupportService,type TicketRow } from './ticket-support.service';
-export {mobileTasks} from './mobile-work.tasks';
-import {mobileTasks} from './mobile-work.tasks';
-@Controller('api/delivery-migrated/mobile-work') @NeedLogin() export class MobileWorkController{
- constructor(@Inject(DRIZZLE_DATABASE)private readonly db:PostgresJsDatabase,private readonly briefing:BriefingService,private readonly support:TicketSupportService,private readonly fields:DeliveryFieldsService,private readonly acceptance:AcceptanceExecutionService){}
- private async actor(req:Request){const id=await this.briefing.actor(req.userContext.userId);return id??'';}
- private async tasks(row:TicketRow,actor:string,user:string){const tasks=mobileTasks(row,actor);if(row.projectId&&!['pending_project','pending_dispatch'].includes(row.status)){const item=await this.acceptance.plannedTask(row.id,user);if(item)tasks.push(item);}return tasks;}
- private async summary(row:TicketRow,actor:string,user:string){const item=(await this.support.mapTicketItems([row]))[0];return {id:row.id,ticketNo:row.ticketNo,projectName:item.projectName,serviceAddress:row.serviceAddress,createdAt:row.createdAt.toISOString(),tasks:await this.tasks(row,actor,user)};}
- @Get() async list(@Req()req:Request){const actor=await this.actor(req),acceptanceIds=await this.acceptance.candidateIds(req.userContext.userId,actor);const rows=await this.db.select().from(ticket).where(and(eq(ticket.ticketType,'delivery'),or(...(actor?[eq(ticket.handlerStaffId,actor),sql`${ticket.deliveryFields}->>'constructionStaffId'=${actor}`,sql`${ticket.deliveryFields}->>'debugStaffId'=${actor}`,sql`${ticket.deliveryFields}->>'assistDebugStaffId'=${actor}`]:[]),sql`${ticket.id}=ANY(${acceptanceIds}::uuid[])`))).orderBy(desc(ticket.createdAt));const result=[];for(const row of rows){const item=await this.summary(row,actor,req.userContext.userId);if(item.tasks.length)result.push(item);}return result;}
- @Get(':id') async detail(@Param('id')id:string,@Req()req:Request){const actor=await this.actor(req),row=await this.support.getTicketOrThrow(id),tasks=await this.tasks(row,actor,req.userContext.userId);if(!tasks.length)throw new ForbiddenException('未获分配本工单任务');const doc=await this.fields.get(id),constructionStaffId=doc.values.constructionStaffId||(row.currentNode==='construction'?row.handlerStaffId:null);const people=constructionStaffId?await this.db.select({name:staff.name}).from(staff).where(eq(staff.id,constructionStaffId)).limit(1):[];const info:MobileWorkInfo={surveyTicketNo:doc.surveyTicketNo||doc.source.surveyTicketNo||null,surveyAttachments:doc.surveyAttachments,parkingContact:doc.values.parkingContact||row.contactName,plannedConstructionStart:doc.values.plannedConstructionStart||null,plannedConstructionEnd:doc.values.plannedConstructionEnd||null,constructionStaffName:people[0]?.name??null,debugRequirement:({none:'无需调试',remote:'线上调试',onsite:'线下调试'} as Record<string,string>)[doc.debugMode??'']??null,constructionChecklistUrl:doc.values.constructionChecklistUrl||null,constructionProjectListUrl:doc.values.constructionProjectListUrl||null,constructionProjectList:doc.values.constructionProjectList||null,debugProjectListUrl:doc.values.debugProjectListUrl||null,debugProjectList:doc.values.debugProjectList||null};return {...await this.summary(row,actor,req.userContext.userId),projectName:doc.projectName,serviceAddress:doc.values.serviceAddress||row.serviceAddress||doc.projectAddress,info,context:{id:row.id,ticketNo:row.ticketNo,ticketType:row.ticketType,title:row.title,status:row.status,currentNode:row.currentNode,needConstruction:row.needConstruction,checkinAt:row.checkinAt?.toISOString()??null}};}
+import { mobileWorkInfo, mobileWorkStaffIds } from './mobile-work.info';
+import { mobileTasks } from './mobile-work.tasks';
+import { TicketSupportService, type TicketRow } from './ticket-support.service';
+
+export { mobileTasks } from './mobile-work.tasks';
+
+@Controller('api/delivery-migrated/mobile-work')
+@NeedLogin()
+export class MobileWorkController {
+  constructor(
+    @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
+    private readonly briefing: BriefingService,
+    private readonly support: TicketSupportService,
+    private readonly fields: DeliveryFieldsService,
+    private readonly acceptance: AcceptanceExecutionService,
+    private readonly debugging: DebuggingExecutionService,
+  ) {}
+
+  private async tasks(row: TicketRow, actor: string, user: string) {
+    if (row.ticketType !== 'delivery') return [];
+    const tasks = mobileTasks(row, actor);
+    if (row.projectId && !['pending_project', 'pending_dispatch'].includes(row.status)) {
+      const item = await this.acceptance.plannedTask(row.id, user);
+      if (item) tasks.push(item);
+    }
+    return tasks;
+  }
+
+  @Get()
+  async list(@Req() req: Request) {
+    const user = req.userContext.userId;
+    const actor = await this.briefing.actor(user) ?? '';
+    const acceptanceIds = await this.acceptance.candidateIds(user, actor);
+    const assigned = actor ? [
+      eq(ticket.handlerStaffId, actor),
+      sql`${ticket.deliveryFields}->>'constructionStaffId'=${actor}`,
+      sql`${ticket.deliveryFields}->>'debugStaffId'=${actor}`,
+      sql`${ticket.deliveryFields}->>'assistDebugStaffId'=${actor}`,
+    ] : [];
+    const rows = await this.db.select().from(ticket).where(
+      and(eq(ticket.ticketType, 'delivery'), or(...assigned, sql`${ticket.id}=ANY(${acceptanceIds}::uuid[])`)),
+    ).orderBy(desc(ticket.createdAt));
+    const result = [];
+    for (const row of rows) {
+      const tasks = await this.tasks(row, actor, user);
+      if (!tasks.length) continue;
+      const [item] = await this.support.mapTicketItems([row]);
+      const values = readDeliveryFieldValues(row.deliveryFields);
+      result.push({
+        id: row.id,
+        ticketNo: row.ticketNo,
+        projectName: item.projectName,
+        serviceAddress: row.serviceAddress,
+        createdAt: row.createdAt.toISOString(),
+        info: {
+          parkingContact: values.parkingContact || row.contactName || null,
+          plannedConstructionStart: values.plannedConstructionStart || null,
+        },
+        tasks,
+      });
+    }
+    return result;
+  }
+
+  @Get(':id')
+  async detail(@Param('id') id: string, @Req() req: Request) {
+    const user = req.userContext.userId;
+    const actor = await this.briefing.actor(user) ?? '';
+    const row = await this.support.getTicketOrThrow(id);
+    const tasks = await this.tasks(row, actor, user);
+    if (!tasks.length) throw new ForbiddenException('未获分配本工单任务');
+
+    const doc = await this.fields.get(id);
+    const ids = mobileWorkStaffIds(row, doc.values);
+    const [staffNames, debugging] = await Promise.all([
+      this.support.loadStaffNames([...new Set(Object.values(ids).filter((value): value is string => !!value))]),
+      tasks.some(({ id }) => id === 'debugging') ? this.debugging.state(id) : undefined,
+    ]);
+    return {
+      id: row.id,
+      ticketNo: row.ticketNo,
+      projectName: doc.projectName,
+      serviceAddress: doc.values.serviceAddress || row.serviceAddress || doc.projectAddress,
+      createdAt: row.createdAt.toISOString(),
+      tasks,
+      info: mobileWorkInfo(row, doc, staffNames, {
+        debugging,
+        canViewAcceptanceFiles: tasks.some(({ id }) => id === 'acceptance'),
+      }),
+      context: {
+        id: row.id,
+        ticketNo: row.ticketNo,
+        ticketType: row.ticketType,
+        title: row.title,
+        status: row.status,
+        currentNode: row.currentNode,
+        needConstruction: row.needConstruction,
+        checkinAt: row.checkinAt?.toISOString() ?? null,
+      },
+    };
+  }
 }

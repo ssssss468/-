@@ -24,7 +24,7 @@ export interface LicenseList {
 }
 export interface LicenseConfiguration {
   readConfigured: boolean;
-  writesEnabled: false;
+  writesEnabled: boolean;
   message: string;
 }
 export interface LicenseOptionData {

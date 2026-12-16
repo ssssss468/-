@@ -49,7 +49,7 @@ export class ResponsibilitySyncService {
             if (!item.id || !item.updatedAt) throw new Error('增量事件缺少稳定标识');
             if (mode === 'demo' && !item.contractNo.startsWith('DEMO-')) continue;
             const content = kind === 'documents'
-              ? { files: [...(item as ContractDocumentChange).files].sort(), contractNo: item.contractNo } : item;
+              ? { files: [...(item as ContractDocumentChange).files].sort(), contractNo: item.contractNo, updatedAt: item.updatedAt } : item;
             if (kind === 'documents' && (known.get(item.id) === fingerprint(content)
               || (!(item as ContractDocumentChange).files.length && !known.has(item.id)))) continue;
             if (await this.store.enqueue(kind, item.id, fingerprint(content), item)) result.discovered++;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { subsystemReference } from './subsystem-association';
+import { erpContractSourceSchema } from './erp-contract-source';
 
 export const SERVICE_LEVELS = ['SLA-A', 'SLA-B', 'SLA-C'] as const;
 
@@ -24,6 +25,7 @@ const optionalTime = z
 
 export const contractDeliverySourceSchema = z
   .object({
+    erpSource: erpContractSourceSchema.optional(),
     salesUserId: z.string().trim().max(100).default(''),
     /** ERP 订单的销售员姓名（无平台账号，仅有姓名；展示优先于 salesUserId）。 */
     salesName: z.string().trim().max(100).default(''),
