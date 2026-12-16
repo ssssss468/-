@@ -1,0 +1,1 @@
+const task=await useTaskSpace('subsystem-create-development-20261216');const page=task.page('p1');console.log(await page.evaluate(()=>({url:location.href,assets:[...document.scripts].map(n=>n.src).filter(s=>s.includes('/assets/index-')),text:document.body.innerText.slice(-1400)})));
