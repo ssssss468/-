@@ -9,3 +9,7 @@
 新增页复用现有assist-debug业务接口。通知任务实际投递、飞书身份绑定和个人收卡仍需用户在生产点击验证，不把模拟成功写成已送达。查询工单列表及详情沿用现有API鉴权。没有变更后端权限、状态机或通知逻辑。
 
 工作树C:/Users/AZP-G0568/.codex/worktrees/ais-debug-assist-trigger/aiservice-src。Desktop attach返回Choose a registered linked Git worktree，未能关联。
+
+## 发布与生产回读
+release7719745629899901894 finished @c3bc4ef，error_logs=[]。发布前合入origin/main 34bbdde，保留其他会话WorkOrdersPage和MyWorkPage更新；集成后client类型及完整Vite再通过。生产页面200、本版本JS包含路由及发送按钮，列表GET200，协助信息GET200且24个启用人员选项。businessWrites=0、notificationsSent=0。
+总基线、AGENTS入口、每日记录及外部HTML已同步。在线基线副本需可用登录会话，历史已有登录阻塞。
