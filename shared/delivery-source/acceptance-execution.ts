@@ -8,6 +8,6 @@ export const acceptanceCommand = z.object({
 export interface AcceptanceDocument {
   ticketId: string; ticketNo: string; projectName: string | null;
   requirement: AcceptanceRequirement; assigneeName: string; revision: number;
-  started?: boolean; state: 'pending' | 'complete'; canEdit: boolean; submittedAt?: string;
+  started?: boolean; state: 'pending' | 'complete'; canEdit: boolean; canSubmit?: boolean; submittedAt?: string;
   files: z.infer<typeof acceptanceCommand>['files']; note: string;
 }
