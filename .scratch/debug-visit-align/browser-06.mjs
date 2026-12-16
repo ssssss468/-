@@ -1,0 +1,16 @@
+const task=await useTaskSpace('调试预约签到对齐验收');const page=task.page('p1');let checks=0;const assert=(ok,msg)=>{if(!ok)throw Error(msg);checks++};
+await page.evaluate(()=>{document.querySelector('select[aria-label=小时]').value='18';document.querySelector('select[aria-label=小时]').dispatchEvent(new Event('change',{bubbles:true}));});
+await page.evaluate(()=>[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent==='取消').click());
+assert(await page.evaluate(()=>window.posts.every(p=>p.action!=='appointment')),'取消预约不写入');
+await page.evaluate(()=>document.querySelector('[aria-label="预约上门时间"] button').click());
+await page.evaluate(()=>{for(const [key,value]of [['小时','18'],['分钟','25']]){const el=document.querySelector('select[aria-label='+key+']');el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));}});
+await page.evaluate(()=>[...document.querySelectorAll('[role=dialog] button')].find(b=>b.textContent==='确定').click());
+await page.waitForFunction(()=>document.body.innerText.includes('18:25'),undefined,{timeout:5000});
+assert(await page.evaluate(()=>window.posts.filter(p=>p.action==='appointment').length===1),'预约确认自动保存一次');
+await page.reload();await page.evaluate(()=>[...document.querySelectorAll('nav button')].find(b=>b.textContent.includes('预约上门')).click());
+assert(await page.evaluate(()=>document.body.innerText.includes('18:25')),'预约刷新回显');
+await page.evaluate(()=>[...document.querySelectorAll('nav button')].find(b=>b.textContent.includes('签到')).click());
+assert(await page.evaluate(()=>document.body.innerText.includes('11:30')&&document.body.innerText.includes('修改历史（1）')),'到场更正刷新保留');
+await page.cdp('Emulation.setDeviceMetricsOverride',{width:320,height:740,deviceScaleFactor:1,mobile:true});
+assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'320宽无页面横向溢出');
+console.log('PASS',checks,'appointment cancel/confirm/reload, arrival history, 320 layout');console.log({screenshot:await page.screenshot({path:'C:/Users/AZP-G0568/.codex/worktrees/ais-debug-visit-align/aiservice-src/.scratch/debug-visit-align/sign-320.png'})});console.log(await page.snapshot());

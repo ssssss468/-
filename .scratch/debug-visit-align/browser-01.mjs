@@ -1,0 +1,1 @@
+const task=await createTaskSpace('调试预约签到对齐验收');const page=task.page('p1');await page.cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await page.goto('http://127.0.0.1:5197/');console.log(await page.snapshot());

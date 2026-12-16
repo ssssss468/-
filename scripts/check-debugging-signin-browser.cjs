@@ -28,8 +28,10 @@ window.api=async (action,data)=>{
   if(state.departedAt||active&&!active.outAt)throw Error('本次已出发或签到');
   state.departedAt=now;
  }else if(data.action==='sign'){
-  if(!state.appointmentAt||!state.departedAt||active&&!active.outAt)throw Error('签到前置条件不满足');
-  state.visits.push({at:now,departedAt:state.departedAt,longitude:data.longitude,latitude:data.latitude,address:'测试街道 30 号',staffId:'worker',userId:'worker',signFile:data.file,outAt:null,outFile:null,arrivalHistory:[]});
+  if(!state.appointmentAt||active&&!active.outAt)throw Error('签到前置条件不满足');
+  state.visits.push({at:now,departedAt:state.departedAt,longitude:data.longitude,latitude:data.latitude,address:'测试街道 30 号',staffId:'worker',userId:'worker',signFile:data.file??null,outAt:null,outFile:null,arrivalHistory:[]});
+ }else if(data.action==='appointment'){
+  state.appointmentAt=data.appointmentAt;
  }else if(data.action==='temporary'){
   if(!active||active.outAt)throw Error('尚未签到或已经签退');
   active.outAt=now;active.outFile=data.file;state.departedAt=null;

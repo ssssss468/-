@@ -103,8 +103,7 @@ export const DEBUG_ACTION_LABELS={correctArrival:'更正调试到场时间',appo
    if(doc.fields.debugMode==='remote')throw new BadRequestException('线上调试无需签到');if(active&&!active.outAt)throw new BadRequestException('已签到，请勿重复签到');
    if(doc.fields.debugMode==='none'||!doc.fields.values.subsystemIds.length)throw new BadRequestException('请先在当前调试任务中关联子系统');
    if(!state.appointmentAt)throw new BadRequestException('请先填写预约上门时间');
-   if(doc.fields.debugMode!=='remote'&&!state.departedAt)throw new BadRequestException('请先出发打卡');
-   this.file(id,cmd.file.filePath);const address=await resolveCheckinAddress(cmd.longitude,cmd.latitude);state.visits.push({departedAt:state.departedAt,at:now,longitude:cmd.longitude,latitude:cmd.latitude,address,staffId:actor!.id,userId,outAt:null,outFile:null,signFile:cmd.file});
+   if(cmd.file)this.file(id,cmd.file.filePath);const address=await resolveCheckinAddress(cmd.longitude,cmd.latitude);state.visits.push({departedAt:state.departedAt,at:now,longitude:cmd.longitude,latitude:cmd.latitude,address,staffId:actor!.id,userId,outAt:null,outFile:null,signFile:cmd.file??null});
   }  else if(cmd.action==='receipt'){
    if(doc.fields.debugMode!=='remote'&&(!active||active.outAt))throw new BadRequestException('请先调试签到');
    // 客户评价（acceptance）不再人工提交，由客户扫码提交后自动完成；回单校验只看前三项任务。
