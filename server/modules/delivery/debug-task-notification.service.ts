@@ -30,6 +30,8 @@ export type ExternalDebugTransfer = {
   sourceStaffId: string;
   chatId?: string;
   assigneeName?: string;
+  /** 本次外部转派完成时的资料快照；旧待办没有此字段，不用当前工单猜填。 */
+  briefing?: { debugProjectList: string; debugProjectListUrl: string };
 };
 type Job = {
   ticketId: string; staffId: string; operator: string;
@@ -157,10 +159,11 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     tx: PostgresJsDatabase,
     current: NonNullable<Awaited<ReturnType<DebugTaskNotificationService['getExternalTransfer']>>>,
     assigneeName: string,
+    briefing: NonNullable<ExternalDebugTransfer['briefing']>,
   ) {
     const { job, transfer, record } = current;
     return tx.update(sysParam).set({
-      paramValue: JSON.stringify({ ...job, state: 'completed', transfer: { ...transfer, assigneeName } }),
+      paramValue: JSON.stringify({ ...job, state: 'completed', transfer: { ...transfer, assigneeName, briefing } }),
       updatedAt: new Date(),
     }).where(and(eq(sysParam.id, record.id), eq(sysParam.paramValue, record.paramValue))).returning({ id: sysParam.id });
   }
@@ -270,7 +273,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
             config: { wide_screen_mode: true },
             header: { template: 'blue', title: { tag: 'plain_text', content: '交付工单：外部调试转派待办理' } },
             elements: [
-              { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + '\n请施工组选择新的外部调试服务商并提交。' } },
+              { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + '\n请施工组选择新的外部调试服务商和调试交底资料并提交。提交后共同回填工单，并通知已绑定账号的调试服务商；未绑定账号时请转交执行工单链接。' } },
               cardEntry('办理外部转派', deliveryBase + '/debugging-transfer/' + row.id + '/' + transfer.requestId),
             ],
           }, this.uuid('debug-external-', job, paramKey), 'chat_id');

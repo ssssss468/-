@@ -1,0 +1,30 @@
+{
+  "at": "2026-12-16T08:44:53.359Z",
+  "release": {
+    "commit_id": "fd413c818d8bc5ed4702e26e33d65dce85644fc1",
+    "created_at": "1797410437000",
+    "creator": {
+      "email": "suliufang@akeparking.cn",
+      "username": "苏柳方"
+    },
+    "error_logs": [],
+    "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+    "release_id": "7719818997366476030",
+    "status": "finished",
+    "updated_at": "1797410502000"
+  },
+  "featureSourcesMatch": true,
+  "comparedPaths": [
+    "client/public/mobile-delivery-home.html",
+    "client/src/delivery/DeliveryOrdersPage.tsx",
+    "client/src/delivery/legacy/pages/m/MyWorkPage.tsx",
+    "client/src/delivery/legacy/pages/m/ReviewScenesPage.tsx",
+    "server/modules/delivery/legacy/modules/ticket/mobile-work.controller.ts",
+    "server/modules/delivery/legacy/modules/ticket/ticket.controller.ts",
+    "server/modules/delivery/legacy/modules/ticket/ticket-support.service.ts",
+    "server/modules/delivery/legacy/modules/ticket/delivery-fields.controller.ts",
+    "shared/delivery-source/api.interface.ts",
+    "tests/mobile-work-summary.test.cjs"
+  ],
+  "readback": "production-final-readback.json"
+}

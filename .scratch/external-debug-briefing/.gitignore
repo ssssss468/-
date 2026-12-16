@@ -1,0 +1,6 @@
+qa/*profile*/
+qa/node_modules/
+qa/public/
+qa/*.built.js
+results/*.built.js
+results/*.patch

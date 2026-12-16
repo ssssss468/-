@@ -1,0 +1,14 @@
+{
+  "at": "2026-12-16T08:47:19.422Z",
+  "ticketVisible": true,
+  "sectionVisible": true,
+  "result": "approved",
+  "canEdit": true,
+  "saveButton": true,
+  "oldEmptyMessage": false,
+  "pageError": false,
+  "scripts": [
+    "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/1f8b1eb7544509e3b138f3ad8226c153892de52a/client/assets/index-DSxmV4ao.js"
+  ],
+  "productionWrites": 0
+}

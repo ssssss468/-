@@ -1,0 +1,20 @@
+{
+  "at": "2026-12-16T08:45:47.314Z",
+  "http": 200,
+  "ticketNo": "SC-202612-064",
+  "node": "debugging",
+  "status": "pending_subsystem",
+  "revision": 9,
+  "canReview": true,
+  "canChangeResult": true,
+  "reviewMode": "amend",
+  "reviewBlockReason": "",
+  "review": {
+    "result": "approved",
+    "reason": "",
+    "reviewer": "1879439246345450",
+    "at": "2026-12-16T08:17:04.442Z"
+  },
+  "historyCount": 0,
+  "productionWrites": 0
+}

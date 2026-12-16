@@ -2,6 +2,8 @@
 
 来源快照、应用ID、接口及数据前缀见 SOURCE.json。PC：`/delivery/tickets/delivery`；H5：`/delivery/m`；管理员场景：`/delivery/review-scenes`。
 
+现场联系人命名及运营方调试填写规则见 [site-contact-operator.md](site-contact-operator.md)。
+
 ## 边界
 
 仅增加交付路由、菜单及后台模块注册。原项目档案、服务责任台账、售后工单、我的工单、基础资料、权限管理的源码和自定义权限位顺序保持不变。项目详情跳转原Base记录时使用映射，不能把SQL UUID传给原项目页。
