@@ -1,0 +1,7 @@
+# Local investigation rounds and upload fixture. Published evidence is tracked.
+live-round-0*.mjs
+live-pc-construction.png
+TEST-pc-h5-attachment-readback.png
+original-production-progress.json
+production-candidate-http.ndjson
+production-candidate-verify.mjs

@@ -6,7 +6,7 @@
 
 **Status:** in-review
 
-Execution: live-feature-verification-passed
+Execution: published-live-feature-verified
 
 - [ ] 截图中的完整派单面板迁入工单信息，同单数据回显、加载失败和重试可用。
 - [ ] 工单轨迹不再呈现协助派单、通知补发和转派填写入口。
@@ -56,9 +56,10 @@ Execution: live-feature-verification-passed
 - `dispatch-details-fixture.cjs` + `dispatch-details-verify.mjs` 在 `http://127.0.0.1:5199` 通过 11/11：详情挂载、开页只读、轨迹无派单控件、页签切换无写入、协助一次提交回读、重复提交禁用、补发/内外外转派端点、无权限只读和读取失败重试。
 - 结果登记在 `results/dispatch-details-verify.json` 与 `results/integration-verify.json`。仍未做生产真实角色、真实通知、409后服务端重提和 PC/H5 生产回读。
 
-
 ## 2026-12-16 真实工单联验结果
 
 本次功能联验已通过。SC-202612-063在既有苏柳方身份下完成H5暂存重开、PC同单回读、详情协助派单和真实附件上传下载。测试新增备注与工单附件引用已恢复。施工、调试、管理查看由该账号合法兼任，未假扮其他账号。验收要求与办理人只读回显正确。详情通知真实发苏柳方一次，生产队列sent。原完整工单的现场完工、审核与客户确认尚未验收，不作为本次页面改动已通过结论。逐项证据见verification.md及live-*.json。
 
-最终候选基于862efb3，保留最新施工过程只按清单填写与授权增量。旧随工仅在共用组件的只读历史区保留。真实附件失败自主新增04票并修复，新旧图片实际返回image/png。工程27项、85项调试服务、任务与来源门禁、11项派单和16项执行DOM通过。
+最终发布保留施工清单、协助两段派单、跨天暂存及授权全部已上线增量。旧随工仅在共用组件的只读历史区保留。真实附件失败自主新增04票并修复，新旧图片实际返回image/png。工程27项、85项调试服务、任务与来源门禁、11项派单和16项执行DOM通过。
+
+正式release7719791595474472143 finished @82980ea，error_logs=[]。正式域名页面复测通过，版本完全一致，附件缩略图真实加载，H5暂存历史1→2，PC回读同次记录。见published-verification.json。
