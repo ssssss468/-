@@ -1,7 +1,7 @@
 # 取消ERP要求未细分对建单的限制
 
 Status: ready-for-agent
-Execution: implementing
+Execution: released (release7719740595681578259 finished @806d234)
 
 2026-12-16用户明确要求先取消截图中的“合同来源需完善”限制，并核查其他需同步修改的模块。
 
