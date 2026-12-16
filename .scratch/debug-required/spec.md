@@ -1,7 +1,7 @@
 # 调试要求合并
 
 Status: ready-for-agent
-Execution: local-verified-awaiting-release
+Execution: released-with-production-validation-boundary
 
 ## Problem Statement
 

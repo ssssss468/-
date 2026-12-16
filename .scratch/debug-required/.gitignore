@@ -4,3 +4,6 @@ cache/
 *.patch
 browser-inspect.mjs
 browser-round*.mjs
+browser-production*.mjs
+browser-doc-sync-inspect.mjs
+browser-finish.mjs
