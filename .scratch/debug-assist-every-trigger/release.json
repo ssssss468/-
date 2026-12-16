@@ -1,0 +1,25 @@
+{
+  "ok": true,
+  "identity": "user",
+  "data": {
+    "commit_id": "6a80b488d8844a96156e50edb49210056106806b",
+    "created_at": "1797395100000",
+    "creator": {
+      "email": "suliufang@akeparking.cn",
+      "username": "苏柳方"
+    },
+    "error_logs": [],
+    "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+    "release_id": "7719753087238409236",
+    "status": "finished",
+    "updated_at": "1797395180000"
+  },
+  "_notice": {
+    "update": {
+      "command": "lark-cli update",
+      "current": "1.0.100",
+      "latest": "1.0.101",
+      "message": "lark-cli 1.0.101 available, current 1.0.100, run: lark-cli update"
+    }
+  }
+}

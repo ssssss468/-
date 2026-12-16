@@ -5,6 +5,7 @@ import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxi
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import {
   type LicenseOptionData,
+  type ServiceCompanyDirectory,
   LICENSE_APPLY_TYPE_FALLBACK,
   LICENSE_SOFTWARE_TYPE_FALLBACK,
   LICENSE_REG_TYPE_FALLBACK,
@@ -18,8 +19,11 @@ import {
   LICENSE_COOP_MODE_OPTIONS,
   LICENSE_FUNC_FALLBACK,
   LICENSE_CHANNEL_APPLY_REASONS,
+  LICENSE_CHANNEL_ADJUST_REASONS,
   licenseVisibility,
 } from '@shared/delivery-source/license.interface';
+import { DepartmentSelect } from '@client/src/delivery/legacy/components/business-ui/department-select';
+import { UserSelect } from '@client/src/delivery/legacy/components/business-ui/user-select';
 import { licenseSubmissionError } from '@shared/delivery-source/license-validation';
 import LicenseFileUpload from './LicenseFileUpload';
 import type { BusinessRecord, ProjectResourceResult } from '@shared/api.interface';
@@ -34,6 +38,14 @@ interface ErpContractOption {
   salesName?: string | null;
 }
 
+interface ApprovalWidget {
+  name?: string;
+  type?: string;
+  required?: boolean;
+  visible?: boolean;
+  option?: Array<{ text?: string; value?: string }>;
+}
+
 /** 9527 submitLicenseApply.vue 完整复刻：字段、枚举、显隐、校验全部对照 app.js 原始定义 */
 export default function LicenseCreateForm() {
   const [form] = Form.useForm();
@@ -45,6 +57,13 @@ export default function LicenseCreateForm() {
   const [selectedSubsystem, setSelectedSubsystem] = useState<{ source: 'base'; id: string }>();
   const [selectedSubsystemRecord, setSelectedSubsystemRecord] = useState<BusinessRecord>();
   const subsystemRequest = useRef(0);
+  const [serviceCompanyDirectory, setServiceCompanyDirectory] = useState<ServiceCompanyDirectory>();
+  const [serviceCompanyLoading, setServiceCompanyLoading] = useState(false);
+  const [serviceCompanyError, setServiceCompanyError] = useState('');
+  const serviceCompanyRequest = useRef(0);
+  const [approvalWidgets, setApprovalWidgets] = useState<ApprovalWidget[]>([]);
+  const [approvalOptionsError, setApprovalOptionsError] = useState('');
+  const approvalOptionsRequest = useRef(0);
   const [dict, setDict] = useState<LicenseOptionData | null>(null),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(false);
@@ -63,6 +82,25 @@ export default function LicenseCreateForm() {
     checkFunc: string[] = Form.useWatch('check_func', form) ?? [];
   const devEnvTest = environment === '测试环境';
   const show = licenseVisibility(apply, software, expiry, brand, devEnvTest);
+
+  function approvalWidget(name: string) {
+    return approvalWidgets.find(widget => widget.name === name && widget.visible !== false);
+  }
+
+  function approvalOptionItems(name: string) {
+    return (approvalWidget(name)?.option ?? [])
+      .filter(option => option.text && option.value)
+      .map(option => ({ label: option.text as string, value: option.text as string }));
+  }
+
+  useEffect(() => {
+    if (!show.serviceCompany) {
+      setServiceCompanyDirectory(undefined);
+      setServiceCompanyError('');
+      return;
+    }
+    void loadServiceCompanies();
+  }, [show.serviceCompany]);
 
   useEffect(() => {
     let cancelled = false;
@@ -105,6 +143,23 @@ export default function LicenseCreateForm() {
     };
   }, [apply, form]);
 
+  useEffect(() => {
+    const request = ++approvalOptionsRequest.current;
+    setApprovalWidgets([]);
+    setApprovalOptionsError('');
+    http
+      .get<{ widgets: ApprovalWidget[] }>(`/api/delivery-migrated/software-licenses/approval-options?apply_type=${apply}`)
+      .then((response) => {
+        if (request !== approvalOptionsRequest.current || !Array.isArray(response.data.widgets)) throw Error();
+        setApprovalWidgets(response.data.widgets);
+      })
+      .catch((failure) => {
+        if (request !== approvalOptionsRequest.current) return;
+        setApprovalWidgets([]);
+        setApprovalOptionsError(getErrorMessage(failure, '生产审批选项读取失败，请刷新后重试'));
+      });
+  }, [apply]);
+
   /** 9527 changeApplyType：特批授权固定注册类型名；平台功能清注册性质与功能 */
   function changeApplyType(val: number) {
     setSelectedSubsystem(undefined);
@@ -120,6 +175,16 @@ export default function LicenseCreateForm() {
       mpgsType: undefined,
       cloudAccesstype: undefined,
       check_func: [],
+      applicant_unit_name: undefined,
+      applicant_departments: undefined,
+      dealer_name: undefined,
+      applicant_contact: undefined,
+      follow_up_contact_ids: undefined,
+      salesman_contact_ids: undefined,
+      project_cooperation_mode: undefined,
+      meets_ten_parks: undefined,
+      confirmed_open: undefined,
+      authorization_description: undefined,
       valid_days: undefined,
     });
   }
@@ -155,6 +220,26 @@ export default function LicenseCreateForm() {
       software_type: softwareType?.id,
     });
     setError(softwareType ? '' : '所选子系统的软件类型缺少授权字典映射，请先补齐映射');
+  }
+
+  async function loadServiceCompanies() {
+    const request = ++serviceCompanyRequest.current;
+    setServiceCompanyLoading(true);
+    setServiceCompanyError('');
+    try {
+      const response = await http.get<ServiceCompanyDirectory>('/api/delivery-migrated/software-licenses/service-companies');
+      if (request !== serviceCompanyRequest.current) return;
+      setServiceCompanyDirectory(response.data);
+      const selected = String(form.getFieldValue('service_company') ?? '').trim();
+      if (selected && !response.data.companies.includes(selected)) form.setFieldsValue({ service_company: undefined });
+    } catch (failure) {
+      if (request === serviceCompanyRequest.current) {
+        setServiceCompanyDirectory(undefined);
+        setServiceCompanyError(getErrorMessage(failure, '服务单位目录读取失败，请重试'));
+      }
+    } finally {
+      if (request === serviceCompanyRequest.current) setServiceCompanyLoading(false);
+    }
   }
   /** 9527 changeSoftwareType：非 MQTT 清空通道 */
   function changeSoftwareType(val: number) {
@@ -224,6 +309,10 @@ export default function LicenseCreateForm() {
   async function submit() {
     const v = await form.validateFields();
     const msg = licenseSubmissionError(v);
+    if (approvalOptionsError) {
+      setError(approvalOptionsError);
+      return;
+    }
     if (msg) {
       setError(msg);
       return;
@@ -309,6 +398,13 @@ export default function LicenseCreateForm() {
   }));
   const regTypeOptions = (dict?.resign_type ?? LICENSE_REG_TYPE_FALLBACK).map((label, value) => ({ label, value }));
   const funcOptions = (dict?.func_list ?? LICENSE_FUNC_FALLBACK).map((value) => ({ label: value, value }));
+  const applicantUnitOptions = approvalOptionItems('艾服务申请人所属部门/单位信息');
+  const checkFuncOptions = approvalOptionItems('申请功能');
+  const tenParkOptions = approvalOptionItems('是否达到10个车场');
+  const confirmedOpenOptions = approvalOptionItems('是否确认开通');
+  const programOptions = approvalOptionItems('关联小程序类型');
+  const channelApplyOptions = approvalOptionItems('非艾支付渠道申请/进件入口申请原因');
+  const channelAdjustOptions = approvalOptionItems('支付渠道调整申请原因');
 
   return (
     <Form form={form} layout="vertical" initialValues={{ apply_type: undefined }} preserve={false}>
@@ -318,6 +414,52 @@ export default function LicenseCreateForm() {
           <Select options={applyTypeOptions} loading={loading} placeholder="请选择" onChange={changeApplyType} />
         </Form.Item>
         {show.devEnv && select('develop_environment', '开发环境', LICENSE_DEV_ENV_OPTIONS)}
+        <Form.Item
+          name="applicant_unit_name"
+          label="申请人所属部门/单位信息"
+          required
+          rules={[{ required: true, message: '请选择申请人所属部门/单位信息' }]}
+        >
+          {apply === 2
+            ? <Input placeholder="按审批流程填写申请人所属单位" />
+            : <Select options={applicantUnitOptions} placeholder="读取当前生产审批选项" loading={!approvalWidgets.length} />}
+        </Form.Item>
+        {apply < 2 && (
+          <Form.Item
+            name="applicant_departments"
+            label="部门"
+            required
+            rules={[{ required: true, message: '请选择申请人部门' }]}
+          >
+            <DepartmentSelect multiple placeholder="选择飞书部门" />
+          </Form.Item>
+        )}
+        <Form.Item
+          name="dealer_name"
+          label="经销商名称"
+          required={apply < 2}
+          rules={apply < 2 ? [{ required: true, message: '请输入经销商名称' }] : []}
+        >
+          <Input />
+        </Form.Item>
+        <Form.Item
+          name="applicant_contact"
+          label="申请人联系方式"
+          required
+          rules={[{ required: true, message: '请输入申请人联系方式' }]}
+        >
+          <Input />
+        </Form.Item>
+        {apply < 2 && (
+          <Form.Item
+            name="follow_up_contact_ids"
+            label="日常跟进人员"
+            required
+            rules={[{ required: true, message: '请选择日常跟进人员' }]}
+          >
+            <UserSelect accountType="apaas" valueType="string" placeholder="选择平台账号" />
+          </Form.Item>
+        )}
         {!devEnvTest && <Form.Item name="subsystem_id" label="子系统名称" required rules={[{ required: true, message: '请选择正式子系统' }]}>
           <Select showSearch filterOption={false} loading={subsystemLoading}
             placeholder="搜索正式子系统名称或ParkCode"
@@ -343,8 +485,28 @@ export default function LicenseCreateForm() {
         {show.seller && input('seller_user', '销售负责人', true, true)}
         {show.sellerTestEnv && input('seller_user', '销售负责人', true)}
         {show.serviceCompany && <div>
-          {select('service_company', '服务单位', [], true, true)}
-          <p role="status" className="text-sm text-muted-foreground">服务单位资料尚未接通，请联系管理员完善后再提交申请。</p>
+          <Form.Item name="service_company" label="服务单位" required rules={[{ required: true, message: '请选择服务单位' }]}>
+            <Select
+              showSearch
+              allowClear
+              filterOption={(input, option) => String(option?.label ?? '').toLowerCase().includes(input.toLowerCase())}
+              loading={serviceCompanyLoading}
+              options={(serviceCompanyDirectory?.companies ?? []).map(name => ({ label: name, value: name }))}
+              notFoundContent={serviceCompanyLoading
+                ? <Skeleton.Input active block style={{ width: 220 }} />
+                : serviceCompanyError || '无可用服务单位'}
+              placeholder="选择9527目录中的服务单位"
+            />
+          </Form.Item>
+          <div role="status" aria-live="polite" className="mb-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            {serviceCompanyLoading
+              ? <span>正在读取9527服务单位目录…</span>
+              : serviceCompanyError
+                ? (<><span>{serviceCompanyError}</span><Button size="small" type="link" onClick={() => void loadServiceCompanies()}>重试</Button></>)
+                : serviceCompanyDirectory
+                  ? <span>已加载9527目录 {serviceCompanyDirectory.companies.length} 项（{serviceCompanyDirectory.fetchedAt}）</span>
+                  : <span>尚未加载服务单位目录。</span>}
+          </div>
         </div>}
         {show.parkCode && input('park_code', '车场编码', true)}
         {show.coopMode && select('project_cooperation_mode', '项目合作模式', LICENSE_COOP_MODE_OPTIONS)}
@@ -427,24 +589,19 @@ export default function LicenseCreateForm() {
             <Select disabled={dict?.is_dealer} options={LICENSE_DAY_OPTIONS} onChange={changeDays} placeholder="请选择" />
           </Form.Item>
         )}
-        {show.func && (
+        {approvalWidget('申请功能') && (
           <>
             <Form.Item
               name="check_func"
               label="申请功能"
-              dependencies={['other_func_name']}
               rules={[{
                 validator: (_rule, value: unknown) =>
-                  (Array.isArray(value) && value.length > 0) ||
-                  String(form.getFieldValue('other_func_name') ?? '').trim()
+                  Array.isArray(value) && value.length > 0
                     ? Promise.resolve()
-                    : Promise.reject(new Error('请选择申请功能或填写其他申请功能')),
+                    : Promise.reject(new Error('请选择申请功能')),
               }]}
             >
-              <Select mode="multiple" options={funcOptions} placeholder="请选择" />
-            </Form.Item>
-            <Form.Item name="other_func_name" label="其他申请功能">
-              <Input />
+              <Select mode="multiple" options={checkFuncOptions.length ? checkFuncOptions : funcOptions} placeholder="读取当前生产审批选项" />
             </Form.Item>
             {checkFunc.includes('非艾支付渠道申请') && (
               <Form.Item
@@ -453,7 +610,12 @@ export default function LicenseCreateForm() {
                 required
                 rules={[{ required: true, message: '请选择原因' }]}
               >
-                <Select options={LICENSE_CHANNEL_APPLY_REASONS} placeholder="请选择" />
+                <Select
+                  options={channelApplyOptions.length
+                    ? channelApplyOptions
+                    : LICENSE_CHANNEL_APPLY_REASONS.map(({ label }) => ({ label, value: label }))}
+                  placeholder="读取当前生产审批选项"
+                />
               </Form.Item>
             )}
             {checkFunc.includes('支付渠道调整申请') && (
@@ -464,8 +626,11 @@ export default function LicenseCreateForm() {
                 rules={[{ required: true, message: '请选择原因' }]}
               >
                 <Select
-                  options={LICENSE_CHANNEL_APPLY_REASONS.filter((r) => r.value !== 6)}
-                  placeholder="请选择"
+                  options={(channelAdjustOptions.length
+                    ? channelAdjustOptions
+                    : LICENSE_CHANNEL_ADJUST_REASONS.map(({ label }) => ({ label, value: label }))
+                  ).filter((option) => option.value !== '其他')}
+                  placeholder="读取当前生产审批选项"
                 />
               </Form.Item>
             )}
@@ -492,19 +657,49 @@ export default function LicenseCreateForm() {
                 required
                 rules={[{ required: true, message: '请选择小程序类型' }]}
               >
-                <Select
-                  options={[
-                    { label: '艾科小程序', value: '艾科小程序' },
-                    { label: '客户小程序', value: '客户小程序' },
-                  ]}
-                  placeholder="请选择"
-                />
+                <Select options={programOptions} placeholder="读取当前生产审批选项" />
               </Form.Item>
             )}
           </>
         )}
         {show.proUser && input('pro_user', '项目负责人', false, true)}
         {show.operatorName && input('operator_name', '车场运营商名称', false, true)}
+        {apply === 2 && (
+          <>
+            <Form.Item
+              name="salesman_contact_ids"
+              label="业务员（平台账号）"
+              required
+              rules={[{ required: true, message: '请选择业务员平台账号' }]}
+            >
+              <UserSelect accountType="apaas" valueType="string" placeholder="选择业务员" />
+            </Form.Item>
+            <Form.Item
+              name="meets_ten_parks"
+              label="是否达到10个车场"
+              required
+              rules={[{ required: true, message: '请选择是否达到10个车场' }]}
+            >
+              <Select options={tenParkOptions} placeholder="读取当前生产审批选项" />
+            </Form.Item>
+            <Form.Item
+              name="confirmed_open"
+              label="是否确认开通"
+              required
+              rules={[{ required: true, message: '请选择是否确认开通' }]}
+            >
+              <Select options={confirmedOpenOptions} placeholder="读取当前生产审批选项" />
+            </Form.Item>
+          </>
+        )}
+        <Form.Item
+          name="authorization_description"
+          label="授权说明"
+          required
+          rules={[{ required: true, message: '请输入授权说明' }]}
+        >
+          <Input.TextArea rows={3} />
+        </Form.Item>
         {show.channels && (
           <Form.Item label="申请通道" required>
             <Alert message="通道明细接口尚未接通（9527 按 get_channel_by_pro_id 拉取并勾选填 MAC）" />

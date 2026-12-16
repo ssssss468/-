@@ -1,0 +1,20 @@
+{
+  "at": "2026-12-16T04:26:35.243Z",
+  "release": "7719753087238409236",
+  "commit": "6a80b488d8844a96156e50edb49210056106806b",
+  "pageStatus": 200,
+  "assets": [
+    {
+      "path": "/app_17jva2s4uvj/6a80b488d8844a96156e50edb49210056106806b/client/assets/polyfills.js",
+      "status": 200,
+      "everyTrigger": false,
+      "oldBlocker": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/6a80b488d8844a96156e50edb49210056106806b/client/assets/index-qlF2AmJK.js",
+      "status": 200,
+      "everyTrigger": true,
+      "oldBlocker": false
+    }
+  ]
+}

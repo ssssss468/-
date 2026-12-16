@@ -61,6 +61,14 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
       paramKey: key(ticketId, staffId), paramValue: JSON.stringify(job), createdBy: operator,
     }).onConflictDoNothing();
   }
+  /** 每次明确提交协助派单均独立发卡，工单版本同时保证同一请求重试不会重复入队。 */
+  async enqueueAssist(tx: PostgresJsDatabase, ticketId: string, staffId: string, operator: string, revision: number) {
+    const job: Job = { ticketId, staffId, operator, kind: 'assist', state: 'pending', attempts: 0 };
+    await tx.insert(sysParam).values({
+      paramKey: prefix + ticketId + ':assist:' + revision,
+      paramValue: JSON.stringify(job), createdBy: operator,
+    }).onConflictDoNothing();
+  }
   async enqueueTransfer(tx: PostgresJsDatabase, ticketId: string, staffId: string, operator: string) {
     const paramKey = key(ticketId, staffId);
     const [existing] = await tx.select().from(sysParam).where(eq(sysParam.paramKey, paramKey));

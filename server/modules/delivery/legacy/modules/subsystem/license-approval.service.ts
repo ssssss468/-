@@ -3,6 +3,13 @@ import { AuthNPaasService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@la
 import { and, eq, sql } from 'drizzle-orm';
 import { callLarkJson } from '../../../../../common/lark-openapi';
 import { licenseApply, licenseFlowLog, sysParam } from '../../database/schema';
+import {
+  buildLicenseApprovalForm,
+  parseApprovalForm,
+  type LicenseApprovalDefinition,
+  type LicenseApprovalSubmissionContext,
+  type LicenseApprovalWidget,
+} from './license-form-mapper';
 
 /**
  * 申请类型 → 飞书审批后台既有流程 sysParam key。
@@ -39,6 +46,13 @@ export interface LicenseFormValues {
 export class LicenseApprovalService {
   private readonly logger = new Logger(LicenseApprovalService.name);
 
+  private readonly definitionCache = new Map<string, {
+    widgets: LicenseApprovalWidget[];
+    expiresAt: number;
+  }>();
+
+  private readonly definitionCacheMs = 60_000;
+
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
     private readonly auth: AuthNPaasService,
@@ -57,6 +71,32 @@ export class LicenseApprovalService {
     return map;
   }
 
+  private async convertSubmissionContacts(
+    context?: LicenseApprovalSubmissionContext,
+  ): Promise<LicenseApprovalSubmissionContext | undefined> {
+    if (!context?.contacts) return context;
+    const convertedEntries = await Promise.all(Object.entries(context.contacts).map(async ([name, value]) => {
+      const ids = this.contactPlatformIds(value);
+      const larkIds = await this.toLarkUserIds(ids);
+      const invalid = ids.filter(id => id.startsWith('ou_') ? false : !larkIds.has(id));
+      if (invalid.length) {
+        throw new ConflictException(`「${name}」所选平台账号无法关联飞书用户，无法发起审批`);
+      }
+      return [name, ids.map(id => id.startsWith('ou_') ? id : larkIds.get(id) as string)] as const;
+    }));
+    return { ...context, contacts: Object.fromEntries(convertedEntries) };
+  }
+
+  private contactPlatformIds(value: unknown): string[] {
+    if (typeof value === 'string' || typeof value === 'number') return [String(value).trim()].filter(Boolean);
+    if (Array.isArray(value)) return value.flatMap(item => this.contactPlatformIds(item));
+    if (value && typeof value === 'object') {
+      const record = value as Record<string, unknown>;
+      return this.contactPlatformIds(record.value ?? record.user_ids ?? record.ids);
+    }
+    return [];
+  }
+
   /** 读某类型的 approval_code（dly_sys_param），未配置返回空。 */
   async approvalCodeFor(applyTypeCode: number): Promise<string> {
     const key = APPROVAL_CODE_KEYS[applyTypeCode];
@@ -69,12 +109,29 @@ export class LicenseApprovalService {
     return rows[0]?.paramValue ?? '';
   }
 
-  /** 发起前校验：审批定义存在且启用中（查看定义接口）。 */
-  private async assertDefinitionUsable(approvalCode: string, applyTypeCode: number): Promise<void> {
+  /** 只读生产定义，供表单使用当前选项与控件类型；不创建实例、不改流程。 */
+  async definitionOptionsFor(applyTypeCode: number): Promise<LicenseApprovalWidget[]> {
+    const approvalCode = await this.approvalCodeFor(applyTypeCode);
+    if (!approvalCode) {
+      throw new ConflictException(
+        `「${APPROVAL_TYPE_LABEL[applyTypeCode] ?? applyTypeCode}」的 approval_code 尚未配置，无法读取生产审批选项`,
+      );
+    }
+    return this.assertDefinitionUsable(approvalCode, applyTypeCode);
+  }
+
+  /** 发起前读取生产定义，返回可映射控件并缓存六十秒。 */
+  private async assertDefinitionUsable(
+    approvalCode: string,
+    applyTypeCode: number,
+  ): Promise<LicenseApprovalWidget[]> {
+    const cacheKey = `${applyTypeCode}:${approvalCode}`;
+    const cached = this.definitionCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) return cached.widgets;
     const result = await callLarkJson<{
       code?: number;
       msg?: string;
-      data?: { approval_name?: string; status?: 'ACTIVE' | 'INACTIVE' | 'DELETED' | 'UNKNOWN' };
+      data?: LicenseApprovalDefinition;
     }>(
       { operation: 'approval.v4.approval.get', requiredScopes: ['approval:approval:readonly'] },
       (client) =>
@@ -90,23 +147,14 @@ export class LicenseApprovalService {
         `「${APPROVAL_TYPE_LABEL[applyTypeCode] ?? applyTypeCode}」审批流已在飞书后台停用（${result.data.status}），请管理员启用后再提交`,
       );
     }
-    this.logger.log(`审批定义校验通过：${name || approvalCode}（类型${applyTypeCode}）`);
+    const widgets = parseApprovalForm(result.data?.form);
+    this.definitionCache.set(cacheKey, { widgets, expiresAt: Date.now() + this.definitionCacheMs });
+    this.logger.log(`审批定义校验通过：${name || approvalCode}，控件${widgets.length}个（类型${applyTypeCode}）`);
+    return widgets;
   }
 
-  // ---------- 实例发起 ----------
-
-  /** 组装创建实例的 form 控件值（JSON 字符串）。 */
-  private instanceForm(values: LicenseFormValues): string {
-    return JSON.stringify([
-      { id: 'widget_license_code', type: 'input', value: values.licenseCode },
-      { id: 'widget_apply_type', type: 'input', value: values.applyTypeName },
-      { id: 'widget_software_type', type: 'input', value: values.softwareTypeName },
-      { id: 'widget_pro_name', type: 'input', value: values.proName },
-      { id: 'widget_subsystem', type: 'input', value: values.subsystemName },
-      { id: 'widget_park_code', type: 'input', value: values.parkCode },
-      { id: 'widget_apply_user', type: 'input', value: values.applyUserName },
-      { id: 'widget_remark', type: 'textarea', value: values.remark },
-    ]);
+  clearDefinitionCache(): void {
+    this.definitionCache.clear();
   }
 
   /**
@@ -119,13 +167,16 @@ export class LicenseApprovalService {
     values: LicenseFormValues,
     applyUserMiaodaId: string,
     applyUserName: string,
+    submissionContext?: LicenseApprovalSubmissionContext,
   ): Promise<string> {
     const approvalCode = await this.approvalCodeFor(applyTypeCode);
     if (!approvalCode)
       throw new ConflictException(
         `「${APPROVAL_TYPE_LABEL[applyTypeCode] ?? applyTypeCode}」的 approval_code 尚未配置，请管理员将飞书审批后台流程 code 写入系统参数 ${APPROVAL_CODE_KEYS[applyTypeCode] ?? 'license_approval_code_*'}`,
       );
-    await this.assertDefinitionUsable(approvalCode, applyTypeCode);
+    const widgets = await this.assertDefinitionUsable(approvalCode, applyTypeCode);
+    const convertedContext = await this.convertSubmissionContacts(submissionContext);
+    const form = JSON.stringify(buildLicenseApprovalForm(widgets, formSource(values), convertedContext));
     const larkIds = await this.toLarkUserIds([applyUserMiaodaId]);
     const launcherLarkId = larkIds.get(applyUserMiaodaId);
     if (!launcherLarkId) throw new ConflictException('申请人账号无法关联飞书用户，无法发起审批');
@@ -136,8 +187,7 @@ export class LicenseApprovalService {
           data: {
             approval_code: approvalCode,
             user_id: launcherLarkId,
-            form: this.instanceForm(values),
-            // 审批人以飞书后台该流程定义态为准；表单控件值按定义态容错（多余控件被忽略）。
+            form,
           },
         }),
     );
@@ -302,4 +352,14 @@ export class LicenseApprovalService {
       this.logger.warn(`写入授权流程日志失败：apply=${applyId} action=${action}`);
     }
   }
+}
+
+function formSource(values: LicenseFormValues): Record<string, unknown> {
+  return {
+    license_code: values.licenseCode,
+    apply_user_name: values.applyUserName,
+    software_type_name: values.softwareTypeName,
+    park_code: values.parkCode,
+    remark: values.remark,
+  };
 }

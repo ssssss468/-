@@ -89,7 +89,7 @@ assert(!prestart.labels.includes('前往签到后填写资料'));
 assert(!prestart.html.includes('请先关联子系统并保存，再填写或提交调试资料'));
 result=debugView(debugDoc,'acceptance');
 assert(!result.button('提交调试回单').disabled);result.button('提交调试回单').onClick();assert.equal(result.commands.length,0);assert(!result.labels.includes('完成客户评价'));
-const doneDoc={...debugDoc,fields:{...debugFields,subsystems:[{id:'a',name:'测试子系统',productType:'停车收费',photoCategories:['0'],missingFields:[],parkcode:'P',systemSoftware:'PMS'}]},state:{...debugDoc.state,appointmentAt:'2026-12-16T08:00:00Z',done:['inspection','devices','training']}};
+const doneDoc={...debugDoc,fields:{...debugFields,subsystems:[{id:'a',name:'测试子系统',productType:'停车收费',photoCategories:['0'],missingFields:[],parkcode:'P',systemSoftware:'PMS'}]},state:{...debugDoc.state,appointmentAt:null,done:['inspection','devices','training']}};
 const receiptDraft={...debugDraft,files:{...debugDraft.files,...Object.fromEntries(shared(root+'/shared/delivery-source/subsystem-association.ts').subsystemPhotoRules(doneDoc.fields.subsystems[0]).rules.filter(r=>r.required).map(r=>['sub:a:'+r.key,Array.from({length:r.min},()=>attachment)]))}};
 result=debugView(doneDoc,'acceptance',receiptDraft);assert(!result.button('提交调试回单').disabled);
 result.button('提交调试回单').onClick();result.button('提交调试回单').onClick();assert.equal(result.commands.length,1);assert.equal(result.commands[0].action,'receipt');
