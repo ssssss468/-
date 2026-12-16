@@ -7,6 +7,7 @@ import {Input} from '@client/src/components/ui/input';
 import {getTicket, listTickets} from './legacy/api/ticket';
 import {getErrorMessage} from './legacy/utils/api-error';
 import {DELIVERY_NODE_LABELS, TICKET_STATUS_LABELS, type TicketItem} from '@shared/delivery-source/api.interface';
+import {deliveryRequirementVisibility} from '@shared/delivery-source/requirement-visibility';
 
 interface AssistInfo {
   revision:number;
@@ -25,7 +26,7 @@ function Assignment({ticket}:{ticket:TicketItem}) {
   const info=useQuery({queryKey:['assist-trigger',ticket.id],queryFn:async()=>{
     const [response,detail]=await Promise.all([http.get<AssistInfo>(url),getTicket(ticket.id)]);
     if(!detail)throw new Error('工单不存在');
-    return {...response.data,canAssist:response.data.canAssist&&!!detail.projectId&&detail.dispatchMode!=='none'&&['construction','debugging'].includes(detail.currentNode||'')&&!['pending_dispatch','pending_project','completed','closed','cancelled'].includes(detail.status)};
+    return {...response.data,debugMode:detail.dispatchMode,canAssist:response.data.canAssist&&!!detail.projectId&&detail.dispatchMode!=='none'&&['construction','debugging'].includes(detail.currentNode||'')&&!['pending_dispatch','pending_project','completed','closed','cancelled'].includes(detail.status)};
   },retry:false});
   const submit=useMutation({
     mutationFn:async()=>(await http.post<{state:string}>(base+'/assist-dispatch',{revision:info.data!.revision,requestId})).data,
@@ -42,7 +43,8 @@ function Assignment({ticket}:{ticket:TicketItem}) {
     <Link className="text-sm text-primary underline" to={'/delivery/tickets/'+ticket.id}>查看工单详情</Link>
     {info.isLoading&&<p role="status">正在读取协助调试信息…</p>}
     {info.error&&<p role="alert">{getErrorMessage(info.error,'无法读取协助调试信息')}</p>}
-    {doc&&!info.error&&<>
+    {doc&&!info.error&&!deliveryRequirementVisibility({debugMode:doc.debugMode}).debugging&&<p role="status">本工单无需调试，无需办理协助调试派单。</p>}
+    {doc&&!info.error&&deliveryRequirementVisibility({debugMode:doc.debugMode}).debugging&&<>
       <p>调试服务商　{doc.debugStaffName||'未指定'}</p>
       <p>当前协助人　{doc.assistDebugStaffName||'未指定'}</p>
       {!doc.canAssist&&<p role="status">当前工单无需调试或已离开可指派阶段。</p>}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { deliveryRequirementVisibility } from '@shared/delivery-source/requirement-visibility';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -466,7 +467,7 @@ export default function ProjectAssociationPage() {
                   <InfoField label="施工要求">{detail.data.constructionText}</InfoField>
                   <InfoField label="调试要求">{detail.data.debugText}</InfoField>
                   <InfoField label="验收要求">{detail.data.acceptanceText || '—'}</InfoField>
-                  {detail.data.plannedConstructionStart || detail.data.plannedConstructionEnd ? (
+                  {deliveryRequirementVisibility({constructionRequirement:detail.data.constructionText}).construction && (detail.data.plannedConstructionStart || detail.data.plannedConstructionEnd) ? (
                     <InfoField label="预期施工" className="sm:col-span-2">
                       {detail.data.plannedConstructionStart || '—'} ~{' '}
                       {detail.data.plannedConstructionEnd || '—'}

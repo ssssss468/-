@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { briefingFile } from '../../../../BriefingFile';
 import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source/api.interface';
 import type { MobileWorkInfo } from '@shared/delivery-source/mobile-work-info';
+import { isDeliveryFieldVisible } from '@shared/delivery-source/requirement-visibility';
 import { TicketAttachment } from '../../ticket-detail/TicketAttachment';
 import { formatDateTime } from '../utils';
 import SubsystemParkCodeList from '../../../../SubsystemParkCodeList';
@@ -47,7 +48,8 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
       : info?.subsystems?.join('、')],
   ];
 
-  const displayedRows = compact ? rows.filter(([label]) => !['工单号', '项目名称'].includes(label)) : rows;
+  const applicableRows = rows.filter(([label]) => isDeliveryFieldVisible(label, info ?? {}));
+  const displayedRows = compact ? applicableRows.filter(([label]) => !['工单号', '项目名称'].includes(label)) : applicableRows;
   return (
     <section className={compact ? 'work-details space-y-4' : 'work-details space-y-4 rounded-xl border bg-background p-4'}>
       {!compact && <h2 className="font-semibold">工单详情</h2>}

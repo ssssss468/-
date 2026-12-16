@@ -108,11 +108,14 @@ export function debuggingTaskErrors(task:DebuggingTask,draft:DebuggingDraft,subs
   const required=(keys:string[])=>keys.forEach(k=>{if(!v[k]?.trim())errors.push(DEBUGGING_VALUE_FIELDS[k]?.label??k);});
   const file=(key:string,label:string)=>{if(!draft.files[key]?.length)errors.push(label);};
   if(task==='inspection'){
-    required(['equipmentConsistent','constructionResult']);
+    required(['equipmentConsistent']);
     if(!['一致','不一致'].includes(v.equipmentConsistent))errors.push('设备清单是否一致选项');
-    if(!(context?debuggingConstructionResults(context):['合格','非我司施工不合格','我司施工不合格']).includes(v.constructionResult))errors.push('施工结果选项');
     if(v.equipmentConsistent==='不一致')required(['inconsistentNote']);
-    if(['非我司施工不合格','我司施工不合格'].includes(v.constructionResult))required(['abnormalNote']);
+    if(context?.checklistStatus!=='not_applicable'){
+      required(['constructionResult']);
+      if(!(context?debuggingConstructionResults(context):['合格','非我司施工不合格','我司施工不合格']).includes(v.constructionResult))errors.push('施工结果选项');
+      if(['非我司施工不合格','我司施工不合格'].includes(v.constructionResult))required(['abnormalNote']);
+    }
     if(context?.checklistStatus==='missing'||context?.checklistStatus==='available'&&!context.files.length)errors.push('请先由施工服务商在施工节点上传施工检查清单');
     if(context?.checklistStatus==='unavailable')errors.push('施工检查清单读取失败，请刷新重试');
   }
