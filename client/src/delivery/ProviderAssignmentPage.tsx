@@ -104,7 +104,7 @@ export default function ProviderAssignmentPage() {
   const fileUrl = (name: string, source: typeof constructionProjectLists) =>
     source.data?.items.find(file => file.name === name)?.url;
   const briefingRetry = (source: typeof constructionProjectLists, label: string) => (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center">
       <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(source.error)}</p>
       <Button type="button" size="sm" variant="outline" onClick={() => source.refetch()}>重试{label}</Button>
     </div>
@@ -118,12 +118,12 @@ export default function ProviderAssignmentPage() {
     <div className="min-w-0 space-y-2">
       <Label>{label} *</Label>
       <Select value={name} onValueChange={onChange}>
-        <SelectTrigger className="w-full" aria-label={label}>
+        <SelectTrigger className="h-auto min-h-11 w-full min-w-0 whitespace-normal text-left sm:min-h-9 [&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:break-words" aria-label={label}>
           <SelectValue placeholder={source.isLoading ? '正在加载…' : '请选择' + label} />
         </SelectTrigger>
-        <SelectContent className="max-h-60">
+        <SelectContent className="max-h-60 w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)]">
           {source.data?.items.map(file => (
-            <SelectItem key={file.id} value={file.name}>{file.name}</SelectItem>
+            <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" key={file.id} value={file.name}>{file.name}</SelectItem>
           ))}
         </SelectContent>
       </Select>
@@ -169,6 +169,8 @@ export default function ProviderAssignmentPage() {
       <Label>{label.replace('服务商', '') + '服务商'}{required ? ' *' : ''}</Label>
       <BaseCombobox
         triggerType="search"
+        className="w-full min-w-0"
+        classNames={{ trigger: 'min-h-11 sm:min-h-9', popover: 'w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)]', listItem: 'min-h-11 whitespace-normal [overflow-wrap:anywhere]' }}
         fetchFn={providerFetcher}
         fetchEmpty
         multiple={false}
@@ -196,6 +198,8 @@ export default function ProviderAssignmentPage() {
       <Label>{label.replace('服务商', '')}人员{required ? ' *' : ''}</Label>
       <BaseCombobox
         triggerType="search"
+        className="w-full min-w-0"
+        classNames={{ trigger: 'min-h-11 sm:min-h-9', popover: 'w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)]', listItem: 'min-h-11 whitespace-normal [overflow-wrap:anywhere]' }}
         fetchFn={fetchFn}
         fetchEmpty={!!provider}
         disabled={!provider}
@@ -215,11 +219,11 @@ export default function ProviderAssignmentPage() {
     </div>
   );
   return (
-    <main className="mx-auto max-w-3xl space-y-5 p-6">
+    <main className="mx-auto min-w-0 max-w-3xl space-y-5 p-3 [overflow-wrap:anywhere] sm:p-6">
       <Link className="text-primary" to="/delivery/tickets/delivery">返回交付工单</Link>
       <Card>
-        <CardHeader><CardTitle>确认施工服务商</CardTitle></CardHeader>
-        <CardContent className="space-y-5">
+        <CardHeader className="p-4 sm:p-6"><CardTitle className="text-xl leading-snug sm:text-2xl">确认施工服务商</CardTitle></CardHeader>
+        <CardContent className="space-y-5 p-4 pt-0 sm:p-6 sm:pt-0">
           {q.isLoading ? (
             <Skeleton className="h-48 w-full" />
           ) : q.isError ? (
@@ -309,7 +313,7 @@ export default function ProviderAssignmentPage() {
                   </div>
                   {fileSelect('施工交底资料', constructionProject, setConstructionProject, constructionProjectLists)}
                   {error && <p role="alert" className="text-destructive">{error}</p>}
-                  <Button type="submit" disabled={busy}>{busy ? '提交中…' : '提交并回填工单'}</Button>
+                  <Button className="h-auto min-h-11 w-full whitespace-normal sm:min-h-9 sm:w-auto" type="submit" disabled={busy}>{busy ? '提交中…' : '提交并回填工单'}</Button>
                 </form>
               ) : (
                 <p>请由服务商确认群成员办理。</p>
@@ -319,7 +323,7 @@ export default function ProviderAssignmentPage() {
         </CardContent>
       </Card>
       <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-4xl">
+        <DialogContent className="max-h-[85dvh] min-w-0 overflow-y-auto p-4 [overflow-wrap:anywhere] sm:max-w-4xl sm:p-6">
           <DialogHeader><DialogTitle>工单信息</DialogTitle></DialogHeader>
           {details.isFetching ? <Skeleton className="h-64 w-full"/> : details.isError ? <div className="space-y-3"><p role="alert">{getApiErrorMessage(details.error)}</p><Button variant="outline" onClick={()=>void details.refetch()}>重试读取工单</Button></div> : details.data ? <ProviderAssignmentDetails data={details.data}/> : null}
         </DialogContent>
