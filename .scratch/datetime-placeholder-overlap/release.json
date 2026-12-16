@@ -1,0 +1,17 @@
+{
+  "ok": true,
+  "identity": "user",
+  "data": {
+    "commit_id": "4eeff17f30415e42e4fe30e58bf565248e1aaf33",
+    "created_at": "1797405542000",
+    "creator": {
+      "email": "suliufang@akeparking.cn",
+      "username": "苏柳方"
+    },
+    "error_logs": [],
+    "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+    "release_id": "7719797987274312977",
+    "status": "finished",
+    "updated_at": "1797405608000"
+  }
+}

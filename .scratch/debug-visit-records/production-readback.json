@@ -1,0 +1,23 @@
+{
+  "at": "2026-12-16T07:59:53.094Z",
+  "release": "7719808017344105777",
+  "commit": "e38f2f982f8de1756ad55ae45484114bc55d5d80",
+  "pageStatus": 200,
+  "assets": [
+    {
+      "status": 200,
+      "path": "/app_17jva2s4uvj/e38f2f982f8de1756ad55ae45484114bc55d5d80/client/assets/polyfills.js",
+      "history": false,
+      "makeup": false,
+      "hours": false
+    },
+    {
+      "status": 200,
+      "path": "/app_17jva2s4uvj/e38f2f982f8de1756ad55ae45484114bc55d5d80/client/assets/index-DB7C_V_3.js",
+      "history": true,
+      "makeup": true,
+      "hours": true
+    }
+  ],
+  "businessWrites": false
+}

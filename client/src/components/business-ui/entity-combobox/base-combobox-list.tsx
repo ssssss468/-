@@ -49,6 +49,7 @@ export function BaseComboboxList<T>({
   const {
     data,
     isFetching,
+    fetchEmpty,
     selectedValue,
     debouncedSearch,
     isError,
@@ -79,19 +80,22 @@ export function BaseComboboxList<T>({
 
   const hasSearchQuery = debouncedSearch.trim() !== '';
 
-  // 1. 没有搜索词时显示 placeholder
-  const shouldShowPlaceHolder = !hasSearchQuery;
+  const canFetchEmpty = fetchEmpty === true;
+  const hasPendingQuery = hasSearchQuery || canFetchEmpty;
+
+  // 1. 没有搜索词且首页没有数据时显示 placeholder
+  const shouldShowPlaceHolder = !hasPendingQuery;
   // 2. 搜索出错时显示错误状态
-  const shouldShowError = isError && hasSearchQuery;
+  const shouldShowError = isError && hasPendingQuery;
   // 3. 首次搜索无已有数据时显示骨架屏
   const shouldShowSkeleton =
-    isFetching && (data === undefined || data?.length === 0) && hasSearchQuery;
+    isFetching && (data === undefined || data?.length === 0) && hasPendingQuery;
   // 4. 有已有内容触发搜索时显示蒙层 loading
   const shouldShowSpinner =
-    isFetching && data !== undefined && data.length > 0 && hasSearchQuery;
+    isFetching && data !== undefined && data.length > 0 && hasPendingQuery;
   // 5. 搜索完成结果为空时显示空状态
   const shouldShowEmpty =
-    !isFetching && isSuccess && data?.length === 0 && hasSearchQuery;
+    !isFetching && isSuccess && data?.length === 0 && hasPendingQuery;
 
   const content = (() => {
     if (shouldShowPlaceHolder) {

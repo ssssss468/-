@@ -15,6 +15,8 @@ export class DebuggingExecutionController {
  @Post('tickets/:id/assist-dispatch') triggerAssistDispatch(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.triggerAssistDispatch(id,body,req.userContext.userId,isManager(req));}
  @Get('tickets/:id/assist-dispatch/:requestId') assistDispatchInfo(@Param('id')id:string,@Param('requestId')requestId:string,@Req()req:Request){return this.service.assistDispatchInfo(id,requestId,req.userContext.userId,isManager(req));}
  @Post('tickets/:id/assist-debug') assist(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.assist(id,body,req.userContext.userId,isManager(req));}
+ @Post('tickets/:id/makeup') makeup(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.visitRecord(id,'makeup',body,req.userContext.userId);}
+ @Post('tickets/:id/assist-hours') hours(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.visitRecord(id,'assistHours',body,req.userContext.userId);}
  @Post('tickets/:id/reassign-notify') reassignNotify(@Param('id')id:string,@Req()req:Request){return this.service.reassignNotify(id,req.userContext.userId,isManager(req));}
  @Post('tickets/:id') command(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.command(id,body,req.userContext.userId);}
  @Get('manager/tickets/:id') @CanRole(MANAGER_ROLES) manager(@Param('id')id:string,@Req()req:Request){return this.service.get(id,req.userContext.userId,true);}

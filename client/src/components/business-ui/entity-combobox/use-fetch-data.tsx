@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 export type UseFetchDataOptions<T> = {
   fetchFn: (search: string) => Promise<{ items: T[] }>;
+  fetchEmpty?: boolean;
   enabled: boolean;
   search: string;
   onSearch?: (search: string) => void;
@@ -21,6 +22,7 @@ export type UseFetchDataResult<T> = {
 
 export function useFetchData<T>({
   fetchFn,
+  fetchEmpty,
   enabled,
   search,
   onSearch,
@@ -31,7 +33,7 @@ export function useFetchData<T>({
   const [isSuccess, setIsSuccess] = useState(false);
 
   const fetchData = useCallback(async () => {
-    if (!enabled || search.trim() === '') {
+    if (!enabled || (!search.trim() && !fetchEmpty)) {
       setData([]);
       setIsSuccess(true);
       return;
@@ -54,16 +56,16 @@ export function useFetchData<T>({
     } finally {
       setIsFetching(false);
     }
-  }, [enabled, search, fetchFn]);
+  }, [enabled, fetchEmpty, search, fetchFn]);
 
   useEffect(() => {
-    if (enabled && search.trim() !== '') {
+    if (enabled && (search.trim() !== '' || fetchEmpty)) {
       fetchData();
     } else {
       setData(undefined);
       setIsSuccess(true);
     }
-  }, [search, enabled, fetchData]);
+  }, [search, enabled, fetchEmpty, fetchData]);
 
   // 单独处理 onSearch 回调
   useEffect(() => {
