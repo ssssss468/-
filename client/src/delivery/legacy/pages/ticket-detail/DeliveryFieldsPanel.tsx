@@ -1,4 +1,5 @@
 import { briefingFile } from '../../../BriefingFile';
+import DeliveryReadonlyFields from '../../../DeliveryReadonlyFields';
 import { debugModeLabel } from '@shared/delivery-source/debug-mode';
 import { useEffect, useRef, useState } from 'react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
@@ -274,6 +275,7 @@ function DeliveryFieldsForm({
       ? ACCEPTANCE_REQUIREMENT_LABELS[document.source.acceptanceRequirement]
       : '—',
   ];
+  if (!editing) return <DeliveryReadonlyFields document={document}/>;
   return (
     <>
       <Form {...form}>
