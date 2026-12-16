@@ -374,8 +374,10 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     }
     const bindings = new Map<string, number>();
     for (const person of people) if (person.userId) bindings.set(person.userId, (bindings.get(person.userId) ?? 0) + 1);
-    for (const person of people) if (person.userId && bindings.get(person.userId)! > 1)
+    for (const person of people) if (person.userId && bindings.get(person.userId)! > 1) {
       person.unavailableReason = '该飞书账号绑定多个启用服务商联系人，请核实后重新选择';
+      person.id = person.sourceStaffId;
+    }
     return people.filter(person => !selected || person.providerId === selected.id)
       .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
   }

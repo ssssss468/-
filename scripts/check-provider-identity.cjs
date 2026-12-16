@@ -203,6 +203,8 @@ async function check(name, run) {await run(); checks++; console.log('PASS ' + na
     const test = fixture();
     test.source.providerArchive.push({record_id: 'recProviderTwo', fields: {'服务商ID': 'PRO-2', '服务商名称': '隔离服务商二', '准入状态': '通过'}});
     test.source.providerContacts.push({record_id: 'recContactTwo', fields: {...test.source.providerContacts[0].fields, '服务商ID': 'PRO-2'}});
+    const blockedOptions = await test.service.eligibleExternalStaff();
+    assert.equal(new Set(blockedOptions.map(option => option.id)).size, blockedOptions.length);
     const [option] = await test.service.eligibleExternalStaff(uuid('providers', 'PRO-1'));
     assert.match(option.unavailableReason, /多个启用服务商联系人/);
     await assert.rejects(test.complete(), /多个服务商联系人|多个启用服务商联系人/);
