@@ -115,15 +115,15 @@ result.button('提交施工资料').onClick();result.button('提交施工资料'
 const processRule={key:'row-one',label:'一号设备（第 8 行，合计 2）· 拍摄安装照片',min:1,max:100,stage:'process'};
 const constructionView=stage=>render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({progress:[]}),requirementsReady:false,requirements:[...construction.CONSTRUCTION_BASE_REQUIREMENTS,processRule],budgetItems:[]},[stage,empty,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'}});
 for(const stage of ['appointment','sign']){
- const panel=constructionView(stage); assert(!panel.labels.includes('暂存'));assert(panel.labels.includes('提交施工资料'));panel.button('提交施工资料').onClick();assert.equal(panel.commands.length,0);
+ const panel=constructionView(stage); assert.equal(panel.labels.filter(label=>label==='暂存').length,1);assert.equal(panel.labels.filter(label=>label==='提交施工资料').length,1);panel.button('提交施工资料').onClick();assert.equal(panel.commands.length,0);
 }
 assert(constructionView('execution').labels.includes('提交施工资料'));
 assert(constructionView('process').labels.includes('提交施工资料'));
 const beforeNode=constructionView('execution');
-assert(beforeNode.labels.some(label=>label.includes('施工前现场现状图')));
+assert(beforeNode.html.includes('施工前现场现状图'));
 assert(!beforeNode.labels.some(label=>label.includes('施工材料图')));
 const processNode=constructionView('process');
-assert(processNode.labels.some(text=>text.includes('一号设备')));
+assert(processNode.html.includes('一号设备'));
 for(const label of ['隐蔽工程随工记录表','增加记录','进度更新','完成比例','当日进度说明'])assert(!processNode.html.includes(label));
 assert(processNode.inputs.every(input=>input.type==='file'));
 for(const label of ['施工材料图','施工过程图','接线图（一体机/PMS/道闸）'])assert(!processNode.labels.some(text=>text.includes(label)));
@@ -135,11 +135,11 @@ assert(historicalView('process').html.includes(attachment.name));
 const readOnlyHistory=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({progress:[]}),requirementsReady:false,requirements:[...construction.CONSTRUCTION_BASE_REQUIREMENTS,processRule]},['process',historicalDraft,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'},readOnly:true});
 assert(readOnlyHistory.html.includes(attachment.name));
 assert(readOnlyHistory.inputs.every(input => input.disabled && input.type !== 'file'));
-assert(beforeNode.labels.includes('前往施工过程影像'));
-assert(processNode.labels.includes('前往完工影像'));
+for(const stage of ['appointment','sign','execution','process','finish']){const view=constructionView(stage);assert.equal(view.labels.filter(label=>label==='暂存').length,1);assert.equal(view.labels.filter(label=>label==='提交施工资料').length,1);assert(!view.labels.some(label=>/前往施工过程影像|前往完工影像/.test(label)));assert.match(view.html,/aria-label=\"施工全局操作\"/);}assert(!readOnlyHistory.labels.includes('暂存'));assert(!readOnlyHistory.labels.includes('提交施工资料'));
+
 const finish=constructionView('finish');assert(!finish.button('提交施工资料').disabled);finish.button('提交施工资料').onClick();assert.equal(finish.commands.length,0);
 assert(!finish.html.includes('隐蔽工程随工记录表'));
-assert(finish.labels.some(label=>label.includes('现场全景照')));
+assert(finish.html.includes('现场全景照'));
 assert.deepEqual(rules.constructionMissingItems(construction.CONSTRUCTION_BASE_REQUIREMENTS,empty).map(m=>m.key),['before','panorama','front','angle','route','checklist']);
 console.log('PASS: actions only on relevant steps, required fields gate submission, receipt before customer feedback, global checkout outside business steps');
 
@@ -369,9 +369,9 @@ const pcHistoryView = render('pages/ticket-detail/ConstructionExecutionPanel.tsx
 })().catch(error=>{console.error(error);process.exitCode=1});const acceptanceStates=(qr='')=>['customer',empty,false,'',qr,false];
 const acceptanceDoc={revision:0,state:construction.constructionStateSchema.parse({}),requirementsReady:true,requirements:[],budgetItems:[],needsCustomer:true};
 let customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',acceptanceDoc,acceptanceStates(),{ticket:{id:'id',currentNode:'construction'}});
-assert(!customerView.html.includes('请先在完工影像节点提交资料'));assert(customerView.html.includes('尚未确认'));assert(customerView.labels.includes('重新生成二维码'));assert(!customerView.labels.includes('暂存'));assert(customerView.labels.includes('提交施工资料'));assert(customerView.labels.includes('6. 验收，未完成'));
+assert(!customerView.html.includes('请先在完工影像节点提交资料'));assert(customerView.html.includes('尚未确认'));assert(customerView.labels.includes('重新生成二维码'));assert(customerView.labels.includes('暂存'));assert(customerView.labels.includes('提交施工资料'));assert(customerView.labels.includes('6. 验收，未完成'));
 customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{...acceptanceDoc,state:construction.constructionStateSchema.parse({submittedAt:'2026-12-11T00:00:00Z',customerToken:'token'})},acceptanceStates('data:image/png;base64,test'),{ticket:{id:'id',currentNode:'construction'}});
-assert(customerView.html.includes('请客户扫码确认施工验收'));assert(customerView.html.includes('尚未确认'));
+assert(customerView.html.includes('请客户扫码确认施工验收'));assert(customerView.html.includes('尚未确认'));assert(!customerView.labels.includes('暂存'));assert(!customerView.labels.includes('提交施工资料'));
 customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{...acceptanceDoc,state:construction.constructionStateSchema.parse({submittedAt:'2026-12-11T00:00:00Z',customerReceivedAt:'2026-12-11T01:00:00Z'})},acceptanceStates(),{ticket:{id:'id',currentNode:'construction'}});
 assert(customerView.html.includes('客户已确认验收'));assert(customerView.html.includes('客户确认时间'));assert(!customerView.html.includes('尚未确认'));
 customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{...acceptanceDoc,needsCustomer:false,state:construction.constructionStateSchema.parse({submittedAt:'now'})},acceptanceStates(),{ticket:{id:'id',currentNode:'debugging'}});
@@ -385,7 +385,7 @@ function signScreen(state,readOnly=false,appointmentAt=time) {
     {revision:1,state:construction.constructionStateSchema.parse(state),appointmentAt,requirements:[],budgetItems:[]},
     ['sign',empty,false,'','',false],{ticket:{id:'id',currentNode:'construction'},readOnly});
 }
-assert(signScreen({},false,null).labels.includes('去预约'));
+assert.match(signScreen({},false,null).html,/顶部.*预约上门/);assert(!signScreen({},false,null).labels.includes('去预约'));
 const locatingView=signScreen({});
 assert(locatingView.button('正在定位…').disabled);
 assert(locatingView.labels.indexOf('正在定位…')<locatingView.labels.indexOf('重新定位'));
