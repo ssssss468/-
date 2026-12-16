@@ -8,7 +8,14 @@ function createDatabase() {
   let tail = Promise.resolve();
   const database = {
     rows,
-    execute: async () => [],
+    execute: async statement => {
+      const query = dialect.sqlToQuery(statement).sql;
+      // Runtime DataPaaS tries JSON.parse on PostgreSQL void. The production
+      // advisory lock must retain its lock but expose a supported text value.
+      if (query.includes('pg_advisory_xact_lock') && !query.includes('::text'))
+        throw new SyntaxError('Unexpected end of JSON input for PostgreSQL void');
+      return [];
+    },
     select: () => ({
       from: () => ({
         where: predicate => {
