@@ -1,6 +1,6 @@
 import { useDeliveryAccess } from '../../delivery/DeliveryNavEntry';
 import SidebarGroup from './SidebarGroup';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -16,6 +16,7 @@ import {
   Layers3,
   LoaderCircle,
   MapPinned,
+  Menu,
   PanelLeftClose,
   UsersRound,
   Wrench,
@@ -24,16 +25,26 @@ import {
 } from 'lucide-react';
 import type { AdminSection } from '../../../../shared/admin-access';
 import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { serviceCenter } from '@/api';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { ServiceContext } from './service-context';
 import './service-center.css';
+import './responsive-layout.css';
 
 export default function ServiceCenterApp() {
   const location = useLocation();
   const delivery = useDeliveryAccess();
   const [version, setVersion] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
+  const [navigationOpen, setNavigationOpen] = useState(false);
+  useEffect(() => { setNavigationOpen(false); }, [location.pathname]);
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = () => { if (desktop.matches) setNavigationOpen(false); };
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, []);
   const meta = useQuery({
     queryKey: ['service-center-metadata'],
     queryFn: serviceCenter.metadata,
@@ -60,19 +71,7 @@ export default function ServiceCenterApp() {
   const home = [
     '/projects', '/work-archive', '/responsibilities', ...navigation.map((item) => item.to),
   ].find((path) => allowed.includes(sectionByPath(path)!));
-  return (
-    <ServiceContext.Provider
-      value={{
-        metadata: meta.data ?? null,
-        demo: false,
-        version,
-        changed: () => setVersion((v: number) => v + 1),
-      }}
-    >
-      <div
-        className={'service-workspace' + (collapsed ? ' compact-sidebar' : '')}
-      >
-        <aside className="service-sidebar">
+  const sidebar = <>
           <div className="service-brand">
             <span className="brand-symbol">
               <Headset size={23} />
@@ -118,9 +117,36 @@ export default function ServiceCenterApp() {
               <PanelLeftClose size={17} />
             </Button>
           </div>
+  </>;
+  return (
+    <ServiceContext.Provider
+      value={{
+        metadata: meta.data ?? null,
+        demo: false,
+        version,
+        changed: () => setVersion((v: number) => v + 1),
+      }}
+    >
+      <div
+        className={'service-workspace' + (collapsed ? ' compact-sidebar' : '')}
+      >
+        <aside className="service-sidebar">
+          {sidebar}
         </aside>
         <main className="service-main">
           <header className="service-topbar">
+            <Sheet open={navigationOpen} onOpenChange={setNavigationOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="icon" className="service-mobile-navigation" aria-label="打开系统导航">
+                  <Menu size={20}/>
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="left" className="service-mobile-menu" aria-describedby={undefined}
+                onClick={event => { if (event.target instanceof Element && event.target.closest('a')) setNavigationOpen(false); }}>
+                <SheetTitle className="sr-only">系统导航</SheetTitle>
+                {sidebar}
+              </SheetContent>
+            </Sheet>
             <div>
               <Grid2X2 size={15} />
               <strong>艾服务工作台</strong>

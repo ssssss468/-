@@ -1,0 +1,43 @@
+{
+  "rows": [
+    {
+      "width": 320,
+      "scrollWidth": 320,
+      "saved": true
+    },
+    {
+      "width": 360,
+      "scrollWidth": 360,
+      "saved": true
+    },
+    {
+      "width": 390,
+      "scrollWidth": 390,
+      "saved": true
+    },
+    {
+      "width": 768,
+      "scrollWidth": 768,
+      "saved": true
+    },
+    {
+      "width": 1440,
+      "scrollWidth": 1440,
+      "saved": true
+    }
+  ],
+  "refresh": true,
+  "state": {
+    "saved": true,
+    "requests": [
+      {
+        "constructionProviderId": "55555555-5555-4555-8555-555555555555",
+        "constructionStaffId": "22222222-2222-4222-8222-222222222222",
+        "constructionChecklistUrl": "https://example.feishu.cn/docs/isolated",
+        "constructionProjectList": "隔离施工交底.pdf",
+        "constructionProjectListUrl": "https://example.test/construction.pdf",
+        "revision": 1
+      }
+    ]
+  }
+}
