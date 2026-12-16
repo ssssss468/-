@@ -14,8 +14,13 @@ import type { PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, asc, desc, eq, ilike, sql } from 'drizzle-orm';
 import { licenseApply, licenseFlowLog } from '../../database/schema';
 import { LicenseApprovalService } from './license-approval.service';
+import type { LicenseApprovalSubmissionContext } from './license-form-mapper';
 import { licenseSubmissionError } from '@shared/delivery-source/license-validation';
-import { LICENSE_FUNC_FALLBACK, LICENSE_REG_TYPE_FALLBACK } from '@shared/delivery-source/license.interface';
+import {
+  LICENSE_CHANNEL_APPLY_REASONS,
+  LICENSE_FUNC_FALLBACK,
+  LICENSE_REG_TYPE_FALLBACK,
+} from '@shared/delivery-source/license.interface';
 import { licenseAttachmentsError, licenseUploadPrefix } from '@shared/delivery-source/license-attachments';
 import { LicenseSubsystemSourceService } from './license-subsystem-source.service';
 import { ListQueryDto } from '../../../../service-center/service-center.dto';
@@ -50,6 +55,31 @@ function auditStatusFromLevel(level: number): number {
   if (level <= 1) return 1;
   if (level === 2) return 2;
   return 1;
+}
+
+function licenseApprovalContext(source: Record<string, unknown>): LicenseApprovalSubmissionContext {
+  const channelReasonName = LICENSE_CHANNEL_APPLY_REASONS.find(
+    option => option.value === Number(source.channel_apply_reason),
+  )?.label;
+  const channelAdjustReasonName = LICENSE_CHANNEL_APPLY_REASONS.find(
+    option => option.value === Number(source.channel_adjust_reason),
+  )?.label;
+  return {
+    fields: {
+      service_company: source.service_company,
+      contract_code: source.contract_code,
+      contract_customer: source.contract_customer,
+      contract_pro_name: source.contract_pro_name,
+      contract_seller: source.contract_seller,
+      seller_user: source.seller_user,
+      related_project_name: source.related_project_name,
+      check_func: source.check_func,
+      channel_apply_reason_name: channelReasonName,
+      channel_adjust_reason_name: channelAdjustReasonName,
+      programs_type: source.programs_type,
+      time_range: source.time_range,
+    },
+  };
 }
 
 /**
@@ -339,6 +369,7 @@ export class LicenseController {
         },
         userId,
         userName,
+        licenseApprovalContext(body),
       );
     } catch (error) {
       const reason =
@@ -379,6 +410,7 @@ export class LicenseController {
       },
       userId,
       userName,
+      licenseApprovalContext(payload),
     );
     return { code: 0, data: { id: row.id } };
   }

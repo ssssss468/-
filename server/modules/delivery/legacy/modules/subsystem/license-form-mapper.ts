@@ -50,9 +50,9 @@ type SourceFields = Readonly<Record<string, readonly string[]>>;
 const REGULAR_SOURCE_FIELDS: SourceFields = {
   "艾服务订单编号": ['license_code'],
   "艾服务申请人": ['apply_user_name'],
-  "艾服务申请人所属部门/单位信息": ['applicant_unit_name', 'service_company'],
+  "艾服务申请人所属部门/单位信息": ['applicant_unit_name'],
   "部门": ['applicant_department_id', 'department_id'],
-  "经销商名称": ['dealer_name', 'contract_seller'],
+  "经销商名称": ['dealer_name'],
   "艾服务申请人联系方式": ['apply_user_phone', 'applicant_contact'],
   "艾服务单据创建时间日期": ['created_at'],
   "项目名称": ['related_project_name', 'project_name'],
@@ -88,7 +88,7 @@ const REGULAR_SOURCE_FIELDS: SourceFields = {
 const PLATFORM_SOURCE_FIELDS: SourceFields = {
   "艾服务订单编号": ['license_code'],
   "艾服务申请人": ['apply_user_name'],
-  "艾服务申请人所属部门/单位信息": ['applicant_unit_name', 'service_company'],
+  "艾服务申请人所属部门/单位信息": ['applicant_unit_name'],
   "艾服务申请人联系方式": ['apply_user_phone', 'applicant_contact'],
   "艾服务单据创建时间日期": ['created_at'],
   "开发环境": ['develop_environment'],
