@@ -121,8 +121,16 @@ assert(!html.includes('暂未同步勘察清单'));
 assert(!render('inspection', { ...normal, values: { ...normal.values, inconsistentNote: '旧说明', abnormalNote: '旧异常' } }, internal, { readOnly: true }).includes('旧说明'));
 assert(render('inspection', normal, { ...internal, checklistStatus: 'legacy' }).includes('历史工单未同步施工检查清单'));
 assert(render('inspection', normal, { ...internal, checklistStatus: 'unavailable' }).includes('重新读取清单'));
-assert(render('inspection', normal, internal, { debugMode: 'onsite', signed:false }).includes('前往签到后填写资料'));
-assert(render('inspection', normal, internal, { debugMode: 'remote', signed:false }).includes('前往签到后填写资料'));
+const onsitePreparation=render('inspection', normal, internal, { debugMode: 'onsite', signed:false });
+assert(!onsitePreparation.includes('前往签到后填写资料'));
+assert(onsitePreparation.includes('保存进度'));
+assert(/<select[^>]*>/.test(onsitePreparation));
+assert(!/<select[^>]*disabled/.test(onsitePreparation));
+const remotePreparation=render('inspection', normal, internal, { debugMode: 'remote', signed:false });
+assert(!remotePreparation.includes('前往签到后填写资料'));
+assert(remotePreparation.includes('保存进度'));
+assert(/<select[^>]*>/.test(remotePreparation));
+assert(!/<select[^>]*disabled/.test(remotePreparation));
 assert(!render('inspection', normal, external).includes('前往签到后填写资料'));
 const subsystems = [
   { id: 'parking', name: '停车系统', productType: '停车收费系统', parkcode: 'P1', systemSoftware: 'PMS' },

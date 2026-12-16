@@ -15,7 +15,7 @@ async function main() {
   const server = await run('build-server', ['node_modules/@nestjs/cli/bin/nest.js', 'build']);
   if (server.exitCode !== 0) throw Error('Server build failed, inspect build-server.log');
   const tests = [
-    'subsystem-create.test.cjs', 'subsystem-create-repository.test.cjs', 'subsystem-history.test.cjs',
+    'debug-draft-preparation.test.cjs', 'subsystem-create.test.cjs', 'subsystem-create-repository.test.cjs', 'subsystem-history.test.cjs',
     'subsystem-number-display.test.cjs', 'software-system-debug-template.test.cjs',
     'subsystem-catalog.test.cjs', 'project-resources.test.cjs',
     'subsystem-association-backend.test.cjs', 'subsystem-association-consumer.test.cjs',
