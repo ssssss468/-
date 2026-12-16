@@ -1,0 +1,44 @@
+{
+  "url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/9f31c945-27e0-4de1-830e-d783c2b7fd72?category=debugging&task=debugging",
+  "ticketVisible": true,
+  "operatorSection": "运营方/管理方\n\n由当前调试服务商填写\n\n运营方/管理方\n保存运营方",
+  "inputPresent": true,
+  "inputValue": "11",
+  "inputDisabled": false,
+  "inputMaxLength": 2000,
+  "saveDisabled": true,
+  "savePresent": true,
+  "contactText": false,
+  "oldContactText": false,
+  "api": {
+    "httpStatus": 200,
+    "revision": 9,
+    "currentNode": "debugging",
+    "taskStatus": "pending_subsystem",
+    "canEdit": true,
+    "operatorInfo": "11",
+    "parkingContact": "",
+    "parkingContactPhone": ""
+  },
+  "assets": [
+    "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/3b0e6291060c99ec43366a7b624e04b60ec694d8/client/assets/index-Di5gt6zi.js"
+  ],
+  "at": "2026-12-16T11:14:49.925Z",
+  "release": {
+    "commit_id": "3b0e6291060c99ec43366a7b624e04b60ec694d8",
+    "created_at": "1797419236000",
+    "creator": {
+      "email": "suliufang@akeparking.cn",
+      "username": "苏柳方"
+    },
+    "error_logs": [],
+    "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+    "release_id": "7719856740485991692",
+    "status": "finished",
+    "updated_at": "1797419301000"
+  },
+  "businessWrites": 0,
+  "pass": true,
+  "releaseMatches": true,
+  "note": "执行页默认收起工单资料，联系人的完整资料展示在production-h5.json单独验证；本页未修改输入或点击保存。"
+}

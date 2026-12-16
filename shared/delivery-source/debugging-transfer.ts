@@ -1,4 +1,19 @@
 export type DebugTransferPerson = { id: string; name: string };
+export type DebugTransferBriefing = { id: string; name: string; url: string };
+
+export type ExternalDebugTransferInput = {
+  staffId: string;
+  revision: number;
+  debugProjectListId: string;
+};
+
+export type ExternalDebugTransferResult = {
+  staffId: string;
+  assigneeName: string;
+  executionUrl: string;
+  debugProjectList: string;
+  debugProjectListUrl: string;
+};
 
 export type DebugTransferDocument = {
   ticketId: string;
@@ -18,6 +33,11 @@ export type ExternalDebugTransferDocument = {
   serviceAddress: string | null;
   debugRequirement: string | null;
   debugProjectList: string | null;
+  debugProjectListUrl: string | null;
+  revision: number;
+  projectListOptions: readonly DebugTransferBriefing[];
+  selectedDebugProjectListId: string | null;
+  briefingReselectRequired: boolean;
   state: 'pending' | 'completed' | 'expired';
   options: DebugTransferPerson[];
   assigneeName?: string;
