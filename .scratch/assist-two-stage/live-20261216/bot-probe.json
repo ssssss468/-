@@ -1,0 +1,19 @@
+{
+  "at": "2026-12-16T06:46:28.927Z",
+  "appId": "cli_a576adb79db8500b",
+  "uuidLength": 54,
+  "result": {
+    "code": 99992402,
+    "msg": "field validation failed",
+    "error": {
+      "log_id": "202612161446269AB79A422582681FBF7C",
+      "troubleshooter": "排查建议查看(Troubleshooting suggestions): https://open.feishu.cn/search?from=openapi&log_id=202612161446269AB79A422582681FBF7C&code=99992402&method_id=6936075528891154460",
+      "field_violations": [
+        {
+          "field": "uuid",
+          "description": "the max len is 50"
+        }
+      ]
+    }
+  }
+}

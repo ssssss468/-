@@ -1,0 +1,46 @@
+{
+  "ok": true,
+  "identity": "user",
+  "data": [
+    {
+      "param_key": "delivery-debug-notification:0e25751b-0f74-4dee-ab37-b9ce727b37b9:assist:14",
+      "param_value": "{\"ticketId\":\"0e25751b-0f74-4dee-ab37-b9ce727b37b9\",\"staffId\":\"7de5fd46-6ec9-4bd2-87cd-642a8056a1cc\",\"operator\":\"1879439246345450\",\"kind\":\"assist\",\"state\":\"sent\",\"attempts\":0,\"messageId\":\"om_x100b7d168aca60b4cecffac726a1969\"}"
+    },
+    {
+      "param_key": "delivery-debug-notification:0e25751b-0f74-4dee-ab37-b9ce727b37b9:assist:17",
+      "param_value": "{\"ticketId\":\"0e25751b-0f74-4dee-ab37-b9ce727b37b9\",\"staffId\":\"7de5fd46-6ec9-4bd2-87cd-642a8056a1cc\",\"operator\":\"1879439246345450\",\"kind\":\"assist\",\"state\":\"sent\",\"attempts\":0,\"messageId\":\"om_x100b7d169d0c54a0cecf25e26bb08cd\"}"
+    },
+    {
+      "param_key": "delivery-debug-notification:0e25751b-0f74-4dee-ab37-b9ce727b37b9:assist-dispatch",
+      "param_value": "{\"ticketId\":\"0e25751b-0f74-4dee-ab37-b9ce727b37b9\",\"operator\":\"1879439246345450\",\"staffId\":\"\",\"kind\":\"assist-dispatch\",\"dispatch\":{\"requestId\":\"ba8f2cca-1bf2-402d-8d2f-009ac6068b83\",\"assigneeName\":\"苏柳方\"},\"state\":\"completed\",\"attempts\":0,\"messageId\":\"om_x100b7d17009f0534c36e88cb349ebff\"}"
+    },
+    {
+      "param_key": "delivery-debug-notification:0e25751b-0f74-4dee-ab37-b9ce727b37b9:assist:11",
+      "param_value": "{\"ticketId\":\"0e25751b-0f74-4dee-ab37-b9ce727b37b9\",\"staffId\":\"7de5fd46-6ec9-4bd2-87cd-642a8056a1cc\",\"operator\":\"1879439246345450\",\"kind\":\"assist\",\"state\":\"sent\",\"attempts\":0,\"messageId\":\"om_x100b7d15612e38a4cffc99a180506a1\"}"
+    },
+    {
+      "param_key": "delivery-debug-notification:0e25751b-0f74-4dee-ab37-b9ce727b37b9:assist:26",
+      "param_value": "{\"ticketId\":\"0e25751b-0f74-4dee-ab37-b9ce727b37b9\",\"staffId\":\"7de5fd46-6ec9-4bd2-87cd-642a8056a1cc\",\"operator\":\"1879439246345450\",\"kind\":\"assist\",\"state\":\"sent\",\"attempts\":0,\"messageId\":\"om_x100b7d171de08ca8c0151f23fba345f\"}"
+    },
+    {
+      "param_key": "delivery-debug-notification:0e25751b-0f74-4dee-ab37-b9ce727b37b9:assist:12",
+      "param_value": "{\"ticketId\":\"0e25751b-0f74-4dee-ab37-b9ce727b37b9\",\"staffId\":\"7de5fd46-6ec9-4bd2-87cd-642a8056a1cc\",\"operator\":\"1879439246345450\",\"kind\":\"assist\",\"state\":\"sent\",\"attempts\":0,\"messageId\":\"om_x100b7d157c8540b8df897223d28e117\"}"
+    },
+    {
+      "param_key": "delivery-debug-notification:0e25751b-0f74-4dee-ab37-b9ce727b37b9:assist:13",
+      "param_value": "{\"ticketId\":\"0e25751b-0f74-4dee-ab37-b9ce727b37b9\",\"staffId\":\"7de5fd46-6ec9-4bd2-87cd-642a8056a1cc\",\"operator\":\"1879439246345450\",\"kind\":\"assist\",\"state\":\"sent\",\"attempts\":0,\"messageId\":\"om_x100b7d16747350a4c438fae3ec8f423\"}"
+    },
+    {
+      "param_key": "delivery-debug-notification:0e25751b-0f74-4dee-ab37-b9ce727b37b9:7de5fd46-6ec9-4bd2-87cd-642a8056a1cc",
+      "param_value": "{\"ticketId\":\"0e25751b-0f74-4dee-ab37-b9ce727b37b9\",\"staffId\":\"7de5fd46-6ec9-4bd2-87cd-642a8056a1cc\",\"operator\":\"1879439246345450\",\"state\":\"sent\",\"attempts\":0,\"messageId\":\"om_x100b7d20b9b52cb4ddee4ad979a2cdb\"}"
+    }
+  ],
+  "_notice": {
+    "update": {
+      "command": "lark-cli update",
+      "current": "1.0.100",
+      "latest": "1.0.101",
+      "message": "lark-cli 1.0.101 available, current 1.0.100, run: lark-cli update"
+    }
+  }
+}
