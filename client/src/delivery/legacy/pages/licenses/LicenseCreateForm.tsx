@@ -5,6 +5,7 @@ import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxi
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import {
   type LicenseOptionData,
+  type ServiceCompanyDirectory,
   LICENSE_APPLY_TYPE_FALLBACK,
   LICENSE_SOFTWARE_TYPE_FALLBACK,
   LICENSE_REG_TYPE_FALLBACK,
@@ -45,6 +46,10 @@ export default function LicenseCreateForm() {
   const [selectedSubsystem, setSelectedSubsystem] = useState<{ source: 'base'; id: string }>();
   const [selectedSubsystemRecord, setSelectedSubsystemRecord] = useState<BusinessRecord>();
   const subsystemRequest = useRef(0);
+  const [serviceCompanyDirectory, setServiceCompanyDirectory] = useState<ServiceCompanyDirectory>();
+  const [serviceCompanyLoading, setServiceCompanyLoading] = useState(false);
+  const [serviceCompanyError, setServiceCompanyError] = useState('');
+  const serviceCompanyRequest = useRef(0);
   const [dict, setDict] = useState<LicenseOptionData | null>(null),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(false);
@@ -63,6 +68,15 @@ export default function LicenseCreateForm() {
     checkFunc: string[] = Form.useWatch('check_func', form) ?? [];
   const devEnvTest = environment === '测试环境';
   const show = licenseVisibility(apply, software, expiry, brand, devEnvTest);
+
+  useEffect(() => {
+    if (!show.serviceCompany) {
+      setServiceCompanyDirectory(undefined);
+      setServiceCompanyError('');
+      return;
+    }
+    void loadServiceCompanies();
+  }, [show.serviceCompany]);
 
   useEffect(() => {
     let cancelled = false;
@@ -155,6 +169,26 @@ export default function LicenseCreateForm() {
       software_type: softwareType?.id,
     });
     setError(softwareType ? '' : '所选子系统的软件类型缺少授权字典映射，请先补齐映射');
+  }
+
+  async function loadServiceCompanies() {
+    const request = ++serviceCompanyRequest.current;
+    setServiceCompanyLoading(true);
+    setServiceCompanyError('');
+    try {
+      const response = await http.get<ServiceCompanyDirectory>('/api/delivery-migrated/software-licenses/service-companies');
+      if (request !== serviceCompanyRequest.current) return;
+      setServiceCompanyDirectory(response.data);
+      const selected = String(form.getFieldValue('service_company') ?? '').trim();
+      if (selected && !response.data.companies.includes(selected)) form.setFieldsValue({ service_company: undefined });
+    } catch (failure) {
+      if (request === serviceCompanyRequest.current) {
+        setServiceCompanyDirectory(undefined);
+        setServiceCompanyError(getErrorMessage(failure, '服务单位目录读取失败，请重试'));
+      }
+    } finally {
+      if (request === serviceCompanyRequest.current) setServiceCompanyLoading(false);
+    }
   }
   /** 9527 changeSoftwareType：非 MQTT 清空通道 */
   function changeSoftwareType(val: number) {
@@ -343,8 +377,28 @@ export default function LicenseCreateForm() {
         {show.seller && input('seller_user', '销售负责人', true, true)}
         {show.sellerTestEnv && input('seller_user', '销售负责人', true)}
         {show.serviceCompany && <div>
-          {select('service_company', '服务单位', [], true, true)}
-          <p role="status" className="text-sm text-muted-foreground">服务单位资料尚未接通，请联系管理员完善后再提交申请。</p>
+          <Form.Item name="service_company" label="服务单位" required rules={[{ required: true, message: '请选择服务单位' }]}>
+            <Select
+              showSearch
+              allowClear
+              filterOption={(input, option) => String(option?.label ?? '').toLowerCase().includes(input.toLowerCase())}
+              loading={serviceCompanyLoading}
+              options={(serviceCompanyDirectory?.companies ?? []).map(name => ({ label: name, value: name }))}
+              notFoundContent={serviceCompanyLoading
+                ? <Skeleton.Input active block style={{ width: 220 }} />
+                : serviceCompanyError || '无可用服务单位'}
+              placeholder="选择9527目录中的服务单位"
+            />
+          </Form.Item>
+          <div role="status" aria-live="polite" className="mb-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            {serviceCompanyLoading
+              ? <span>正在读取9527服务单位目录…</span>
+              : serviceCompanyError
+                ? (<><span>{serviceCompanyError}</span><Button size="small" type="link" onClick={() => void loadServiceCompanies()}>重试</Button></>)
+                : serviceCompanyDirectory
+                  ? <span>已加载9527目录 {serviceCompanyDirectory.companies.length} 项（{serviceCompanyDirectory.fetchedAt}）</span>
+                  : <span>尚未加载服务单位目录。</span>}
+          </div>
         </div>}
         {show.parkCode && input('park_code', '车场编码', true)}
         {show.coopMode && select('project_cooperation_mode', '项目合作模式', LICENSE_COOP_MODE_OPTIONS)}

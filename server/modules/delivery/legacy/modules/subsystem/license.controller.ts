@@ -20,6 +20,7 @@ import { licenseAttachmentsError, licenseUploadPrefix } from '@shared/delivery-s
 import { LicenseSubsystemSourceService } from './license-subsystem-source.service';
 import { ListQueryDto } from '../../../../service-center/service-center.dto';
 import { LicenseFilesService } from './license-files.service';
+import { LicenseServiceCompanyService } from './license-service-company.service';
 
 interface OperatorRequest {
   userContext: {
@@ -67,6 +68,7 @@ export class LicenseController {
     private readonly approval: LicenseApprovalService,
     private readonly subsystemSource: LicenseSubsystemSourceService,
     private readonly files: LicenseFilesService,
+    private readonly serviceCompanyDirectory: LicenseServiceCompanyService,
   ) {}
 
   onModuleInit() {
@@ -113,6 +115,12 @@ export class LicenseController {
   @Get('subsystems')
   subsystemOptions(@Query() query: ListQueryDto) {
     return this.subsystemSource.list(query);
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Get('service-companies')
+  serviceCompanies() {
+    return this.serviceCompanyDirectory.list();
   }
 
   /** 创建下拉字典（9527 get_select_option 本地化；申请类型/软件类型静态枚举）。 */
@@ -277,6 +285,7 @@ export class LicenseController {
     const validationError = licenseSubmissionError(body ?? {});
     if (validationError) throw new BadRequestException(validationError);
     const userId = req.userContext.userId;
+    await this.serviceCompanyDirectory.validateSelected(body.service_company);
     const attachmentError = licenseAttachmentsError(body.file_list, licenseUploadPrefix(userId));
     if (attachmentError) throw new BadRequestException(attachmentError);
     const verifiedFiles = await this.files.verify(body.file_list, userId);
@@ -351,6 +360,10 @@ export class LicenseController {
     const [row] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, body?.id ?? ''));
     if (!row) throw new BadRequestException('授权申请不存在');
     if (![0, 5, 6].includes(row.applyStatus)) throw new ConflictException('当前状态不可重新发起审批');
+    const payload = (row.applyPayload ?? {}) as Record<string, unknown>;
+    const historicalCompany = String(payload.service_company ?? '').trim() ||
+      String(payload.pro_service_company ?? '').trim();
+    await this.serviceCompanyDirectory.validateSelected(historicalCompany);
     await this.approval.createInstance(
       row.id,
       row.applyTypeCode,
