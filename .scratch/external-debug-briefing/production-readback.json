@@ -1,0 +1,27 @@
+{
+  "at": "2026-12-16T12:34:10.564Z",
+  "release": "7719878773827914931",
+  "commit": "9e68fcc3cc95ea74c4c8c38f82336ac026b0fb45",
+  "pageStatus": 200,
+  "assets": [
+    {
+      "status": 200,
+      "path": "/app_17jva2s4uvj/9e68fcc3cc95ea74c4c8c38f82336ac026b0fb45/client/assets/polyfills.js",
+      "briefingRequired": false,
+      "resultSnapshot": false,
+      "reselectRequired": false,
+      "readRecovery": false
+    },
+    {
+      "status": 200,
+      "path": "/app_17jva2s4uvj/9e68fcc3cc95ea74c4c8c38f82336ac026b0fb45/client/assets/index-C4LBMurH.js",
+      "briefingRequired": true,
+      "resultSnapshot": true,
+      "reselectRequired": true,
+      "readRecovery": true
+    }
+  ],
+  "businessWrites": false,
+  "notificationsSent": false,
+  "boundary": "production resources read-only; no actual group transfer, external login or file permission verification"
+}
