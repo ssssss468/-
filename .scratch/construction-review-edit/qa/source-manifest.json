@@ -1,0 +1,19 @@
+{
+  "at": "2026-12-16T08:28:05.360Z",
+  "files": [
+    {
+      "file": "client/src/delivery/ConstructionReviewPage.tsx",
+      "sha256": "646a0dd0660729b368ad59200e75b1e4c48b841c4a6ac5dd1e59d9c2f2e42850"
+    },
+    {
+      "file": "client/src/delivery/legacy/pages/ticket-detail/ConstructionExecutionPanel.tsx",
+      "sha256": "a6ad60710af7885d8160d38d3c623e29a792178af78db4b33cace51026cbfaf9"
+    },
+    {
+      "file": "shared/delivery-source/construction-execution.ts",
+      "sha256": "b6caca1129ac9236e88f6534a7e0345b02d62d1ae4e7010c3648d2c1ab4ddfc5"
+    }
+  ],
+  "checkedAt": "2026-12-16T08:30:28.775Z",
+  "changedSinceBuild": []
+}

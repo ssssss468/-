@@ -23,8 +23,11 @@ assert.equal(fields.body.values.operatorInfo,'【测试勿施工】PC修改后H5
 assert(list.body.items.some(t=>t.id===reverseId&&t.ticketNo==='SC-202612-066'));
 assert.equal(reverseFields.status,200);
 assert.equal(reverseFields.body.values.operatorInfo,'【测试勿施工】H5创建至PC同源验证-20261216');
+const pcRow=list.body.items.find(t=>t.id===id);
+assert.equal(pcRow.serviceAddress,fields.body.values.serviceAddress);
+assert(pcRow.serviceAddress);
 const result={at:new Date().toISOString(),context:{status:context.status,cacheControl:context.cacheControl,...context.body},
- pc:{status:list.status,total:list.body.total,sameIdFound:true},tasks:{status:tasks.status,total:tasks.body.length,pendingProjectExcluded:true,existing064Visible:true},
+ pc:{status:list.status,total:list.body.total,sameIdFound:true,serviceAddress:pcRow.serviceAddress},tasks:{status:tasks.status,total:tasks.body.length,pendingProjectExcluded:true,existing064Visible:true},
  fields:{status:fields.status,ticketId:fields.body.ticketId,revision:fields.body.revision,operatorInfo:fields.body.values.operatorInfo},
  unassignedDetail:{status:denied.status},association:{status:job.status,card:job.body.job?.card,state:job.body.job?.state},
  reverse:{id:reverseId,fieldsStatus:reverseFields.status,operatorInfo:reverseFields.body.values.operatorInfo,associationCard:reverseJob.body.job?.card,associationState:reverseJob.body.job?.state},productionWrites:0};

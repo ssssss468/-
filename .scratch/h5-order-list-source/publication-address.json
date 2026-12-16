@@ -1,0 +1,15 @@
+{
+  "commit_id": "344e8b9d797995f96962234460143ab904c16cea",
+  "created_at": "1797410229000",
+  "creator": {
+    "email": "suliufang@akeparking.cn",
+    "username": "苏柳方"
+  },
+  "error_logs": [],
+  "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+  "release_id": "7719818073238506696",
+  "status": "finished",
+  "updated_at": "1797410307000",
+  "testedCommit": "344e8b9",
+  "testedApplicationSourcesMatch": true
+}
