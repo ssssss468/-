@@ -1,7 +1,7 @@
 # 02 关联与派单查看入口沿用工单服务地址
 
 Status: ready-for-agent
-Execution: implemented-isolated-verified-production-write-unverified
+Execution: released-production-readonly-verified-business-write-unverified
 
 ## What to build
 
