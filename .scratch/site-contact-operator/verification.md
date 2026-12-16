@@ -41,6 +41,10 @@
 - `error_logs=[]`
 - 本机提交钩子因 `spawnSync npm ENOENT` 未能执行，提交使用 `--no-verify`。同等的类型、全仓Oxlint、`git diff --check`、专项与关联回归、双端构建均已独立执行并通过，未跳过检查本身。
 
+## 合并后复验
+
+发布闭环提交后，`origin/main` 已包含本次发布合并，随后将最新 `main` 与 `sprint/default` 合入本分支，无冲突，保留双方并发记录。合并后的97项专项与关联测试全部通过，任务动作、调试节点、地址地图及子系统来源检查通过；客户端、服务端TypeScript和全仓Oxlint通过，Nest再次编译195文件，Vite再次转换6434模块。日志为 `post-merge-*.log`。本机没有npm命令，复验直接调用本地CLI入口，未依赖提交钩子。
+
 ## 生产只读验收
 
 正式页面和接口均指向本次发布资源，七个检查组全部通过，汇总见 `production.json`。
