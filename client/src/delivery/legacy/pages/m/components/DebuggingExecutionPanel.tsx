@@ -1,3 +1,4 @@
+import { SubmissionFeedback, type SubmissionIssue } from '../../ticket-detail/SubmissionFeedback';
 import { useExecutionGuard, type ExecutionGuard } from '../../ticket-detail/useExecutionGuard';
 import AppointmentStep from '../../ticket-detail/AppointmentStep';
 import { NodeCompletionStatus } from '../../ticket-detail/NodeCompletionStatus';
@@ -28,6 +29,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const [checkoutError,setCheckoutError]=useState('');
  const [checkoutOpen,setCheckoutOpen]=useState(false),[checkoutFile,setCheckoutFile]=useState<File|null>(null);
  const [associationGuard,setAssociationGuard]=useState<ExecutionGuard>();
+ const [submitMissing,setSubmitMissing]=useState<SubmissionIssue[]>([]);
  const stepNav=useRef<HTMLElement>(null);
  const associationDetails=useRef<HTMLDetailsElement>(null);
  const doc=query.data,state=doc?.state,active=state?.visits.at(-1);
@@ -65,6 +67,32 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   if(sending.current || mutation.isPending)return;
   sending.current=true;
   mutation.mutate({...body,revision:doc.revision});
+ };
+ const receiptIssues = (): SubmissionIssue[] => {
+  const issues: SubmissionIssue[] = [];
+  if (!state.appointmentAt) issues.push({label:'预约上门时间',go:()=>setStep('appointment')});
+  if (needsCheckin) issues.push({label:'现场签到',go:()=>setStep('checkin')});
+  if (needsAssociation || associationGuard === 'unsaved') issues.push({label:needsAssociation?'关联子系统并保存':'保存当前子系统关联',go:goToAssociation});
+  issues.push(...associationErrors.map(label=>({label,go:goToAssociation})));
+  for (const [id,label] of taskNames) {
+   const missing = debuggingSubmitErrors(id,draft,doc.fields,doc.fields.source.acceptanceRequirement,doc.inspectionContext);
+   for (const detail of missing) issues.push({label:label+'：'+detail,go:()=>goToTask(id)});
+   if (!missing.length && !state.done.includes(id)) issues.push({label:'完成'+label,go:()=>goToTask(id)});
+  }
+  if (dirty) issues.push({label:'保存当前修改并完成对应任务',go:()=>goToTask(task==='acceptance'?'inspection':task)});
+  return issues;
+ };
+ const submitReceipt = () => {
+  if (!editable || mutation.isPending || busy) return;
+  const issues = receiptIssues();
+  if (issues.length) { setSubmitMissing(issues); return; }
+  command({action:'receipt'});
+ };
+ const completeTask = () => {
+  if (locked) return;
+  const issues = debuggingSubmitErrors(task,draft,doc.fields,doc.fields.source.acceptanceRequirement,doc.inspectionContext);
+  if (issues.length) { setSubmitMissing(issues.map(label=>({label,go:()=>goToTask(task)}))); return; }
+  command({action:'task',task,draft});
  };
  const value=(name:string)=>draft.values[name]??'';
  const update=(name:string,v:string)=>{setDraft(d=>({...d,values:{...d.values,[name]:v}}));setDirty(true);};
@@ -133,8 +161,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     )}
     {dirty && <p className="text-sm">请在任务步骤保存修改，再提交回单。</p>}
     {needsCheckin && <Button variant="outline" disabled={processing} onClick={()=>setStep('checkin')}>前往签到</Button>}
-    <Button className="min-h-11 w-full" disabled={locked || dirty || unfinished.length>0}
-     onClick={()=>command({action:'receipt'})}>{mutation.isPending?'正在提交…':'提交调试回单'}</Button>
    </>}
   </div>);
  const managerReview=readOnly&&!reviewAccess&&doc.status==='pending_internal_acceptance'&&<div className="space-y-2"><Textarea aria-label="审核意见或退回原因" value={note} onChange={e=>setNote(e.target.value)}/><Button disabled={mutation.isPending} onClick={()=>command({action:'review',approve:true,note})}>审核通过</Button><Button variant="outline" disabled={mutation.isPending||!note.trim()} onClick={()=>command({action:'review',approve:false,note})}>退回整改</Button></div>;
@@ -217,16 +243,18 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
        <Button className="min-h-11 flex-1" variant="outline" disabled={locked} onClick={()=>command({action:'save',draft})}>保存进度</Button>
        {state.done.includes(task) && !dirty && !submitErrors.length
          ? <Button className="min-h-11 flex-1" disabled={locked} onClick={()=>goToTask(unfinished[0]?.[0]??'acceptance')}>{unfinished.length?'继续下一项':'前往回单'}</Button>
-         : <Button className="min-h-11 flex-1" disabled={locked||submitErrors.length>0} onClick={()=>command({action:'task',task,draft})}>完成{currentLabel}</Button>}
+         : <Button className="min-h-11 flex-1" disabled={locked} onClick={completeTask}>完成{currentLabel}</Button>}
       </div>
      </>}
     </footer>
    )}
   </>:managerReview}
   <details className="rounded-lg border p-3"><summary>历次执行记录（{state.visits.length}）</summary>{state.visits.map((v,i)=><div key={v.at} className="space-y-1 border-b py-3 text-sm">{arrival(i)}{v.departedAt&&<p>历史出发打卡：{new Date(v.departedAt).toLocaleString()}</p>}{v.signFile&&<TicketAttachment name={v.signFile.name} url={v.signFile.url}/>}<p>暂存签退：{v.outAt?new Date(v.outAt).toLocaleString():'未暂存签退'}</p>{v.outFile&&<TicketAttachment name={v.outFile.name} url={v.outFile.url}/>}</div>)}</details>
-  {editable && doc.fields.debugMode==='onsite' && !needsCheckin && <footer aria-label="调试全局操作" className="sticky bottom-0 z-10 border-t bg-background py-3">
-   <Button className="min-h-11 w-full" variant="outline" disabled={locked} onClick={()=>void openCheckout()}>暂存签退</Button>
+  {editable && <footer aria-label="调试全局操作" className="sticky bottom-0 z-10 space-y-2 border-t bg-background py-3">
+   <Button className="min-h-11 w-full" disabled={busy || mutation.isPending || associationGuard === 'busy'} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>
+   {doc.fields.debugMode==='onsite' && !needsCheckin && <Button className="min-h-11 w-full" variant="outline" disabled={locked} onClick={()=>void openCheckout()}>暂存签退</Button>}
   </footer>}
+  <SubmissionFeedback title="调试任务" issues={submitMissing} close={()=>setSubmitMissing([])} />
   <Dialog open={checkoutOpen} onOpenChange={open=>{if(!processing)setCheckoutOpen(open);}}>
    <DialogContent showCloseButton={!processing} onInteractOutside={e=>{if(processing)e.preventDefault();}} onEscapeKeyDown={e=>{if(processing)e.preventDefault();}}>
     <DialogTitle>本次到访签退</DialogTitle>
