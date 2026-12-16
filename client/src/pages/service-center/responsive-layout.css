@@ -1,0 +1,90 @@
+.service-mobile-navigation {
+  display: none;
+}
+.service-mobile-menu {
+  width: min(88vw, 320px);
+  max-width: 100vw;
+  height: 100dvh;
+  min-height: 0;
+  gap: 12px;
+  padding: max(24px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: #f6f7f9;
+  color: #475569;
+  font-family: 'PingFang SC', 'Microsoft YaHei UI', sans-serif;
+}
+.service-mobile-menu .service-brand {
+  padding: 0 40px 12px 8px;
+}
+.service-mobile-menu .service-brand > div,
+.service-mobile-menu .service-nav span {
+  display: block;
+}
+.service-mobile-menu .service-nav {
+  justify-content: flex-start;
+  min-height: 44px;
+  gap: 12px;
+  padding: 10px 12px;
+}
+.service-mobile-menu .service-nav-group-toggle .group-chevron {
+  display: block;
+}
+.service-mobile-menu .service-nav-children {
+  margin-left: 14px;
+  padding-left: 8px;
+  border-left: 1px solid #e0e6ef;
+}
+.service-mobile-menu .sidebar-bottom {
+  display: none;
+}
+.service-mobile-menu > button {
+  min-width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 1023px) {
+  .service-workspace > .service-sidebar {
+    display: none;
+  }
+  .service-workspace > .service-main {
+    width: 100%;
+    margin-left: 0;
+  }
+  .service-topbar .service-mobile-navigation {
+    display: inline-flex;
+    flex: 0 0 44px;
+    min-height: 44px;
+  }
+  .service-topbar {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+  .service-topbar > div {
+    min-width: 0;
+    margin-right: auto;
+  }
+}
+@media (max-width: 760px) {
+  .service-workspace .business-page {
+    padding: 20px 12px;
+  }
+  .service-workspace .page-heading {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .service-workspace .heading-actions {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  .service-workspace .provider-search {
+    flex-wrap: wrap;
+  }
+  .service-workspace :is(input, select, textarea),
+  [data-slot="dialog-content"] :is(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px;
+  }
+  .service-workspace .page-heading :is(h1, p),
+  .service-workspace .project-heading h1 {
+    overflow-wrap: anywhere;
+  }
+}
