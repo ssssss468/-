@@ -10,6 +10,7 @@ export default function ProviderAssignmentDetails({ data }: { data: Details }) {
     ['工单号', data.ticketNo], ['工单标题', data.title], ['创建时间', formatDateTime(data.createdAt)],
     ['合同名称', data.contractName],
     ['施工服务商', person(v.constructionStaffId)], ['调试服务商', person(v.debugStaffId)],
+    ['协助调试服务商', person(v.assistDebugStaffId)],
   ];
   return <div className="space-y-6">
     <dl className="grid gap-5 sm:grid-cols-2">{rows.map(([label, value]) => <div key={String(label)} className="min-w-0 space-y-1">

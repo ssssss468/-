@@ -84,7 +84,7 @@ export class MobileWorkController {
     const doc = await this.fields.get(id);
     const ids = mobileWorkStaffIds(row, doc.values);
     const [staffNames, debugging] = await Promise.all([
-      this.support.loadStaffNames([...new Set(Object.values(ids).filter((value): value is string => !!value))]),
+      this.support.loadStaffNames([...new Set([...Object.values(ids), doc.values.assistDebugStaffId].filter((value): value is string => !!value))]),
       tasks.some(({ id }) => id === 'debugging') ? this.debugging.state(id) : undefined,
     ]);
     return {
