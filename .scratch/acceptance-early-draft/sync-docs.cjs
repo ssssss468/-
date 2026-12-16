@@ -1,0 +1,16 @@
+const fs=require('node:fs');
+const release=JSON.parse(fs.readFileSync(__dirname+'/release.json','utf8').replace(/^\uFEFF/,'')).data;
+if(release.status!=='finished'||release.error_logs.length)throw Error('Release not finished');
+const workspace='D:/workbuddy数据/艾服务开发',baseline=workspace+'/.workbuddy/tasks/艾服务-需求流程基线.md';
+const note=`调试期间提前准备验收资料已上线：release${release.release_id} finished @${release.commit_id}，error_logs=[]。指定验收人在调试阶段可上传、移除和暂存附件及备注，重开可续填；正式提交仍须进入验收阶段。提前保存只更新验收资料、版本和日志，不创建正式验收任务、不发送通知、不推进节点，正式入队继承附件备注。PC/H5共用面板及只读展示同步，其他人员/施工阶段/已完成保持限制。相关服务、类型、lint、构建及隔离页面验证通过，生产版本资源只读回读通过；真实平台上传和生产完整提交未代填。`;
+let text=fs.readFileSync(baseline,'utf8');const match=text.match(/> 版本：v3\.(\d+)/);if(!match)throw Error('Missing baseline version');
+const version='v3.'+(Number(match[1])+1);text=text.replace(match[0],'> 版本：'+version);
+text=text.replace('> 唯一持续维护入口；文件名保留，避免已有任务书引用失效。','> 唯一持续维护入口；文件名保留，避免已有任务书引用失效。\n> '+version+' 修订（2026-12-16，提前暂存验收资料）：'+note);
+text+='\n\n### 调试期间提前暂存验收资料（2026-12-16用户明确）\n\n'+note+'\n\n| 2026-12-16 | '+version+' | 用户要求调试期间提前上传暂存验收附件 | canEdit允许指定人准备，canSubmit按正式验收阶段；草稿与正式通知任务分离 | release'+release.release_id+' finished @'+release.commit_id+' | 本地与生产资源验证，真实生产附件提交未实测，在线副本未同步 |\n';
+fs.writeFileSync(baseline,text);
+fs.appendFileSync(workspace+'/AGENTS.md','\n\n**调试期间提前暂存验收资料（2026-12-16）**：'+note+' 规格、测试及发布证据在`C:/Users/AZP-G0568/.codex/worktrees/ais-debug-visit-final2/aiservice-src/.scratch/acceptance-early-draft/`。\n');
+for(const file of ['docs/交付工单研发交接.md',workspace+'/aiservice-src/docs/交付工单研发交接.md'])fs.appendFileSync(file,'\n\n## 调试期间提前暂存验收资料（2026-12-16）\n\n'+note+'\n');
+const html='D:/chatgpt数据/outputs/艾服务-页面字段与流转说明.html';
+text=fs.readFileSync(html,'utf8').replace('</html>','<section id="acceptance-early-draft"><h2>调试期间提前上传暂存验收附件</h2><p>'+note+'</p></section></html>');fs.writeFileSync(html,text);
+fs.writeFileSync(__dirname+'/publication.md','# 验收资料提前暂存发布\n\n'+note+'\n\n本地基线：'+version+'。在线副本未同步。\n');
+console.log(version,release.release_id,release.commit_id);
