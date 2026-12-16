@@ -2,7 +2,7 @@ import rawHtml from '../../public/mobile-delivery-home.html?raw';
 import { useEffect, useRef, useState } from 'react';
 import DeliveryLocationPicker, { type PickedLocation } from './legacy/pages/ticket-detail/DeliveryLocationPicker';
 
-const MobileDeliveryHomePage = () => {
+const MobileDeliveryHomePage = ({ initialCreate = false }: { initialCreate?: boolean }) => {
   const frame = useRef<HTMLIFrameElement>(null);
   const [point, setPoint] = useState<{address:string;longitude:number|null;latitude:number|null} | null>(null);
   useEffect(() => {
@@ -25,7 +25,7 @@ const MobileDeliveryHomePage = () => {
     <>
     <iframe
       ref={frame}
-      srcDoc={rawHtml}
+      srcDoc={initialCreate ? rawHtml.replace('<body>', '<body data-client-create="true">') : rawHtml}
       title="交付工单移动端"
       style={{ width: '100%', height: '100vh', border: 'none', display: 'block' }}
     />
