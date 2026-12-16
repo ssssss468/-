@@ -1,0 +1,1 @@
+const task=await createTaskSpace('my-work-header'),page=task.page('p1');await page.goto('https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m');await page.waitForFunction(()=>document.querySelector('h1')?.textContent==='我的工单'&&document.querySelector('article'),undefined,{timeout:45000});console.log(await page.snapshot());
