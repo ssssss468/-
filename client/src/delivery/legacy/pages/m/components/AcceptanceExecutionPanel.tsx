@@ -1,4 +1,4 @@
-import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
+import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
 import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -41,7 +41,7 @@ export default function AcceptanceExecutionPanel({ticketId,managerView=false,rea
           for(const file of selected){const path='delivery-acceptance/'+ticketId+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^\p{L}\p{N}._-]/gu,'_');
             const result=await store.storage.from(getDefaultBucketId()).uploadFile(file,{filePath:path});
             if(result.error!==null)throw result.error;if(!result.data?.download_url||!result.data.file_path)throw Error('附件上传未返回有效地址');
-            added.push({name:file.name,url:resolveAppUrl(result.data.download_url),filePath:result.data.file_path});}
+            added.push({name:file.name,url:deliveryStorageUrl(result.data.download_url,window.location.origin),filePath:result.data.file_path});}
           setFiles(old=>[...old,...added]);
         }catch(error){toast.error(getErrorMessage(error,'附件上传失败'));}finally{setUploading(false);input.value='';}
       }}/>}</div>

@@ -1,0 +1,16 @@
+{
+  "at": "2026-12-16T06:38:54.075Z",
+  "work": {
+    "url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/0e25751b-0f74-4dee-ab37-b9ce727b37b9?category=debugging&task=debugging",
+    "hasExecution": true,
+    "hasManagement": false
+  },
+  "trigger": {
+    "url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/debugging-assist",
+    "hasTrigger": true,
+    "hasExplanation": true,
+    "hasStaffSelect": false
+  },
+  "businessWrites": 0,
+  "messagesSent": 0
+}

@@ -1,9 +1,4 @@
-import DebuggingExecutionPanel from '../m/components/DebuggingExecutionPanel';
-import DebuggingAssistPanel from '../m/components/DebuggingAssistPanel';
-import BriefingPanel from '../m/components/BriefingPanel';
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { getDeliveryFields } from '@client/src/delivery/legacy/api/delivery-fields';
 import dayjs from 'dayjs';
 import {
   ACTION_RESULT_LABELS,
@@ -23,8 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/delivery/l
 import { UserDisplay } from '@client/src/delivery/legacy/components/business-ui/user-display';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { TicketAttachment } from './TicketAttachment';
-import { formatDateTime } from '@client/src/delivery/legacy/pages/tickets/format';
-import { DeliveryExecutionSnapshot } from './DeliveryExecutionSnapshot';
+import { DeliveryExecutionPanels } from './DeliveryExecutionPanels';
 
 const ACTION_LABELS: Record<string, string> = {review_operation:'评审执行操作',review_scene_created:'PC评审建单',review_dispatch_fixture:'评审派单前置准备',review_fixture_repair:'评审前置字段校正',review_external_result:'PC模拟外部回传',
   debugging_correctArrival:'更正调试到场时间',
@@ -219,13 +213,6 @@ export const TicketTimeline = ({
     ticket.ticketType === 'delivery' ? (ticket.currentNode ?? 'construction') : 'execution',
   );
   const operations = view === 'operations';
-  const fields = useQuery({
-    queryKey: ['delivery-fields', ticket.id],
-    queryFn: () => getDeliveryFields(ticket.id),
-    enabled: ticket.ticketType === 'delivery' && !operations,
-    retry: false,
-  });
-  const draft = fields.data?.values.constructionDraft;
   const events = useMemo<TimelineEvent[]>(() => {
     const records = operations
       ? ticket.logs.map(logEvent)
@@ -278,27 +265,11 @@ export const TicketTimeline = ({
         ) : null}
       </CardHeader>
       <CardContent className="p-5 pt-0 sm:px-6">
-        {!operations && filter === 'debugging' ? <><DebuggingAssistPanel ticketId={ticket.id}/><DebuggingExecutionPanel ticketId={ticket.id} readOnly/></> : null}
-        {!operations && filter === 'construction' ? (
-          <><BriefingPanel ticketId={ticket.id} readOnly/><DeliveryExecutionSnapshot ticket={ticket} /></>
+        {!operations && filter === 'debugging' ? (
+          <DeliveryExecutionPanels ticket={ticket} filter={filter} />
         ) : null}
-        {!operations && filter === 'construction' && draft ? (
-          <details className="mb-5 rounded-lg border p-4">
-            <summary className="cursor-pointer text-sm">已保存的施工资料</summary>
-            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-              {Object.entries(draft)
-                .filter(([, value]) => value !== undefined && value !== '')
-                .map(([key, value]) => (
-                  <div key={key}>
-                    <dt className="text-xs text-muted-foreground">{FIELD_LABELS[key] || key}</dt>
-                    <dd className="mt-1 whitespace-pre-wrap break-words">{detailText(value)}</dd>
-                  </div>
-                ))}
-            </dl>
-          </details>
-        ) : null}
-        {!operations && fields.isError && filter === 'construction' ? (
-          <p className="mb-4 text-sm text-destructive">施工资料读取失败，请刷新重试。</p>
+        {!operations && (filter === 'construction' || filter === 'acceptance') ? (
+          <DeliveryExecutionPanels ticket={ticket} filter={filter} />
         ) : null}
         {events.length === 0 ? (
           <div className="rounded-lg bg-muted/20 py-12 text-center text-sm text-muted-foreground">

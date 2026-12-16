@@ -1,0 +1,4 @@
+*.log
+/preview/
+/cache/
+/inspect-dom.mjs
