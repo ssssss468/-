@@ -1,0 +1,16 @@
+{
+  "at": "2026-12-16T14:39:51.110Z",
+  "checks": [
+    {
+      "scroll": {
+        "main": 500,
+        "outer": 0,
+        "mode": "contain"
+      }
+    },
+    "正式064整卡命中并进入任务，内部滚动归顶",
+    "正式列表滑到底仍不带动外层"
+  ],
+  "businessWrites": 0,
+  "realPhone": false
+}
