@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
 import { LicenseController } from './license.controller';
 import { LicenseApprovalService } from './license-approval.service';
+import { LicenseParkCodeBackfillService } from './license-parkcode-backfill.service';
 import { SubsystemController } from './subsystem.controller';
 import { ServiceCenterModule } from '../../../../service-center/service-center.module';
 import { LicenseSubsystemSourceService } from './license-subsystem-source.service';
@@ -12,7 +13,7 @@ import { LicenseCloudChannelService } from './license-cloud-channel.service';
 @Module({
   imports: [HttpModule, ServiceCenterModule],
   controllers: [SubsystemController, LicenseController],
-  providers: [LicenseApprovalService, LicenseSubsystemSourceService, LicenseFilesService, LicenseInputSourceService, LicenseServiceCompanyService, LicenseCloudChannelService],
+  providers: [LicenseApprovalService, LicenseParkCodeBackfillService, LicenseSubsystemSourceService, LicenseFilesService, LicenseInputSourceService, LicenseServiceCompanyService, LicenseCloudChannelService],
 })
 export class SubsystemModule {
 }

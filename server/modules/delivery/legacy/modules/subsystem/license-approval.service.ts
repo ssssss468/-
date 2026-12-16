@@ -1,6 +1,6 @@
 import { Injectable, Inject, Optional, BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { AuthNPaasService, FileService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { callLarkJson } from '../../../../../common/lark-openapi';
 import { licenseApply, licenseFlowLog, sysParam } from '../../database/schema';
 import { createHash } from 'node:crypto';
@@ -9,6 +9,7 @@ import {
   type ApprovalIdentity,
 } from './license-approval-form';
 import { licenseAttachmentsError, licenseUploadPrefix, type LicenseAttachment } from '@shared/delivery-source/license-attachments';
+import { LicenseParkCodeBackfillService } from './license-parkcode-backfill.service';
 import {
   VERIFIED_REGULAR_START_POLICY, VERIFIED_PLATFORM_START_POLICY, VERIFIED_OPEN_PLATFORM_START_POLICY,
 } from './license-approval-start-policy';
@@ -53,6 +54,7 @@ export class LicenseApprovalService {
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
     private readonly auth: AuthNPaasService,
     @Optional() private readonly files?: FileService,
+    @Optional() private readonly parkCodes?: LicenseParkCodeBackfillService,
   ) {}
 
   /** 妙搭 userId → 飞书 user_id（employee_id）；失败抛业务异常。 */
@@ -301,16 +303,16 @@ export class LicenseApprovalService {
   // ---------- 状态同步 ----------
 
   /** 拉取单个实例最新状态并回写本地状态机；返回是否发生变更。 */
-  async syncInstance(applyId: string): Promise<{ changed: boolean; status: string }> {
+  async syncInstance(applyId: string, options: { forceBackfill?: boolean } = {}): Promise<{ changed: boolean; status: string }> {
     const [row] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, applyId));
     if (!row) throw new BadRequestException('授权申请不存在');
     if (!row.feishuInstanceCode) return { changed: false, status: 'not_launched' };
-    if (row.applyStatus !== 1) return { changed: false, status: row.feishuStatus ?? 'not_pending' };
     const result = await callLarkJson<{
       code?: number;
       msg?: string;
       data?: {
         status?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELED' | 'DELETED';
+        form?: string;
       };
     }>(
       { operation: 'approval.v4.instance.get', requiredScopes: ['approval:instance:readonly'] },
@@ -320,8 +322,19 @@ export class LicenseApprovalService {
         }),
     );
     const status = result.data?.status ?? '';
+    const [latest] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, applyId));
+    if (!latest || latest.feishuInstanceCode !== row.feishuInstanceCode ||
+      latest.applyStatus !== row.applyStatus || latest.feishuStatus !== row.feishuStatus)
+      return { changed: false, status: 'stale' };
+    if (row.applyStatus === 6 || (row.applyStatus === 3 && status !== 'APPROVED'))
+      return { changed: false, status: row.feishuStatus ?? 'not_pending' };
     if (!['PENDING', 'APPROVED', 'REJECTED', 'CANCELED', 'DELETED'].includes(status) || status === row.feishuStatus)
+    {
+      if (status === 'APPROVED' && this.parkCodes &&
+        (options.forceBackfill || this.parkCodes.requiresAutomaticWork(latest)))
+        await this.parkCodes.processApproved(latest, result.data?.form);
       return { changed: false, status };
+    }
     const now = new Date();
     const patch: Partial<typeof licenseApply.$inferInsert> = { feishuStatus: status, updatedAt: now };
     let action = 'sync';
@@ -329,8 +342,10 @@ export class LicenseApprovalService {
     let opinion = `实例状态：${status}`;
     if (status === 'APPROVED') {
       // Approval success alone is insufficient evidence that the license was issued.
-      patch.applyStatus = 1;
-      patch.auditStatus = 3;
+      if (row.applyStatus !== 3) {
+        patch.applyStatus = 1;
+        patch.auditStatus = 3;
+      }
       action = 'approved';
       opinion = '飞书审批全部通过，等待核实实际授权结果';
     } else if (status === 'REJECTED') {
@@ -357,6 +372,18 @@ export class LicenseApprovalService {
       });
       return true;
     });
+    if (changed && status === 'APPROVED' && this.parkCodes) {
+      const [approvedRow] = await this.db.select().from(licenseApply)
+        .where(eq(licenseApply.id, applyId)).limit(1);
+      if (approvedRow?.feishuInstanceCode === row.feishuInstanceCode &&
+        approvedRow.feishuStatus === 'APPROVED') {
+        try {
+          await this.parkCodes.processApproved(approvedRow, result.data?.form);
+        } catch {
+          this.logger.warn(`同步ParkCode回填失败：apply=${applyId}，将在下轮补偿`);
+        }
+      }
+    }
     return { changed, status: changed ? status : 'stale' };
   }
 
@@ -365,7 +392,12 @@ export class LicenseApprovalService {
     const rows = await this.db
       .select({ id: licenseApply.id })
       .from(licenseApply)
-      .where(sql`${licenseApply.applyStatus} = 1 AND ${licenseApply.feishuStatus} = 'PENDING' AND ${licenseApply.feishuInstanceCode} IS NOT NULL`)
+      .where(sql`(
+        ${licenseApply.applyStatus} = 1 AND ${licenseApply.feishuStatus} = 'PENDING'
+        OR ${licenseApply.feishuStatus} = 'APPROVED' AND ${licenseApply.feishuInstanceCode} IS NOT NULL
+        AND COALESCE(${licenseApply.applyPayload} -> 'parkcode_backfill' ->> 'status', '') IN ('', 'in_progress', 'failed', 'partial')
+      )`)
+      .orderBy(asc(licenseApply.updatedAt), asc(licenseApply.id))
       .limit(batch);
     let changed = 0;
     for (const row of rows) {
@@ -375,6 +407,13 @@ export class LicenseApprovalService {
       } catch {
         // 单条失败不阻断批次；失败详情由 lark-openapi 统一输出脱敏日志。
         this.logger.warn(`同步授权审批状态失败：apply=${row.id}，将在下轮重试`);
+      } finally {
+        try {
+          await this.db.update(licenseApply).set({ updatedAt: new Date() })
+            .where(eq(licenseApply.id, row.id));
+        } catch {
+          this.logger.warn(`审批扫描时间记录失败：apply=${row.id}`);
+        }
       }
     }
     return changed;

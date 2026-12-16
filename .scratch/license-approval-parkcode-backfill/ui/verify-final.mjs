@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+const task = await createTaskSpace('parkcode-ui-20261216');
+const page = task.page('p1');
+await page.goto('http://127.0.0.1:5224');
+await page.waitForFunction(() => !!document.querySelector('tr[data-row-key="completed"]'));
+console.log(await page.snapshot());
+await page.evaluate(() => [...document.querySelector('tr[data-row-key="completed"]').querySelectorAll('button')].find(button => button.textContent === '查看').click());
+await page.waitForFunction(() => document.querySelector('.ant-modal-body')?.textContent.includes('SUBMIT-OLD'));
+const labels = await page.evaluate(() => [...document.querySelector('.ant-modal-body').querySelectorAll('.ant-descriptions-item-label')].map(element => element.textContent));
+assert(labels.includes('提交时车场编码'));
+assert(labels.includes('当前正式车场编码'));
+assert(!labels.includes('车场编码'));
+await page.evaluate(() => [...document.querySelector('.ant-modal-footer').querySelectorAll('button')].find(button => button.textContent.replace(/\s/g, '') === '关闭').click());
+await page.waitForFunction(() => !document.querySelector('.ant-modal-wrap') || document.querySelector('.ant-modal-wrap').style.display === 'none');
+await page.evaluate(() => [...document.querySelector('tr[data-row-key="completed"]').querySelectorAll('button')].find(button => button.textContent === '办理授权').click());
+await page.waitForFunction(() => document.querySelector('.ant-modal-body')?.textContent.includes('当前正式车场编码'));
+assert(await page.evaluate(() => document.querySelector('.ant-modal-body').textContent.includes('NEW-completed')));
+await fs.writeFile('C:/Users/AZP-G0568/.codex/worktrees/ais-license-parkcode-backfill/aiservice-src/.scratch/license-approval-parkcode-backfill/ui/final-results.json',
+  JSON.stringify({at: new Date().toISOString(), count: 4, results: ['原申请编码独立标注', '当前正式编码独立标注', '移除通用字段歧义重复', '授权办理入口只读显示当前正式编码']}, null, 2));
+console.log('PASS 4 final UI checks');
