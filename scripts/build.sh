@@ -163,6 +163,17 @@ STEP_START=$(node -e "console.log(Date.now())")
 # 使用 mv 而非 cp：HTML 不能上传到公网 CDN，移走后 dist/client 中不再包含 HTML
 if [ -d "$DIST_DIR/client" ]; then
   mkdir -p "$DIST_DIR/dist/client"
+  # Keep a private copy for the authenticated employee portal UI bridge.
+  # Top-level client assets are deployed to the CDN and excluded from the server package.
+  EMPLOYEE_UI_DIR="$DIST_DIR/dist/client/employee-ui"
+  mkdir -p "$EMPLOYEE_UI_DIR/assets"
+  EMPLOYEE_INDEX="$(find "$DIST_DIR/client" -maxdepth 2 -name index.html -type f -print -quit)"
+  if [ -n "$EMPLOYEE_INDEX" ]; then
+    cp "$EMPLOYEE_INDEX" "$EMPLOYEE_UI_DIR/index.html"
+  fi
+  if [ -d "$DIST_DIR/client/assets" ]; then
+    find "$DIST_DIR/client/assets" -maxdepth 1 -type f ! -name '*.map' -exec cp {} "$EMPLOYEE_UI_DIR/assets/" \;
+  fi
   # public 先进（顶层 client 打包被排除；server setBaseViewsDir + 中间件同源 serve）
   if [ -d "$ROOT_DIR/client/public" ]; then
     cp -R "$ROOT_DIR/client/public/." "$DIST_DIR/dist/client/"

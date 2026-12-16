@@ -118,10 +118,9 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
         }
         setUploading(true);
         try {
-          const store = await getDataloom();
           for (const file of selected) {
             const path = 'delivery-acceptance/' + ticketId + '/' + crypto.randomUUID() + '-' + file.name.replace(/[^\p{L}\p{N}._-]/gu, '_');
-            const result = await store.storage.from(getDefaultBucketId()).uploadFile(file, { filePath: path });
+            const result = await uploadEmployeeAwareFile(file, path);
             if (result.error !== null) throw result.error;
             if (!result.data?.download_url || !result.data.file_path) throw Error('附件上传未返回有效地址');
             const added = { name: file.name, url: deliveryStorageUrl(result.data.download_url, window.location.origin), filePath: result.data.file_path };

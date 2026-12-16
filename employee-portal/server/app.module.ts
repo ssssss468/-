@@ -3,7 +3,7 @@ import { PlatformModule } from '@lark-apaas/fullstack-nestjs-core';
 import { PortalApiController, PortalViewController, PortalAssetsController } from './portal.controller';
 
 @Module({
-  imports: [PlatformModule.forRoot({ disableSwagger: true })],
+  imports: [PlatformModule.forRoot()],
   controllers: [PortalApiController, PortalAssetsController, PortalViewController],
 })
 export class AppModule {}

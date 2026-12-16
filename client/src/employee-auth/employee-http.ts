@@ -35,7 +35,7 @@ export async function employeeRequest(path: string, body?: unknown) {
 }
 
 export function isEmployeePage(path: string) {
-  return path === '/delivery/m' || path === '/delivery/m/home' ||
+  return path === '/delivery/m' || path === '/delivery/m/home' || path === '/delivery/m/start' || path === '/delivery/m/create' ||
     /^\/delivery\/m\/(?:work|tickets)\//.test(path) ||
     /^\/delivery\/(?:associate|provider-assignment|construction-review|debugging-review|debugging-transfer)\//.test(path) ||
     /^\/delivery\/debugging-assist(?:\/|$)/.test(path) ||

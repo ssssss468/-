@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
+  process.env.LOG_REQUEST_BODY = 'false';
+  process.env.LOG_RESPONSE_BODY = 'false';
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   await configureApp(app, { disableSwagger: true });
   app.setBaseViewsDir(join(process.cwd(), 'dist/client'));
