@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/select';
 import { getApiErrorMessage } from '@/lib/api-error';
 const api = '/api/delivery-migrated/provider-assignment';
+interface ProviderPerson { id: string; name: string; unavailableReason?: string; }
 export default function ProviderAssignmentPage() {
   const { id } = useParams(),
     cache = useQueryClient();
@@ -101,7 +102,7 @@ export default function ProviderAssignmentPage() {
   const constructionStaff = useQuery({
     queryKey: ['assignment-provider-staff', id, constructionProvider],
     queryFn: async () =>
-      (await http.get<{ items: { id: string; name: string }[] }>(
+      (await http.get<{ items: ProviderPerson[] }>(
         api + '/' + id + '/provider-staff', { params: { providerId: constructionProvider } },
       )).data,
     enabled: !!q.data?.canComplete && !!constructionProvider,
@@ -110,7 +111,7 @@ export default function ProviderAssignmentPage() {
   const debugStaff = useQuery({
     queryKey: ['assignment-provider-staff', id, debugProvider],
     queryFn: async () =>
-      (await http.get<{ items: { id: string; name: string }[] }>(
+      (await http.get<{ items: ProviderPerson[] }>(
         api + '/' + id + '/provider-staff', { params: { providerId: debugProvider } },
       )).data,
     enabled: !!q.data?.canComplete && !!debugProvider,
@@ -134,7 +135,7 @@ export default function ProviderAssignmentPage() {
     ).values(),
   ];
   const providerList = providers.data?.items ?? [];
-  const staffOf = (providerId: string, staffData?: { items: { id: string; name: string }[] }) =>
+  const staffOf = (providerId: string, staffData?: { items: ProviderPerson[] }): ProviderPerson[] =>
     staffData?.items ?? options.filter((p) => p.id);
   const field = (
     label: string,
@@ -142,7 +143,7 @@ export default function ProviderAssignmentPage() {
     set: (value: string) => void,
     providerId: string,
     setProvider: (value: string) => void,
-    staffData?: { items: { id: string; name: string }[] },
+    staffData?: { items: ProviderPerson[] },
     staffLoading?: boolean,
     staffError?: unknown,
     required = true,
@@ -199,8 +200,8 @@ export default function ProviderAssignmentPage() {
               <p className="p-2 text-sm text-destructive">{getApiErrorMessage(staffError)}</p>
             ) : (
               (staffOf(providerId, staffData) ?? []).map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.name}
+                <SelectItem key={p.id} value={p.id} disabled={!!p.unavailableReason}>
+                  {p.name}{p.unavailableReason ? '（' + p.unavailableReason + '）' : ''}
                 </SelectItem>
               ))
             )}

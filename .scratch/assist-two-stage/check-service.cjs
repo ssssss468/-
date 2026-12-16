@@ -137,5 +137,17 @@ function fixture(){
   await assert.rejects(stale.assign(request1),/启用中的实际执行人员/);checks++;
   stale.data.ticket[0].status='completed';
   await assert.rejects(stale.trigger(request2),/不可发起/);checks++;
+  const groupFallback=fixture();
+  groupFallback.data.staff[0].platformUserId=null;
+  await groupFallback.notifications.queueCurrent('order','operator');
+  check(groupFallback.cards[0].type,'chat_id');
+  check(JSON.parse(groupFallback.data.sysParam.find(row=>row.paramKey.endsWith(':33333333-3333-4333-8333-333333333333')).paramValue).target,'group');
+  check(groupFallback.data.ticketLog.at(-1).content.includes('未发送个人通知'),true);
+  check(groupFallback.cards[0].card.elements[0].text.content.includes('当前选定的调试服务人员档案'),true);
+  const personalNotice=fixture();
+  await personalNotice.notifications.queueCurrent('order','operator');
+  check(personalNotice.cards[0].type,'user_id');
+  check(JSON.parse(personalNotice.data.sysParam.find(row=>row.paramKey.endsWith(':33333333-3333-4333-8333-333333333333')).paramValue).target,'personal');
+  check(personalNotice.data.ticketLog.at(-1).content.includes('已向调试服务商个人'),true);
   console.log(JSON.stringify({checks,result:'PASS',scope:'真实服务与通知outbox，隔离数据库及机器人边界'}));
 })().catch(error=>{console.error(error);process.exitCode=1;});
