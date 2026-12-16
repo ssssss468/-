@@ -13,7 +13,9 @@ export interface ProviderAssignmentDetails {
 }
 export const providerAssignmentSchema = z
   .object({
+    constructionProviderId: z.uuid('请选择施工服务商'),
     constructionStaffId: z.uuid('请选择施工服务商'),
+    debugProviderId: z.union([z.uuid(), z.literal('')]).default(''),
     debugStaffId: z.union([z.uuid(), z.literal('')]).default(''),
     constructionChecklistUrl: z
       .string()
