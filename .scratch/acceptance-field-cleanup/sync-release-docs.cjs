@@ -1,0 +1,14 @@
+const fs=require('fs'),path=require('path');
+const release=JSON.parse(fs.readFileSync(__dirname+'/release.json','utf8').replace(/^\uFEFF/,'')).data;
+if(release.status!=='finished'||release.error_logs.length)throw Error('Release not verified');
+const workspace='D:/workbuddy数据/艾服务开发';
+const note=`验收办理区冗余展示已删除并上线：release${release.release_id} finished @${release.commit_id}，error_logs=[]。按用户红框删除顶部验收资料提交/状态/说明卡、重复工单号/项目名/验收要求/办理人/节点状态/同组提交时间，以及尚未上传附件提示。PC轨迹与H5共用面板同步；保留附件、备注、暂存/提交、提前准备提示和原权限校验，不删除数据。双端类型、变更lint、Nest/Vite、现有验收动作及10步实际React/HTTP验收通过，6份页面快照确认删项且操作保留。综合task-actions中调试旧签到断言在原版组件对照仍失败，已单独记录。生产新版本资源只读回验通过，未写生产验收资料。`;
+const baseline=path.join(workspace,'.workbuddy/tasks/艾服务-需求流程基线.md');
+let text=fs.readFileSync(baseline,'utf8');const match=text.match(/> 版本：v3\.(\d+)/);if(!match)throw Error('Missing version');
+const version='v3.'+(Number(match[1])+1);text=text.replace(match[0],'> 版本：'+version).replace('# 艾服务系统总基线','# 艾服务系统总基线\n\n> '+version+' 修订（2026-12-16，验收办理区精简）：'+note);
+text+='\n\n### 验收办理区精简（2026-12-16）\n\n'+note+'\n\n| 2026-12-16 | '+version+' | 用户红框要求删除多余验收字段 | 共用面板删除重复展示，上传暂存提交保留 | release'+release.release_id+' finished @'+release.commit_id+' | 10步隔离验收、6份快照与生产资源回读；无生产业务写入，在线副本未同步 |\n';fs.writeFileSync(baseline,text);
+fs.appendFileSync(workspace+'/AGENTS.md','\n\n**验收办理区精简（2026-12-16）**：'+note+' 规格、证据、发布记录在`C:/Users/AZP-G0568/.codex/worktrees/ais-acceptance-field-cleanup/aiservice-src/.scratch/acceptance-field-cleanup/`。\n');
+for(const file of ['docs/delivery/acceptance-execution.md','docs/交付工单研发交接.md',workspace+'/aiservice-src/docs/交付工单研发交接.md'])fs.appendFileSync(file,'\n\n## 验收办理区精简最新覆盖（2026-12-16）\n\n'+note+'\n');
+const html='D:/chatgpt数据/outputs/艾服务-页面字段与流转说明.html';text=fs.readFileSync(html,'utf8');const section='<section id="acceptance-field-cleanup"><h2>验收办理区精简</h2><p>'+note+'</p></section>';text=text.includes('</main>')?text.replace('</main>',section+'</main>'):text.replace('</html>',section+'</html>');fs.writeFileSync(html,text);
+fs.writeFileSync(__dirname+'/publication.md','# 验收办理区精简发布\n\n'+note+'\n\n本地基线'+version+'，在线副本未同步。\n');
+console.log(version,release.release_id,release.commit_id);

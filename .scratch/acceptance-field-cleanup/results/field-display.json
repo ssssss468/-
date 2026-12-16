@@ -1,0 +1,14 @@
+{
+  "htmlSnapshots": [
+    "offline_customer-completed.html",
+    "offline_customer-early.html",
+    "offline_customer-pc.html",
+    "online-completed.html",
+    "online-early.html",
+    "online-pc.html"
+  ],
+  "removedLabelsAbsent": true,
+  "attachmentsAndNotesRetained": true,
+  "existingFlowSteps": 10,
+  "passed": true
+}

@@ -1,0 +1,6 @@
+{
+  "baseline": "HEAD",
+  "baselineComponentUsed": true,
+  "replacements": 4,
+  "knownUnrelatedFailure": "The expression evaluated to a falsy value:\n\n  assert(debugView({...debugDoc,state:{...debugDoc.state,visits:[]}}).labels.includes('前往签到后填写资料'))\n"
+}
