@@ -12,7 +12,7 @@ const id='11111111-1111-4111-8111-111111111111',GROUP='oc_e105600e958196ceaf8395
 const privateConfig={userId:'1879439246345450',name:'苏柳方',email:'suliufang@akeparking.cn'},groupConfig={target:'group',chatId:GROUP,name:'艾服务｜项目关联群'};
 // In-memory fixture: conditions are compiled from the actual Drizzle predicates (equality only).
 function database(seed={}){
- const data={dly_ticket:[],dly_sys_param:[],dly_ticket_log:[],dly_contract:[],dly_service_project:[],dly_staff:[],...seed};let sequence=0;
+ const data={dly_ticket:[],dly_sys_param:[],dly_ticket_log:[],dly_contract:[],dly_service_project:[],dly_service_grid:[],dly_staff:[],...seed};let sequence=0;
  const dialect=new PgDialect();
  const matches=(row,predicate)=>{
   if(!predicate)return true;const q=dialect.sqlToQuery(predicate);
@@ -106,7 +106,7 @@ async function pendingAssociation({previousStaff='',needConstruction=false,dispa
  const args=[],providerCalls=[];
  const gridState={match};
  const f=fixture(privateConfig,{
-  base:{batchGet:async()=>[{fields:{项目名称:'测试车场',省:'不同省份',市:'不同城市','区／县':'不同区'}}]},
+  base:{batchGet:async()=>[{record_id:'recproject',fields:{项目名称:'测试车场',省:'不同省份',市:'不同城市','区／县':'不同区',所属服务网格:['recgrid']}}]},
   fields:{resolveManager:async(...address)=>{
    args.push(address);
    if(gridState.match instanceof Error)throw gridState.match;
@@ -124,11 +124,12 @@ async function pendingAssociation({previousStaff='',needConstruction=false,dispa
   },
  });
  f.db.data.dly_contract.push({id:'contract-fixture'});
+ f.db.data.dly_service_grid.push({id:'grid-a',gridNo:'BASE-recgrid',staffId:gridStaff,status:'active'});
  f.db.data.dly_staff.push({id:gridStaff,platformUserId:bound?'apass-grid':null,status:personStatus});
  f.lark['apass-grid']='lark-grid';
  await f.service.queue(id,'operator');
  f.calls.length=0;
- return {...f,order,gridState,args,providerCalls,complete:()=>f.service.complete(id,associationInput,privateConfig.userId)};
+ return {...f,order,gridState,args,providerCalls,complete:()=>f.service.complete(id,associationInput,needConstruction&&dispatchMode!=='none'?'apass-grid':privateConfig.userId)};
 }
 
 test('无需施工需调试：按工单四级服务地址网格覆盖首次预填值，通知网格员并授权调试',async()=>{
@@ -190,8 +191,10 @@ test('已完成关联可以重复提交且不覆盖改派结果，也不重复�
  assert.equal(f.args.length,1);
 });
 
-test('需施工已选调试人员保留原值，无需调试不按网格派单',async()=>{
+test('需施工需调试建单即通知网格，关联保留调试人员；无需调试仍不按网格通知',async()=>{
  const construction=await pendingAssociation({previousStaff:otherStaff,needConstruction:true});
+ assert.equal(jobOf(construction).mode,'grid-preparation');
+ assert.equal(jobOf(construction).userId,'apass-grid');
  await construction.complete();
  assert.equal(construction.order.status,'pending_dispatch');
  assert.equal(construction.order.deliveryFields.debugStaffId,otherStaff);
@@ -199,8 +202,105 @@ test('需施工已选调试人员保留原值，无需调试不按网格派单',
  const noDebugging=await pendingAssociation({dispatchMode:'none'});
  await noDebugging.complete();
  assert.equal(noDebugging.order.currentNode,'acceptance');
- for(const f of [construction,noDebugging]){
-  assert.deepEqual(f.args,[]);
-  assert.deepEqual(f.calls,[]);
+ assert.equal(construction.args.length>0,true);
+ assert.deepEqual(noDebugging.args,[]);
+ assert.deepEqual(noDebugging.calls,[]);
+});
+
+test('需施工需调试建单个人卡片不等施工派单，群配置不授予无关成员权限',async()=>{
+ const f=await pendingAssociation({needConstruction:true});
+ assert.equal(f.order.status,'pending_project');
+ assert.equal(f.providerCalls.length,0);
+ assert.equal(jobOf(f).card,'sent');
+ const doc=await f.service.get(id,'apass-grid',[]);
+ assert.equal(doc.gridAssociation,true);assert.equal(doc.canComplete,true);
+ await assert.rejects(f.service.get(id,privateConfig.userId,[]),ForbiddenException);
+ await assert.rejects(f.service.complete(id,associationInput,privateConfig.userId),ForbiddenException);
+ f.order.status='in_progress';f.order.currentNode='construction';
+ await f.service.notify(id,'operator');
+ assert.notEqual(jobOf(f).state,'voided');
+});
+
+test('网格项目列表在服务端限定本人网格，唯一地址建议不自动关联，多项不给默认项',async()=>{
+ const f=await pendingAssociation({needConstruction:true});
+ f.order.deliveryFields.serviceAddress='广东省佛山市禅城区祖庙路1号';
+ const projects=[
+  {record_id:'recExact',fields:{项目名称:'本项目',详细地址:'广东省佛山市禅城区祖庙路1号',所属服务网格:['recgrid']}},
+  {record_id:'recOther',fields:{项目名称:'外网格',详细地址:'广东省佛山市禅城区祖庙路1号',所属服务网格:['recother']}},
+  {record_id:'recDemo',fields:{项目名称:'演示',详细地址:'广东省佛山市禅城区祖庙路1号',所属服务网格:['recgrid'],演示数据:true}},
+  {record_id:'recSameDistrict',fields:{项目名称:'同区不同项目',详细地址:'广东省佛山市禅城区祖庙路2号',所属服务网格:['recgrid']}},
+ ];
+ f.service.base.search=async()=>({items:projects,has_more:false});
+ const result=await f.service.projects(id,'apass-grid',[],'');
+ assert.deepEqual(result.items.map(item=>item.id),['recExact','recSameDistrict']);
+ assert.equal(result.uniqueMatch.id,'recExact');assert.equal(result.suggestedProjectId,'recExact');
+ assert.equal(f.order.projectId,undefined);assert.equal(jobOf(f).state,'pending');
+ projects.push({record_id:'recDuplicate',fields:{...projects[0].fields,项目名称:'另一匹配'}});
+ assert.equal((await f.service.projects(id,'apass-grid',[],'')).uniqueMatch,null);
+ await assert.rejects(f.service.projects(id,'apass-grid',[],'','bad-cursor'),/分页参数/);
+ await assert.rejects(f.service.projects(id,'stranger',[],''),ForbiddenException);
+});
+
+test('伪造跨网格项目不能保存；管理员代办仍受本单网格范围约束',async()=>{
+ const f=await pendingAssociation({needConstruction:true});
+ f.service.base.batchGet=async()=>[{record_id:'recproject',fields:{项目名称:'外网格项目',所属服务网格:['recother']}}];
+ await assert.rejects(f.complete(),/本人网格/);
+ await assert.rejects(f.service.complete(id,associationInput,'admin',['aiservice_admin']),/本人网格/);
+ assert.equal(f.order.status,'pending_project');assert.equal(jobOf(f).state,'pending');
+});
+
+test('项目保存后网格员仍能进入子系统准备入口且施工派单节点不回退',async()=>{
+ const f=await pendingAssociation({needConstruction:true,previousStaff:otherStaff});
+ f.service.subsystems={preparationPermission:async()=>({canEdit:true,lockedReason:''})};
+ await f.complete();
+ const result=await f.service.get(id,'apass-grid',[]);
+ assert.equal(result.projectRecordId,'recproject');assert.equal(result.projectName,'测试车场');
+ assert.equal(result.canComplete,false);assert.equal(result.canAssociateSubsystems,true);
+ f.order.status='in_progress';f.order.currentNode='construction';f.order.handlerStaffId='construction-worker';
+ await f.service.notify(id,'operator');
+ assert.equal(f.order.status,'in_progress');assert.equal(f.order.handlerStaffId,'construction-worker');
+ assert.equal(jobOf(f).state,'complete');
+ await f.complete();assert.equal(f.order.status,'in_progress');
+});
+
+test('网格正式创建授权拒绝作废、未知任务状态、终态与项目映射不一致，不把历史群任务升格',async()=>{
+ for(const mutation of ['voided','broken','cancelled','completed','project-mismatch','progress-mismatch']){
+  const f=await pendingAssociation({needConstruction:true});
+  if(['voided','broken'].includes(mutation)){
+   const parameter=f.db.data.dly_sys_param.find(row=>row.paramKey==='delivery-project-association:'+id);
+   const job=JSON.parse(parameter.paramValue);job.state=mutation;parameter.paramValue=JSON.stringify(job);
+  }else if(mutation==='progress-mismatch')f.order.status='in_progress';
+  else if(mutation==='project-mismatch'){
+   await f.complete();
+   f.db.data.dly_service_project[0].source='target_base:recOther';
+  }else f.order.status=mutation;
+  await assert.rejects(f.service.authorizeGridTask(id,'apass-grid',[]));
  }
+ const old=fixture(groupConfig);await old.service.queue(id,'operator');
+ await assert.rejects(old.service.authorizeGridTask(id,'admin',['aiservice_admin']),/未开放/);
+});
+
+test('关联页子系统入口与真实准备权限服务同源，缺依赖或已执行时关闭，审批等待期允许',async()=>{
+ const f=await pendingAssociation({needConstruction:true});await f.complete();
+ assert.equal((await f.service.get(id,'apass-grid',[])).canAssociateSubsystems,false);
+ const calls=[];
+ f.service.subsystems={preparationPermission:async(...args)=>{
+  calls.push(args);return {canEdit:f.order.status==='pending_debug_approval',lockedReason:'已有执行资料'};
+ }};
+ f.order.currentNode='debugging';f.order.status='pending_debug_approval';
+ let result=await f.service.get(id,'apass-grid',[]);
+ assert.equal(result.canAssociateSubsystems,true);assert.equal(result.canCreateSubsystem,true);
+ f.order.status='in_progress';
+ result=await f.service.get(id,'apass-grid',[]);
+ assert.equal(result.canAssociateSubsystems,false);assert.equal(result.canCreateSubsystem,false);
+ assert.equal(result.subsystemLockedReason,'已有执行资料');assert.equal(calls.length,2);
+});
+
+test('网格员未绑定接收账号时通知失败留待办，修复后重试不重复创建',async()=>{
+ const f=await pendingAssociation({needConstruction:true,bound:false});
+ assert.equal(jobOf(f).card,'failed');assert.match(jobOf(f).cardError,/绑定/);
+ Object.assign(f.db.data.dly_staff[0],{platformUserId:'apass-grid'});
+ await f.service.notify(id,'operator');
+ assert.equal(jobOf(f).card,'sent');assert.equal(f.calls.length,1);
+ await f.service.notify(id,'operator');assert.equal(f.calls.length,1);
 });

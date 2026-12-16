@@ -1,0 +1,46 @@
+import fs from 'node:fs/promises';
+const dir = 'C:/Users/AZP-G0568/.codex/worktrees/ais-grid-association-on-create/aiservice-src/.scratch/grid-association-on-create/qa';
+const task = await useTaskSpace('grid-association-on-create-20261216');
+const page = task.page('p1');
+const results = [];
+async function check(name, condition) {
+  if (!condition) throw Error(name);
+  results.push({ name, pass: true });
+}
+const click = text => page.evaluate(value => [...document.querySelectorAll('button')].find(button => button.innerText === value).click(), text);
+await page.evaluate(() => window.qa.control({ reset: true }));
+await page.reload();
+await page.waitForFunction(() => !!document.querySelector('[aria-label="关联项目建议"]'));
+await check('地址置顶', await page.evaluate(() => {
+  const text = document.querySelector('main').innerText;
+  return text.indexOf('上海市杨浦区测试路88号') < text.indexOf('关联项目和子系统');
+}));
+await check('唯一匹配默认选中等待确认', await page.evaluate(() => document.querySelector('button[aria-label="项目档案项目名称"]').innerText.includes('本网格地址唯一项目')));
+await click('确认关联并回填工单');
+await page.waitForFunction(() => !!document.querySelector('[role="checkbox"][aria-label="选择正式出入口子系统"]'));
+await page.evaluate(() => document.querySelector('[role="checkbox"][aria-label="选择正式出入口子系统"]').click());
+await click('保存关联');
+await page.waitForFunction(() => document.body.innerText.includes('已保存关联（1）'));
+await check('施工待派单可保存正式子系统和编码', await page.evaluate(() => document.body.innerText.includes('QA-PARK-001') && document.body.innerText.includes('待派单')));
+await page.reload();
+await page.waitForFunction(() => document.body.innerText.includes('已保存关联（1）'));
+await check('刷新重开保持项目子系统及编码', await page.evaluate(() => document.body.innerText.includes('本网格地址唯一项目') && document.body.innerText.includes('QA-PARK-001')));
+await page.cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+await check('390像素无横向溢出', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+await page.cdp('Emulation.clearDeviceMetricsOverride');
+await page.evaluate(() => window.qa.control({ reset: true, mode: 'multiple' }));
+await page.reload();
+await page.waitForFunction(() => document.body.innerText.includes('服务地址匹配到多个项目'));
+await check('多项建议不自动选中', await page.evaluate(() => document.querySelector('button[aria-label="项目档案项目名称"]').innerText.includes('请选择')));
+await page.evaluate(() => [...document.querySelectorAll('[aria-label="关联项目建议"] button')].find(button => button.innerText.includes('本网格第二个候选项目')).click());
+await check('可以选择多个建议中的指定项目', await page.evaluate(() => document.querySelector('button[aria-label="项目档案项目名称"]').innerText.includes('第二个')));
+await page.evaluate(() => window.qa.control({ nextFailure: 500 }));
+await click('确认关联并回填工单');
+await page.waitForFunction(() => document.body.innerText.includes('保存失败'));
+await check('500保留选择与重试入口', await page.evaluate(() => document.querySelector('button[aria-label="项目档案项目名称"]').innerText.includes('第二个')));
+await click('确认关联并回填工单');
+await page.waitForFunction(() => document.body.innerText.includes('已关联项目'));
+await check('重试成功且保存明确所选项目', (await page.evaluate(() => window.qa.state())).project.id === 'recProjectB');
+await check('无组件渲染异常', (await page.evaluate(() => window.qa.errors)).length === 0);
+await fs.writeFile(dir + '/ui-flow.json', JSON.stringify(results, null, 2));
+console.log(results);

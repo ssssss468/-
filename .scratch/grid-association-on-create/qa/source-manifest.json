@@ -1,0 +1,14 @@
+[
+  {
+    "file": "client/src/delivery/ProjectAssociationPage.tsx",
+    "sha256": "11bce899e5324a6539be663078019a15b52bb307f9ede08c76d0ec63292cf53b"
+  },
+  {
+    "file": "client/src/delivery/legacy/components/SubsystemAssociationPanel.tsx",
+    "sha256": "0df7cca3f49c451e13e6a072e1eb70911399f2bd0006ff2700eeff1ba9fcd623"
+  },
+  {
+    "file": "client/src/delivery/GridAssociationCreate.tsx",
+    "sha256": "e184e37b7c23f40be2a3e24b537b31b8ca1ce48f52c2cac60fecfd763344416f"
+  }
+]

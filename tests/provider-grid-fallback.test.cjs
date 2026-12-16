@@ -3,16 +3,37 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Module = require('node:module');
 const path = require('node:path');
-const originalResolve = Module._resolveFilename;
-Module._resolveFilename = function (name, parent, ...rest) {
-  return originalResolve.call(this, name.startsWith('@shared/')
-    ? path.resolve(__dirname, '../dist/shared', name.slice(8)) : name, parent, ...rest);
-};
+const fs = require('node:fs');
+const ts = require('typescript');
+const root = path.resolve(__dirname, '..');
+const loaded = new Map();
+function load(relative) {
+  const file = path.resolve(root, relative);
+  if (loaded.has(file)) return loaded.get(file).exports;
+  const current = new Module(file, module);
+  loaded.set(file, current);
+  current.paths = module.paths;
+  current.require = name => {
+    if (name.startsWith('@shared/')) return load('shared/' + name.slice(8) + '.ts');
+    if (name === '@lark-apaas/fullstack-nestjs-core') return { DRIZZLE_DATABASE: 'isolated-db' };
+    if (name.startsWith('.')) {
+      const target = path.resolve(path.dirname(file), name + '.ts');
+      if (/[/\\]shared[/\\]|[/\\]database[/\\]schema\.ts$|[/\\](briefing-files\.config|provider-search|provider-assignment-group|base-value)\.ts$/.test(target))
+        return load(target);
+      return {};
+    }
+    return require(name);
+  };
+  current._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, experimentalDecorators: true },
+  }).outputText, file);
+  return current.exports;
+}
 const { getTableName } = require('drizzle-orm');
 const { PgDialect } = require('drizzle-orm/pg-core');
-const { ProviderAssignmentService } = require('../dist/server/modules/delivery/provider-assignment.service');
-const { BRIEFING_FILES } = require('../dist/server/modules/delivery/briefing-files.config');
-const briefingConfig = require('../dist/server/modules/delivery/briefing-files.config');
+const { ProviderAssignmentService } = load('server/modules/delivery/provider-assignment.service.ts');
+const briefingConfig = load('server/modules/delivery/briefing-files.config.ts');
+const { BRIEFING_FILES } = briefingConfig;
 const debugFile = {
   id: 'fixture-debug.pdf',
   name: 'fixture-debug.pdf',
@@ -30,7 +51,12 @@ function fixture({ assigned = '', mode = 'onsite', manager = { gridId: 'grid', s
   const data = {
     dly_ticket: [{ id, ticketType: 'delivery', needConstruction: true, projectId: 'project',
       currentNode: 'construction', status: 'pending_dispatch', deliveryRevision: 1, dispatchMode: mode,
-      deliveryFields: { province: '广东省', city: '佛山市', district: '禅城区', town: '祖庙街道', debugStaffId: explicit } }],
+      gridId: 'original-grid',
+      deliveryFields: { province: '广东省', city: '佛山市', district: '禅城区', town: '祖庙街道',
+        debugStaffId: mode === 'none' ? '' : explicit, projectManagerStaffId: grid,
+        debugProjectList: '历史调试交底', debugProjectListUrl: 'https://example.test/existing-debug',
+        assistDebugStaffId: grid, subsystemIds: ['base:recExisting'],
+        subsystemCounts: [{ subsystemId: 'base:recExisting', carparkCount: 10, channelCount: 2 }] } }],
     dly_staff: [
       { id: worker, name: '施工人员', status: 'active' },
       { id: grid, name: '网格员', status, platformUserId: bound ? 'grid-user' : null },
@@ -103,30 +129,47 @@ function fixture({ assigned = '', mode = 'onsite', manager = { gridId: 'grid', s
   return { data, db, service, addresses, input, complete: () => service.complete(id, input, 'operator') };
 }
 
-test('施工派单未选调试人时按四级地址兜底，保留施工办理人，事务内保存并排通知', async () => {
+test('施工派单只保存施工事项，保留已派调试人与网格关联，不重发调试通知', async () => {
   const state = fixture();
   await state.complete();
   const row = state.data.dly_ticket[0];
-  assert.equal(row.deliveryFields.debugStaffId, grid);
+  assert.equal(row.deliveryFields.debugStaffId, explicit);
   assert.equal(row.deliveryFields.projectManagerStaffId, grid);
-  assert.equal(row.gridId, 'grid');
+  assert.equal(row.gridId, 'original-grid');
   assert.equal(row.handlerStaffId, worker);
   assert.equal(row.status, 'pending_construction');
   assert.equal(row.deliveryRevision, 2);
-  assert.deepEqual(state.addresses, [['广东省', '佛山市', '禅城区', '祖庙街道']]);
-  assert.equal(state.data.dly_sys_param[1].staffId, grid);
-  assert.match(state.data.dly_ticket_log[0].content, /由服务网格兜底：网格员/);
+  assert.deepEqual(state.addresses, []);
+  assert.equal(state.data.dly_sys_param.length, 1);
+  assert.equal(row.deliveryFields.debugProjectList, '历史调试交底');
+  assert.equal(row.deliveryFields.debugProjectListUrl, 'https://example.test/existing-debug');
+  assert.equal(row.deliveryFields.assistDebugStaffId, grid);
+  assert.deepEqual(row.deliveryFields.subsystemIds, ['base:recExisting']);
+  assert.deepEqual(row.deliveryFields.subsystemCounts, [{ subsystemId: 'base:recExisting', carparkCount: 10, channelCount: 2 }]);
+  assert.equal(row.projectId, 'project');
+  assert.doesNotMatch(state.data.dly_ticket_log[0].content, /调试/);
   await state.complete();
   assert.equal(state.data.dly_ticket[0].deliveryRevision, 2);
-  assert.equal(state.data.dly_sys_param.length, 2);
+  assert.equal(state.data.dly_sys_param.length, 1);
 });
 
-test('明确选人优先，不查询网格；无需调试不产生兜底或通知', async () => {
+test('旧请求填写调试人员或交底均拒绝刷新，不写任何施工或调试数据', async () => {
   const selected = fixture({ assigned: explicit });
-  await selected.complete();
-  assert.equal(selected.data.dly_ticket[0].deliveryFields.debugStaffId, explicit);
-  assert.deepEqual(selected.addresses, []);
-  assert.equal(selected.data.dly_sys_param[1].staffId, explicit);
+  await assert.rejects(selected.complete(), /不再填写.*刷新/);
+  assert.equal(selected.data.dly_ticket[0].status, 'pending_dispatch');
+  for (const extra of [
+    { debugProviderId: provider }, { debugStaffId: explicit },
+    { debugProjectList: '旧调试资料' }, { debugProjectListUrl: debugFile.url },
+  ]) {
+    const state = fixture();
+    Object.assign(state.input, extra);
+    await assert.rejects(state.complete(), /不再填写.*刷新/);
+    assert.equal(state.data.dly_ticket[0].deliveryRevision, 1);
+    assert.equal(state.data.dly_sys_param.length, 1);
+  }
+});
+
+test('无需调试的施工单保留原施工流程，不查询网格或发送调试通知', async () => {
   const skipped = fixture({ mode: 'none' });
   await skipped.complete();
   assert.deepEqual(skipped.addresses, []);
@@ -134,17 +177,24 @@ test('明确选人优先，不查询网格；无需调试不产生兜底或通�
   assert.equal(skipped.data.dly_ticket[0].deliveryFields.debugStaffId, '');
 });
 
-test('网格缺失、停用或无绑定拒绝且不部分完成派单', async () => {
-  for (const [options, reason] of [
-    [{ manager: { gridId: null, staffId: null } }, /未匹配/],
-    [{ status: 'inactive' }, /未启用/],
-    [{ bound: false }, /未绑定/],
+test('施工派单不再被调试网格或交底来源阻塞，历史兼容枚举均保留调试记录', async () => {
+  for (const options of [
+    { manager: { gridId: null, staffId: null } },
+    { status: 'inactive' },
+    { bound: false },
+    { mode: 'remote' },
+    { mode: 'required' },
   ]) {
     const state = fixture(options);
-    await assert.rejects(state.complete(), reason);
-    assert.equal(state.data.dly_ticket[0].status, 'pending_dispatch');
-    assert.equal(state.data.dly_ticket[0].deliveryRevision, 1);
-    assert.equal(JSON.parse(state.data.dly_sys_param[0].paramValue).state, 'pending');
+    state.service.briefingFiles = purpose => {
+      assert.equal(purpose, 'construction');
+      return briefingConfig.briefingFilesFor(purpose);
+    };
+    await state.complete();
+    assert.equal(state.data.dly_ticket[0].status, 'pending_construction');
+    assert.equal(state.data.dly_ticket[0].deliveryRevision, 2);
+    assert.equal(state.data.dly_ticket[0].deliveryFields.debugStaffId, explicit);
+    assert.equal(JSON.parse(state.data.dly_sys_param[0].paramValue).state, 'complete');
     assert.equal(state.data.dly_sys_param.length, 1);
   }
 });
@@ -158,5 +208,28 @@ test('日志失败整笔回滚，原待办重试后仅完成一次', async () =>
   state.db.failLog = false;
   await state.complete();
   assert.equal(state.data.dly_ticket[0].status, 'pending_construction');
-  assert.equal(state.data.dly_sys_param.length, 2);
+  assert.equal(state.data.dly_sys_param.length, 1);
+});
+
+test('移除调试填写不放宽施工必填、本人权限或版本保护', async () => {
+  for (const [patch, reason] of [
+    [{ constructionProjectList: '' }, /施工交底资料/],
+    [{ constructionChecklistUrl: 'invalid' }, /http/],
+    [{ revision: 0 }, /工单已更新/],
+    [{ constructionProviderId: grid }, /所属服务商|服务商|人员/],
+  ]) {
+    const state = fixture();
+    Object.assign(state.input, patch);
+    await assert.rejects(state.complete(), reason);
+    assert.equal(state.data.dly_ticket[0].deliveryRevision, 1);
+    assert.equal(state.data.dly_ticket_log.length, 0);
+  }
+  const denied = fixture();
+  denied.service.member = async () => false;
+  await assert.rejects(denied.complete(), /群成员/);
+  assert.equal(denied.data.dly_ticket[0].deliveryRevision, 1);
+  const skipped = fixture();
+  skipped.data.dly_ticket[0].needConstruction = false;
+  await assert.rejects(skipped.complete(), /工单已更新/);
+  assert.equal(skipped.data.dly_ticket[0].deliveryRevision, 1);
 });

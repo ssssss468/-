@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { debuggingState } from '@shared/delivery-source/debugging-execution';
 import { saveSubsystemAssociationSchema, type SubsystemAssociationDocument } from '@shared/delivery-source/subsystem-association';
-import { staff, ticket, ticketExecRecord, ticketLog, serviceProject } from '../../database/schema';
+import { staff, ticket, ticketExecRecord, ticketLog, serviceProject, sysParam } from '../../database/schema';
 import { DeliveryDirectoryService } from '../../../directory.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
@@ -27,20 +27,40 @@ export class SubsystemAssociationService {
     @Optional() private readonly directory?: DeliveryDirectoryService,
     @Optional() private readonly readiness?: DebugReadinessService,
   ) {}
+  private async gridPreparation(db: Database, row: TicketRow) {
+    if (!row.needConstruction || row.dispatchMode === 'none') return null;
+    const [parameter] = await db.select().from(sysParam)
+      .where(eq(sysParam.paramKey, 'delivery-project-association:' + row.id));
+    if (!parameter) return null;
+    try {
+      const job = JSON.parse(parameter.paramValue) as { mode?: string; gridStaffId?: string; state?: string };
+      return job.mode === 'grid-preparation' && ['pending', 'complete'].includes(job.state ?? '') &&
+        job.gridStaffId ? job : null;
+    } catch { return null; }
+  }
   private async access(db: Database, row: TicketRow, user: string, manager: boolean) {
     const values = readDeliveryFieldValues(row.deliveryFields ?? {});
     const [actor] = await db.select().from(staff).where(and(eq(staff.platformUserId, user), eq(staff.status, 'active'))).limit(1);
     const assigned = values.debugStaffId || (row.currentNode === 'debugging' ? row.handlerStaffId : null);
     const owner = !!actor && actor.id === assigned;
     const assistant = !!actor && actor.id === values.assistDebugStaffId;
-    if (!manager && !owner && !assistant) throw new ForbiddenException('仅管理人员或当前调试人员可查看子系统关联');
-    return manager || owner;
+    const grid = await this.gridPreparation(db, row);
+    const gridOwner = !!actor && actor.id === grid?.gridStaffId;
+    if (gridOwner) {
+      const matched = await this.fields.resolveManager(values.province || row.province || '',
+        values.city || row.city || '', values.district || row.district || '', values.town);
+      if (matched.staffId !== actor.id) throw new ForbiddenException('当前服务地址网格员已变化，请核实关联待办');
+    }
+    if (!manager && !owner && !assistant && !gridOwner) throw new ForbiddenException('仅管理人员、本网格办理人或当前调试人员可查看子系统关联');
+    return manager || (owner && row.currentNode === 'debugging') || gridOwner;
   }
   private async lockedReason(db: Database, row: TicketRow): Promise<string> {
     if (!row.projectId) return '请先关联项目';
-    if (row.currentNode !== 'debugging') return '仅调试节点准备期允许调整子系统';
+    const early = !!await this.gridPreparation(db, row) && row.currentNode === 'construction' &&
+      ['pending_dispatch', 'pending_construction', 'pending_accept', 'accepted', 'appointed', 'in_progress', 'pending_internal_acceptance'].includes(row.status);
+    if (row.currentNode !== 'debugging' && !early) return '仅调试节点准备期允许调整子系统';
     if (row.dispatchMode === 'none') return '该工单无需调试';
-    if (!['pending_subsystem', 'pending_debug_approval', 'pending_debugging', 'pending_accept', 'accepted', 'appointed'].includes(row.status))
+    if (!early && !['pending_subsystem', 'pending_debug_approval', 'pending_debugging', 'pending_accept', 'accepted', 'appointed'].includes(row.status))
       return '调试已开始、已提交或工单已结束，关联只可查看';
     const records = await db.select().from(ticketExecRecord).where(and(eq(ticketExecRecord.ticketId, row.id), eq(ticketExecRecord.deliveryNode, 'debugging')));
     for (const record of records) {
@@ -57,6 +77,15 @@ export class SubsystemAssociationService {
         return '已有历史调试执行记录，不能调整关联';
     }
     return '';
+  }
+  async preparationPermission(id: string, user: string, manager: boolean) {
+    const { row, project } = await this.fields.context(id);
+    const authorized = await this.access(this.db, row, user, manager);
+    const reason = await this.lockedReason(this.db, row);
+    const mapped = this.reader.projectReference(project, false);
+    const lockedReason = reason || (!authorized ? '协助调试人员只可查看' :
+      !mapped ? '工单项目缺少正式Base项目映射，请先核实项目' : '');
+    return { canEdit: !lockedReason, lockedReason };
   }
   async get(id: string, user: string, manager: boolean, query: unknown = {}): Promise<SubsystemAssociationDocument> {
     const parsed = querySchema.safeParse(query);
@@ -111,7 +140,8 @@ export class SubsystemAssociationService {
       const values = readDeliveryFieldValues(row.deliveryFields ?? {});
       const before = values.subsystemIds;
       values.subsystemIds = body.subsystemIds;
-      const preparationStatus = this.readiness ? await this.readiness.preparationStatus({ ...row, deliveryFields: values }) :
+      const preparationStatus = row.currentNode === 'construction' ? row.status :
+        this.readiness ? await this.readiness.preparationStatus({ ...row, deliveryFields: values }) :
         row.status === 'pending_subsystem' ? 'pending_debugging' : row.status;
       if (JSON.stringify(before) === JSON.stringify(body.subsystemIds) && preparationStatus === row.status) return;
       // Counts belong to the original execution objects. Retain only unchanged historical objects.

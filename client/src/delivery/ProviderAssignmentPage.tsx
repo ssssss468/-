@@ -74,10 +74,8 @@ function renderDirectoryTag(
 export default function ProviderAssignmentPage() {
   const { id } = useParams(), cache = useQueryClient();
   const [construction, setConstruction] = useState<DirectoryValue | null>(null),
-    [debug, setDebug] = useState<DirectoryValue | null>(null),
     [checklist, setChecklist] = useState(''),
     [constructionProject, setConstructionProject] = useState(''),
-    [debugProject, setDebugProject] = useState(''),
     [detailsOpen, setDetailsOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -90,26 +88,15 @@ export default function ProviderAssignmentPage() {
     if (q.data) {
       const selected = new Map(q.data.selectedStaff.map(person => [person.id, person]));
       setConstruction(selected.get(q.data.constructionStaffId) ?? null);
-      setDebug(q.data.needsDebug ? selected.get(q.data.debugStaffId) ?? null : null);
       setConstructionProvider(null);
-      setDebugProvider(null);
       setChecklist(q.data.constructionChecklistUrl ?? '');
       setConstructionProject(q.data.constructionProjectList ?? '');
-      setDebugProject(q.data.debugProjectList ?? '');
     }
   }, [q.data]);
   const constructionProjectLists = useQuery({
     queryKey: ['assignment-project-lists', id, 'construction'],
     queryFn: async () => (await http.get<{ items: { id: string; name: string; url: string }[] }>(
       api + '/' + id + '/project-lists', { params: { purpose: 'construction' } },
-    )).data,
-    enabled: !!q.data?.canComplete,
-    retry: false,
-  });
-  const debugProjectLists = useQuery({
-    queryKey: ['assignment-project-lists', id, 'debugging'],
-    queryFn: async () => (await http.get<{ items: { id: string; name: string; url: string }[] }>(
-      api + '/' + id + '/project-lists', { params: { purpose: 'debugging' } },
     )).data,
     enabled: !!q.data?.canComplete,
     retry: false,
@@ -147,8 +134,7 @@ export default function ProviderAssignmentPage() {
       )}
     </div>
   );
-  const [constructionProvider, setConstructionProvider] = useState<DirectoryValue | null>(null),
-    [debugProvider, setDebugProvider] = useState<DirectoryValue | null>(null);
+  const [constructionProvider, setConstructionProvider] = useState<DirectoryValue | null>(null);
   const details = useQuery({
     queryKey: ['provider-assignment-details', id, q.data?.revision],
     queryFn: async () => (await http.get<Details>(api + '/' + id + '/details')).data,
@@ -170,16 +156,6 @@ export default function ProviderAssignmentPage() {
       )).data)();
     },
     [id, constructionProvider],
-  );
-  const debugStaffFetcher = useCallback(
-    (keyword: string) => {
-      if (!debugProvider) return Promise.resolve({ items: [] });
-      return (async () => (await http.get<{ items: DirectoryOption[] }>(
-        api + '/' + id + '/provider-staff',
-        { params: { providerId: debugProvider.id, keyword } },
-      )).data)();
-    },
-    [id, debugProvider],
   );
   const selectedPerson = (personId: string) =>
     q.data?.selectedStaff?.find(person => person.id === personId) ?? null;
@@ -234,7 +210,6 @@ export default function ProviderAssignmentPage() {
         onChange={(next) => {
           if (Array.isArray(next)) return;
           onChange(next);
-          if (label === '调试服务商') setDebugProject('');
         }}
       />
     </div>
@@ -243,7 +218,7 @@ export default function ProviderAssignmentPage() {
     <main className="mx-auto max-w-3xl space-y-5 p-6">
       <Link className="text-primary" to="/delivery/tickets/delivery">返回交付工单</Link>
       <Card>
-        <CardHeader><CardTitle>确认施工及调试服务商</CardTitle></CardHeader>
+        <CardHeader><CardTitle>确认施工服务商</CardTitle></CardHeader>
         <CardContent className="space-y-5">
           {q.isLoading ? (
             <Skeleton className="h-48 w-full" />
@@ -259,18 +234,12 @@ export default function ProviderAssignmentPage() {
               {q.data.job.state === 'complete' ? (
                 <div className="space-y-2">
                   <p className="text-green-700">服务商已确认并回填工单</p>
-                  {q.data.needsDebug && (
-                    <p>调试服务商：{selectedPerson(q.data.debugStaffId)?.name || '—'}</p>
-                  )}
                   <p>施工服务商：{selectedPerson(q.data.constructionStaffId)?.name || '—'}</p>
                   {q.data.constructionChecklistUrl ? (
                     <p>施工清单：<a className="text-primary underline" href={q.data.constructionChecklistUrl} target="_blank" rel="noreferrer">点击查看文档</a></p>
                   ) : null}
                   {q.data.constructionProjectList ? (
                     <p>施工交底资料：{briefingFile(q.data.constructionProjectList, q.data.constructionProjectListUrl)}</p>
-                  ) : null}
-                  {q.data.needsDebug && q.data.debugProjectList ? (
-                    <p>调试交底资料：{briefingFile(q.data.debugProjectList, q.data.debugProjectListUrl)}</p>
                   ) : null}
                 </div>
               ) : q.data.canComplete ? (
@@ -283,10 +252,6 @@ export default function ProviderAssignmentPage() {
                       setError('请填写施工服务商、施工人员、施工清单和施工交底资料');
                       return;
                     }
-                    if (q.data.needsDebug && debug && (!debugProvider || !debugProject)) {
-                      setError('填写了调试人员时，调试服务商和调试交底资料必填');
-                      return;
-                    }
                     setBusy(true);
                     try {
                       if (checklist && !/^https?:\/\//i.test(checklist.trim())) {
@@ -297,13 +262,9 @@ export default function ProviderAssignmentPage() {
                       await http.post(api + '/' + id + '/complete', {
                         constructionProviderId: constructionProvider.id,
                         constructionStaffId: construction.id,
-                        debugProviderId: q.data.needsDebug ? debugProvider?.id ?? '' : '',
-                        debugStaffId: q.data.needsDebug ? debug?.id ?? '' : '',
                         constructionChecklistUrl: checklist.trim(),
                         constructionProjectList: constructionProject,
                         constructionProjectListUrl: fileUrl(constructionProject, constructionProjectLists),
-                        debugProjectListUrl: q.data.needsDebug && debug ? fileUrl(debugProject, debugProjectLists) : undefined,
-                        debugProjectList: q.data.needsDebug && debug ? debugProject : '',
                         revision: q.data.revision,
                       });
                       await Promise.all([
@@ -318,15 +279,6 @@ export default function ProviderAssignmentPage() {
                     }
                   }}
                 >
-                  {q.data.needsDebug ? (
-                    providerField('调试服务商', debugProvider, (next) => {
-                      setDebugProvider(next);
-                      setDebug(null);
-                      setDebugProject('');
-                    }, false)
-                  ) : (
-                    <p className="text-sm text-muted-foreground">无需调试</p>
-                  )}
                   {providerField('施工服务商', constructionProvider, (next) => {
                     setConstructionProvider(next);
                     setConstruction(null);
@@ -338,17 +290,6 @@ export default function ProviderAssignmentPage() {
                     setConstruction,
                     constructionStaffFetcher,
                   )}
-                  {q.data.needsDebug ? staffField(
-                    '调试服务商',
-                    debugProvider,
-                    debug,
-                    (next) => {
-                      setDebug(next);
-                      setDebugProject('');
-                    },
-                    debugStaffFetcher,
-                    false,
-                  ) : null}
                   <div className="space-y-2">
                     <Label htmlFor="construction-checklist">施工清单（飞书在线文档链接） *</Label>
                     <Input
@@ -367,7 +308,6 @@ export default function ProviderAssignmentPage() {
                     )}
                   </div>
                   {fileSelect('施工交底资料', constructionProject, setConstructionProject, constructionProjectLists)}
-                  {q.data.needsDebug && debug && fileSelect('调试交底资料', debugProject, setDebugProject, debugProjectLists)}
                   {error && <p role="alert" className="text-destructive">{error}</p>}
                   <Button type="submit" disabled={busy}>{busy ? '提交中…' : '提交并回填工单'}</Button>
                 </form>

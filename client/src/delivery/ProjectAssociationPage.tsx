@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -21,6 +21,9 @@ import {
 } from '@/components/ui/popover';
 import { ChevronDown, RefreshCw } from 'lucide-react';
 import { getApiErrorMessage } from '@/lib/api-error';
+import SubsystemAssociationPanel from './legacy/components/SubsystemAssociationPanel';
+import { GridAssociationCreate } from './GridAssociationCreate';
+type ProjectChoice = { id: string; name: string; address?: string };
 const api = '/api/delivery-migrated/project-association';
 /** 工单信息卡字段项：标签弱化、值突出，两列网格内纵向排布 */
 const InfoField = ({
@@ -158,6 +161,21 @@ export default function ProjectAssociationPage() {
     [pickerOpen, setPickerOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState('');
+  const sending = useRef(false);
+  const chosen = useRef(false);
+  const [creating, setCreating] = useState<'project' | 'subsystem' | null>(null);
+  const [createdSubsystemId, setCreatedSubsystemId] = useState<string>();
+  const [createdSubsystemName, setCreatedSubsystemName] = useState<string>();
+  useEffect(() => {
+    setChoice(null);
+    setKeyword('');
+    setCursor(undefined);
+    setMessage('');
+    setCreating(null);
+    setCreatedSubsystemId(undefined);
+    setCreatedSubsystemName(undefined);
+    chosen.current = false;
+  }, [id]);
   const q = useQuery({
     queryKey: ['project-association', id],
     queryFn: async () =>
@@ -170,22 +188,45 @@ export default function ProjectAssociationPage() {
           revision: number;
           canComplete: boolean;
           canRetry: boolean;
+          gridAssociation?: boolean;
+          projectRecordId?: string;
+          projectName?: string;
+          canAssociateSubsystems?: boolean;
+          canCreateProject?: boolean;
+          canCreateSubsystem?: boolean;
         }>(api + '/' + id)
       ).data,
     retry: false,
+    refetchOnWindowFocus: false,
   });
   const list = useQuery({
     queryKey: ['association-projects', id, keyword, cursor],
     queryFn: async () =>
       (
         await http.get<{
-          items: { id: string; name: string; address: string }[];
+          items: ProjectChoice[];
           next: string | null;
+          suggestions?: ProjectChoice[];
+          uniqueMatch?: ProjectChoice | null;
         }>(api + '/' + id + '/projects', { params: { keyword, cursor } })
       ).data,
     enabled: !!q.data?.canComplete,
     retry: false,
   });
+  useEffect(() => {
+    if (!chosen.current && list.data?.uniqueMatch && !choice) {
+      setChoice(list.data.uniqueMatch);
+    }
+  }, [list.data?.uniqueMatch, choice]);
+  const refreshAssociation = async () => {
+    await Promise.all([
+      cache.invalidateQueries({ queryKey: ['project-association', id] }),
+      cache.invalidateQueries({ queryKey: ['association-ticket', id] }),
+      cache.invalidateQueries({ queryKey: ['association-projects', id] }),
+      cache.invalidateQueries({ queryKey: ['tickets'] }),
+      cache.invalidateQueries({ queryKey: ['ticket', id] }),
+    ]);
+  };
   const detail = useQuery({
     queryKey: ['association-ticket', id],
     queryFn: async () =>
@@ -233,16 +274,31 @@ export default function ProjectAssociationPage() {
           </CardContent>
         </Card>
       ) : q.isError ? (
-        <p role="alert">{getApiErrorMessage(q.error)}</p>
+        <div role="alert" className="space-y-3">
+          <p>{getApiErrorMessage(q.error)}</p>
+          <Button variant="outline" onClick={() => void q.refetch()}>重试读取关联任务</Button>
+        </div>
       ) : q.data ? (
         <Card>
           <CardHeader>
+            {q.data.gridAssociation && (
+              <div className="mb-3 rounded-lg border bg-muted/40 p-4">
+                <p className="text-sm text-muted-foreground">服务地址</p>
+                <p className="mt-1 break-words font-medium">
+                  {detail.isLoading ? '正在读取服务地址…' : detail.data?.serviceAddress || '服务地址暂不可用'}
+                </p>
+              </div>
+            )}
             <div className="flex items-center gap-2">
-              <CardTitle className="text-lg">关联合同与项目</CardTitle>
+              <CardTitle className="text-lg">
+                {q.data.gridAssociation ? '关联项目和子系统' : '关联合同与项目'}
+              </CardTitle>
               {q.data.job.state === 'voided' ? (
                 <Badge className="border-transparent bg-red-100 text-red-700">已作废</Badge>
               ) : q.data.job.state === 'complete' ? (
-                <Badge className="border-transparent bg-emerald-100 text-emerald-700">已完成</Badge>
+                <Badge className="border-transparent bg-emerald-100 text-emerald-700">
+                  {q.data.gridAssociation ? '项目已关联' : '已完成'}
+                </Badge>
               ) : (
                 <Badge className="border-transparent bg-amber-100 text-amber-700">待关联项目</Badge>
               )}
@@ -254,6 +310,23 @@ export default function ProjectAssociationPage() {
           <CardContent className="space-y-5">
             {q.data.canComplete && (
               <div className="space-y-2">
+                {q.data.gridAssociation && (
+                  <p className="text-sm text-muted-foreground">仅显示本人网格项目，确认提交后才会关联。</p>
+                )}
+                {!!list.data?.suggestions?.length && (
+                  <div aria-label="关联项目建议" className="space-y-2 rounded-lg border p-3">
+                    <p className="text-sm font-medium">
+                      {list.data.suggestions.length === 1 ? '服务地址匹配到一个项目，已默认选中，请确认。' : '服务地址匹配到多个项目，请选择。'}
+                    </p>
+                    {list.data.suggestions.map(project => (
+                      <Button key={project.id} type="button" variant={choice?.id === project.id ? 'default' : 'outline'}
+                        className="h-auto w-full justify-start whitespace-normal text-left"
+                        onClick={() => { chosen.current = true; setChoice(project); }}>
+                        <span><span className="block">{project.name}</span><span className="block text-xs">{project.address}</span></span>
+                      </Button>
+                    ))}
+                  </div>
+                )}
                 <Label aria-label="项目档案项目名称">项目名称</Label>
                 <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
                   <PopoverTrigger asChild>
@@ -295,6 +368,7 @@ export default function ProjectAssociationPage() {
                             variant="ghost"
                             className="h-auto w-full justify-start whitespace-normal text-left"
                             onClick={() => {
+                              chosen.current = true;
                               setChoice(p);
                               setPickerOpen(false);
                             }}
@@ -342,26 +416,41 @@ export default function ProjectAssociationPage() {
               </div>
             )}
             {q.data.canComplete && (
-              <div className="flex gap-2">
-                <Button asChild variant="outline" size="sm">
+              <div className="flex flex-wrap gap-2">
+                {q.data.gridAssociation ? (
+                  <Button variant="outline" size="sm" disabled={busy || creating !== null}
+                    onClick={() => setCreating('project')}>新建项目</Button>
+                ) : <Button asChild variant="outline" size="sm">
                   <Link to="/projects" target="_blank" rel="noreferrer">
                     新建项目
                   </Link>
-                </Button>
+                </Button>}
                 <Button variant="outline" size="sm" onClick={() => void list.refetch()}>
                   <RefreshCw className="mr-1 h-3.5 w-3.5" />
                   刷新
                 </Button>
               </div>
             )}
+            {q.data.gridAssociation && creating === 'project' && (
+              <GridAssociationCreate key={`project-${id}`} ticketId={id!} revision={q.data.revision}
+                kind="project" serviceAddress={detail.data?.serviceAddress}
+                onCancel={() => setCreating(null)} onCreated={record => {
+                  chosen.current = true;
+                  setChoice(record);
+                  setCreating(null);
+                  setMessage('正式项目已创建并选中，请确认关联。');
+                  void cache.invalidateQueries({ queryKey: ['association-projects', id] });
+                }} />
+            )}
             <div className="grid grid-cols-1 gap-3 rounded-md border border-card-border bg-muted/40 p-4 sm:grid-cols-2">
               <InfoField label="销售合同" className="sm:col-span-2">
                 {q.data.contractNo} · {q.data.contractName}
               </InfoField>
               {detail.isError ? (
-                <p role="alert" className="text-sm sm:col-span-2">
-                  工单详情加载失败：{getApiErrorMessage(detail.error)}
-                </p>
+                <div role="alert" className="space-y-2 text-sm sm:col-span-2">
+                  <p>工单详情加载失败：{getApiErrorMessage(detail.error)}</p>
+                  <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>重试读取整单信息</Button>
+                </div>
               ) : detail.data ? (
                 <dl aria-label="工单整单信息" className="contents">
                   <InfoField label="工单号">{detail.data.ticketNo}</InfoField>
@@ -397,6 +486,32 @@ export default function ProjectAssociationPage() {
                 </dl>
               ) : null}
             </div>
+            {q.data.gridAssociation && q.data.projectRecordId && (
+              <section aria-label="已关联项目" className="space-y-2 rounded-lg border p-4 text-sm">
+                <h2 className="font-medium">已关联项目</h2>
+                <p>{q.data.projectName || q.data.projectRecordId}</p>
+                <p className="text-muted-foreground">项目与子系统资料可提前准备。开始调试仍须满足施工及审批、编码回填条件。</p>
+              </section>
+            )}
+            {q.data.gridAssociation && q.data.projectRecordId && (
+              <>
+                {q.data.canAssociateSubsystems && (
+                  <Button variant="outline" disabled={creating !== null} onClick={() => setCreating('subsystem')}>新建子系统</Button>
+                )}
+                {creating === 'subsystem' && (
+                  <GridAssociationCreate key={`subsystem-${id}`} ticketId={id!} revision={q.data.revision}
+                    kind="subsystem" projectRecordId={q.data.projectRecordId}
+                    onCancel={() => setCreating(null)} onCreated={record => {
+                      setCreatedSubsystemId(record.id);
+                      setCreatedSubsystemName(record.name);
+                      setCreating(null);
+                      void cache.invalidateQueries({ queryKey: ['subsystem-association', id] });
+                    }} />
+                )}
+                <SubsystemAssociationPanel ticketId={id!} readOnly={!q.data.canAssociateSubsystems}
+                  prepareMode createdReference={createdSubsystemId} createdName={createdSubsystemName} />
+              </>
+            )}
             {q.data.job.state === 'voided' ? (
               <div
                 role="alert"
@@ -430,12 +545,15 @@ export default function ProjectAssociationPage() {
               </div>
             ) : null}
             {q.data.job.state === 'complete' ? (
-              <p className="text-sm text-muted-foreground">已关联并自动回填工单。</p>
+              <p className="text-sm text-muted-foreground">
+                {q.data.gridAssociation ? '项目已自动回填工单，请继续核对并保存子系统关联。' : '已关联并自动回填工单。'}
+              </p>
             ) : q.data.job.state === 'voided' ? null : q.data.canComplete ? (
               <>
                 <div className="flex items-center gap-3 border-t border-card-border pt-4">
-                  <Button disabled={!choice || busy} onClick={async () => {
-                    if (!choice) return;
+                  <Button disabled={!choice || busy || creating !== null} onClick={async () => {
+                    if (!choice || sending.current) return;
+                    sending.current = true;
                     setBusy(true);
                     setMessage('');
                     try {
@@ -444,12 +562,17 @@ export default function ProjectAssociationPage() {
                         revision: q.data.revision,
                       });
                       setMessage('关联成功，项目已自动回填工单');
-                      await cache.invalidateQueries({ queryKey: ['project-association', id] });
-                      await cache.invalidateQueries({ queryKey: ['tickets'] });
-                      await cache.invalidateQueries({ queryKey: ['ticket', id] });
+                      await refreshAssociation();
                     } catch (e) {
-                      setMessage(getApiErrorMessage(e));
+                      const status = (e as { response?: { status?: number } }).response?.status;
+                      if (status === 409) {
+                        await refreshAssociation();
+                        setMessage('工单已更新，已读取最新资料并保留你的选择，请核对后重新提交。');
+                      } else {
+                        setMessage(getApiErrorMessage(e));
+                      }
                     } finally {
+                      sending.current = false;
                       setBusy(false);
                     }
                   }}>

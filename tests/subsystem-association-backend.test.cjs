@@ -153,6 +153,80 @@ test('authenticated controller GET uses canonical catalog filters, search and cu
   const retry = await f.save('owner', false, ['base:recS'], 1);
   assert.equal(retry.revision, 1); assert.equal(f.logs().length, 1);
 });
+test('grid task owner can prepare formal subsystems before construction dispatch without advancing construction or replacing its worker', async () => {
+  const f = fixture();
+  f.row().needConstruction = true; f.row().currentNode = 'construction'; f.row().status = 'pending_dispatch';
+  f.row().handlerStaffId = 'construction-worker'; f.row().deliveryFields.debugStaffId = ASSIST;
+  f.db.state[getTableName(schema.sysParam)] = [{
+    paramKey: 'delivery-project-association:' + ID,
+    paramValue: JSON.stringify({ mode: 'grid-preparation', gridStaffId: OWNER, state: 'complete' }),
+  }];
+  f.fields.resolveManager = async () => ({ staffId: OWNER, gridId: 'grid' });
+  const doc = await f.service.get(ID, 'owner', false);
+  assert.equal(doc.canEdit, true); assert.equal(doc.items[0].id, 'base:recS');
+  const saved = await f.save();
+  assert.equal(saved.selected[0].id, 'base:recS');
+  assert.equal(f.row().status, 'pending_dispatch'); assert.equal(f.row().currentNode, 'construction');
+  assert.equal(f.row().handlerStaffId, 'construction-worker');
+  assert.equal(f.row().deliveryFields.debugStaffId, ASSIST);
+  assert.deepEqual(f.row().deliveryFields.subsystemIds, ['base:recS']);
+});
+test('early grid preparation does not authorize unrelated users, transferred debug owner, stale grid identity or terminal tickets', async () => {
+  const f = fixture();
+  f.row().needConstruction = true; f.row().currentNode = 'construction'; f.row().status = 'in_progress';
+  f.row().deliveryFields.debugStaffId = ASSIST;
+  f.db.state[getTableName(schema.sysParam)] = [{
+    paramKey: 'delivery-project-association:' + ID,
+    paramValue: JSON.stringify({ mode: 'grid-preparation', gridStaffId: OWNER, state: 'complete' }),
+  }];
+  f.fields.resolveManager = async () => ({ staffId: OWNER, gridId: 'grid' });
+  await assert.rejects(f.save('stranger'), /仅管理/);
+  await assert.rejects(f.save('assist'), /只可查看/);
+  f.fields.resolveManager = async () => ({ staffId: ASSIST, gridId: 'other-grid' });
+  await assert.rejects(f.save(), /网格员已变化/);
+  f.fields.resolveManager = async () => ({ staffId: OWNER, gridId: 'grid' });
+  f.row().status = 'cancelled';
+  await assert.rejects(f.save(), /仅调试节点/);
+});
+test('construction early preparation requires a genuine new grid task marker; legacy, voided, unknown and malformed jobs remain locked', async () => {
+  for (const job of [
+    null, { state: 'complete', gridStaffId: OWNER },
+    { mode: 'grid-preparation', state: 'voided', gridStaffId: OWNER },
+    { mode: 'grid-preparation', state: 'unknown', gridStaffId: OWNER },
+    { mode: 'grid-preparation', gridStaffId: OWNER }, 'malformed',
+  ]) {
+    const f = fixture();
+    f.row().needConstruction = true; f.row().currentNode = 'construction'; f.row().status = 'in_progress';
+    f.db.state[getTableName(schema.sysParam)] = job ? [{
+      paramKey: 'delivery-project-association:' + ID, paramValue: job === 'malformed' ? '{' : JSON.stringify(job),
+    }] : [];
+    f.fields.resolveManager = async () => ({ staffId: OWNER, gridId: 'grid' });
+    assert.equal((await f.service.get(ID, 'owner', true)).canEdit, false);
+    await assert.rejects(f.save('owner', true), /仅调试节点/);
+  }
+});
+test('permission projection agrees with association GET across early construction, approval waiting, actual work and terminal states', async () => {
+  const f = fixture();
+  f.row().needConstruction = true;
+  f.db.state[getTableName(schema.sysParam)] = [{
+    paramKey: 'delivery-project-association:' + ID,
+    paramValue: JSON.stringify({ mode: 'grid-preparation', gridStaffId: OWNER, state: 'complete' }),
+  }];
+  f.fields.resolveManager = async () => ({ staffId: OWNER, gridId: 'grid' });
+  for (const [node, status, expected] of [
+    ['construction', 'pending_dispatch', true], ['construction', 'in_progress', true],
+    ['debugging', 'pending_debug_approval', true], ['debugging', 'in_progress', false],
+    ['debugging', 'completed', false], ['construction', 'cancelled', false],
+  ]) {
+    f.row().currentNode = node; f.row().status = status;
+    const permission = await f.service.preparationPermission(ID, 'owner', false);
+    assert.equal(permission.canEdit, expected);
+    assert.equal((await f.service.get(ID, 'owner', false)).canEdit, permission.canEdit);
+  }
+  f.row().currentNode = 'construction'; f.row().status = 'in_progress';
+  f.exec().push({ ticketId: ID, deliveryNode: 'debugging', recordType: 'checkin', executionPayload: {} });
+  assert.equal((await f.service.preparationPermission(ID, 'owner', false)).canEdit, false);
+});
 test('owner, assistant, unrelated and managers are authorized on server; transfer and disabled identity revoke writes', async () => {
   const f = fixture();
   const assistant = await f.service.get(ID, 'assist', false);
