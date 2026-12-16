@@ -70,7 +70,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  };
  const receiptIssues = (): SubmissionIssue[] => {
   const issues: SubmissionIssue[] = [];
-  if (!state.appointmentAt) issues.push({label:'预约上门时间',go:()=>setStep('appointment')});
+  if (doc.fields.debugMode === 'onsite' && !state.appointmentAt) issues.push({label:'预约上门时间',go:()=>setStep('appointment')});
   if (needsCheckin) issues.push({label:'现场签到',go:()=>setStep('checkin')});
   if (needsAssociation || associationGuard === 'unsaved') issues.push({label:needsAssociation?'关联子系统并保存':'保存当前子系统关联',go:goToAssociation});
   issues.push(...associationErrors.map(label=>({label,go:goToAssociation})));
