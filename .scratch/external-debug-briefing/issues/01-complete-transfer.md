@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-**Execution:** implemented; service-verified; production-not-tested
+**Execution:** published; service-verified; production-resources-verified; production-business-not-tested
 
 - [ ] 资料目录与初次确认的调试来源一致；预填有效选择，历史失效项只读并提示重选。
 - [ ] 提交同时校验人员、资料、权限、待办和版本；不信任客户端URL。

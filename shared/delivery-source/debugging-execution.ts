@@ -63,6 +63,10 @@ export const debuggingState=z.object({
   reviewResult:z.enum(['approved','returned']).nullable().default(null),reviewNote:z.string().default(''),
 }).strict();
 export type DebuggingState=z.infer<typeof debuggingState>;
+export function debuggingDraftPreparation(state:DebuggingState):boolean {
+ return !state.visits.length && !state.pendingDeparture && !state.departedAt &&
+   !state.done.length && !state.receiptAt && !state.customerAt && !state.returnPunch;
+}
 export function visitIdAt(state:DebuggingState,index:number){return state.visits[index]?.id ?? 'visit-'+(index+1);}
 export type DebugVisit = DebuggingState['visits'][number];
 export function pointTime(visit:DebugVisit, point:VisitPoint):string|null {

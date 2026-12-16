@@ -5,7 +5,7 @@
 **Blocked by:** 01 — 外部待办共同填写人员和调试交底并回填。
 
 **Status:** ready-for-agent
-**Execution:** isolated-dom-http-verified; production-receipt-not-tested
+**Execution:** published; isolated-dom-http-verified-29-of-29; production-receipt-not-tested
 
 - [ ] 真实React/HTTP完成选择、提交、刷新、完成只读及任务资料回读，不仅检查源码文字。
 - [ ] 320/390/桌面可用，读取失败/提交失败保留正确状态，不显示旧成功。
