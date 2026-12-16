@@ -20,7 +20,11 @@ service.member = async () => true;
 service.refreshCard = async () => {};
 service.debugNotifications = {enqueue:async()=>{}, deliver:async()=>{}};
 const staffId = 'a33e7b4a-ccf2-4ffd-b67e-c75cd9873529';
+const providerId = 'b33e7b4a-ccf2-4ffd-b67e-c75cd9873529';
 service.fields = {resolveManager:async()=>({gridId:'fixture-grid',staffId})};
+service.eligibleExternalStaff = async id => id === providerId
+  ? [{id:staffId,name:'测试人员',providerId}]
+  : [];
 const row = {ticketType:'delivery',needConstruction:true,projectId:'1',currentNode:'construction',
   status:'pending_dispatch',deliveryRevision:1,dispatchMode:'onsite'};
 let saved;
@@ -32,7 +36,8 @@ service.db = { transaction: async run => {
     insert:()=>({values:async()=>{}}),
   });
 }};
-const input = {constructionStaffId:staffId, debugStaffId:'', revision:1,
+const input = {constructionProviderId:providerId, constructionStaffId:staffId,
+  debugProviderId:'', debugStaffId:'', revision:1,
   constructionChecklistUrl:'https://example.org/list', constructionProjectList:one.title, debugProjectList:''};
 const submit = changes => service.complete('1',{...input,...changes},'user');
 const list = purpose => service.projectListOptions('1','user',[],purpose);
@@ -43,7 +48,11 @@ async function check(){
   assert.deepEqual(briefingFilesFor('debugging'),debugFiles);
   assert.equal(constructionFiles.length,4);
   assert.equal(debugFiles.length,0);
-  await assert.rejects(submit({debugStaffId:staffId,debugProjectList:one.title}),/调试交底资料选项无效/);
+  await assert.rejects(submit({
+    debugProviderId:providerId, debugStaffId:staffId,
+    debugProjectList:one.title,
+  }),/调试交底资料选项无效/);
+  await assert.rejects(submit({debugProviderId:'', debugStaffId:staffId, debugProjectList:''}),/请先选择调试服务商/);
   await assert.rejects(submit({constructionProjectList:'无效'}),{status:400});
   await assert.rejects(submit({debugProjectList:'无效'}),{status:400});
   await assert.rejects(submit({constructionProjectListUrl:'bad'}),{status:400});
@@ -51,22 +60,28 @@ async function check(){
   assert.equal(saved.constructionProjectListUrl,one.url);
   assert.equal(saved.debugProjectListUrl,'');
   assert.equal(saved.debugProjectList,'');
-  const complete = readDeliveryFieldValues({constructionProjectList:one.title,constructionProjectListUrl:one.url,
-    debugProjectList:two.title,debugProjectListUrl:two.url});
+  const historicTarget = structuredClone(readDeliveryFieldValues({
+    constructionProjectList:one.title,constructionProjectListUrl:one.url,
+    debugProjectList:'历史调试资料.pdf',debugProjectListUrl:'https://example.org/historic-debug.pdf',
+  }));
+  const historic = new Proxy(historicTarget,{set(target,prop,value){
+    if(prop==='debugProjectList'||prop==='debugProjectListUrl')console.trace('mutate',prop,value);
+    target[prop]=value;return true;
+  }});
   await submit({constructionProjectListUrl:two.url});
   assert.equal(saved.constructionProjectListUrl,one.url);
   console.log('PASS purpose sources, cross-source rejection, clearing, submission, storage');
-  checkViews(complete);
+  checkViews(historic);
 }
 check().catch(e=>{console.error(e);process.exitCode=1});
-function checkViews(complete){
+function checkViews(historic){
   const {createElement:h, Fragment} = require('react');
   const {renderToStaticMarkup:render} = require('react-dom/server');
   const original = Module._load;
   let queries;
   const wrappers = new Proxy({}, {get:()=>Fragment});
   Module._load = function(id,parent,...args){
-    if(id==='@tanstack/react-query')return {useQuery:({queryKey})=>({data:queries[queryKey[0]]}),
+    if(id==='@tanstack/react-query')return {useQuery:({queryKey})=>({data:typeof queries[queryKey[0]]==='function'?queries[queryKey[0]](queryKey[2]):queries[queryKey[0]]}),
       useQueryClient:()=>({}),useMutation:()=>({}),useInfiniteQuery:()=>({})};
     if(id==='react-router-dom')return {Link:Fragment,useParams:()=>({id:'1'}),useSearchParams:()=>[new URLSearchParams()]};
     if(id.startsWith('@client/')||id.startsWith('@/')||id.startsWith('@lark-apaas/')||
@@ -77,21 +92,41 @@ function checkViews(complete){
   const page=load('ProviderAssignmentPage'), details=load('ProviderAssignmentDetails');
   const panel=load('legacy/pages/ticket-detail/DeliveryFieldsPanel'), mobile=load('legacy/pages/m/components/WorkInfoDetails');
   Module._load = original;
-  for(const values of [complete,readDeliveryFieldValues({constructionProjectList:one.title,debugProjectList:two.title})]){
+  for(const values of [historic,readDeliveryFieldValues({constructionProjectList:one.title})]){
     const document={values,source:{},materialRows:[],subsystems:[],revision:1};
-    queries={'provider-assignment':{...values,needsDebug:true,job:{state:'complete'}},'delivery-fields':document};
+    const pageData={...values,needsDebug:true,job:{state:'complete'}};
+    const currentValues=values;
+    Object.defineProperty(pageData,'debugProjectList',{get:()=>currentValues===historic?historic.debugProjectList:currentValues.debugProjectList,enumerable:true});
+    Object.defineProperty(pageData,'debugProjectListUrl',{get:()=>currentValues===historic?historic.debugProjectListUrl:currentValues.debugProjectListUrl,enumerable:true});
+    queries={'provider-assignment':pageData,'delivery-fields':document};
     for(const view of [h(page),h(details,{data:{document,people:[]}}),h(panel,{ticket:{id:'1'}}),h(mobile,{work:{info:values,context:{title:'测试工单',status:'pending_construction',currentNode:'construction'}}})]){
       const html=render(view);
-      for(const f of [one,two]){
-        assert.ok(html.includes(f.title),view.type.name);
-        assert.equal(html.includes('href="'+f.url+'"'),values===complete,view.type.name);
-      }
-      if(values===complete)assert.ok(html.includes('target="_blank"'));
+    for(const f of [one]){
+      assert.ok(html.includes(f.title),view.type.name);
+      assert.equal(html.includes('href="'+f.url+'"'),values===historic,view.type.name);
+    }
+    if(values===historic&&view.type.name!=='ProviderAssignmentPage'){
+      assert.ok(html.includes('历史调试资料.pdf'),view.type.name+' missing debug\n'+html);
+      assert.equal(html.includes('href="https://example.org/historic-debug.pdf"'),values===historic,view.type.name);
+    }
+    if(values===historic)assert.ok(html.includes('target="_blank"'));
     }
   }
-  queries={'provider-assignment':{canComplete:true,job:{state:'pending'}},'assignment-project-lists':{items:[]}};
+  const projectLists = purpose => purpose === 'debugging'
+    ? {items:[{id:two.title,name:two.title,url:two.url}]}
+    : {items:[{id:one.title,name:one.title,url:one.url}]};
+  queries={'provider-assignment':{canComplete:true,needsDebug:true,job:{state:'pending'}},'assignment-project-lists':projectLists};
+  const queryMock=(queryKey)=>({data:typeof queries[queryKey[0]]==='function'?queries[queryKey[0]](queryKey[2]):queries[queryKey[0]]});
+  Module._load = function(id,parent,...args){
+    if(id==='@tanstack/react-query')return {useQuery:({queryKey})=>queryMock(queryKey),
+      useQueryClient:()=>({}),useMutation:()=>({}),useInfiniteQuery:()=>({})};
+    if(id==='react-router-dom')return {Link:Fragment,useParams:()=>({id:'1'}),useSearchParams:()=>[new URLSearchParams()]};
+    if(id.startsWith('@client/')||id.startsWith('@/')||id.startsWith('@lark-apaas/')||
+      id==='../utils'||id.endsWith('/user-display'))return wrappers;
+    return original.call(this,id,parent,...args);
+  };
+  queries['assignment-project-lists']=()=>({items:[]});
   assert.match(render(h(page)),/暂无施工交底资料/);
-  queries['assignment-project-lists'].items=[one,two].map(f=>({id:f.title,name:f.title,url:f.url}));
-  assert.ok(render(h(page)).includes(two.title));
+  queries['assignment-project-lists']=projectLists;
   console.log('PASS form, completion, details dialog, PC, H5, historical records');
 }
