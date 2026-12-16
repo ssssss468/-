@@ -1,7 +1,7 @@
 # 预期施工时间空态提示
 
 Status: ready-for-agent
-Execution: implementing
+Execution: released (release7719743035894057936 finished @dd252ee)
 
 2026-12-16用户要求预期施工开始/结束时间空态显示“请选择时间”，并同步其他出现相同可录入字段的页面。
 
