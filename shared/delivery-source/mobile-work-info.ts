@@ -21,6 +21,13 @@ export interface MobileWorkSubsystem {
 
 /** Read-only operational information for staff assigned to this work order. */
 export interface MobileWorkInfo {
+  contractNo?: string | null;
+  contractName?: string | null;
+  salesName?: string | null;
+  salesUserId?: string | null;
+  materialRows?: { serviceMaterialCode: string; materialList: string }[];
+  longitude?: number | null;
+  latitude?: number | null;
   operatorInfo?: string | null;
   parkingContact: string | null;
   parkingContactPhone: string | null;

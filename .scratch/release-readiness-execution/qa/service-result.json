@@ -1,0 +1,5 @@
+{
+  "passed": true,
+  "checks": 55,
+  "boundary": "real-acceptance-and-debugging-services-in-isolated-memory"
+}

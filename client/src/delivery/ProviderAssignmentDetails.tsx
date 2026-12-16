@@ -6,17 +6,17 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function ProviderAssignmentDetails({ data }: { data: Details }) {
   const d = data.document, v = d.values;
+  const document = { ...d, contractName: d.contractName === undefined ? data.contractName : d.contractName };
   const person = (id: string) => data.people.find(p => p.id === id)?.name;
   const rows = [
     ['工单号', data.ticketNo], ['工单标题', data.title], ['创建时间', formatDateTime(data.createdAt)],
-    ['合同名称', data.contractName],
   ];
   const providers = [
     ['施工服务商', person(v.constructionStaffId)], ['调试服务商', person(v.debugStaffId)],
     ['协助调试服务商', person(v.assistDebugStaffId)],
   ];
   return <div className="space-y-6">
-    <DeliveryReadonlyFields document={d} afterBasicInfo={
+    <DeliveryReadonlyFields document={document} allowProjectNavigation afterBasicInfo={
       <>
         <Card className="shadow-none">
           <CardHeader className="p-5"><CardTitle className="text-sm">服务商信息</CardTitle></CardHeader>

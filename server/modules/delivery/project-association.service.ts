@@ -34,9 +34,8 @@ import {
   readContractDeliverySource,
   ACCEPTANCE_REQUIREMENT_LABELS,
   type DeliveryFieldValues,
-  type ContractDeliverySource,
 } from '@shared/delivery-source/delivery-fields';
-import { TICKET_STATUS_LABELS, type TicketStatus } from '@shared/delivery-source/api.interface';
+import { TICKET_STATUS_LABELS, getTicketStatusLabel, type TicketStatus, type DeliveryNode } from '@shared/delivery-source/api.interface';
 import { SubsystemAssociationService } from './legacy/modules/ticket/subsystem-association.service';
 const CONFIG = 'delivery-project-associator',
   key = (id: string) => 'delivery-project-association:' + id;
@@ -359,45 +358,34 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       throw new ForbiddenException('仅本任务办理人或管理员可查看工单详情');
     const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
     if (!row) throw new BadRequestException('工单不存在');
-    const values: DeliveryFieldValues = readDeliveryFieldValues(row.deliveryFields);
+    const document = await this.deliveryFields.get(id);
+    const values = document.values;
     const [c] = row.contractId
       ? await this.db
           .select({ docNo: contract.docNo, title: contract.title })
           .from(contract)
           .where(eq(contract.id, row.contractId))
       : [];
-    let contractSource: ContractDeliverySource | null = null;
-    if (!values.manualSource) {
-      const [full] = row.contractId
-        ? await this.db
-            .select({ deliverySource: contract.deliverySource })
-            .from(contract)
-            .where(eq(contract.id, row.contractId))
-        : [];
-      contractSource = full?.deliverySource ? readContractDeliverySource(full.deliverySource) : null;
-    }
-    const source = values.manualSource ?? contractSource;
-    const staffName = async (staffId: string | null) => {
-      if (!staffId) return '';
-      const [s] = await this.db
-        .select({ name: staff.name })
-        .from(staff)
-        .where(eq(staff.id, staffId));
-      return s?.name ?? '';
-    };
-    const status = row.status as TicketStatus;
+    const source = document.source;
     return {
+      document: {
+        ...document,
+        source: { ...source, erpSource: undefined },
+        values: { ...values, manualSource: undefined, constructionDraft: undefined, acceptanceFiles: [] },
+        surveyAttachments: [],
+      },
+      createdAt: row.createdAt.toISOString(),
       ticketNo: row.ticketNo,
       title: row.title,
       status: row.status,
-      statusLabel: TICKET_STATUS_LABELS[status] ?? row.status,
+      statusLabel: getTicketStatusLabel(row.status, 'delivery', row.currentNode as DeliveryNode | null),
       currentNode: row.currentNode ?? '',
       contractNo: c?.docNo ?? '',
       contractName: c?.title ?? '',
-      salesName: source?.salesName ?? '',
-      serviceLevel: values.serviceLevel,
-      constructionText: row.needConstruction ? '需施工' : '无需施工',
-      debugText: debugModeLabel(row.dispatchMode),
+      salesName: document.salesDisplayName || source.salesName || '',
+      serviceLevel: values.serviceLevel || source.serviceLevel,
+      constructionText: document.needConstruction === null ? '' : document.needConstruction ? '需施工' : '无需施工',
+      debugText: debugModeLabel(document.debugMode),
       acceptanceText: source?.acceptanceRequirement
         ? ACCEPTANCE_REQUIREMENT_LABELS[source.acceptanceRequirement]
         : '',
@@ -409,7 +397,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       operatorPhone: values.operatorPhone,
       plannedConstructionStart: values.plannedConstructionStart,
       plannedConstructionEnd: values.plannedConstructionEnd,
-      projectManager: await staffName(values.projectManagerStaffId || null),
+      projectManager: document.projectManagerName || '',
     };
   }
   async projects(id: string, user: string, roles: string[], keyword: string, cursor?: string) {

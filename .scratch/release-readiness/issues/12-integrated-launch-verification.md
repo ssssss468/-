@@ -2,7 +2,7 @@
 
 **What to build:** 上线负责人可查看全部模块、入口、字段选项及每项缺陷的当前结果，并获得基于实际证据的上线风险结论。
 
-**Blocked by:** 01至11中所有已确认需修复的任务。
+**Blocked by:** 01至11、13至19中所有已确认需修复的任务。
 
 **Status:** ready-for-agent
 Execution: blocked

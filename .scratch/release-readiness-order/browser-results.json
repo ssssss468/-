@@ -1,0 +1,2438 @@
+{
+  "views": {
+    "pc": {
+      "fields": [
+        {
+          "label": "项目名称",
+          "value": "正式关联项目"
+        },
+        {
+          "label": "销售合同",
+          "value": "AKE-QA-001"
+        },
+        {
+          "label": "合同名称",
+          "value": "共同合同"
+        },
+        {
+          "label": "服务等级",
+          "value": "SLA-B"
+        },
+        {
+          "label": "销售员",
+          "value": "可读销售姓名"
+        },
+        {
+          "label": "施工要求",
+          "value": "需施工"
+        },
+        {
+          "label": "调试要求",
+          "value": "需调试"
+        },
+        {
+          "label": "验收要求",
+          "value": "线下验收-客户模板"
+        },
+        {
+          "label": "关联子系统",
+          "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+        },
+        {
+          "label": "预期施工开始时间",
+          "value": "2026-12-16 09:30"
+        },
+        {
+          "label": "预期施工结束时间",
+          "value": "2026-12-17 10:30"
+        },
+        {
+          "label": "施工清单",
+          "value": "点击查看文档"
+        },
+        {
+          "label": "施工交底资料",
+          "value": "施工资料"
+        },
+        {
+          "label": "调试交底资料",
+          "value": "历史调试资料"
+        },
+        {
+          "label": "服务地址",
+          "value": "广东省佛山市禅城区隔离地址 v1"
+        },
+        {
+          "label": "项目负责人",
+          "value": "地址匹配负责人"
+        },
+        {
+          "label": "运营方/管理方",
+          "value": "运营管理单位"
+        },
+        {
+          "label": "现场联系人",
+          "value": "现场联系人甲"
+        },
+        {
+          "label": "现场联系人联系方式",
+          "value": "总机转001（工作日）"
+        }
+      ],
+      "links": [
+        "/delivery/projects/11111111-1111-4111-8111-111111111111",
+        "https://example.com/checklist.pdf?x=1&y=2",
+        "https://example.com/construction.pdf"
+      ],
+      "projectLinks": [
+        "/delivery/projects/11111111-1111-4111-8111-111111111111"
+      ],
+      "contractLabels": 1,
+      "text": "基础信息\n项目名称\n正式关联项目\n销售合同\nAKE-QA-001\n合同名称\n共同合同\n服务等级\nSLA-B\n销售员\n可读销售姓名\n施工要求\n需施工\n调试要求\n需调试\n验收要求\n线下验收-客户模板\n关联子系统\n\nSYS-202612-000123\n\n停车系统 · 正式软件\n\n历史记录名称　历史子系统名称\n\n正式ParkCode　PARK-001\n\n来源ParkCode（待核实）　SOURCE-UNVERIFIED\n\n预期施工开始时间\n2026-12-16 09:30\n预期施工结束时间\n2026-12-17 10:30\n施工清单\n点击查看文档\n施工交底资料\n施工资料\n调试交底资料\n历史调试资料\n物料清单\n服务物料编码\t物料清单\nMAT-001\t物料一\n第二行\nMAT-002\t物料二\n服务商信息\n\n施工服务商\n\n施工甲\n\n调试服务商\n\n调试乙\n转派\n\n协助调试服务商\n\n协助丙\n转派\n服务信息\n服务地址\n广东省佛山市禅城区隔离地址 v1\n项目负责人\n地址匹配负责人\n运营方/管理方\n运营管理单位\n现场联系人\n现场联系人甲\n现场联系人联系方式\n总机转001（工作日）"
+    },
+    "provider": {
+      "fields": [
+        {
+          "label": "项目名称",
+          "value": "正式关联项目"
+        },
+        {
+          "label": "销售合同",
+          "value": "AKE-QA-001"
+        },
+        {
+          "label": "合同名称",
+          "value": "共同合同"
+        },
+        {
+          "label": "服务等级",
+          "value": "SLA-B"
+        },
+        {
+          "label": "销售员",
+          "value": "可读销售姓名"
+        },
+        {
+          "label": "施工要求",
+          "value": "需施工"
+        },
+        {
+          "label": "调试要求",
+          "value": "需调试"
+        },
+        {
+          "label": "验收要求",
+          "value": "线下验收-客户模板"
+        },
+        {
+          "label": "关联子系统",
+          "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+        },
+        {
+          "label": "预期施工开始时间",
+          "value": "2026-12-16 09:30"
+        },
+        {
+          "label": "预期施工结束时间",
+          "value": "2026-12-17 10:30"
+        },
+        {
+          "label": "施工清单",
+          "value": "点击查看文档"
+        },
+        {
+          "label": "施工交底资料",
+          "value": "施工资料"
+        },
+        {
+          "label": "调试交底资料",
+          "value": "历史调试资料"
+        },
+        {
+          "label": "服务地址",
+          "value": "广东省佛山市禅城区隔离地址 v1"
+        },
+        {
+          "label": "项目负责人",
+          "value": "地址匹配负责人"
+        },
+        {
+          "label": "运营方/管理方",
+          "value": "运营管理单位"
+        },
+        {
+          "label": "现场联系人",
+          "value": "现场联系人甲"
+        },
+        {
+          "label": "现场联系人联系方式",
+          "value": "总机转001（工作日）"
+        }
+      ],
+      "links": [
+        "/delivery/projects/11111111-1111-4111-8111-111111111111",
+        "https://example.com/checklist.pdf?x=1&y=2",
+        "https://example.com/construction.pdf",
+        "https://example.com/restricted.pdf"
+      ],
+      "projectLinks": [
+        "/delivery/projects/11111111-1111-4111-8111-111111111111"
+      ],
+      "contractLabels": 1,
+      "text": "基础信息\n项目名称\n正式关联项目\n销售合同\nAKE-QA-001\n合同名称\n共同合同\n服务等级\nSLA-B\n销售员\n可读销售姓名\n施工要求\n需施工\n调试要求\n需调试\n验收要求\n线下验收-客户模板\n关联子系统\n\nSYS-202612-000123\n\n停车系统 · 正式软件\n\n历史记录名称　历史子系统名称\n\n正式ParkCode　PARK-001\n\n来源ParkCode（待核实）　SOURCE-UNVERIFIED\n\n预期施工开始时间\n2026-12-16 09:30\n预期施工结束时间\n2026-12-17 10:30\n施工清单\n点击查看文档\n施工交底资料\n施工资料\n调试交底资料\n历史调试资料\n物料清单\n服务物料编码\t物料清单\nMAT-001\t物料一\n第二行\nMAT-002\t物料二\n服务商信息\n施工服务商\n—\n调试服务商\n—\n协助调试服务商\n—\n工单号\nSC-QA-PARITY\n工单标题\n共同字段核验\n创建时间\n2026-12-16 09:00\n服务信息\n服务地址\n广东省佛山市禅城区隔离地址 v1\n项目负责人\n地址匹配负责人\n运营方/管理方\n运营管理单位\n现场联系人\n现场联系人甲\n现场联系人联系方式\n总机转001（工作日）\n验收附件\n验收附件.pdf"
+    },
+    "association": {
+      "fields": [
+        {
+          "label": "项目名称",
+          "value": "正式关联项目"
+        },
+        {
+          "label": "销售合同",
+          "value": "AKE-QA-001"
+        },
+        {
+          "label": "合同名称",
+          "value": "共同合同"
+        },
+        {
+          "label": "服务等级",
+          "value": "SLA-B"
+        },
+        {
+          "label": "销售员",
+          "value": "可读销售姓名"
+        },
+        {
+          "label": "施工要求",
+          "value": "需施工"
+        },
+        {
+          "label": "调试要求",
+          "value": "需调试"
+        },
+        {
+          "label": "验收要求",
+          "value": "线下验收-客户模板"
+        },
+        {
+          "label": "关联子系统",
+          "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+        },
+        {
+          "label": "预期施工开始时间",
+          "value": "2026-12-16 09:30"
+        },
+        {
+          "label": "预期施工结束时间",
+          "value": "2026-12-17 10:30"
+        },
+        {
+          "label": "施工清单",
+          "value": "点击查看文档"
+        },
+        {
+          "label": "施工交底资料",
+          "value": "施工资料"
+        },
+        {
+          "label": "调试交底资料",
+          "value": "历史调试资料"
+        },
+        {
+          "label": "服务地址",
+          "value": "广东省佛山市禅城区隔离地址 v1"
+        },
+        {
+          "label": "项目负责人",
+          "value": "地址匹配负责人"
+        },
+        {
+          "label": "运营方/管理方",
+          "value": "运营管理单位"
+        },
+        {
+          "label": "现场联系人",
+          "value": "现场联系人甲"
+        },
+        {
+          "label": "现场联系人联系方式",
+          "value": "总机转001（工作日）"
+        }
+      ],
+      "links": [
+        "/delivery/tickets/delivery",
+        "https://example.com/checklist.pdf?x=1&y=2",
+        "https://example.com/construction.pdf"
+      ],
+      "projectLinks": [],
+      "contractLabels": 1,
+      "text": "返回交付工单\n关联合同与项目\n已完成\nSC-QA-PARITY · 办理人：隔离办理人\n工单号\nSC-QA-PARITY\n创建时间\n2026-12-16 09:00\n工单标题\n共同字段核验\n工单状态\n待审核\n当前节点\n施工\n施工服务商\n施工甲\n调试服务商\n调试乙\n协助调试服务商\n协助丙\n基础信息\n项目名称\n正式关联项目\n销售合同\nAKE-QA-001\n合同名称\n共同合同\n服务等级\nSLA-B\n销售员\n可读销售姓名\n施工要求\n需施工\n调试要求\n需调试\n验收要求\n线下验收-客户模板\n关联子系统\n\nSYS-202612-000123\n\n停车系统 · 正式软件\n\n历史记录名称　历史子系统名称\n\n正式ParkCode　PARK-001\n\n来源ParkCode（待核实）　SOURCE-UNVERIFIED\n\n预期施工开始时间\n2026-12-16 09:30\n预期施工结束时间\n2026-12-17 10:30\n施工清单\n点击查看文档\n施工交底资料\n施工资料\n调试交底资料\n历史调试资料\n物料清单\n服务物料编码\t物料清单\nMAT-001\t物料一\n第二行\nMAT-002\t物料二\n服务信息\n服务地址\n广东省佛山市禅城区隔离地址 v1\n项目负责人\n地址匹配负责人\n运营方/管理方\n运营管理单位\n现场联系人\n现场联系人甲\n现场联系人联系方式\n总机转001（工作日）\n\n已关联并自动回填工单。"
+    },
+    "mobile": {
+      "fields": [
+        {
+          "label": "工单号",
+          "value": "SC-QA-PARITY"
+        },
+        {
+          "label": "创建时间",
+          "value": "2026-12-16 09:00"
+        },
+        {
+          "label": "工单标题",
+          "value": "共同字段核验"
+        },
+        {
+          "label": "工单状态",
+          "value": "待审核"
+        },
+        {
+          "label": "当前节点",
+          "value": "施工"
+        },
+        {
+          "label": "项目名称",
+          "value": "正式关联项目"
+        },
+        {
+          "label": "销售合同",
+          "value": "AKE-QA-001"
+        },
+        {
+          "label": "合同名称",
+          "value": "共同合同"
+        },
+        {
+          "label": "销售员",
+          "value": "可读销售姓名"
+        },
+        {
+          "label": "服务地址",
+          "value": "广东省佛山市禅城区隔离地址 v1"
+        },
+        {
+          "label": "项目负责人",
+          "value": "地址匹配负责人"
+        },
+        {
+          "label": "运营方/管理方",
+          "value": "运营管理单位"
+        },
+        {
+          "label": "现场联系人",
+          "value": "现场联系人甲"
+        },
+        {
+          "label": "现场联系人联系方式",
+          "value": "总机转001（工作日）"
+        },
+        {
+          "label": "服务等级",
+          "value": "SLA-B"
+        },
+        {
+          "label": "施工要求",
+          "value": "需施工"
+        },
+        {
+          "label": "调试要求",
+          "value": "需调试"
+        },
+        {
+          "label": "验收要求",
+          "value": "线下验收-客户模板"
+        },
+        {
+          "label": "预期施工开始时间",
+          "value": "2026-12-16 09:30"
+        },
+        {
+          "label": "预期施工结束时间",
+          "value": "2026-12-17 10:30"
+        },
+        {
+          "label": "施工服务商",
+          "value": "施工甲"
+        },
+        {
+          "label": "调试服务商",
+          "value": "调试乙"
+        },
+        {
+          "label": "协助调试服务商",
+          "value": "协助丙"
+        },
+        {
+          "label": "施工清单",
+          "value": "点击查看文档"
+        },
+        {
+          "label": "施工交底资料",
+          "value": "施工资料"
+        },
+        {
+          "label": "调试交底资料",
+          "value": "历史调试资料"
+        },
+        {
+          "label": "关联子系统",
+          "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+        }
+      ],
+      "links": [
+        "https://example.com/checklist.pdf?x=1&y=2",
+        "https://example.com/construction.pdf"
+      ],
+      "projectLinks": [],
+      "contractLabels": 1,
+      "text": "工单详情\n工单号\nSC-QA-PARITY\n创建时间\n2026-12-16 09:00\n工单标题\n共同字段核验\n工单状态\n待审核\n当前节点\n施工\n项目名称\n正式关联项目\n销售合同\nAKE-QA-001\n合同名称\n共同合同\n销售员\n可读销售姓名\n服务地址\n广东省佛山市禅城区隔离地址 v1\n项目负责人\n地址匹配负责人\n运营方/管理方\n运营管理单位\n现场联系人\n现场联系人甲\n现场联系人联系方式\n总机转001（工作日）\n服务等级\nSLA-B\n施工要求\n需施工\n调试要求\n需调试\n验收要求\n线下验收-客户模板\n预期施工开始时间\n2026-12-16 09:30\n预期施工结束时间\n2026-12-17 10:30\n施工服务商\n施工甲\n调试服务商\n调试乙\n协助调试服务商\n协助丙\n施工清单\n点击查看文档\n施工交底资料\n施工资料\n调试交底资料\n历史调试资料\n关联子系统\n\nSYS-202612-000123\n\n停车系统 · 正式软件\n\n历史记录名称　历史子系统名称\n\n正式ParkCode　PARK-001\n\n来源ParkCode（待核实）　SOURCE-UNVERIFIED\n\n物料清单\n服务物料编码\t物料清单\nMAT-001\t物料一\n第二行\nMAT-002\t物料二\n已提交记录\n\n暂无已提交记录"
+    },
+    "compact": {
+      "fields": [
+        {
+          "label": "创建时间",
+          "value": "2026-12-16 09:00"
+        },
+        {
+          "label": "工单标题",
+          "value": "共同字段核验"
+        },
+        {
+          "label": "工单状态",
+          "value": "待审核"
+        },
+        {
+          "label": "当前节点",
+          "value": "施工"
+        },
+        {
+          "label": "销售合同",
+          "value": "AKE-QA-001"
+        },
+        {
+          "label": "合同名称",
+          "value": "共同合同"
+        },
+        {
+          "label": "销售员",
+          "value": "可读销售姓名"
+        },
+        {
+          "label": "项目负责人",
+          "value": "地址匹配负责人"
+        },
+        {
+          "label": "运营方/管理方",
+          "value": "运营管理单位"
+        },
+        {
+          "label": "现场联系人",
+          "value": "现场联系人甲"
+        },
+        {
+          "label": "现场联系人联系方式",
+          "value": "总机转001（工作日）"
+        },
+        {
+          "label": "服务等级",
+          "value": "SLA-B"
+        },
+        {
+          "label": "施工要求",
+          "value": "需施工"
+        },
+        {
+          "label": "调试要求",
+          "value": "需调试"
+        },
+        {
+          "label": "验收要求",
+          "value": "线下验收-客户模板"
+        },
+        {
+          "label": "预期施工结束时间",
+          "value": "2026-12-17 10:30"
+        },
+        {
+          "label": "施工服务商",
+          "value": "施工甲"
+        },
+        {
+          "label": "调试服务商",
+          "value": "调试乙"
+        },
+        {
+          "label": "协助调试服务商",
+          "value": "协助丙"
+        },
+        {
+          "label": "施工清单",
+          "value": "点击查看文档"
+        },
+        {
+          "label": "施工交底资料",
+          "value": "施工资料"
+        },
+        {
+          "label": "调试交底资料",
+          "value": "历史调试资料"
+        },
+        {
+          "label": "关联子系统",
+          "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+        }
+      ],
+      "links": [
+        "https://example.com/checklist.pdf?x=1&y=2",
+        "https://example.com/construction.pdf"
+      ],
+      "projectLinks": [],
+      "contractLabels": 1,
+      "text": "创建时间\n2026-12-16 09:00\n工单标题\n共同字段核验\n工单状态\n待审核\n当前节点\n施工\n销售合同\nAKE-QA-001\n合同名称\n共同合同\n销售员\n可读销售姓名\n项目负责人\n地址匹配负责人\n运营方/管理方\n运营管理单位\n现场联系人\n现场联系人甲\n现场联系人联系方式\n总机转001（工作日）\n服务等级\nSLA-B\n施工要求\n需施工\n调试要求\n需调试\n验收要求\n线下验收-客户模板\n预期施工结束时间\n2026-12-17 10:30\n施工服务商\n施工甲\n调试服务商\n调试乙\n协助调试服务商\n协助丙\n施工清单\n点击查看文档\n施工交底资料\n施工资料\n调试交底资料\n历史调试资料\n关联子系统\n\nSYS-202612-000123\n\n停车系统 · 正式软件\n\n历史记录名称　历史子系统名称\n\n正式ParkCode　PARK-001\n\n来源ParkCode（待核实）　SOURCE-UNVERIFIED\n\n物料清单\n服务物料编码\t物料清单\nMAT-001\t物料一\n第二行\nMAT-002\t物料二\n已提交记录\n\n暂无已提交记录"
+    },
+    "home": {
+      "fields": [
+        {
+          "label": "工单标题",
+          "value": "共同字段核验"
+        },
+        {
+          "label": "当前节点",
+          "value": "施工"
+        },
+        {
+          "label": "项目名称",
+          "value": "正式关联项目"
+        },
+        {
+          "label": "销售合同",
+          "value": "AKE-QA-001"
+        },
+        {
+          "label": "合同名称",
+          "value": "共同合同"
+        },
+        {
+          "label": "销售员",
+          "value": "可读销售姓名"
+        },
+        {
+          "label": "服务等级",
+          "value": "SLA-B"
+        },
+        {
+          "label": "施工要求",
+          "value": "需施工"
+        },
+        {
+          "label": "调试要求",
+          "value": "需调试"
+        },
+        {
+          "label": "验收要求",
+          "value": "线下验收-客户模板"
+        },
+        {
+          "label": "预期施工开始时间",
+          "value": "2026-12-16 09:30"
+        },
+        {
+          "label": "预期施工结束时间",
+          "value": "2026-12-17 10:30"
+        },
+        {
+          "label": "施工清单",
+          "value": "点击查看文档"
+        },
+        {
+          "label": "施工交底资料",
+          "value": "施工资料"
+        },
+        {
+          "label": "调试交底资料",
+          "value": "历史调试资料"
+        },
+        {
+          "label": "服务地址",
+          "value": "广东省佛山市禅城区隔离地址 v1"
+        },
+        {
+          "label": "项目负责人",
+          "value": "地址匹配负责人"
+        },
+        {
+          "label": "运营方/管理方",
+          "value": "运营管理单位"
+        },
+        {
+          "label": "现场联系人",
+          "value": "现场联系人甲"
+        },
+        {
+          "label": "现场联系人联系方式",
+          "value": "总机转001（工作日）"
+        },
+        {
+          "label": "施工服务商",
+          "value": "施工甲"
+        },
+        {
+          "label": "调试服务商",
+          "value": "调试乙"
+        },
+        {
+          "label": "协助调试服务商",
+          "value": "协助丙"
+        },
+        {
+          "label": "工单状态",
+          "value": "待审核"
+        },
+        {
+          "label": "创建时间",
+          "value": "2026-12-16 09:00"
+        },
+        {
+          "label": "关联子系统",
+          "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+        }
+      ],
+      "links": [
+        "https://example.com/checklist.pdf?x=1&y=2",
+        "https://example.com/construction.pdf"
+      ],
+      "text": "工单标题\n共同字段核验\n当前节点\n施工\n项目名称\n正式关联项目\n销售合同\nAKE-QA-001\n合同名称\n共同合同\n销售员\n可读销售姓名\n服务等级\nSLA-B\n施工要求\n需施工\n调试要求\n需调试\n验收要求\n线下验收-客户模板\n预期施工开始时间\n2026-12-16 09:30\n预期施工结束时间\n2026-12-17 10:30\n施工清单\n点击查看文档\n施工交底资料\n施工资料\n调试交底资料\n历史调试资料\n服务地址\n广东省佛山市禅城区隔离地址 v1\n项目负责人\n地址匹配负责人\n运营方/管理方\n运营管理单位\n现场联系人\n现场联系人甲\n现场联系人联系方式\n总机转001（工作日）\n施工服务商\n施工甲\n调试服务商\n调试乙\n协助调试服务商\n协助丙\n工单状态\n待审核\n创建时间\n2026-12-16 09:00\n关联子系统\nSYS-202612-000123\n停车系统 · 正式软件\n历史记录名称　历史子系统名称\n正式ParkCode　PARK-001\n来源ParkCode（待核实）　SOURCE-UNVERIFIED\n物料清单\n服务物料编码\t物料清单\nMAT-001\t物料一\n第二行\nMAT-002\t物料二",
+      "overflow": false
+    }
+  },
+  "tests": [
+    {
+      "name": "pc-same-fields-links-390",
+      "pass": true
+    },
+    {
+      "name": "provider-same-fields-links-390",
+      "pass": true
+    },
+    {
+      "name": "association-same-fields-links-390",
+      "pass": true
+    },
+    {
+      "name": "mobile-same-fields-links-390",
+      "pass": true
+    },
+    {
+      "name": "compact-same-fields-links-390",
+      "pass": true
+    },
+    {
+      "name": "association-failure-retry-fresh-data",
+      "pass": true
+    },
+    {
+      "name": "association-403-no-field-leak",
+      "pass": true
+    },
+    {
+      "name": "home-list-click-common-fields-links-materials",
+      "pass": true
+    },
+    {
+      "name": "home-reload-reopens-latest-server-data",
+      "pass": true
+    },
+    {
+      "name": "home-unsafe-link-and-field-escaping",
+      "pass": true
+    },
+    {
+      "name": "urlOnly-pc",
+      "pass": true
+    },
+    {
+      "name": "urlOnly-provider",
+      "pass": true
+    },
+    {
+      "name": "urlOnly-association",
+      "pass": true
+    },
+    {
+      "name": "urlOnly-mobile",
+      "pass": true
+    },
+    {
+      "name": "urlOnly-compact",
+      "pass": true
+    },
+    {
+      "name": "urlOnly-home",
+      "pass": true
+    },
+    {
+      "name": "empty-pc",
+      "pass": true
+    },
+    {
+      "name": "empty-provider",
+      "pass": true
+    },
+    {
+      "name": "empty-association",
+      "pass": true
+    },
+    {
+      "name": "empty-mobile",
+      "pass": true
+    },
+    {
+      "name": "empty-compact",
+      "pass": true
+    },
+    {
+      "name": "empty-home",
+      "pass": true
+    },
+    {
+      "name": "noRequirements-pc",
+      "pass": true
+    },
+    {
+      "name": "noRequirements-provider",
+      "pass": true
+    },
+    {
+      "name": "noRequirements-association",
+      "pass": true
+    },
+    {
+      "name": "noRequirements-mobile",
+      "pass": true
+    },
+    {
+      "name": "noRequirements-compact",
+      "pass": true
+    },
+    {
+      "name": "noRequirements-home",
+      "pass": true
+    },
+    {
+      "name": "internal-coordinates-preserved-readonly-hidden",
+      "pass": true
+    }
+  ],
+  "variants": {
+    "urlOnly": {
+      "pc": {
+        "fields": [
+          {
+            "label": "项目名称",
+            "value": "正式关联项目"
+          },
+          {
+            "label": "销售合同",
+            "value": "AKE-QA-001"
+          },
+          {
+            "label": "合同名称",
+            "value": "共同合同"
+          },
+          {
+            "label": "服务等级",
+            "value": "SLA-B"
+          },
+          {
+            "label": "销售员",
+            "value": "可读销售姓名"
+          },
+          {
+            "label": "施工要求",
+            "value": "需施工"
+          },
+          {
+            "label": "调试要求",
+            "value": "需调试"
+          },
+          {
+            "label": "验收要求",
+            "value": "线下验收-客户模板"
+          },
+          {
+            "label": "关联子系统",
+            "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+          },
+          {
+            "label": "预期施工开始时间",
+            "value": "2026-12-16 09:30"
+          },
+          {
+            "label": "预期施工结束时间",
+            "value": "2026-12-17 10:30"
+          },
+          {
+            "label": "施工清单",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "施工交底资料",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "调试交底资料",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "服务地址",
+            "value": "广东省佛山市禅城区隔离地址 v3"
+          },
+          {
+            "label": "项目负责人",
+            "value": "地址匹配负责人"
+          },
+          {
+            "label": "运营方/管理方",
+            "value": "运营管理单位"
+          },
+          {
+            "label": "现场联系人",
+            "value": "现场联系人甲"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "总机转001（工作日）"
+          }
+        ],
+        "links": [
+          {
+            "url": "/delivery/projects/11111111-1111-4111-8111-111111111111",
+            "text": "正式关联项目"
+          },
+          {
+            "url": "https://example.com/checklist.pdf?x=1&y=2",
+            "text": "点击查看文档"
+          },
+          {
+            "url": "https://example.com/url-only-construction.pdf",
+            "text": "点击查看文档"
+          },
+          {
+            "url": "https://example.com/url-only-debug.pdf",
+            "text": "点击查看文档"
+          }
+        ],
+        "projectLinks": [
+          "/delivery/projects/11111111-1111-4111-8111-111111111111"
+        ],
+        "material": false,
+        "text": "基础信息项目名称正式关联项目销售合同AKE-QA-001合同名称共同合同服务等级SLA-B销售员可读销售姓名施工要求需施工调试要求需调试验收要求线下验收-客户模板关联子系统SYS-202612-000123停车系统 · 正式软件历史记录名称　历史子系统名称正式ParkCode　PARK-001来源ParkCode（待核实）　SOURCE-UNVERIFIED预期施工开始时间2026-12-16 09:30预期施工结束时间2026-12-17 10:30施工清单点击查看文档施工交底资料点击查看文档调试交底资料点击查看文档物料清单服务物料编码物料清单MAT-001物料一\n第二行MAT-002物料二服务商信息施工服务商施工甲调试服务商调试乙转派协助调试服务商协助丙转派服务信息服务地址广东省佛山市禅城区隔离地址 v3项目负责人地址匹配负责人运营方/管理方运营管理单位现场联系人现场联系人甲现场联系人联系方式总机转001（工作日）\n        \n        \n        "
+      },
+      "provider": {
+        "fields": [
+          {
+            "label": "项目名称",
+            "value": "正式关联项目"
+          },
+          {
+            "label": "销售合同",
+            "value": "AKE-QA-001"
+          },
+          {
+            "label": "合同名称",
+            "value": "共同合同"
+          },
+          {
+            "label": "服务等级",
+            "value": "SLA-B"
+          },
+          {
+            "label": "销售员",
+            "value": "可读销售姓名"
+          },
+          {
+            "label": "施工要求",
+            "value": "需施工"
+          },
+          {
+            "label": "调试要求",
+            "value": "需调试"
+          },
+          {
+            "label": "验收要求",
+            "value": "线下验收-客户模板"
+          },
+          {
+            "label": "关联子系统",
+            "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+          },
+          {
+            "label": "预期施工开始时间",
+            "value": "2026-12-16 09:30"
+          },
+          {
+            "label": "预期施工结束时间",
+            "value": "2026-12-17 10:30"
+          },
+          {
+            "label": "施工清单",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "施工交底资料",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "调试交底资料",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "服务地址",
+            "value": "广东省佛山市禅城区隔离地址 v3"
+          },
+          {
+            "label": "项目负责人",
+            "value": "地址匹配负责人"
+          },
+          {
+            "label": "运营方/管理方",
+            "value": "运营管理单位"
+          },
+          {
+            "label": "现场联系人",
+            "value": "现场联系人甲"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "总机转001（工作日）"
+          }
+        ],
+        "links": [
+          {
+            "url": "/delivery/projects/11111111-1111-4111-8111-111111111111",
+            "text": "正式关联项目"
+          },
+          {
+            "url": "https://example.com/checklist.pdf?x=1&y=2",
+            "text": "点击查看文档"
+          },
+          {
+            "url": "https://example.com/url-only-construction.pdf",
+            "text": "点击查看文档"
+          },
+          {
+            "url": "https://example.com/url-only-debug.pdf",
+            "text": "点击查看文档"
+          },
+          {
+            "url": "https://example.com/restricted.pdf",
+            "text": "验收附件.pdf"
+          }
+        ],
+        "projectLinks": [
+          "/delivery/projects/11111111-1111-4111-8111-111111111111"
+        ],
+        "material": false,
+        "text": "基础信息项目名称正式关联项目销售合同AKE-QA-001合同名称共同合同服务等级SLA-B销售员可读销售姓名施工要求需施工调试要求需调试验收要求线下验收-客户模板关联子系统SYS-202612-000123停车系统 · 正式软件历史记录名称　历史子系统名称正式ParkCode　PARK-001来源ParkCode（待核实）　SOURCE-UNVERIFIED预期施工开始时间2026-12-16 09:30预期施工结束时间2026-12-17 10:30施工清单点击查看文档施工交底资料点击查看文档调试交底资料点击查看文档物料清单服务物料编码物料清单MAT-001物料一\n第二行MAT-002物料二服务商信息施工服务商—调试服务商—协助调试服务商—工单号SC-QA-PARITY工单标题共同字段核验创建时间2026-12-16 09:00服务信息服务地址广东省佛山市禅城区隔离地址 v3项目负责人地址匹配负责人运营方/管理方运营管理单位现场联系人现场联系人甲现场联系人联系方式总机转001（工作日）验收附件验收附件.pdf\n        \n        \n        "
+      },
+      "association": {
+        "fields": [
+          {
+            "label": "项目名称",
+            "value": "正式关联项目"
+          },
+          {
+            "label": "销售合同",
+            "value": "AKE-QA-001"
+          },
+          {
+            "label": "合同名称",
+            "value": "共同合同"
+          },
+          {
+            "label": "服务等级",
+            "value": "SLA-B"
+          },
+          {
+            "label": "销售员",
+            "value": "可读销售姓名"
+          },
+          {
+            "label": "施工要求",
+            "value": "需施工"
+          },
+          {
+            "label": "调试要求",
+            "value": "需调试"
+          },
+          {
+            "label": "验收要求",
+            "value": "线下验收-客户模板"
+          },
+          {
+            "label": "关联子系统",
+            "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+          },
+          {
+            "label": "预期施工开始时间",
+            "value": "2026-12-16 09:30"
+          },
+          {
+            "label": "预期施工结束时间",
+            "value": "2026-12-17 10:30"
+          },
+          {
+            "label": "施工清单",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "施工交底资料",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "调试交底资料",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "服务地址",
+            "value": "广东省佛山市禅城区隔离地址 v3"
+          },
+          {
+            "label": "项目负责人",
+            "value": "地址匹配负责人"
+          },
+          {
+            "label": "运营方/管理方",
+            "value": "运营管理单位"
+          },
+          {
+            "label": "现场联系人",
+            "value": "现场联系人甲"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "总机转001（工作日）"
+          }
+        ],
+        "links": [
+          {
+            "url": "/delivery/tickets/delivery",
+            "text": "返回交付工单"
+          },
+          {
+            "url": "https://example.com/checklist.pdf?x=1&y=2",
+            "text": "点击查看文档"
+          },
+          {
+            "url": "https://example.com/url-only-construction.pdf",
+            "text": "点击查看文档"
+          },
+          {
+            "url": "https://example.com/url-only-debug.pdf",
+            "text": "点击查看文档"
+          }
+        ],
+        "projectLinks": [],
+        "material": false,
+        "text": "返回交付工单关联合同与项目已完成SC-QA-PARITY · 办理人：隔离办理人工单号SC-QA-PARITY创建时间2026-12-16 09:00工单标题共同字段核验工单状态待审核当前节点施工施工服务商施工甲调试服务商调试乙协助调试服务商协助丙基础信息项目名称正式关联项目销售合同AKE-QA-001合同名称共同合同服务等级SLA-B销售员可读销售姓名施工要求需施工调试要求需调试验收要求线下验收-客户模板关联子系统SYS-202612-000123停车系统 · 正式软件历史记录名称　历史子系统名称正式ParkCode　PARK-001来源ParkCode（待核实）　SOURCE-UNVERIFIED预期施工开始时间2026-12-16 09:30预期施工结束时间2026-12-17 10:30施工清单点击查看文档施工交底资料点击查看文档调试交底资料点击查看文档物料清单服务物料编码物料清单MAT-001物料一\n第二行MAT-002物料二服务信息服务地址广东省佛山市禅城区隔离地址 v3项目负责人地址匹配负责人运营方/管理方运营管理单位现场联系人现场联系人甲现场联系人联系方式总机转001（工作日）已关联并自动回填工单。\n        \n        \n        "
+      },
+      "mobile": {
+        "fields": [
+          {
+            "label": "工单号",
+            "value": "SC-QA-PARITY"
+          },
+          {
+            "label": "创建时间",
+            "value": "2026-12-16 09:00"
+          },
+          {
+            "label": "工单标题",
+            "value": "共同字段核验"
+          },
+          {
+            "label": "工单状态",
+            "value": "待审核"
+          },
+          {
+            "label": "当前节点",
+            "value": "施工"
+          },
+          {
+            "label": "项目名称",
+            "value": "正式关联项目"
+          },
+          {
+            "label": "销售合同",
+            "value": "AKE-QA-001"
+          },
+          {
+            "label": "合同名称",
+            "value": "共同合同"
+          },
+          {
+            "label": "销售员",
+            "value": "可读销售姓名"
+          },
+          {
+            "label": "服务地址",
+            "value": "广东省佛山市禅城区隔离地址 v3"
+          },
+          {
+            "label": "项目负责人",
+            "value": "地址匹配负责人"
+          },
+          {
+            "label": "运营方/管理方",
+            "value": "运营管理单位"
+          },
+          {
+            "label": "现场联系人",
+            "value": "现场联系人甲"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "总机转001（工作日）"
+          },
+          {
+            "label": "服务等级",
+            "value": "SLA-B"
+          },
+          {
+            "label": "施工要求",
+            "value": "需施工"
+          },
+          {
+            "label": "调试要求",
+            "value": "需调试"
+          },
+          {
+            "label": "验收要求",
+            "value": "线下验收-客户模板"
+          },
+          {
+            "label": "预期施工开始时间",
+            "value": "2026-12-16 09:30"
+          },
+          {
+            "label": "预期施工结束时间",
+            "value": "2026-12-17 10:30"
+          },
+          {
+            "label": "施工服务商",
+            "value": "施工甲"
+          },
+          {
+            "label": "调试服务商",
+            "value": "调试乙"
+          },
+          {
+            "label": "协助调试服务商",
+            "value": "协助丙"
+          },
+          {
+            "label": "施工清单",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "施工交底资料",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "调试交底资料",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "关联子系统",
+            "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+          }
+        ],
+        "links": [
+          {
+            "url": "https://example.com/checklist.pdf?x=1&y=2",
+            "text": "点击查看文档"
+          },
+          {
+            "url": "https://example.com/url-only-construction.pdf",
+            "text": "点击查看文档"
+          },
+          {
+            "url": "https://example.com/url-only-debug.pdf",
+            "text": "点击查看文档"
+          }
+        ],
+        "projectLinks": [],
+        "material": true,
+        "text": "工单详情工单号SC-QA-PARITY创建时间2026-12-16 09:00工单标题共同字段核验工单状态待审核当前节点施工项目名称正式关联项目销售合同AKE-QA-001合同名称共同合同销售员可读销售姓名服务地址广东省佛山市禅城区隔离地址 v3项目负责人地址匹配负责人运营方/管理方运营管理单位现场联系人现场联系人甲现场联系人联系方式总机转001（工作日）服务等级SLA-B施工要求需施工调试要求需调试验收要求线下验收-客户模板预期施工开始时间2026-12-16 09:30预期施工结束时间2026-12-17 10:30施工服务商施工甲调试服务商调试乙协助调试服务商协助丙施工清单点击查看文档施工交底资料点击查看文档调试交底资料点击查看文档关联子系统SYS-202612-000123停车系统 · 正式软件历史记录名称　历史子系统名称正式ParkCode　PARK-001来源ParkCode（待核实）　SOURCE-UNVERIFIED物料清单服务物料编码物料清单MAT-001物料一\n第二行MAT-002物料二已提交记录暂无已提交记录\n        \n        \n        "
+      },
+      "compact": {
+        "fields": [
+          {
+            "label": "创建时间",
+            "value": "2026-12-16 09:00"
+          },
+          {
+            "label": "工单标题",
+            "value": "共同字段核验"
+          },
+          {
+            "label": "工单状态",
+            "value": "待审核"
+          },
+          {
+            "label": "当前节点",
+            "value": "施工"
+          },
+          {
+            "label": "销售合同",
+            "value": "AKE-QA-001"
+          },
+          {
+            "label": "合同名称",
+            "value": "共同合同"
+          },
+          {
+            "label": "销售员",
+            "value": "可读销售姓名"
+          },
+          {
+            "label": "项目负责人",
+            "value": "地址匹配负责人"
+          },
+          {
+            "label": "运营方/管理方",
+            "value": "运营管理单位"
+          },
+          {
+            "label": "现场联系人",
+            "value": "现场联系人甲"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "总机转001（工作日）"
+          },
+          {
+            "label": "服务等级",
+            "value": "SLA-B"
+          },
+          {
+            "label": "施工要求",
+            "value": "需施工"
+          },
+          {
+            "label": "调试要求",
+            "value": "需调试"
+          },
+          {
+            "label": "验收要求",
+            "value": "线下验收-客户模板"
+          },
+          {
+            "label": "预期施工结束时间",
+            "value": "2026-12-17 10:30"
+          },
+          {
+            "label": "施工服务商",
+            "value": "施工甲"
+          },
+          {
+            "label": "调试服务商",
+            "value": "调试乙"
+          },
+          {
+            "label": "协助调试服务商",
+            "value": "协助丙"
+          },
+          {
+            "label": "施工清单",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "施工交底资料",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "调试交底资料",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "关联子系统",
+            "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+          }
+        ],
+        "links": [
+          {
+            "url": "https://example.com/checklist.pdf?x=1&y=2",
+            "text": "点击查看文档"
+          },
+          {
+            "url": "https://example.com/url-only-construction.pdf",
+            "text": "点击查看文档"
+          },
+          {
+            "url": "https://example.com/url-only-debug.pdf",
+            "text": "点击查看文档"
+          }
+        ],
+        "projectLinks": [],
+        "material": true,
+        "text": "创建时间2026-12-16 09:00工单标题共同字段核验工单状态待审核当前节点施工销售合同AKE-QA-001合同名称共同合同销售员可读销售姓名项目负责人地址匹配负责人运营方/管理方运营管理单位现场联系人现场联系人甲现场联系人联系方式总机转001（工作日）服务等级SLA-B施工要求需施工调试要求需调试验收要求线下验收-客户模板预期施工结束时间2026-12-17 10:30施工服务商施工甲调试服务商调试乙协助调试服务商协助丙施工清单点击查看文档施工交底资料点击查看文档调试交底资料点击查看文档关联子系统SYS-202612-000123停车系统 · 正式软件历史记录名称　历史子系统名称正式ParkCode　PARK-001来源ParkCode（待核实）　SOURCE-UNVERIFIED物料清单服务物料编码物料清单MAT-001物料一\n第二行MAT-002物料二已提交记录暂无已提交记录\n        \n        \n        "
+      },
+      "home": {
+        "fields": [
+          {
+            "label": "工单标题",
+            "value": "共同字段核验"
+          },
+          {
+            "label": "当前节点",
+            "value": "施工"
+          },
+          {
+            "label": "项目名称",
+            "value": "正式关联项目"
+          },
+          {
+            "label": "销售合同",
+            "value": "AKE-QA-001"
+          },
+          {
+            "label": "合同名称",
+            "value": "共同合同"
+          },
+          {
+            "label": "销售员",
+            "value": "可读销售姓名"
+          },
+          {
+            "label": "服务等级",
+            "value": "SLA-B"
+          },
+          {
+            "label": "施工要求",
+            "value": "需施工"
+          },
+          {
+            "label": "调试要求",
+            "value": "需调试"
+          },
+          {
+            "label": "验收要求",
+            "value": "线下验收-客户模板"
+          },
+          {
+            "label": "预期施工开始时间",
+            "value": "2026-12-16 09:30"
+          },
+          {
+            "label": "预期施工结束时间",
+            "value": "2026-12-17 10:30"
+          },
+          {
+            "label": "施工清单",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "施工交底资料",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "调试交底资料",
+            "value": "点击查看文档"
+          },
+          {
+            "label": "服务地址",
+            "value": "广东省佛山市禅城区隔离地址 v3"
+          },
+          {
+            "label": "项目负责人",
+            "value": "地址匹配负责人"
+          },
+          {
+            "label": "运营方/管理方",
+            "value": "运营管理单位"
+          },
+          {
+            "label": "现场联系人",
+            "value": "现场联系人甲"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "总机转001（工作日）"
+          },
+          {
+            "label": "施工服务商",
+            "value": "施工甲"
+          },
+          {
+            "label": "调试服务商",
+            "value": "调试乙"
+          },
+          {
+            "label": "协助调试服务商",
+            "value": "协助丙"
+          },
+          {
+            "label": "工单状态",
+            "value": "待审核"
+          },
+          {
+            "label": "创建时间",
+            "value": "2026-12-16 09:00"
+          },
+          {
+            "label": "关联子系统",
+            "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+          }
+        ],
+        "links": [
+          {
+            "url": "https://example.com/checklist.pdf?x=1&y=2",
+            "text": "点击查看文档"
+          },
+          {
+            "url": "https://example.com/url-only-construction.pdf",
+            "text": "点击查看文档"
+          },
+          {
+            "url": "https://example.com/url-only-debug.pdf",
+            "text": "点击查看文档"
+          }
+        ],
+        "projectLinks": [],
+        "material": true,
+        "text": "工单标题共同字段核验当前节点施工项目名称正式关联项目销售合同AKE-QA-001合同名称共同合同销售员可读销售姓名服务等级SLA-B施工要求需施工调试要求需调试验收要求线下验收-客户模板预期施工开始时间2026-12-16 09:30预期施工结束时间2026-12-17 10:30施工清单点击查看文档施工交底资料点击查看文档调试交底资料点击查看文档服务地址广东省佛山市禅城区隔离地址 v3项目负责人地址匹配负责人运营方/管理方运营管理单位现场联系人现场联系人甲现场联系人联系方式总机转001（工作日）施工服务商施工甲调试服务商调试乙协助调试服务商协助丙工单状态待审核创建时间2026-12-16 09:00关联子系统SYS-202612-000123停车系统 · 正式软件历史记录名称　历史子系统名称正式ParkCode　PARK-001来源ParkCode（待核实）　SOURCE-UNVERIFIED物料清单服务物料编码物料清单MAT-001物料一\n第二行MAT-002物料二"
+      }
+    },
+    "empty": {
+      "pc": {
+        "fields": [
+          {
+            "label": "项目名称",
+            "value": "尚未关联项目"
+          },
+          {
+            "label": "销售合同",
+            "value": "—"
+          },
+          {
+            "label": "合同名称",
+            "value": "—"
+          },
+          {
+            "label": "服务等级",
+            "value": "—"
+          },
+          {
+            "label": "销售员",
+            "value": "—"
+          },
+          {
+            "label": "施工要求",
+            "value": "—"
+          },
+          {
+            "label": "调试要求",
+            "value": "—"
+          },
+          {
+            "label": "验收要求",
+            "value": "—"
+          },
+          {
+            "label": "关联子系统",
+            "value": "尚未关联子系统"
+          },
+          {
+            "label": "预期施工开始时间",
+            "value": "—"
+          },
+          {
+            "label": "预期施工结束时间",
+            "value": "—"
+          },
+          {
+            "label": "施工清单",
+            "value": "—"
+          },
+          {
+            "label": "施工交底资料",
+            "value": "—"
+          },
+          {
+            "label": "调试交底资料",
+            "value": "—"
+          },
+          {
+            "label": "服务地址",
+            "value": "广东省佛山市禅城区隔离地址 v3"
+          },
+          {
+            "label": "项目负责人",
+            "value": "—"
+          },
+          {
+            "label": "运营方/管理方",
+            "value": "—"
+          },
+          {
+            "label": "现场联系人",
+            "value": "—"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "—"
+          }
+        ],
+        "links": [],
+        "projectLinks": [],
+        "material": false,
+        "text": "基础信息项目名称尚未关联项目销售合同—合同名称—服务等级—销售员—施工要求—调试要求—验收要求—关联子系统尚未关联子系统预期施工开始时间—预期施工结束时间—施工清单—施工交底资料—调试交底资料—物料清单暂未同步物料明细服务商信息施工服务商无需施工调试服务商未指定转派协助调试服务商未指定转派服务信息服务地址广东省佛山市禅城区隔离地址 v3项目负责人—运营方/管理方—现场联系人—现场联系人联系方式—\n        \n        \n        "
+      },
+      "provider": {
+        "fields": [
+          {
+            "label": "项目名称",
+            "value": "尚未关联项目"
+          },
+          {
+            "label": "销售合同",
+            "value": "—"
+          },
+          {
+            "label": "合同名称",
+            "value": "—"
+          },
+          {
+            "label": "服务等级",
+            "value": "—"
+          },
+          {
+            "label": "销售员",
+            "value": "—"
+          },
+          {
+            "label": "施工要求",
+            "value": "—"
+          },
+          {
+            "label": "调试要求",
+            "value": "—"
+          },
+          {
+            "label": "验收要求",
+            "value": "—"
+          },
+          {
+            "label": "关联子系统",
+            "value": "尚未关联子系统"
+          },
+          {
+            "label": "预期施工开始时间",
+            "value": "—"
+          },
+          {
+            "label": "预期施工结束时间",
+            "value": "—"
+          },
+          {
+            "label": "施工清单",
+            "value": "—"
+          },
+          {
+            "label": "施工交底资料",
+            "value": "—"
+          },
+          {
+            "label": "调试交底资料",
+            "value": "—"
+          },
+          {
+            "label": "服务地址",
+            "value": "广东省佛山市禅城区隔离地址 v3"
+          },
+          {
+            "label": "项目负责人",
+            "value": "—"
+          },
+          {
+            "label": "运营方/管理方",
+            "value": "—"
+          },
+          {
+            "label": "现场联系人",
+            "value": "—"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "—"
+          }
+        ],
+        "links": [
+          {
+            "url": "https://example.com/restricted.pdf",
+            "text": "验收附件.pdf"
+          }
+        ],
+        "projectLinks": [],
+        "material": false,
+        "text": "基础信息项目名称尚未关联项目销售合同—合同名称—服务等级—销售员—施工要求—调试要求—验收要求—关联子系统尚未关联子系统预期施工开始时间—预期施工结束时间—施工清单—施工交底资料—调试交底资料—物料清单暂未同步物料明细服务商信息施工服务商—调试服务商—协助调试服务商—工单号SC-QA-PARITY工单标题共同字段核验创建时间2026-12-16 09:00服务信息服务地址广东省佛山市禅城区隔离地址 v3项目负责人—运营方/管理方—现场联系人—现场联系人联系方式—验收附件验收附件.pdf\n        \n        \n        "
+      },
+      "association": {
+        "fields": [
+          {
+            "label": "项目名称",
+            "value": "尚未关联项目"
+          },
+          {
+            "label": "销售合同",
+            "value": "—"
+          },
+          {
+            "label": "合同名称",
+            "value": "—"
+          },
+          {
+            "label": "服务等级",
+            "value": "—"
+          },
+          {
+            "label": "销售员",
+            "value": "—"
+          },
+          {
+            "label": "施工要求",
+            "value": "—"
+          },
+          {
+            "label": "调试要求",
+            "value": "—"
+          },
+          {
+            "label": "验收要求",
+            "value": "—"
+          },
+          {
+            "label": "关联子系统",
+            "value": "尚未关联子系统"
+          },
+          {
+            "label": "预期施工开始时间",
+            "value": "—"
+          },
+          {
+            "label": "预期施工结束时间",
+            "value": "—"
+          },
+          {
+            "label": "施工清单",
+            "value": "—"
+          },
+          {
+            "label": "施工交底资料",
+            "value": "—"
+          },
+          {
+            "label": "调试交底资料",
+            "value": "—"
+          },
+          {
+            "label": "服务地址",
+            "value": "广东省佛山市禅城区隔离地址 v3"
+          },
+          {
+            "label": "项目负责人",
+            "value": "—"
+          },
+          {
+            "label": "运营方/管理方",
+            "value": "—"
+          },
+          {
+            "label": "现场联系人",
+            "value": "—"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "—"
+          }
+        ],
+        "links": [
+          {
+            "url": "/delivery/tickets/delivery",
+            "text": "返回交付工单"
+          }
+        ],
+        "projectLinks": [],
+        "material": false,
+        "text": "返回交付工单关联合同与项目已完成SC-QA-PARITY · 办理人：隔离办理人工单号SC-QA-PARITY创建时间2026-12-16 09:00工单标题共同字段核验工单状态待审核当前节点施工施工服务商—调试服务商—协助调试服务商—基础信息项目名称尚未关联项目销售合同—合同名称—服务等级—销售员—施工要求—调试要求—验收要求—关联子系统尚未关联子系统预期施工开始时间—预期施工结束时间—施工清单—施工交底资料—调试交底资料—物料清单暂未同步物料明细服务信息服务地址广东省佛山市禅城区隔离地址 v3项目负责人—运营方/管理方—现场联系人—现场联系人联系方式—已关联并自动回填工单。\n        \n        \n        "
+      },
+      "mobile": {
+        "fields": [
+          {
+            "label": "工单号",
+            "value": "SC-QA-PARITY"
+          },
+          {
+            "label": "创建时间",
+            "value": "2026-12-16 09:00"
+          },
+          {
+            "label": "工单标题",
+            "value": "共同字段核验"
+          },
+          {
+            "label": "工单状态",
+            "value": "待审核"
+          },
+          {
+            "label": "当前节点",
+            "value": "施工"
+          },
+          {
+            "label": "项目名称",
+            "value": "尚未关联项目"
+          },
+          {
+            "label": "服务地址",
+            "value": "广东省佛山市禅城区隔离地址 v3"
+          },
+          {
+            "label": "项目负责人",
+            "value": "—"
+          },
+          {
+            "label": "现场联系人",
+            "value": "—"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "—"
+          },
+          {
+            "label": "施工要求",
+            "value": "—"
+          },
+          {
+            "label": "调试要求",
+            "value": "—"
+          },
+          {
+            "label": "验收要求",
+            "value": "—"
+          }
+        ],
+        "links": [],
+        "projectLinks": [],
+        "material": false,
+        "text": "工单详情工单号SC-QA-PARITY创建时间2026-12-16 09:00工单标题共同字段核验工单状态待审核当前节点施工项目名称尚未关联项目服务地址广东省佛山市禅城区隔离地址 v3项目负责人—现场联系人—现场联系人联系方式—施工要求—调试要求—验收要求—已提交记录暂无已提交记录\n        \n        \n        "
+      },
+      "compact": {
+        "fields": [
+          {
+            "label": "创建时间",
+            "value": "2026-12-16 09:00"
+          },
+          {
+            "label": "工单标题",
+            "value": "共同字段核验"
+          },
+          {
+            "label": "工单状态",
+            "value": "待审核"
+          },
+          {
+            "label": "当前节点",
+            "value": "施工"
+          },
+          {
+            "label": "项目负责人",
+            "value": "—"
+          },
+          {
+            "label": "现场联系人",
+            "value": "—"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "—"
+          },
+          {
+            "label": "施工要求",
+            "value": "—"
+          },
+          {
+            "label": "调试要求",
+            "value": "—"
+          },
+          {
+            "label": "验收要求",
+            "value": "—"
+          }
+        ],
+        "links": [],
+        "projectLinks": [],
+        "material": false,
+        "text": "创建时间2026-12-16 09:00工单标题共同字段核验工单状态待审核当前节点施工项目负责人—现场联系人—现场联系人联系方式—施工要求—调试要求—验收要求—已提交记录暂无已提交记录\n        \n        \n        "
+      },
+      "home": {
+        "fields": [
+          {
+            "label": "工单标题",
+            "value": "共同字段核验"
+          },
+          {
+            "label": "当前节点",
+            "value": "施工"
+          },
+          {
+            "label": "项目名称",
+            "value": "尚未关联项目"
+          },
+          {
+            "label": "销售合同",
+            "value": "—"
+          },
+          {
+            "label": "合同名称",
+            "value": "—"
+          },
+          {
+            "label": "销售员",
+            "value": "—"
+          },
+          {
+            "label": "服务等级",
+            "value": "—"
+          },
+          {
+            "label": "施工要求",
+            "value": "—"
+          },
+          {
+            "label": "调试要求",
+            "value": "—"
+          },
+          {
+            "label": "验收要求",
+            "value": "—"
+          },
+          {
+            "label": "预期施工开始时间",
+            "value": "—"
+          },
+          {
+            "label": "预期施工结束时间",
+            "value": "—"
+          },
+          {
+            "label": "施工清单",
+            "value": "—"
+          },
+          {
+            "label": "施工交底资料",
+            "value": "—"
+          },
+          {
+            "label": "调试交底资料",
+            "value": "—"
+          },
+          {
+            "label": "服务地址",
+            "value": "广东省佛山市禅城区隔离地址 v3"
+          },
+          {
+            "label": "项目负责人",
+            "value": "—"
+          },
+          {
+            "label": "运营方/管理方",
+            "value": "—"
+          },
+          {
+            "label": "现场联系人",
+            "value": "—"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "—"
+          },
+          {
+            "label": "施工服务商",
+            "value": "—"
+          },
+          {
+            "label": "调试服务商",
+            "value": "—"
+          },
+          {
+            "label": "协助调试服务商",
+            "value": "—"
+          },
+          {
+            "label": "工单状态",
+            "value": "待审核"
+          },
+          {
+            "label": "创建时间",
+            "value": "2026-12-16 09:00"
+          },
+          {
+            "label": "关联子系统",
+            "value": "尚未关联子系统"
+          }
+        ],
+        "links": [],
+        "projectLinks": [],
+        "material": true,
+        "text": "工单标题共同字段核验当前节点施工项目名称尚未关联项目销售合同—合同名称—销售员—服务等级—施工要求—调试要求—验收要求—预期施工开始时间—预期施工结束时间—施工清单—施工交底资料—调试交底资料—服务地址广东省佛山市禅城区隔离地址 v3项目负责人—运营方/管理方—现场联系人—现场联系人联系方式—施工服务商—调试服务商—协助调试服务商—工单状态待审核创建时间2026-12-16 09:00关联子系统尚未关联子系统物料清单暂未同步物料明细"
+      }
+    },
+    "noRequirements": {
+      "pc": {
+        "fields": [
+          {
+            "label": "项目名称",
+            "value": "正式关联项目"
+          },
+          {
+            "label": "销售合同",
+            "value": "AKE-QA-001"
+          },
+          {
+            "label": "合同名称",
+            "value": "共同合同"
+          },
+          {
+            "label": "服务等级",
+            "value": "SLA-B"
+          },
+          {
+            "label": "销售员",
+            "value": "可读销售姓名"
+          },
+          {
+            "label": "施工要求",
+            "value": "无需施工"
+          },
+          {
+            "label": "调试要求",
+            "value": "无需调试"
+          },
+          {
+            "label": "验收要求",
+            "value": "线下验收-客户模板"
+          },
+          {
+            "label": "关联子系统",
+            "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+          },
+          {
+            "label": "预期施工开始时间",
+            "value": "—"
+          },
+          {
+            "label": "预期施工结束时间",
+            "value": "—"
+          },
+          {
+            "label": "施工清单",
+            "value": "—"
+          },
+          {
+            "label": "施工交底资料",
+            "value": "无需施工"
+          },
+          {
+            "label": "调试交底资料",
+            "value": "无需调试"
+          },
+          {
+            "label": "服务地址",
+            "value": "广东省佛山市禅城区隔离地址 v3"
+          },
+          {
+            "label": "项目负责人",
+            "value": "地址匹配负责人"
+          },
+          {
+            "label": "运营方/管理方",
+            "value": "运营管理单位"
+          },
+          {
+            "label": "现场联系人",
+            "value": "现场联系人甲"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "总机转001（工作日）"
+          }
+        ],
+        "links": [
+          {
+            "url": "/delivery/projects/11111111-1111-4111-8111-111111111111",
+            "text": "正式关联项目"
+          }
+        ],
+        "projectLinks": [
+          "/delivery/projects/11111111-1111-4111-8111-111111111111"
+        ],
+        "material": false,
+        "text": "基础信息项目名称正式关联项目销售合同AKE-QA-001合同名称共同合同服务等级SLA-B销售员可读销售姓名施工要求无需施工调试要求无需调试验收要求线下验收-客户模板关联子系统SYS-202612-000123停车系统 · 正式软件历史记录名称　历史子系统名称正式ParkCode　PARK-001来源ParkCode（待核实）　SOURCE-UNVERIFIED预期施工开始时间—预期施工结束时间—施工清单—施工交底资料无需施工调试交底资料无需调试物料清单服务物料编码物料清单MAT-001物料一\n第二行MAT-002物料二服务商信息施工服务商无需施工调试服务商无需调试协助调试服务商无需调试服务信息服务地址广东省佛山市禅城区隔离地址 v3项目负责人地址匹配负责人运营方/管理方运营管理单位现场联系人现场联系人甲现场联系人联系方式总机转001（工作日）\n        \n        \n        "
+      },
+      "provider": {
+        "fields": [
+          {
+            "label": "项目名称",
+            "value": "正式关联项目"
+          },
+          {
+            "label": "销售合同",
+            "value": "AKE-QA-001"
+          },
+          {
+            "label": "合同名称",
+            "value": "共同合同"
+          },
+          {
+            "label": "服务等级",
+            "value": "SLA-B"
+          },
+          {
+            "label": "销售员",
+            "value": "可读销售姓名"
+          },
+          {
+            "label": "施工要求",
+            "value": "无需施工"
+          },
+          {
+            "label": "调试要求",
+            "value": "无需调试"
+          },
+          {
+            "label": "验收要求",
+            "value": "线下验收-客户模板"
+          },
+          {
+            "label": "关联子系统",
+            "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+          },
+          {
+            "label": "预期施工开始时间",
+            "value": "—"
+          },
+          {
+            "label": "预期施工结束时间",
+            "value": "—"
+          },
+          {
+            "label": "施工清单",
+            "value": "—"
+          },
+          {
+            "label": "施工交底资料",
+            "value": "无需施工"
+          },
+          {
+            "label": "调试交底资料",
+            "value": "无需调试"
+          },
+          {
+            "label": "服务地址",
+            "value": "广东省佛山市禅城区隔离地址 v3"
+          },
+          {
+            "label": "项目负责人",
+            "value": "地址匹配负责人"
+          },
+          {
+            "label": "运营方/管理方",
+            "value": "运营管理单位"
+          },
+          {
+            "label": "现场联系人",
+            "value": "现场联系人甲"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "总机转001（工作日）"
+          }
+        ],
+        "links": [
+          {
+            "url": "/delivery/projects/11111111-1111-4111-8111-111111111111",
+            "text": "正式关联项目"
+          },
+          {
+            "url": "https://example.com/restricted.pdf",
+            "text": "验收附件.pdf"
+          }
+        ],
+        "projectLinks": [
+          "/delivery/projects/11111111-1111-4111-8111-111111111111"
+        ],
+        "material": false,
+        "text": "基础信息项目名称正式关联项目销售合同AKE-QA-001合同名称共同合同服务等级SLA-B销售员可读销售姓名施工要求无需施工调试要求无需调试验收要求线下验收-客户模板关联子系统SYS-202612-000123停车系统 · 正式软件历史记录名称　历史子系统名称正式ParkCode　PARK-001来源ParkCode（待核实）　SOURCE-UNVERIFIED预期施工开始时间—预期施工结束时间—施工清单—施工交底资料无需施工调试交底资料无需调试物料清单服务物料编码物料清单MAT-001物料一\n第二行MAT-002物料二服务商信息施工服务商—调试服务商—协助调试服务商—工单号SC-QA-PARITY工单标题共同字段核验创建时间2026-12-16 09:00服务信息服务地址广东省佛山市禅城区隔离地址 v3项目负责人地址匹配负责人运营方/管理方运营管理单位现场联系人现场联系人甲现场联系人联系方式总机转001（工作日）验收附件验收附件.pdf\n        \n        \n        "
+      },
+      "association": {
+        "fields": [
+          {
+            "label": "项目名称",
+            "value": "正式关联项目"
+          },
+          {
+            "label": "销售合同",
+            "value": "AKE-QA-001"
+          },
+          {
+            "label": "合同名称",
+            "value": "共同合同"
+          },
+          {
+            "label": "服务等级",
+            "value": "SLA-B"
+          },
+          {
+            "label": "销售员",
+            "value": "可读销售姓名"
+          },
+          {
+            "label": "施工要求",
+            "value": "无需施工"
+          },
+          {
+            "label": "调试要求",
+            "value": "无需调试"
+          },
+          {
+            "label": "验收要求",
+            "value": "线下验收-客户模板"
+          },
+          {
+            "label": "关联子系统",
+            "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+          },
+          {
+            "label": "预期施工开始时间",
+            "value": "—"
+          },
+          {
+            "label": "预期施工结束时间",
+            "value": "—"
+          },
+          {
+            "label": "施工清单",
+            "value": "—"
+          },
+          {
+            "label": "施工交底资料",
+            "value": "无需施工"
+          },
+          {
+            "label": "调试交底资料",
+            "value": "无需调试"
+          },
+          {
+            "label": "服务地址",
+            "value": "广东省佛山市禅城区隔离地址 v3"
+          },
+          {
+            "label": "项目负责人",
+            "value": "地址匹配负责人"
+          },
+          {
+            "label": "运营方/管理方",
+            "value": "运营管理单位"
+          },
+          {
+            "label": "现场联系人",
+            "value": "现场联系人甲"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "总机转001（工作日）"
+          }
+        ],
+        "links": [
+          {
+            "url": "/delivery/tickets/delivery",
+            "text": "返回交付工单"
+          }
+        ],
+        "projectLinks": [],
+        "material": false,
+        "text": "返回交付工单关联合同与项目已完成SC-QA-PARITY · 办理人：隔离办理人工单号SC-QA-PARITY创建时间2026-12-16 09:00工单标题共同字段核验工单状态待审核当前节点施工施工服务商—调试服务商—协助调试服务商—基础信息项目名称正式关联项目销售合同AKE-QA-001合同名称共同合同服务等级SLA-B销售员可读销售姓名施工要求无需施工调试要求无需调试验收要求线下验收-客户模板关联子系统SYS-202612-000123停车系统 · 正式软件历史记录名称　历史子系统名称正式ParkCode　PARK-001来源ParkCode（待核实）　SOURCE-UNVERIFIED预期施工开始时间—预期施工结束时间—施工清单—施工交底资料无需施工调试交底资料无需调试物料清单服务物料编码物料清单MAT-001物料一\n第二行MAT-002物料二服务信息服务地址广东省佛山市禅城区隔离地址 v3项目负责人地址匹配负责人运营方/管理方运营管理单位现场联系人现场联系人甲现场联系人联系方式总机转001（工作日）已关联并自动回填工单。\n        \n        \n        "
+      },
+      "mobile": {
+        "fields": [
+          {
+            "label": "工单号",
+            "value": "SC-QA-PARITY"
+          },
+          {
+            "label": "创建时间",
+            "value": "2026-12-16 09:00"
+          },
+          {
+            "label": "工单标题",
+            "value": "共同字段核验"
+          },
+          {
+            "label": "工单状态",
+            "value": "待审核"
+          },
+          {
+            "label": "当前节点",
+            "value": "施工"
+          },
+          {
+            "label": "项目名称",
+            "value": "正式关联项目"
+          },
+          {
+            "label": "销售合同",
+            "value": "AKE-QA-001"
+          },
+          {
+            "label": "合同名称",
+            "value": "共同合同"
+          },
+          {
+            "label": "销售员",
+            "value": "可读销售姓名"
+          },
+          {
+            "label": "服务地址",
+            "value": "广东省佛山市禅城区隔离地址 v3"
+          },
+          {
+            "label": "项目负责人",
+            "value": "地址匹配负责人"
+          },
+          {
+            "label": "运营方/管理方",
+            "value": "运营管理单位"
+          },
+          {
+            "label": "现场联系人",
+            "value": "现场联系人甲"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "总机转001（工作日）"
+          },
+          {
+            "label": "服务等级",
+            "value": "SLA-B"
+          },
+          {
+            "label": "施工要求",
+            "value": "无需施工"
+          },
+          {
+            "label": "调试要求",
+            "value": "无需调试"
+          },
+          {
+            "label": "验收要求",
+            "value": "线下验收-客户模板"
+          },
+          {
+            "label": "关联子系统",
+            "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+          }
+        ],
+        "links": [],
+        "projectLinks": [],
+        "material": true,
+        "text": "工单详情工单号SC-QA-PARITY创建时间2026-12-16 09:00工单标题共同字段核验工单状态待审核当前节点施工项目名称正式关联项目销售合同AKE-QA-001合同名称共同合同销售员可读销售姓名服务地址广东省佛山市禅城区隔离地址 v3项目负责人地址匹配负责人运营方/管理方运营管理单位现场联系人现场联系人甲现场联系人联系方式总机转001（工作日）服务等级SLA-B施工要求无需施工调试要求无需调试验收要求线下验收-客户模板关联子系统SYS-202612-000123停车系统 · 正式软件历史记录名称　历史子系统名称正式ParkCode　PARK-001来源ParkCode（待核实）　SOURCE-UNVERIFIED物料清单服务物料编码物料清单MAT-001物料一\n第二行MAT-002物料二已提交记录暂无已提交记录\n        \n        \n        "
+      },
+      "compact": {
+        "fields": [
+          {
+            "label": "创建时间",
+            "value": "2026-12-16 09:00"
+          },
+          {
+            "label": "工单标题",
+            "value": "共同字段核验"
+          },
+          {
+            "label": "工单状态",
+            "value": "待审核"
+          },
+          {
+            "label": "当前节点",
+            "value": "施工"
+          },
+          {
+            "label": "销售合同",
+            "value": "AKE-QA-001"
+          },
+          {
+            "label": "合同名称",
+            "value": "共同合同"
+          },
+          {
+            "label": "销售员",
+            "value": "可读销售姓名"
+          },
+          {
+            "label": "项目负责人",
+            "value": "地址匹配负责人"
+          },
+          {
+            "label": "运营方/管理方",
+            "value": "运营管理单位"
+          },
+          {
+            "label": "现场联系人",
+            "value": "现场联系人甲"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "总机转001（工作日）"
+          },
+          {
+            "label": "服务等级",
+            "value": "SLA-B"
+          },
+          {
+            "label": "施工要求",
+            "value": "无需施工"
+          },
+          {
+            "label": "调试要求",
+            "value": "无需调试"
+          },
+          {
+            "label": "验收要求",
+            "value": "线下验收-客户模板"
+          },
+          {
+            "label": "关联子系统",
+            "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+          }
+        ],
+        "links": [],
+        "projectLinks": [],
+        "material": true,
+        "text": "创建时间2026-12-16 09:00工单标题共同字段核验工单状态待审核当前节点施工销售合同AKE-QA-001合同名称共同合同销售员可读销售姓名项目负责人地址匹配负责人运营方/管理方运营管理单位现场联系人现场联系人甲现场联系人联系方式总机转001（工作日）服务等级SLA-B施工要求无需施工调试要求无需调试验收要求线下验收-客户模板关联子系统SYS-202612-000123停车系统 · 正式软件历史记录名称　历史子系统名称正式ParkCode　PARK-001来源ParkCode（待核实）　SOURCE-UNVERIFIED物料清单服务物料编码物料清单MAT-001物料一\n第二行MAT-002物料二已提交记录暂无已提交记录\n        \n        \n        "
+      },
+      "home": {
+        "fields": [
+          {
+            "label": "工单标题",
+            "value": "共同字段核验"
+          },
+          {
+            "label": "当前节点",
+            "value": "施工"
+          },
+          {
+            "label": "项目名称",
+            "value": "正式关联项目"
+          },
+          {
+            "label": "销售合同",
+            "value": "AKE-QA-001"
+          },
+          {
+            "label": "合同名称",
+            "value": "共同合同"
+          },
+          {
+            "label": "销售员",
+            "value": "可读销售姓名"
+          },
+          {
+            "label": "服务等级",
+            "value": "SLA-B"
+          },
+          {
+            "label": "施工要求",
+            "value": "无需施工"
+          },
+          {
+            "label": "调试要求",
+            "value": "无需调试"
+          },
+          {
+            "label": "验收要求",
+            "value": "线下验收-客户模板"
+          },
+          {
+            "label": "预期施工开始时间",
+            "value": "—"
+          },
+          {
+            "label": "预期施工结束时间",
+            "value": "—"
+          },
+          {
+            "label": "施工清单",
+            "value": "—"
+          },
+          {
+            "label": "施工交底资料",
+            "value": "无需施工"
+          },
+          {
+            "label": "调试交底资料",
+            "value": "无需调试"
+          },
+          {
+            "label": "服务地址",
+            "value": "广东省佛山市禅城区隔离地址 v3"
+          },
+          {
+            "label": "项目负责人",
+            "value": "地址匹配负责人"
+          },
+          {
+            "label": "运营方/管理方",
+            "value": "运营管理单位"
+          },
+          {
+            "label": "现场联系人",
+            "value": "现场联系人甲"
+          },
+          {
+            "label": "现场联系人联系方式",
+            "value": "总机转001（工作日）"
+          },
+          {
+            "label": "施工服务商",
+            "value": "—"
+          },
+          {
+            "label": "调试服务商",
+            "value": "—"
+          },
+          {
+            "label": "协助调试服务商",
+            "value": "—"
+          },
+          {
+            "label": "工单状态",
+            "value": "待审核"
+          },
+          {
+            "label": "创建时间",
+            "value": "2026-12-16 09:00"
+          },
+          {
+            "label": "关联子系统",
+            "value": "SYS-202612-000123停车系统 · 正式软件历史记录名称 历史子系统名称正式ParkCode PARK-001来源ParkCode（待核实） SOURCE-UNVERIFIED"
+          }
+        ],
+        "links": [],
+        "projectLinks": [],
+        "material": true,
+        "text": "工单标题共同字段核验当前节点施工项目名称正式关联项目销售合同AKE-QA-001合同名称共同合同销售员可读销售姓名服务等级SLA-B施工要求无需施工调试要求无需调试验收要求线下验收-客户模板预期施工开始时间—预期施工结束时间—施工清单—施工交底资料无需施工调试交底资料无需调试服务地址广东省佛山市禅城区隔离地址 v3项目负责人地址匹配负责人运营方/管理方运营管理单位现场联系人现场联系人甲现场联系人联系方式总机转001（工作日）施工服务商—调试服务商—协助调试服务商—工单状态待审核创建时间2026-12-16 09:00关联子系统SYS-202612-000123停车系统 · 正式软件历史记录名称　历史子系统名称正式ParkCode　PARK-001来源ParkCode（待核实）　SOURCE-UNVERIFIED物料清单服务物料编码物料清单MAT-001物料一\n第二行MAT-002物料二"
+      }
+    }
+  }
+}

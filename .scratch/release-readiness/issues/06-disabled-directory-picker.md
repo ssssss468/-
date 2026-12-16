@@ -5,9 +5,9 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: reproduction-required
+Execution: implemented-verified
 
-- [ ] 复现禁用选择器仍可清空已选值的问题。
-- [ ] 触发、清空、搜索和候选操作共同遵守禁用状态。
-- [ ] 禁用后保留当前显示值，重新启用可正常查询和选择。
-- [ ] 单选、多选及打开后动态禁用经过真实组件验证。
+- [x] 复现禁用选择器仍可清空已选值的问题。
+- [x] 触发、清空、搜索和候选操作共同遵守禁用状态。
+- [x] 禁用后保留当前显示值，重新启用可正常查询和选择。
+- [x] 单选、多选及打开后动态禁用经过真实组件验证。

@@ -149,6 +149,7 @@ export default function LicensePage() {
   const [retryingParkCodeId, setRetryingParkCodeId] = useState<string | null>(null);
   const detailRequest = useRef(0);
   const listRequest = useRef(0);
+  const currentPage = useRef(page);
   useEffect(() => () => { listRequest.current += 1; }, []);
   useEffect(() => {
     let cancelled = false;
@@ -162,7 +163,7 @@ export default function LicensePage() {
     return () => { cancelled = true; };
   }, [mode, detail.id, detail.apply_type_code, detail.apply_type]);
 
-  async function load(current = page) {
+  async function load(current = currentPage.current) {
     if (!config?.readConfigured) return;
     const request = ++listRequest.current;
     setLoading(true);
@@ -369,6 +370,7 @@ export default function LicensePage() {
         form={filters}
         layout="inline"
         onFinish={() => {
+          currentPage.current = 1;
           setPage(1);
           void load(1);
         }}
@@ -407,6 +409,7 @@ export default function LicensePage() {
           pageSize: 50,
           total,
           onChange: (n) => {
+            currentPage.current = n;
             setPage(n);
             void load(n);
           },

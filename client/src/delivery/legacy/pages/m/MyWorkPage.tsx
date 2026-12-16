@@ -15,6 +15,10 @@ const visibleWork=(work:Work):Work=>({...work,tasks:work.tasks.filter(task=>!tas
 type TaskType='construction'|'debugging'|'acceptance';
 const groups=[['construction','施工任务'],['debugging','调试任务'],['acceptance','验收任务']];
 const belongs=(id:string,group:string)=>group==='construction'?['signature','construction'].includes(id):id===group;
+function preferredTask(tasks:Work['tasks'],task:string,category:string) {
+ const group=tasks.filter(item=>belongs(item.id,category));
+ return tasks.find(item=>item.id===task)??group.find(item=>!item.complete)??group[0]??tasks.find(item=>!item.complete)??tasks[0];
+}
 export interface ReviewPreview {sceneId:string;role:'worker'|'trainer';gps:string;}
 export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={}){
  const [guard,setGuard]=useState<ExecutionGuard>();
@@ -36,11 +40,11 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    </DialogContent>
  </Dialog>;
  const [params,setParams]=useSearchParams();
- const category=params.get('category')||'construction';
+ const category=params.get('category')||'';
  const [expanded,setExpanded]=useState(false);
  const {id:pathId}=useParams(),id=baseReview?params.get('work')||undefined:pathId;
  const [keyword,setKeyword]=useState(params.get('keyword')||''),[project,setProject]=useState(params.get('project')||''),[address,setAddress]=useState(params.get('address')||'');
- const [task,setTask]=useState(params.get('task')==='briefing'&&baseReview?.role==='worker'?'signature':params.get('task')||'');
+ const task=params.get('task')==='briefing'&&baseReview?.role==='worker'?'signature':params.get('task')||'';
  const initialType=params.get('type'),[filterType,setFilterType]=useState<TaskType|''>(['construction','debugging','acceptance'].includes(initialType||'')?initialType as TaskType:'');
  const [progress,setProgress]=useState(params.get('progress')||'');
  const review=baseReview,cache=useQueryClient();
@@ -86,9 +90,33 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
  const info=params.get('view')==='info';
  const list=identityReady&&!query.isError&&Array.isArray(query.data)?query.data.map(visibleWork).filter(w=>w.tasks.length):[];
  const work=identityReady&&!query.isError&&query.data&&!Array.isArray(query.data)?visibleWork(query.data):null;
- const selected=work?.tasks.find(t=>t.id===task)??work?.tasks.find(t=>!t.complete)??work?.tasks[0];
+ const selected=work?preferredTask(work.tasks,task,category):undefined;
+ const unavailableTask=!!work&&(task?!work.tasks.some(item=>item.id===task):!!category&&!work.tasks.some(item=>belongs(item.id,category)));
+ function setTask(nextTask:string) {
+   const next=new URLSearchParams(params);
+   next.set('task',nextTask);
+   const group=groups.find(([value])=>belongs(nextTask,value))?.[0];
+   if(group)next.set('category',group);else next.delete('category');
+   setParams(next);
+ }
+ useEffect(()=>{
+   if(!work||!selected||unavailableTask||info)return;
+   const next=new URLSearchParams(params);
+   next.set('task',selected.id);
+   const group=groups.find(([value])=>belongs(selected.id,value))?.[0];
+   if(group)next.set('category',group);
+   if(next.toString()!==params.toString())setParams(next,{replace:true});
+ },[work?.id,selected?.id,unavailableTask,info,params,setParams]);
  const workLink=(workId?:string,showInfo=false)=>{
-   const q=new URLSearchParams({category});
+   const q=new URLSearchParams();
+   if(category)q.set('category',category);
+   const target=workId===work?.id?work:list.find(item=>item.id===workId);
+   const targetTask=target?preferredTask(target.tasks,workId===work?.id?selected?.id||'':'',filterType||category):undefined;
+   if(targetTask){
+     q.set('task',targetTask.id);
+     const group=groups.find(([value])=>belongs(targetTask.id,value))?.[0];
+     if(group)q.set('category',group);
+   }
    for(const [key,value]of Object.entries({keyword,project,address,type:filterType,progress}))if(value)q.set(key,value);
    if(showInfo)q.set('view','info');
    if(!review)return (workId?'/delivery/m/work/'+workId:'/delivery/m')+'?'+q.toString();
@@ -132,6 +160,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    {discardDialog}
    {(!review&&(identity.isPending||identity.isFetching)||identityReady&&query.isLoading)&&<p role="status">正在读取…</p>}
    {query.isError&&<div role="alert">{getErrorMessage(query.error,'读取失败')} <Button variant="outline" disabled={query.isFetching} onClick={()=>void query.refetch()}>重新加载</Button></div>}
+   {unavailableTask&&!info&&<p role="alert" className="rounded border p-3 text-sm">链接指定的任务已失效或不属于本人，当前显示本人可查看的任务。请选择需要办理的任务。</p>}
    {!id&&<>
      <div className="flex items-center justify-between gap-3">
        <span className="text-xs text-muted-foreground">{identityReady&&query.isSuccess&&query.dataUpdatedAt?`已更新 ${new Date(query.dataUpdatedAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}`:'刷新后读取最新任务分工'}</span>
@@ -191,6 +220,6 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
          <WorkInfoDetails work={work} compact/>
        </details>
      </section>
-     {roles.length>1&&<Tabs value={groups.find(([group])=>belongs(selected?.id??'',group))?.[0]||''} onValueChange={group=>requestLeave(()=>setTask((work.tasks.find(t=>belongs(t.id,group)&&!t.complete)??work.tasks.find(t=>belongs(t.id,group)))?.id||''))}><TabsList aria-label="本工单本人负责的任务" className="flex h-auto flex-wrap gap-1">{roles.map(([group,label])=><TabsTrigger key={group} value={group}>{label}</TabsTrigger>)}</TabsList></Tabs>}{belongs(selected?.id??'','construction')&&work.tasks.filter(t=>belongs(t.id,'construction')).length>1&&<nav className="flex flex-wrap gap-2" aria-label="本人施工环节">{work.tasks.filter(t=>belongs(t.id,'construction')).map(t=><Button key={t.id} size="sm" variant={selected?.id===t.id?'default':'outline'} onClick={()=>t.id!==selected?.id&&requestLeave(()=>setTask(t.id))}>{t.label}</Button>)}</nav>}{['briefing','signature'].includes(selected?.id??'')&&<BriefingPanel key={selected?.id} purpose={selected?.id==='signature'?'signature':'briefing'} ticketId={work.id} reviewSceneId={work.sceneId??review?.sceneId} reviewRole={review?.role}/>} {selected?.id==='construction'&&<ConstructionExecutionPanel key={work.id} onGuardChange={setGuard} ticket={work.context} reviewSceneId={work.sceneId??review?.sceneId} reviewGps={review?.gps}/>} {selected?.id==='acceptance'&&<AcceptanceExecutionPanel ticketId={work.id} managerView={!!review} readOnly={!!review}/>} {selected?.id==='debugging'&&<DebuggingExecutionPanel key={work.id} onGuardChange={setGuard} ticketId={work.id} reviewSceneId={work.sceneId??review?.sceneId}/>}</>}</>}</main>;}
+     {roles.length>1&&<Tabs value={groups.find(([group])=>belongs(selected?.id??'',group))?.[0]||''} onValueChange={group=>requestLeave(()=>setTask((work.tasks.find(t=>belongs(t.id,group)&&!t.complete)??work.tasks.find(t=>belongs(t.id,group)))?.id||''))}><TabsList aria-label="本工单本人负责的任务" className="flex h-auto flex-wrap gap-1">{roles.map(([group,label])=><TabsTrigger key={group} value={group}>{label}</TabsTrigger>)}</TabsList></Tabs>}{belongs(selected?.id??'','construction')&&work.tasks.filter(t=>belongs(t.id,'construction')).length>1&&<nav className="flex flex-wrap gap-2" aria-label="本人施工环节">{work.tasks.filter(t=>belongs(t.id,'construction')).map(t=><Button key={t.id} size="sm" variant={selected?.id===t.id?'default':'outline'} onClick={()=>t.id!==selected?.id&&requestLeave(()=>setTask(t.id))}>{t.label}</Button>)}</nav>}{['briefing','signature'].includes(selected?.id??'')&&<BriefingPanel key={selected?.id} purpose={selected?.id==='signature'?'signature':'briefing'} ticketId={work.id} reviewSceneId={work.sceneId??review?.sceneId} reviewRole={review?.role}/>} {selected?.id==='construction'&&<ConstructionExecutionPanel key={work.id} onGuardChange={setGuard} ticket={work.context} reviewSceneId={work.sceneId??review?.sceneId} reviewGps={review?.gps}/>} {selected?.id==='acceptance'&&<AcceptanceExecutionPanel key={work.id} onGuardChange={setGuard} ticketId={work.id} managerView={!!review} readOnly={!!review}/>} {selected?.id==='debugging'&&<DebuggingExecutionPanel key={work.id} onGuardChange={setGuard} ticketId={work.id} reviewSceneId={work.sceneId??review?.sceneId}/>}</>}</>}</main>;}
 
 

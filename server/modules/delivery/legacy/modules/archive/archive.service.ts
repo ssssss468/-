@@ -11,7 +11,7 @@ import {
   DRIZZLE_DATABASE,
   type PostgresJsDatabase,
 } from '@lark-apaas/fullstack-nestjs-core';
-import { and, asc, count, desc, eq, inArray, like, ne, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, like, ne, notLike, or, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   ACTIVE_STATUSES,
@@ -259,7 +259,9 @@ const mapGridRow = (
   backupStaffId: row.backupStaffId ?? null,
   backupStaffName,
   isHq: row.isHq,
-  status: pickRequiredEnum<ActiveStatus>(ACTIVE_STATUSES, row.status, 'active'),
+  status: pickRequiredEnum<ActiveStatus>(
+    ACTIVE_STATUSES, row.status === 'inactive' ? 'disabled' : row.status, 'active',
+  ),
 });
 
 const mapStaffRow = (
@@ -284,7 +286,9 @@ const mapStaffRow = (
   commonLocation: row.commonLocation ?? null,
   score: numberOrNull(row.score),
   busyStatus: pickEnum(BUSY_STATUSES, row.busyStatus),
-  status: pickRequiredEnum<ActiveStatus>(ACTIVE_STATUSES, row.status, 'active'),
+  status: pickRequiredEnum<ActiveStatus>(
+    ACTIVE_STATUSES, row.status === 'inactive' ? 'disabled' : row.status, 'active',
+  ),
 });
 
 const mapProviderRow = (
@@ -302,7 +306,7 @@ const mapProviderRow = (
   ),
   admissionStatus: pickRequiredEnum<AdmissionStatus>(
     ADMISSION_STATUSES,
-    row.admissionStatus,
+    row.admissionStatus === 'admitted' ? 'approved' : row.admissionStatus,
     'pending',
   ),
   qualificationUrl: row.qualificationUrl ?? null,
@@ -314,7 +318,9 @@ const mapProviderRow = (
   settlementAccount: row.settlementAccount ?? null,
   invoiceInfo: row.invoiceInfo ?? null,
   rating: pickEnum(PROVIDER_RATINGS, row.rating),
-  status: pickRequiredEnum<ActiveStatus>(ACTIVE_STATUSES, row.status, 'active'),
+  status: pickRequiredEnum<ActiveStatus>(
+    ACTIVE_STATUSES, row.status === 'inactive' ? 'disabled' : row.status, 'active',
+  ),
 });
 
 const mapProjectRow = (
@@ -922,7 +928,9 @@ export class ArchiveService {
       );
       if (keywordWhere) conditions.push(keywordWhere);
     }
-    if (query.status) conditions.push(eq(serviceGrid.status, query.status));
+    if (query.status) conditions.push(query.status === 'disabled' || query.status === 'inactive'
+      ? inArray(serviceGrid.status, ['disabled', 'inactive'])
+      : eq(serviceGrid.status, query.status));
     const where = conditions.length > 0 ? and(...conditions) : undefined;
 
     const [rows, totalRows] = await Promise.all([
@@ -1010,7 +1018,9 @@ export class ArchiveService {
       );
       if (keywordWhere) conditions.push(keywordWhere);
     }
-    if (query.status) conditions.push(eq(staff.status, query.status));
+    if (query.status) conditions.push(query.status === 'disabled' || query.status === 'inactive'
+      ? inArray(staff.status, ['disabled', 'inactive'])
+      : eq(staff.status, query.status));
     const where = conditions.length > 0 ? and(...conditions) : undefined;
 
     const [rows, totalRows] = await Promise.all([
@@ -1105,10 +1115,19 @@ export class ArchiveService {
     }, '人员编号生成冲突，请刷新后重试');
   }
 
+  private async requireLocalStaff(id: string) {
+    const [record] = await this.db.select({ staffNo: staff.staffNo }).from(staff)
+      .where(eq(staff.id, id)).limit(1);
+    if (!record) throw new NotFoundException('人员不存在');
+    if (record.staffNo.startsWith('BASE-'))
+      throw new ForbiddenException('人员来自正式目录，请在正式人员档案中维护');
+  }
+
   async updateStaff(
     id: string,
     dto: SaveStaffDto,
   ): Promise<ArchiveWriteResult> {
+    await this.requireLocalStaff(id);
     const patch: Partial<typeof staff.$inferInsert> = {
       name: dto.name.trim(),
       phone: dto.phone,
@@ -1128,10 +1147,13 @@ export class ArchiveService {
     const updated = await this.db
       .update(staff)
       .set(patch)
-      .where(eq(staff.id, id))
+      .where(and(eq(staff.id, id), notLike(staff.staffNo, 'BASE-%')))
       .returning({ id: staff.id });
     const row = updated[0];
-    if (!row) throw new NotFoundException('人员不存在');
+    if (!row) {
+      await this.requireLocalStaff(id);
+      throw new ConflictException('人员资料已更新，请刷新后重试');
+    }
     return row;
   }
 
@@ -1139,13 +1161,17 @@ export class ArchiveService {
     id: string,
     dto: ArchiveStatusDto,
   ): Promise<ArchiveWriteResult> {
+    await this.requireLocalStaff(id);
     const updated = await this.db
       .update(staff)
       .set({ status: dto.status })
-      .where(eq(staff.id, id))
+      .where(and(eq(staff.id, id), notLike(staff.staffNo, 'BASE-%')))
       .returning({ id: staff.id });
     const row = updated[0];
-    if (!row) throw new NotFoundException('人员不存在');
+    if (!row) {
+      await this.requireLocalStaff(id);
+      throw new ConflictException('人员资料已更新，请刷新后重试');
+    }
     return row;
   }
 
@@ -1161,7 +1187,9 @@ export class ArchiveService {
       );
       if (keywordWhere) conditions.push(keywordWhere);
     }
-    if (query.status) conditions.push(eq(serviceProvider.status, query.status));
+    if (query.status) conditions.push(query.status === 'disabled' || query.status === 'inactive'
+      ? inArray(serviceProvider.status, ['disabled', 'inactive'])
+      : eq(serviceProvider.status, query.status));
     const where = conditions.length > 0 ? and(...conditions) : undefined;
 
     const [rows, totalRows] = await Promise.all([
@@ -1236,10 +1264,19 @@ export class ArchiveService {
     }, '服务商编号生成冲突，请刷新后重试');
   }
 
+  private async requireLocalProvider(id: string) {
+    const [record] = await this.db.select({ providerNo: serviceProvider.providerNo }).from(serviceProvider)
+      .where(eq(serviceProvider.id, id)).limit(1);
+    if (!record) throw new NotFoundException('服务商不存在');
+    if (record.providerNo.startsWith('BASE-'))
+      throw new ForbiddenException('服务商来自正式目录，请在正式服务商档案中维护');
+  }
+
   async updateProvider(
     id: string,
     dto: SaveProviderDto,
   ): Promise<ArchiveWriteResult> {
+    await this.requireLocalProvider(id);
     const patch: Partial<typeof serviceProvider.$inferInsert> = {
       name: dto.name.trim(),
       providerType: dto.providerType,
@@ -1257,10 +1294,13 @@ export class ArchiveService {
     const updated = await this.db
       .update(serviceProvider)
       .set(patch)
-      .where(eq(serviceProvider.id, id))
+      .where(and(eq(serviceProvider.id, id), notLike(serviceProvider.providerNo, 'BASE-%')))
       .returning({ id: serviceProvider.id });
     const row = updated[0];
-    if (!row) throw new NotFoundException('服务商不存在');
+    if (!row) {
+      await this.requireLocalProvider(id);
+      throw new ConflictException('服务商资料已更新，请刷新后重试');
+    }
     return row;
   }
 
@@ -1268,13 +1308,17 @@ export class ArchiveService {
     id: string,
     dto: ArchiveStatusDto,
   ): Promise<ArchiveWriteResult> {
+    await this.requireLocalProvider(id);
     const updated = await this.db
       .update(serviceProvider)
       .set({ status: dto.status })
-      .where(eq(serviceProvider.id, id))
+      .where(and(eq(serviceProvider.id, id), notLike(serviceProvider.providerNo, 'BASE-%')))
       .returning({ id: serviceProvider.id });
     const row = updated[0];
-    if (!row) throw new NotFoundException('服务商不存在');
+    if (!row) {
+      await this.requireLocalProvider(id);
+      throw new ConflictException('服务商资料已更新，请刷新后重试');
+    }
     return row;
   }
 

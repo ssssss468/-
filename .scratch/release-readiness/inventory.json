@@ -1,212 +1,222 @@
 {
-  "at": "2026-12-16T13:09:44.965Z",
+  "at": "2026-12-16T14:01:56.004Z",
   "routeSource": "client/src/app.tsx",
-  "routeCount": 41,
+  "routeCount": 43,
   "routes": [
     {
       "path": "/delivery/construction-review/:id",
       "element": "{<ConstructionReviewPage/>}",
-      "line": 39
+      "line": 40
     },
     {
       "path": "/delivery/debugging-review/:id",
       "element": "{<DebuggingReviewPage/>}",
-      "line": 40
+      "line": 41
     },
     {
       "path": "/delivery/debugging-assist/:id/:requestId",
       "element": "{<DebuggingAssistAssignmentPage/>}",
-      "line": 41
+      "line": 42
     },
     {
       "path": "/delivery/debugging-assist",
       "element": "{<DebuggingAssistTriggerPage/>}",
-      "line": 42
+      "line": 43
     },
     {
       "path": "/delivery/debugging-transfer/:id/:requestId",
       "element": "{<DebuggingTransferPage/>}",
-      "line": 43
+      "line": 44
     },
     {
       "path": "/delivery/m",
       "element": "{<DeliveryMobile/>}",
-      "line": 44
+      "line": 45
+    },
+    {
+      "path": "/delivery/m/start",
+      "element": "{<MobileClientEntryPage/>}",
+      "line": 46
+    },
+    {
+      "path": "/delivery/m/create",
+      "element": "{<MobileDeliveryHomePage initialCreate/>}",
+      "line": 47
     },
     {
       "path": "/delivery/m/home",
       "element": "{<MobileDeliveryHomePage/>}",
-      "line": 45
+      "line": 48
     },
     {
       "path": "/delivery/m/work/:id",
       "element": "{<DeliveryMobile/>}",
-      "line": 46
+      "line": 49
     },
     {
       "path": "/delivery/m/tickets/:id",
       "element": "{<DeliveryLegacyMobile/>}",
-      "line": 47
+      "line": 50
     },
     {
       "path": "/delivery/m/review",
       "element": "{<DeliveryReview/>}",
-      "line": 48
+      "line": 51
     },
     {
       "path": "/delivery/construction-acceptance/:id/:token",
       "element": "{<DeliveryCustomerAcceptance/>}",
-      "line": 49
+      "line": 52
     },
     {
       "path": "/delivery/m/debugging-acceptance/:id/:token",
       "element": "{<DeliveryDebugAcceptance/>}",
-      "line": 50
+      "line": 53
     },
     {
       "path": "/my-work-orders",
       "element": "{<WorkOrdersPage />}",
-      "line": 51
+      "line": 54
     },
     {
       "path": "/my-work-orders/schedule",
       "element": "{<Navigate to=\"/my-work-orders\" replace />}",
-      "line": 52
+      "line": 55
     },
     {
       "path": "/my-work-orders/:id/project",
       "element": "{<WorkOrdersPage />}",
-      "line": 53
+      "line": 56
     },
     {
       "path": "/my-work-orders/:id",
       "element": "{<WorkOrdersPage />}",
-      "line": 54
+      "line": 57
     },
     {
       "path": "/work-orders",
       "element": "{<WorkOrdersPage />}",
-      "line": 55
+      "line": 58
     },
     {
       "path": "/work-orders/:id",
       "element": "{<WorkOrdersPage />}",
-      "line": 56
+      "line": 59
     },
     {
       "path": "/delivery/provider-assignment/:id",
       "element": "{<ProviderAssignmentPage/>}",
-      "line": 58
+      "line": 61
     },
     {
       "path": "/delivery/associate/:id",
       "element": "{<ProjectAssociationPage/>}",
-      "line": 59
+      "line": 62
     },
     {
       "path": "/delivery/association-settings",
       "element": "{<AssociationSettings/>}",
-      "line": 60
+      "line": 63
     },
     {
       "path": "/delivery/tickets/delivery",
       "element": "{<DeliveryOrdersPage/>}",
-      "line": 61
+      "line": 64
     },
     {
       "path": "/delivery/tickets/:id",
       "element": "{<DeliveryDetail/>}",
-      "line": 62
+      "line": 65
     },
     {
       "path": "/delivery/projects/:id",
       "element": "{<DeliveryProjectSummary/>}",
-      "line": 63
+      "line": 66
     },
     {
       "path": "/delivery/review-scenes",
       "element": "{<DeliveryReview pc/>}",
-      "line": 64
+      "line": 67
     },
     {
       "path": "/delivery/archives",
       "element": "{<DeliveryArchives/>}",
-      "line": 65
+      "line": 68
     },
     {
       "path": "/delivery/subsystems",
       "element": "{<DeliverySubsystems/>}",
-      "line": 66
+      "line": 69
     },
     {
       "path": "/delivery/licenses",
       "element": "{<DeliveryLicenses/>}",
-      "line": 67
+      "line": 70
     },
     {
       "path": "/work-archive",
       "element": "{<WorkArchivePage />}",
-      "line": 69
+      "line": 72
     },
     {
       "path": "/work-archive/:id",
       "element": "{<WorkArchivePage />}",
-      "line": 70
+      "line": 73
     },
     {
       "path": "/permissions",
       "element": "{<PermissionsPage />}",
-      "line": 71
+      "line": 74
     },
     {
       "path": "/projects",
       "element": "{<RecordsPage projects />}",
-      "line": 72
+      "line": 75
     },
     {
       "path": "/projects/:id",
       "element": "{<ProjectDetailPage />}",
-      "line": 73
+      "line": 76
     },
     {
       "path": "/responsibilities",
       "element": "{<ResponsibilityLedgerPage />}",
-      "line": 74
+      "line": 77
     },
     {
       "path": "/directory/grids",
       "element": "{<GridDirectoryPage />}",
-      "line": 75
+      "line": 78
     },
     {
       "path": "/directory/providers/:id",
       "element": "{<ProviderDetailPage />}",
-      "line": 76
+      "line": 79
     },
     {
       "path": "/directory/:entity/:id",
       "element": "{<DirectoryDetailPage />}",
-      "line": 77
+      "line": 80
     },
     {
       "path": "/directory/partyRelations",
       "element": "{<Navigate to=\"/projects\" replace />}",
-      "line": 78
+      "line": 81
     },
     {
       "path": "/directory/contactRelations",
       "element": "{<Navigate to=\"/projects\" replace />}",
-      "line": 79
+      "line": 82
     },
     {
       "path": "/directory/:entity",
       "element": "{<RecordsPage />}",
-      "line": 80
+      "line": 83
     },
     {
       "path": "/*",
       "element": "{<NotFound />}",
-      "line": 82
+      "line": 85
     }
   ],
   "domains": [
@@ -218,7 +228,8 @@
         "/projects/:id",
         "/delivery/projects/:id"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     },
     {
       "name": "子系统正式目录与工单关联",
@@ -228,7 +239,8 @@
         "项目子系统页签",
         "工单子系统面板"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     },
     {
       "name": "ERP合同与交付建单",
@@ -238,7 +250,8 @@
         "/delivery/m/home",
         "ERP合同查选与ensure"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     },
     {
       "name": "交付列表与整单详情",
@@ -248,7 +261,8 @@
         "/delivery/m/home",
         "/delivery/associate/:id"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     },
     {
       "name": "项目与网格早期关联",
@@ -258,7 +272,8 @@
         "关联卡片",
         "关联完成态"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     },
     {
       "name": "服务商指派与转派协助",
@@ -268,7 +283,8 @@
         "/delivery/debugging-transfer/:id/:requestId",
         "/delivery/debugging-assist/:id/:requestId"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     },
     {
       "name": "施工执行与审核",
@@ -279,7 +295,8 @@
         "/delivery/construction-review/:id",
         "PC轨迹"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     },
     {
       "name": "调试准备执行与审核",
@@ -290,7 +307,8 @@
         "/delivery/debugging-review/:id",
         "PC轨迹"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     },
     {
       "name": "交付验收与客户评价",
@@ -301,7 +319,8 @@
         "H5验收任务",
         "PC验收任务"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     },
     {
       "name": "软件授权申请审批与编码",
@@ -311,7 +330,8 @@
         "项目子系统授权入口",
         "审批回调与补偿"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     },
     {
       "name": "服务条款与批次责任",
@@ -321,7 +341,8 @@
         "项目服务责任页签",
         "关联合同责任"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     },
     {
       "name": "基础档案与历史档案",
@@ -333,7 +354,8 @@
         "/delivery/archives",
         "/directory/grids"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     },
     {
       "name": "导航身份权限与系统配置",
@@ -344,7 +366,8 @@
         "导航",
         "员工身份与角色"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     },
     {
       "name": "已有售后与员工工作台",
@@ -355,7 +378,8 @@
         "/work-archive",
         "深链接与历史转派视图"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     },
     {
       "name": "客户门户与短信边界",
@@ -365,7 +389,8 @@
         "客户身份API",
         "外部短信与员工H5依赖"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     },
     {
       "name": "评审样例与正式环境隔离",
@@ -375,7 +400,8 @@
         "/delivery/review-scenes",
         "写入保护"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     },
     {
       "name": "通知日志重试与外部依赖",
@@ -385,7 +411,8 @@
         "ERP/Base/审批/短信",
         "系统日志"
       ],
-      "execution": "auditing"
+      "execution": "audited",
+      "results": "coverage.md"
     }
   ],
   "canonicalFields": [

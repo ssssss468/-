@@ -415,7 +415,7 @@ export class LicenseController {
     const created = await this.db.transaction(async transaction => {
       if (body.id) {
         const id = String(body.id);
-        await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`license-application:${id}`}))`);
+        await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`license-application:${id}`}))::text AS locked`);
         const [existing] = await transaction.select().from(licenseApply).where(eq(licenseApply.id, id)).limit(1);
         if (!existing) throw new BadRequestException('授权申请不存在');
         if ((this.ownerId(existing.applyUser) || this.ownerId(existing.createdBy)) !== userId)
@@ -438,14 +438,14 @@ export class LicenseController {
         return updated;
       }
       if (requestId) {
-        await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`license-submit:${userId}:${requestId}`}))`);
+        await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`license-submit:${userId}:${requestId}`}))::text AS locked`);
         const [existing] = await transaction.select().from(licenseApply).where(and(
           eq(licenseApply.createdBy, userId),
           sql`${licenseApply.applyPayload}->>'request_id' = ${requestId}`,
         )).limit(1);
         if (existing) return existing;
       }
-      await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext('dly_license_daily_code'))`);
+      await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext('dly_license_daily_code'))::text AS locked`);
       const licenseCode = await this.nextLicenseCode(transaction);
       const [saved] = await transaction.insert(licenseApply).values({
         ...draft,

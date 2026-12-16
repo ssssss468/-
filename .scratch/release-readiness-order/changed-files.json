@@ -1,0 +1,12 @@
+[
+  "client/public/mobile-delivery-home.html",
+  "client/src/delivery/DeliveryReadonlyFields.tsx",
+  "client/src/delivery/ProjectAssociationPage.tsx",
+  "client/src/delivery/legacy/pages/m/components/WorkInfoDetails.tsx",
+  "server/modules/delivery/legacy/modules/ticket/delivery-fields.service.ts",
+  "server/modules/delivery/legacy/modules/ticket/mobile-work.info.ts",
+  "server/modules/delivery/legacy/modules/ticket/ticket-column-filters.ts",
+  "server/modules/delivery/project-association.service.ts",
+  "shared/delivery-source/delivery-fields.ts",
+  "shared/delivery-source/mobile-work-info.ts"
+]

@@ -1,0 +1,28 @@
+✔ authenticated controller GET uses canonical catalog filters, search and cursor; PUT roundtrip advances once and logs readable audit (38.0762ms)
+✔ grid task owner can prepare formal subsystems before construction dispatch without advancing construction or replacing its worker (5.9776ms)
+✔ early grid preparation does not authorize unrelated users, transferred debug owner, stale grid identity or terminal tickets (7.6679ms)
+✔ construction early preparation requires a genuine new grid task marker; legacy, voided, unknown and malformed jobs remain locked (14.7933ms)
+✔ permission projection agrees with association GET across early construction, approval waiting, actual work and terminal states (11.0144ms)
+✔ preparation snapshots allow later association and preserve drafts, actual visits still lock (10.3967ms)
+✔ merged grid construction preparation snapshot preserves draft, files and history through association; a real visit still freezes edits despite preparation marker (24.6122ms)
+✔ owner, assistant, unrelated and managers are authorized on server; transfer and disabled identity revoke writes (6.2227ms)
+✔ cross-project, multi-project, demo, unknown software system, deleted formal and forged references cannot be newly associated (10.3191ms)
+✔ solution tags do not control current templates when software type gives a definite software system (8.3349ms)
+✔ construction, terminal, receipt, actual draft, completion, checkin and historical execution freeze associations; appointment/departure remain preparation (6.6161ms)
+✔ stale revision, phase race, owner transfer race, Base mapping race and conditional update conflict never overwrite (7.9983ms)
+✔ audit failure rolls back association, status and revision; commit response performs no external read (4.8977ms)
+✔ history preserves UUIDs and drafts, never sends base IDs to UUID lookup; missing/moved/demo formal references stay visible and block completion (6.1547ms)
+✔ ordinary save blocks association/count and operator overwrites but permits unrelated edits; SQL creation is closed (6.8613ms)
+✔ legacy remote preparation permits drafts before association and checkin while formal actions require association (24.9781ms)
+✔ historical debugging handler is owner only when debugStaffId is empty, explicit reassignment wins; construction handler stays read-only (4.339ms)
+✔ unauthorized reads do not reach Base; archive outage leaves selected references visible, readonly avoids candidate requests (1.5278ms)
+✔ review fixture requires explicit official selection and preserves existing association as an idempotent view (134.9151ms)
+✔ Nest injects canonical reader into fields and association services; real TicketModule explicitly imports its exported Base dependencies (263.3509ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3731.0129

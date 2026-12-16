@@ -19,6 +19,10 @@ assert(debugging.debuggingTaskErrors('inspection',{values:{equipmentConsistent:'
 
 function render(panel,doc,states,props={}){
  if(panel.endsWith("ConstructionExecutionPanel.tsx"))states=[...states.slice(0,5),[],...states.slice(5)];
+ if(panel.endsWith('AcceptanceExecutionPanel.tsx')){
+  doc={ticketId:'id',revision:0,...doc};
+  states=[...states.slice(0,2),doc,...states.slice(2)];
+ }
  const buttons=[],commands=[],inputs=[],buttonText=[],appointments=[];let index=0;
  const file=root+'/client/src/delivery/legacy/'+panel,m=new Module(file,module);m.paths=Module._nodeModulePaths(root);const req=m.require.bind(m);
  const box=p=>React.createElement('div',null,p.children);

@@ -110,7 +110,7 @@ export class LicenseParkCodeBackfillService {
       // Serialize approved applications for a shared target, across workers.
       const ids = [...new Set(this.targets(normalizedPayload(current)).map(target => target.targetId))].sort();
       for (const id of ids) await transaction.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtext(${'license-parkcode-target:' + id}))`,
+        sql`SELECT pg_advisory_xact_lock(hashtext(${'license-parkcode-target:' + id}))::text AS locked`,
       );
       return this.processLocked(current, form, transaction);
     });

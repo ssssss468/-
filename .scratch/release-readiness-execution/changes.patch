@@ -1,0 +1,339 @@
+diff --git a/client/src/delivery/legacy/pages/m/MTicketPage.tsx b/client/src/delivery/legacy/pages/m/MTicketPage.tsx
+index 571888b..a8c786b 100644
+--- a/client/src/delivery/legacy/pages/m/MTicketPage.tsx
++++ b/client/src/delivery/legacy/pages/m/MTicketPage.tsx
+@@ -1,10 +1,8 @@
+ import './mobile.css';
+-import DebuggingExecutionPanel from './components/DebuggingExecutionPanel';
+-import ConstructionRolePanel from './components/ConstructionRolePanel';
+ import { useState } from 'react';
+ import { useQuery } from '@tanstack/react-query';
+ import { ArrowLeft } from 'lucide-react';
+-import { useNavigate, useParams } from 'react-router-dom';
++import { useLocation, useNavigate, useParams } from 'react-router-dom';
+ import { Button } from '@client/src/delivery/legacy/components/ui/button';
+ import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
+ import type { TicketDetail } from '@shared/delivery-source/api.interface';
+@@ -122,18 +120,30 @@ const DetailSkeleton = () => (
+ const MTicketPage = () => {
+   const { id } = useParams();
+   const navigate = useNavigate();
++  const location = useLocation();
+   const ticketId = id ?? '';
+   const { staffId } = useCurrentStaff();
+   const [activeAction, setActiveAction] = useState<ActionKey | null>(null);
+ 
+   const query = useQuery({
+     queryKey: ['m-ticket', ticketId],
+-    queryFn: async () => { const probe=await import('@lark-apaas/client-toolkit/utils/getAxiosForBackend'); const work=await probe.axiosForBackend.get('/api/delivery-migrated/mobile-work/'+ticketId).catch(()=>null); if(work) {navigate('/delivery/m/work/'+ticketId,{replace:true}); return null;} return getTicketDetail(ticketId); },
++    queryFn: async () => {
++      const probe=await import('@lark-apaas/client-toolkit/utils/getAxiosForBackend');
++      try {
++        await probe.axiosForBackend.get('/api/delivery-migrated/mobile-work/'+ticketId);
++      } catch(error) {
++        const detail=await getTicketDetail(ticketId);
++        if(detail.ticketType==='delivery')throw error;
++        return detail;
++      }
++      navigate('/delivery/m/work/'+ticketId+location.search,{replace:true});
++      return null;
++    },
+     enabled: Boolean(ticketId),
+     retry: false,
+   });
+ 
+-  const ticket = query.data ?? null;
++  const ticket = query.isError ? null : query.data ?? null;
+   const actions = ticket ? actionsForTicket(ticket) : [];
+   const closeAction = () => setActiveAction(null);
+   const changeAction = (next: ActionKey | null) => (open: boolean) =>
+@@ -169,10 +179,6 @@ const MTicketPage = () => {
+             工单不存在或已被撤回
+           </div>
+         ) : null}
+-        {ticket?.ticketType === 'delivery' && ticket.currentNode === 'construction' && ticket.needConstruction ? (
+-          <ConstructionRolePanel ticket={ticket} />
+-        ) : null}
+-        {ticket?.ticketType === 'delivery' && ticket.currentNode === 'debugging' ? <DebuggingExecutionPanel ticketId={ticket.id}/> : null}
+         {ticket ? (
+           ticket.ticketType === 'delivery' ? (
+             <TicketInfoCard ticket={ticket} />
+diff --git a/client/src/delivery/legacy/pages/m/MyWorkPage.tsx b/client/src/delivery/legacy/pages/m/MyWorkPage.tsx
+index 6f782b6..5ad258c 100644
+--- a/client/src/delivery/legacy/pages/m/MyWorkPage.tsx
++++ b/client/src/delivery/legacy/pages/m/MyWorkPage.tsx
+@@ -15,6 +15,10 @@ const visibleWork=(work:Work):Work=>({...work,tasks:work.tasks.filter(task=>!tas
+ type TaskType='construction'|'debugging'|'acceptance';
+ const groups=[['construction','施工任务'],['debugging','调试任务'],['acceptance','验收任务']];
+ const belongs=(id:string,group:string)=>group==='construction'?['signature','construction'].includes(id):id===group;
++function preferredTask(tasks:Work['tasks'],task:string,category:string) {
++ const group=tasks.filter(item=>belongs(item.id,category));
++ return tasks.find(item=>item.id===task)??group.find(item=>!item.complete)??group[0]??tasks.find(item=>!item.complete)??tasks[0];
++}
+ export interface ReviewPreview {sceneId:string;role:'worker'|'trainer';gps:string;}
+ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={}){
+  const [guard,setGuard]=useState<ExecutionGuard>();
+@@ -36,11 +40,11 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
+    </DialogContent>
+  </Dialog>;
+  const [params,setParams]=useSearchParams();
+- const category=params.get('category')||'construction';
++ const category=params.get('category')||'';
+  const [expanded,setExpanded]=useState(false);
+  const {id:pathId}=useParams(),id=baseReview?params.get('work')||undefined:pathId;
+  const [keyword,setKeyword]=useState(params.get('keyword')||''),[project,setProject]=useState(params.get('project')||''),[address,setAddress]=useState(params.get('address')||'');
+- const [task,setTask]=useState(params.get('task')==='briefing'&&baseReview?.role==='worker'?'signature':params.get('task')||'');
++ const task=params.get('task')==='briefing'&&baseReview?.role==='worker'?'signature':params.get('task')||'';
+  const initialType=params.get('type'),[filterType,setFilterType]=useState<TaskType|''>(['construction','debugging','acceptance'].includes(initialType||'')?initialType as TaskType:'');
+  const [progress,setProgress]=useState(params.get('progress')||'');
+  const review=baseReview,cache=useQueryClient();
+@@ -86,9 +90,33 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
+  const info=params.get('view')==='info';
+  const list=identityReady&&!query.isError&&Array.isArray(query.data)?query.data.map(visibleWork).filter(w=>w.tasks.length):[];
+  const work=identityReady&&!query.isError&&query.data&&!Array.isArray(query.data)?visibleWork(query.data):null;
+- const selected=work?.tasks.find(t=>t.id===task)??work?.tasks.find(t=>!t.complete)??work?.tasks[0];
++ const selected=work?preferredTask(work.tasks,task,category):undefined;
++ const unavailableTask=!!work&&(task?!work.tasks.some(item=>item.id===task):!!category&&!work.tasks.some(item=>belongs(item.id,category)));
++ function setTask(nextTask:string) {
++   const next=new URLSearchParams(params);
++   next.set('task',nextTask);
++   const group=groups.find(([value])=>belongs(nextTask,value))?.[0];
++   if(group)next.set('category',group);else next.delete('category');
++   setParams(next);
++ }
++ useEffect(()=>{
++   if(!work||!selected||unavailableTask||info)return;
++   const next=new URLSearchParams(params);
++   next.set('task',selected.id);
++   const group=groups.find(([value])=>belongs(selected.id,value))?.[0];
++   if(group)next.set('category',group);
++   if(next.toString()!==params.toString())setParams(next,{replace:true});
++ },[work?.id,selected?.id,unavailableTask,info,params,setParams]);
+  const workLink=(workId?:string,showInfo=false)=>{
+-   const q=new URLSearchParams({category});
++   const q=new URLSearchParams();
++   if(category)q.set('category',category);
++   const target=workId===work?.id?work:list.find(item=>item.id===workId);
++   const targetTask=target?preferredTask(target.tasks,workId===work?.id?selected?.id||'':'',filterType||category):undefined;
++   if(targetTask){
++     q.set('task',targetTask.id);
++     const group=groups.find(([value])=>belongs(targetTask.id,value))?.[0];
++     if(group)q.set('category',group);
++   }
+    for(const [key,value]of Object.entries({keyword,project,address,type:filterType,progress}))if(value)q.set(key,value);
+    if(showInfo)q.set('view','info');
+    if(!review)return (workId?'/delivery/m/work/'+workId:'/delivery/m')+'?'+q.toString();
+@@ -132,6 +160,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
+    {discardDialog}
+    {(!review&&(identity.isPending||identity.isFetching)||identityReady&&query.isLoading)&&<p role="status">正在读取…</p>}
+    {query.isError&&<div role="alert">{getErrorMessage(query.error,'读取失败')} <Button variant="outline" disabled={query.isFetching} onClick={()=>void query.refetch()}>重新加载</Button></div>}
++   {unavailableTask&&!info&&<p role="alert" className="rounded border p-3 text-sm">链接指定的任务已失效或不属于本人，当前显示本人可查看的任务。请选择需要办理的任务。</p>}
+    {!id&&<>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs text-muted-foreground">{identityReady&&query.isSuccess&&query.dataUpdatedAt?`已更新 ${new Date(query.dataUpdatedAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}`:'刷新后读取最新任务分工'}</span>
+@@ -191,6 +220,6 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
+          <WorkInfoDetails work={work} compact/>
+        </details>
+      </section>
+-     {roles.length>1&&<Tabs value={groups.find(([group])=>belongs(selected?.id??'',group))?.[0]||''} onValueChange={group=>requestLeave(()=>setTask((work.tasks.find(t=>belongs(t.id,group)&&!t.complete)??work.tasks.find(t=>belongs(t.id,group)))?.id||''))}><TabsList aria-label="本工单本人负责的任务" className="flex h-auto flex-wrap gap-1">{roles.map(([group,label])=><TabsTrigger key={group} value={group}>{label}</TabsTrigger>)}</TabsList></Tabs>}{belongs(selected?.id??'','construction')&&work.tasks.filter(t=>belongs(t.id,'construction')).length>1&&<nav className="flex flex-wrap gap-2" aria-label="本人施工环节">{work.tasks.filter(t=>belongs(t.id,'construction')).map(t=><Button key={t.id} size="sm" variant={selected?.id===t.id?'default':'outline'} onClick={()=>t.id!==selected?.id&&requestLeave(()=>setTask(t.id))}>{t.label}</Button>)}</nav>}{['briefing','signature'].includes(selected?.id??'')&&<BriefingPanel key={selected?.id} purpose={selected?.id==='signature'?'signature':'briefing'} ticketId={work.id} reviewSceneId={work.sceneId??review?.sceneId} reviewRole={review?.role}/>} {selected?.id==='construction'&&<ConstructionExecutionPanel key={work.id} onGuardChange={setGuard} ticket={work.context} reviewSceneId={work.sceneId??review?.sceneId} reviewGps={review?.gps}/>} {selected?.id==='acceptance'&&<AcceptanceExecutionPanel ticketId={work.id} managerView={!!review} readOnly={!!review}/>} {selected?.id==='debugging'&&<DebuggingExecutionPanel key={work.id} onGuardChange={setGuard} ticketId={work.id} reviewSceneId={work.sceneId??review?.sceneId}/>}</>}</>}</main>;}
++     {roles.length>1&&<Tabs value={groups.find(([group])=>belongs(selected?.id??'',group))?.[0]||''} onValueChange={group=>requestLeave(()=>setTask((work.tasks.find(t=>belongs(t.id,group)&&!t.complete)??work.tasks.find(t=>belongs(t.id,group)))?.id||''))}><TabsList aria-label="本工单本人负责的任务" className="flex h-auto flex-wrap gap-1">{roles.map(([group,label])=><TabsTrigger key={group} value={group}>{label}</TabsTrigger>)}</TabsList></Tabs>}{belongs(selected?.id??'','construction')&&work.tasks.filter(t=>belongs(t.id,'construction')).length>1&&<nav className="flex flex-wrap gap-2" aria-label="本人施工环节">{work.tasks.filter(t=>belongs(t.id,'construction')).map(t=><Button key={t.id} size="sm" variant={selected?.id===t.id?'default':'outline'} onClick={()=>t.id!==selected?.id&&requestLeave(()=>setTask(t.id))}>{t.label}</Button>)}</nav>}{['briefing','signature'].includes(selected?.id??'')&&<BriefingPanel key={selected?.id} purpose={selected?.id==='signature'?'signature':'briefing'} ticketId={work.id} reviewSceneId={work.sceneId??review?.sceneId} reviewRole={review?.role}/>} {selected?.id==='construction'&&<ConstructionExecutionPanel key={work.id} onGuardChange={setGuard} ticket={work.context} reviewSceneId={work.sceneId??review?.sceneId} reviewGps={review?.gps}/>} {selected?.id==='acceptance'&&<AcceptanceExecutionPanel key={work.id} onGuardChange={setGuard} ticketId={work.id} managerView={!!review} readOnly={!!review}/>} {selected?.id==='debugging'&&<DebuggingExecutionPanel key={work.id} onGuardChange={setGuard} ticketId={work.id} reviewSceneId={work.sceneId??review?.sceneId}/>}</>}</>}</main>;}
+ 
+ 
+diff --git a/client/src/delivery/legacy/pages/m/components/AcceptanceExecutionPanel.tsx b/client/src/delivery/legacy/pages/m/components/AcceptanceExecutionPanel.tsx
+index 2c29fe5..ab2bdf8 100644
+--- a/client/src/delivery/legacy/pages/m/components/AcceptanceExecutionPanel.tsx
++++ b/client/src/delivery/legacy/pages/m/components/AcceptanceExecutionPanel.tsx
+@@ -8,39 +8,150 @@ import type { AcceptanceDocument } from '@shared/delivery-source/acceptance-exec
+ import { Button } from '@/components/ui/button';
+ import { Input } from '@/components/ui/input';
+ import { Textarea } from '@/components/ui/textarea';
++import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/delivery/legacy/components/ui/dialog';
+ import { toast } from 'sonner';
+ import { TicketAttachment } from '../../ticket-detail/TicketAttachment';
++import { useExecutionGuard, type ExecutionGuard } from '../../ticket-detail/useExecutionGuard';
+ import { getErrorMessage } from '../../../utils/api-error';
+ 
+-export default function AcceptanceExecutionPanel({ticketId,managerView=false,readOnly=false}:{ticketId:string;managerView?:boolean;readOnly?:boolean}){
+-  const cache=useQueryClient(),key=['delivery-acceptance',ticketId,managerView];
+-  const api='/api/delivery-migrated/acceptance/';
+-  const query=useQuery({queryKey:key,queryFn:async()=>(await http.get<AcceptanceDocument>(api+(managerView?'manager/':'')+'tickets/'+ticketId)).data,retry:false,refetchOnWindowFocus:'always',refetchOnMount:'always',refetchInterval:query=>query.state.data?.started===false?10000:false});
+-  const [files,setFiles]=useState<AcceptanceDocument['files']>([]),[note,setNote]=useState(''),[uploading,setUploading]=useState(false);
+-  const doc=query.data;
+-  useEffect(()=>{if(doc){setFiles(doc.files);setNote(doc.note);}},[doc?.revision]);
+-  const mutation=useMutation({mutationFn:async(action:'save'|'submit')=>(await http.post<AcceptanceDocument>(api+'tickets/'+ticketId,{action,revision:doc!.revision,files,note})).data,
+-    onSuccess:async(data)=>{cache.setQueryData(key,data);await Promise.all(['ticket','delivery-fields','my-work','m-ticket','tickets','delivery-acceptance'].map(k=>cache.invalidateQueries({queryKey:[k]})));toast.success(data.state==='complete'?'提交成功':'暂存成功');},
+-    onError:error=>toast.error(getErrorMessage(error,'验收资料提交失败'))});
+-  if(query.isLoading)return <p>正在读取验收任务…</p>;
+-  if(!doc)return <p className="text-sm text-muted-foreground">{getErrorMessage(query.error,'验收任务尚未启动')}</p>;
+-  const editable=doc.canEdit&&!readOnly,disabled=!editable||uploading||mutation.isPending;
++interface AcceptancePanelProps {
++  ticketId: string;
++  managerView?: boolean;
++  readOnly?: boolean;
++  onGuardChange?: (value: ExecutionGuard) => void;
++}
++
++export default function AcceptanceExecutionPanel(props: AcceptancePanelProps) {
++  return <AcceptanceEditor key={props.ticketId + '-' + !!props.managerView} {...props}/>;
++}
++
++function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onGuardChange }: AcceptancePanelProps) {
++  const cache = useQueryClient();
++  const key = ['delivery-acceptance', ticketId, managerView];
++  const api = '/api/delivery-migrated/acceptance/';
++  const query = useQuery({
++    queryKey: key,
++    queryFn: async () => (await http.get<AcceptanceDocument>(api + (managerView ? 'manager/' : '') + 'tickets/' + ticketId)).data,
++    retry: false,
++    refetchOnWindowFocus: 'always',
++    refetchOnMount: 'always',
++    refetchInterval: current => current.state.data?.started === false ? 10000 : false,
++  });
++  const [files, setFiles] = useState<AcceptanceDocument['files']>([]);
++  const [note, setNote] = useState('');
++  const [baseline, setBaseline] = useState<AcceptanceDocument>();
++  const [uploading, setUploading] = useState(false);
++  const [confirmReload, setConfirmReload] = useState(false);
++  const doc = query.data;
++  const dirty = !!baseline && (JSON.stringify(files) !== JSON.stringify(baseline.files) || note !== baseline.note);
++
++  function loadDocument(data: AcceptanceDocument) {
++    setFiles(data.files);
++    setNote(data.note);
++    setBaseline(data);
++  }
++
++  useEffect(() => {
++    if (doc && !dirty && !uploading) {
++      setFiles(doc.files);
++      setNote(doc.note);
++      setBaseline(doc);
++    }
++  }, [doc, dirty, uploading]);
++
++  const mutation = useMutation({
++    mutationFn: async (action: 'save' | 'submit') => (await http.post<AcceptanceDocument>(api + 'tickets/' + ticketId, {
++      action, revision: baseline!.revision, files, note,
++    })).data,
++    onSuccess: async data => {
++      loadDocument(data);
++      cache.setQueryData(key, data);
++      await Promise.all(['ticket', 'delivery-fields', 'my-work', 'm-ticket', 'tickets', 'delivery-acceptance'].map(name => cache.invalidateQueries({ queryKey: [name] })));
++      toast.success(data.state === 'complete' ? '提交成功' : '暂存成功');
++    },
++    onError: error => {
++      toast.error(getErrorMessage(error, '验收资料提交失败'));
++      void query.refetch();
++    },
++  });
++  useExecutionGuard(dirty, uploading || mutation.isPending, onGuardChange);
++  if (query.isLoading) return <p>正在读取验收任务…</p>;
++  if (!doc) return <div role="alert">
++    <p className="text-sm text-muted-foreground">{getErrorMessage(query.error, '验收任务尚未启动')}</p>
++    <Button variant="outline" onClick={() => void query.refetch()}>重新读取验收任务</Button>
++  </div>;
++  const stale = !!baseline && baseline.revision !== doc.revision;
++  const editable = doc.canEdit && !readOnly && !query.isError;
++  const disabled = !editable || uploading || mutation.isPending || !baseline;
+   return <section className="space-y-4 rounded-xl border bg-background p-4">
+-    {doc.started===false&&<p className="rounded border p-3 text-sm text-muted-foreground">{editable?'调试期间可提前上传、暂存验收附件；进入验收阶段后才能正式提交。':'验收任务尚未启动，调试期间指定验收人可提前上传、暂存附件。'}</p>}
++    {query.isError && <div role="alert" className="space-y-2 rounded border p-3 text-sm">
++      <p>{getErrorMessage(query.error, '验收任务读取失败')}，当前资料尚未重新核验。本次填写已保留，请重新读取后继续办理。</p>
++      <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>重新读取验收任务</Button>
++    </div>}
++    {stale && <div role="alert" className="space-y-2 rounded border p-3 text-sm">
++      <p>工单已更新，本次填写已保留。请核对服务器资料后选择继续填写或重新载入。</p>
++      <div className="space-y-1">
++        <p>服务器备注</p><p className="whitespace-pre-wrap">{doc.note || '—'}</p>
++        <p>服务器验收附件</p>
++        {doc.files.length ? doc.files.map(file => <TicketAttachment key={file.filePath} url={file.url} name={file.name}/>) : <p>—</p>}
++      </div>
++      <div className="flex flex-wrap gap-2">
++        <Button variant="outline" disabled={disabled} onClick={() => setBaseline(doc)}>保留本次填写，按新版本继续</Button>
++        <Button variant="outline" disabled={uploading || mutation.isPending} onClick={() => setConfirmReload(true)}>重新载入服务器资料</Button>
++      </div>
++    </div>}
++    {doc.started === false && <p className="rounded border p-3 text-sm text-muted-foreground">
++      {editable ? '调试期间可提前上传、暂存验收附件；进入验收阶段后才能正式提交。' : '验收任务尚未启动，调试期间指定验收人可提前上传、暂存附件。'}
++    </p>}
+     <div className="space-y-2"><h4 className="text-sm font-medium">验收附件 *</h4>
+-      {files.map((f,i)=><div className="flex items-center justify-between gap-3" key={f.filePath}><TicketAttachment url={f.url} name={f.name}/>{editable&&<Button type="button" variant="ghost" disabled={disabled} onClick={()=>setFiles(old=>old.filter((_,n)=>n!==i))}>移除</Button>}</div>)}
+-      {editable&&<Input aria-label="上传验收附件" type="file" multiple disabled={disabled} onChange={async event=>{
+-        const input=event.currentTarget,selected=Array.from(input.files??[]);if(!selected.length)return;
+-        if(files.length+selected.length>30){toast.error('最多上传30份附件');input.value='';return;}
+-        setUploading(true);try{const store=await getDataloom(),added:AcceptanceDocument['files']=[];
+-          for(const file of selected){const path='delivery-acceptance/'+ticketId+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^\p{L}\p{N}._-]/gu,'_');
+-            const result=await store.storage.from(getDefaultBucketId()).uploadFile(file,{filePath:path});
+-            if(result.error!==null)throw result.error;if(!result.data?.download_url||!result.data.file_path)throw Error('附件上传未返回有效地址');
+-            added.push({name:file.name,url:deliveryStorageUrl(result.data.download_url,window.location.origin),filePath:result.data.file_path});}
+-          setFiles(old=>[...old,...added]);
+-        }catch(error){toast.error(getErrorMessage(error,'附件上传失败'));}finally{setUploading(false);input.value='';}
+-      }}/>}</div>
+-    <label className="block space-y-2 text-sm"><span>备注</span>{editable?<Textarea aria-label="验收备注" maxLength={4000} value={note} onChange={event=>setNote(event.target.value)} disabled={disabled}/>:<p className="whitespace-pre-wrap">{note||'—'}</p>}</label>
+-    {!readOnly&&<div className="flex gap-3"><Button type="button" variant="outline" disabled={disabled} onClick={()=>mutation.mutate('save')}>暂存</Button><Button type="button" disabled={disabled||doc.canSubmit===false||!files.length} onClick={()=>mutation.mutate('submit')}>提交</Button></div>}
++      {files.map((file, index) => <div className="flex items-center justify-between gap-3" key={file.filePath}>
++        <TicketAttachment url={file.url} name={file.name}/>
++        {editable && <Button type="button" variant="ghost" disabled={disabled} onClick={() => setFiles(old => old.filter((_, position) => position !== index))}>移除</Button>}
++      </div>)}
++      {editable && <Input aria-label="上传验收附件" type="file" multiple disabled={disabled} onChange={async event => {
++        const input = event.currentTarget;
++        const selected = Array.from(input.files ?? []);
++        if (!selected.length) return;
++        if (files.length + selected.length > 30) {
++          toast.error('最多上传30份附件');
++          input.value = '';
++          return;
++        }
++        setUploading(true);
++        try {
++          const store = await getDataloom();
++          for (const file of selected) {
++            const path = 'delivery-acceptance/' + ticketId + '/' + crypto.randomUUID() + '-' + file.name.replace(/[^\p{L}\p{N}._-]/gu, '_');
++            const result = await store.storage.from(getDefaultBucketId()).uploadFile(file, { filePath: path });
++            if (result.error !== null) throw result.error;
++            if (!result.data?.download_url || !result.data.file_path) throw Error('附件上传未返回有效地址');
++            const added = { name: file.name, url: deliveryStorageUrl(result.data.download_url, window.location.origin), filePath: result.data.file_path };
++            setFiles(old => [...old, added]);
++          }
++        } catch (error) {
++          toast.error(getErrorMessage(error, '附件上传失败') + '，已上传成功的附件已保留，请重试失败附件。');
++        } finally {
++          setUploading(false);
++          input.value = '';
++        }
++      }}/>}
++    </div>
++    <label className="block space-y-2 text-sm"><span>备注</span>
++      {editable ? <Textarea aria-label="验收备注" maxLength={4000} value={note} onChange={event => setNote(event.target.value)} disabled={disabled}/> : <p className="whitespace-pre-wrap">{note || '—'}</p>}
++    </label>
++    {!readOnly && <div className="flex gap-3">
++      <Button type="button" variant="outline" disabled={disabled || stale} onClick={() => mutation.mutate('save')}>暂存</Button>
++      <Button type="button" disabled={disabled || stale || doc.canSubmit === false || !files.length} onClick={() => mutation.mutate('submit')}>提交</Button>
++    </div>}
++    <Dialog open={confirmReload} onOpenChange={setConfirmReload}>
++      <DialogContent className="delivery-dialog">
++        <DialogHeader><DialogTitle>重新载入服务器资料？</DialogTitle></DialogHeader>
++        <p className="text-sm">本次未暂存的填写将被服务器资料替换。</p>
++        <div className="flex justify-end gap-2">
++          <Button variant="outline" onClick={() => setConfirmReload(false)}>继续填写</Button>
++          <Button onClick={() => { loadDocument(doc); setConfirmReload(false); }}>确认重新载入</Button>
++        </div>
++      </DialogContent>
++    </Dialog>
+   </section>;
+ }
+diff --git a/scripts/check-task-actions.cjs b/scripts/check-task-actions.cjs
+index f178e8f..71b70e6 100644
+--- a/scripts/check-task-actions.cjs
++++ b/scripts/check-task-actions.cjs
+@@ -19,6 +19,10 @@ assert(debugging.debuggingTaskErrors('inspection',{values:{equipmentConsistent:'
+ 
+ function render(panel,doc,states,props={}){
+  if(panel.endsWith("ConstructionExecutionPanel.tsx"))states=[...states.slice(0,5),[],...states.slice(5)];
++ if(panel.endsWith('AcceptanceExecutionPanel.tsx')){
++  doc={ticketId:'id',revision:0,...doc};
++  states=[...states.slice(0,2),doc,...states.slice(2)];
++ }
+  const buttons=[],commands=[],inputs=[],buttonText=[],appointments=[];let index=0;
+  const file=root+'/client/src/delivery/legacy/'+panel,m=new Module(file,module);m.paths=Module._nodeModulePaths(root);const req=m.require.bind(m);
+  const box=p=>React.createElement('div',null,p.children);

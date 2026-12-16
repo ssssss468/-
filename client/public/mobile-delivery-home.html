@@ -619,6 +619,10 @@ function loadContractContext(c){
       c.salesName = s.salesName || '';
       /* 施工/调试要求：只读，由销售合同决定（与 PC 端 create-context 回填一致，创建页不可编辑、不进提交 body 由用户改写） */
       if (state.contract === c) {
+        if (!state.sla && SLA_OPTIONS.indexOf(c.serviceLevel) !== -1) {
+          state.sla = c.serviceLevel;
+          setTriggerVal($('fSla'), state.sla);
+        }
         $('constructionDates').hidden = !c.needConstruction;
         $('fBuildReq').value = c.needConstruction ? '需施工' : '无需施工';
         $('fDebugReq').value = ({none:'无需调试',onsite:'需调试'})[c.debugMode] || '';
@@ -769,7 +773,9 @@ function escapeHtml(s){
 }
 function formatDate(value){
   var d = value && new Date(value);
-  return d && Number.isFinite(d.getTime()) ? d.toLocaleString('zh-CN', {hour12:false}) : '—';
+  if (!d || !Number.isFinite(d.getTime())) return '—';
+  var pad=function(part){return String(part).padStart(2,'0');};
+  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
 }
 function statusLabel(t){
   var labels = {pending_project:'待关联项目',pending_dispatch:'待派单',pending_subsystem:'待关联子系统',pending_debug_approval:'待审批及编码回填',
@@ -778,13 +784,15 @@ function statusLabel(t){
     in_progress:'进行中',pending_acceptance:'待验收',pending_follow_up:'已完成',pending_settle:'已完成',
     completed:'已完成',closed:'已完成',cancelled:'已作废'};
   if(t.currentNode==='construction'){
+    if(t.status==='pending_internal_acceptance') return '待审核';
+    if(t.status==='pending_customer_acceptance') return '待施工客户评价';
     if(['pending_accept','accepted','appointed'].includes(t.status)) return '待施工';
     if(t.status==='in_progress') return '施工中';
   }
   if(t.currentNode==='debugging'){
     if(t.status==='pending_dispatch') return '待关联子系统';
     if(['pending_accept','accepted','appointed'].includes(t.status)) return '待调试';
-    if(t.status==='in_progress') return '调试中';
+    if(t.status==='in_progress') return '待调试';
     if(t.status==='pending_acceptance') return '待内部验收';
   }
   return labels[t.status] || t.status || '—';
@@ -954,24 +962,26 @@ function renderTicketDetail(t,doc){
   var acceptance={online:'线上验收',offline_customer:'线下验收-客户模板',offline_ours:'线下验收-我方模板',none:'无需验收'};
   var providers=doc.providerStaffNames || {};
   var rows = [
+    ['工单标题', t.title],
+    ['当前节点', ({construction:'施工',debugging:'调试',acceptance:'验收'})[t.currentNode]],
     ['项目名称', doc.projectName || '尚未关联项目'],
     ['销售合同', doc.contractNo],
-    ['销售员', s.salesName || s.salesUserId],
+    ['合同名称', doc.contractName],
+    ['销售员', doc.salesDisplayName || s.salesName || (s.salesUserId ? '人员姓名暂不可用' : '')],
     ['服务等级', v.serviceLevel || s.serviceLevel],
     ['施工要求', doc.needConstruction===null?'—':doc.needConstruction?'需施工':'无需施工'],
     ['调试要求', normalizeDebugRequirement(doc.debugMode)==='onsite'?'需调试':doc.debugMode==='none'?'无需调试':'—'],
     ['验收要求', acceptance[s.acceptanceRequirement]],
     ['预期施工开始时间', formatDate(v.plannedConstructionStart)],
     ['预期施工结束时间', formatDate(v.plannedConstructionEnd)],
-    ['施工清单', v.constructionChecklistUrl],
-    ['施工交底资料', v.constructionProjectListUrl || v.constructionProjectList],
-    ['调试交底资料', v.debugProjectListUrl || v.debugProjectList],
+    ['施工清单', v.constructionChecklistUrl ? '点击查看文档' : '—', v.constructionChecklistUrl],
+    ['施工交底资料', v.constructionProjectList || (/^https?:\/\//i.test(v.constructionProjectListUrl || '') ? '点击查看文档' : doc.needConstruction === false ? '无需施工' : '—'), v.constructionProjectListUrl],
+    ['调试交底资料', v.debugProjectList || (/^https?:\/\//i.test(v.debugProjectListUrl || '') ? '点击查看文档' : doc.debugMode === 'none' ? '无需调试' : '—'), v.debugProjectListUrl],
     ['服务地址', v.serviceAddress || t.serviceAddress],
-    ['经纬度', v.longitude!==null && v.longitude!==undefined && v.latitude!==null && v.latitude!==undefined ? v.longitude+'，'+v.latitude : ''],
     ['项目负责人', doc.projectManagerName],
+    ['运营方/管理方', v.operatorInfo],
     ['现场联系人', v.parkingContact || t.contactName],
     ['现场联系人联系方式', v.parkingContactPhone || t.contactPhone],
-    ['运营方/管理方', v.operatorInfo],
     ['施工服务商', providers.constructionStaffName],
     ['调试服务商', providers.debugStaffName],
     ['协助调试服务商', providers.assistDebugStaffName],
@@ -979,18 +989,25 @@ function renderTicketDetail(t,doc){
     ['创建时间', formatDate(t.createdAt)]
   ];
   var html = rows.map(function(r){
-    return '<div class="dt-row"><div class="dt-k">' + escapeHtml(r[0]) + '</div><div class="dt-v">' + escapeHtml(r[1]===null || r[1]===undefined || r[1]===''?'—':String(r[1])) + '</div></div>';
+    var text = escapeHtml(r[1]===null || r[1]===undefined || r[1]===''?'—':String(r[1]));
+    if (r[2] && /^https?:\/\//i.test(r[2])) text = '<a href="'+escapeHtml(r[2])+'" target="_blank" rel="noopener noreferrer">'+text+'</a>';
+    return '<div class="dt-row" data-detail-field="'+escapeHtml(r[0])+'"><div class="dt-k">' + escapeHtml(r[0]) + '</div><div class="dt-v">' + text + '</div></div>';
   }).join('');
   var associated = Array.isArray(doc.subsystems) ? doc.subsystems : [];
   var subsystemHtml = associated.map(function(item){
-    var number = item.number || ('编号待补（'+String(item.id || '').replace(/^base:/,'').slice(-6)+'）');
+    var number = String(item.number || '').trim() || ('编号待补（'+String(item.id || '').replace(/^base:/,'').slice(-6)+'）');
     var software = [item.softwareSystem, item.systemSoftware].filter(Boolean).join(' · ');
     return '<div style="margin-bottom:10px"><strong>'+escapeHtml(number)+'</strong>'+
       (software?'<div>'+escapeHtml(software)+'</div>':'')+
+      (item.name && item.name!==item.number?'<div>历史记录名称　'+escapeHtml(item.name)+'</div>':'')+
       '<div>正式ParkCode　'+escapeHtml(item.parkcode || '未取得')+'</div>'+
-      (item.name && item.name!==item.number?'<div>历史记录名称　'+escapeHtml(item.name)+'</div>':'')+'</div>';
+      (item.sourceParkcode?'<div>来源ParkCode（待核实）　'+escapeHtml(item.sourceParkcode)+'</div>':'')+'</div>';
   }).join('');
-  html += '<div class="dt-row"><div class="dt-k">关联子系统</div><div class="dt-v">'+(subsystemHtml || '尚未关联子系统')+'</div></div>';
+  html += '<div class="dt-row" data-detail-field="关联子系统"><div class="dt-k">关联子系统</div><div class="dt-v">'+(subsystemHtml || '尚未关联子系统')+'</div></div>';
+  var materials = doc.materialRows || [];
+  html += '<section aria-label="物料清单"><h3>物料清单</h3>'+(materials.length ? '<table style="width:100%;table-layout:fixed;overflow-wrap:anywhere"><thead><tr><th>服务物料编码</th><th>物料清单</th></tr></thead><tbody>'+materials.map(function(row){
+    return '<tr><td>'+escapeHtml(row.serviceMaterialCode || '—')+'</td><td style="white-space:pre-wrap">'+escapeHtml(row.materialList)+'</td></tr>';
+  }).join('')+'</tbody></table>' : '<p>暂未同步物料明细</p>')+'</section>';
   $('dtBody').innerHTML = html;
   $('dtSource').textContent = '更新于 '+formatDate(new Date());
 }
@@ -1137,6 +1154,9 @@ function pickErpContract(c){
 }
 function applyContract(c){
   state.contract = c;
+  state.sla = SLA_OPTIONS.indexOf(c.serviceLevel) !== -1 ? c.serviceLevel : null;
+  if (state.sla) setTriggerVal($('fSla'), state.sla);
+  else clearTrigger($('fSla'), '请选择服务等级');
   setTriggerVal($('fContract'), c.id + ' · ' + c.name);
   $('fContract').classList.remove('invalid');
   // 自动带出：验收要求（其余由 create-context 异步回填；ERP 合同的销售员以姓名展示）
@@ -1555,7 +1575,6 @@ function submitTicketToApi(p){
       var s = (ctx && ctx.source) || {};
       body.source.salesUserId = s.salesUserId || '';
       body.source.salesName = s.salesName || body.source.salesName;
-      body.source.serviceLevel = s.serviceLevel || body.source.serviceLevel;
       body.source.acceptanceRequirement = s.acceptanceRequirement || null;
       /* ② 创建工单 */
       return fetch(MIAODA_APP_BASE + '/api/delivery-migrated/tickets/delivery', {

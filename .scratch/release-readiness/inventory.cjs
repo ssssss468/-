@@ -46,7 +46,7 @@ const domains = [
 ];
 const report = {
   at: new Date().toISOString(), routeSource: file, routeCount: routes.length, routes,
-  domains: domains.map(([name, owner, entries]) => ({ name, owner, entries, execution: 'auditing' })),
+  domains: domains.map(([name, owner, entries]) => ({ name, owner, entries, execution: 'audited', results: 'coverage.md' })),
   canonicalFields: ENTITIES.map(entity => ({ key: entity.key, label: entity.label, readOnly: entity.readOnly ?? false, fields: entity.fields })),
   delivery: {
     serviceLevels: delivery.SERVICE_LEVELS,
@@ -59,7 +59,7 @@ const report = {
 fs.writeFileSync(path.join(__dirname, 'inventory.json'), JSON.stringify(report, null, 2));
 const markdown = '# 全模块与入口盘点\n\n当前已登记 ' + routes.length + ' 条静态路由定义与 ' + domains.length + ' 个核查域，动态目录按权限和实体展开。\n\n' +
   '| 功能域 | 负责人 | 入口 | 状态 |\n| --- | --- | --- | --- |\n' +
-  domains.map(([name, owner, entries]) => '| ' + name + ' | ' + owner + ' | ' + entries.join('、') + ' | 核查中 |').join('\n') +
-  '\n\n字段及选项原始目录见inventory.json。每个业务域的实际一致性结果由audits/与字段矩阵登记，盘点本身不视为通过。\n';
+  domains.map(([name, owner, entries]) => '| ' + name + ' | ' + owner + ' | ' + entries.join('、') + ' | 已核查，结果及边界见coverage |').join('\n') +
+  '\n\n字段及选项原始目录见inventory.json。修复和联合验证以verification.md为准，真实业务验收边界见coverage.md。盘点本身不视为运行通过。\n';
 fs.writeFileSync(path.join(__dirname, 'inventory.md'), markdown);
 console.log(JSON.stringify({ routes: routes.length, domains: domains.length, entities: ENTITIES.length, entityFields: ENTITIES.reduce((count, item) => count + item.fields.length, 0), deliveryFields: report.delivery.savedFieldKeys.length }));
