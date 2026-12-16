@@ -38,7 +38,7 @@ export default function DeliveryReadonlyFields({ document: d }: { document: Deli
     ['服务地址', v.serviceAddress],
     ['经纬度', v.longitude !== null && v.latitude !== null ? `${v.longitude}，${v.latitude}` : null],
     ['项目负责人', d.projectManagerName],
-    ['运营方/管理方', v.operatorInfo], ['车场联系人', v.parkingContact], ['车场联系人联系方式', v.parkingContactPhone],
+    ['运营方/管理方', v.operatorInfo], ['现场联系人', v.parkingContact], ['现场联系人联系方式', v.parkingContactPhone],
   ];
   return <div className="grid gap-5" data-delivery-readonly-fields>
     <Card className="shadow-none">

@@ -21,7 +21,7 @@ function load(file) {
   m.require = id => {
     if (id === '@nestjs/common') return {
       Inject:decorator, Optional:decorator, Injectable:decorator,
-      Body:decorator,Controller:decorator,Get:decorator,Post:decorator,Param:decorator,Req:decorator,
+      Body:decorator,Controller:decorator,Get:decorator,Post:decorator,Put:decorator,Param:decorator,Req:decorator,
       BadRequestException:class extends BusinessError {status=400}, ForbiddenException:class extends BusinessError {status=403}, ConflictException:class extends BusinessError {status=409},
     };
     if (id === '@lark-apaas/fullstack-nestjs-core') return {NeedLogin:decorator,CanRole:decorator};

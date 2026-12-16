@@ -20,6 +20,8 @@ const context = { contractId, needConstruction: false, debugMode: 'none',
 let document = { ticketId: 'isolated', revision: 1, contractId, contractNo: 'QA',
   projectId: null, projectName: null, projectManagerName: '隔离负责人',
   needConstruction: false, debugMode: 'none', materialRows: [], subsystems: [],
+  providerStaffNames: { constructionStaffName: null, debugStaffName: null, assistDebugStaffName: null },
+  constructionTransferState: { canTransfer: false, reason: '隔离验证' },
   source: fields.readContractDeliverySource(context.source), missingFields: [],
   values: fields.readDeliveryFieldValues({ ...point, serviceAddress: '隔离服务地址',
     parkingContact: '隔离联系人', parkingContactPhone: '00000000000' }) };
@@ -108,7 +110,9 @@ const data=await r.json();if(!r.ok)throw Error(data.message);return data;}});`;
       requests.push(record);
       try {
         let body = {};
-        if (url.pathname.endsWith('/fields')) body = req.method === 'PUT'
+        if (url.pathname.endsWith('/mobile-work/context')) body = { userId: 'isolated-user', staffId: contractId, staffName: '隔离创建人', canManage: true };
+        else if (url.pathname.endsWith('/mobile-work')) body = [];
+        else if (url.pathname.endsWith('/fields')) body = req.method === 'PUT'
           ? await service.save('isolated', data, 'isolated-user') : document;
         else if (url.pathname.endsWith('/project-manager')) body = { staffId: contractId, staffName: '隔离负责人', gridId: contractId };
         else if (url.pathname.endsWith('/geocode')) body = { ...point, serviceAddress: url.searchParams.get('address') };

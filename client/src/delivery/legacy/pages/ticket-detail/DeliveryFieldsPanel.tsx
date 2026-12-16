@@ -499,25 +499,9 @@ function DeliveryFieldsForm({
                   />
                 )}
               </div>
-              {editing ? (
-                <FormField
-                  control={form.control}
-                  name="operatorInfo"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>运营方/管理方 *</FormLabel>
-                      <FormControl>
-                        <Input {...field} value={field.value ?? ''} maxLength={2000} aria-required="true" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              ) : (
-                <ReadField label="运营方/管理方" value={document.values.operatorInfo} />
-              )}
-              {input('parkingContact', '车场联系人')}
-              {input('parkingContactPhone', '车场联系人联系方式')}
+              <ReadField label="运营方/管理方" value={document.values.operatorInfo || '待调试服务商填写'} />
+              {input('parkingContact', '现场联系人')}
+              {input('parkingContactPhone', '现场联系人联系方式')}
             </CardContent>
           </Card>
           {editing ? (

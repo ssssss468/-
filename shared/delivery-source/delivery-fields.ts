@@ -172,10 +172,7 @@ export const deliveryFieldValuesSchema = z
   });
 export type DeliveryFieldValues = z.infer<typeof deliveryFieldValuesSchema>;
 
-export const editableDeliveryFieldValuesSchema = deliveryFieldValuesSchema.refine(
-  (values) => Boolean(values.operatorInfo),
-  { path: ['operatorInfo'], message: '请填写运营方/管理方' },
-);
+export const editableDeliveryFieldValuesSchema = deliveryFieldValuesSchema;
 
 export const manualDeliveryCreateSchema = z
   .object({
@@ -204,9 +201,8 @@ export const manualDeliveryCreateSchema = z
       [body.values.city, '市', ['values', 'city']],
       [body.values.district, '区', ['values', 'district']],
       [body.values.serviceAddress, '详细地址', ['values', 'serviceAddress']],
-      [body.values.parkingContact, '车场联系人', ['values', 'parkingContact']],
-      [body.values.parkingContactPhone, '车场联系人联系方式', ['values', 'parkingContactPhone']],
-      [body.values.operatorInfo, '运营方/管理方', ['values', 'operatorInfo']],
+      [body.values.parkingContact, '现场联系人', ['values', 'parkingContact']],
+      [body.values.parkingContactPhone, '现场联系人联系方式', ['values', 'parkingContactPhone']],
     ];
     for (const [value, label, path] of required)
       if (!value.trim()) context.addIssue({ code: 'custom', path, message: '请填写' + label });
@@ -257,7 +253,7 @@ export const manualDeliveryCreateSchema = z
         path: ['values', 'subsystemIds'],
         message: '请创建工单后再填写节点执行资料',
       });
-  });
+  }).transform(body => ({ ...body, values: { ...body.values, operatorInfo: '' } }));
 export type ManualDeliveryCreate = z.infer<typeof manualDeliveryCreateSchema>;
 export interface DeliveryCreateContext {
   contractId: string;

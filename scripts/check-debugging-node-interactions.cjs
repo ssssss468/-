@@ -71,6 +71,8 @@ function render(task, draft, context = external, options = {}) {
   const req = m.require.bind(m);
   m.require = id => {
     if (id.endsWith('/DebuggingVisitHistory')) return {DebuggingVisitHistory:()=>null};
+    if (id.endsWith('/DebuggingReadinessNotice')) return {DebuggingReadinessNotice:()=>null};
+    if (id.endsWith('/DebuggingOperatorInfo')) return {__esModule:true,default:()=>null};
     if (id.endsWith('/amap-checkin')) return {};
     if (id === 'react') return { ...React, useEffect: () => {}, useRef: () => ({ current: false }), useState: initial => [index<states.length?states[index++]:typeof initial==='function'?initial():initial, () => {}] };
     if (id === '@tanstack/react-query') return {
