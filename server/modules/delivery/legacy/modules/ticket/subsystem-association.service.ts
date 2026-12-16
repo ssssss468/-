@@ -10,6 +10,7 @@ import { DeliveryDirectoryService } from '../../../directory.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
 import type { TicketRow } from './ticket-support.service';
+import { DebugReadinessService } from '../../../debug-readiness.service';
 
 const querySchema = z.object({
   search: z.string().trim().max(200).optional(),
@@ -24,6 +25,7 @@ export class SubsystemAssociationService {
     private readonly fields: DeliveryFieldsService,
     private readonly reader: DeliverySubsystemReader,
     @Optional() private readonly directory?: DeliveryDirectoryService,
+    @Optional() private readonly readiness?: DebugReadinessService,
   ) {}
   private async access(db: Database, row: TicketRow, user: string, manager: boolean) {
     const values = readDeliveryFieldValues(row.deliveryFields ?? {});
@@ -38,7 +40,7 @@ export class SubsystemAssociationService {
     if (!row.projectId) return '请先关联项目';
     if (row.currentNode !== 'debugging') return '仅调试节点准备期允许调整子系统';
     if (row.dispatchMode === 'none') return '该工单无需调试';
-    if (!['pending_subsystem', 'pending_debugging', 'pending_accept', 'accepted', 'appointed'].includes(row.status))
+    if (!['pending_subsystem', 'pending_debug_approval', 'pending_debugging', 'pending_accept', 'accepted', 'appointed'].includes(row.status))
       return '调试已开始、已提交或工单已结束，关联只可查看';
     const records = await db.select().from(ticketExecRecord).where(and(eq(ticketExecRecord.ticketId, row.id), eq(ticketExecRecord.deliveryNode, 'debugging')));
     for (const record of records) {
@@ -107,14 +109,16 @@ export class SubsystemAssociationService {
       const reason = await this.lockedReason(tx, row);
       if (reason) throw new BadRequestException(reason);
       const values = readDeliveryFieldValues(row.deliveryFields ?? {});
-      if (JSON.stringify(values.subsystemIds) === JSON.stringify(body.subsystemIds)) return;
       const before = values.subsystemIds;
       values.subsystemIds = body.subsystemIds;
+      const preparationStatus = this.readiness ? await this.readiness.preparationStatus({ ...row, deliveryFields: values }) :
+        row.status === 'pending_subsystem' ? 'pending_debugging' : row.status;
+      if (JSON.stringify(before) === JSON.stringify(body.subsystemIds) && preparationStatus === row.status) return;
       // Counts belong to the original execution objects. Retain only unchanged historical objects.
       values.subsystemCounts = values.subsystemCounts.filter(item => body.subsystemIds.includes(item.subsystemId));
       const updated = await tx.update(ticket).set({
         deliveryFields: values, deliveryRevision: body.revision + 1,
-        status: row.status === 'pending_subsystem' ? 'pending_debugging' : row.status,
+        status: preparationStatus,
         updatedAt: new Date(Math.max(Date.now(), row.updatedAt.getTime() + 1)), updatedBy: user,
       }).where(and(eq(ticket.id, id), eq(ticket.currentNode, row.currentNode!), eq(ticket.status, row.status),
         sql`COALESCE(${ticket.deliveryRevision}, 0) = ${body.revision}`)).returning({ id: ticket.id });

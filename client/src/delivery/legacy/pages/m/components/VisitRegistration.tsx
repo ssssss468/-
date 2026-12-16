@@ -10,7 +10,7 @@ type Props = {doc:DebuggingDocument; index:number; visitId:string; onSaved?:(doc
 const stamp=(s:string)=>new Date(s).toLocaleString();
 export function VisitRegistration({doc,index,visitId,onSaved}:Props){
  const visit=doc.state.visits[index], pending=doc.state.pendingDeparture;
- const open=onSaved && index>=lockedVisits(doc.state) && doc.currentNode==='debugging' && !doc.state.receiptAt && ['pending_debugging','pending_subsystem','pending_accept','accepted','appointed','in_progress'].includes(doc.status);
+ const open=onSaved && index>=lockedVisits(doc.state) && doc.currentNode==='debugging' && !doc.state.receiptAt && ['pending_debugging','pending_subsystem','pending_debug_approval','pending_accept','accepted','appointed','in_progress'].includes(doc.status);
  const points=(Object.keys(visitPoints) as VisitPoint[]).filter(p=>visit ? !pointTime(visit,p)||visit.makeups?.some(r=>r.point===p) : p==='arrival');
  const canMakeup=open && doc.makeupStaffId && doc.makeupStaffId===(visit?.staffId??pending?.point.staffId) && points.length>0;
  const canHours=open && visit && doc.assistHoursStaffId;

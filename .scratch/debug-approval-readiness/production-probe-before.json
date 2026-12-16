@@ -1,0 +1,36 @@
+{
+  "at": "2026-12-16T08:33:21.230Z",
+  "licenseStatus": 201,
+  "licenseTotal": 0,
+  "licenseResponseKeys": [
+    "code",
+    "data"
+  ],
+  "mobileStatus": 200,
+  "mobileCount": 27,
+  "samples": [
+    {
+      "ticketNo": "SC-202612-064",
+      "status": 200,
+      "currentNode": "debugging",
+      "taskStatus": "pending_subsystem",
+      "readiness": null
+    },
+    {
+      "ticketNo": "SC-202612-063",
+      "status": 200,
+      "currentNode": "construction",
+      "taskStatus": "in_progress",
+      "readiness": null
+    },
+    {
+      "ticketNo": "SC-202612-057",
+      "status": 200,
+      "currentNode": "debugging",
+      "taskStatus": "pending_debugging",
+      "readiness": null
+    }
+  ],
+  "businessWrites": 0,
+  "notes": "软件授权list是只读POST查询，无创建/审批/保存/发卡"
+}

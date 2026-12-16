@@ -20,11 +20,12 @@ import { DeliveryFieldsService } from './delivery-fields.service';
 import {resolveCheckinAddress} from './amap-checkin-address';
 import {debuggingInspectionContext} from './debugging-inspection-context';
 import {mobileWorkInfo,mobileWorkStaffIds} from './mobile-work.info';
+import { DebugReadinessService } from '../../../debug-readiness.service';
 type SaveMetadata={summary:string;name?:string;requestId?:string;requestRevision:number;requestHash:string;inspectionFiles?:DebuggingState['draft']['files'][string]};
 const SNAPSHOT='调试执行快照';
 export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登记协助工时",correctArrival:'更正调试到场时间',appointment:'填写调试预约上门时间',depart:'调试出发打卡',sign:'调试到场打卡',return:'回程打卡（回到驻点）',save:'保存调试草稿',temporary:'暂存签退',task:'保存调试阶段结果',receipt:'提交验收回单',review:'调试内部审核',customer:'客户提交评价'};
 @Injectable() export class DebuggingExecutionService {
- constructor(@Inject(DRIZZLE_DATABASE)private readonly db:PostgresJsDatabase,private readonly support:TicketSupportService,private readonly fields:DeliveryFieldsService,@Optional()private readonly directory?:DeliveryDirectoryService,@Optional()private readonly acceptance?:AcceptanceExecutionService,@Optional()private readonly reviews?:DebuggingReviewNotificationsService,@Optional()private readonly debugNotifications?:DebugTaskNotificationService){}
+ constructor(@Inject(DRIZZLE_DATABASE)private readonly db:PostgresJsDatabase,private readonly support:TicketSupportService,private readonly fields:DeliveryFieldsService,@Optional()private readonly directory?:DeliveryDirectoryService,@Optional()private readonly acceptance?:AcceptanceExecutionService,@Optional()private readonly reviews?:DebuggingReviewNotificationsService,@Optional()private readonly debugNotifications?:DebugTaskNotificationService,@Optional()private readonly readinessService?:DebugReadinessService){}
  async actor(userId:string){if(this.directory)await this.directory.syncIdentity(userId);return (await this.db.select().from(staff).where(and(eq(staff.platformUserId,userId),eq(staff.status,'active'))).limit(1))[0]??null;}
  async state(id:string):Promise<DebuggingState>{const rows=await this.db.select({payload:ticketExecRecord.executionPayload}).from(ticketExecRecord).where(and(eq(ticketExecRecord.ticketId,id),eq(ticketExecRecord.procedureName,SNAPSHOT))).orderBy(desc(ticketExecRecord.happenedAt),desc(ticketExecRecord.id)).limit(1);return debuggingState.parse((rows[0]?.payload as Record<string,unknown>|undefined)?.debugging??{});}
  private async saves(id:string):Promise<VisitSave[]>{
@@ -64,7 +65,8 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
  }
  this.normalizeInspectionNotes(state.draft.values);
  const assistHours=manager||assistant ? await this.readHours(id,manager?undefined:actor!.id) : undefined;
- return {assistHours,assistHoursStaffId:assistant?actor!.id:undefined,makeupStaffId:assignedActor?actor!.id:undefined,saves,ticketId:id,revision:row.deliveryRevision??0,status:row.currentNode==='acceptance'?'completed':row.status,currentNode:row.currentNode,state,canEdit,inspectionContext,fields:manager?fields:{ticketId:id,revision:fields.revision,contractId:null,contractNo:null,projectId:fields.projectId,projectName:fields.projectName,projectAddress:fields.projectAddress,projectManagerName:null,erpOrderNo:null,needConstruction:null,debugMode:fields.debugMode,surveyTicketNo:null,materialRows:[],surveyAttachments:fields.surveyAttachments.map(({name,url})=>({name,url})),source:contractDeliverySourceSchema.parse({acceptanceRequirement:fields.source.acceptanceRequirement}),values:deliveryFieldValuesSchema.parse({debugStaffId:fields.values.debugStaffId,subsystemIds:fields.values.subsystemIds}),subsystems:fields.subsystems.map(s=>({...s,contractId:''})),missingFields:[],providerStaffNames:{constructionStaffName:null,debugStaffName:null,assistDebugStaffName:null},constructionTransferState:{canTransfer:false,reason:'请通过工单信息办理施工转派'}}};}
+ const readiness=await this.readinessService?.inspect(row);
+ return {readiness,assistHours,assistHoursStaffId:assistant?actor!.id:undefined,makeupStaffId:assignedActor?actor!.id:undefined,saves,ticketId:id,revision:row.deliveryRevision??0,status:row.currentNode==='acceptance'?'completed':readiness&&!readiness.protected?readiness.status:row.status,currentNode:row.currentNode,state,canEdit,inspectionContext,fields:manager?fields:{ticketId:id,revision:fields.revision,contractId:null,contractNo:null,projectId:fields.projectId,projectName:fields.projectName,projectAddress:fields.projectAddress,projectManagerName:null,erpOrderNo:null,needConstruction:null,debugMode:fields.debugMode,surveyTicketNo:null,materialRows:[],surveyAttachments:fields.surveyAttachments.map(({name,url})=>({name,url})),source:contractDeliverySourceSchema.parse({acceptanceRequirement:fields.source.acceptanceRequirement}),values:deliveryFieldValuesSchema.parse({debugStaffId:fields.values.debugStaffId,subsystemIds:fields.values.subsystemIds}),subsystems:fields.subsystems.map(s=>({...s,contractId:''})),missingFields:[],providerStaffNames:{constructionStaffName:null,debugStaffName:null,assistDebugStaffName:null},constructionTransferState:{canTransfer:false,reason:'请通过工单信息办理施工转派'}}};}
  private async readHours(id:string,staffId?:string):Promise<AssistHours[]>{
   const rows=await this.db.select({hoursPayload:sql<unknown>`${ticketExecRecord.executionPayload}->'assistHours'`}).from(ticketExecRecord)
    .where(and(eq(ticketExecRecord.ticketId,id),eq(ticketExecRecord.procedureName,SNAPSHOT),eq(ticketExecRecord.actionName,DEBUG_ACTION_LABELS.assistHours),staffId?eq(ticketExecRecord.staffId,staffId):undefined))
@@ -181,8 +183,9 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   }
   if(!doc.canEdit)throw new ForbiddenException('仅本工单调试执行人员可填写');
   if(normalizeDebugMode(doc.fields.debugMode)!=='onsite')throw new BadRequestException('当前工单无需调试或调试要求不正确');
-  if(!['pending_debugging','pending_subsystem','pending_accept','accepted','appointed','in_progress'].includes(row.status)||state.receiptAt)throw new BadRequestException('调试资料已提交，当前只可查看');
+  if(!['pending_debugging','pending_debug_approval','pending_subsystem','pending_accept','accepted','appointed','in_progress'].includes(row.status)||state.receiptAt)throw new BadRequestException('调试资料已提交，当前只可查看');
   if(['depart','sign','save','temporary','task','receipt'].includes(cmd.action)){
+   await this.readinessService?.requireReady(row);
    if(!doc.fields.values.subsystemIds.length)throw new BadRequestException('请先在当前调试任务中关联子系统，再开始调试执行');
    const errors=doc.fields.values.subsystemIds.flatMap(id=>{const subsystem=doc.fields.subsystems.find(s=>s.id===id);return subsystem?subsystemPhotoRules(subsystem).errors.map(error=>subsystem.name+'：'+error):['子系统档案不可用：'+id];});
    if(errors.length)throw new BadRequestException('请先核实关联子系统：'+errors.join('；'));

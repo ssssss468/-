@@ -2,6 +2,7 @@ import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import {Optional} from '@nestjs/common';
 import {DeliveryDirectoryService} from '../../../directory.service';
 import {gridManagerId} from './grid-manager';
+import { DebugReadinessService } from '../../../debug-readiness.service';
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { desc, eq, inArray, like, sql } from 'drizzle-orm';
@@ -74,6 +75,7 @@ export class TicketSupportService {
     @Inject(DRIZZLE_DATABASE)
     private readonly db: PostgresJsDatabase,
     @Optional()private readonly directory?:DeliveryDirectoryService,
+    @Optional()private readonly readiness?:DebugReadinessService,
   ) {}
 
   async getTicketOrThrow(id: string): Promise<TicketRow> {
@@ -191,7 +193,14 @@ export class TicketSupportService {
     }
     if(rows.some(r=>r.ticketType==='delivery'))await this.directory?.refreshGridReferences();
     const maps = await this.loadNameMaps(rows);
-    const items = rows.map((row: TicketRow) => this.toTicketItem(row, maps));
+    const items = await Promise.all(rows.map(async (row: TicketRow) => {
+      const item = this.toTicketItem(row, maps);
+      if (this.readiness && row.ticketType === 'delivery' && row.currentNode === 'debugging') {
+        const readiness = await this.readiness.inspect(row);
+        if (!readiness.protected) item.status = readiness.status;
+      }
+      return item;
+    }));
     const deliveryIds = rows.map((row) => row.id);
     if (!deliveryIds.length) return items;
     const contextRows = await this.db

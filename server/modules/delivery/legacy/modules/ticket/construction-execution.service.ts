@@ -28,6 +28,7 @@ import { ticket, ticketExecRecord } from '../../database/schema';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { ConstructionBudgetService } from '../../../construction-budget.service';
+import { DebugReadinessService } from '../../../debug-readiness.service';
 
 @Injectable()
 export class ConstructionExecutionService {
@@ -39,6 +40,7 @@ export class ConstructionExecutionService {
     private readonly acceptance: AcceptanceExecutionService,
     private readonly budget: ConstructionBudgetService,
     @Optional() private readonly reviews?:ConstructionReviewNotificationsService,
+    @Optional() private readonly readiness?: DebugReadinessService,
   ) {}
 
   private state(row: TicketRow): ConstructionState {
@@ -249,10 +251,15 @@ export class ConstructionExecutionService {
   async review(id:string,input:unknown,user:string){const parsed=z.object({revision:z.number().int().nonnegative(),approve:z.boolean(),reason:z.string().trim().max(4000).default('')}).strict().safeParse(input);if(!parsed.success)throw new BadRequestException('审核结果格式不正确');const body=parsed.data;const info=await this.reviewInfo(id,user);if(!info.canReview)throw new BadRequestException('当前没有待审核施工资料');if(body.revision!==info.revision)throw new ConflictException('工单已更新，请刷新');if(!body.approve&&!body.reason)throw new BadRequestException('请填写不通过原因');const row=await this.support.getTicketOrThrow(id),state=info.execution.state;state.review={result:body.approve?'approved':'rejected',reason:body.reason,reviewer:user,at:new Date().toISOString()};const submission=state.submissions.at(-1);if(submission?.submittedAt===state.submittedAt)submission.review={...state.review};let patch:Partial<typeof ticket.$inferInsert>={updatedBy:user};if(!body.approve){state.submittedAt=null;state.completedAt=null;patch.status='in_progress';}else if(info.execution.needsCustomer){state.customerToken??=randomBytes(32).toString('hex');patch.status='pending_customer_acceptance';}else{state.completedAt=new Date().toISOString();patch={...patch,...await this.nextNode(id)};}await this.persist(row,state,patch,body.revision);await this.support.writeLog(id,'construction_review',body.approve?'施工审核通过':'施工审核不通过：'+body.reason,user);return this.reviewInfo(id,user);}
   private async nextNode(id: string): Promise<Partial<typeof ticket.$inferInsert>> {
     const fields = await this.fields.get(id);
+    const row = this.readiness ? await this.support.getTicketOrThrow(id) : null;
+    const debugStatus = row && this.readiness ? await this.readiness.preparationStatus({
+      ...row, currentNode: 'debugging', status: 'pending_subsystem',
+      constructionExecution: { ...(row.constructionExecution as object ?? {}), completedAt: new Date().toISOString() },
+    }) : fields.values.subsystemIds.length ? 'pending_debugging' : 'pending_subsystem';
     return fields.debugMode !== 'none'
       ? {
           currentNode: 'debugging',
-          status: fields.values.subsystemIds.length ? 'pending_debugging' : 'pending_subsystem',
+          status: debugStatus,
           handlerStaffId: fields.values.debugStaffId || null,
         }
       : ['offline_ours','none'].includes(fields.source.acceptanceRequirement??'')

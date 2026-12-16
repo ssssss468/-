@@ -15,6 +15,7 @@ import type { DeliveryNode } from './api.interface';
 export const DELIVERY_FLOW_STATE_LABELS = {
   pending_project: '待关联项目',
   pending_subsystem: '待关联子系统',
+  pending_debug_approval: '待审批及编码回填',
   pending_dispatch: '待派单',
   pending_construction: '待施工',
   pending_debugging: '待调试',
@@ -29,6 +30,7 @@ export type DeliveryFlowState = keyof typeof DELIVERY_FLOW_STATE_LABELS;
 /** C1 裁决的流程图 8 状态。待关联项目是建单后的前置状态，先于三条任务状态机，不计入 8 状态。 */
 export const DELIVERY_FLOWCHART_STATES: readonly DeliveryFlowState[] = [
   'pending_subsystem',
+  'pending_debug_approval',
   'pending_dispatch',
   'pending_construction',
   'pending_debugging',
@@ -54,6 +56,7 @@ export const DELIVERY_NODE_STATE_LABELS = {
   },
   debugging: {
     pending_subsystem: '待关联子系统',
+    pending_debug_approval: '待审批及编码回填',
     pending_debugging: '待调试',
     in_progress: '调试执行中',
     pending_customer_acceptance: '待客户验收',
@@ -89,6 +92,7 @@ export type DeliveryNodeAction =
   | 'save' // 暂存：不改变状态
   | 'dispatch' // 派单确认
   | 'link_subsystem' // 关联子系统
+  | 'approval_backfilled'
   | 'start' // 开始执行/办理
   | 'submit' // 提交审核
   | 'approve' // 审核通过
@@ -114,7 +118,10 @@ const constructionTransitions: readonly DeliveryNodeTransition<'construction'>[]
 ];
 
 const debuggingTransitions: readonly DeliveryNodeTransition<'debugging'>[] = [
-  { from: 'pending_subsystem', action: 'link_subsystem', to: 'pending_debugging' },
+  { from: 'pending_subsystem', action: 'link_subsystem', to: 'pending_debug_approval' },
+  { from: 'pending_subsystem', action: 'link_subsystem', to: 'pending_debugging', when: '关联目标审批通过且正式ParkCode均已回填' },
+  { from: 'pending_debug_approval', action: 'save', to: 'pending_debug_approval' },
+  { from: 'pending_debug_approval', action: 'approval_backfilled', to: 'pending_debugging', when: '原前置完成且所有关联目标均就绪' },
   { from: 'pending_debugging', action: 'save', to: 'pending_debugging' },
   { from: 'pending_debugging', action: 'start', to: 'in_progress' },
   { from: 'in_progress', action: 'save', to: 'in_progress' },
@@ -182,6 +189,7 @@ export const DELIVERY_NODE_STORED_STATUS_HINT: Partial<
   },
   debugging: {
     pending_subsystem: 'pending_subsystem',
+    pending_debug_approval: 'pending_debug_approval',
     pending_debugging: 'pending_debugging',
     pending_customer_acceptance: 'pending_customer_acceptance',
     pending_internal_acceptance: 'pending_internal_acceptance',

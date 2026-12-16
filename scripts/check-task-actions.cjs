@@ -36,6 +36,12 @@ function render(panel,doc,states,props={}){
   if(id.endsWith('/SubsystemAssociationPanel'))return {__esModule:true,default:()=>null};
   if(id.endsWith('/subsystem-association-contract'))return shared(root+'/shared/delivery-source/subsystem-association.ts');
   if(id.endsWith('/DebuggingVisitHistory'))return {DebuggingVisitHistory:()=>null};
+  if(id.endsWith('/DebuggingReadinessNotice')){
+    const source=root+'/client/src/delivery/legacy/pages/m/components/DebuggingReadinessNotice.tsx';
+    const component=new Module(source,module);component.require=m.require;
+    component._compile(ts.transpileModule(fs.readFileSync(source,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,source);
+    return component.exports;
+  }
   if(id.includes('CheckinAction')||id.includes('ArrivalRecord')||id.endsWith('/NodeCompletionStatus')||id.endsWith('/SubmissionFeedback')||id.endsWith('/ConstructionSaveHistory')){
     const source=root+'/client/src/delivery/legacy/pages/ticket-detail/'+path.basename(id)+'.tsx';
     const component=new Module(source,module);

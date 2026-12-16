@@ -1,0 +1,5 @@
+@import 'tailwindcss' source(none);
+@import '../../../client/src/tailwind-theme.css';
+@source '../../../client/src/delivery/legacy/pages';
+@source '../../../client/src/delivery/legacy/components';
+@source '../../../client/src/components/ui';
