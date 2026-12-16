@@ -1,0 +1,36 @@
+{
+  "at": "2026-12-16T07:59:01.483Z",
+  "output": "C:\\Users\\AZP-G0568\\Documents\\Codex\\2026-12-01\\https-akeparking-feishu-cn-wiki-xlccwoee6imfurkut1sca1skn7j\\outputs\\aiservice-construction-h5-flow.html",
+  "template": "C:\\Users\\AZP-G0568\\Documents\\Codex\\2026-12-01\\https-akeparking-feishu-cn-wiki-xlccwoee6imfurkut1sca1skn7j\\work\\live-h5-entry.template.html",
+  "builder": "C:\\Users\\AZP-G0568\\Documents\\Codex\\2026-12-01\\https-akeparking-feishu-cn-wiki-xlccwoee6imfurkut1sca1skn7j\\work\\build-construction-h5.cjs",
+  "backupDir": "C:\\Users\\AZP-G0568\\.codex\\worktrees\\ais-h5-order-list-spec\\aiservice-src\\.scratch\\h5-order-list-source\\outer-entry-backup",
+  "changedExistingFiles": [
+    "C:\\Users\\AZP-G0568\\Documents\\Codex\\2026-12-01\\https-akeparking-feishu-cn-wiki-xlccwoee6imfurkut1sca1skn7j\\outputs\\aiservice-construction-h5-flow.html",
+    "C:\\Users\\AZP-G0568\\Documents\\Codex\\2026-12-01\\https-akeparking-feishu-cn-wiki-xlccwoee6imfurkut1sca1skn7j\\work\\build-construction-h5.cjs"
+  ],
+  "newSourceFiles": [
+    "C:\\Users\\AZP-G0568\\Documents\\Codex\\2026-12-01\\https-akeparking-feishu-cn-wiki-xlccwoee6imfurkut1sca1skn7j\\work\\live-h5-entry.template.html"
+  ],
+  "previousOutputSha256": "391dfae4ee9ed3db0359067d14fea974c6cdbcfcfd10ec3d277a6b005d48fdfb",
+  "outputSha256": "e4ce5117fb21f130c845f2231d4c67fabf3920acb82eb588ed4f33589a0019df",
+  "preservedFlowSha256": "98c349cfe4aa580f372d4f4a5151e783356c12f1f7d934bbd0a0153833ede01d",
+  "preservedFieldsSha256": "cad748ce42ebf466f54f2724e381cc27ff4e8794fe0d7655eb81fbf872bbef70",
+  "checks": {
+    "oneFrame": true,
+    "defaultFormalList": true,
+    "noReviewIframe": true,
+    "hasManagementLink": true,
+    "explicitReviewLink": true,
+    "noDemoLoginOrStorage": true,
+    "officialAppOnly": true,
+    "historicalFlowPreserved": true,
+    "historicalFieldsPreserved": true,
+    "historicalFieldsTextPreserved": true,
+    "oneSafeScript": true
+  },
+  "oldInjectorScriptsStillCalled": false,
+  "productionWrites": 0,
+  "notificationsSent": 0,
+  "isolatedRegenerationMatches": true,
+  "outputBytes": 13701
+}

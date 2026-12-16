@@ -11,6 +11,25 @@ Module._resolveFilename = function (name, parent, ...rest) {
 const { MobileWorkController } = require('../dist/server/modules/delivery/legacy/modules/ticket/mobile-work.controller.js');
 const { PgDialect } = require('drizzle-orm/pg-core');
 
+test('本人上下文使用真实绑定人员并保留管理权限边界，未绑定不返回演示身份', async () => {
+  let actor = 'real-staff';
+  const db = {select: () => ({from: () => ({where: () => ({limit: async () => [{name: '真实人员'}]})})})};
+  const controller = new MobileWorkController(db, {actor: async userId => {
+    assert.equal(userId, 'current-user');
+    return actor;
+  }}, {}, {}, {}, {});
+  const context = roles => controller.context({userContext: {userId: 'current-user', roles}});
+  assert.deepEqual(await context(['aiservice_admin']), {
+    userId: 'current-user', staffId: 'real-staff', staffName: '真实人员', canManage: true,
+  });
+  assert.equal((await context(['delivery_manager'])).canManage, true);
+  assert.equal((await context([])).canManage, false);
+  actor = null;
+  assert.deepEqual(await context([]), {
+    userId: 'current-user', staffId: null, staffName: null, canManage: false,
+  });
+});
+
 test('本人任务列表给手机卡片提供实际施工时间和联系人，旧单保留联系人且不查询整单来源', async () => {
   const staffId = '22222222-2222-4222-8222-222222222222';
   const row = {

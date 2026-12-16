@@ -75,6 +75,7 @@ async function checkMobileWorkController() {
         Controller: classDecorator,
         NeedLogin: classDecorator,
         Get: classDecorator,
+        Header: classDecorator,
         Param: parameterDecorator,
         Req: parameterDecorator,
         Inject: parameterDecorator,
@@ -211,7 +212,7 @@ function checkDisplaySources() {
   assert.match(ticketCards, /InfoRow label="服务地址" value=\{text\(ticket\.serviceAddress\)\}/);
 
   const mobileHome = read('client/public/mobile-delivery-home.html');
-  assert.match(mobileHome, /\['服务地址', t\.address\]/);
+  assert.match(mobileHome, /\['服务地址', v\.serviceAddress \|\| t\.serviceAddress\]/);
   assert.ok(!mobileHome.includes("['省/市/区'"));
   assert.ok(!mobileHome.includes("['详细地址', t.address]"));
 
