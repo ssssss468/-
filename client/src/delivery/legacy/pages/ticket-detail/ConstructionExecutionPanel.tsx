@@ -380,21 +380,6 @@ export default function ConstructionExecutionPanel({
             ))}
         </div>
       ) : null}
-      {readOnly && (draft.hiddenRecords.length > 0 || draft.progressPct || draft.progressNote || doc.state.progress?.length) ? (
-        <details className="rounded-lg border p-3">
-          <summary className="cursor-pointer text-sm">历史随工与进度记录</summary>
-          <p className="mt-2 text-xs text-muted-foreground">保留调整前已保存的执行记录，当前施工按清单项目办理。</p>
-          {draft.hiddenRecords.map((record, index) => (
-            <dl key={index} className="mt-3 grid gap-2 text-sm sm:grid-cols-4">
-              {([['part','部位'],['item','隐检项目'],['spec','规格'],['quantity','数量']] as const).map(([field,label]) => (
-                <div key={field}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap break-words">{record[field] || '—'}</dd></div>
-              ))}
-            </dl>
-          ))}
-          {draft.progressPct || draft.progressNote ? <p className="mt-3 whitespace-pre-wrap break-words text-sm">{draft.progressPct ? `历史完成比例 ${draft.progressPct}%` : ''} {draft.progressNote}</p> : null}
-          {(doc.state.progress ?? []).map((entry,index) => <p key={index} className="mt-2 text-sm">{formatDateTime(entry.time)}：{entry.pct}% {entry.note}</p>)}
-        </details>
-      ) : null}
       <ConstructionSaveHistory document={doc} />
       {materials && (doc.state.submissions?.length ?? 0) > 0 && (
         <section className="space-y-3 border-t pt-4">
