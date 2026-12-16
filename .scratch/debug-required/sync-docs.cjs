@@ -44,6 +44,7 @@ for(let index=0;index<lines.length;index++){
       .replace('远程不展示现场专用节点。','需调试均展示签到和回程节点。');
   }
   if(lines[index].startsWith('**主线**'))lines[index]=lines[index].replace('线上/线下调试','需调试执行');
+  if(lines[index].startsWith('**当前建单门槛'))lines[index]=lines[index].replace('ERP细分、项目关联后调试分流及验收任务生成仍待票02收口','调试来源已按§4.3.1.5合并为需调试/无需调试，验收模板细分及任务生成仍待原票02收口');
   if(lines[index].startsWith('| 调试执行 |'))lines[index]=lines[index].replace('线上/线下调试信息填写','需调试统一按现场流程填写');
   if(lines[index].startsWith('| `debugMode` |'))lines[index]='| `debugMode` | `onsite/none`，需调试/无需调试，历史remote兼容onsite，须与合同规范语义一致 | shared/delivery-source/debug-mode.ts及创建校验 |';
 }

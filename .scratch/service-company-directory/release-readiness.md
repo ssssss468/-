@@ -23,3 +23,7 @@
 ## 环境记录
 
 最初共用依赖目录被其他会话重建，导致缺typescript/drizzle。仅将本工作树自己的node_modules链接指向现有完整独立依赖树后重测通过，没有移动或删除共享依赖。
+
+## 2026-12-16 发布与生产回读
+
+release7719755177763917057 finished @58b467f，error_logs=[]。生产页面加载新commit静态包，configuration/options/list只读通过；`approval-options?apply_type=0|1|2`分别200并返回50/50/36个真实控件。`service-companies`生产请求仍因旧9527网络路由超时，前端显示8秒超时和重试入口。该结果只证明接口和降级体验上线，不证明真实目录已加载，也不证明授权申请全流程已通过。

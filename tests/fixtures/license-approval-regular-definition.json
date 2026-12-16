@@ -1,0 +1,1519 @@
+{
+  "name": "常规软件授权流程",
+  "widgets": [
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17326265387760001",
+      "name": "流水号",
+      "option": {
+        "rules": "[{\"ruleType\":3,\"value\":\"KFPTJKSQ-\"},{\"ruleType\":1,\"value\":3},{\"ruleType\":3,\"value\":\"-\"},{\"ruleType\":2,\"value\":{\"length\":3,\"resetType\":3}}]"
+      },
+      "printable": true,
+      "required": false,
+      "type": "serialNumber",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17326267106700001",
+      "name": "艾服务订单编号",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17326267298780001",
+      "name": "艾服务申请人",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17376215726780001",
+      "name": "艾服务申请人联系方式",
+      "printable": true,
+      "required": true,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17363157043230001",
+      "name": "艾服务申请人所属部门/单位信息",
+      "option": [
+        {
+          "value": "m5nhkzu6-ckbkvs6080r-1",
+          "text": "内部人员"
+        },
+        {
+          "value": "m5w1v0ze-r2c0q9w45bm-1",
+          "text": "经销商"
+        },
+        {
+          "value": "m5w1v0ze-j1h0ghh0lho-3",
+          "text": "其他"
+        }
+      ],
+      "printable": true,
+      "required": true,
+      "type": "radioV2",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "CURRENT_VALUE",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17363157043230001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhkzu6-ckbkvs6080r-1"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17368336263200001",
+      "name": "部门",
+      "option": {
+        "displayPath": false,
+        "multi": true
+      },
+      "printable": true,
+      "required": false,
+      "type": "department",
+      "visible": true,
+      "widget_default_value": "7329442103778131970"
+    },
+    {
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17363157043230001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5w1v0ze-r2c0q9w45bm-1"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17327658239500001",
+      "name": "经销商名称",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": true,
+      "id": "widget17326269386790001",
+      "name": "艾服务单据创建时间日期",
+      "option": {
+        "dateCheckEnd": 0,
+        "dateCheckStart": 0,
+        "dateCheckType": 0
+      },
+      "options": {
+        "dateCheckEnd": 0,
+        "dateCheckStart": 0,
+        "dateCheckType": 0
+      },
+      "printable": true,
+      "required": false,
+      "type": "date",
+      "value": "YYYY-MM-DD",
+      "visible": true,
+      "widget_default_value": "0"
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17363159369870001",
+      "name": "申请类型",
+      "option": [
+        {
+          "value": "m5nhofe4-u7sb50odooj-0",
+          "text": "常规软件授权"
+        },
+        {
+          "value": "m5nhofe4-320h141iln8-1",
+          "text": "特批授权"
+        }
+      ],
+      "printable": true,
+      "required": true,
+      "type": "radioV2",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17326269887110001",
+      "name": "项目名称",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17326270029260001",
+      "name": "软件类型",
+      "option": [
+        {
+          "value": "m5nhmlwv-uwujjb1y5q8-8",
+          "text": "智汇云"
+        },
+        {
+          "value": "m5nhmlwv-gmafnkq7dl9-9",
+          "text": "云门禁"
+        },
+        {
+          "value": "m5nhmlwv-pxn02hevfr-10",
+          "text": "ACMS"
+        },
+        {
+          "value": "m5nhmlwv-5l2lqmjz9om-11",
+          "text": "MPGS"
+        },
+        {
+          "value": "m5nhmlwv-uk3segvbwxs-12",
+          "text": "MQTT/嵌入式"
+        },
+        {
+          "value": "m5nhmlwv-aspu8y1t46-13",
+          "text": "智泊云"
+        },
+        {
+          "value": "m5nhmlwv-zz2yaqw8oun-14",
+          "text": "PGS"
+        },
+        {
+          "value": "m5nhmlwv-9gpsxma0mc4-15",
+          "text": "P600"
+        },
+        {
+          "value": "m5nhmlwv-y2vcaie6dp-16",
+          "text": "P500"
+        },
+        {
+          "value": "m5nhmlwv-ggyex6ui2du-17",
+          "text": "RPMS"
+        },
+        {
+          "value": "mf3khk6h-85pq0g6otpu-0",
+          "text": "定制固件三方系统"
+        },
+        {
+          "value": "mf3khk6h-9cs53n8f9vo-1",
+          "text": "TCP对接三方系统"
+        },
+        {
+          "value": "mf3khk6h-8alyx4qqdo-2",
+          "text": "SDK对接三方系统"
+        },
+        {
+          "value": "mf3khk6h-8219wfvz15k-3",
+          "text": "本地门禁"
+        },
+        {
+          "value": "mf3khk6h-d72cfmq54w5-4",
+          "text": "全域管理平台"
+        },
+        {
+          "value": "mf3khk6h-9uxpdtn1jfq-5",
+          "text": "城市诱导"
+        },
+        {
+          "value": "mob67xx6-03tyyrs2idm1-1",
+          "text": "充电平台"
+        }
+      ],
+      "printable": true,
+      "required": true,
+      "type": "radioV2",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17326270029260001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhmlwv-gmafnkq7dl9-9"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17840114465320001",
+      "name": "云门禁类型",
+      "option": [
+        {
+          "value": "mrkacq2t-ldh7cbatb-0",
+          "text": "云门禁B-ACMS_C（＜2000人、＜10台）"
+        },
+        {
+          "value": "mrkachip-vtfvml5ggtq-1",
+          "text": "云门禁B-ACMS_C/IMD（付费，4000人，30台）"
+        },
+        {
+          "value": "mrkachip-3lik3p1nnlj-3",
+          "text": "云门禁B-ACMS_C/AVC（付费，6000人，50台）"
+        },
+        {
+          "value": "mrkachip-39j3npccpby-5",
+          "text": "云门禁B-ACMS_C/PRO（付费，人数、设备不限）"
+        }
+      ],
+      "printable": true,
+      "required": false,
+      "type": "radioV2",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17326270029260001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhmlwv-5l2lqmjz9om-11"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17840115624740001",
+      "name": "MPGS类型",
+      "option": [
+        {
+          "value": "mrkaf7jf-yvt0om6hzit-0",
+          "text": "MPGS（基础、3D寻车）"
+        },
+        {
+          "value": "mrkaf7jf-g4rzylaqtv-0",
+          "text": "MPGS-V2(高位枪版)"
+        },
+        {
+          "value": "mrkaf7jf-zt5y4skjp1l-0",
+          "text": "MPGS-V3(室外版)"
+        }
+      ],
+      "printable": true,
+      "required": false,
+      "type": "radioV2",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17368343599110001",
+      "name": "注册类型",
+      "option": [
+        {
+          "value": "m5w2c12f-8m4flnqopdh-0",
+          "text": "首次注册"
+        },
+        {
+          "value": "m5w2c12f-hmrstrejkpm-0",
+          "text": "延期"
+        },
+        {
+          "value": "m5w2c12f-gtoyehfqk0g-0",
+          "text": "变更"
+        },
+        {
+          "value": "m5w2ao6w-etbz9gpcasf-1",
+          "text": "特殊注册"
+        }
+      ],
+      "printable": true,
+      "required": true,
+      "type": "radioV2",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17373556026450001",
+      "name": "服务单位",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17363159995870001",
+      "name": "项目负责人",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17333032187190001",
+      "name": "车场编码",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17326270389180001",
+      "name": "合同编号",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17363161516970001",
+      "name": "合同客户名",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17363161646340001",
+      "name": "合同项目名",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17370065794580001",
+      "name": "销售员",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17326270029260001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhmlwv-y2vcaie6dp-16"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17368348598940001",
+      "name": "项目序列号",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17326270029260001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhmlwv-9gpsxma0mc4-15"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17369224839580001",
+      "name": "项目编号",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17363159369870001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhofe4-u7sb50odooj-0"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17368348773590001",
+      "name": "设备品牌",
+      "option": [
+        {
+          "value": "m5w2n4bz-dkdbanxjaf-0",
+          "text": "中性"
+        },
+        {
+          "value": "m5w2n4bz-4z81cruog2a-0",
+          "text": "艾科"
+        },
+        {
+          "value": "m5w2n4bz-b2eprxsr3zr-0",
+          "text": "其他"
+        }
+      ],
+      "printable": true,
+      "required": false,
+      "type": "radioV2",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17368348773590001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5w2n4bz-b2eprxsr3zr-0"
+              }
+            ]
+          },
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17363159369870001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhofe4-u7sb50odooj-0"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17368349281430001",
+      "name": "其他设备品牌名",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "children": [
+        {
+          "default_value_type": "",
+          "display_condition": null,
+          "enable_default_value": false,
+          "id": "widget17472172934980001",
+          "name": "项目名称",
+          "printable": true,
+          "required": false,
+          "type": "input",
+          "visible": true,
+          "widget_default_value": ""
+        },
+        {
+          "default_value_type": "",
+          "display_condition": null,
+          "enable_default_value": false,
+          "id": "widget17472173115890001",
+          "name": "车场编码",
+          "printable": true,
+          "required": false,
+          "type": "input",
+          "visible": true,
+          "widget_default_value": ""
+        }
+      ],
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17368343599110001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5w2c12f-hmrstrejkpm-0"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17472172773460001",
+      "name": "项目信息及车场编码",
+      "option": {
+        "input_type": "FORM",
+        "mobile_detail_type": "CARD",
+        "print_type": "FORM"
+      },
+      "printable": true,
+      "required": true,
+      "type": "fieldList",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17326270029260001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhmlwv-uk3segvbwxs-12"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17854657275040001",
+      "name": "plmp工单号",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "children": [
+        {
+          "default_value_type": "",
+          "display_condition": null,
+          "enable_default_value": false,
+          "id": "widget17816583527040001",
+          "name": "设备编码",
+          "printable": true,
+          "required": false,
+          "type": "input",
+          "visible": true,
+          "widget_default_value": ""
+        },
+        {
+          "default_value_type": "",
+          "display_condition": null,
+          "enable_default_value": false,
+          "id": "widget17816583868980001",
+          "name": "设备名称",
+          "printable": true,
+          "required": false,
+          "type": "input",
+          "visible": true,
+          "widget_default_value": ""
+        },
+        {
+          "default_value_type": "",
+          "display_condition": null,
+          "enable_default_value": false,
+          "id": "widget17816584001370001",
+          "name": "设备唯一码",
+          "printable": true,
+          "required": false,
+          "type": "input",
+          "visible": true,
+          "widget_default_value": ""
+        }
+      ],
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17326270029260001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhmlwv-uk3segvbwxs-12"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17816583476490001",
+      "name": "MQTT设备明细",
+      "option": {
+        "input_type": "FORM",
+        "mobile_detail_type": "CARD",
+        "print_type": "FORM"
+      },
+      "printable": true,
+      "required": true,
+      "type": "fieldList",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17363159369870001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhofe4-320h141iln8-1"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17368354688070001",
+      "name": "有效天数",
+      "option": [
+        {
+          "value": "m5w2zsp3-ba9c0rshe0c-0",
+          "text": "7天"
+        },
+        {
+          "value": "m5w2zsp3-80yr9zgu8p3-0",
+          "text": "15天"
+        },
+        {
+          "value": "m5w2zsp3-q1tmeko9ywn-0",
+          "text": "30天"
+        },
+        {
+          "value": "m5w2zspj-aosyur1igdv-1",
+          "text": "大于30天"
+        }
+      ],
+      "printable": true,
+      "required": true,
+      "type": "radioV2",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17326270029260001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhmlwv-pxn02hevfr-10"
+              }
+            ]
+          },
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17326270029260001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhmlwv-5l2lqmjz9om-11"
+              }
+            ]
+          },
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17326270029260001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "mob67xx6-03tyyrs2idm1-1"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17368347947920001",
+      "name": "mac地址",
+      "printable": true,
+      "required": true,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "children": [
+        {
+          "default_value_type": "",
+          "display_condition": null,
+          "enable_default_value": false,
+          "id": "widget17369081008040001",
+          "name": "通道名",
+          "printable": true,
+          "required": true,
+          "type": "input",
+          "visible": true,
+          "widget_default_value": ""
+        },
+        {
+          "default_value_type": "",
+          "display_condition": null,
+          "enable_default_value": false,
+          "id": "widget17368348096940001",
+          "name": "mac地址",
+          "printable": true,
+          "required": true,
+          "type": "input",
+          "visible": true,
+          "widget_default_value": ""
+        },
+        {
+          "default_value_type": "",
+          "display_condition": null,
+          "enable_default_value": false,
+          "id": "widget17369103276930001",
+          "name": "授权附件",
+          "option": null,
+          "printable": true,
+          "required": true,
+          "type": "attachmentV2",
+          "visible": true,
+          "widget_default_value": ""
+        }
+      ],
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17326270029260001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhmlwv-uk3segvbwxs-12"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17368348039580001",
+      "name": "通道明细",
+      "option": {
+        "input_type": "FORM",
+        "mobile_detail_type": "CARD",
+        "print_type": "FORM"
+      },
+      "printable": true,
+      "required": true,
+      "type": "fieldList",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "children": [
+        {
+          "default_value_type": "",
+          "display_condition": null,
+          "enable_default_value": false,
+          "id": "widget17854653863740001",
+          "name": "产品物料编码",
+          "printable": true,
+          "required": false,
+          "type": "input",
+          "visible": true,
+          "widget_default_value": ""
+        },
+        {
+          "default_value_type": "",
+          "display_condition": null,
+          "enable_default_value": false,
+          "id": "widget17852177701960001",
+          "name": "设备名称",
+          "printable": true,
+          "required": false,
+          "type": "input",
+          "visible": true,
+          "widget_default_value": ""
+        },
+        {
+          "default_value_type": "",
+          "display_condition": null,
+          "enable_default_value": false,
+          "id": "widget17852177846120001",
+          "name": "设备唯一码",
+          "printable": true,
+          "required": false,
+          "type": "input",
+          "visible": true,
+          "widget_default_value": ""
+        }
+      ],
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17326270029260001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhmlwv-uk3segvbwxs-12"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17852177571690001",
+      "name": "PLMP出库信息明细",
+      "option": {
+        "input_type": "FORM",
+        "mobile_detail_type": "CARD",
+        "print_type": "FORM"
+      },
+      "printable": true,
+      "required": true,
+      "type": "fieldList",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17368364894650001",
+      "name": "授权时间",
+      "option": [
+        {
+          "value": "m5w3lo8p-5g25d8awqvl-0",
+          "text": "永久"
+        },
+        {
+          "value": "m5w3lo8p-hxwtab2l1fq-0",
+          "text": "限时"
+        }
+      ],
+      "printable": true,
+      "required": false,
+      "type": "radioV2",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17368364894650001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5w3lo8p-hxwtab2l1fq-0"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": true,
+      "id": "widget17368365703660001",
+      "name": "DateInterval",
+      "option": {
+        "dateCheckEnd": 0,
+        "dateCheckStart": 0,
+        "dateCheckType": 0,
+        "end": "结束时间",
+        "interval": "时长",
+        "intervalAllowModify": true,
+        "start": "开始时间"
+      },
+      "printable": true,
+      "required": false,
+      "type": "dateInterval",
+      "value": "YYYY-MM-DD",
+      "visible": true,
+      "widget_default_value": "0"
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17569685110420001",
+      "name": "发货总金额",
+      "option": {
+        "currencyRange": [
+          "CNY"
+        ],
+        "isCapital": false
+      },
+      "printable": true,
+      "required": false,
+      "type": "amount",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17569685190740001",
+      "name": "合同累计收款金额",
+      "option": {
+        "currencyRange": [
+          "CNY"
+        ],
+        "isCapital": false
+      },
+      "printable": true,
+      "required": false,
+      "type": "amount",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17569773477460001",
+      "name": "合同总金额",
+      "option": {
+        "currencyRange": [
+          "CNY"
+        ],
+        "isCapital": false
+      },
+      "printable": true,
+      "required": false,
+      "type": "amount",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": true,
+      "id": "widget17787204150550001",
+      "name": "验收时间",
+      "option": {
+        "dateCheckEnd": 0,
+        "dateCheckStart": 0,
+        "dateCheckType": 0
+      },
+      "options": {
+        "dateCheckEnd": 0,
+        "dateCheckStart": 0,
+        "dateCheckType": 0
+      },
+      "printable": true,
+      "required": false,
+      "type": "date",
+      "value": "YYYY-MM-DD",
+      "visible": true,
+      "widget_default_value": "0"
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17569813879420001",
+      "name": "付款方式",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17363159369870001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhofe4-320h141iln8-1"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17368366412780001",
+      "name": "已申请延期次数",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17363159369870001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhofe4-320h141iln8-1"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17369230189730001",
+      "name": "逾期金额(元)",
+      "option": {
+        "currencyRange": [
+          "CNY"
+        ],
+        "isCapital": false
+      },
+      "printable": true,
+      "required": true,
+      "type": "amount",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17363159369870001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhofe4-320h141iln8-1"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17369230348130001",
+      "name": "逾期账龄",
+      "option": [
+        {
+          "value": "m5xj4n2p-e0wc3km4a1v-2",
+          "text": "2个月内"
+        },
+        {
+          "value": "m5xj4n2p-8hqgub26gch-3",
+          "text": "≥2个月"
+        },
+        {
+          "value": "m5xj4n2p-qwxqj8up59-4",
+          "text": "2个月至12个月"
+        },
+        {
+          "value": "m5xj4n2p-kbfnkpedo4-5",
+          "text": "超过12个月"
+        },
+        {
+          "value": "m7iuhhc7-by9wcbt3vh-1",
+          "text": "未逾期"
+        }
+      ],
+      "printable": true,
+      "required": true,
+      "type": "radioV2",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17363159369870001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhofe4-320h141iln8-1"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17369230765730001",
+      "name": "预计回款日期",
+      "option": {
+        "dateCheckEnd": 0,
+        "dateCheckStart": 0,
+        "dateCheckType": 0
+      },
+      "options": {
+        "dateCheckEnd": 0,
+        "dateCheckStart": 0,
+        "dateCheckType": 0
+      },
+      "printable": true,
+      "required": false,
+      "type": "date",
+      "value": "YYYY-MM-DD",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17368253089020001",
+      "name": "申请文件",
+      "option": null,
+      "printable": true,
+      "required": false,
+      "type": "attachmentV2",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17326270240070001",
+      "name": "销售负责人",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17327833740910001",
+      "name": "艾服务销售负责人审批意见",
+      "printable": true,
+      "required": false,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17326271228400001",
+      "name": "备注",
+      "printable": true,
+      "required": false,
+      "type": "textarea",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": {
+        "conditional": "OR",
+        "conditions": [
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17326270029260001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhmlwv-uwujjb1y5q8-8"
+              }
+            ]
+          },
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17326270029260001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhmlwv-aspu8y1t46-13"
+              }
+            ]
+          },
+          {
+            "conditional": "AND",
+            "conditions": null,
+            "expressions": [
+              {
+                "source_widget": {
+                  "id": "widget17326270029260001",
+                  "custom_id": ""
+                },
+                "compare_type": "is",
+                "standard_value": "m5nhmlwv-gmafnkq7dl9-9"
+              }
+            ]
+          }
+        ],
+        "expressions": null
+      },
+      "enable_default_value": false,
+      "id": "widget17411663435620001",
+      "name": "授权激活码",
+      "printable": true,
+      "required": true,
+      "type": "input",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17368348352390001",
+      "name": "授权附件",
+      "option": null,
+      "printable": true,
+      "required": false,
+      "type": "attachmentV2",
+      "visible": true,
+      "widget_default_value": ""
+    },
+    {
+      "default_value_type": "",
+      "display_condition": null,
+      "enable_default_value": false,
+      "id": "widget17326272359750001",
+      "name": "授权说明",
+      "printable": true,
+      "required": true,
+      "type": "textarea",
+      "visible": true,
+      "widget_default_value": ""
+    }
+  ]
+}
