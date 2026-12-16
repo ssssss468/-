@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "data": {
+    "release_id": "7719882873356618950",
+    "status": "publishing",
+    "sync": false
+  },
+  "requested_commit": "73c4483"
+}

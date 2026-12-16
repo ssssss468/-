@@ -1,10 +1,10 @@
 # 真实手机验收与发布条件
 
-用户于2026-12-16明确要求真实手机验收通过后发布。这是本批字段精简的发布条件。取得本批候选的真机通过证据后，已授权继续集成、复核和发布，无需再次确认发布权限。
+用户于2026-12-16先要求真实手机验收通过后发布，随后明确指令“发布”。本轮按最新直接发布指令继续集成、复核和生产发布，保留真实手机验收未完成的事实。以下设备核查及验收清单保留用于后续补验。
 
-Status: needs-info
+Status: ready-for-agent
 
-Execution: awaiting-real-device-access
+Execution: publication-authorized-real-device-unverified
 
 候选分支为feat/h5-production-cleanup，应用改动提交c9d2bd8，集成提交d8faaad，验证文档提交ca513e8。后续仅文档提交不改变该候选的应用内容。
 

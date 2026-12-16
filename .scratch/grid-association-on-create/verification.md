@@ -1,7 +1,7 @@
 # 主会话集成验证
 
 Status: ready-for-agent
-Execution: latest-main-merged-and-verified-awaiting-release
+Execution: released-isolated-verified-production-readonly-verified
 
 ## 已完成
 
@@ -29,3 +29,14 @@ Execution: latest-main-merged-and-verified-awaiting-release
 ## 生产验证边界
 
 本轮尚未创建/修改生产工单、实发通知或新建正式Base档案。真实网格员收卡、正式Base创建/工单关联目标回写及跨账号接力，不能用隔离DOM或schema只读代替。发布后先核对真实页面、版本与旧任务保护，具体执行结果逐项记录，未实测维持未完成。
+
+## 正式发布与生产回查
+
+release7719885539461188634已finished，commit4730e059020801d41fdc4e775bbab8ee29b3860e，error_logs=[]。包含本批73c4483，本批14个产品文件逐一diff零差异，额外携带的手机首页展示清理与验收字段精简均保留，不回退。首发7719882873356618950在600秒后failed且无错误日志，随后成功版本已携带本批，因此未重复发版。
+
+- 生产关联页资源200，commit精确匹配，资源包含网格关联、正式两类创建、到访前准备和外部调试交底能力。
+- 064真实工单仍construction/in_progress、revision10，两正式角色和子系统空数组与发布前一致，无业务写入。
+- 065仍legacy/group/pending，真实关联页面可读可选择，无新网格创建能力；GET旧任务create-options明确403，未自动升格或迁移。
+- 064真实施工派单完成页显示“确认施工服务商”，完成态不再显示调试服务商/调试交底；页面版本与发布一致。
+- 本地基线及维护表、共享AGENTS/索引、仓库交接与派生HTML已同步。在线副本实际跳转WorkBuddy登录，无可编辑会话，未同步。
+- 新建正式工单的真实网格员收卡、正式Base新建及关联回写、跨账号接力未实测，保持未完成；不据上述只读或隔离结果关闭这些验收。
