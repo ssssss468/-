@@ -269,7 +269,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
             {required ? ' *' : ''}
           </FormLabel>
           <FormControl>
-            <Input {...field} value={field.value || ''} />
+            <Input {...field} value={field.value || ''} maxLength={name === 'values.operatorInfo' ? 2000 : undefined} aria-required={required} />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -427,7 +427,6 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                     </FormItem>
                   )}
                 />
-                <FormItem><FormLabel>项目名称</FormLabel><Input disabled value="" placeholder="创建后由指定人员关联项目"/></FormItem>
                 {sourceBlock(
                   'source.salesUserId',
                   '销售员',
@@ -538,7 +537,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                 )}
                 {text('values.parkingContact', '车场联系人')}
                 {text('values.parkingContactPhone', '车场联系人联系方式')}
-                {text('values.operatorInfo', '运营方/使用方信息', false)}
+                {text('values.operatorInfo', '运营方/管理方')}
               </div>
             </section>
             {needConstruction ? (

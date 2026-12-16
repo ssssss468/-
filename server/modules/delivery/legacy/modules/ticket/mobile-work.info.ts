@@ -65,6 +65,7 @@ export function mobileWorkInfo(
   }
 
   return {
+    operatorInfo: values.operatorInfo || null,
     parkingContact: values.parkingContact || row.contactName || null,
     parkingContactPhone: values.parkingContactPhone || row.contactPhone || null,
     plannedConstructionStart: values.plannedConstructionStart || null,
