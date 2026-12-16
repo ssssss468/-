@@ -118,7 +118,8 @@ test('真实Nest守卫顺序与短信会话的完整HTTP路径',async t=>{
       const i=part.indexOf('=');return [part.slice(0,i).trim(),part.slice(i+1)];
     }));
     req.userContext=req.headers['x-isolated-system']==='yes'?{userId:'api-owner',roles:['aiservice_admin'],isSystemAccount:true,appId:'app_17jva2s4uvj'}:
-      req.headers['x-isolated-feishu']==='one'?{userId:'platform-one',roles:['delivery_manager'],appId:'app_17jva2s4uvj'}:{appId:'app_17jva2s4uvj'};
+      req.headers['x-isolated-feishu']==='one'?{userId:'platform-one',roles:['delivery_manager'],appId:'app_17jva2s4uvj'}:
+      req.headers['x-isolated-feishu']==='guest'?{userId:'platform-guest',roles:[],appId:'app_17jva2s4uvj'}:{appId:'app_17jva2s4uvj'};
     next();
   });
   await app.listen(0,'127.0.0.1');const base=await app.getUrl();
@@ -135,6 +136,9 @@ test('真实Nest守卫顺序与短信会话的完整HTTP路径',async t=>{
       assert.equal((await request('/api/delivery-migrated/mobile-work',undefined,null,{'x-isolated-feishu':'one','user-agent':'Lark/7.0'})).body.userId,'platform-one');
       assert.equal((await request('/api/employee-auth/session?mode=sms',undefined,null,{'x-isolated-feishu':'one'})).body.authenticated,false);
       assert.equal((await request('/openapi/employee/delivery-migrated/mobile-work',undefined,null,{'x-isolated-system':'yes'})).status,401);
+      assert.equal((await request('/api/delivery-migrated/mobile-work',undefined,null,{'x-isolated-feishu':'guest','user-agent':'Lark/7.0'})).body.userId,'platform-guest',
+        '原生平台会话继续由原控制器检查客户凭据、审核群和本人权限');
+      assert.equal((await request('/openapi/employee/delivery-migrated/mobile-work',undefined,null,{'x-isolated-feishu':'guest'})).status,401);
     });
     let cookie;
     await t.test('发送、限流、错码、正确登录、真实守卫前置、权限继承',async()=>{

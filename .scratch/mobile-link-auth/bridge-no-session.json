@@ -1,0 +1,11 @@
+{
+  "status": 401,
+  "body": {
+    "error": {
+      "code": "UNAUTHORIZED",
+      "message": "请先完成手机验证码登录",
+      "details": "{\"message\":\"请先完成手机验证码登录\",\"error\":\"Unauthorized\",\"statusCode\":401}",
+      "timestamp": 1797433265238
+    }
+  }
+}

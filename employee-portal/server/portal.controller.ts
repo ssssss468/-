@@ -1,6 +1,6 @@
 import {
   All, Body, Controller, Get, HttpException, Req, Res, ServiceUnavailableException,
-  UploadedFiles, UseInterceptors, Param, NotFoundException,
+  UploadedFiles, UseInterceptors, Param, NotFoundException, CanActivate, ExecutionContext, Injectable, UseGuards,
 } from '@nestjs/common';
 import { AnyFilesInterceptor } from '@nestjs/platform-express';
 import { safeStringify } from '@lark-apaas/fullstack-nestjs-core';
@@ -26,7 +26,37 @@ const fileName = (name: string) => {
   return decoded.includes('\uFFFD') ? name : decoded;
 };
 
+@Injectable()
+export class PortalUploadGuard implements CanActivate {
+  async canActivate(context: ExecutionContext) {
+    const req = context.switchToHttp().getRequest<Request>();
+    if (!/^multipart\/form-data(?:;|$)/i.test(req.get('content-type') || '')) return true;
+    const path = route(req);
+    if (req.get('origin') !== process.env.EMPLOYEE_PORTAL_ORIGIN)
+      throw new HttpException('请从艾服务手机入口操作', 403);
+    if (path.startsWith('/api/employee-auth/')) throw new HttpException('登录请求格式无效', 400);
+    const token = req.cookies?.[cookieName];
+    if (typeof token !== 'string' || !token || token.length > 1024)
+      throw new HttpException('请先完成手机验证码登录', 401);
+    let response: globalThis.Response;
+    try {
+      response = await fetch(main + '/openapi/employee/auth/session', {
+        headers: { Authorization: 'Bearer ' + upstreamKey('GET', '/openapi/employee/auth/session'), 'x-aiservice-employee-session': token },
+        redirect: 'error', signal: AbortSignal.timeout(30000),
+      });
+    } catch { throw new ServiceUnavailableException('上传身份暂时无法确认，请重试'); }
+    if (!response.ok && response.status !== 401)
+      throw new ServiceUnavailableException('上传身份暂时无法确认，请重试');
+    const envelope = await response.json().catch(() => null) as { data?: { authenticated?: boolean }; authenticated?: boolean } | null;
+    if (!envelope) throw new ServiceUnavailableException('上传身份暂时无法确认，请重试');
+    if (response.status === 401 || !(envelope.data ?? envelope).authenticated)
+      throw new HttpException('登录已过期，请重新获取手机验证码', 401);
+    return true;
+  }
+}
+
 @Controller('api')
+@UseGuards(PortalUploadGuard)
 export class PortalApiController {
   @All('*')
   @UseInterceptors(AnyFilesInterceptor({ limits: { files: 3, fileSize: 100 * 1024 * 1024, fields: 100 } }))

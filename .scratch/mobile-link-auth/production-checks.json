@@ -1,0 +1,53 @@
+[
+  {
+    "check": "anonymous page",
+    "status": 200,
+    "location": null,
+    "hasPortal": true,
+    "hasCredential": false
+  },
+  {
+    "path": "/api/employee-auth/session?mode=sms",
+    "status": 200,
+    "body": {
+      "enabled": true,
+      "authenticated": false,
+      "staffName": null,
+      "uploadPrefix": null
+    }
+  },
+  {
+    "path": "/api/delivery-migrated/mobile-work",
+    "status": 401,
+    "body": {
+      "message": "请先完成手机验证码登录"
+    }
+  },
+  {
+    "check": "invalid phone without SMS",
+    "origin": "https://other.invalid",
+    "status": 403,
+    "body": {
+      "statusCode": 403,
+      "message": "请从艾服务手机入口操作"
+    }
+  },
+  {
+    "check": "invalid phone without SMS",
+    "origin": "https://m9odojouw5.feishuapp.com",
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "BAD_REQUEST",
+        "message": "请输入有效的11位手机号",
+        "details": "{\"message\":\"请输入有效的11位手机号\",\"error\":\"Bad Request\",\"statusCode\":400}",
+        "timestamp": 1797433234992
+      }
+    }
+  },
+  {
+    "check": "Feishu UA routing only",
+    "status": 302,
+    "location": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/00000000-0000-4000-8000-000000000000?category=debugging&task=debugging"
+  }
+]

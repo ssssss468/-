@@ -1,8 +1,6 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
-import { DRIZZLE_DATABASE, PlatformHttpClientService, RequestContextService, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { and, eq } from 'drizzle-orm';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { PlatformHttpClientService, RequestContextService } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
-import { staff } from '../delivery/legacy/database/schema';
 import { customRolePermissions } from '../../../shared/admin-access';
 import { EmployeeAuthService, employeeLoginEnabled } from './employee-auth.service';
 import { employeeSubject } from './employee-actor';
@@ -24,7 +22,6 @@ export class EmployeeIdentityGuard implements CanActivate {
     private readonly access: EmployeeAuthService,
     private readonly context: RequestContextService,
     private readonly http: PlatformHttpClientService,
-    @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
   ) {}
 
   async canActivate(execution: ExecutionContext) {
@@ -39,8 +36,9 @@ export class EmployeeIdentityGuard implements CanActivate {
     }
     const path = bridge ? '/api/' + rawPath.slice('/openapi/employee/'.length) : rawPath;
     if (!path.startsWith('/api/') || path.startsWith('/api/employee-auth/')) return true;
-    // These routes authorize a random, ticket-specific customer token in their own service.
-    if (req.method === 'GET' && /^\/api\/delivery-migrated\/construction-customer\/[^/]+\/[^/]+$/.test(path)) return true;
+    // Customer routes retain their original platform login and ticket-token guards.
+    if (!bridge && ['GET', 'POST'].includes(req.method) &&
+      /^\/api\/delivery-migrated\/(?:construction-customer|debugging\/customer)\/[^/]+\/[^/]+$/.test(path)) return true;
     req.userContext ??= {};
     if (req.userContext.isSystemAccount && !bridge) return true;
     const feishu = isFeishuContainer(req.get('user-agent') || '');
@@ -74,12 +72,8 @@ export class EmployeeIdentityGuard implements CanActivate {
       return true;
     }
     if (!req.userContext.userId) throw new UnauthorizedException('请先完成手机验证码登录');
-    const roles = req.userContext.roles ?? [];
-    if (roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role) || !!customRolePermissions(role))) return true;
-    const [active] = await this.db.select({ id: staff.id }).from(staff).where(
-      and(eq(staff.platformUserId, req.userContext.userId), eq(staff.status, 'active')),
-    ).limit(1);
-    if (!active) throw new ForbiddenException('当前账号尚未开通艾服务人员权限');
+    // Tenant access and the existing controller/service guards continue to govern native platform sessions.
+    // Review-group members and customers need not be employee-directory records.
     return true;
   }
 }
