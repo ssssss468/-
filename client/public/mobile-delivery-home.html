@@ -138,11 +138,6 @@ body{
 .control input{flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:16px;font-family:var(--font-base);color:var(--text-title);line-height:24px;}
 .control input::placeholder{color:#9aa3b2;font-size:15px;}
 .control.invalid{border-color:var(--danger);}
-.datetime-input{position:relative;}
-.datetime-input .control{width:100%;}
-.datetime-hint{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#9aa3b2;font-size:15px;pointer-events:none;}
-.datetime-input.is-empty .datetime-hint{display:block;}
-.datetime-input:not(.is-empty) .datetime-hint{display:none;}
 textarea.control{padding:10px 12px;resize:none;font-size:16px;font-family:var(--font-base);color:var(--text-title);line-height:22px;min-height:88px;}
 textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
 .trigger{
@@ -374,7 +369,7 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
         <div class="control readonly-ctx"><input type="text" id="fBuildReq" readonly aria-label="施工要求" /></div>
       </div>
 
-      <div class="field" id="constructionDates" hidden><div class="lab">预期施工开始时间 *</div><div class="datetime-input"><input class="control" type="datetime-local" id="fConstructionStart"><span class="datetime-hint" aria-hidden="true">请选择时间</span></div><div class="lab">预期施工结束时间 *</div><div class="datetime-input"><input class="control" type="datetime-local" id="fConstructionEnd"><span class="datetime-hint" aria-hidden="true">请选择时间</span></div></div>
+      <div class="field" id="constructionDates" hidden><div class="lab">预期施工开始时间 *</div><input class="control" type="datetime-local" id="fConstructionStart"><div class="lab">预期施工结束时间 *</div><input class="control" type="datetime-local" id="fConstructionEnd"></div>
 <div class="field">
         <div class="lab">调试要求</div>
         <div class="control readonly-ctx"><input type="text" id="fDebugReq" readonly aria-label="调试要求" /></div>
@@ -1380,9 +1375,6 @@ function managerError(){
 }
 
 /* ---------- 提交流转 ---------- */
-function syncConstructionDateHint(input){
-  input.closest('.datetime-input').classList.toggle('is-empty', !input.value);
-}
 
 function buildTicketPayload(){
   var c = state.contract;
@@ -1597,7 +1589,6 @@ function resetForm(){
   state.contract = null; state.sla = null;
   state.province = null; state.city = null; state.district = null; state.town = ''; state.resolved = null;
   $('ticketForm').reset();
-  [$('fConstructionStart'), $('fConstructionEnd')].forEach(syncConstructionDateHint);
   setTriggerVal($('fContract'), ''); clearTrigger($('fContract'), '请选择销售合同');
   clearTrigger($('fSalesman'), '待选择合同');
   clearTrigger($('fSla'), ''); clearTrigger($('fSla'), '请选择服务等级');
@@ -1613,10 +1604,6 @@ function resetForm(){
 
 /* ---------- 初始化 ---------- */
 $('helloUser').textContent = CURRENT_USER.name;
-[$('fConstructionStart'), $('fConstructionEnd')].forEach(function(input){
-  syncConstructionDateHint(input);
-  input.addEventListener('input', function(){ syncConstructionDateHint(input); });
-});
 /* 数据源提示：妙搭环境合同为归档库实时，否则演示 */
 $('footNote').innerHTML = IS_MIAODA_ORIGIN
   ? '合同数据：<span class="tag-live">归档库实时</span> · 工单提交后同步流转至 PC 端列表'
