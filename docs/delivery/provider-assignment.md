@@ -29,3 +29,8 @@ release 7719523744788155397 finished，commit 7907f44，error_logs=[]。双端�
 
 ## 2026-12-16 查看工单与PC共同字段同步
 服务商确认details与PC交付fields保留各自鉴权，底层均由DeliveryFieldsService读取；共同基础、物料和服务信息统一使用DeliveryReadonlyFields组件，名称、顺序、日期、空值和链接共用。工单覆盖服务等级优先来源，施工要求null不作无需施工。两端展示预期施工时间，物料编码与清单内容并列。弹窗每次打开重新读取，失败可重试且不显示旧资料为成功。元信息、已选服务商、子系统与附件仍保留。规格/两票/DOM验证见.scratch/ticket-details-sync，release7719792967364496386 finished @aacaef3，生产058两入口21共同字段及物料/链接逐项一致、关闭重开及390宽度通过；工单revision1未修改。
+
+
+## 2026-12-16 交底资料分源与四字段搜索发布
+
+施工与调试交底资料按用途分别返回和校验。施工沿用4个已确认PDF，调试文件真实链接尚未补齐，当前调试选项为空，明确选调试人员时仍需有效调试资料才可提交。施工服务商、施工人员、调试服务商、调试人员支持下拉及名称模糊搜索，人员按已选服务商限制，保存时校验准入、启用状态与正式身份归属。同人兼任同时校验两角色服务商。 release7719807167222959373 finished @f73c090，error_logs=[]。生产回读证据在 `.scratch/briefing-source-and-provider-search-20261216/results/production.json`。实际DOM完整办理与生产提交未测。

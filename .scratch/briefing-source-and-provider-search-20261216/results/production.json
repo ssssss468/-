@@ -1,0 +1,32 @@
+{
+  "at": "2026-12-16T07:58:29.134Z",
+  "release": {
+    "commit_id": "f73c090a15c2a9b54e07ba49d5afbb3ac7a03712",
+    "created_at": "1797407698000",
+    "creator": {
+      "email": "suliufang@akeparking.cn",
+      "username": "苏柳方"
+    },
+    "error_logs": [],
+    "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+    "release_id": "7719807167222959373",
+    "status": "finished",
+    "updated_at": "1797407800000"
+  },
+  "constructionCount": 4,
+  "debuggingCount": 0,
+  "providerSearch": {
+    "keyword": "北京",
+    "matched": true,
+    "count": 7
+  },
+  "staffSearch": {
+    "matched": true,
+    "count": 1
+  },
+  "pageStatus": 200,
+  "assetStatus": 200,
+  "commitMatched": true,
+  "productionWrites": 0,
+  "notificationsSent": 0
+}
