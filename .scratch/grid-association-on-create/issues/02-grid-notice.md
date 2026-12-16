@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: backend-implemented-awaiting-dom-and-production
+Execution: released-service-and-dom-verified-live-personal-card-open
 
 - [ ] 收件人来自本单服务地址匹配的正式网格员账号，不能改发旧配置群冒充个人送达。
 - [ ] 卡片包含工单标识及办理入口；页面最上方单列保存的服务地址，能查看完整工单。
