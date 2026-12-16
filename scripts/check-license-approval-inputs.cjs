@@ -28,20 +28,15 @@ async function main() {
   assert(!users.items.some(option => /^\d+$/.test(option.value)), 'never substitute global numeric Lark IDs');
   const original = lark.callLarkJson;
   try {
-    lark.callLarkJson = async (context, run) => {
+    lark.callLarkJson = async () => {
       callCount++;
-      assert.equal(context.operation, 'contact.v3.department.get');
-      return run({ contact: { v3: { department: { get: async request => {
-        assert.equal(request.path.department_id, 'od-verified');
-        assert.equal(request.params.department_id_type, 'open_department_id');
-        return { code: 0, data: { department: { department_id: 'department-real', name: '真实审批部门' } } };
-      } } } } });
+      throw Error('controlled denied unnecessary department detail');
     };
     const departments = await service.approvalDirectory('department', '部门');
-    assert.deepEqual(departments.items, [{ value: 'department-real', label: '真实审批部门' }]);
-    assert.equal(callCount, 1);
+    assert.deepEqual(departments.items, [{ value: 'od-verified', label: '目录部门' }]);
+    assert.equal(callCount, 0);
     lark.callLarkJson = async () => { throw Error('controlled denied contact scope'); };
-    await assert.rejects(service.approvalDirectory('department', '部门'), /denied/);
+    assert.deepEqual((await service.approvalDirectory('department', '部门')).items, departments.items);
     const fallbackService = new LicenseInputSourceService({}, {
       search: { search: async () => ({ result: { departmentResult: { items: [
         { departmentID: 111, larkDepartmentID: 222, name: { zh_cn: '缺openID部门' } },
@@ -50,16 +45,17 @@ async function main() {
     lark.callLarkJson = async (context, run) => {
       assert.equal(context.operation, 'contact.v3.department.children');
       return run({ contact: { v3: { department: { children: async request => {
-        assert.equal(request.params.department_id_type, 'department_id');
+        assert.equal(request.params.department_id_type, 'open_department_id');
         assert.equal(request.path.department_id, '0');
         return { code: 0, data: { has_more: false, items: [
-          { department_id: 'dept-real-from-lark', name: '真实目录部门' },
-          { department_id: 'dept-deleted', name: '已删除部门', status: { is_deleted: true } },
+          { open_department_id: 'od-real-from-lark', name: '真实目录部门' },
+          { open_department_id: 'od-deleted', name: '已删除部门', status: { is_deleted: true } },
+          { department_id: 'numeric-only', name: '只有另一类标识' },
         ] } };
       } } } } });
     };
     assert.deepEqual((await fallbackService.approvalDirectory('department', '部门')).items,
-      [{ value: 'dept-real-from-lark', label: '真实目录部门' }]);
+      [{ value: 'od-real-from-lark', label: '真实目录部门' }]);
     await assert.rejects(service.approvalDirectory('arbitrary', '部门'), /目录/);
     await assert.rejects(service.approvalDirectory('user', ' '), /请输入/);
   } finally { lark.callLarkJson = original; }

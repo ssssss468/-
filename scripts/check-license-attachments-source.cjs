@@ -79,6 +79,10 @@ async function main() {
   const db = {
     execute: async () => {},
     transaction: async operation => operation(db),
+    update: () => ({ set: values => ({ where: () => ({ returning: async () => {
+      saved = { ...saved, ...values };
+      return [{ id: saved.id }];
+    } }) }) }),
     select: () => ({ from: table => ({ where: () => table === licenseFlowLog ? { orderBy: async () => [] } : Object.assign(Promise.resolve(saved ? [saved] : []), {
       orderBy: () => ({ limit: async () => [] }),
     }) }) }),
@@ -101,7 +105,10 @@ async function main() {
   metadata = null;
   await assert.rejects(fileService.verify([uploaded], 'tester'), /不存在/);
   metadata = { filePath: uploaded.filePath, metadata: { contentLength: String(uploaded.size) }, downloadURL: uploaded.url };
-  const controller = new LicenseController(db, { createInstance: async () => { launches++; } }, source, fileService,
+  const controller = new LicenseController(db, {
+    preflight: async () => ({ missing: [], errors: [] }),
+    createInstance: async () => { launches++; },
+  }, source, fileService,
     new LicenseInputSourceService(db));
   const payload = { ...basePayload, apply_type: 0, seller_user: '销售', service_company: '服务单位', contract_code: 'DEMO',
     resign_type: 0, mac_addr: '00:11:22:33:44:55', expire_time: -1, equipment_brand: 1, file_list: [uploaded] };
