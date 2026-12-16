@@ -1,7 +1,7 @@
 # 三类任务节点状态与施工排版
 
 Status: ready-for-agent
-Execution: implementing
+Execution: released (release7719733540274982148 finished @46af6e1)
 
 用户要求：施工、验收、调试任务下每个节点显示参考截图中的“已完成/未完成”，并调整施工多节点排版。
 
