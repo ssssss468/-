@@ -1,0 +1,18 @@
+{
+  "at": "2026-12-16T06:38:33.505Z",
+  "release": "7719786702973897665",
+  "commit": "5bd7a30a539b5114c7a011f25bb253028a94c0e6",
+  "pageStatus": 200,
+  "trigger": true,
+  "assignment": true,
+  "ordinary": true,
+  "dispatchState": "expired",
+  "ticketId": "0e25751b-0f74-4dee-ab37-b9ce727b37b9",
+  "ticketNo": "SC-202612-063",
+  "workStatus": 200,
+  "groupMessagesSent": 0,
+  "businessWrites": 0,
+  "scripts": [
+    "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/5bd7a30a539b5114c7a011f25bb253028a94c0e6/client/assets/index-DYRvYbhH.js"
+  ]
+}
