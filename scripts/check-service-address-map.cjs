@@ -224,10 +224,11 @@ async function run() {
   const historyValues = validValues({ longitude: null, latitude: null, province: '', city: '', district: '', town: '' });
   const history = saveFixture(historyValues);
   calls = [];
-  await history.svc.save(id, { revision: 4, values: { ...historyValues, operatorInfo: '只改运营方' } }, 'user');
+  await history.svc.save(id, { revision: 4, values: { ...historyValues, parkingContact: '只改现场联系人', operatorInfo: '试图覆盖运营方' } }, 'user');
   assert.equal(calls.length, 0);
   assert.equal(history.matches, 0);
-  assert.equal(history.doc.values.operatorInfo, '只改运营方');
+  assert.equal(history.doc.values.operatorInfo, '地址测试运营方');
+  assert.equal(history.doc.values.parkingContact, '只改现场联系人');
   await assert.rejects(history.svc.save(id, { revision: 5, values: { ...history.doc.values, serviceAddress: '修改地址' } }, 'user'), /有效位置/);
   const textSave = saveFixture(oldValues);
   calls = [];

@@ -211,9 +211,8 @@ export class DeliveryFieldsService {
     }
     if (doc.values.latitude === null || doc.values.longitude === null)
       fields.push('服务地址（经纬度）');
-    if (!doc.values.parkingContact) fields.push('车场联系人');
-    if (!doc.values.parkingContactPhone) fields.push('车场联系人联系方式');
-    if (!doc.values.operatorInfo) fields.push('运营方/管理方');
+    if (!doc.values.parkingContact) fields.push('现场联系人');
+    if (!doc.values.parkingContactPhone) fields.push('现场联系人联系方式');
     if (!doc.projectManagerName) fields.push('项目负责人');
     if (doc.needConstruction) {
       if (!doc.values.plannedConstructionStart) fields.push('预期施工开始时间');
@@ -311,6 +310,7 @@ export class DeliveryFieldsService {
     const values: DeliveryFieldValues = parsed.data;
     const { row } = await this.context(id);
     const current = await this.get(id);
+    values.operatorInfo = current.values.operatorInfo;
     if (JSON.stringify(values.subsystemIds) !== JSON.stringify(current.values.subsystemIds) ||
         JSON.stringify(values.subsystemCounts) !== JSON.stringify(current.values.subsystemCounts))
       throw new BadRequestException('请通过专用子系统关联操作维护关联；数量维护尚未开放');

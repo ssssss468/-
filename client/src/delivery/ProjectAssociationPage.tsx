@@ -389,7 +389,7 @@ export default function ProjectAssociationPage() {
                   <InfoField label="项目负责人" className="sm:col-span-2">
                     {detail.data.projectManager || '—'}
                   </InfoField>
-                  <InfoField label="车场联系人">
+                  <InfoField label="现场联系人">
                     {detail.data.parkingContact || '—'}
                     {detail.data.parkingContactPhone ? ' · ' + detail.data.parkingContactPhone : ''}
                   </InfoField>

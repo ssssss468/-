@@ -36,6 +36,7 @@ function render(panel,doc,states,props={}){
   if(id.endsWith('/SubsystemAssociationPanel'))return {__esModule:true,default:()=>null};
   if(id.endsWith('/subsystem-association-contract'))return shared(root+'/shared/delivery-source/subsystem-association.ts');
   if(id.endsWith('/DebuggingVisitHistory'))return {DebuggingVisitHistory:()=>null};
+  if(id.endsWith('/DebuggingOperatorInfo'))return {__esModule:true,default:()=>null};
   if(id.endsWith('/DebuggingReadinessNotice')){
     const source=root+'/client/src/delivery/legacy/pages/m/components/DebuggingReadinessNotice.tsx';
     const component=new Module(source,module);component.require=m.require;

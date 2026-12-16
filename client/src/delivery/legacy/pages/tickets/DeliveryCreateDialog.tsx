@@ -256,8 +256,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
   }, [context.data, contractId, form]);
   type TextName =
     | 'values.parkingContact'
-    | 'values.parkingContactPhone'
-    | 'values.operatorInfo';
+    | 'values.parkingContactPhone';
   const text = (name: TextName, label: string, required = true) => (
     <FormField
       control={form.control}
@@ -269,7 +268,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
             {required ? ' *' : ''}
           </FormLabel>
           <FormControl>
-            <Input {...field} value={field.value || ''} maxLength={name === 'values.operatorInfo' ? 2000 : undefined} aria-required={required} />
+            <Input {...field} value={field.value || ''} aria-required={required} />
           </FormControl>
           <FormMessage />
         </FormItem>
@@ -531,9 +530,8 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                 </p>
               ) : null}
               <div className="grid gap-4 sm:grid-cols-2">
-                {text('values.parkingContact', '车场联系人')}
-                {text('values.parkingContactPhone', '车场联系人联系方式')}
-                {text('values.operatorInfo', '运营方/管理方')}
+                {text('values.parkingContact', '现场联系人')}
+                {text('values.parkingContactPhone', '现场联系人联系方式')}
               </div>
             </section>
             {needConstruction ? (

@@ -1,4 +1,4 @@
-import { Body,Controller,Get,Post,Param,Req } from '@nestjs/common';
+import { Body,Controller,Get,Post,Put,Param,Req } from '@nestjs/common';
 import { NeedLogin,CanRole } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import { DebuggingExecutionService } from './debugging-execution.service';
@@ -10,6 +10,7 @@ export class DebuggingExecutionController {
  @Get('tickets/:id') get(@Param('id')id:string,@Req()req:Request){return this.service.get(id,req.userContext.userId);}
  @Get('tickets/:id/review') reviewInfo(@Param('id')id:string,@Req()req:Request){return this.service.reviewInfo(id,req.userContext.userId);}
  @Get('tickets/:id/review-execution') async reviewExecution(@Param('id')id:string,@Req()req:Request){return (await this.service.reviewInfo(id,req.userContext.userId)).execution;}
+ @Put('tickets/:id/operator-info') saveOperatorInfo(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.saveOperatorInfo(id,body,req.userContext.userId);}
  @Post('tickets/:id/review') review(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.review(id,body,req.userContext.userId);}
  @Get('tickets/:id/assist-debug') assistInfo(@Param('id')id:string,@Req()req:Request){return this.service.assistInfo(id,req.userContext.userId,isManager(req));}
  @Post('tickets/:id/assist-dispatch') triggerAssistDispatch(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.triggerAssistDispatch(id,body,req.userContext.userId,isManager(req));}
