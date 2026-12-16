@@ -9,7 +9,9 @@ import {
   type ApprovalIdentity,
 } from './license-approval-form';
 import { licenseAttachmentsError, licenseUploadPrefix, type LicenseAttachment } from '@shared/delivery-source/license-attachments';
-import { VERIFIED_REGULAR_START_POLICY } from './license-approval-start-policy';
+import {
+  VERIFIED_REGULAR_START_POLICY, VERIFIED_PLATFORM_START_POLICY, VERIFIED_OPEN_PLATFORM_START_POLICY,
+} from './license-approval-start-policy';
 
 /**
  * 申请类型 → 飞书审批后台既有流程 sysParam key。
@@ -66,6 +68,13 @@ export class LicenseApprovalService {
     return map;
   }
 
+  async assertApplicantIdentity(userId: string): Promise<string> {
+    const larkIds = await this.toLarkUserIds([userId]);
+    const launcher = larkIds.get(userId);
+    if (!launcher) throw new ConflictException('申请人账号无法关联飞书用户，无法发起审批');
+    return launcher;
+  }
+
   /** 读某类型的 approval_code（dly_sys_param），未配置返回空。 */
   async approvalCodeFor(applyTypeCode: number): Promise<string> {
     const key = APPROVAL_CODE_KEYS[applyTypeCode];
@@ -93,15 +102,18 @@ export class LicenseApprovalService {
     );
     if (result.data?.status !== 'ACTIVE') throw new ConflictException('飞书审批流程未启用或状态无法确认');
     const widgets = parseApprovalWidgets(result.data.form);
-    const isRegular = ['艾服务软件授权', '常规软件授权流程'].includes(result.data.approval_name ?? '');
-    if (isRegular) {
+    const name = result.data.approval_name ?? '';
+    const policy = ['艾服务软件授权', '常规软件授权流程'].includes(name)
+      ? VERIFIED_REGULAR_START_POLICY
+      : name === '平台功能申请流程' ? VERIFIED_PLATFORM_START_POLICY
+        : name === '开放平台接口申请' ? VERIFIED_OPEN_PLATFORM_START_POLICY : undefined;
+    if (policy) {
       const codeHash = createHash('sha256').update(approvalCode).digest('hex');
       const definitionHash = createHash('sha256').update(JSON.stringify(widgets)).digest('hex');
-      if (codeHash !== VERIFIED_REGULAR_START_POLICY.approvalCodeHash ||
-        definitionHash !== VERIFIED_REGULAR_START_POLICY.definitionHash) {
-        throw new ConflictException('常规授权审批定义已变化，请重新只读核对同一流程的提交节点字段权限');
+      if (codeHash !== policy.approvalCodeHash || definitionHash !== policy.definitionHash) {
+        throw new ConflictException(`${name}审批定义已变化，请重新只读核对同一流程的提交节点字段权限`);
       }
-      const writable = new Set<string>(VERIFIED_REGULAR_START_POLICY.startWritableWidgetIds);
+      const writable = new Set<string>(policy.startWritableWidgetIds);
       const applyPermissions = (fields: typeof widgets): typeof widgets => fields.map(widget => ({
         ...widget, applicantWritable: writable.has(widget.id),
         children: widget.children ? applyPermissions(widget.children) : undefined,
@@ -157,10 +169,14 @@ export class LicenseApprovalService {
     return { approvalName: definition.approvalName, fields: approvalFieldDescriptors(definition.widgets), warnings: [] };
   }
 
-  async preflight(applyTypeCode: number, payload: Record<string, unknown>, identity: ApprovalIdentity) {
+  async preflight(applyTypeCode: number, payload: Record<string, unknown>, identity: ApprovalIdentity & { applicantUserId?: string }) {
+    if (identity.applicantUserId) await this.assertApplicantIdentity(identity.applicantUserId);
     const definition = await this.definitionFor(applyTypeCode);
-    const built = buildLicenseApprovalForm(definition.widgets, payload, {
-      ...identity, createdAt: identity.createdAt ?? new Date(),
+    const built = buildLicenseApprovalForm(definition.widgets, {
+      ...payload,
+      approval_file_codes: Array.isArray(payload.file_list) ? payload.file_list.map(() => 'preflight-verified-file') : [],
+    }, {
+      ...identity, licenseCode: identity.licenseCode || '待生成申请编号', createdAt: identity.createdAt ?? new Date(),
     });
     return { approvalName: definition.approvalName, fields: built.fields, missing: built.missing, errors: built.errors };
   }
@@ -243,9 +259,7 @@ export class LicenseApprovalService {
         ...(built.missing.length ? [`请补充审批必填信息「${built.missing.join('」「')}」`] : []), ...built.errors,
       ].join('；'));
     }
-    const larkIds = await this.toLarkUserIds([applyUserMiaodaId]);
-    const launcherLarkId = larkIds.get(applyUserMiaodaId);
-    if (!launcherLarkId) throw new ConflictException('申请人账号无法关联飞书用户，无法发起审批');
+    const launcherLarkId = await this.assertApplicantIdentity(applyUserMiaodaId);
     const result = await callLarkJson<{ code?: number; data?: { instance_code?: string } }>(
       { operation: 'approval.v4.instance.create', requiredScopes: ['approval:instance'] },
       (client) =>

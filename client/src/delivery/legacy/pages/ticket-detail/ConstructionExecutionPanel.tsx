@@ -21,7 +21,6 @@ import {
 } from '@shared/delivery-source/api.interface';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { Input } from '@client/src/delivery/legacy/components/ui/input';
-import { Textarea } from '@client/src/delivery/legacy/components/ui/textarea';
 import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import { Image } from '@client/src/delivery/legacy/components/ui/image';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@client/src/delivery/legacy/components/ui/dialog';
@@ -360,83 +359,6 @@ export default function ConstructionExecutionPanel({
                 ) : null}
               </section>
             ))}
-          {stage === 'process' ? (
-            <>
-              <h3 data-missing="hiddenRecords" tabIndex={-1} className="scroll-mt-16 font-medium focus:ring-2 focus:ring-primary">隐蔽工程随工记录表</h3>
-              {!locked && missing.some(item => item.key === 'hiddenRecords') && <p className="text-sm text-muted-foreground">至少填写一条记录，各项必填，数量不得小于 0。</p>}
-              {draft.hiddenRecords.map((record, index) => (
-                <div key={index} className="grid gap-3 rounded-md border p-3 sm:grid-cols-2">
-                  {!locked&&<div className="flex justify-end sm:col-span-2"><Button type="button" variant="ghost" className="text-destructive" disabled={busy} aria-label={'删除第'+(index+1)+'条随工记录'} onClick={()=>{update({...draft,hiddenRecords:draft.hiddenRecords.filter((_,i)=>i!==index)});toast.success('已删除记录，请暂存保存');}}>删除</Button></div>}
-                  {(
-                    [
-                      ['part', '部位'],
-                      ['item', '隐检项目'],
-                      ['spec', '规格'],
-                      ['quantity', '数量'],
-                    ] as const
-                  ).map(([field, label]) => (
-                    <label key={field} className="text-sm">
-                      {label}
-                      <Input
-                        disabled={locked || busy}
-                        value={record[field]}
-                        onChange={(event) =>
-                          update({
-                            ...draft,
-                            hiddenRecords: draft.hiddenRecords.map((item, i) =>
-                              i === index ? { ...item, [field]: event.target.value } : item,
-                            ),
-                          })
-                        }
-                      />
-                    </label>
-                  ))}
-                </div>
-              ))}
-              {!locked ? (
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() =>
-                    update({
-                      ...draft,
-                      hiddenRecords: [
-                        ...draft.hiddenRecords,
-                        { part: '', item: '', spec: '', quantity: '' },
-                      ],
-                    })
-                  }
-                >
-                  增加记录
-                </Button>
-              ) : null}
-              <h3>进度更新</h3>
-              <label className="block text-sm">
-                完成比例%
-                <Input
-                  disabled={locked || busy}
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={draft.progressPct}
-                  onChange={(event) => update({ ...draft, progressPct: event.target.value })}
-                />
-              </label>
-              <label className="block text-sm">
-                当日进度说明
-                <Textarea
-                  disabled={locked || busy}
-                  value={draft.progressNote}
-                  onChange={(event) => update({ ...draft, progressNote: event.target.value })}
-                />
-              </label>
-              {(doc.state.progress ?? []).map((entry, index) => (
-                <p key={index} className="text-sm">
-                  {formatDateTime(entry.time)}：{entry.pct}% {entry.note}
-                </p>
-              ))}
-            </>
-          ) : null}
         </div>
       ) : null}
       {materials && (doc.state.submissions?.length ?? 0) > 0 && (
