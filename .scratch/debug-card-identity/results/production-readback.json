@@ -1,0 +1,39 @@
+{
+  "at": "2026-12-16T07:29:22.613Z",
+  "release": {
+    "commit_id": "389fff5b9ff24d92d0f1b65d8a45aa41c0be4a90",
+    "created_at": "1797406026000",
+    "creator": {
+      "email": "suliufang@akeparking.cn",
+      "username": "苏柳方"
+    },
+    "error_logs": [],
+    "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+    "release_id": "7719799987019074492",
+    "status": "finished",
+    "updated_at": "1797406092000"
+  },
+  "work": {
+    "status": 200,
+    "tasks": [
+      "construction",
+      "debugging"
+    ]
+  },
+  "denied": {
+    "status": 403,
+    "message": "未获分配本工单任务"
+  },
+  "realSourceOption": {
+    "status": 200,
+    "name": "苏柳方",
+    "id": "7de5fd46-6ec9-4bd2-87cd-642a8056a1cc",
+    "available": true
+  },
+  "html": {
+    "status": 200,
+    "releaseCommitMatched": true
+  },
+  "productionWrites": 0,
+  "notificationsSent": 0
+}
