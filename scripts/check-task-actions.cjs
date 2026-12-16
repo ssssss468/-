@@ -52,7 +52,7 @@ function render(panel,doc,states,props={}){
   return req(id);
  };
  m._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,file);
- const html=renderToStaticMarkup(React.createElement(m.exports.default??m.exports.DeliveryExecutionSnapshot,{ticketId:'id',...props}));
+ const html=renderToStaticMarkup(React.createElement(m.exports.default,{ticketId:'id',...props}));
  const label=b=>b['aria-label']??React.Children.toArray(b.children).join('');
  return {html,commands,inputs,buttonText,appointments,button:name=>{const found=buttons.find(b=>label(b)===name);assert(found,panel+' missing '+name);return found;},labels:buttons.map(label)};
 }
@@ -356,8 +356,8 @@ const constructionSend=body=>cs.command('c',{...body,revision:cr.deliveryRevisio
  assert.match(historyView.html,/第 1 次提交/);
  assert.match(historyView.html,/第 2 次提交/);
  assert.match(historyView.html,/影像需补齐/);
- const pcHistoryView = render('pages/ticket-detail/DeliveryExecutionSnapshot.tsx',await cs.get('c'),[],
-   {ticket:{id:'c',ticketType:'delivery',needConstruction:true}});
+const pcHistoryView = render('pages/ticket-detail/ConstructionExecutionPanel.tsx',await cs.get('c'),['process',filled,false,'',false],
+  {ticket:{id:'c',ticketType:'delivery',needConstruction:true,currentNode:'construction'},readOnly:true});
  assert.match(pcHistoryView.html,/施工提交记录/);
  assert.match(pcHistoryView.html,/控制器内部照/);
  assert.match(pcHistoryView.html,/影像需补齐/);

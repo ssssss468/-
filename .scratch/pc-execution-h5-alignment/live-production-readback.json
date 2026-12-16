@@ -1,0 +1,27 @@
+{
+  "at": "2026-12-16T06:32:42.813Z",
+  "constructionRevision": 20,
+  "originalNoteRestored": true,
+  "testAttachmentReferenceRemoved": true,
+  "submittedAt": null,
+  "attachment": {
+    "status": 200,
+    "contentType": "image/png",
+    "bytes": 40660
+  },
+  "newAttachment": {
+    "status": 200,
+    "contentType": "image/png",
+    "bytes": 36009
+  },
+  "notification": {
+    "key": "delivery-debug-notification:0e25751b-0f74-4dee-ab37-b9ce727b37b9:assist:17",
+    "ticketId": "0e25751b-0f74-4dee-ab37-b9ce727b37b9",
+    "staffId": "7de5fd46-6ec9-4bd2-87cd-642a8056a1cc",
+    "operator": "1879439246345450",
+    "kind": "assist",
+    "state": "sent",
+    "attempts": 0,
+    "messageId": "om_x100b7d169d0c54a0cecf25e26bb08cd"
+  }
+}

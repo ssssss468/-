@@ -1,0 +1,19 @@
+{
+  "at": "2026-12-16T06:17:38.162Z",
+  "ticketId": "0e25751b-0f74-4dee-ab37-b9ce727b37b9",
+  "ticketNo": "SC-202612-063",
+  "identity": "苏柳方既有生产会话",
+  "environment": "候选正式构建+真实生产API",
+  "checks": [
+    "H5修改测试备注并暂存201",
+    "刷新H5回读测试备注",
+    "PC轨迹同单回读测试备注",
+    "PC施工过程只读无textarea/file input",
+    "调试等待施工前置正确",
+    "验收真实要求和苏柳方办理人正确且只读",
+    "已有真实存储测试附件引用可见",
+    "H5恢复原备注暂存并刷新验证"
+  ],
+  "attachment": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/spark/app/app_17jva2s4uvj/runtime/api/v1/storage/object/bucket_aadlbeayq2qdi/construction%2F0e25751b-0f74-4dee-ab37-b9ce727b37b9%2F8c416a24-64f6-44aa-8675-7d4cfea002ff-TEST-ui-upload-only.png",
+  "boundary": "测试单草稿备注仅供界面联验且已恢复。未伪造现场证据、未推进施工审核或客户验收。"
+}
