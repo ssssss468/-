@@ -516,14 +516,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                   </FormItem>
                 )}
               />
-              <div className="grid gap-4 sm:grid-cols-2">
-                {read(
-                  '经纬度 *',
-                  resolved ? resolved.longitude + '，' + resolved.latitude : '待地址识别',
-                )}
-                {text('values.parkingContact', '车场联系人')}
-                {text('values.parkingContactPhone', '车场联系人联系方式')}
-                {text('values.operatorInfo', '运营方/使用方信息', false)}
+              <div>
                 {read(
                   '项目负责人 *',
                   manager.isFetching ? (
@@ -538,6 +531,15 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                   {getErrorMessage(manager.error, '服务网格匹配失败')}
                 </p>
               ) : null}
+              <div className="grid gap-4 sm:grid-cols-2">
+                {read(
+                  '经纬度 *',
+                  resolved ? resolved.longitude + '，' + resolved.latitude : '待地址识别',
+                )}
+                {text('values.parkingContact', '车场联系人')}
+                {text('values.parkingContactPhone', '车场联系人联系方式')}
+                {text('values.operatorInfo', '运营方/使用方信息', false)}
+              </div>
             </section>
             {needConstruction ? (
               <section className="space-y-4">
