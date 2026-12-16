@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "identity": "user",
+  "data": {
+    "document": {
+      "content": "<title id=\"YkYyd6HPGofCe3xeFc2c3YzrnCd\">交底资料</title><p id=\"IvhDdaY4to3AG8xsPoBcKFf6nGg\">一、施工交底</p><p id=\"SeZmd0q4PocFZDx5sgAcLtYBnod\"><cite doc-id=\"H71dbab2logLABxAGmLchvU5nTe\" file-type=\"file\" title=\"智慧停车施工技术交底卡.pdf\" type=\"doc\"></cite></p><p id=\"Ug5DdsHLaon4dkxDCNIckk1PnPf\"><cite doc-id=\"Oxflbys3CoqLXZxahSXcLUienOU\" file-type=\"file\" title=\"人行门禁施工技术交底卡.pdf\" type=\"doc\"></cite></p><p id=\"EPNBdPPLnonT6jxkWzVcCvy5nRe\"><cite doc-id=\"ICx7brxkcoBzdbxK1u4cRGzSnYf\" file-type=\"file\" title=\"智慧停车施工现场拍照要求规范V1.0-2026.10.16.pdf\" type=\"doc\"></cite></p><p id=\"LoRIdUO2boZLMNxU3zPcNlOvnBe\"><cite doc-id=\"P8P3bIsTkozKcdxSa2ecU735nbZ\" file-type=\"file\" title=\"人行门禁施工照片拍照规范_2026.10.23.pdf\" type=\"doc\"></cite></p><p id=\"EXhxdxhJ2oAOPnxzDifcc0wFn4e\"></p><p id=\"L6sfdqajwoMXn4xOhtTcvfrXnoh\">二、调试交底</p><p id=\"IOksd7bdHo3vzgxKObicPY9unWe\"><cite doc-id=\"TUHKbPELXoSwYXxTA7EcImQsnic\" file-type=\"file\" title=\"视频一体式停车管理系统ACMS调试手册-V5.8.pdf\" type=\"doc\"></cite></p><p id=\"IpKudXv0vovtzHxCjgMcecv7nh4\"><cite doc-id=\"IzbObM7PNoHxyZxCdwnchgoanub\" file-type=\"file\" title=\"智汇云系统BEM调试手册-V1.13.pdf\" type=\"doc\"></cite></p><p id=\"VUVedW34ToxG9fxGYgZc4rLLn2b\"><cite doc-id=\"AaHUb9R5NoETuTx4jX5ci546nEd\" file-type=\"file\" title=\"门禁系统调试手册-V2.15 (1).pdf\" type=\"doc\"></cite></p><p id=\"ZKUkdz0w1ocf9FxYMcmcGRjpnhg\"><cite doc-id=\"DW6tbW8a1oEPCDxr7EkckrtxnxE\" file-type=\"file\" title=\"云门禁调试说明-简易版 V1.6.pdf\" type=\"doc\"></cite></p><p id=\"OUJ5d1ctho4BBBxC5PYcnPRRnAb\"><cite doc-id=\"QnorbO8W7oiIYTxyyDAcHysAnyd\" file-type=\"file\" title=\"碧桂园门禁调试文档 V1.0.pdf\" type=\"doc\"></cite></p><p id=\"RwvVdXaLnouHybxSzHSc1czCnnf\"><cite doc-id=\"WeQGbmoIYovoxXxnhUtcVZKanwf\" file-type=\"file\" title=\"华润-门禁设备接入朝昔操作指引及验收指南V1.5.pdf\" type=\"doc\"></cite></p><p id=\"EQgodGPXRovcNOxGrrcciFcRnOc\"></p>",
+      "document_id": "YkYyd6HPGofCe3xeFc2c3YzrnCd",
+      "revision_id": 32
+    }
+  },
+  "_notice": {
+    "update": {
+      "command": "lark-cli update",
+      "current": "1.0.100",
+      "latest": "1.0.101",
+      "message": "lark-cli 1.0.101 available, current 1.0.100, run: lark-cli update"
+    }
+  }
+}

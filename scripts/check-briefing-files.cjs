@@ -46,7 +46,11 @@ async function check(){
   assert.deepEqual(briefingFilesFor('construction'),constructionFiles);
   assert.deepEqual(briefingFilesFor('debugging'),debugFiles);
   assert.equal(constructionFiles.length,4);
-  assert.equal(debugFiles.length,0);
+  assert.equal(debugFiles.length,6);
+  for(const file of debugFiles) assert(!constructionFiles.some(item=>item.url===file.url));
+  await submit({debugProviderId:providerId,debugStaffId:staffId,debugProjectList:debugFiles[0].name});
+  assert.equal(saved.debugProjectListUrl,debugFiles[0].url);
+  await assert.rejects(submit({constructionProjectList:debugFiles[0].name}),/施工交底资料选项无效/);
   await assert.rejects(submit({
     debugProviderId:providerId, debugStaffId:staffId,
     debugProjectList:one.title,
