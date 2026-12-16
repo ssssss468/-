@@ -1,0 +1,30 @@
+{
+  "at": "2026-12-16T13:20:52.018Z",
+  "releaseId": "7719890531224767715",
+  "commit": "74133b7eeed19866a85a08336e21b5f6938c612b",
+  "realPhone": false,
+  "environment": "Desktop Chromium with mobile viewport and production authentication",
+  "businessWrites": 0,
+  "notifications": 0,
+  "checks": [
+    "正式首页加载真实工单且卡片合同号删除，创建入口保留，资源提交一致",
+    "真实卡片打开完整详情，合同信息及更新时间保留",
+    "064调试执行页精简生效，办理限制及新增客户评价入口保留",
+    "正式任务页320像素模拟宽度无横向溢出",
+    "正式任务页390像素模拟宽度无横向溢出",
+    "展开摘要详情不重复显示上方已有四个字段"
+  ],
+  "home": {
+    "count": 66,
+    "contracts": 0,
+    "removed": true,
+    "createEnabled": true,
+    "scripts": [
+      "https://lf3-short.ibytedapm.com/slardar/fe/sdk-web/browser.cn.js?bid=apaas_miaoda&globalName=KSlardarWeb",
+      "https://sf3-scmcdn-cn.feishucdn.com/obj/unpkg/byted/performance/0.2.3/dist/performance.iife.js",
+      "https://lf3-cdn-tos.bytescm.com/obj/static/log-sdk/collect/5.1/collect.js",
+      "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/74133b7eeed19866a85a08336e21b5f6938c612b/client/assets/index-BvQEIysy.js",
+      "https://lf3-short.ibytedapm.com/slardar/fe/sdk-web/plugins/common-monitors.1.16.10.js"
+    ]
+  }
+}

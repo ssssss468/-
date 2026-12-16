@@ -2,9 +2,11 @@
 
 用户于2026-12-16先要求真实手机验收通过后发布，随后明确指令“发布”。本轮按最新直接发布指令继续集成、复核和生产发布，保留真实手机验收未完成的事实。以下设备核查及验收清单保留用于后续补验。
 
-Status: ready-for-agent
+Status: needs-info
 
-Execution: publication-authorized-real-device-unverified
+Execution: released-real-device-unverified
+
+生产发布已于本轮完成，release7719890531224767715 finished @74133b7eeed19866a85a08336e21b5f6938c612b。真实手机验收仍待补做，下方保留设备核查与先前发布条件历史。
 
 候选分支为feat/h5-production-cleanup，应用改动提交c9d2bd8，集成提交d8faaad，验证文档提交ca513e8。后续仅文档提交不改变该候选的应用内容。
 
