@@ -1,0 +1,5 @@
+cache/
+preview/
+results/debugging-before.tsx
+results/inspect.mjs
+results/*.png

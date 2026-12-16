@@ -446,7 +446,7 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
   </div>
   <h2>工单提交成功</h2>
   <div class="order-no" id="successOrderNo"></div>
-  <div class="desc" id="successDesc">工单已提交并流转至 PC 端「交付工单」列表<br/>可在下方列表中查看</div>
+  <div class="desc" id="successDesc">返回列表可查看工单和当前进度。</div>
   <button type="button" class="btn btn-primary" id="btnGoList">返回工单列表</button>
   <button type="button" class="btn btn-plain" id="btnGoPc">前往 PC 端列表查看</button>
 </div>
@@ -684,6 +684,8 @@ var SLA_OPTIONS = ['SLA-A','SLA-B','SLA-C'];
 var CURRENT_USER = {id:'', name:''};
 var sessionTickets = [];
 var submittedList = {loading:false, error:'', total:0, updatedAt:null, canManage:false};
+var clientCreateEntry = document.body.dataset.clientCreate === 'true';
+var clientCreateOpened = false;
 var listSequence = 0, listRequest = null, detailSequence = 0, detailRequest = null;
 
 var state = {
@@ -830,6 +832,11 @@ async function loadSubmittedTickets(){
       forbidden.status=403; throw forbidden;
     }
     submittedList.canManage=true;
+    if(clientCreateEntry && !clientCreateOpened){
+      clientCreateOpened=true;
+      showView('form');
+      return;
+    }
     var items=[], seen=new Set(), page=1, expectedTotal=0;
     do {
       var result=await requestSubmittedJson('tickets?ticketType=delivery&page='+page+'&pageSize=100',signal);
@@ -890,9 +897,8 @@ function renderTickets(){
       '<div class="row1"><span class="no">' + escapeHtml(t.ticketNo) + '</span>' +
         '<span class="badge ' + badgeClass(label) + '">' + escapeHtml(label) + '</span></div>' +
       '<div class="row2"><span class="k">项目</span><span class="v">' + escapeHtml(t.projectName || '尚未关联项目') + '</span></div>' +
-      '<div class="row2"><span class="k">合同</span><span class="v">' + escapeHtml(t.contractNo || '—') + '</span></div>' +
       (t.serviceAddress ? '<div class="row2"><span class="k">服务地址</span><span class="v">' + escapeHtml(t.serviceAddress) + '</span></div>' : '') +
-      '<div class="row2"><span class="k">联系人</span><span class="v">' + escapeHtml(((t.contactName || '') + ' ' + (t.contactPhone || '')).trim() || '—') + '</span></div>' +
+      (t.contactName || t.contactPhone ? '<div class="row2"><span class="k">联系人</span><span class="v">' + escapeHtml(((t.contactName || '') + ' ' + (t.contactPhone || '')).trim()) + '</span></div>' : '') +
       '<div class="foot"><span class="time">创建于 ' + escapeHtml(formatDate(t.createdAt)) + '</span>' +
         '<button type="button" class="link-btn view-ticket" data-idx="' + idx + '">查看工单</button></div>' +
     '</div>';
@@ -975,8 +981,18 @@ function renderTicketDetail(t,doc){
   var html = rows.map(function(r){
     return '<div class="dt-row"><div class="dt-k">' + escapeHtml(r[0]) + '</div><div class="dt-v">' + escapeHtml(r[1]===null || r[1]===undefined || r[1]===''?'—':String(r[1])) + '</div></div>';
   }).join('');
+  var associated = Array.isArray(doc.subsystems) ? doc.subsystems : [];
+  var subsystemHtml = associated.map(function(item){
+    var number = item.number || ('编号待补（'+String(item.id || '').replace(/^base:/,'').slice(-6)+'）');
+    var software = [item.softwareSystem, item.systemSoftware].filter(Boolean).join(' · ');
+    return '<div style="margin-bottom:10px"><strong>'+escapeHtml(number)+'</strong>'+
+      (software?'<div>'+escapeHtml(software)+'</div>':'')+
+      '<div>正式ParkCode　'+escapeHtml(item.parkcode || '未取得')+'</div>'+
+      (item.name && item.name!==item.number?'<div>历史记录名称　'+escapeHtml(item.name)+'</div>':'')+'</div>';
+  }).join('');
+  html += '<div class="dt-row"><div class="dt-k">关联子系统</div><div class="dt-v">'+(subsystemHtml || '尚未关联子系统')+'</div></div>';
   $('dtBody').innerHTML = html;
-  $('dtSource').textContent = '已从服务端读取最新详情 · '+formatDate(new Date());
+  $('dtSource').textContent = '更新于 '+formatDate(new Date());
 }
 function closeTicketDetail(){
   ++detailSequence;
@@ -1085,7 +1101,7 @@ $('fContract').addEventListener('click', function(){
 });
 function openErpContractSheet(){
   sheet.open({
-    title: '选择销售合同（ERP 台账）',
+    title: '选择销售合同',
     searchable: true,
     items: [{text: '正在加载…', raw: null}],
     onSelect: function(it){ pickErpContract(it.raw); },
@@ -1104,7 +1120,7 @@ function fetchErpPage(page, keyword){
         selected: !!(state.contract && state.contract.id === c.id)};
     }) : [{text: '未找到匹配合同', raw: null}];
     sheet.renderSearchResults(items);
-    sheet.titleEl.textContent = '选择销售合同（ERP 台账 共' + res.total + '份）';
+    sheet.titleEl.textContent = '选择销售合同（共' + res.total + '份）';
   }).catch(function(e){
     sheet.renderSearchResults([{text: '合同加载失败(' + (e.message || e) + ')，请重试', raw: null}]);
   });
@@ -1597,7 +1613,7 @@ $('ticketForm').addEventListener('submit', function(e){
     $('toast').classList.remove('show');
     if (!res || !res.ok){ showToast('提交失败：' + ((res && res.error) || '未知错误')); return; }
     $('successOrderNo').textContent = '工单号：' + res.ticketNo;
-    $('successDesc').textContent = '工单已保存到服务端，PC和手机使用同一条记录。返回列表后将重新读取最新工单。';
+    $('successDesc').textContent = '返回列表可查看工单和当前进度。';
     $('successOverlay').classList.add('show');
   };
   if (apiResult) {
@@ -1614,10 +1630,15 @@ $('cardCreate').addEventListener('click', function(){
   showView('form');
 });
 // 表单顶栏返回 / 底部取消 → 回列表视图（不用 confirm()：沙箱会静默拦截）
-$('btnBack').addEventListener('click', function(){ showView('list'); });
-$('btnCancel').addEventListener('click', function(){ showView('list'); });
+function leaveCreateForm(){
+  if(clientCreateEntry){window.parent.location.assign(MIAODA_APP_BASE+'/delivery/m/start');return;}
+  showView('list');
+}
+$('btnBack').addEventListener('click', leaveCreateForm);
+$('btnCancel').addEventListener('click', leaveCreateForm);
 // 首页顶栏返回：入口即顶层，有上一页则回退，否则不动
 $('btnHomeBack').addEventListener('click', function(){
+  if(clientCreateEntry){window.parent.location.assign(MIAODA_APP_BASE+'/delivery/m/start');return;}
   if (document.referrer && document.referrer !== location.href) history.back();
 });
 // 成功浮层返回列表后重新查询服务端，不将提交快照当成权威列表。

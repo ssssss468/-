@@ -2,6 +2,7 @@
 
 来源快照、应用ID、接口及数据前缀见 SOURCE.json。PC：`/delivery/tickets/delivery`；H5：`/delivery/m`；管理员场景：`/delivery/review-scenes`。
 
+子系统创建、自动编号、软件系统调试模板和历史整理见[subsystem-create.md](subsystem-create.md)。
 现场联系人命名及运营方调试填写规则见 [site-contact-operator.md](site-contact-operator.md)。
 
 ## 边界

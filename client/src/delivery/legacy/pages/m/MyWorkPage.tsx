@@ -109,6 +109,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    {w.info?.plannedConstructionStart&&<p className="flex items-start gap-1 text-sm text-muted-foreground"><Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden/>计划施工 {new Date(w.info.plannedConstructionStart).toLocaleString('zh-CN',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}</p>}
  </>;
  return <main className={'delivery-mobile work-page mx-auto min-h-screen w-full min-w-0 space-y-3 '+(id?'max-w-4xl':'max-w-xl')}>
+   {!id&&!review&&<Link to="/delivery/m/start" className="inline-flex min-h-11 items-center text-sm text-primary"><ChevronLeft size={18}/>返回客户端首页</Link>}
    <header className="flex flex-wrap items-center justify-between gap-2">
      {id&&<Link onClick={e=>{if(guard){e.preventDefault();requestLeave(()=>navigate(workLink()));}}} to={workLink()} className="inline-flex min-h-11 items-center text-sm text-primary"><ChevronLeft size={18}/>返回我的工单</Link>}
      <h1 className={id?'text-base font-semibold':'text-xl font-semibold'}>{id?(info?'工单详情':'我的任务'):'我的工单'}</h1>
@@ -122,11 +123,10 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
        <Link to="/delivery/m/home" className="underline">手机建单与已提交工单（管理权限）</Link>
      </nav>
    </section>:<>
-     {identityReady&&<section aria-label="本人任务范围" className="space-y-2 text-sm text-muted-foreground">
-       <p>{identity.data?.staffId?`当前执行人员 ${identity.data.staffName||'已绑定人员'}，按本人分工展示任务。`:'当前账号已登录，尚未绑定执行人员档案。已有验收资格的任务仍按权限展示。'}</p>
-       {!id&&<p>PC新单完成项目关联并指派给本人后，适用任务会出现在这里。</p>}
-       {!id&&identity.data?.canManage&&<Link to="/delivery/m/home" className="inline-flex min-h-9 items-center text-primary underline">手机建单与全部已提交工单</Link>}
-     </section>}
+     {identityReady&&(!id||!identity.data?.staffId)&&<div aria-label="本人任务范围" className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+       <p>{identity.data?.staffId?identity.data.staffName||'已绑定人员':'尚未绑定执行人员档案，可查看已获授权的任务。'}</p>
+       {!id&&identity.data?.canManage&&<Link to="/delivery/m/home" className="inline-flex min-h-11 items-center text-primary">建单管理</Link>}
+     </div>}
      {identity.isError&&<div role="alert">{getErrorMessage(identity.error,'当前登录身份读取失败，请重新登录或重试')} <Button variant="outline" disabled={identity.isFetching} onClick={()=>void identity.refetch()}>重新读取身份</Button></div>}
    </>}
    {discardDialog}

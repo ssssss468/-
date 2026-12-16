@@ -32,6 +32,7 @@ import {
   type LicenseApprovalDefinition,
 } from '@shared/delivery-source/license-approval-fields';
 import type { BusinessRecord, ProjectResourceResult } from '@shared/api.interface';
+import { subsystemRecordLabel } from '@shared/subsystem-display';
 
 /** 9527 合同台账搜索项（erp-contracts 接口返回） */
 interface ErpContractOption {
@@ -562,9 +563,9 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
           <Select options={applyTypeOptions} loading={loading} placeholder="请选择" onChange={changeApplyType} />
         </Form.Item>
         {show.devEnv && select('develop_environment', '开发环境', LICENSE_DEV_ENV_OPTIONS)}
-        {!devEnvTest && <Form.Item name="subsystem_id" label="子系统名称" required rules={[{ required: true, message: '请选择正式子系统' }]}>
+        {!devEnvTest && <Form.Item name="subsystem_id" label="子系统编号" required rules={[{ required: true, message: '请选择正式子系统' }]}>
           <Select showSearch filterOption={false} loading={subsystemLoading}
-            placeholder="搜索正式子系统名称或ParkCode"
+            placeholder="搜索子系统编号、软件或ParkCode"
             onOpenChange={open => { if (open && !subsystems.length) void searchSubsystems(subsystemSearch); }}
             onSearch={search => { setSubsystemSearch(search); void searchSubsystems(search); }}
             onSelect={chooseSubsystem}
@@ -578,7 +579,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
                 ? [restoredSubsystemOption] : []),
               ...(selectedSubsystemRecord && !subsystems.some(item => item.id === selectedSubsystemRecord.id)
               ? [selectedSubsystemRecord, ...subsystems] : subsystems).map(item => ({
-              value: item.id, label: item.name + ' · ' + (item.labels['所属项目'] ?? []).join('、'),
+              value: item.id, label: subsystemRecordLabel(item),
             }))]} />
         </Form.Item>}
         {!devEnvTest && <Form.Item name="pro_name" hidden><Input /></Form.Item>}
@@ -625,7 +626,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
                   value: row.subsystem_id, label: `${row.pro_name} · ${row.park_code}`,
                 })),
                 ...extensionOptions.filter(item => item.id !== selectedSubsystem?.id).map(item => ({
-                  value: item.id, label: `${item.name} · ${String(item.values['业务系统parkcode'] ?? '缺少业务编码')}`,
+                  value: item.id, label: `${subsystemRecordLabel(item)} · ${String(item.values['业务系统parkcode'] ?? '缺少业务编码')}`,
                 })),
               ].map(option => [option.value, option])).values()]} />
           </Form.Item>
