@@ -1,0 +1,1289 @@
+{
+  "at": "2026-12-16T08:29:26.492Z",
+  "results": [
+    {
+      "label": "初审待审核仍有提交按钮",
+      "body": "施工执行工单审核\n\nSC-ISOLATED-064 · 审核修改隔离项目\n\n施工执行情况\n\n施工审核：待审核\n\n施工资料已提交\n\n影像节点按本节点资料是否填齐实时更新，完成后请提交施工资料。\n\n✓\n预约上门\n已完成\n✓\n签到\n已完成\n✓\n施工前影像\n已完成\n✓\n施工过程影像\n已完成\n✓\n完工影像\n已完成\n施工暂存历史\n\n暂存后可次日继续填写。影像节点按资料完整性显示完成状态；资料齐全后仍需正式提交施工资料。\n\n最后保存时间：尚无暂存时间记录\n\n暂无逐次暂存记录。之前保存的资料可在当前资料区和执行记录中查看。\n\n施工提交记录\n第 1 次提交 · 2026-12-16 16:10 ·待审核\n施工审核\n\n当前审核结果：待审核\n\n审核结果\n请选择\n通过\n不通过\n审核说明（选填）\n提交审核结果",
+      "result": "",
+      "reason": "",
+      "button": [
+        {
+          "text": "提交审核结果",
+          "disabled": true
+        }
+      ],
+      "renderErrors": [],
+      "server": {
+        "document": {
+          "ticket": {
+            "id": "isolated064",
+            "ticketNo": "SC-ISOLATED-064",
+            "title": "审核修改隔离项目",
+            "ticketType": "delivery",
+            "currentNode": "construction",
+            "status": "pending_internal_acceptance",
+            "needConstruction": true,
+            "checkinAt": "2026-12-16T07:00:00.000Z"
+          },
+          "execution": {
+            "ticketId": "isolated064",
+            "revision": 8,
+            "appointmentAt": "2026-12-16T06:00:00.000Z",
+            "needsCustomer": false,
+            "requirementsReady": true,
+            "requirements": [],
+            "budgetItems": [],
+            "state": {
+              "review": {
+                "result": "pending",
+                "reason": "",
+                "reviewer": null,
+                "at": null
+              },
+              "reviewHistory": [],
+              "briefing": {
+                "appointmentAt": null,
+                "checkin": null,
+                "files": [],
+                "submittedAt": null,
+                "submittedBy": null,
+                "signature": null
+              },
+              "draft": {
+                "files": {},
+                "hiddenRecords": [],
+                "progressPct": "",
+                "progressNote": "",
+                "abnormalReason": ""
+              },
+              "draftSaves": [],
+              "arrivalHistory": [],
+              "submittedBudget": [],
+              "submissions": [
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "sourceUrl": "https://example.invalid/isolated-checklist",
+                  "budget": [],
+                  "draft": {
+                    "files": {},
+                    "hiddenRecords": [],
+                    "progressPct": "",
+                    "progressNote": "",
+                    "abnormalReason": ""
+                  },
+                  "review": {
+                    "result": "pending",
+                    "reason": "",
+                    "reviewer": null,
+                    "at": null
+                  }
+                }
+              ],
+              "signIn": {
+                "time": "2026-12-16T07:00:00.000Z",
+                "longitude": 121.4,
+                "latitude": 31.2,
+                "address": "隔离现场"
+              },
+              "submittedAt": "2026-12-16T08:10:00.000Z",
+              "completedAt": null,
+              "customerToken": null,
+              "customerReceivedAt": null,
+              "progress": []
+            }
+          },
+          "revision": 8,
+          "canReview": true,
+          "canChangeResult": true,
+          "reviewMode": "initial",
+          "reviewBlockReason": ""
+        },
+        "requests": [
+          {
+            "at": "2026-12-16T08:29:25.684Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:25.718Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          }
+        ]
+      }
+    },
+    {
+      "label": "初审通过保存后底部保留结果及按钮",
+      "body": "施工执行工单审核\n\nSC-ISOLATED-064 · 审核修改隔离项目\n\n施工执行情况\n\n施工审核：已通过\n\n施工资料已提交\n\n影像节点按本节点资料是否填齐实时更新，完成后请提交施工资料。\n\n✓\n预约上门\n已完成\n✓\n签到\n已完成\n✓\n施工前影像\n已完成\n✓\n施工过程影像\n已完成\n✓\n完工影像\n已完成\n施工暂存历史\n\n暂存后可次日继续填写。影像节点按资料完整性显示完成状态；资料齐全后仍需正式提交施工资料。\n\n最后保存时间：尚无暂存时间记录\n\n暂无逐次暂存记录。之前保存的资料可在当前资料区和执行记录中查看。\n\n施工提交记录\n第 1 次提交 · 2026-12-16 16:10 ·已通过\n施工审核\n\n当前审核结果：通过\n\n最近审核时间：2026/12/16 16:29:26\n\n审核结果\n请选择\n通过\n不通过\n审核说明（选填）\n保存审核结果\n审核变更记录（1）\n审核结果已提交",
+      "result": "approved",
+      "reason": "初审资料核对通过",
+      "button": [
+        {
+          "text": "保存审核结果",
+          "disabled": true
+        }
+      ],
+      "renderErrors": [],
+      "server": {
+        "document": {
+          "ticket": {
+            "id": "isolated064",
+            "ticketNo": "SC-ISOLATED-064",
+            "title": "审核修改隔离项目",
+            "ticketType": "delivery",
+            "currentNode": "debugging",
+            "status": "pending_subsystem",
+            "needConstruction": true,
+            "checkinAt": "2026-12-16T07:00:00.000Z"
+          },
+          "execution": {
+            "ticketId": "isolated064",
+            "revision": 9,
+            "appointmentAt": "2026-12-16T06:00:00.000Z",
+            "needsCustomer": false,
+            "requirementsReady": true,
+            "requirements": [],
+            "budgetItems": [],
+            "state": {
+              "review": {
+                "result": "approved",
+                "reason": "初审资料核对通过",
+                "reviewer": "isolated-reviewer",
+                "at": "2026-12-16T08:29:26.545Z"
+              },
+              "reviewHistory": [
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "changedAt": "2026-12-16T08:29:26.545Z",
+                  "operator": "isolated-reviewer",
+                  "previous": {
+                    "result": "pending",
+                    "reason": "",
+                    "reviewer": null,
+                    "at": null
+                  },
+                  "next": {
+                    "result": "approved",
+                    "reason": "初审资料核对通过",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:26.545Z"
+                  }
+                }
+              ],
+              "briefing": {
+                "appointmentAt": null,
+                "checkin": null,
+                "files": [],
+                "submittedAt": null,
+                "submittedBy": null,
+                "signature": null
+              },
+              "draft": {
+                "files": {},
+                "hiddenRecords": [],
+                "progressPct": "",
+                "progressNote": "",
+                "abnormalReason": ""
+              },
+              "draftSaves": [],
+              "arrivalHistory": [],
+              "submittedBudget": [],
+              "submissions": [
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "sourceUrl": "https://example.invalid/isolated-checklist",
+                  "budget": [],
+                  "draft": {
+                    "files": {},
+                    "hiddenRecords": [],
+                    "progressPct": "",
+                    "progressNote": "",
+                    "abnormalReason": ""
+                  },
+                  "review": {
+                    "result": "approved",
+                    "reason": "初审资料核对通过",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:26.545Z"
+                  }
+                }
+              ],
+              "signIn": {
+                "time": "2026-12-16T07:00:00.000Z",
+                "longitude": 121.4,
+                "latitude": 31.2,
+                "address": "隔离现场"
+              },
+              "submittedAt": "2026-12-16T08:10:00.000Z",
+              "completedAt": "2026-12-16T08:29:26.545Z",
+              "customerToken": null,
+              "customerReceivedAt": null,
+              "progress": []
+            }
+          },
+          "revision": 9,
+          "canReview": true,
+          "canChangeResult": true,
+          "reviewMode": "amend",
+          "reviewBlockReason": ""
+        },
+        "requests": [
+          {
+            "at": "2026-12-16T08:29:25.684Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:25.718Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:26.544Z",
+            "method": "POST",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review",
+            "body": {
+              "revision": 8,
+              "approve": true,
+              "reason": "初审资料核对通过"
+            }
+          },
+          {
+            "at": "2026-12-16T08:29:26.554Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          }
+        ]
+      }
+    },
+    {
+      "label": "通过后刷新重开回显原结果及说明",
+      "body": "施工执行工单审核\n\nSC-ISOLATED-064 · 审核修改隔离项目\n\n施工执行情况\n\n施工审核：已通过\n\n施工资料已提交\n\n影像节点按本节点资料是否填齐实时更新，完成后请提交施工资料。\n\n✓\n预约上门\n已完成\n✓\n签到\n已完成\n✓\n施工前影像\n已完成\n✓\n施工过程影像\n已完成\n✓\n完工影像\n已完成\n施工暂存历史\n\n暂存后可次日继续填写。影像节点按资料完整性显示完成状态；资料齐全后仍需正式提交施工资料。\n\n最后保存时间：尚无暂存时间记录\n\n暂无逐次暂存记录。之前保存的资料可在当前资料区和执行记录中查看。\n\n施工提交记录\n第 1 次提交 · 2026-12-16 16:10 ·已通过\n施工审核\n\n当前审核结果：通过\n\n最近审核时间：2026/12/16 16:29:26\n\n审核结果\n请选择\n通过\n不通过\n审核说明（选填）\n保存审核结果\n审核变更记录（1）",
+      "result": "approved",
+      "reason": "初审资料核对通过",
+      "button": [
+        {
+          "text": "保存审核结果",
+          "disabled": true
+        }
+      ],
+      "renderErrors": [],
+      "server": {
+        "document": {
+          "ticket": {
+            "id": "isolated064",
+            "ticketNo": "SC-ISOLATED-064",
+            "title": "审核修改隔离项目",
+            "ticketType": "delivery",
+            "currentNode": "debugging",
+            "status": "pending_subsystem",
+            "needConstruction": true,
+            "checkinAt": "2026-12-16T07:00:00.000Z"
+          },
+          "execution": {
+            "ticketId": "isolated064",
+            "revision": 9,
+            "appointmentAt": "2026-12-16T06:00:00.000Z",
+            "needsCustomer": false,
+            "requirementsReady": true,
+            "requirements": [],
+            "budgetItems": [],
+            "state": {
+              "review": {
+                "result": "approved",
+                "reason": "初审资料核对通过",
+                "reviewer": "isolated-reviewer",
+                "at": "2026-12-16T08:29:26.545Z"
+              },
+              "reviewHistory": [
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "changedAt": "2026-12-16T08:29:26.545Z",
+                  "operator": "isolated-reviewer",
+                  "previous": {
+                    "result": "pending",
+                    "reason": "",
+                    "reviewer": null,
+                    "at": null
+                  },
+                  "next": {
+                    "result": "approved",
+                    "reason": "初审资料核对通过",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:26.545Z"
+                  }
+                }
+              ],
+              "briefing": {
+                "appointmentAt": null,
+                "checkin": null,
+                "files": [],
+                "submittedAt": null,
+                "submittedBy": null,
+                "signature": null
+              },
+              "draft": {
+                "files": {},
+                "hiddenRecords": [],
+                "progressPct": "",
+                "progressNote": "",
+                "abnormalReason": ""
+              },
+              "draftSaves": [],
+              "arrivalHistory": [],
+              "submittedBudget": [],
+              "submissions": [
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "sourceUrl": "https://example.invalid/isolated-checklist",
+                  "budget": [],
+                  "draft": {
+                    "files": {},
+                    "hiddenRecords": [],
+                    "progressPct": "",
+                    "progressNote": "",
+                    "abnormalReason": ""
+                  },
+                  "review": {
+                    "result": "approved",
+                    "reason": "初审资料核对通过",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:26.545Z"
+                  }
+                }
+              ],
+              "signIn": {
+                "time": "2026-12-16T07:00:00.000Z",
+                "longitude": 121.4,
+                "latitude": 31.2,
+                "address": "隔离现场"
+              },
+              "submittedAt": "2026-12-16T08:10:00.000Z",
+              "completedAt": "2026-12-16T08:29:26.545Z",
+              "customerToken": null,
+              "customerReceivedAt": null,
+              "progress": []
+            }
+          },
+          "revision": 9,
+          "canReview": true,
+          "canChangeResult": true,
+          "reviewMode": "amend",
+          "reviewBlockReason": ""
+        },
+        "requests": [
+          {
+            "at": "2026-12-16T08:29:25.684Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:25.718Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:26.544Z",
+            "method": "POST",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review",
+            "body": {
+              "revision": 8,
+              "approve": true,
+              "reason": "初审资料核对通过"
+            }
+          },
+          {
+            "at": "2026-12-16T08:29:26.554Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:27.056Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:27.114Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          }
+        ]
+      }
+    },
+    {
+      "label": "不通过原因必填时禁用保存",
+      "body": "施工执行工单审核\n\nSC-ISOLATED-064 · 审核修改隔离项目\n\n施工执行情况\n\n施工审核：已通过\n\n施工资料已提交\n\n影像节点按本节点资料是否填齐实时更新，完成后请提交施工资料。\n\n✓\n预约上门\n已完成\n✓\n签到\n已完成\n✓\n施工前影像\n已完成\n✓\n施工过程影像\n已完成\n✓\n完工影像\n已完成\n施工暂存历史\n\n暂存后可次日继续填写。影像节点按资料完整性显示完成状态；资料齐全后仍需正式提交施工资料。\n\n最后保存时间：尚无暂存时间记录\n\n暂无逐次暂存记录。之前保存的资料可在当前资料区和执行记录中查看。\n\n施工提交记录\n第 1 次提交 · 2026-12-16 16:10 ·已通过\n施工审核\n\n当前审核结果：通过\n\n最近审核时间：2026/12/16 16:29:26\n\n审核结果\n请选择\n通过\n不通过\n不通过原因（必填）\n保存审核结果\n审核变更记录（1）",
+      "result": "rejected",
+      "reason": "",
+      "button": [
+        {
+          "text": "保存审核结果",
+          "disabled": true
+        }
+      ],
+      "renderErrors": [],
+      "server": {
+        "document": {
+          "ticket": {
+            "id": "isolated064",
+            "ticketNo": "SC-ISOLATED-064",
+            "title": "审核修改隔离项目",
+            "ticketType": "delivery",
+            "currentNode": "debugging",
+            "status": "pending_subsystem",
+            "needConstruction": true,
+            "checkinAt": "2026-12-16T07:00:00.000Z"
+          },
+          "execution": {
+            "ticketId": "isolated064",
+            "revision": 9,
+            "appointmentAt": "2026-12-16T06:00:00.000Z",
+            "needsCustomer": false,
+            "requirementsReady": true,
+            "requirements": [],
+            "budgetItems": [],
+            "state": {
+              "review": {
+                "result": "approved",
+                "reason": "初审资料核对通过",
+                "reviewer": "isolated-reviewer",
+                "at": "2026-12-16T08:29:26.545Z"
+              },
+              "reviewHistory": [
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "changedAt": "2026-12-16T08:29:26.545Z",
+                  "operator": "isolated-reviewer",
+                  "previous": {
+                    "result": "pending",
+                    "reason": "",
+                    "reviewer": null,
+                    "at": null
+                  },
+                  "next": {
+                    "result": "approved",
+                    "reason": "初审资料核对通过",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:26.545Z"
+                  }
+                }
+              ],
+              "briefing": {
+                "appointmentAt": null,
+                "checkin": null,
+                "files": [],
+                "submittedAt": null,
+                "submittedBy": null,
+                "signature": null
+              },
+              "draft": {
+                "files": {},
+                "hiddenRecords": [],
+                "progressPct": "",
+                "progressNote": "",
+                "abnormalReason": ""
+              },
+              "draftSaves": [],
+              "arrivalHistory": [],
+              "submittedBudget": [],
+              "submissions": [
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "sourceUrl": "https://example.invalid/isolated-checklist",
+                  "budget": [],
+                  "draft": {
+                    "files": {},
+                    "hiddenRecords": [],
+                    "progressPct": "",
+                    "progressNote": "",
+                    "abnormalReason": ""
+                  },
+                  "review": {
+                    "result": "approved",
+                    "reason": "初审资料核对通过",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:26.545Z"
+                  }
+                }
+              ],
+              "signIn": {
+                "time": "2026-12-16T07:00:00.000Z",
+                "longitude": 121.4,
+                "latitude": 31.2,
+                "address": "隔离现场"
+              },
+              "submittedAt": "2026-12-16T08:10:00.000Z",
+              "completedAt": "2026-12-16T08:29:26.545Z",
+              "customerToken": null,
+              "customerReceivedAt": null,
+              "progress": []
+            }
+          },
+          "revision": 9,
+          "canReview": true,
+          "canChangeResult": true,
+          "reviewMode": "amend",
+          "reviewBlockReason": ""
+        },
+        "requests": [
+          {
+            "at": "2026-12-16T08:29:25.684Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:25.718Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:26.544Z",
+            "method": "POST",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review",
+            "body": {
+              "revision": 8,
+              "approve": true,
+              "reason": "初审资料核对通过"
+            }
+          },
+          {
+            "at": "2026-12-16T08:29:26.554Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:27.056Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:27.114Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          }
+        ]
+      }
+    },
+    {
+      "label": "更改不通过并刷新保留结果和原因",
+      "body": "施工执行工单审核\n\nSC-ISOLATED-064 · 审核修改隔离项目\n\n施工执行情况\n\n施工审核：不通过：完工照片缺少铭牌，请补齐\n\n施工资料已提交\n\n影像节点按本节点资料是否填齐实时更新，完成后请提交施工资料。\n\n✓\n预约上门\n已完成\n✓\n签到\n已完成\n✓\n施工前影像\n已完成\n✓\n施工过程影像\n已完成\n✓\n完工影像\n已完成\n施工暂存历史\n\n暂存后可次日继续填写。影像节点按资料完整性显示完成状态；资料齐全后仍需正式提交施工资料。\n\n最后保存时间：尚无暂存时间记录\n\n暂无逐次暂存记录。之前保存的资料可在当前资料区和执行记录中查看。\n\n施工提交记录\n第 1 次提交 · 2026-12-16 16:10 ·已退回\n施工审核\n\n当前审核结果：不通过\n\n最近审核时间：2026/12/16 16:29:27\n\n审核结果\n请选择\n通过\n不通过\n不通过原因（必填）\n保存审核结果\n审核变更记录（2）",
+      "result": "rejected",
+      "reason": "完工照片缺少铭牌，请补齐",
+      "button": [
+        {
+          "text": "保存审核结果",
+          "disabled": true
+        }
+      ],
+      "renderErrors": [],
+      "server": {
+        "document": {
+          "ticket": {
+            "id": "isolated064",
+            "ticketNo": "SC-ISOLATED-064",
+            "title": "审核修改隔离项目",
+            "ticketType": "delivery",
+            "currentNode": "construction",
+            "status": "in_progress",
+            "needConstruction": true,
+            "checkinAt": "2026-12-16T07:00:00.000Z"
+          },
+          "execution": {
+            "ticketId": "isolated064",
+            "revision": 10,
+            "appointmentAt": "2026-12-16T06:00:00.000Z",
+            "needsCustomer": false,
+            "requirementsReady": true,
+            "requirements": [],
+            "budgetItems": [],
+            "state": {
+              "review": {
+                "result": "rejected",
+                "reason": "完工照片缺少铭牌，请补齐",
+                "reviewer": "isolated-reviewer",
+                "at": "2026-12-16T08:29:27.388Z"
+              },
+              "reviewHistory": [
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "changedAt": "2026-12-16T08:29:26.545Z",
+                  "operator": "isolated-reviewer",
+                  "previous": {
+                    "result": "pending",
+                    "reason": "",
+                    "reviewer": null,
+                    "at": null
+                  },
+                  "next": {
+                    "result": "approved",
+                    "reason": "初审资料核对通过",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:26.545Z"
+                  }
+                },
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "changedAt": "2026-12-16T08:29:27.388Z",
+                  "operator": "isolated-reviewer",
+                  "previous": {
+                    "result": "approved",
+                    "reason": "初审资料核对通过",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:26.545Z"
+                  },
+                  "next": {
+                    "result": "rejected",
+                    "reason": "完工照片缺少铭牌，请补齐",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:27.388Z"
+                  }
+                }
+              ],
+              "briefing": {
+                "appointmentAt": null,
+                "checkin": null,
+                "files": [],
+                "submittedAt": null,
+                "submittedBy": null,
+                "signature": null
+              },
+              "draft": {
+                "files": {},
+                "hiddenRecords": [],
+                "progressPct": "",
+                "progressNote": "",
+                "abnormalReason": ""
+              },
+              "draftSaves": [],
+              "arrivalHistory": [],
+              "submittedBudget": [],
+              "submissions": [
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "sourceUrl": "https://example.invalid/isolated-checklist",
+                  "budget": [],
+                  "draft": {
+                    "files": {},
+                    "hiddenRecords": [],
+                    "progressPct": "",
+                    "progressNote": "",
+                    "abnormalReason": ""
+                  },
+                  "review": {
+                    "result": "rejected",
+                    "reason": "完工照片缺少铭牌，请补齐",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:27.388Z"
+                  }
+                }
+              ],
+              "signIn": {
+                "time": "2026-12-16T07:00:00.000Z",
+                "longitude": 121.4,
+                "latitude": 31.2,
+                "address": "隔离现场"
+              },
+              "submittedAt": "2026-12-16T08:10:00.000Z",
+              "completedAt": null,
+              "customerToken": null,
+              "customerReceivedAt": null,
+              "progress": []
+            }
+          },
+          "revision": 10,
+          "canReview": true,
+          "canChangeResult": true,
+          "reviewMode": "amend",
+          "reviewBlockReason": ""
+        },
+        "requests": [
+          {
+            "at": "2026-12-16T08:29:25.684Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:25.718Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:26.544Z",
+            "method": "POST",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review",
+            "body": {
+              "revision": 8,
+              "approve": true,
+              "reason": "初审资料核对通过"
+            }
+          },
+          {
+            "at": "2026-12-16T08:29:26.554Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:27.056Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:27.114Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:27.387Z",
+            "method": "POST",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review",
+            "body": {
+              "revision": 9,
+              "approve": false,
+              "reason": "完工照片缺少铭牌，请补齐"
+            }
+          },
+          {
+            "at": "2026-12-16T08:29:27.394Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:27.915Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:27.939Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          }
+        ]
+      }
+    },
+    {
+      "label": "再次改为通过后刷新保留",
+      "body": "施工执行工单审核\n\nSC-ISOLATED-064 · 审核修改隔离项目\n\n施工执行情况\n\n施工审核：已通过\n\n施工资料已提交\n\n影像节点按本节点资料是否填齐实时更新，完成后请提交施工资料。\n\n✓\n预约上门\n已完成\n✓\n签到\n已完成\n✓\n施工前影像\n已完成\n✓\n施工过程影像\n已完成\n✓\n完工影像\n已完成\n施工暂存历史\n\n暂存后可次日继续填写。影像节点按资料完整性显示完成状态；资料齐全后仍需正式提交施工资料。\n\n最后保存时间：尚无暂存时间记录\n\n暂无逐次暂存记录。之前保存的资料可在当前资料区和执行记录中查看。\n\n施工提交记录\n第 1 次提交 · 2026-12-16 16:10 ·已通过\n施工审核\n\n当前审核结果：通过\n\n最近审核时间：2026/12/16 16:29:28\n\n审核结果\n请选择\n通过\n不通过\n审核说明（选填）\n保存审核结果\n审核变更记录（3）",
+      "result": "approved",
+      "reason": "复核照片齐全",
+      "button": [
+        {
+          "text": "保存审核结果",
+          "disabled": true
+        }
+      ],
+      "renderErrors": [],
+      "server": {
+        "document": {
+          "ticket": {
+            "id": "isolated064",
+            "ticketNo": "SC-ISOLATED-064",
+            "title": "审核修改隔离项目",
+            "ticketType": "delivery",
+            "currentNode": "debugging",
+            "status": "pending_subsystem",
+            "needConstruction": true,
+            "checkinAt": "2026-12-16T07:00:00.000Z"
+          },
+          "execution": {
+            "ticketId": "isolated064",
+            "revision": 11,
+            "appointmentAt": "2026-12-16T06:00:00.000Z",
+            "needsCustomer": false,
+            "requirementsReady": true,
+            "requirements": [],
+            "budgetItems": [],
+            "state": {
+              "review": {
+                "result": "approved",
+                "reason": "复核照片齐全",
+                "reviewer": "isolated-reviewer",
+                "at": "2026-12-16T08:29:28.278Z"
+              },
+              "reviewHistory": [
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "changedAt": "2026-12-16T08:29:26.545Z",
+                  "operator": "isolated-reviewer",
+                  "previous": {
+                    "result": "pending",
+                    "reason": "",
+                    "reviewer": null,
+                    "at": null
+                  },
+                  "next": {
+                    "result": "approved",
+                    "reason": "初审资料核对通过",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:26.545Z"
+                  }
+                },
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "changedAt": "2026-12-16T08:29:27.388Z",
+                  "operator": "isolated-reviewer",
+                  "previous": {
+                    "result": "approved",
+                    "reason": "初审资料核对通过",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:26.545Z"
+                  },
+                  "next": {
+                    "result": "rejected",
+                    "reason": "完工照片缺少铭牌，请补齐",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:27.388Z"
+                  }
+                },
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "changedAt": "2026-12-16T08:29:28.278Z",
+                  "operator": "isolated-reviewer",
+                  "previous": {
+                    "result": "rejected",
+                    "reason": "完工照片缺少铭牌，请补齐",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:27.388Z"
+                  },
+                  "next": {
+                    "result": "approved",
+                    "reason": "复核照片齐全",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:28.278Z"
+                  }
+                }
+              ],
+              "briefing": {
+                "appointmentAt": null,
+                "checkin": null,
+                "files": [],
+                "submittedAt": null,
+                "submittedBy": null,
+                "signature": null
+              },
+              "draft": {
+                "files": {},
+                "hiddenRecords": [],
+                "progressPct": "",
+                "progressNote": "",
+                "abnormalReason": ""
+              },
+              "draftSaves": [],
+              "arrivalHistory": [],
+              "submittedBudget": [],
+              "submissions": [
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "sourceUrl": "https://example.invalid/isolated-checklist",
+                  "budget": [],
+                  "draft": {
+                    "files": {},
+                    "hiddenRecords": [],
+                    "progressPct": "",
+                    "progressNote": "",
+                    "abnormalReason": ""
+                  },
+                  "review": {
+                    "result": "approved",
+                    "reason": "复核照片齐全",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:28.278Z"
+                  }
+                }
+              ],
+              "signIn": {
+                "time": "2026-12-16T07:00:00.000Z",
+                "longitude": 121.4,
+                "latitude": 31.2,
+                "address": "隔离现场"
+              },
+              "submittedAt": "2026-12-16T08:10:00.000Z",
+              "completedAt": "2026-12-16T08:29:28.278Z",
+              "customerToken": null,
+              "customerReceivedAt": null,
+              "progress": []
+            }
+          },
+          "revision": 11,
+          "canReview": true,
+          "canChangeResult": true,
+          "reviewMode": "amend",
+          "reviewBlockReason": ""
+        },
+        "requests": [
+          {
+            "at": "2026-12-16T08:29:25.684Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:25.718Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:26.544Z",
+            "method": "POST",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review",
+            "body": {
+              "revision": 8,
+              "approve": true,
+              "reason": "初审资料核对通过"
+            }
+          },
+          {
+            "at": "2026-12-16T08:29:26.554Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:27.056Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:27.114Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:27.387Z",
+            "method": "POST",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review",
+            "body": {
+              "revision": 9,
+              "approve": false,
+              "reason": "完工照片缺少铭牌，请补齐"
+            }
+          },
+          {
+            "at": "2026-12-16T08:29:27.394Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:27.915Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:27.939Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:28.277Z",
+            "method": "POST",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review",
+            "body": {
+              "revision": 10,
+              "approve": true,
+              "reason": "复核照片齐全"
+            }
+          },
+          {
+            "at": "2026-12-16T08:29:28.294Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:28.784Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:28.810Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          }
+        ]
+      }
+    },
+    {
+      "label": "同结论说明可更正并持久重开",
+      "body": "施工执行工单审核\n\nSC-ISOLATED-064 · 审核修改隔离项目\n\n施工执行情况\n\n施工审核：已通过\n\n施工资料已提交\n\n影像节点按本节点资料是否填齐实时更新，完成后请提交施工资料。\n\n✓\n预约上门\n已完成\n✓\n签到\n已完成\n✓\n施工前影像\n已完成\n✓\n施工过程影像\n已完成\n✓\n完工影像\n已完成\n施工暂存历史\n\n暂存后可次日继续填写。影像节点按资料完整性显示完成状态；资料齐全后仍需正式提交施工资料。\n\n最后保存时间：尚无暂存时间记录\n\n暂无逐次暂存记录。之前保存的资料可在当前资料区和执行记录中查看。\n\n施工提交记录\n第 1 次提交 · 2026-12-16 16:10 ·已通过\n施工审核\n\n当前审核结果：通过\n\n最近审核时间：2026/12/16 16:29:29\n\n审核结果\n请选择\n通过\n不通过\n审核说明（选填）\n保存审核结果\n审核变更记录（4）",
+      "result": "approved",
+      "reason": "更正审核说明，结论维持通过",
+      "button": [
+        {
+          "text": "保存审核结果",
+          "disabled": true
+        }
+      ],
+      "renderErrors": [],
+      "server": {
+        "document": {
+          "ticket": {
+            "id": "isolated064",
+            "ticketNo": "SC-ISOLATED-064",
+            "title": "审核修改隔离项目",
+            "ticketType": "delivery",
+            "currentNode": "debugging",
+            "status": "pending_subsystem",
+            "needConstruction": true,
+            "checkinAt": "2026-12-16T07:00:00.000Z"
+          },
+          "execution": {
+            "ticketId": "isolated064",
+            "revision": 12,
+            "appointmentAt": "2026-12-16T06:00:00.000Z",
+            "needsCustomer": false,
+            "requirementsReady": true,
+            "requirements": [],
+            "budgetItems": [],
+            "state": {
+              "review": {
+                "result": "approved",
+                "reason": "更正审核说明，结论维持通过",
+                "reviewer": "isolated-reviewer",
+                "at": "2026-12-16T08:29:29.138Z"
+              },
+              "reviewHistory": [
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "changedAt": "2026-12-16T08:29:26.545Z",
+                  "operator": "isolated-reviewer",
+                  "previous": {
+                    "result": "pending",
+                    "reason": "",
+                    "reviewer": null,
+                    "at": null
+                  },
+                  "next": {
+                    "result": "approved",
+                    "reason": "初审资料核对通过",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:26.545Z"
+                  }
+                },
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "changedAt": "2026-12-16T08:29:27.388Z",
+                  "operator": "isolated-reviewer",
+                  "previous": {
+                    "result": "approved",
+                    "reason": "初审资料核对通过",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:26.545Z"
+                  },
+                  "next": {
+                    "result": "rejected",
+                    "reason": "完工照片缺少铭牌，请补齐",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:27.388Z"
+                  }
+                },
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "changedAt": "2026-12-16T08:29:28.278Z",
+                  "operator": "isolated-reviewer",
+                  "previous": {
+                    "result": "rejected",
+                    "reason": "完工照片缺少铭牌，请补齐",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:27.388Z"
+                  },
+                  "next": {
+                    "result": "approved",
+                    "reason": "复核照片齐全",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:28.278Z"
+                  }
+                },
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "changedAt": "2026-12-16T08:29:29.138Z",
+                  "operator": "isolated-reviewer",
+                  "previous": {
+                    "result": "approved",
+                    "reason": "复核照片齐全",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:28.278Z"
+                  },
+                  "next": {
+                    "result": "approved",
+                    "reason": "更正审核说明，结论维持通过",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:29.138Z"
+                  }
+                }
+              ],
+              "briefing": {
+                "appointmentAt": null,
+                "checkin": null,
+                "files": [],
+                "submittedAt": null,
+                "submittedBy": null,
+                "signature": null
+              },
+              "draft": {
+                "files": {},
+                "hiddenRecords": [],
+                "progressPct": "",
+                "progressNote": "",
+                "abnormalReason": ""
+              },
+              "draftSaves": [],
+              "arrivalHistory": [],
+              "submittedBudget": [],
+              "submissions": [
+                {
+                  "submittedAt": "2026-12-16T08:10:00.000Z",
+                  "sourceUrl": "https://example.invalid/isolated-checklist",
+                  "budget": [],
+                  "draft": {
+                    "files": {},
+                    "hiddenRecords": [],
+                    "progressPct": "",
+                    "progressNote": "",
+                    "abnormalReason": ""
+                  },
+                  "review": {
+                    "result": "approved",
+                    "reason": "更正审核说明，结论维持通过",
+                    "reviewer": "isolated-reviewer",
+                    "at": "2026-12-16T08:29:29.138Z"
+                  }
+                }
+              ],
+              "signIn": {
+                "time": "2026-12-16T07:00:00.000Z",
+                "longitude": 121.4,
+                "latitude": 31.2,
+                "address": "隔离现场"
+              },
+              "submittedAt": "2026-12-16T08:10:00.000Z",
+              "completedAt": "2026-12-16T08:29:29.138Z",
+              "customerToken": null,
+              "customerReceivedAt": null,
+              "progress": []
+            }
+          },
+          "revision": 12,
+          "canReview": true,
+          "canChangeResult": true,
+          "reviewMode": "amend",
+          "reviewBlockReason": ""
+        },
+        "requests": [
+          {
+            "at": "2026-12-16T08:29:25.684Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:25.718Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:26.544Z",
+            "method": "POST",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review",
+            "body": {
+              "revision": 8,
+              "approve": true,
+              "reason": "初审资料核对通过"
+            }
+          },
+          {
+            "at": "2026-12-16T08:29:26.554Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:27.056Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:27.114Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:27.387Z",
+            "method": "POST",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review",
+            "body": {
+              "revision": 9,
+              "approve": false,
+              "reason": "完工照片缺少铭牌，请补齐"
+            }
+          },
+          {
+            "at": "2026-12-16T08:29:27.394Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:27.915Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:27.939Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:28.277Z",
+            "method": "POST",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review",
+            "body": {
+              "revision": 10,
+              "approve": true,
+              "reason": "复核照片齐全"
+            }
+          },
+          {
+            "at": "2026-12-16T08:29:28.294Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:28.784Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:28.810Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:29.137Z",
+            "method": "POST",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review",
+            "body": {
+              "revision": 11,
+              "approve": true,
+              "reason": "更正审核说明，结论维持通过"
+            }
+          },
+          {
+            "at": "2026-12-16T08:29:29.165Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          },
+          {
+            "at": "2026-12-16T08:29:29.634Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review"
+          },
+          {
+            "at": "2026-12-16T08:29:29.686Z",
+            "method": "GET",
+            "path": "/api/delivery-migrated/construction/tickets/isolated064/review-execution"
+          }
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "isolatedReviewChanges": 4,
+    "approvedReopen": true,
+    "rejectedReopen": true,
+    "notesReopen": true,
+    "renderErrors": 0
+  }
+}
