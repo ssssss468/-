@@ -24,3 +24,7 @@ PC通过tickets与delivery/tickets/:id/fields读取，服务商确认通过provi
 
 ## 工作树
 C:/Users/AZP-G0568/.codex/worktrees/ais-ticket-details-sync/aiservice-src。Desktop attach返回Choose a registered linked Git worktree，Git独立工作树正常。
+
+## 发布前集成
+已合入origin/main ec7a23a，保留最新PC共用执行/附件路径及施工跨天保存、群消息uuid修复。线上对照release7719791595474472143 finished @82980ea，error_logs=[]；相对该提交完整差异18文件仅本功能4个产品组件和规格/回归/交接。
+双端类型、全树Oxlint、预览CSS Stylelint、子系统来源、Nest185文件及Vite6391模块通过。check-briefing-files服务及PC/H5/确认页面回归通过；合入并发TicketAttachment后其SSR夹具需提供window.location.origin，以node -e临时注入https://example.org环境后运行通过，未改业务附件组件或测试断言。真实浏览器DOM已覆盖实际window环境。
