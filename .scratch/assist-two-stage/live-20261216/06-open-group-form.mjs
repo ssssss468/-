@@ -1,0 +1,12 @@
+import fs from 'node:fs/promises';
+const file='C:/Users/AZP-G0568/.codex/worktrees/ais-assist-two-stage/aiservice-src/.scratch/assist-two-stage/live-20261216/';
+const message=JSON.parse(await fs.readFile(file+'group-message.json','utf8')).data.messages[0];
+if(message.chat_id!=='oc_85611d96e77ec3739739fa503cdfa6ae')throw Error('群消息接收方不匹配');
+const url=message.content.match(/\[填写协助调试服务商\]\((https:\/\/m9odojouw5\.feishuapp\.com\/[^)]+)\)/)?.[1];
+if(!url)throw Error('群消息缺少真实表单链接');
+const task=await useTaskSpace('assist-two-stage-20261216');
+const page=task.page('p1');
+await page.goto(url);
+await page.waitForFunction(()=>document.body.textContent.includes('当前协助调试服务商')||document.querySelector('[role=alert]'));
+console.log(await page.snapshot());
+await fs.writeFile(file+'group-card-entry.json',JSON.stringify({at:new Date().toISOString(),messageId:message.message_id,url},null,2));
