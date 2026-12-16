@@ -1,0 +1,77 @@
+{
+  "at": "2026-12-16T03:47:42.928Z",
+  "release": "7719743035894057936",
+  "commit": "dd252eea6f64b31e31fc7797196ad2765c559180",
+  "pageStatus": 200,
+  "assets": [
+    {
+      "path": "/app_17jva2s4uvj/dd252eea6f64b31e31fc7797196ad2765c559180/client/assets/polyfills.js",
+      "status": 200,
+      "hints": 0,
+      "hasMobileCss": false
+    },
+    {
+      "path": "/obj/unpkg/byted/performance/0.2.3/dist/performance.iife.js",
+      "status": 200,
+      "hints": 0,
+      "hasMobileCss": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/dd252eea6f64b31e31fc7797196ad2765c559180/client/assets/index-CWEMReuB.js",
+      "status": 200,
+      "hints": 4,
+      "hasMobileCss": true
+    },
+    {
+      "path": "/app_17jva2s4uvj/dd252eea6f64b31e31fc7797196ad2765c559180/client/assets/rolldown-runtime-Dd_uD5pT.js",
+      "status": 200,
+      "hints": 0,
+      "hasMobileCss": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/dd252eea6f64b31e31fc7797196ad2765c559180/client/assets/radix-C_2IOQCT.js",
+      "status": 200,
+      "hints": 0,
+      "hasMobileCss": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/dd252eea6f64b31e31fc7797196ad2765c559180/client/assets/index-C1D_grie.css",
+      "status": 200,
+      "hints": 0,
+      "hasMobileCss": false
+    }
+  ],
+  "current": [
+    {
+      "path": "/app_17jva2s4uvj/dd252eea6f64b31e31fc7797196ad2765c559180/client/assets/polyfills.js",
+      "status": 200,
+      "hints": 0,
+      "hasMobileCss": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/dd252eea6f64b31e31fc7797196ad2765c559180/client/assets/index-CWEMReuB.js",
+      "status": 200,
+      "hints": 4,
+      "hasMobileCss": true
+    },
+    {
+      "path": "/app_17jva2s4uvj/dd252eea6f64b31e31fc7797196ad2765c559180/client/assets/rolldown-runtime-Dd_uD5pT.js",
+      "status": 200,
+      "hints": 0,
+      "hasMobileCss": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/dd252eea6f64b31e31fc7797196ad2765c559180/client/assets/radix-C_2IOQCT.js",
+      "status": 200,
+      "hints": 0,
+      "hasMobileCss": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/dd252eea6f64b31e31fc7797196ad2765c559180/client/assets/index-C1D_grie.css",
+      "status": 200,
+      "hints": 0,
+      "hasMobileCss": false
+    }
+  ],
+  "businessWrites": 0
+}

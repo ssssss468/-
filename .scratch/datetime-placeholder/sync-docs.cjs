@@ -1,0 +1,18 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const release=JSON.parse(fs.readFileSync(__dirname+'/release.json','utf8')).data;
+assert.equal(release.status,'finished');assert.deepEqual(release.error_logs,[]);assert.ok(release.commit_id.startsWith('dd252ee'));
+const workspace='D:/workbuddy数据/艾服务开发';
+const file=workspace+'/.workbuddy/tasks/艾服务-需求流程基线.md';let text=fs.readFileSync(file,'utf8');
+const oldRows=text.split('\n').filter(x=>x.startsWith('| 2026-'));
+const match=text.match(/> 版本：v(\d+)\.(\d+)，/);assert.ok(match);const version='v'+match[1]+'.'+(Number(match[2])+1);
+const description='PC交付新建与H5新建的预期施工开始/结束时间空态统一显示“请选择时间”。提示用空值覆盖层，填值后隐藏；不改变datetime-local格式转换、必填校验、日历按钮或提交规则。相关详情与列表只展示已有值，不加空态提示。';
+text=text.replace(match[0],'> 版本：'+version+'，');text=text.replace(/(> 版本：[^\n]+\n)/,'$1> '+version+' 修订（2026-12-16）：'+description+'release'+release.release_id+' finished @dd252ee，error_logs=[]。\n');
+const section='#### 4.3.1.5 预期施工时间空态提示（2026-12-16，'+version+'）\n\n- '+description+'\n- 本轮仅覆盖预期施工开始/结束时间；其他datetime-local字段为不同业务字段，不自动替换提示。release'+release.release_id+' finished @dd252ee，error_logs=[]。规格与验证见 `C:/Users/AZP-G0568/.codex/worktrees/ais-datetime-placeholder/aiservice-src/.scratch/datetime-placeholder/`。\n\n';
+assert.ok(text.includes('#### 4.3.2 '));text=text.replace('#### 4.3.2 ',section+'#### 4.3.2 ');
+text+='\n| 2026-12-16 | '+version+' | 用户要求预期施工时间提示改为请选择时间，并同步其他相同字段 | PC新建与H5新建两处可录入空态统一；展示面核对不改 | release'+release.release_id+' finished @dd252ee，error_logs=[] | 类型/Oxlint/H5合同4项/任务动作/子系统来源/Vite4914通过；生产新JS含提示和样式，无业务写入 |\n';
+for(const row of oldRows)assert.ok(text.split('\n').includes(row));fs.writeFileSync(file,text);
+const htmlFile='D:/chatgpt数据/outputs/艾服务-页面字段与流转说明.html';let html=fs.readFileSync(htmlFile,'utf8');assert.ok(html.includes('</main>'));
+const htmlSection='<section id="datetime-placeholder-20261216"><h2>预期施工时间空态提示（2026-12-16）</h2><p>'+description+'</p><p>PC交付新建与H5新建共用同一字段语义；两个入口均显示“请选择时间”。项目关联详情、服务商指派详情、PC/H5工单详情及列表卡片为已有值展示，不显示空态提示。release'+release.release_id+' finished @dd252ee；本地总基线'+version+'为唯一依据。</p></section>';
+html=html.replace('</main>',htmlSection+'</main>');fs.writeFileSync(htmlFile,html);
+const agentsFile=workspace+'/AGENTS.md';let agents=fs.readFileSync(agentsFile,'utf8');if(!agents.includes('.scratch/datetime-placeholder/'))agents=agents.replace('### 需求侧资料','**预期施工时间空态提示**（2026-12-16）：release'+release.release_id+' finished @dd252ee。PC交付新建与H5新建统一“请选择时间”，检索结论与验证见 `C:/Users/AZP-G0568/.codex/worktrees/ais-datetime-placeholder/aiservice-src/.scratch/datetime-placeholder/`。\n\n### 需求侧资料');fs.writeFileSync(agentsFile,agents);
+console.log(JSON.stringify({baseline:version,preservedRows:oldRows.length,release:release.release_id,html:true,agents:true}));
