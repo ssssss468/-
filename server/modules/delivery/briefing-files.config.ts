@@ -1,5 +1,13 @@
-/** 已确认的交底资料文件链接。维护文件时更新此清单。 */
-export const BRIEFING_FILES = [
+export type BriefingPurpose = 'construction' | 'debugging';
+type BriefingFileEntry = { id: string; name: string; url: string };
+export const BRIEFING_PURPOSES: readonly BriefingPurpose[] = ['construction', 'debugging'];
+
+export function isBriefingPurpose(value: string): value is BriefingPurpose {
+  return (BRIEFING_PURPOSES as readonly string[]).includes(value);
+}
+
+/** 已确认的施工交底资料文件链接。维护文件时更新此清单。 */
+export const CONSTRUCTION_BRIEFING_FILES = [
   {
     "id": "智慧停车施工技术交底卡.pdf",
     "name": "智慧停车施工技术交底卡.pdf",
@@ -21,3 +29,20 @@ export const BRIEFING_FILES = [
     "url": "https://akeparking.feishu.cn/file/P8P3bIsTkozKcdxSa2ecU735nbZ?from=from_copylink"
   }
 ] as const;
+
+/** 已确认的调试交底资料文件链接。来源分组尚未提供有效记录前保持为空，不得复用施工清单。 */
+export const DEBUG_BRIEFING_FILES = [] as const;
+
+export const BRIEFING_FILES_BY_PURPOSE: Record<BriefingPurpose, readonly BriefingFileEntry[]> = {
+  construction: CONSTRUCTION_BRIEFING_FILES,
+  debugging: DEBUG_BRIEFING_FILES,
+};
+
+export const BRIEFING_FILES = [
+  ...CONSTRUCTION_BRIEFING_FILES,
+  ...DEBUG_BRIEFING_FILES,
+] as const;
+
+export function briefingFilesFor(purpose: BriefingPurpose): readonly BriefingFileEntry[] {
+  return BRIEFING_FILES_BY_PURPOSE[purpose];
+}

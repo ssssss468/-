@@ -18,6 +18,7 @@ export function EntityCombobox<
 >(props: EntityComboboxProps<T, TRaw, TValue>) {
   const {
     fetchFn,
+    fetchEmpty,
     size = 'medium',
     multiple = false,
     value: valueProp,
@@ -67,6 +68,7 @@ export function EntityCombobox<
   const { data, isFetching, isError, isSuccess, fetchStatus, refetch } =
     useFetchData<T>({
       fetchFn,
+      fetchEmpty,
       enabled: open,
       search: debouncedSearch,
       onSearch,
@@ -125,6 +127,7 @@ export function EntityCombobox<
     handleDeselect,
     handleClear,
     data,
+    fetchEmpty,
     isFetching,
     isError,
     refetch,

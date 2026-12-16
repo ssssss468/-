@@ -26,7 +26,7 @@ const {resolveCheckinAddress}=compile(root+'/server/modules/delivery/legacy/modu
  const svc=fs.readFileSync(root+'/server/modules/delivery/legacy/modules/ticket/debugging-execution.service.ts','utf8');
  assert.ok(svc.includes("import {resolveCheckinAddress} from './amap-checkin-address'"),'调试签到服务必须复用施工已有逆地理解析入口');
  const resolveAt=svc.indexOf('const address=await resolveCheckinAddress(cmd.longitude,cmd.latitude)');
- const pushAt=svc.indexOf('state.visits.push({departedAt:state.departedAt,at:now');
+ const pushAt=svc.indexOf('state.visits.push({',resolveAt);
  const pushEnd=svc.indexOf('signFile:cmd.file??null});',pushAt);
  assert.ok(resolveAt>0&&pushAt>resolveAt&&pushEnd>pushAt,'签到落库前必须先解析地址：无效坐标先拒绝、不落库');
  assert.ok(svc.slice(resolveAt,pushEnd).includes('address,'),'解析出的地址必须写入 visits 签到记录');
