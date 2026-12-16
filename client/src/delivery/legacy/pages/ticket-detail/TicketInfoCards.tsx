@@ -51,11 +51,14 @@ export const TicketInfoCards = ({ ticket }: { ticket: TicketDetail }) => {
       ? '—'
       : assistantIds.map((id: string) => staffNameMap.get(id) ?? id).join('、');
 
+  const isDelivery = ticket.ticketType === 'delivery';
   const region = [ticket.province, ticket.city, ticket.district]
     .filter((item: string | null) => Boolean(item))
     .join(' / ');
   const deviceCount = ticket.deviceIds?.length ?? 0;
-  const hasAddress = Boolean(region) || Boolean(ticket.serviceAddress);
+  const hasAddress = isDelivery
+    ? Boolean(ticket.serviceAddress)
+    : Boolean(region) || Boolean(ticket.serviceAddress);
   const hasRelation = Boolean(
     ticket.projectId ||
     ticket.projectName ||
@@ -119,8 +122,14 @@ export const TicketInfoCards = ({ ticket }: { ticket: TicketDetail }) => {
       {hasAddress && (
         <InfoSection title="服务地址">
           <div className="grid grid-cols-1 gap-y-3">
-            <InfoRow label="省市区" value={region === '' ? '—' : region} />
-            <InfoRow label="服务地址" value={text(ticket.serviceAddress)} />
+            {isDelivery ? (
+              <InfoRow label="服务地址" value={text(ticket.serviceAddress)} />
+            ) : (
+              <>
+                <InfoRow label="省市区" value={region === '' ? '—' : region} />
+                <InfoRow label="服务地址" value={text(ticket.serviceAddress)} />
+              </>
+            )}
           </div>
         </InfoSection>
       )}
