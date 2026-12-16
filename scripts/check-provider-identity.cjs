@@ -51,7 +51,7 @@ function load(file) {
 const {ProviderAssignmentService} = load(root + '/server/modules/delivery/provider-assignment.service.ts');
 const {DeliveryDirectoryService} = load(root + '/server/modules/delivery/directory.service.ts');
 const {DebuggingTransferService} = load(root + '/server/modules/delivery/legacy/modules/ticket/debugging-transfer.service.ts');
-const {BRIEFING_FILES} = load(root + '/server/modules/delivery/briefing-files.config.ts');
+const {BRIEFING_FILES, CONSTRUCTION_BRIEFING_FILES} = load(root + '/server/modules/delivery/briefing-files.config.ts');
 const uuid = (kind, record) => {
   const hash = createHash('sha256').update('delivery:' + kind + ':' + record).digest('hex');
   return hash.slice(0, 8) + '-' + hash.slice(8, 12) + '-4' + hash.slice(13, 16) + '-8' + hash.slice(17, 20) + '-' + hash.slice(20, 32);
@@ -60,6 +60,7 @@ const userId = '1879439246345450';
 const aliasId = uuid('staff', 'recContactOne');
 const canonicalId = uuid('staff', 'recFormalOne');
 const providerId = uuid('providers', 'PRO-1');
+const debugFile = {id: 'fixture-debug.pdf', name: '调试交底资料.pdf', url: 'https://example.invalid/debug.pdf'};
 function fixture() {
   const source = {
     providerArchive: [{record_id: 'recProvider', fields: {'服务商ID': 'PRO-1', '服务商名称': '隔离服务商', '准入状态': '通过'}}],
@@ -123,12 +124,14 @@ function fixture() {
     {resolveManager: async () => ({staffId: canonicalId, gridId: 'grid'})},
     {enqueue: async (...args) => notifications.push(args.slice(1)), deliver: async () => {}},
     {}, new DeliveryDirectoryService(base, db));
+  service.briefingFiles = purpose => purpose === 'debugging' ? [debugFile] : CONSTRUCTION_BRIEFING_FILES;
   service.member = async () => true;
   service.refreshCard = async () => {};
   const input = {constructionProviderId: providerId, debugProviderId: providerId,
     constructionStaffId: aliasId, debugStaffId: aliasId, revision: 1,
-    constructionChecklistUrl: 'https://example.invalid/checklist', constructionProjectList: BRIEFING_FILES[0].name,
-    debugProjectList: BRIEFING_FILES[0].name};
+    constructionChecklistUrl: 'https://example.invalid/checklist',
+    constructionProjectList: CONSTRUCTION_BRIEFING_FILES[0].name,
+    debugProjectList: debugFile.name};
   const external = {job: {state: 'sent'}, transfer: {requestId: 'request', revision: 1,
     sourceStaffId: uuid('staff', 'recPrevious'), chatId: 'oc_isolated'}};
   const transferNotifications = {

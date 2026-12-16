@@ -72,7 +72,7 @@ async function check() {
   );
   await assert.rejects(
     service.complete('ticket', { ...baseInput, constructionStaffId: '55555555-5555-4555-8555-555555555555' }, 'user'),
-    /所选施工人员不在当前服务商启用联系人中/,
+    /所选人员不属于已准入服务商的启用联系人/,
   );
   await assert.rejects(
     service.complete('ticket', { ...baseInput, debugProviderId: '', debugStaffId: '44444444-4444-4444-8444-444444444444' }, 'user'),
@@ -80,7 +80,7 @@ async function check() {
   );
   await assert.rejects(
     service.complete('ticket', { ...baseInput, debugProviderId: '22222222-2222-4222-8222-222222222222', debugStaffId: '44444444-4444-4444-8444-444444444444' }, 'user'),
-    /所选调试人员不在当前服务商启用联系人中/,
+    /所选人员不属于已准入服务商的启用联系人/,
   );
   await assert.doesNotReject(service.complete('ticket', baseInput, 'user'));
   console.log('PASS provider and personnel fuzzy search, paging, provider scoping');

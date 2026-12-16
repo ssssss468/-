@@ -22,9 +22,7 @@ service.debugNotifications = {enqueue:async()=>{}, deliver:async()=>{}};
 const staffId = 'a33e7b4a-ccf2-4ffd-b67e-c75cd9873529';
 const providerId = 'b33e7b4a-ccf2-4ffd-b67e-c75cd9873529';
 service.fields = {resolveManager:async()=>({gridId:'fixture-grid',staffId})};
-service.eligibleExternalStaff = async id => id === providerId
-  ? [{id:staffId,name:'测试人员',providerId}]
-  : [];
+service.eligibleExternalStaff = async () => [{id:staffId,name:'测试人员',providerId}];
 service.materializeExternalStaff = async person => ({id:person.id,status:'active',platformUserId:null});
 const row = {ticketType:'delivery',needConstruction:true,projectId:'1',currentNode:'construction',
   status:'pending_dispatch',deliveryRevision:1,dispatchMode:'onsite'};

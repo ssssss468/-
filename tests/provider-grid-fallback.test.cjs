@@ -80,9 +80,10 @@ function fixture({ assigned = '', mode = 'onsite', manager = { gridId: 'grid', s
     briefingFiles: purpose => purpose === 'debugging'
       ? [debugFile]
       : briefingConfig.briefingFilesFor(purpose),
-    eligibleExternalStaff: async providerId => providerId === provider
-      ? [{ id: worker, name: '施工人员', providerId: provider }, { id: explicit, name: '指定调试人', providerId: provider }]
-      : [],
+    eligibleExternalStaff: async providerId => (providerId && providerId !== provider)
+      ? []
+      : [{ id: worker, name: '施工人员', providerId: provider }, { id: explicit, name: '指定调试人', providerId: provider }],
+    materializeExternalStaff: async person => ({ id: person.id, status: 'active', platformUserId: null }),
     base: { search: async () => { throw Error('unexpected Base read'); } },
     fields: { resolveManager: async (...address) => { addresses.push(address); return manager; } },
     debugNotifications: {

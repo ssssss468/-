@@ -381,9 +381,10 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     return people.filter(person => !selected || person.providerId === selected.id)
       .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
   }
-  async resolveExternalStaff(id: string, candidates?: ProviderContactCandidate[]) {
+  async resolveExternalStaff(id: string, candidates?: ProviderContactCandidate[], providerId?: string) {
     const matches = (candidates ?? await this.eligibleExternalStaff())
-      .filter(person => person.id === id || person.sourceStaffId === id);
+      .filter(person => (person.id === id || person.sourceStaffId === id) &&
+        (!providerId || person.providerId === providerId));
     if (matches.length !== 1)
       throw new BadRequestException(matches.length ? '所选人员对应多个服务商联系人，请核实后重新选择' : '所选人员不属于已准入服务商的启用联系人，请重新选择');
     const person = matches[0];
@@ -585,14 +586,6 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       await this.debugNotifications.deliver(id);
       return { success: true };
     }
-    const constructionContacts = await this.eligibleExternalStaff(body.constructionProviderId);
-    if (!constructionContacts.some(person => person.id === body.constructionStaffId))
-      throw new BadRequestException('所选施工人员不在当前服务商启用联系人中，请重新选择');
-    if (body.debugProviderId) {
-      const debugContacts = await this.eligibleExternalStaff(body.debugProviderId);
-      if (body.debugStaffId && !debugContacts.some(person => person.id === body.debugStaffId))
-        throw new BadRequestException('所选调试人员不在当前服务商启用联系人中，请重新选择');
-    }
     await this.db.transaction(async (tx) => {
       const [row] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
       if (
@@ -626,7 +619,13 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       const candidates = await this.eligibleExternalStaff();
       const resolved = new Map<string, ProviderContactCandidate>();
       for (const selectedId of selected)
-        resolved.set(selectedId, await this.resolveExternalStaff(selectedId, candidates));
+        resolved.set(selectedId, await this.resolveExternalStaff(
+          selectedId,
+          candidates,
+          selectedId === body.constructionStaffId ? body.constructionProviderId : body.debugProviderId,
+        ));
+      if (body.debugStaffId)
+        await this.resolveExternalStaff(body.debugStaffId, candidates, body.debugProviderId);
       for (const person of new Map([...resolved.values()].map(person => [person.id, person])).values())
         await this.materializeExternalStaff(person, tx);
       const constructionStaffId = resolved.get(body.constructionStaffId)!.id;
