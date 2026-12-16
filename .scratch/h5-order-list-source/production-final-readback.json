@@ -1,0 +1,44 @@
+{
+  "at": "2026-12-16T08:23:46.211Z",
+  "context": {
+    "status": 200,
+    "cacheControl": "private, no-store",
+    "userId": "1879439246345450",
+    "staffId": "7de5fd46-6ec9-4bd2-87cd-642a8056a1cc",
+    "staffName": "苏柳方",
+    "canManage": true
+  },
+  "pc": {
+    "status": 200,
+    "total": 65,
+    "sameIdFound": true
+  },
+  "tasks": {
+    "status": 200,
+    "total": 27,
+    "pendingProjectExcluded": true,
+    "existing064Visible": true
+  },
+  "fields": {
+    "status": 200,
+    "ticketId": "d0b3fa9c-8b1b-44e3-8852-13b11d64fdc5",
+    "revision": 2,
+    "operatorInfo": "【测试勿施工】PC修改后H5关闭重开实时回读-20261216-v3"
+  },
+  "unassignedDetail": {
+    "status": 403
+  },
+  "association": {
+    "status": 200,
+    "card": "sent",
+    "state": "pending"
+  },
+  "reverse": {
+    "id": "6117f95c-c060-455b-aca4-4c71a29240d1",
+    "fieldsStatus": 200,
+    "operatorInfo": "【测试勿施工】H5创建至PC同源验证-20261216",
+    "associationCard": "sent",
+    "associationState": "pending"
+  },
+  "productionWrites": 0
+}

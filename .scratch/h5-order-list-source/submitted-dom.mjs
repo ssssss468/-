@@ -9,6 +9,8 @@ let read=await page.evaluate(()=>{const d=document.querySelector('iframe').conte
 assert(read.count===101,'服务端分页101条全部展示');
 assert(read.name==='真实服务端身份'&&!read.text.includes('CACHE-FAKE'),'忽略缓存工单与伪造身份');
 assert(!read.createDisabled,'管理身份允许创建入口');
+const initialHistory=await page.evaluate(()=>fetch('/history').then(r=>r.json()));
+assert(read.text.includes('服务端列表地址0')&&!initialHistory.some(x=>x.path.includes('/fields')),'列表直接展示服务端地址且不逐单查询详情');
 await page.evaluate(()=>document.querySelector('iframe').contentDocument.querySelector('.view-ticket').click());
 await page.waitForFunction(()=>document.querySelector('iframe').contentDocument.querySelector('#dtBody').textContent.includes('服务端地址第1版'),undefined,{timeout:5000});
 assert(true,'点击详情读取服务端字段');
