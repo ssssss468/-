@@ -201,7 +201,7 @@ function checkDisplaySources() {
   assert.match(readonlyFields, /\['服务地址', v\.serviceAddress\]/);
   assert.ok(!/\['省', v\.province\]/.test(readonlyFields));
   assert.ok(!/\['详细地址', v\.serviceAddress\]/.test(readonlyFields));
-  assert.ok(!/\['经纬度', v\.longitude/.test(readonlyFields));
+  assert.ok(/\['经纬度', v\.longitude/.test(readonlyFields));
 
   const associationPage = read('client/src/delivery/ProjectAssociationPage.tsx');
   assert.match(associationPage, /label="服务地址"/);

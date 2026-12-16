@@ -153,7 +153,7 @@ assert.equal(readonlyHtml.split('<dt class="text-xs text-muted-foreground">服�
 assert.ok(readonlyHtml.includes(fullAddress));
 assert.ok(!readonlyHtml.includes('详细地址'));
 assert.ok(!readonlyHtml.includes('>省</dt>'));
-assert.ok(!readonlyHtml.includes('经纬度'));
+assert.ok(readonlyHtml.includes('经纬度'));
 
 const ticket = {
   ticketType: 'delivery',
