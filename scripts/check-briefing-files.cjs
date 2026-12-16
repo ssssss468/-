@@ -16,13 +16,14 @@ service.member = async () => true;
 service.refreshCard = async () => {};
 service.debugNotifications = {enqueue:async()=>{}, deliver:async()=>{}};
 const staffId = 'a33e7b4a-ccf2-4ffd-b67e-c75cd9873529';
+service.fields = {resolveManager:async()=>({gridId:'fixture-grid',staffId})};
 const row = {ticketType:'delivery',needConstruction:true,projectId:'1',currentNode:'construction',
   status:'pending_dispatch',deliveryRevision:1,dispatchMode:'onsite'};
 let saved;
 service.db = { transaction: async run => {
   const locks = [row, {paramValue:'{}'}];
   await run({
-    select: fields => ({from:()=>({where:()=>fields ? [{id:staffId,status:'active'}] : {for:()=>[locks.shift()]}})}),
+    select: fields => ({from:()=>({where:()=>fields ? [{id:staffId,status:'active'}] : {for:()=>[locks.shift()],then:resolve=>Promise.resolve([{id:staffId,name:'测试网格员',status:'active',platformUserId:'fixture-user'}]).then(resolve)}})}),
     update:()=>({set:values=>({where:()=>{if(values.deliveryFields) saved=readDeliveryFieldValues(values.deliveryFields)}})}),
     insert:()=>({values:async()=>{}}),
   });
@@ -70,7 +71,7 @@ function checkViews(complete){
   for(const values of [complete,readDeliveryFieldValues({constructionProjectList:one.title,debugProjectList:two.title})]){
     const document={values,source:{},materialRows:[],subsystems:[],revision:1};
     queries={'provider-assignment':{...values,needsDebug:true,job:{state:'complete'}},'delivery-fields':document};
-    for(const view of [h(page),h(details,{data:{document,people:[]}}),h(panel,{ticket:{id:'1'}}),h(mobile,{work:{info:values}})]){
+    for(const view of [h(page),h(details,{data:{document,people:[]}}),h(panel,{ticket:{id:'1'}}),h(mobile,{work:{info:values,context:{title:'测试工单',status:'pending_construction',currentNode:'construction'}}})]){
       const html=render(view);
       for(const f of [one,two]){
         assert.ok(html.includes(f.title),view.type.name);

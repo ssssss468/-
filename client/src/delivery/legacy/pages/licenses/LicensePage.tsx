@@ -1,4 +1,6 @@
 import LicenseCreateForm from './LicenseCreateForm';
+import { TicketAttachment } from '../ticket-detail/TicketAttachment';
+import { licenseAttachmentsError, type LicenseAttachment } from '@shared/delivery-source/license-attachments';
 import { useState, useEffect } from 'react';
 import { Table, Modal, Form, Input, Select, Button, Alert, Descriptions, Steps, DatePicker } from 'antd';
 import type { TableColumnsType } from 'antd';
@@ -276,7 +278,7 @@ export default function LicensePage() {
         width={960}
         onCancel={() => setMode('')}
         footer={
-          mode === '查看' || mode === '进度' ? (
+          mode === '创建' ? null : mode === '查看' || mode === '进度' ? (
             <Button onClick={() => setMode('')}>关闭</Button>
           ) : (
             <>
@@ -317,6 +319,10 @@ export default function LicensePage() {
                 ['remark', '备注'],
               ].map(([key, label]) => ({ key, label, children: String(detail[key] ?? '—') }))}
             />
+            {Array.isArray(detail.file_list) && !licenseAttachmentsError(detail.file_list) && <section className="mt-3 space-y-2">
+              <h3 className="text-sm font-medium">申请文件</h3>
+              {(detail.file_list as LicenseAttachment[]).map(file => <TicketAttachment key={file.filePath} name={file.name} url={file.url} />)}
+            </section>}
             {/* 9527：授权激活码（有值才显示，只读） */}
             {detail.activation_code && (
               <Descriptions

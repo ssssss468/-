@@ -1,7 +1,7 @@
 import {ConstructionReviewNotificationsService} from './construction-review-notifications.service';
 import {AcceptanceExecutionService} from './acceptance-execution.service';
 import {mobileTasks} from './mobile-work.tasks';
-import type {MobileWorkInfo} from '../../../../../../shared/delivery-source/mobile-work-info';
+import {mobileWorkInfo,mobileWorkStaffIds} from './mobile-work.info';
 import {Injectable,Inject,BadRequestException} from '@nestjs/common';
 import {DRIZZLE_DATABASE,type PostgresJsDatabase} from '@lark-apaas/fullstack-nestjs-core';
 import {eq,like,and} from 'drizzle-orm';
@@ -14,7 +14,7 @@ import {BriefingService} from './briefing.service';import {ConstructionExecution
 import {ConstructionBudgetService} from '../../../construction-budget.service';
 const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
 @Injectable() export class ReviewScenesService {
- constructor(@Inject(DRIZZLE_DATABASE)private readonly db:PostgresJsDatabase,private readonly archive:ArchiveService,private readonly projects:ProjectService,private readonly flow:TicketFlowService,private readonly fields:DeliveryFieldsService,private readonly support:TicketSupportService,private readonly reviews:ConstructionReviewNotificationsService,private readonly acceptance:AcceptanceExecutionService,private readonly budget:ConstructionBudgetService){}
+ constructor(@Inject(DRIZZLE_DATABASE)private readonly db:PostgresJsDatabase,private readonly archive:ArchiveService,private readonly projects:ProjectService,private readonly flow:TicketFlowService,private readonly fields:DeliveryFieldsService,private readonly support:TicketSupportService,private readonly reviews:ConstructionReviewNotificationsService,private readonly acceptance:AcceptanceExecutionService,private readonly budget:ConstructionBudgetService,private readonly debugging:DebuggingExecutionService){}
  async records(){const rows=await this.db.select().from(sysParam).where(like(sysParam.paramKey,KEY+'%'));return rows.map(r=>JSON.parse(r.paramValue) as ReviewSceneRecord);}
  async list(){return {scenes:REVIEW_SCENES,records:await this.records(),note:'仅评审样例；工单由PC建单服务创建，未模拟ERP/CRM真实同步或真实定位'};}
  private async person(name:string,type:'internal_engineer'|'provider_engineer',phone:string){const rows=await this.db.select({id:staff.id}).from(staff).where(eq(staff.name,PREFIX+name)).limit(1);return rows[0]?.id??(await this.archive.createStaff({name:PREFIX+name,staffType:type,phone,status:'active'})).id;}
@@ -61,10 +61,15 @@ const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
   const row=await this.support.getTicketOrThrow(mapping.ticketId);
   const source=(await this.db.select({title:contract.title}).from(contract).where(eq(contract.id,row.contractId!)).limit(1))[0];if(!source?.title.startsWith(PREFIX))throw new BadRequestException('仅允许预览专用评审工单');
   const actor=(await this.db.select().from(staff).where(eq(staff.name,PREFIX+(role==='worker'?'施工人员':'调试人员'))).limit(1))[0];if(!actor)throw new BadRequestException('评审人员未创建');
-  const doc=await this.fields.get(row.id),people=doc.values.constructionStaffId?await this.db.select({name:staff.name}).from(staff).where(eq(staff.id,doc.values.constructionStaffId)).limit(1):[];
-  const info:MobileWorkInfo={surveyTicketNo:doc.surveyTicketNo||doc.source.surveyTicketNo||null,surveyAttachments:doc.surveyAttachments,parkingContact:doc.values.parkingContact||row.contactName,plannedConstructionStart:doc.values.plannedConstructionStart||null,plannedConstructionEnd:doc.values.plannedConstructionEnd||null,constructionStaffName:people[0]?.name??null,debugRequirement:({none:'无需调试',remote:'线上调试',onsite:'线下调试'} as Record<string,string>)[doc.debugMode??'']??null,constructionChecklistUrl:doc.values.constructionChecklistUrl||null,constructionProjectListUrl:doc.values.constructionProjectListUrl||null,constructionProjectList:doc.values.constructionProjectList||null,debugProjectListUrl:doc.values.debugProjectListUrl||null,debugProjectList:doc.values.debugProjectList||null};
+  const doc=await this.fields.get(row.id),ids=mobileWorkStaffIds(row,doc.values);
+  const tasks=mobileTasks(row,actor.id);
+  const [staffNames,debugging]=await Promise.all([
+   this.support.loadStaffNames(Object.values(ids).filter((value):value is string=>!!value)),
+   tasks.some(({id})=>id==='debugging')?this.debugging.state(row.id):undefined,
+  ]);
   const acceptanceTask=await this.acceptance.plannedTask(row.id,actor.platformUserId??'');
-  return {sceneId,sceneLabel:REVIEW_SCENES.find(scene=>scene.id===sceneId)?.label,id:row.id,ticketNo:row.ticketNo,projectName:doc.projectName,serviceAddress:doc.values.serviceAddress||row.serviceAddress||doc.projectAddress,createdAt:row.createdAt.toISOString(),tasks:[...mobileTasks(row,actor.id),...(acceptanceTask?[acceptanceTask]:[])],info,context:{id:row.id,ticketNo:row.ticketNo,ticketType:row.ticketType,title:row.title,status:row.status,currentNode:row.currentNode,needConstruction:row.needConstruction,checkinAt:row.checkinAt?.toISOString()??null}};
+  const info=mobileWorkInfo(row,doc,staffNames,{debugging,canViewAcceptanceFiles:!!acceptanceTask});
+  return {sceneId,sceneLabel:REVIEW_SCENES.find(scene=>scene.id===sceneId)?.label,id:row.id,ticketNo:row.ticketNo,projectName:doc.projectName,serviceAddress:doc.values.serviceAddress||row.serviceAddress||doc.projectAddress,createdAt:row.createdAt.toISOString(),tasks:[...tasks,...(acceptanceTask?[acceptanceTask]:[])],info,context:{id:row.id,ticketNo:row.ticketNo,ticketType:row.ticketType,title:row.title,status:row.status,currentNode:row.currentNode,needConstruction:row.needConstruction,checkinAt:row.checkinAt?.toISOString()??null}};
  }
  async task(sceneId:string,kind:string,role:string,userId:string,body?:unknown){
   if(!['worker','trainer'].includes(role)||!['briefing','construction','debugging'].includes(kind))throw new BadRequestException('评审任务或角色无效');

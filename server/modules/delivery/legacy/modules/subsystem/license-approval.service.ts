@@ -1,6 +1,6 @@
 import { Injectable, Inject, BadRequestException, ConflictException, Logger } from '@nestjs/common';
 import { AuthNPaasService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { callLarkJson } from '../../../../../common/lark-openapi';
 import { licenseApply, licenseFlowLog, sysParam } from '../../database/schema';
 
@@ -172,6 +172,7 @@ export class LicenseApprovalService {
     const [row] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, applyId));
     if (!row) throw new BadRequestException('授权申请不存在');
     if (!row.feishuInstanceCode) return { changed: false, status: 'not_launched' };
+    if (row.applyStatus !== 1) return { changed: false, status: row.feishuStatus ?? 'not_pending' };
     const result = await callLarkJson<{
       code?: number;
       msg?: string;
@@ -186,7 +187,8 @@ export class LicenseApprovalService {
         }),
     );
     const status = result.data?.status ?? '';
-    if (!status || status === row.feishuStatus) return { changed: false, status };
+    if (!['PENDING', 'APPROVED', 'REJECTED', 'CANCELED', 'DELETED'].includes(status) || status === row.feishuStatus)
+      return { changed: false, status };
     const now = new Date();
     const patch: Partial<typeof licenseApply.$inferInsert> = { feishuStatus: status, updatedAt: now };
     let action = 'sync';
@@ -208,9 +210,20 @@ export class LicenseApprovalService {
       action = 'canceled';
       opinion = '飞书审批已撤回/删除';
     }
-    await this.db.update(licenseApply).set(patch).where(eq(licenseApply.id, applyId));
-    await this.appendLog(applyId, action, nodeName, '飞书审批系统', opinion);
-    return { changed: true, status };
+    const changed = await this.db.transaction(async transaction => {
+      const updated = await transaction.update(licenseApply).set(patch).where(and(
+        eq(licenseApply.id, applyId),
+        eq(licenseApply.feishuInstanceCode, row.feishuInstanceCode),
+        eq(licenseApply.applyStatus, row.applyStatus),
+        sql`${licenseApply.feishuStatus} IS NOT DISTINCT FROM ${row.feishuStatus}`,
+      )).returning({ id: licenseApply.id });
+      if (!updated.length) return false;
+      await transaction.insert(licenseFlowLog).values({
+        applyId, action, nodeName, operatorName: '飞书审批系统', opinion,
+      });
+      return true;
+    });
+    return { changed, status: changed ? status : 'stale' };
   }
 
   /** 批量同步审批中的申请（定时任务用）。 */

@@ -1,0 +1,88 @@
+import { constructionStateSchema } from '@shared/delivery-source/construction-execution';
+import { ACCEPTANCE_REQUIREMENT_LABELS, type DeliveryFieldDocument } from '@shared/delivery-source/delivery-fields';
+import type { DebuggingState } from '@shared/delivery-source/debugging-execution';
+import type { MobileWorkInfo, MobileWorkRecord } from '@shared/delivery-source/mobile-work-info';
+import type { TicketRow } from './ticket-support.service';
+
+export const debugRequirements: Record<string, string> = {
+  none: '无需调试',
+  remote: '线上调试',
+  onsite: '线下调试',
+};
+
+export function mobileWorkStaffIds(row: TicketRow, values: DeliveryFieldDocument['values']) {
+  return {
+    construction: values.constructionStaffId || (row.currentNode === 'construction' ? row.handlerStaffId : null),
+    debugging: values.debugStaffId || (row.currentNode === 'debugging' ? row.handlerStaffId : null),
+  };
+}
+
+export function mobileWorkInfo(
+  row: TicketRow,
+  doc: DeliveryFieldDocument,
+  staffNames: ReadonlyMap<string, string>,
+  submissions: { debugging?: DebuggingState; canViewAcceptanceFiles: boolean },
+): MobileWorkInfo {
+  const { values } = doc;
+  const ids = mobileWorkStaffIds(row, values);
+  const { debugging, canViewAcceptanceFiles } = submissions;
+  const construction = constructionStateSchema.safeParse(row.constructionExecution ?? {}).data;
+  const records: MobileWorkRecord[] = [];
+  const addRecord = (
+    label: string,
+    submittedAt: string | null,
+    files: MobileWorkRecord['files'] = [],
+  ) => {
+    records.push({ label, submittedAt, files: files.map(({ name, url }) => ({ name, url })) });
+  };
+
+  if (construction?.briefing.submittedAt) {
+    addRecord('项目交底', construction.briefing.submittedAt, construction.briefing.files);
+  }
+  if (construction?.briefing.signature) {
+    const { signedAt, file } = construction.briefing.signature;
+    addRecord('交底签字确认', signedAt, [file]);
+  }
+  if (construction?.submittedAt) {
+    addRecord('完工影像提交', construction.submittedAt,
+      Object.values(construction.draft.files).flat());
+  }
+  if (debugging?.done.includes('inspection')) addRecord('现场核查已提交', null);
+  if (debugging?.done.includes('devices')) {
+    const files = Object.entries(debugging.draft.files)
+      .filter(([key]) => key === 'debugInspection' || key.startsWith('sub:'))
+      .flatMap(([, files]) => files);
+    addRecord('设备调试已提交', null, files);
+  }
+  if (debugging?.done.includes('training')) {
+    addRecord('客户培训已提交', null, debugging.draft.files.training);
+  }
+  if (debugging?.receiptAt) addRecord('调试回单', debugging.receiptAt);
+  if (debugging?.customerAt) addRecord('调试客户评价', debugging.customerAt);
+  if (row.currentNode === 'acceptance' && row.status === 'completed' && row.acceptAt) {
+    addRecord('验收提交', row.acceptAt.toISOString(), canViewAcceptanceFiles ? values.acceptanceFiles : []);
+  }
+
+  return {
+    parkingContact: values.parkingContact || row.contactName || null,
+    parkingContactPhone: values.parkingContactPhone || row.contactPhone || null,
+    plannedConstructionStart: values.plannedConstructionStart || null,
+    plannedConstructionEnd: values.plannedConstructionEnd || null,
+    constructionStaffName: ids.construction ? staffNames.get(ids.construction) ?? null : null,
+    debugStaffName: ids.debugging ? staffNames.get(ids.debugging) ?? null : null,
+    projectManagerName: doc.projectManagerName,
+    serviceLevel: values.serviceLevel || doc.source.serviceLevel || null,
+    constructionRequirement: doc.needConstruction === null ? null : doc.needConstruction ? '需施工' : '无需施工',
+    debugRequirement: debugRequirements[doc.debugMode ?? ''] ?? null,
+    acceptanceRequirement: doc.source.acceptanceRequirement
+      ? ACCEPTANCE_REQUIREMENT_LABELS[doc.source.acceptanceRequirement]
+      : null,
+    constructionChecklistUrl: values.constructionChecklistUrl || null,
+    constructionProjectListUrl: values.constructionProjectListUrl || null,
+    constructionProjectList: values.constructionProjectList || null,
+    debugProjectListUrl: values.debugProjectListUrl || null,
+    debugProjectList: values.debugProjectList || null,
+    subsystems: doc.subsystems.map(({ name }) => name),
+    records,
+  };
+}

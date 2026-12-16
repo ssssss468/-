@@ -1,0 +1,217 @@
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable } from '@nestjs/common';
+import { AuthNPaasService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
+import type { DebugTransferDocument, ExternalDebugTransferDocument } from '@shared/delivery-source/debugging-transfer';
+import { DebugTaskNotificationService, debugExecutionUrl } from '../../../debug-task-notification.service';
+import { DeliveryBotService } from '../../../delivery-bot.service';
+import { ProviderAssignmentService } from '../../../provider-assignment.service';
+import { staff, ticket, ticketLog } from '../../database/schema';
+import { DebuggingExecutionService } from './debugging-execution.service';
+import { debugRequirements } from './mobile-work.info';
+import { TicketSupportService, type TicketRow } from './ticket-support.service';
+
+const internalTypes = ['internal_engineer', 'internal_service', 'grid_staff', 'construction_manager', 'hq_dispatcher'];
+const externalTypes = ['provider_engineer', 'provider_dispatcher', 'dealer_service'];
+const transferableStatuses = ['pending_construction', 'pending_subsystem', 'pending_debugging', 'pending_accept', 'accepted', 'appointed', 'in_progress'];
+const revision = z.object({ revision: z.number().int().nonnegative() }).strict();
+const internalTransferInput = revision.extend({ staffId: z.uuid() });
+const externalCompletionInput = z.object({ staffId: z.uuid() }).strict();
+
+function validateInput<T>(schema: z.ZodType<T>, input: unknown): T {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) throw new BadRequestException('转派参数不正确，请刷新后重试');
+  return parsed.data;
+}
+
+@Injectable()
+export class DebuggingTransferService {
+  constructor(
+    @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
+    private readonly support: TicketSupportService,
+    private readonly debugging: DebuggingExecutionService,
+    private readonly notifications: DebugTaskNotificationService,
+    private readonly bot: DeliveryBotService,
+    private readonly auth: AuthNPaasService,
+    private readonly providers: ProviderAssignmentService,
+  ) {}
+
+  private isTransferable(row: TicketRow) {
+    return row.ticketType === 'delivery' && !!row.projectId && row.dispatchMode !== 'none' &&
+      ['construction', 'debugging'].includes(row.currentNode ?? '') && transferableStatuses.includes(row.status);
+  }
+
+  private async permission(row: TicketRow, user: string, manager: boolean) {
+    if (manager) return true;
+    const actor = await this.debugging.actor(user);
+    if (!actor) return false;
+    const values = readDeliveryFieldValues(row.deliveryFields);
+    const constructionStaff = values.constructionStaffId || (row.currentNode === 'construction' ? row.handlerStaffId : '');
+    return actor.id === constructionStaff ||
+      (actor.id === values.debugStaffId && internalTypes.includes(actor.staffType));
+  }
+
+  private async targetOptions(types: string[], requiresAccount: boolean) {
+    return this.db.select({ id: staff.id, name: staff.name }).from(staff)
+      .where(and(eq(staff.status, 'active'), inArray(staff.staffType, types), ...(requiresAccount ? [isNotNull(staff.platformUserId)] : [])))
+      .orderBy(staff.name);
+  }
+  private async externalTargetOptions() {
+    const eligible = new Map((await this.providers.eligibleExternalStaff()).map(person => [person.id, person]));
+    const people = await this.db.select({ id: staff.id, providerId: staff.providerId }).from(staff)
+      .where(and(eq(staff.status, 'active'), inArray(staff.staffType, externalTypes)));
+    return people.flatMap(person => {
+      const current = eligible.get(person.id);
+      return current && current.providerId === person.providerId ? [{ id: person.id, name: current.name }] : [];
+    });
+  }
+  private async requireExternalAssignee(id: string, tx: PostgresJsDatabase) {
+    const [person] = await tx.select().from(staff).where(eq(staff.id, id)).for('update');
+    if (!person || person.status !== 'active' || !externalTypes.includes(person.staffType))
+      throw new BadRequestException('请选择在岗外部调试人员');
+    const current = (await this.providers.eligibleExternalStaff()).find(candidate => candidate.id === id);
+    if (!current || current.providerId !== person.providerId)
+      throw new BadRequestException('所选人员未匹配已准入服务商的启用联系人，或服务商归属已变化，请重新选择');
+    return { ...person, name: current.name };
+  }
+
+  async get(id: string, user: string, manager: boolean): Promise<DebugTransferDocument> {
+    const row = await this.support.getTicketOrThrow(id);
+    const allowed = this.isTransferable(row) && await this.permission(row, user, manager);
+    const currentStaff = readDeliveryFieldValues(row.deliveryFields).debugStaffId;
+    const external = allowed ? await this.notifications.getExternalTransfer(id) : null;
+    const job = external?.transfer.revision === (row.deliveryRevision ?? 0) ? external?.job : null;
+    return {
+      ticketId: id, ticketNo: allowed ? row.ticketNo : '', title: allowed ? row.title : '',
+      revision: row.deliveryRevision ?? 0, canTransfer: allowed,
+      internalOptions: allowed ? (await this.targetOptions(internalTypes, true)).filter(person => person.id !== currentStaff) : [],
+      externalState: job && job.state !== 'completed' && job.state !== 'cancelled' ? job.state : null,
+    };
+  }
+
+  private async requireInitiator(id: string, user: string, manager: boolean) {
+    const row = await this.support.getTicketOrThrow(id);
+    if (!await this.permission(row, user, manager)) throw new ForbiddenException('仅本单内部主调试人员、施工服务商或管理人员可发起转派');
+    if (!this.isTransferable(row)) throw new BadRequestException('当前工单状态不可转派');
+    return row;
+  }
+
+  private async requireAssignee(id: string, types: string[], requiresAccount: boolean) {
+    const [person] = await this.db.select().from(staff).where(eq(staff.id, id));
+    if (!person || person.status !== 'active' || !types.includes(person.staffType) || (requiresAccount && !person.platformUserId))
+      throw new BadRequestException(requiresAccount ? '请选择已绑定飞书的在岗内部调试人员' : '请选择在岗外部调试人员');
+    return person;
+  }
+
+  private async updateTicket(tx: PostgresJsDatabase, row: TicketRow, operator: string, changes: Partial<typeof ticket.$inferInsert> = {}) {
+    const version = row.deliveryRevision ?? 0;
+    const updated = await tx.update(ticket).set({
+      ...changes, deliveryRevision: version + 1, updatedAt: new Date(), updatedBy: operator,
+    }).where(and(eq(ticket.id, row.id), sql`COALESCE(${ticket.deliveryRevision},0)=${version}`)).returning({ id: ticket.id });
+    if (!updated.length) throw new ConflictException('工单已变更，请刷新后重试');
+  }
+
+  private async applyAssignment(
+    tx: PostgresJsDatabase, row: TicketRow, person: typeof staff.$inferSelect,
+    operator: string, action: 'debugging_internal_transfer' | 'debugging_external_transfer_completed',
+  ) {
+    const fields = readDeliveryFieldValues(row.deliveryFields);
+    if (fields.debugStaffId === person.id) throw new BadRequestException('请选择新的调试服务商');
+    const sourceStaffId = fields.debugStaffId;
+    await this.updateTicket(tx, row, operator, {
+      deliveryFields: { ...fields, debugStaffId: person.id },
+      ...(row.currentNode === 'debugging' ? { handlerStaffId: person.id } : {}),
+    });
+    if (person.platformUserId) await this.notifications.enqueueTransfer(tx, row.id, person.id, operator);
+    await tx.insert(ticketLog).values({
+      ticketId: row.id, action, operator,
+      content: '调试服务商由 ' + (sourceStaffId || '未指定') + ' 转派给 ' + person.name + '（' + person.id + '）' +
+        (person.platformUserId ? '，任务通知已排队' : '，由施工组转交执行工单链接'),
+    });
+  }
+
+  async internal(id: string, input: unknown, user: string, manager: boolean) {
+    const body = validateInput(internalTransferInput, input);
+    const row = await this.requireInitiator(id, user, manager);
+    if (body.revision !== (row.deliveryRevision ?? 0)) throw new ConflictException('工单已更新，请刷新后重试');
+    const person = await this.requireAssignee(body.staffId, internalTypes, true);
+    await this.db.transaction(tx => this.applyAssignment(tx, row, person, user, 'debugging_internal_transfer'));
+    await this.notifications.deliver(id);
+    return { ticketId: id, staffId: person.id };
+  }
+
+  async requestExternal(id: string, input: unknown, user: string, manager: boolean) {
+    const body = validateInput(revision, input);
+    const row = await this.requireInitiator(id, user, manager);
+    const version = row.deliveryRevision ?? 0;
+    const sourceStaffId = readDeliveryFieldValues(row.deliveryFields).debugStaffId;
+    if (!sourceStaffId) throw new BadRequestException('当前工单尚未指定调试服务商');
+    const existing = await this.notifications.getExternalTransfer(id);
+    if (existing?.transfer.revision === version && existing.transfer.sourceStaffId === sourceStaffId &&
+        existing.job.state !== 'cancelled' && existing.job.state !== 'completed' && [version, version - 1].includes(body.revision)) {
+      if (body.revision === version) await this.notifications.retryExternalTransfer(existing);
+      await this.notifications.deliver(id);
+      return { ticketId: id, requestId: existing.transfer.requestId };
+    }
+    if (body.revision !== version) throw new ConflictException('工单已更新，请刷新后重试');
+    const requestId = randomUUID();
+    await this.db.transaction(async tx => {
+      await this.updateTicket(tx, row, user);
+      await this.notifications.enqueueExternalTransfer(tx, id, user, { requestId, revision: version + 1, sourceStaffId });
+      await tx.insert(ticketLog).values({
+        ticketId: id, action: 'debugging_external_transfer_requested', operator: user,
+        content: '已申请外部调试转派，施工组飞书群待办已排队，当前调试服务商 ' + sourceStaffId,
+      });
+    });
+    await this.notifications.deliver(id);
+    return { ticketId: id, requestId };
+  }
+
+  private async externalAccess(id: string, requestId: string, user: string) {
+    const current = await this.notifications.getExternalTransfer(id);
+    if (!current || current.transfer.requestId !== requestId || !current.transfer.chatId ||
+        !['sent', 'completed'].includes(current.job.state)) throw new ForbiddenException('转派待办已失效或尚未发到施工组飞书群');
+    const [larkUser] = await this.auth.getBatchLarkUserIds([user]);
+    if (!larkUser || !await this.bot.groupMember(current.transfer.chatId, larkUser))
+      throw new ForbiddenException('仅接收本单转派待办的施工组飞书群成员可办理');
+    return current;
+  }
+
+  async externalInfo(id: string, requestId: string, user: string): Promise<ExternalDebugTransferDocument> {
+    const current = await this.externalAccess(id, requestId, user);
+    const row = await this.support.getTicketOrThrow(id);
+    const complete = current.job.state === 'completed';
+    const values = readDeliveryFieldValues(row.deliveryFields);
+    const pending = !complete && this.isTransferable(row) && current.transfer.revision === (row.deliveryRevision ?? 0)
+      && current.transfer.sourceStaffId === values.debugStaffId;
+    return {
+      ticketId: id, ticketNo: row.ticketNo, title: row.title, requestId,
+      serviceAddress: pending ? values.serviceAddress || row.serviceAddress || null : null,
+      debugRequirement: pending ? debugRequirements[row.dispatchMode ?? ''] ?? null : null,
+      debugProjectList: pending ? values.debugProjectList || null : null,
+      state: complete ? 'completed' : pending ? 'pending' : 'expired',
+      options: pending ? await this.externalTargetOptions() : [],
+      ...(complete ? { assigneeName: current.transfer.assigneeName, executionUrl: debugExecutionUrl(id) } : {}),
+    };
+  }
+
+  async completeExternal(id: string, requestId: string, input: unknown, user: string) {
+    const body = validateInput(externalCompletionInput, input);
+    const current = await this.externalAccess(id, requestId, user);
+    const row = await this.support.getTicketOrThrow(id);
+    if (current.job.state !== 'sent' || current.transfer.revision !== (row.deliveryRevision ?? 0) || !this.isTransferable(row) ||
+        current.transfer.sourceStaffId !== readDeliveryFieldValues(row.deliveryFields).debugStaffId)
+      throw new ConflictException('工单已变更，此转派待办不能继续办理');
+    const person = await this.db.transaction(async tx => {
+      const person = await this.requireExternalAssignee(body.staffId, tx);
+      await this.applyAssignment(tx, row, person, user, 'debugging_external_transfer_completed');
+      const completed = await this.notifications.completeExternalTransfer(tx, current, person.name);
+      if (!completed.length) throw new ConflictException('转派待办已变更，请刷新后重试');
+      return person;
+    });
+    await this.notifications.deliver(id);
+    return { staffId: person.id, assigneeName: person.name, executionUrl: debugExecutionUrl(id) };
+  }
+}

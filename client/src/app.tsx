@@ -1,5 +1,6 @@
 import ConstructionReviewPage from './delivery/ConstructionReviewPage';
 import DebuggingReviewPage from './delivery/DebuggingReviewPage';
+import DebuggingTransferPage from './delivery/DebuggingTransferPage';
 
 import ProviderAssignmentPage from './delivery/ProviderAssignmentPage';
 
@@ -35,6 +36,7 @@ const RoutesComponent = () => {
   return (
     <Routes><Route path="delivery/construction-review/:id" element={<ConstructionReviewPage/>}/>
       <Route path="delivery/debugging-review/:id" element={<DebuggingReviewPage/>}/>
+      <Route path="delivery/debugging-transfer/:id/:requestId" element={<DebuggingTransferPage/>}/>
       <Route path="delivery/m" element={<DeliveryMobile/>}/>
       <Route path="delivery/m/home" element={<MobileDeliveryHomePage/>}/>
       <Route path="delivery/m/work/:id" element={<DeliveryMobile/>}/>

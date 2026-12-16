@@ -62,9 +62,11 @@ async function main() {
   });
   if (response.headers.get('content-type')?.includes('application/json')) {
     const error = await response.json();
-    const missingScopes = (error.error?.permission_violations ?? [])
+    const permissionScopes = (error.error?.permission_violations ?? [])
       .filter(item => item.type === 'scope' && /^[a-z0-9_:]+$/.test(item.subject))
       .map(item => item.subject);
+    const messageScopes = String(error.msg ?? '').match(/\b(?:drive|sheets|docx):[a-z_:]+\b/g) ?? [];
+    const missingScopes = [...new Set([...permissionScopes, ...messageScopes])];
     console.log(JSON.stringify({
       appId, fileToken, httpStatus: response.status, code: error.code, downloaded: false, missingScopes,
     }, null, 2));

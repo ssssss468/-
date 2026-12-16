@@ -7,12 +7,19 @@ import {
   Inject,
   ConflictException,
   BadRequestException,
+  Query,
 } from '@nestjs/common';
 import { NeedLogin, CanRole, DRIZZLE_DATABASE } from '@lark-apaas/fullstack-nestjs-core';
 import type { PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, asc, desc, eq, ilike, sql } from 'drizzle-orm';
 import { licenseApply, licenseFlowLog } from '../../database/schema';
 import { LicenseApprovalService } from './license-approval.service';
+import { licenseSubmissionError } from '@shared/delivery-source/license-validation';
+import { LICENSE_FUNC_FALLBACK, LICENSE_REG_TYPE_FALLBACK } from '@shared/delivery-source/license.interface';
+import { licenseAttachmentsError, licenseUploadPrefix } from '@shared/delivery-source/license-attachments';
+import { LicenseSubsystemSourceService } from './license-subsystem-source.service';
+import { ListQueryDto } from '../../../../service-center/service-center.dto';
+import { LicenseFilesService } from './license-files.service';
 
 interface OperatorRequest {
   userContext: {
@@ -58,6 +65,8 @@ export class LicenseController {
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
     private readonly approval: LicenseApprovalService,
+    private readonly subsystemSource: LicenseSubsystemSourceService,
+    private readonly files: LicenseFilesService,
   ) {}
 
   onModuleInit() {
@@ -78,13 +87,32 @@ export class LicenseController {
 
   @CanRole(['aiservice_admin'])
   @Get('configuration')
-  configuration() {
+  async configuration() {
+    const approvalTypes = await Promise.all([0, 1, 2, 3].map(async applyType => ({
+      applyType,
+      configured: Boolean((await this.approval.approvalCodeFor(applyType)).trim()),
+    })));
+    const writesEnabled = approvalTypes.some(item => item.applyType < 3 && item.configured);
     return {
       readConfigured: true,
-      writesEnabled: true,
-      message:
-        '已接通本地库与飞书审批：创建申请后自动发起飞书审批，审批结果自动回写；审批人可在「审批人配置」中随时调整。',
+      writesEnabled,
+      approvalTypes,
+      message: writesEnabled
+        ? '部分申请类型已配置审批流程，提交时仍需校验实际流程与权限。审批结果与外部授权开通结果分别核验。'
+        : '尚未配置可提交申请的审批流程。已有申请仍可查看，请先完成对应流程配置与权限核验。',
     };
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Get('upload-context')
+  uploadContext(@Req() req: OperatorRequest) {
+    return { prefix: licenseUploadPrefix(req.userContext.userId) };
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Get('subsystems')
+  subsystemOptions(@Query() query: ListQueryDto) {
+    return this.subsystemSource.list(query);
   }
 
   /** 创建下拉字典（9527 get_select_option 本地化；申请类型/软件类型静态枚举）。 */
@@ -105,7 +133,7 @@ export class LicenseController {
           { id: 6, name: 'P500' },
         ],
         resign_type: ['首次注册', '延期', '变更', '特殊注册'],
-        func_list: [],
+        func_list: LICENSE_FUNC_FALLBACK,
         is_dealer: false,
       },
     };
@@ -194,6 +222,13 @@ export class LicenseController {
           apply_status_code: row.applyStatus,
           audit_status: row.auditStatus,
           remark: row.remark ?? payload.remark ?? '',
+          pro_service_company: payload.service_company ?? payload.pro_service_company ?? '',
+          contract_no: payload.contract_code ?? payload.contract_no ?? '',
+          mac: payload.mac_addr ?? payload.mac ?? '',
+          reg_type: row.applyTypeCode === 1 ? '特殊注册'
+            : payload.resign_type === undefined || payload.resign_type === null || payload.resign_type === ''
+              ? payload.reg_type ?? ''
+              : LICENSE_REG_TYPE_FALLBACK[Number(payload.resign_type)] ?? payload.reg_type ?? '',
           activation_code: row.activationCode ?? payload.activation_code ?? '',
           launch_time: row.launchTime ? [row.launchTime] : payload.launch_time,
           handel_license_status: row.applyStatus !== 1,
@@ -239,8 +274,16 @@ export class LicenseController {
   @CanRole(['aiservice_admin'])
   @Post('submit')
   async submit(@Body() body: Record<string, unknown>, @Req() req: OperatorRequest) {
+    const validationError = licenseSubmissionError(body ?? {});
+    if (validationError) throw new BadRequestException(validationError);
     const userId = req.userContext.userId;
+    const attachmentError = licenseAttachmentsError(body.file_list, licenseUploadPrefix(userId));
+    if (attachmentError) throw new BadRequestException(attachmentError);
+    const verifiedFiles = await this.files.verify(body.file_list, userId);
+    if (verifiedFiles) body = { ...body, file_list: verifiedFiles };
     const userName = req.userContext.userName || '';
+    const source = await this.subsystemSource.resolve(body);
+    body = source.payload;
     const applyType = Number(body.apply_type);
     if (!Number.isInteger(applyType) || applyType < 0 || applyType > 2)
       throw new BadRequestException('请选择申请类型');
@@ -258,7 +301,7 @@ export class LicenseController {
             ? null
             : Number(body.software_type),
         proName,
-        subsystemId: typeof body.subsystem_id === 'string' && body.subsystem_id ? body.subsystem_id : null,
+        subsystemId: source.legacyId,
         parkCode: body.park_code ? String(body.park_code) : null,
         applyUser: userId,
         applyPayload: body,
