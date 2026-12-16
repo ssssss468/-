@@ -38,6 +38,7 @@ const NODE_STATE_BY_STORED: {
     pending_construction: ['pending_construction'],
     in_progress: ['pending_construction', '施工中'], // 现状口径：施工进行中展示「施工中」，归入待施工的进行态
     pending_internal_acceptance: ['in_review', '待审核'], // 现状口径：施工提交后等待内部审核，展示「待审核」
+    pending_customer_acceptance: ['pending_customer_acceptance'],
     done: ['done', '施工完成'],
     completed: ['done', '施工完成'],
     pending_accept: ['pending_construction', '待施工'], // 历史遗留

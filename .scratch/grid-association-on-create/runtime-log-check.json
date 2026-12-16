@@ -1,0 +1,11 @@
+{
+  "at": "2026-12-16T12:59:23.878Z",
+  "ok": true,
+  "dataKeys": [
+    "items",
+    "has_more"
+  ],
+  "gridBootstrapFailureFound": false,
+  "gridCreationFailureFound": false,
+  "rawLogOutput": false
+}

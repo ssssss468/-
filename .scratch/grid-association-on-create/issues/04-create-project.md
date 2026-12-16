@@ -5,7 +5,7 @@
 **Blocked by:** 03 — 本人网格项目筛选与地址建议。
 
 **Status:** ready-for-agent
-Execution: implemented-service-verified-awaiting-integrated-ui-and-production
+Execution: released-service-and-dom-verified-live-base-create-open
 
 - [ ] 表单、必填校验和地址识别复用正式项目建档能力，手机可以完成填写。
 - [x] 仅本单获授权网格员可创建本权限范围项目，不能取得跨网格全局建档能力。

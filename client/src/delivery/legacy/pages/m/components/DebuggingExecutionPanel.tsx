@@ -217,6 +217,11 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   {readinessBlocked && doc.currentNode !== 'construction' && !state.receiptAt &&
     <DebuggingReadinessNotice readiness={doc.readiness} busy={processing||query.isFetching} refresh={()=>void query.refetch()}/>}
   {needsAssociation && editable && <p role="status" className="text-sm text-amber-700">可先填写、上传并保存调试资料。关联子系统并满足准备条件后，可定位签到、完成任务及提交回单。</p>}
+  <Button variant="outline" className="min-h-11 w-full justify-between" disabled={processing}
+    onClick={()=>goToTask('acceptance')}>
+    <span>查看调试客户评价</span>
+    <span>{state.customerAt?'已提交':state.receiptAt?'待客户扫码':'待提交回单'}</span>
+  </Button>
   <p className="text-xs text-muted-foreground">左右滑动查看全部 {progressNodes.length} 个节点。资料节点按填写完整性实时更新，填齐后仍需完成任务并提交回单。{dirty && '当前修改尚未保存。'}</p>
   <nav ref={stepNav} aria-label="服务进度，可左右滑动" className="work-steps debugging-steps grid grid-cols-4 gap-1 pb-1">
    {progressNodes.map((node,index)=>{

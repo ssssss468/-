@@ -1070,6 +1070,7 @@ export const getTicketStatusLabel = (
     if (['closed', 'pending_follow_up', 'pending_settle'].includes(status)) return '已完成';
     if (currentNode === 'construction') {
       if (status === 'pending_internal_acceptance') return '待审核';
+      if (status === 'pending_customer_acceptance') return '待施工客户评价';
       if (status === 'in_progress') return '施工中';
       if (['pending_accept', 'accepted', 'appointed'].includes(status)) return '待施工';
     }
