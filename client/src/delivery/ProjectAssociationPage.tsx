@@ -393,7 +393,7 @@ export default function ProjectAssociationPage() {
                     {detail.data.parkingContact || '—'}
                     {detail.data.parkingContactPhone ? ' · ' + detail.data.parkingContactPhone : ''}
                   </InfoField>
-                  <InfoField label="运营方/使用方">{detail.data.operatorInfo || '—'}</InfoField>
+                  <InfoField label="运营方/管理方">{detail.data.operatorInfo || '—'}</InfoField>
                 </dl>
               ) : null}
             </div>

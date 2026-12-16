@@ -1,0 +1,102 @@
+{
+  "projectAbsent": true,
+  "attempts": [
+    {
+      "value": "",
+      "posts": 0,
+      "invalid": true
+    },
+    {
+      "value": "   ",
+      "posts": 0,
+      "invalid": true
+    },
+    {
+      "value": "  手机隔离运营管理单位  ",
+      "posts": 1,
+      "invalid": false
+    }
+  ],
+  "stored": "手机隔离运营管理单位",
+  "maxLength": 2000,
+  "success": true,
+  "contactPreserved": true,
+  "buttons": [
+    {
+      "id": "btnHomeBack",
+      "text": "\n      \n    "
+    },
+    {
+      "id": "cardCreate",
+      "text": "\n      \n        \n      \n      \n        创建工单\n        填写基础信息，提交后可在工单列表查看\n      \n      \n    "
+    },
+    {
+      "id": "btnBack",
+      "text": ""
+    },
+    {
+      "id": "fContract",
+      "text": "QA · 隔离合同"
+    },
+    {
+      "id": "fSalesman",
+      "text": "隔离销售"
+    },
+    {
+      "id": "fSla",
+      "text": "请选择服务等级"
+    },
+    {
+      "id": "btnAddressMap",
+      "text": "地图选址"
+    },
+    {
+      "id": "fManager",
+      "text": "隔离负责人"
+    },
+    {
+      "id": "btnCancel",
+      "text": "取消"
+    },
+    {
+      "id": "btnSubmit",
+      "text": "提交工单"
+    },
+    {
+      "id": "sheetClose",
+      "text": "✕"
+    },
+    {
+      "id": "btnGoList",
+      "text": "返回工单列表"
+    },
+    {
+      "id": "btnGoPc",
+      "text": "前往 PC 端列表查看"
+    },
+    {
+      "id": "dtClose",
+      "text": "✕"
+    },
+    {
+      "id": "addressMapSearch",
+      "text": "搜索"
+    },
+    {
+      "id": "addressMapLocate",
+      "text": "当前位置"
+    },
+    {
+      "id": "addressMapRetry",
+      "text": "重试"
+    },
+    {
+      "id": "addressMapCancel",
+      "text": "取消"
+    },
+    {
+      "id": "addressMapConfirm",
+      "text": "使用该位置"
+    }
+  ]
+}

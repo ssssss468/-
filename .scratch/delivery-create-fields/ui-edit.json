@@ -1,0 +1,23 @@
+{
+  "blankBlocked": true,
+  "errorShown": true,
+  "directStatus": 400,
+  "rejectedZeroWrite": true,
+  "saved": "补齐后的隔离管理方",
+  "revision": 2,
+  "revisionIncremented": true,
+  "logs": [
+    [
+      "isolated",
+      "delivery_fields",
+      "修改工单信息\n运营方/管理方：隔离运营管理单位 → 补齐后的隔离管理方",
+      "isolated-user"
+    ]
+  ],
+  "text": "基础信息\n\n项目名称\n\n尚未关联项目\n\n销售合同\n\nQA\n服务等级\n请选择服务等级\nSLA-A\nSLA-B\nSLA-C\n\n销售员\n\n隔离销售\n\n施工要求\n\n无需施工\n\n调试要求\n\n无需调试\n\n验收要求\n\n无需验收\n\n项目负责人\n\n隔离负责人\n\n施工清单\n\n待服务商确认页填写后自动回填\n\n施工交底资料\n\n待服务商确认页填写后自动回填\n\n调试交底资料\n\n无需调试\n\n物料清单\n\n暂未同步物料明细\n\n服务信息\n\n服务地址 *\n\n地图选址\n\n已识别：广东省 佛山市 禅城区 祖庙街道（经度 113.1，纬度 23）\n\n经纬度 *\n\n运营方/管理方 *\n车场联系人 *\n车场联系人联系方式 *\n取消\n保存工单信息",
+  "reopened": {
+    "valueVisible": true,
+    "labelVisible": true,
+    "projectRetained": true
+  }
+}

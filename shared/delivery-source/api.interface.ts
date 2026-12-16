@@ -2,6 +2,7 @@ export * from './debugging-execution';
 export * from './subsystem-association';
 export * from './construction-execution';
 export {
+  editableDeliveryFieldValuesSchema,
   SERVICE_LEVELS,
   ACCEPTANCE_REQUIREMENTS,
   ACCEPTANCE_REQUIREMENT_LABELS,
