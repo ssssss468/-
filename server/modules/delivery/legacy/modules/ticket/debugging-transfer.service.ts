@@ -14,7 +14,6 @@ import { debugRequirements } from './mobile-work.info';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 
 const internalTypes = ['internal_engineer', 'internal_service', 'grid_staff', 'construction_manager', 'hq_dispatcher'];
-const externalTypes = ['provider_engineer', 'provider_dispatcher', 'dealer_service'];
 const transferableStatuses = ['pending_construction', 'pending_subsystem', 'pending_debugging', 'pending_accept', 'accepted', 'appointed', 'in_progress'];
 const revision = z.object({ revision: z.number().int().nonnegative() }).strict();
 const internalTransferInput = revision.extend({ staffId: z.uuid() });
@@ -59,22 +58,13 @@ export class DebuggingTransferService {
       .orderBy(staff.name);
   }
   private async externalTargetOptions() {
-    const eligible = new Map((await this.providers.eligibleExternalStaff()).map(person => [person.id, person]));
-    const people = await this.db.select({ id: staff.id, providerId: staff.providerId }).from(staff)
-      .where(and(eq(staff.status, 'active'), inArray(staff.staffType, externalTypes)));
-    return people.flatMap(person => {
-      const current = eligible.get(person.id);
-      return current && current.providerId === person.providerId ? [{ id: person.id, name: current.name }] : [];
-    });
+    return (await this.providers.eligibleExternalStaff())
+      .filter(person => !person.unavailableReason)
+      .map(({ id, name }) => ({ id, name }));
   }
   private async requireExternalAssignee(id: string, tx: PostgresJsDatabase) {
-    const [person] = await tx.select().from(staff).where(eq(staff.id, id)).for('update');
-    if (!person || person.status !== 'active' || !externalTypes.includes(person.staffType))
-      throw new BadRequestException('请选择在岗外部调试人员');
-    const current = (await this.providers.eligibleExternalStaff()).find(candidate => candidate.id === id);
-    if (!current || current.providerId !== person.providerId)
-      throw new BadRequestException('所选人员未匹配已准入服务商的启用联系人，或服务商归属已变化，请重新选择');
-    return { ...person, name: current.name };
+    const current = await this.providers.resolveExternalStaff(id);
+    return this.providers.materializeExternalStaff(current, tx);
   }
 
   async get(id: string, user: string, manager: boolean): Promise<DebugTransferDocument> {

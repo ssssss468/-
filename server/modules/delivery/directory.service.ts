@@ -25,9 +25,10 @@ export class DeliveryDirectoryService {
     const f=row.fields, provider=ids(f['所属服务商'])[0], active=text(f['状态'])==='在岗', user=text(f['妙搭用户ID']);
     return {id:uuid('staff',row.record_id!),staffNo:'BASE-'+row.record_id,name:text(f['姓名']),phone:text(f['对外服务电话'])||text(f['电话']),staffType:text(f['人员类型'])==='外部'?'provider_engineer':text(f['人员类型'])==='内部'?'internal_engineer':'unknown',providerId:provider?uuid('providers',provider):null,status:active?'active':'inactive',platformUserId:active&&user?user:null,department:text(f['所属部门'])};
   }
-  private async people(rows: BaseRow[]) {
-    for (const part of chunks(rows.map(r=>this.person(r)))) await this.db.insert(staff).values(part).onConflictDoUpdate({target:staff.id,set:{name:excluded('name'),phone:excluded('phone'),staffType:excluded('staff_type'),status:excluded('status'),platformUserId:excluded('platform_user_id'),providerId:excluded('provider_id'),department:excluded('department'),updatedAt:new Date()}});
+  async syncStaffRecords(rows: BaseRow[], database: PostgresJsDatabase = this.db) {
+    for (const part of chunks(rows.map(r=>this.person(r)))) await database.insert(staff).values(part).onConflictDoUpdate({target:staff.id,set:{name:excluded('name'),phone:excluded('phone'),staffType:excluded('staff_type'),status:excluded('status'),platformUserId:excluded('platform_user_id'),providerId:excluded('provider_id'),department:excluded('department'),updatedAt:new Date()}});
   }
+  private people(rows: BaseRow[]) { return this.syncStaffRecords(rows); }
   private gridAt=0;
   private gridPending:Promise<void>|null=null;
   async refreshGridReferences(){

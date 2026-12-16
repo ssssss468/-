@@ -28,8 +28,8 @@ import {
 import { getApiErrorMessage } from '@/lib/api-error';
 
 const api = '/api/delivery-migrated/provider-assignment';
-type DirectoryOption = { id: string; name: string };
-type DirectoryValue = { id: string; name: string };
+type DirectoryOption = { id: string; name: string; unavailableReason?: string };
+type DirectoryValue = { id: string; name: string; unavailableReason?: string };
 
 async function fetchDirectoryOptions(url: string, keyword: string) {
   return (await http.get<{ items: DirectoryOption[] }>(url, { params: { keyword } })).data;
@@ -43,7 +43,7 @@ const directoryValue = (item: DirectoryOption): DirectoryValue => ({
 function renderDirectoryItem(item: DirectoryOption, isSelected: boolean, className?: string) {
   return (
     <BaseComboboxItem item={item} getItemValue={directoryValue} isSelected={isSelected} className={className}>
-      {item.name}
+      {item.name}{item.unavailableReason ? `（${item.unavailableReason}）` : ''}
     </BaseComboboxItem>
   );
 }
@@ -198,6 +198,7 @@ export default function ProviderAssignmentPage() {
         multiple={false}
         value={value}
         getItemValue={directoryValue}
+        getOptionDisabled={(item) => !!item.unavailableReason}
         renderItem={renderDirectoryItem}
         renderTag={renderDirectoryTag}
         placeholder="请选择或输入名称搜索"

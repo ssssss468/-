@@ -10,8 +10,10 @@ import RoutesComponent from './app.tsx';
 import './index.css';
 import { createPortal } from 'react-dom';
 import { Toaster } from '@client/src/components/ui/sonner';
+import { installBackendErrorHandling } from '@client/src/lib/backend-http-errors';
 
 const CLIENT_BASE_PATH = process.env.CLIENT_BASE_PATH || '/';
+installBackendErrorHandling();
 
 const MainApp = () => {
   return (

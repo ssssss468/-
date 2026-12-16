@@ -25,6 +25,7 @@ service.fields = {resolveManager:async()=>({gridId:'fixture-grid',staffId})};
 service.eligibleExternalStaff = async id => id === providerId
   ? [{id:staffId,name:'测试人员',providerId}]
   : [];
+service.materializeExternalStaff = async person => ({id:person.id,status:'active',platformUserId:null});
 const row = {ticketType:'delivery',needConstruction:true,projectId:'1',currentNode:'construction',
   status:'pending_dispatch',deliveryRevision:1,dispatchMode:'onsite'};
 let saved;
@@ -75,6 +76,7 @@ async function check(){
 }
 check().catch(e=>{console.error(e);process.exitCode=1});
 function checkViews(historic){
+  global.window={location:{origin:'https://m9odojouw5.feishuapp.com'}};
   const {createElement:h, Fragment} = require('react');
   const {renderToStaticMarkup:render} = require('react-dom/server');
   const original = Module._load;
