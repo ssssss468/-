@@ -1,0 +1,22 @@
+{
+  "at": "2026-12-16T13:08:47.402Z",
+  "results": [
+    "pc three cards in required order",
+    "pc three role buttons retained",
+    "pc original transfer opens",
+    "pc open and close produce zero writes",
+    "pc no overflow at 390",
+    "pc no overflow at 1440",
+    "edit three cards in required order",
+    "edit three role buttons retained",
+    "edit original transfer opens",
+    "edit open and close produce zero writes",
+    "edit no overflow at 390",
+    "edit no overflow at 1440",
+    "provider details base first and provider second",
+    "provider metadata and attachment section retained",
+    "provider narrow width no overflow",
+    "provider readonly zero writes"
+  ],
+  "isolated": true
+}

@@ -1,0 +1,1 @@
+const t=await useTaskSpace('basic-info-first-20261216');const p=t.page('p1');console.log(await p.evaluate(()=>({titles:[...document.querySelectorAll('.tracking-tight')].map(n=>[n.tagName,n.className,n.textContent]),html:document.querySelector('#root').innerHTML.slice(0,800)})));
