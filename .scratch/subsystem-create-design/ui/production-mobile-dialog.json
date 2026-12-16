@@ -1,0 +1,17 @@
+{
+  "at": "2026-12-16T13:30:36.238Z",
+  "viewport": 390,
+  "dialogLeft": 18.191726684570312,
+  "dialogRight": 371.8082733154297,
+  "noHorizontalOverflow": true,
+  "formFields": [
+    "搜索所属项目",
+    "所属项目 *",
+    "子系统编号",
+    "软件系统 *",
+    "软件类型 *",
+    "解决方案",
+    "备注"
+  ],
+  "nameInputAbsent": true
+}

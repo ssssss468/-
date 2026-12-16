@@ -1,0 +1,51 @@
+{
+  "at": "2026-12-16T13:19:00.044Z",
+  "creates": [
+    {
+      "id": "reczz28mEXuvX1Wc",
+      "number": "SYS-202612-000001",
+      "reused": true,
+      "fields": {
+        "子系统编号": "SYS-202612-000001",
+        "软件系统": "停车收费系统",
+        "业务系统名称": "SYS-202612-000001",
+        "业务系统parkcode": "",
+        "软件类型": "ACMS",
+        "解决方案标签": [],
+        "来源parkcode": "",
+        "实例核实状态": "待核实",
+        "授权有效期": "",
+        "备注": "【开发验收测试20261216】自动编号与真实创建验证，不用于正式授权或现场调试",
+        "所属项目": [
+          "reczz28eFeApOiMF"
+        ]
+      }
+    },
+    {
+      "id": "reczz28mEYPdaIbS",
+      "number": "SYS-202612-000002",
+      "reused": true,
+      "fields": {
+        "子系统编号": "SYS-202612-000002",
+        "软件系统": "停车收费系统",
+        "业务系统名称": "SYS-202612-000002",
+        "业务系统parkcode": "",
+        "软件类型": "ACMS",
+        "解决方案标签": [],
+        "来源parkcode": "",
+        "实例核实状态": "待核实",
+        "授权有效期": "",
+        "备注": "【开发验收测试20261216】同项目同软件可建多条验证，不用于正式授权或现场调试",
+        "所属项目": [
+          "reczz28eFeApOiMF"
+        ]
+      }
+    }
+  ],
+  "sameProjectSameSoftware": true,
+  "sameRequestReturnsSameRecord": true,
+  "referenceRead": {
+    "ticket": true,
+    "licenses": true
+  }
+}

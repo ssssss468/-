@@ -1,6 +1,6 @@
 # 页面使用端与响应式兼容
 
-Status: in-progress
+Status: done
 
 用户2026-12-16要求核对手机使用页面、手机和PC共用页面，并使页面与交互兼容两端。基于sprint/default 3f5fe12，最近已核查线上finished release7719888179867962657 @2eb5e9d。
 

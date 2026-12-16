@@ -1,0 +1,29 @@
+{
+  "at": "2026-12-16T13:49:21.561Z",
+  "beforeTotal": 20415,
+  "afterTotal": 20415,
+  "originalIdsPreserved": 20415,
+  "protectedFieldsIdentical": 20415,
+  "updatedAndReread": 20365,
+  "exceptionRecordsIdentical": 48,
+  "assignedNumbers": 20367,
+  "allNumbersUnique": true,
+  "nextPlan": {
+    "ready": 0,
+    "unchanged": 20367,
+    "exception": 48,
+    "historicalMultipleSolutions": 0
+  },
+  "journal": {
+    "exception": 48,
+    "unchanged": 2,
+    "written": 20365
+  },
+  "sourceReferenceChecks": {
+    "ticketIdentical": true,
+    "licenseIdentical": true,
+    "ticketStatus": "in_progress",
+    "ticketNode": "construction",
+    "licenseTotal": 0
+  }
+}
