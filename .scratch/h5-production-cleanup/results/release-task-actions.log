@@ -1,0 +1,12 @@
+PASS: actions only on relevant steps, required fields gate submission, receipt before customer feedback, global checkout outside business steps
+PASS: signature view hides trainer fields before submission and only exposes worker confirmation after submission
+PASS: unsigned construction can edit all steps and save; construction and debugging use separate appointment commands and respect read-only states
+PASS: same-name/photo budget rows with swapped quantities invalidate old photo bindings; corrected attachments pass and sequence changes also invalidate identity
+PASS: construction customer evaluation always visible before/after submit, confirmation and legacy completed history; retained draft/submit actions
+PASS: construction and on-site check-in prerequisites, archive guidance, revisit, address-only history and read-only access
+PASS: debugging appointment preserves draft and status; conflicts, unauthorized edits and post-receipt changes rejected
+PASS: real briefing save/submit/signature lifecycle; drafts do not advance; incomplete submission rejected without writes
+PASS: dispatch budget selection, merged photos, save, submission gate and review snapshot
+PASS: strict budget template gate; rejected and approved submission history preserves original photos, rules and review reasons
+PASS: submitted construction awaits review; unauthorized review and blank rejection denied; reject preserves draft and supports resubmit; approve continues original branch
+PASS: real construction saves before sign-in; submit still requires sign-in; saved timestamp enables sign-in

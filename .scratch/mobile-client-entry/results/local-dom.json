@@ -1,0 +1,76 @@
+{
+  "at": "2026-12-16T13:20:24.977Z",
+  "checks": [
+    {
+      "width": 320,
+      "links": [
+        {
+          "text": "创建工单填写服务信息，提交新工单",
+          "href": "/app/app_17jva2s4uvj/delivery/m/create",
+          "height": 113.33333587646484
+        },
+        {
+          "text": "我的工单查看本人任务，继续办理工单",
+          "href": "/app/app_17jva2s4uvj/delivery/m",
+          "height": 113.33333587646484
+        }
+      ],
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "links": [
+        {
+          "text": "创建工单填写服务信息，提交新工单",
+          "href": "/app/app_17jva2s4uvj/delivery/m/create",
+          "height": 112
+        },
+        {
+          "text": "我的工单查看本人任务，继续办理工单",
+          "href": "/app/app_17jva2s4uvj/delivery/m",
+          "height": 112
+        }
+      ],
+      "overflow": false
+    },
+    {
+      "width": 430,
+      "links": [
+        {
+          "text": "创建工单填写服务信息，提交新工单",
+          "href": "/app/app_17jva2s4uvj/delivery/m/create",
+          "height": 112
+        },
+        {
+          "text": "我的工单查看本人任务，继续办理工单",
+          "href": "/app/app_17jva2s4uvj/delivery/m",
+          "height": 112
+        }
+      ],
+      "overflow": false
+    },
+    {
+      "width": 1280,
+      "links": [
+        {
+          "text": "创建工单填写服务信息，提交新工单",
+          "href": "/app/app_17jva2s4uvj/delivery/m/create",
+          "height": 112
+        },
+        {
+          "text": "我的工单查看本人任务，继续办理工单",
+          "href": "/app/app_17jva2s4uvj/delivery/m",
+          "height": 112
+        }
+      ],
+      "overflow": false
+    },
+    "我的工单链接进入本人任务路径",
+    "创建工单直接打开实际表单",
+    "创建表单返回客户端首页",
+    "创建表单取消返回首页",
+    "原管理列表仍默认列表",
+    "无建单权限保持阻断"
+  ],
+  "businessWrites": 0
+}
