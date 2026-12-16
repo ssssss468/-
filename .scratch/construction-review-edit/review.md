@@ -38,3 +38,14 @@ reviewInfo先读取row，再调用get(id)另读一次row；revision返回executi
 - 正式验收文件保存在工单acceptanceFiles，提交有acceptAt；当前检查会锁定相反结论。job顶层state/说明检查口径正确，R2是语义损坏补强。
 - state.customerReceivedAt存在时只能更正说明，未见本次新增路径清除客户确认或复活已确认状态。固定customerToken本轮沿用旧规则，退回后状态非pending_customer_acceptance时客户确认接口不能推进；重批同一未修改提交后旧固定二维码再次ready属于既定固定码规则，不能改成轮换token。
 - 审核权限仍由ConstructionReviewNotificationsService.requireReviewer实际审核群成员确认，未由管理员角色直接放开；前端禁用不代替后端权限。
+
+## 最终复核：PASS，可由主会话集成发布
+
+2026-12-16，收到后端R1/R2修复完成通知后，对当前最终产品代码复核并重新运行原始两项复现。以上初次失败记录保留作追溯，本节覆盖其“待修复”状态。
+
+- R1已修复：reviewInfo首次row版本必须等于execution版本，否则409；review最终取row再次核对revision及节点/状态。原始N/N+1取消工单复现现在409，cancelled保持，persist写入0、审核历史0，不再复活。
+- R2已修复：真实Job轻量schema检查requirement/人员元数据/state/card/attempts/note及可选submittedAt/submittedFiles，语法和语义损坏均限制为同结论说明。原始`{}`复现现在canChangeResult=false，相反结论拒绝且新增写入0；同结论说明可正常保存，工单保持debugging。
+- 独立重跑当前`check-construction-review-edit.cjs`：30组全部通过，保留原13组，并新增取消/关闭混合快照、未增版本生命周期变化、精确旧HTTP重放零副作用、9类坏Job、已完成/时间/文件证据和合法未办理Job允许变更。
+- 精确旧HTTP请求体重放409及当前revision同结果200两种行为已在backend.md和新增测试分清，不再将不同口径混称。
+
+审查结论：未发现本轮残留发布阻塞；可结合主会话工程检查及UI验收集成发布。历史UI未展示operator/提交批次/旧说明仍是非阻塞展示建议，数据已完整保存在reviewHistory。此结论针对隔离真实方法与当前代码，不冒充生产审核写入或真实角色接力验收。
