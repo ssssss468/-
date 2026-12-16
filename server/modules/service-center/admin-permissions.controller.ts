@@ -15,10 +15,11 @@ function roleId(id: string) {
 }
 
 function account(user: UserSimpleDTO) {
-  const id = user.miaodaUserID ?? user.userID;
-  const name = user.name?.zh_cn ?? user.name?.en_us;
-  const department = user.department?.name?.zh_cn ?? user.department?.name?.en_us;
-  return id && name ? { id, name, department } : undefined;
+  const id = user.miaodaUserID?.trim() || user.userID?.trim();
+  const name = user.name?.zh_cn?.trim() || user.name?.en_us?.trim() || user.email?.trim();
+  const department = user.department?.name?.zh_cn || user.department?.name?.en_us;
+  if (id) return { id, name: name || id, department };
+  return undefined;
 }
 
 @Controller('api/service-center/permissions')
@@ -73,9 +74,13 @@ export class AdminPermissionsController {
   @Header('Cache-Control', 'private, no-store')
   async members(@Req() req: Request, @Param('role') role: string, @Query('page') page?: string) {
     requireManager(req);
-    if (page !== undefined && (typeof page !== 'string' || !/^\d{1,5}$/.test(page))) throw new BadRequestException('页码无效。');
+    if (page !== undefined && (typeof page !== 'string' || !/^[1-9]\d{0,4}$/.test(page))) throw new BadRequestException('页码无效。');
     const result = await this.platform.members.list(roleId(role), { type: 'User', page: page ? Number(page) : 1, pageSize: 30 });
-    return { users: (result.members.userList ?? []).map(account).filter(Boolean), hasMore: result.hasMore };
+    const users = (result.members.userList ?? []).map(account).filter(Boolean);
+    // The directory can omit profiles. An incomplete response must not look like a revoked grant.
+    const incomplete = users.length < (result.members.userList?.length ?? 0) ||
+      (Number(page ?? 1) === 1 && users.length === 0 && result.total > 0);
+    return { users, hasMore: result.hasMore, incomplete };
   }
 
   @Post(':role/members')

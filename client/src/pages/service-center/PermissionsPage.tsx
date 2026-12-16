@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { administratorRole, adminSections, adminSectionNames, editableAdminSections, type AdminSection, type ConfigurableRole } from '../../../../shared/admin-access';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ async function request<T>(path: string, params?: object, data?: object): Promise
 }
 
 export default function PermissionsPage() {
+  const queryClient = useQueryClient();
   const [role, setRole] = useState(administratorRole);
   const [creating, setCreating] = useState(false);
   const [roleName, setRoleName] = useState('');
@@ -33,7 +34,7 @@ export default function PermissionsPage() {
   const [error, setError] = useState('');
   const [removing, setRemoving] = useState<string>();
   const members = useQuery({
-    queryKey: ['access-members', role, page], queryFn: () => request<{ users: User[]; hasMore: boolean }>('/' + role + '/members', { page }),
+    queryKey: ['access-members', role, page], queryFn: () => request<{ users: User[]; hasMore: boolean; incomplete?: boolean }>('/' + role + '/members', { page }),
     retry: false,
   });
   const search = useQuery({
@@ -46,9 +47,10 @@ export default function PermissionsPage() {
     setMessage('');
     try {
       await request('/' + role + '/members', undefined, { id: user.id, operation });
+      await queryClient.invalidateQueries({ queryKey: ['access-members', role] });
       setMessage(operation === 'add' ? '已授权 ' + user.name : '已移除 ' + user.name + ' 的此项权限');
       setRemoving(undefined);
-      await members.refetch();
+      setPage(1);
     } catch (failure) {
       setError(getApiErrorMessage(failure));
     } finally {
@@ -136,6 +138,7 @@ export default function PermissionsPage() {
     </section>
     <section className="after-panel">
       <h2>已授权账号</h2>
+      {members.data?.incomplete && <p role="status">妙搭返回的成员资料不完整，请刷新或在妙搭角色管理中核对。</p>}
       {members.isPending ? <p role="status">正在读取成员…</p> :
         members.error ? <p role="alert">{getApiErrorMessage(members.error)}</p> :
         members.data.users.length ? <ul className="permission-members">{members.data.users.map((user) =>
@@ -144,7 +147,7 @@ export default function PermissionsPage() {
               <Button variant="ghost" disabled={busy} onClick={() => setRemoving(undefined)}>取消</Button>
               <Button variant="destructive" disabled={busy} onClick={() => change(user, 'remove')}>确认移除</Button>
             </div> : <Button variant="ghost" disabled={busy} onClick={() => setRemoving(user.id)}>移除</Button>)}
-          </li>)}</ul> : <p>当前角色暂无直接授权的账号。</p>}
+          </li>)}</ul> : !members.data.incomplete && <p>{page === 1 ? '当前角色暂无直接授权的账号。' : '本页暂无已授权账号。'}</p>}
       <div className="after-pagination">
         {page > 1 && <Button variant="outline" onClick={() => setPage(page - 1)}>上一页</Button>}
         {members.data?.hasMore && <Button variant="outline" onClick={() => setPage(page + 1)}>下一页</Button>}
