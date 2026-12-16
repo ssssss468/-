@@ -1,0 +1,1 @@
+PASS: subsystem viewers and work order candidates share Base; archive writes and new SQL masters disabled

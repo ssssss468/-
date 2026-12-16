@@ -76,7 +76,13 @@ debug.state.visits = [{ at: debug.state.appointmentAt, outAt: debug.state.appoin
 assert.equal(debuggingNodeComplete(debug, debugDraft, 'checkin'), true);
 assert.equal(debuggingNodeComplete(debug, debugDraft, 'return'), false);
 debug.state.returnPunch = { at: debug.state.appointmentAt };
+assert.equal(debuggingNodeComplete(debug, debugDraft, 'return'), false);
+debug.state.visits[0].returned = debug.state.returnPunch;
 assert.equal(debuggingNodeComplete(debug, debugDraft, 'return'), true);
+debug.state.pendingDeparture = { id: 'next-trip', point: debug.state.returnPunch };
+assert.equal(debuggingNodeComplete(debug, debugDraft, 'checkin'), false);
+assert.equal(debuggingNodeComplete(debug, debugDraft, 'return'), false);
+debug.state.pendingDeparture = null;
 debug.state.receiptAt = debug.state.appointmentAt;
 assert.equal(debuggingNodeComplete(debug, debugDraft, 'devices'), true);
 console.log('PASS 施工三段数量边界/删图/清单失败/零条目，调试填齐/删改/旧完成标记及预约签到客户回程');

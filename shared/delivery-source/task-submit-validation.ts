@@ -1,6 +1,6 @@
 import type { BriefingState } from './briefing';
 import type { ConstructionDocument, ConstructionDraft, ConstructionStep } from './construction-execution';
-import { debuggingTaskErrors, type DebuggingDocument, type DebuggingDraft, type DebuggingTask, type DebuggingInspectionContext } from './debugging-execution';
+import { debuggingTaskErrors, pointTime, type DebuggingDocument, type DebuggingDraft, type DebuggingTask, type DebuggingInspectionContext } from './debugging-execution';
 import type { DeliveryFieldDocument } from './delivery-fields';
 import { subsystemPhotoRules } from './subsystem-association';
 
@@ -55,8 +55,11 @@ export function debuggingSubmitErrors(task: DebuggingTask, draft: DebuggingDraft
 
 export function debuggingNodeComplete(doc: DebuggingDocument, draft: DebuggingDraft, node: string): boolean {
   if (node === 'appointment') return !!doc.state.appointmentAt;
-  if (node === 'checkin') return doc.state.visits.length > 0;
-  if (node === 'return') return !!doc.state.returnPunch;
+  if (node === 'checkin') return doc.state.visits.length > 0 && !doc.state.pendingDeparture;
+  if (node === 'return') {
+    const visit = doc.state.visits.at(-1);
+    return !!visit && !!pointTime(visit, 'returned') && !doc.state.pendingDeparture;
+  }
   if (node === 'acceptance') return !!doc.state.customerAt;
   if (node !== 'inspection' && node !== 'devices' && node !== 'training') return false;
   if (doc.state.receiptAt) return true;

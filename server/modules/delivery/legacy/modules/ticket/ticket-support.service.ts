@@ -483,7 +483,7 @@ export class TicketSupportService {
         row.executionPayload &&
         typeof row.executionPayload === 'object' &&
         !Array.isArray(row.executionPayload)
-          ? Object.fromEntries(Object.entries(row.executionPayload))
+          ? Object.fromEntries(Object.entries(row.executionPayload).filter(([key]) => key !== 'assistHours'))
           : null,
       ticketId: row.ticketId,
       staffId: row.staffId,
