@@ -1,7 +1,8 @@
-import { Controller, Get, Post, Param, Req, Body, Query } from '@nestjs/common';
+import { Controller, Get, Post, Param, Req, Body, Query, BadRequestException } from '@nestjs/common';
 import { NeedLogin, CanRole } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import { ProviderAssignmentService } from './provider-assignment.service';
+import { isBriefingPurpose } from './briefing-files.config';
 @Controller('api/delivery-migrated/provider-assignment')
 @NeedLogin()
 export class ProviderAssignmentController {
@@ -11,32 +12,61 @@ export class ProviderAssignmentController {
   }
   @Get(':id/people') people(
     @Param('id') id: string,
+    @Query('providerId') providerId = '',
     @Query('keyword') q = '',
     @Query('page') p = '1',
     @Req() r: Request,
   ) {
-    return this.service.people(id, r.userContext.userId, r.userContext.roles ?? [], q, Number(p));
+    return this.service.providerStaffOptionsPage(
+      id,
+      String(providerId ?? ''),
+      r.userContext.userId,
+      r.userContext.roles ?? [],
+      q,
+      Number(p),
+    );
   }
   /** 服务商下拉（第一级）：本地启用服务商列表。 */
-  @Get(':id/providers') providers(@Param('id') id: string, @Req() r: Request) {
-    return this.service.providerOptions(id, r.userContext.userId, r.userContext.roles ?? []);
+  @Get(':id/providers') providers(
+    @Param('id') id: string,
+    @Query('keyword') keyword = '',
+    @Query('page') page = '1',
+    @Req() r: Request,
+  ) {
+    return this.service.providerOptionsPage(
+      id,
+      r.userContext.userId,
+      r.userContext.roles ?? [],
+      String(keyword ?? ''),
+      Number(page),
+    );
   }
   /** 某服务商下的联系人姓名（第二级）：按服务商过滤的启用执行人员。 */
   @Get(':id/provider-staff') providerStaff(
     @Param('id') id: string,
     @Query('providerId') providerId = '',
+    @Query('keyword') keyword = '',
+    @Query('page') page = '1',
     @Req() r: Request,
   ) {
-    return this.service.providerStaffOptions(
+    return this.service.providerStaffOptionsPage(
       id,
       String(providerId ?? ''),
       r.userContext.userId,
       r.userContext.roles ?? [],
+      String(keyword ?? ''),
+      Number(page),
     );
   }
   /** 施工交底资料/调试交底资料下拉选项（施工管理后台底表）。 */
-  @Get(':id/project-lists') projectLists(@Param('id') id: string, @Req() r: Request) {
-    return this.service.projectListOptions(id, r.userContext.userId, r.userContext.roles ?? []);
+  @Get(':id/project-lists') projectLists(
+    @Param('id') id: string,
+    @Query('purpose') purpose = '',
+    @Req() r: Request,
+  ) {
+    const selectedPurpose = String(purpose);
+    if (!isBriefingPurpose(selectedPurpose)) throw new BadRequestException('交底资料用途不正确');
+    return this.service.projectListOptions(id, r.userContext.userId, r.userContext.roles ?? [], selectedPurpose);
   }
   @Get(':id/details') details(@Param('id') id: string, @Req() r: Request) {
     return this.service.details(id, r.userContext.userId, r.userContext.roles ?? []);

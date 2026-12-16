@@ -1,9 +1,15 @@
-import { BRIEFING_FILES } from './briefing-files.config';
+import { briefingFilesFor, type BriefingPurpose } from './briefing-files.config';
 import { providerAssignmentSchema } from '@shared/provider-assignment';
 import { associationGroupConfigSchema } from '@shared/delivery-association';
 import { DeliveryBotService } from './delivery-bot.service';
 import { DebugTaskNotificationService } from './debug-task-notification.service';
 import { DEFAULT_PROVIDER_ASSIGNMENT_GROUP, PROVIDER_ASSIGNMENT_CONFIG } from './provider-assignment-group';
+import {
+  SEARCH_PAGE_SIZE,
+  boundedFuzzySearch,
+  normalizeKeyword,
+  normalizePage,
+} from './provider-search';
 import { DeliveryFieldsService } from './legacy/modules/ticket/delivery-fields.service';
 import { DeliverySurveyApprovalService } from './survey-approval.service';
 import {
@@ -266,32 +272,26 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       ticketNo: assignment.ticketNo, contractName: assignment.contractName ?? null,
       title: row.title, createdAt: row.createdAt.toISOString() };
   }
-  async people(id: string, user: string, roles: string[], keyword: string, page = 1) {
-    await this.get(id, user, roles);
-    if (keyword.length > 100 || !Number.isInteger(page) || page < 1)
-      throw new BadRequestException('搜索参数不正确');
-    const rows = await this.db
-      .select({ id: staff.id, name: staff.name })
-      .from(staff)
-      .where(
-        and(
-          eq(staff.status, 'active'),
-          keyword
-            ? ilike(staff.name, '%' + keyword.trim().replace(/[\\%_]/g, '\\$&') + '%')
-            : undefined,
-        ),
-      )
-      .orderBy(staff.name, staff.id)
-      .limit(31)
-      .offset((page - 1) * 30);
-    return { items: rows.slice(0, 30), hasMore: rows.length > 30 };
-  }
   /** 服务商下拉（第一级）：底表 A1 服务商档案（准入状态=通过）。2026-12-15 起不再依赖「是否仍在合作」字段：底表已删除该列，改为仅按准入状态过滤（选项只含 待审批/通过/待提交）。 */
   async providerOptions(id: string, user: string, roles: string[]) {
     await this.get(id, user, roles);
-    const providers = await this.approvedProviderArchive();
-    return { items: providers.map(({ id, name }) => ({ id, name }))
-      .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN')) };
+    return this.providerOptionsPage(id, user, roles, '');
+  }
+
+  async providerOptionsPage(id: string, user: string, roles: string[], keyword: string, page = 1) {
+    await this.get(id, user, roles);
+    let search: string;
+    let pageNumber: number;
+    try {
+      search = normalizeKeyword(keyword);
+      pageNumber = normalizePage(page);
+    } catch {
+      throw new BadRequestException('搜索参数不正确');
+    }
+    const providers = (await this.approvedProviderArchive())
+      .map(({ id, name }) => ({ id, name }))
+      .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
+    return boundedFuzzySearch(providers, search, option => option.name, pageNumber);
   }
   private async providerDirectoryRows(key: 'providerArchive' | 'providerContacts' | 'staff', fields: string[]) {
     const rows: BaseRow[] = [];
@@ -381,9 +381,10 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     return people.filter(person => !selected || person.providerId === selected.id)
       .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
   }
-  async resolveExternalStaff(id: string, candidates?: ProviderContactCandidate[]) {
+  async resolveExternalStaff(id: string, candidates?: ProviderContactCandidate[], providerId?: string) {
     const matches = (candidates ?? await this.eligibleExternalStaff())
-      .filter(person => person.id === id || person.sourceStaffId === id);
+      .filter(person => (person.id === id || person.sourceStaffId === id) &&
+        (!providerId || person.providerId === providerId));
     if (matches.length !== 1)
       throw new BadRequestException(matches.length ? '所选人员对应多个服务商联系人，请核实后重新选择' : '所选人员不属于已准入服务商的启用联系人，请重新选择');
     const person = matches[0];
@@ -422,12 +423,39 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
   /** 某服务商下的联系人姓名（第二级）：底表 A5 服务商联系人（角色状态启用）。 */
   async providerStaffOptions(id: string, providerId: string, user: string, roles: string[]) {
     await this.get(id, user, roles);
-    if (!providerId) return { items: [] };
-    return { items: (await this.eligibleExternalStaff(providerId)).map(({ id, name, unavailableReason }) => ({ id, name, ...(unavailableReason ? { unavailableReason } : {}) })) };
+    return this.providerStaffOptionsPage(id, providerId, user, roles, '');
   }
-  async projectListOptions(id: string, user: string, roles: string[]) {
+
+  async providerStaffOptionsPage(
+    id: string,
+    providerId: string,
+    user: string,
+    roles: string[],
+    keyword: string,
+    page = 1,
+  ) {
     await this.get(id, user, roles);
-    return { items: BRIEFING_FILES };
+    let search: string;
+    let pageNumber: number;
+    try {
+      search = normalizeKeyword(keyword);
+      pageNumber = normalizePage(page);
+    } catch {
+      throw new BadRequestException('搜索参数不正确');
+    }
+    if (!providerId) return { items: [], hasMore: false };
+    const people = (await this.eligibleExternalStaff(providerId))
+      .map(({ id, name, unavailableReason }) => ({ id, name, ...(unavailableReason ? { unavailableReason } : {}) }))
+      .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
+    return boundedFuzzySearch(people, search, option => option.name, pageNumber);
+  }
+  async projectListOptions(id: string, user: string, roles: string[], purpose: BriefingPurpose) {
+    await this.get(id, user, roles);
+    return { items: this.briefingFiles(purpose) };
+  }
+
+  private briefingFiles(purpose: BriefingPurpose) {
+    return briefingFilesFor(purpose);
   }
 
   async notify(id: string, operator: string) {
@@ -546,6 +574,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     const body = parsed.data;
     const job = await this.job(id);
     if (!(await this.member(job, user))) throw new ForbiddenException('仅服务商确认群成员可提交');
+    if (!body.debugProviderId && body.debugStaffId)
+      throw new BadRequestException('请先选择调试服务商');
     if (job.state === 'complete') {
       if (
         job.constructionStaffId !== body.constructionStaffId ||
@@ -556,7 +586,6 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       await this.debugNotifications.deliver(id);
       return { success: true };
     }
-    const files = BRIEFING_FILES;
     await this.db.transaction(async (tx) => {
       const [row] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
       if (
@@ -572,23 +601,31 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       const needsDebug = row.dispatchMode !== 'none';
       if (!needsDebug && body.debugStaffId)
         throw new BadRequestException('无需调试的工单不填写调试服务商');
+      if (!needsDebug && body.debugProviderId)
+        throw new BadRequestException('无需调试的工单不填写调试服务商');
       if (needsDebug && body.debugStaffId && !body.debugProjectList)
         throw new BadRequestException('请选择调试交底资料');
       if (body.debugProjectList && (!needsDebug || !body.debugStaffId))
         throw new BadRequestException('未填写调试服务商时不填写调试交底资料');
-      const resolveFile = (name: string, label: string) => {
+      const resolveFile = (purpose: BriefingPurpose, name: string, label: string) => {
         if (!name) return '';
-        const file = files.find(item => item.name === name);
+        const file = this.briefingFiles(purpose).find(item => item.name === name);
         if (!file) throw new BadRequestException(label + '交底资料选项无效，请重新选择');
         return file.url;
       };
-      const constructionProjectListUrl = resolveFile(body.constructionProjectList, '施工');
-      const debugProjectListUrl = resolveFile(body.debugProjectList, '调试');
+      const constructionProjectListUrl = resolveFile('construction', body.constructionProjectList, '施工');
+      const debugProjectListUrl = resolveFile('debugging', body.debugProjectList, '调试');
       const selected = [...new Set([body.constructionStaffId, body.debugStaffId].filter(Boolean))];
       const candidates = await this.eligibleExternalStaff();
       const resolved = new Map<string, ProviderContactCandidate>();
       for (const selectedId of selected)
-        resolved.set(selectedId, await this.resolveExternalStaff(selectedId, candidates));
+        resolved.set(selectedId, await this.resolveExternalStaff(
+          selectedId,
+          candidates,
+          selectedId === body.constructionStaffId ? body.constructionProviderId : body.debugProviderId,
+        ));
+      if (body.debugStaffId)
+        await this.resolveExternalStaff(body.debugStaffId, candidates, body.debugProviderId);
       for (const person of new Map([...resolved.values()].map(person => [person.id, person])).values())
         await this.materializeExternalStaff(person, tx);
       const constructionStaffId = resolved.get(body.constructionStaffId)!.id;

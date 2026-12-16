@@ -12,10 +12,17 @@ const { getTableName } = require('drizzle-orm');
 const { PgDialect } = require('drizzle-orm/pg-core');
 const { ProviderAssignmentService } = require('../dist/server/modules/delivery/provider-assignment.service');
 const { BRIEFING_FILES } = require('../dist/server/modules/delivery/briefing-files.config');
+const briefingConfig = require('../dist/server/modules/delivery/briefing-files.config');
+const debugFile = {
+  id: 'fixture-debug.pdf',
+  name: 'fixture-debug.pdf',
+  url: 'https://example.test/fixture-debug.pdf',
+};
 const id = '11111111-1111-4111-8111-111111111111';
 const worker = '22222222-2222-4222-8222-222222222222';
 const grid = '33333333-3333-4333-8333-333333333333';
 const explicit = '44444444-4444-4444-8444-444444444444';
+const provider = '55555555-5555-4555-8555-555555555555';
 const dialect = new PgDialect();
 const property = name => name.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
 
@@ -70,6 +77,13 @@ function fixture({ assigned = '', mode = 'onsite', manager = { gridId: 'grid', s
   Object.assign(service, {
     db, job: async () => JSON.parse(data.dly_sys_param[0].paramValue),
     member: async () => true, refreshCard: async () => {},
+    briefingFiles: purpose => purpose === 'debugging'
+      ? [debugFile]
+      : briefingConfig.briefingFilesFor(purpose),
+    eligibleExternalStaff: async providerId => (providerId && providerId !== provider)
+      ? []
+      : [{ id: worker, name: '施工人员', providerId: provider }, { id: explicit, name: '指定调试人', providerId: provider }],
+    materializeExternalStaff: async person => ({ id: person.id, status: 'active', platformUserId: null }),
     base: { search: async () => { throw Error('unexpected Base read'); } },
     fields: { resolveManager: async (...address) => { addresses.push(address); return manager; } },
     debugNotifications: {
@@ -80,10 +94,11 @@ function fixture({ assigned = '', mode = 'onsite', manager = { gridId: 'grid', s
     },
   });
   const input = {
-    revision: 1, constructionStaffId: worker, debugStaffId: assigned,
+    revision: 1, constructionProviderId: provider, constructionStaffId: worker,
+    debugProviderId: assigned ? provider : '', debugStaffId: assigned,
     constructionChecklistUrl: 'https://example.test/budget',
     constructionProjectList: BRIEFING_FILES[0].name,
-    debugProjectList: assigned ? BRIEFING_FILES[1].name : '',
+    debugProjectList: assigned ? debugFile.name : '',
   };
   return { data, db, service, addresses, input, complete: () => service.complete(id, input, 'operator') };
 }

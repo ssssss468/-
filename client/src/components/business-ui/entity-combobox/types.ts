@@ -32,6 +32,7 @@ export type EntityComboboxProps<
 
   // 数据获取
   fetchFn: (search: string) => Promise<{ items: T[] }>;
+  fetchEmpty?: boolean;
 
   // 受控/非受控
   multiple?: boolean;
@@ -83,7 +84,8 @@ export type EntityComboboxContextValue<
   handleClear: () => void;
 
   // 数据
-  data: T[];
+  data: T[] | undefined;
+  fetchEmpty?: boolean;
   isFetching: boolean;
   isPending: boolean;
   isError: boolean;
@@ -114,6 +116,7 @@ export type BaseComboboxProps<
 
   // 数据获取
   fetchFn: (search: string) => Promise<{ items: T[] }>;
+  fetchEmpty?: boolean;
 
   // 触发器
   triggerType?: TriggerType;
