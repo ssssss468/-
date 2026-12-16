@@ -31,7 +31,7 @@ service.plan=async()=>plan;
  assert.equal(await service.plannedTask('id',''),null);
  let doc=await service.get('id','owner');assert.equal(doc.started,false);assert.equal(doc.canEdit,false);
  await assert.rejects(service.get('id','other'),/指定验收人员/);
- await assert.rejects(service.command('id',{action:'submit',revision:1,files:[],note:''},'owner'),/尚未启动/);
+ await assert.rejects(service.command('id',{action:'submit',revision:1,files:[],note:''},'owner'),/尚未进入验收阶段/);
  assert.equal(writes,0);
  saved={...plan,userId:'saved-owner',state:'pending',note:''};
  assert.equal(await service.plannedTask('id','owner'),null);

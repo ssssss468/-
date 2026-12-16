@@ -199,6 +199,30 @@ test('验收：草稿不推进、必填附件、版本及目录校验、指定�
  await s.command(id,body,plan.userId);assert.equal(f.row.deliveryRevision,2);
  await assert.rejects(s.command(id,{...body,note:'修改'},plan.userId),/已完成/);
 });
+test('调试期间指定验收人提前暂存，阶段流转保留附件备注且只有验收阶段可提交',async()=>{
+ for(const requirement of ['online','offline_customer']){
+  const f=fixture({requirement,node:'debugging',status:'pending_debugging'}),s=f.acceptance,plan=await s.plan(id);
+  const file={name:'提前验收.pdf',url:'https://example.test/early.pdf',filePath:'delivery-acceptance/'+id+'/early.pdf'};
+  const body={action:'save',revision:0,files:[file],note:'提前准备'};
+  assert.equal((await s.get(id,plan.userId)).canEdit,true);
+  assert.equal((await s.get(id,plan.userId)).canSubmit,false);
+  await assert.rejects(s.command(id,{...body,action:'submit'},plan.userId),/尚未进入验收阶段/);
+  await assert.rejects(s.command(id,body,'other'),/指定验收人员/);
+  await assert.rejects(s.command(id,{...body,files:[{...file,filePath:'other/file'}]},plan.userId),/本工单/);
+  await s.command(id,body,plan.userId);
+  assert.equal(f.row.currentNode,'debugging');assert.equal(f.row.status,'pending_debugging');
+  assert.equal(f.calls.length,0);assert.equal(f.db.data.dly_sys_param.some(row=>row.paramKey.startsWith('delivery-acceptance-task:')),false);
+  const reopened=await s.get(id,plan.userId);assert.deepEqual(reopened.files,[file]);assert.equal(reopened.note,'提前准备');assert.equal(reopened.started,false);
+  await assert.rejects(s.command(id,body,plan.userId),/已更新/);
+  await s.enqueue(f.db,id,plan,'operator');f.row.currentNode='acceptance';f.row.status='pending_acceptance';
+  const active=await s.get(id,plan.userId);assert.equal(active.note,'提前准备');assert.deepEqual(active.files,[file]);assert.equal(active.canSubmit,true);
+  await s.command(id,{...body,action:'submit',revision:f.row.deliveryRevision},plan.userId);
+  assert.equal(f.row.status,'completed');
+ }
+ for(const status of ['cancelled','completed','closed']){
+  const f=fixture({node:'debugging',status});assert.equal((await f.acceptance.get(id,'1879439246345450')).canEdit,false);
+ }
+});
 test('调试完成边界：内部客户回传和外派审核通过才启动验收，审核退回不通知',async()=>{
  for(const branch of ['internal','approve','return']){
   // Notification assertions exercise the customer template branch; online acceptance never pushes cards.
