@@ -293,6 +293,12 @@ export default function ConstructionExecutionPanel({
       ) : null}
       {materials ? (
         <div className="space-y-5">
+          {!doc.requirementsReady && !locked && (
+            <div role="alert" className="space-y-2 text-sm text-destructive">
+              <p>{doc.budgetError || '施工清单校验尚未就绪'}，可先暂存资料。</p>
+              <Button variant="outline" disabled={busy || query.isFetching} onClick={() => void query.refetch()}>重新读取清单</Button>
+            </div>
+          )}
           {stage === 'process' && doc.requirementsReady && !doc.requirements.some(rule => rule.stage === 'process') &&
             <p className="text-sm text-muted-foreground">施工清单没有需要拍照的过程项目。</p>}
           {doc.requirements
@@ -427,13 +433,6 @@ export default function ConstructionExecutionPanel({
               ))}
             </>
           ) : null}
-          {!doc.requirementsReady && !locked && (
-            <div role="alert" className="space-y-2 text-sm text-destructive">
-              <p>{doc.budgetError || '施工清单校验尚未就绪'}，可先暂存资料。</p>
-              <Button variant="outline" disabled={busy || query.isFetching} onClick={() => void query.refetch()}>重新读取清单</Button>
-            </div>
-          )}
-
         </div>
       ) : null}
       {materials && (doc.state.submissions?.length ?? 0) > 0 && (
