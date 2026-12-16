@@ -1,0 +1,172 @@
+{
+  "at": "2026-12-16T12:33:31.048Z",
+  "table": "tbloAMJfYOKuXrxI",
+  "mode": "apply-schema",
+  "fieldsBefore": [
+    {
+      "id": "fldlQzaY7p",
+      "name": "业务系统名称",
+      "type": 1
+    },
+    {
+      "id": "fldEu7PJx5",
+      "name": "解决方案标签",
+      "type": 4,
+      "options": [
+        "出入口",
+        "车位引导",
+        "人行门禁",
+        "充电",
+        "城市停车",
+        "其他"
+      ]
+    },
+    {
+      "id": "fldFCmiifk",
+      "name": "业务系统parkcode",
+      "type": 1
+    },
+    {
+      "id": "fld31NWbS4",
+      "name": "来源parkcode",
+      "type": 1
+    },
+    {
+      "id": "fldhk2qoTZ",
+      "name": "所属项目",
+      "type": 21
+    },
+    {
+      "id": "fld5A4xkIF",
+      "name": "授权有效期",
+      "type": 5
+    },
+    {
+      "id": "fldBzDTOAU",
+      "name": "演示数据",
+      "type": 7
+    },
+    {
+      "id": "fld2x48j60",
+      "name": "备注",
+      "type": 1
+    },
+    {
+      "id": "fldp8Wtsaw",
+      "name": "原系统项目ID",
+      "type": 1
+    },
+    {
+      "id": "fldUIabyZg",
+      "name": "软件类型",
+      "type": 1
+    },
+    {
+      "id": "fldiQasgyT",
+      "name": "实例核实状态",
+      "type": 3,
+      "options": [
+        "待核实",
+        "已核实"
+      ]
+    }
+  ],
+  "changes": [
+    {
+      "name": "子系统编号",
+      "createdId": "fld8H7E5l5",
+      "created": true
+    },
+    {
+      "name": "软件系统",
+      "createdId": "fldZSSeR8T",
+      "created": true
+    }
+  ],
+  "recordsWritten": 0,
+  "fieldsAfter": [
+    {
+      "id": "fldlQzaY7p",
+      "name": "业务系统名称",
+      "type": 1
+    },
+    {
+      "id": "fldEu7PJx5",
+      "name": "解决方案标签",
+      "type": 4,
+      "options": [
+        "出入口",
+        "车位引导",
+        "人行门禁",
+        "充电",
+        "城市停车",
+        "其他"
+      ]
+    },
+    {
+      "id": "fldFCmiifk",
+      "name": "业务系统parkcode",
+      "type": 1
+    },
+    {
+      "id": "fld31NWbS4",
+      "name": "来源parkcode",
+      "type": 1
+    },
+    {
+      "id": "fldhk2qoTZ",
+      "name": "所属项目",
+      "type": 21
+    },
+    {
+      "id": "fld5A4xkIF",
+      "name": "授权有效期",
+      "type": 5
+    },
+    {
+      "id": "fldBzDTOAU",
+      "name": "演示数据",
+      "type": 7
+    },
+    {
+      "id": "fld2x48j60",
+      "name": "备注",
+      "type": 1
+    },
+    {
+      "id": "fldp8Wtsaw",
+      "name": "原系统项目ID",
+      "type": 1
+    },
+    {
+      "id": "fldUIabyZg",
+      "name": "软件类型",
+      "type": 1
+    },
+    {
+      "id": "fldiQasgyT",
+      "name": "实例核实状态",
+      "type": 3,
+      "options": [
+        "待核实",
+        "已核实"
+      ]
+    },
+    {
+      "id": "fld8H7E5l5",
+      "name": "子系统编号",
+      "type": 1
+    },
+    {
+      "id": "fldZSSeR8T",
+      "name": "软件系统",
+      "type": 3,
+      "options": [
+        "停车收费系统",
+        "车位引导系统",
+        "路边停车系统",
+        "人行门禁系统"
+      ]
+    }
+  ]
+}

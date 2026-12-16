@@ -4,6 +4,7 @@ import { inArray } from 'drizzle-orm';
 import type { BusinessRecord, ListQuery } from '@shared/api.interface';
 import type { DeliverySubsystem } from '@shared/delivery-source/delivery-fields';
 import { formalPhotoCategories, subsystemPhotoRules } from '@shared/delivery-source/subsystem-association';
+import { softwareSystemPhotoCategories } from '@shared/delivery-source/software-system';
 import { BaseRepository } from '../../../../service-center/base.repository';
 import { SubsystemCatalogService } from '../../../../service-center/subsystem-catalog.service';
 import { date, ids, text, type BaseRow } from '../../../../service-center/base-value';
@@ -29,15 +30,18 @@ export class DeliverySubsystemReader {
   private formal(row: BaseRow, projectId: string, address: string | null): DeliverySubsystem {
     const fields = row.fields, rawTags = fields['解决方案标签'];
     const tags = Array.isArray(rawTags) ? rawTags.map(text).filter(Boolean) : text(rawTags) ? [text(rawTags)] : [];
-    const classification = formalPhotoCategories(tags), projects = ids(fields['所属项目']);
+    const classification = softwareSystemPhotoCategories(text(fields['软件系统']), text(fields['软件类型'])), projects = ids(fields['所属项目']);
     const missingFields = [...classification.missingFields];
-    if (!text(fields['业务系统名称'])) missingFields.push('业务系统名称');
     if (!text(fields['软件类型'])) missingFields.push('软件类型');
     if (projects.length !== 1) missingFields.push('所属项目必须唯一');
     const result: DeliverySubsystem = {
       id: 'base:' + row.record_id, name: text(fields['业务系统名称']) || '子系统名称待补',
+      number: text(fields['子系统编号']) || undefined,
+      softwareSystem: classification.softwareSystem,
+      solutionTags: tags,
+      legacyPhotoCategories: formalPhotoCategories(tags).photoCategories,
       projectId, contractId: '', createdAt: '', source: 'base',
-      productType: tags.join('、'), systemSoftware: text(fields['软件类型']),
+      productType: classification.softwareSystem, systemSoftware: text(fields['软件类型']),
       parkcode: text(fields['业务系统parkcode']) || null,
       sourceParkcode: text(fields['来源parkcode']) || null,
       authorizationTime: date(fields['授权有效期']) || null,
