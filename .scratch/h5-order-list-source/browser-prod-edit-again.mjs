@@ -1,0 +1,20 @@
+const task=await useTaskSpace('h5-order-list-source-20261216');
+const page=task.page('p1');
+await page.evaluate(()=>document.querySelector('button[aria-label="编辑工单 SC-202612-065"]').click());
+await page.waitForFunction(()=>!!document.querySelector('input[name="operatorInfo"]'),undefined,{timeout:30000});
+await page.evaluate(()=>{
+ const input=document.querySelector('input[name="operatorInfo"]');
+ Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'【测试勿施工】PC修改后H5关闭重开实时回读-20261216-v3');
+ input.dispatchEvent(new Event('input',{bubbles:true}));
+ input.dispatchEvent(new Event('change',{bubbles:true}));
+});
+await page.evaluate(()=>[...document.querySelectorAll('[role="dialog"] button')].find(b=>b.innerText==='保存工单信息').click());
+await page.waitForFunction(()=>!document.querySelector('input[name="operatorInfo"]'),undefined,{timeout:30000});
+await page.evaluate(()=>[...document.querySelectorAll('nav[aria-label="交付模块入口"] a')].find(a=>a.href.endsWith('/delivery/m/home')).click());
+await page.waitForFunction(()=>document.querySelector('iframe')?.contentDocument?.querySelector('#ticketList')?.innerText.includes('SC-202612-065'),undefined,{timeout:45000});
+await page.evaluate(()=>{const d=document.querySelector('iframe').contentDocument;[...d.querySelectorAll('.t-card')].find(c=>c.innerText.includes('SC-202612-065')).querySelector('.view-ticket').click();});
+await page.waitForFunction(()=>document.querySelector('iframe').contentDocument.querySelector('#dtBody')?.innerText.includes('关闭重开实时回读-20261216-v3'),undefined,{timeout:45000});
+const result=await page.evaluate(()=>{const d=document.querySelector('iframe').contentDocument;return {at:new Date().toISOString(),no:d.querySelector('#dtNo').innerText,detail:d.querySelector('#dtBody').innerText,source:d.querySelector('#dtSource').innerText};});
+const fs=await import('node:fs/promises');
+await fs.writeFile('C:/Users/AZP-G0568/.codex/worktrees/ais-h5-order-list-spec/aiservice-src/.scratch/h5-order-list-source/production-detail-reopen.json',JSON.stringify(result,null,2));
+console.log(result);

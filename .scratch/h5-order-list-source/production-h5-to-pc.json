@@ -1,0 +1,15 @@
+{
+  "mobile": {
+    "at": "2026-12-16T08:16:58.505Z",
+    "count": 65,
+    "title": "已提交工单（65条）",
+    "id": "6117f95c-c060-455b-aca4-4c71a29240d1",
+    "no": "SC-202612-066",
+    "status": "pending_project"
+  },
+  "pc": {
+    "url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/tickets/delivery",
+    "id": "6117f95c-c060-455b-aca4-4c71a29240d1",
+    "row": "SC-202612-066\t待关联\t霍志滢\t柳路\tAKE-X202612-125\t—\t待关联项目\t2026-12-16 16:15\t\n\t\n查看详情\n编辑"
+  }
+}

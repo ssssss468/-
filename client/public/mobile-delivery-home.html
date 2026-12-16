@@ -911,6 +911,7 @@ function renderTickets(){
         '<span class="badge ' + badgeClass(label) + '">' + escapeHtml(label) + '</span></div>' +
       '<div class="row2"><span class="k">项目</span><span class="v">' + escapeHtml(t.projectName || '尚未关联项目') + '</span></div>' +
       '<div class="row2"><span class="k">合同</span><span class="v">' + escapeHtml(t.contractNo || '—') + '</span></div>' +
+      (t.serviceAddress ? '<div class="row2"><span class="k">服务地址</span><span class="v">' + escapeHtml(t.serviceAddress) + '</span></div>' : '') +
       '<div class="row2"><span class="k">联系人</span><span class="v">' + escapeHtml(((t.contactName || '') + ' ' + (t.contactPhone || '')).trim() || '—') + '</span></div>' +
       '<div class="foot"><span class="time">创建于 ' + escapeHtml(formatDate(t.createdAt)) + '</span>' +
         '<button type="button" class="link-btn view-ticket" data-idx="' + idx + '">查看工单</button></div>' +
