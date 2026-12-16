@@ -10,6 +10,6 @@ dist/client/assets/polyfills.js                     54.40 kB
 dist/client/assets/index-DBG0gq08.css              285.96 kB │ gzip:    45.69 kB
 dist/client/assets/rolldown-runtime-9C0vUP4u.js      1.16 kB │ gzip:     0.64 kB
 dist/client/assets/radix-B17E61oL.js               157.11 kB │ gzip:    48.86 kB │ map:    769.91 kB
-dist/client/assets/index-CAHArkjh.js             3,411.36 kB │ gzip: 1,036.59 kB │ map: 15,025.50 kB
+dist/client/assets/index-CU-43qMj.js             3,411.49 kB │ gzip: 1,036.54 kB │ map: 15,025.90 kB
 
-✓ built in 12.08s
+✓ built in 10.56s
