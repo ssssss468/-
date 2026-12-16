@@ -1,0 +1,42 @@
+{
+  "at": "2026-12-16T13:14:02.924Z",
+  "businessWrites": 0,
+  "results": [
+    {
+      "titles": [
+        "基础信息",
+        "服务商信息",
+        "服务信息"
+      ],
+      "url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/tickets/4b59ef05-5e3b-4c48-82b8-931bd421d125",
+      "assets": [
+        "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/1fc5bc83e0ed09f144e2c39342d4dee84da0b5a4/client/assets/index-yiYTZk9O.js"
+      ],
+      "providers": true
+    },
+    {
+      "titles": [
+        "基础信息",
+        "服务商信息",
+        "服务信息"
+      ],
+      "url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/tickets/d3fd654a-d01e-49b3-9f90-27a4edea3004",
+      "assets": [
+        "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/1fc5bc83e0ed09f144e2c39342d4dee84da0b5a4/client/assets/index-yiYTZk9O.js"
+      ],
+      "providers": true
+    },
+    {
+      "titles": [
+        "基础信息",
+        "服务商信息",
+        "服务信息"
+      ],
+      "url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/provider-assignment/d3fd654a-d01e-49b3-9f90-27a4edea3004",
+      "assets": [
+        "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/1fc5bc83e0ed09f144e2c39342d4dee84da0b5a4/client/assets/index-yiYTZk9O.js"
+      ],
+      "providers": true
+    }
+  ]
+}
