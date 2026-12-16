@@ -24,8 +24,8 @@ function fixture(response) {
   return { context, contract, elements, messages, requests };
 }
 
-test('H5合同来源不完整时显示服务端具体原因、清空旧要求并允许重试', async () => {
-  const message = '合同来源需完善：ERP调试要求尚未明确线上或线下调试';
+test('H5合同上下文实际读取失败时显示具体原因、清空旧要求并允许重试', async () => {
+  const message = '合同来源读取失败，请重试';
   const state = fixture({ ok: false, json: async () => ({ error: { message } }) });
   state.context.loadContractContext(state.contract);
   await new Promise(resolve => setImmediate(resolve));
@@ -51,8 +51,24 @@ test('H5真实合同上下文正常时展示无歧义要求', async () => {
   assert.equal(state.elements.constructionDates.hidden, true);
 });
 
-test('H5提交前上下文被拒时保留具体错误且绝不发起建单POST', async () => {
-  const message = '合同来源需完善：ERP验收要求尚未明确客户模板或我方模板';
+test('H5上下文存在未细分的验收要求时仍回填已有合同字段，不报来源不完整', async () => {
+  const state = fixture({ ok: true, json: async () => ({
+    needConstruction: true, debugMode: 'onsite',
+    source: { salesName: 'ERP真实销售', acceptanceRequirement: null, serviceLevel: '' },
+  }) });
+  state.context.loadContractContext(state.contract);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(state.contract.ctxLoaded, true);
+  assert.equal(state.contract.ctxError, '');
+  assert.equal(state.contract.salesName, 'ERP真实销售');
+  assert.equal(state.contract.acceptReqCode, '');
+  assert.equal(state.elements.fBuildReq.value, '需施工');
+  assert.equal(state.elements.fDebugReq.value, '线下调试');
+  assert.deepEqual(state.messages, []);
+});
+
+test('H5提交前合同不存在时保留具体错误且绝不发起建单POST', async () => {
+  const message = '销售合同不存在';
   const state = fixture({ ok: false, json: async () => ({ message }) });
   const result = await state.context.submitTicketToApi({ erpContractId: 'contract-test', latlng: '113,22' });
   assert.equal(result.ok, false);

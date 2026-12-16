@@ -38,7 +38,9 @@ export function erpContractRequirementIssues(
 ) {
   if (!source.erpSource) return [];
   const mapping = mapErpContractRequirements(source.erpSource);
-  const issues = [...mapping.issues];
+  // 2026-12-16: incomplete/unspecified ERP branches no longer block creation.
+  // Keep raw values and nulls; only reject conflicts with a known source value.
+  const issues: string[] = [];
   if (mapping.acceptanceRequirement !== null && source.acceptanceRequirement !== mapping.acceptanceRequirement)
     issues.push('合同验收要求与ERP原始来源不一致，请重新选择合同同步');
   if (stored && mapping.needConstruction !== null && stored.needConstruction !== mapping.needConstruction)
