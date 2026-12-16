@@ -69,7 +69,7 @@ const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
   ]);
   const acceptanceTask=await this.acceptance.plannedTask(row.id,actor.platformUserId??'');
   const info=mobileWorkInfo(row,doc,staffNames,{debugging,canViewAcceptanceFiles:!!acceptanceTask});
-  return {sceneId,sceneLabel:findReviewScene(sceneId)?.label,id:row.id,ticketNo:row.ticketNo,projectName:doc.projectName,serviceAddress:doc.values.serviceAddress||row.serviceAddress||doc.projectAddress,createdAt:row.createdAt.toISOString(),tasks:[...tasks,...(acceptanceTask?[acceptanceTask]:[])],info,context:{id:row.id,ticketNo:row.ticketNo,ticketType:row.ticketType,title:row.title,status:row.status,currentNode:row.currentNode,needConstruction:row.needConstruction,checkinAt:row.checkinAt?.toISOString()??null}};
+  return {sceneId,sceneLabel:findReviewScene(sceneId)?.label,id:row.id,ticketNo:row.ticketNo,projectName:doc.projectName,serviceAddress:doc.values.serviceAddress||row.serviceAddress,createdAt:row.createdAt.toISOString(),tasks:[...tasks,...(acceptanceTask?[acceptanceTask]:[])],info,context:{id:row.id,ticketNo:row.ticketNo,ticketType:row.ticketType,title:row.title,status:row.status,currentNode:row.currentNode,needConstruction:row.needConstruction,checkinAt:row.checkinAt?.toISOString()??null}};
  }
  async task(sceneId:string,kind:string,role:string,userId:string,body?:unknown){
   if(!['worker','trainer'].includes(role)||!['briefing','construction','debugging'].includes(kind))throw new BadRequestException('评审任务或角色无效');
