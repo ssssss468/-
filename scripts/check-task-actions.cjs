@@ -182,7 +182,8 @@ signatureView=render('pages/m/components/BriefingPanel.tsx',{...signatureBase,st
 assert(signatureView.labels.includes('提交签字确认'));assert(!signatureView.labels.includes('暂存'));assert(!signatureView.html.includes('type="datetime-local"'));
 console.log('PASS: signature view hides trainer fields before submission and only exposes worker confirmation after submission');let freeEdit=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({}),appointmentAt:null,requirementsReady:true,requirements:[],budgetItems:[]},['execution',empty,false,'','',false],{ticket:{id:'id',currentNode:'construction'}});
 assert(!freeEdit.button('暂存').disabled);freeEdit.button('暂存').onClick();assert.equal(freeEdit.commands[0].action,'save');
-for(const label of ['1. 预约上门','2. 签到','3. 施工前影像','4. 施工过程影像','5. 完工影像'])assert(!freeEdit.button(label+'，未完成').disabled);
+for(const label of ['1. 预约上门','2. 签到','3. 施工前影像','5. 完工影像'])assert(!freeEdit.button(label+'，未完成').disabled);
+assert(!freeEdit.button('4. 施工过程影像，已完成').disabled);
 freeEdit=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({}),appointmentAt:null,requirementsReady:true,requirements:[],budgetItems:[]},['appointment',empty,false,'','',false],{ticket:{id:'id',currentNode:'construction'}});
 const [appointmentStep]=freeEdit.appointments;
 assert.equal(appointmentStep.lockedReason,'');
