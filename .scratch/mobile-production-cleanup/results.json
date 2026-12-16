@@ -1,0 +1,22 @@
+{
+  "environment": "isolated browser DOM with fixture APIs, not production or real phone",
+  "passed": 15,
+  "results": [
+    "标记区域与技术页脚节点已删除",
+    "真实脚本按服务端分页渲染101张工单卡片",
+    "成功态不展示读取时间及刷新操作",
+    "管理权限创建入口仍可用",
+    "不显示缓存假单和登录姓名",
+    "详情仍通过真实页面脚本读取服务端字段",
+    "创建入口可打开原表单",
+    "加载失败显示错误与重新加载且清除旧卡片",
+    "失败重试恢复列表并收起操作",
+    "删除身份展示后管理权限仍生效",
+    "登录失效正确反馈且禁止创建",
+    "320px无整页横向溢出",
+    "375px无整页横向溢出",
+    "390px无整页横向溢出",
+    "414px无整页横向溢出"
+  ],
+  "screenshot": "C:/Users/AZP-G0568/.codex/worktrees/ais-mobile-production-cleanup/aiservice-src/.scratch/mobile-production-cleanup/mobile-after.png"
+}

@@ -1,0 +1,31 @@
+PASS initial approval awaits customer evaluation and same request remains editable and idempotent
+PASS approved to rejected restores construction worker, sends rejection once, and can amend back
+PASS same conclusion reason correction preserves downstream state and acceptance effects
+PASS execution downstream progress blocks opposite result while preserving reason correction
+PASS subsystem downstream progress blocks opposite result while preserving reason correction
+PASS acceptance downstream progress blocks opposite result while preserving reason correction
+PASS customer downstream progress blocks opposite result while preserving reason correction
+PASS acceptanceJob downstream progress blocks opposite result while preserving reason correction
+PASS rejected draft changes cannot be silently promoted as a submitted version
+PASS legacy approved record without submission history still works and preserves prior evidence
+PASS legacy rejected with missing snapshot only permits reason edits
+PASS approved no-acceptance branch still awaits customer evaluation and may be returned before customer submission
+PASS review group authority, stale version, atomic CAS conflict and empty rejection remain enforced
+PASS mixed reviewInfo revisions cannot revive cancelled order
+PASS mixed reviewInfo revisions cannot revive closed order
+PASS final write read also rejects a changed lifecycle even if a legacy writer left revision unchanged
+PASS replaying the exact old HTTP revision payload returns 409 repeatedly without effects
+PASS semantically unverified acceptance invalid JSON fails closed but permits same-result explanation
+PASS semantically unverified acceptance empty object fails closed but permits same-result explanation
+PASS semantically unverified acceptance array fails closed but permits same-result explanation
+PASS semantically unverified acceptance null fails closed but permits same-result explanation
+PASS semantically unverified acceptance unknown state fails closed but permits same-result explanation
+PASS semantically unverified acceptance null note fails closed but permits same-result explanation
+PASS semantically unverified acceptance missing assignment shape fails closed but permits same-result explanation
+PASS semantically unverified acceptance invalid submission time fails closed but permits same-result explanation
+PASS semantically unverified acceptance invalid submitted files fails closed but permits same-result explanation
+PASS acceptance complete is actual progress and cannot be reversed
+PASS acceptance submitted timestamp is actual progress and cannot be reversed
+PASS acceptance submitted files despite pending state is actual progress and cannot be reversed
+PASS valid untouched acceptance assignment is not mistaken for completed work
+PASS construction review editable behavior 30 cases

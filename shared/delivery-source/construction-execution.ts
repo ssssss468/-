@@ -35,6 +35,16 @@ export const constructionDraftSchema = z
   })
   .strict();
 export type ConstructionDraft = z.infer<typeof constructionDraftSchema>;
+export const constructionCustomerEvaluationSchema = z.object({
+  comment: z.string().trim().max(4000).default(''),
+  acceptanceNormal: z.enum(['', '是', '否']).default(''),
+  acceptor: z.string().trim().max(255).default(''),
+  acceptanceAt: z.string().trim().max(100).default(''),
+  acceptanceResult: z.string().trim().max(4000).default(''),
+  handoverNote: z.string().trim().max(4000).default(''),
+  acceptanceMinutes: z.string().trim().max(20).default(''),
+}).strict();
+export type ConstructionCustomerEvaluation = z.infer<typeof constructionCustomerEvaluationSchema>;
 const constructionReviewSchema = z.object({
   result: z.enum(['pending', 'approved', 'rejected']),
   reason: z.string().default(''),
@@ -82,6 +92,7 @@ export const constructionStateSchema = z
     completedAt: z.string().nullable().default(null),
     customerToken: z.string().nullable().default(null),
     customerReceivedAt: z.string().nullable().default(null),
+    customerEvaluation: constructionCustomerEvaluationSchema.nullable().default(null),
     progress: z
       .array(z.object({ time: z.string(), pct: z.number(), note: z.string(), reason: z.string() }))
       .default([]),
@@ -128,6 +139,7 @@ export interface ConstructionDocument {
   appointmentAt: string | null;
   state: ConstructionState;
   needsCustomer: boolean;
+  customerIncludesAcceptance?: boolean;
   requirementsReady: boolean;
   requirements: ConstructionRequirement[];
   budgetItems: BudgetItem[];
@@ -139,7 +151,7 @@ export const CONSTRUCTION_STEPS = [
   ['execution', '施工前影像'],
   ['process', '施工过程影像'],
   ['finish', '完工影像'],
-  ['customer', '验收'],
+  ['customer', '客户评价'],
 ] as const;
 export type ConstructionStep = (typeof CONSTRUCTION_STEPS)[number][0];
 export const CONSTRUCTION_BASE_REQUIREMENTS: ConstructionRequirement[] = [
@@ -155,4 +167,6 @@ export interface CustomerAcceptanceView {
   projectName: string | null;
   receivedAt: string | null;
   ready?: boolean;
+  includesAcceptance?: boolean;
+  evaluation?: ConstructionCustomerEvaluation | null;
 }

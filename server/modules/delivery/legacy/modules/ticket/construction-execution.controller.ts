@@ -35,7 +35,7 @@ export class ConstructionCustomerController {
   }
   @Post(':id/:token')
   @NeedLogin()
-  confirm(@Param('id') id: string, @Param('token') token: string) {
-    return this.service.confirmCustomer(id, token);
+  confirm(@Param('id') id: string, @Param('token') token: string, @Body() body: unknown) {
+    return this.service.confirmCustomer(id, token, body);
   }
 }
