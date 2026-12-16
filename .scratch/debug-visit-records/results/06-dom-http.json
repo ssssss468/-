@@ -1,0 +1,758 @@
+[
+  {
+    "mode": "work",
+    "actor": "worker",
+    "width": 390,
+    "log": [
+      "保存失败保留输入且未打开签退",
+      "保存响应断开后重试只生成一条快照",
+      "首次暂存后取消签退，同次再次填写并暂存",
+      "签退定位失败，历史与已选照片保留",
+      "隔离时钟跨自然日到访，有定位和人工补录"
+    ],
+    "measured": {
+      "width": 390,
+      "client": 390,
+      "scroll": 390,
+      "entry": "/delivery/m/work/order-1"
+    },
+    "traffic": [
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/delivery/tickets/order-1/subsystem-association",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        400
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        "response lost after write"
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1/makeup",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ]
+    ]
+  },
+  {
+    "mode": "hours",
+    "actor": "assistant",
+    "width": 320,
+    "log": [
+      "并发工时另窗成功",
+      "冲突后保留输入",
+      "协助只可登记本人，不能提交回单"
+    ],
+    "measured": {
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "entry": "/delivery/m/work/order-1"
+    },
+    "traffic": [
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1/assist-hours",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1/assist-hours",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1/assist-hours",
+        409
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1/assist-hours",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        403
+      ]
+    ]
+  },
+  {
+    "mode": "reopened",
+    "actor": "worker",
+    "width": 320,
+    "log": [
+      "按角色回显工时",
+      "保留补卡原因与来源",
+      "角色接口快照与工时版本一致",
+      "禁止代填协助工时",
+      "展开两趟和三次保存，A/A2 原附件及 B 更换后的附件分别可见"
+    ],
+    "measured": {
+      "width": 320,
+      "client": 305,
+      "scroll": 305,
+      "entry": "/delivery/m/work/order-1"
+    },
+    "traffic": [
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/delivery/tickets/order-1/subsystem-association",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1/assist-hours",
+        403
+      ]
+    ]
+  },
+  {
+    "mode": "legacyRedirect",
+    "actor": "worker",
+    "width": 390,
+    "log": [
+      "按角色回显工时",
+      "保留补卡原因与来源",
+      "角色接口快照与工时版本一致",
+      "旧入口自动进入本人任务",
+      "展开两趟和三次保存，A/A2 原附件及 B 更换后的附件分别可见"
+    ],
+    "measured": {
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "entry": "/delivery/m/work/order-1"
+    },
+    "traffic": [
+      [
+        "GET",
+        "/api/delivery-migrated/archive/staffs",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/briefing/identity",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/delivery/tickets/order-1/subsystem-association",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ]
+    ]
+  },
+  {
+    "mode": "legacyFallback",
+    "actor": "worker",
+    "width": 430,
+    "log": [
+      "按角色回显工时",
+      "保留补卡原因与来源",
+      "角色接口快照与工时版本一致",
+      "通用详情真实执行记录序列化保留暂存、过滤内部工时",
+      "旧详情回退仍可读同一历史",
+      "展开两趟和三次保存，A/A2 原附件及 B 更换后的附件分别可见"
+    ],
+    "measured": {
+      "width": 430,
+      "client": 415,
+      "scroll": 415,
+      "entry": "/delivery/m/tickets/order-1"
+    },
+    "traffic": [
+      [
+        "GET",
+        "/api/delivery-migrated/archive/staffs",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/briefing/identity",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        403
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/delivery/tickets/order-1/subsystem-association",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/tickets/order-1",
+        200
+      ]
+    ]
+  },
+  {
+    "mode": "assistRead",
+    "actor": "assistant",
+    "width": 430,
+    "log": [
+      "按角色回显工时",
+      "保留补卡原因与来源",
+      "角色接口快照与工时版本一致",
+      "展开两趟和三次保存，A/A2 原附件及 B 更换后的附件分别可见"
+    ],
+    "measured": {
+      "width": 430,
+      "client": 415,
+      "scroll": 415,
+      "entry": "/delivery/m/work/order-1"
+    },
+    "traffic": [
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ]
+    ]
+  },
+  {
+    "mode": "pc",
+    "actor": "manager",
+    "width": 1280,
+    "log": [
+      "按角色回显工时",
+      "保留补卡原因与来源",
+      "角色接口快照与工时版本一致",
+      "通用详情真实执行记录序列化保留暂存、过滤内部工时",
+      "展开两趟和三次保存，A/A2 原附件及 B 更换后的附件分别可见"
+    ],
+    "measured": {
+      "width": 1280,
+      "client": 1265,
+      "scroll": 1265,
+      "entry": "/delivery/tickets/order-1"
+    },
+    "traffic": [
+      [
+        "GET",
+        "/api/delivery-migrated/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1/assist-debug",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/delivery/tickets/order-1/subsystem-association",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/manager/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/manager/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/tickets/order-1",
+        200
+      ]
+    ]
+  },
+  {
+    "mode": "review",
+    "actor": "reviewer",
+    "width": 430,
+    "log": [
+      "按角色回显工时",
+      "保留补卡原因与来源",
+      "角色接口快照与工时版本一致",
+      "禁止代填协助工时",
+      "审核成员不能代办回单",
+      "展开两趟和三次保存，A/A2 原附件及 B 更换后的附件分别可见"
+    ],
+    "measured": {
+      "width": 430,
+      "client": 415,
+      "scroll": 415,
+      "entry": "/delivery/debugging-review/order-1"
+    },
+    "traffic": [
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1/review",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1/review-execution",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1/review-execution",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1/assist-hours",
+        403
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        403
+      ]
+    ]
+  },
+  {
+    "mode": "list",
+    "actor": "assistant",
+    "width": 320,
+    "log": [
+      "协助列表仍为办理中 协助调试任务（本人工时）\n待调试"
+    ],
+    "measured": {
+      "width": 320,
+      "client": 320,
+      "scroll": 320,
+      "entry": "/delivery/m"
+    },
+    "traffic": [
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work",
+        200
+      ]
+    ]
+  },
+  {
+    "mode": "other",
+    "actor": "other",
+    "width": 390,
+    "log": [
+      "无关人任务入口及四个直接读写请求拒绝"
+    ],
+    "measured": {
+      "width": 390,
+      "client": 390,
+      "scroll": 390,
+      "entry": "/delivery/m/work/order-1"
+    },
+    "traffic": [
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        403
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        403
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1/review-execution",
+        403
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        403
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1/assist-hours",
+        403
+      ]
+    ]
+  },
+  {
+    "mode": "reject",
+    "actor": "reviewer",
+    "width": 430,
+    "log": [
+      "审核读取各次保存",
+      "审核页执行信息只读"
+    ],
+    "measured": {
+      "width": 430,
+      "client": 430,
+      "scroll": 430,
+      "entry": "/delivery/debugging-review/order-1"
+    },
+    "traffic": [
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1/review",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1/review-execution",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1/review-execution",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1/review",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1/review-execution",
+        200
+      ]
+    ]
+  },
+  {
+    "mode": "resubmit",
+    "actor": "worker",
+    "width": 390,
+    "log": [
+      "退回后 H5 保存并重提，原三次仍可查"
+    ],
+    "measured": {
+      "width": 390,
+      "client": 375,
+      "scroll": 375,
+      "entry": "/delivery/m/work/order-1"
+    },
+    "traffic": [
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/delivery/tickets/order-1/subsystem-association",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/mobile-work/order-1",
+        200
+      ]
+    ]
+  },
+  {
+    "mode": "rereview",
+    "actor": "reviewer",
+    "width": 430,
+    "log": [
+      "审核读取各次保存",
+      "审核页执行信息只读"
+    ],
+    "measured": {
+      "width": 430,
+      "client": 430,
+      "scroll": 430,
+      "entry": "/delivery/debugging-review/order-1"
+    },
+    "traffic": [
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1/review",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1/review-execution",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1/review-execution",
+        200
+      ],
+      [
+        "POST",
+        "/api/delivery-migrated/debugging/tickets/order-1/review",
+        200
+      ],
+      [
+        "GET",
+        "/api/delivery-migrated/debugging/tickets/order-1/review-execution",
+        200
+      ]
+    ]
+  },
+  {
+    "result": "审核重提后校验前三次完整快照、前两趟打卡补录及全部工时版本完全相同",
+    "snapshots": [
+      {
+        "summary": "A",
+        "visitId": "48f77758-c09c-44f9-bc36-3b272f74ac0e",
+        "at": "2026-12-15T10:00:00.003Z",
+        "done": [],
+        "actor": "worker"
+      },
+      {
+        "summary": "A2",
+        "visitId": "48f77758-c09c-44f9-bc36-3b272f74ac0e",
+        "at": "2026-12-15T10:00:00.005Z",
+        "done": [
+          "training"
+        ],
+        "actor": "worker"
+      },
+      {
+        "summary": "B",
+        "visitId": "3687d9bd-3515-4b48-923d-d036145209c8",
+        "at": "2026-12-16T10:00:00.002Z",
+        "done": [],
+        "actor": "worker"
+      },
+      {
+        "summary": "退回后复核",
+        "visitId": "2375ecb5-6a62-4dab-a068-ebce5dcfcf8f",
+        "at": "2026-12-16T10:00:00.015Z",
+        "done": [
+          "inspection",
+          "devices",
+          "training"
+        ],
+        "actor": "worker"
+      }
+    ],
+    "status": "completed"
+  }
+]
