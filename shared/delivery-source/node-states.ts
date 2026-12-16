@@ -52,6 +52,7 @@ export const DELIVERY_NODE_STATE_LABELS = {
     pending_dispatch: '待派单',
     pending_construction: '待施工',
     in_review: '审核中',
+    pending_customer_acceptance: '待施工客户评价',
     done: '施工完成',
   },
   debugging: {
@@ -113,8 +114,10 @@ const constructionTransitions: readonly DeliveryNodeTransition<'construction'>[]
   { from: 'pending_dispatch', action: 'dispatch', to: 'pending_construction' },
   { from: 'pending_construction', action: 'save', to: 'pending_construction' },
   { from: 'pending_construction', action: 'submit', to: 'in_review' },
-  { from: 'in_review', action: 'approve', to: 'done' },
+  { from: 'in_review', action: 'approve', to: 'pending_customer_acceptance' },
   { from: 'in_review', action: 'reject', to: 'pending_construction' },
+  { from: 'pending_customer_acceptance', action: 'customer_rate', to: 'done' },
+  { from: 'pending_customer_acceptance', action: 'reject', to: 'pending_construction', when: '审核更正为退回且客户尚未确认' },
 ];
 
 const debuggingTransitions: readonly DeliveryNodeTransition<'debugging'>[] = [
@@ -127,7 +130,6 @@ const debuggingTransitions: readonly DeliveryNodeTransition<'debugging'>[] = [
   { from: 'in_progress', action: 'save', to: 'in_progress' },
   { from: 'in_progress', action: 'customer_receipt', to: 'pending_customer_acceptance' },
   { from: 'pending_customer_acceptance', action: 'customer_rate', to: 'pending_internal_acceptance' },
-  { from: 'in_progress', action: 'submit', to: 'pending_internal_acceptance', when: '无需客户评价时直接提交内部验收' },
   { from: 'pending_internal_acceptance', action: 'approve', to: 'done' },
   { from: 'pending_internal_acceptance', action: 'reject', to: 'pending_debugging' },
 ];
@@ -186,6 +188,7 @@ export const DELIVERY_NODE_STORED_STATUS_HINT: Partial<
   construction: {
     pending_dispatch: 'pending_dispatch',
     pending_construction: 'pending_construction',
+    pending_customer_acceptance: 'pending_customer_acceptance',
   },
   debugging: {
     pending_subsystem: 'pending_subsystem',
