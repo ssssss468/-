@@ -1,6 +1,6 @@
 # 上线前全模块核查与联合验证
 
-2026-12-16。用户要求梳理全部功能模块，核查缺漏、缺陷及多入口字段和选项一致性，并使用to-spec/to-tickets派单完成开发测试。本批已完成19张票的研发与核验，其中03采用并发版本已完成的二维码ready实现，12为联合验收。发布状态以release.json和本文件后续生产回读记录为准。
+2026-12-16。用户要求梳理全部功能模块，核查缺漏、缺陷及多入口字段和选项一致性，并使用to-spec/to-tickets派单完成开发测试。本批19张票已完成研发与核验，发布7719907156266372072 finished @06e26ce，生产读取通过。其中03采用并发版本已完成的二维码ready实现，12为联合验收。随后已发布的手机顶部精简759b290包含本批全部修复，22:32再次核对共同投影通过。
 
 ## 范围与结果
 
@@ -46,7 +46,7 @@
 
 发布前生产metadata、六类基础目录、责任合同、交付列表与详情、本人上下文/列表/详情、关联整单、授权配置、售后员工列表和归档共18个接口返回200。未登录客户session返回401符合预期。正式客户端首页及创建页面已读取真实入口和表单，证据在results/production-readonly.json和production-mobile-fields.json。
 
-发布后须核对release finished、commit和error_logs，并执行相同单据的共同投影比较及页面资源读取。该段结果将在下方追加，不以历史版本200替代新版本回读。
+发布后已核对release finished、commit和error_logs，相同单据的24项共同投影及实际PC页面资源读取通过，结果见下方正式发布记录。
 
 完整上线仍有真实业务和外部依赖边界，详见coverage.md。包括国家级网格字段与未发布专项、ACMS数量归属、设备查询/扫码/通道接口、真机及多账号收卡、正数预算现场闭环、企业审批至软件生效、客户正式验收与ERP附件、手机号登录及真实短信。以上保留既有专项或needs-info票，不能据隔离场景和发布成功认定完成。
 
@@ -59,3 +59,7 @@
 results/production-parity.json记录24项全部相等，读取前后revision均为28。results/production-client.json记录实际DOM和资源版本，results/production-readonly.json记录发布后18个200及客户401。未执行生产新建、通知、审批或现场提交来替代真实人员办理。旧错误暂停准入的镜像依正常目录同步按正式来源校正，原admitted/inactive读取兼容已生效。
 
 在线基线副本本轮未同步，本地总基线、共享入口、仓库文档和派生HTML已回填本次结果。独立开发树为C:/Users/AZP-G0568/.codex/worktrees/ais-release-readiness/aiservice-src，桌面挂接工具返回Choose a registered linked Git worktree，继续以绝对路径交付。
+
+## 后续并发发布保留
+
+22:32实际查询后续成功发布7719908842918268140 finished @759b290，error_logs=[]。Git祖先关系确认其包含06e26ce全部修复，运行源码增量只有MyWorkPage已独立授权的顶部精简。主树已正常合入该提交，未强推。该版本下SC-063 revision28的24项共同投影再次全部相等，原生产业务数据未由本轮办理。证据为results/latest-retention.json及最新production-parity.json。58测试及9工程的完整运行对应本批06e26ce，后续顶部精简按其窄范围另做类型与静态检查。
