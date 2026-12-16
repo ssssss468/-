@@ -3,7 +3,7 @@ import { BaseRepository } from '../../../../service-center/base.repository';
 import { SubsystemCatalogService } from '../../../../service-center/subsystem-catalog.service';
 import { ids, text } from '../../../../service-center/base-value';
 import type { ListQuery } from '@shared/api.interface';
-import { LICENSE_SOFTWARE_TYPE_FALLBACK } from '@shared/delivery-source/license.interface';
+import { LICENSE_SOFTWARE_TYPE_KNOWN, normalizeLicenseSoftwareName } from '@shared/delivery-source/license.interface';
 
 @Injectable()
 export class LicenseSubsystemSourceService {
@@ -29,8 +29,8 @@ export class LicenseSubsystemSourceService {
       const projectName = text(project?.fields['项目名称']).trim();
       if (!project || project.record_id !== projectIds[0] || project.fields['演示数据'] === true || !projectName)
         throw new BadRequestException('正式子系统所属项目不存在或资料待补充');
-      const selected = LICENSE_SOFTWARE_TYPE_FALLBACK.find(option => option.id === Number(payload.software_type));
-      if (!selected || selected.name.toLowerCase() !== software.toLowerCase())
+      const selected = LICENSE_SOFTWARE_TYPE_KNOWN.find(option => option.id === Number(payload.software_type));
+      if (!selected || normalizeLicenseSoftwareName(selected.name) !== normalizeLicenseSoftwareName(software))
         throw new BadRequestException('软件类型与正式档案不一致或缺少字典映射，请先补齐映射');
       const parkCode = text(row.fields['业务系统parkcode']).trim();
       return {

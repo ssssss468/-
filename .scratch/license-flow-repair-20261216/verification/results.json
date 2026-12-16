@@ -1,0 +1,78 @@
+{
+  "date": "2026-12-16T04:27:24.557Z",
+  "boundary": "actual LicensePage, LicenseAuthorizationForm, LicenseFileUpload, TicketAttachment; SDK, HTTP, file storage and records are isolated in memory",
+  "checks": [
+    {
+      "name": "普通授权未上传时前端拒绝且未请求保存",
+      "pass": true
+    },
+    {
+      "name": "空文件在上传前拒绝",
+      "pass": true
+    },
+    {
+      "name": "普通授权真实组件上传并发送一份结果文件",
+      "pass": true
+    },
+    {
+      "name": "办理说明通过React事件进入提交载荷",
+      "pass": true
+    },
+    {
+      "name": "普通结果刷新重开显示办理说明",
+      "pass": true
+    },
+    {
+      "name": "普通结果重开显示下载链接",
+      "pass": true
+    },
+    {
+      "name": "授权结果下载内容与上传内容一致",
+      "pass": true
+    },
+    {
+      "name": "平台未勾选确认时拒绝且未请求保存",
+      "pass": true
+    },
+    {
+      "name": "平台确认后保存且无需伪造授权文件",
+      "pass": true
+    },
+    {
+      "name": "平台记录刷新重开保持说明",
+      "pass": true
+    },
+    {
+      "name": "MQTT逐通道显示两个独立上传入口",
+      "pass": true
+    },
+    {
+      "name": "MQTT仅入口通道有文件时拒绝完成",
+      "pass": true
+    },
+    {
+      "name": "MQTT全部通道文件分别绑定后保存",
+      "pass": true
+    },
+    {
+      "name": "MQTT通道ID和MAC保持原申请对应关系",
+      "pass": true
+    },
+    {
+      "name": "MQTT结果重开显示两个通道文件",
+      "pass": true
+    },
+    {
+      "name": "已有持久化结果形状直接展示",
+      "pass": true
+    },
+    {
+      "name": "已有结果刷新重开仍显示文件",
+      "pass": true
+    },
+    {
+      "name": "查看已有结果不会重复提交授权",
+      "pass": true
+    }
+  ]
+}

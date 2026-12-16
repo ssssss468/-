@@ -1,4 +1,7 @@
 import LicenseCreateForm from './LicenseCreateForm';
+import LicenseAuthorizationForm from './LicenseAuthorizationForm';
+import type { LicenseAuthorizationResult } from '@shared/delivery-source/license-authorization';
+import { getErrorMessage } from '../../utils/api-error';
 import { TicketAttachment } from '../ticket-detail/TicketAttachment';
 import { licenseAttachmentsError, type LicenseAttachment } from '@shared/delivery-source/license-attachments';
 import { useState, useEffect } from 'react';
@@ -15,7 +18,6 @@ import {
   LICENSE_APPLY_TYPE_FILTER,
   LICENSE_APPLY_STATUS_OPTIONS,
   LICENSE_STATUS_LABEL,
-  LICENSE_FINANCE_OPTIONS,
 } from '@shared/delivery-source/license.interface';
 
 /** 9527 license_apply 列表页完整复刻：筛选区、状态枚举、操作列条件按钮、双审批引擎进度、业务/财务审核 */
@@ -36,12 +38,6 @@ export default function LicensePage() {
     >([]);
   const [form] = Form.useForm(),
     [filters] = Form.useForm();
-  /** 9527 审核弹窗状态 */
-  const [auditRemark, setAuditRemark] = useState(''),
-    [auditSubmitting, setAuditSubmitting] = useState(false),
-    [auditLaunchTime, setAuditLaunchTime] = useState<string[]>([]);
-  const auditStatus = detail?.audit_status;
-  const isFinanceAudit = auditStatus === 2;
 
   async function load(current = page) {
     if (!config?.readConfigured) return;
@@ -90,21 +86,8 @@ export default function LicensePage() {
       setError('审批进度读取失败');
     }
   }
-  /** 9527 showLicenseExamine：audit_status=2 → 财务审核 */
-  function showAudit(row: LicenseItem) {
-    setMode(Number(row.audit_status) === 2 ? '财务审核' : '审核');
-    setDetail({});
-    setAuditRemark('');
-    setAuditLaunchTime([]);
-    void http
-      .post<{ data: { license_data: LicenseDetailData } }>('/api/delivery-migrated/software-licenses/detail', {
-        id: row.id,
-      })
-      .then((r) => setDetail(r.data.data.license_data || {}))
-      .catch(() => setError('授权详情读取失败'));
-  }
-  function showView(row: LicenseItem) {
-    setMode('查看');
+  function showView(row: LicenseItem, viewMode = '查看') {
+    setMode(viewMode);
     setDetail({});
     void http
       .post<{ data: { license_data: LicenseDetailData } }>('/api/delivery-migrated/software-licenses/detail', {
@@ -112,23 +95,6 @@ export default function LicensePage() {
       })
       .then((r) => setDetail(r.data.data.license_data || {}))
       .catch(() => setError('授权详情读取失败'));
-  }
-  /** 9527 approved_status → 审核统一在飞书完成；本地端点仅兜底平台功能申请等未接飞书类型 */
-  async function auditOperation(isAgree: boolean) {
-    if (auditSubmitting) return;
-    setAuditSubmitting(true);
-    try {
-      const par: Record<string, unknown> = { id: detail.id, is_agree: isAgree, remark: auditRemark };
-      if (isFinanceAudit) par.launch_time = auditLaunchTime;
-      await http.post('/api/delivery-migrated/software-licenses/audit', par);
-      Modal.success({ content: isAgree ? '审核通过' : '已退回' });
-      setMode('');
-      void load();
-    } catch {
-      setError('审核提交失败');
-    } finally {
-      setAuditSubmitting(false);
-    }
   }
   /** 撤回：仅审批中（apply_status_code=1）且由申请人本人操作 */
   async function cancelApply(row: LicenseItem) {
@@ -146,8 +112,8 @@ export default function LicensePage() {
       await http.post('/api/delivery-migrated/software-licenses/relaunch', { id: row.id });
       Modal.success({ content: '飞书审批已重新发起' });
       void load();
-    } catch {
-      setError('重新发起失败，请稍后重试');
+    } catch (failure) {
+      setError(getErrorMessage(failure, '重新发起失败，请稍后重试'));
     }
   }
 
@@ -175,15 +141,14 @@ export default function LicensePage() {
         const canHandle = r.handel_license_status !== false;
         const stCode = r.apply_status_code;
         const audit = Number(r.audit_status);
-        const showAuditBtn =
-          canHandle && stCode !== 3 && ((audit === 0 && stCode !== 6) || (audit === 6 && r.apply_type_code === 2));
-        const showCancelBtn = stCode === 1;
+        const showAuthorization = canHandle && stCode === 1 && audit === 3;
+        const showCancelBtn = stCode === 1 && audit !== 3;
         const showRelaunchBtn = stCode === 0 || stCode === 5 || stCode === 6;
         return (
           <>
-            {showAuditBtn && (
-              <Button type="link" onClick={() => showAudit(r)}>
-                审核
+            {showAuthorization && (
+              <Button type="link" onClick={() => showView(r, '授权')}>
+                办理授权
               </Button>
             )}
             {showCancelBtn && (
@@ -196,6 +161,15 @@ export default function LicensePage() {
                 重新发起
               </Button>
             )}
+            {[5, 6].includes(stCode) && <Button type="link" onClick={() => showView(r, '修改')}>
+              修改后重提
+            </Button>}
+            {stCode === 1 && <Button type="link" onClick={async () => {
+              try {
+                await http.post('/api/delivery-migrated/software-licenses/sync', { id: r.id });
+                await load();
+              } catch (failure) { setError(getErrorMessage(failure, '审批状态刷新失败')); }
+            }}>刷新状态</Button>}
             <Button type="link" onClick={() => showView(r)}>
               查看
             </Button>
@@ -277,24 +251,21 @@ export default function LicensePage() {
         title={mode + '软件授权申请'}
         width={960}
         onCancel={() => setMode('')}
-        footer={
-          mode === '创建' ? null : mode === '查看' || mode === '进度' ? (
-            <Button onClick={() => setMode('')}>关闭</Button>
-          ) : (
-            <>
-              <Button onClick={() => setMode('')}>取消</Button>
-              <Button type="primary" loading={auditSubmitting} disabled={!config?.readConfigured} onClick={() => auditOperation(true)}>
-                同意
-              </Button>
-              <Button danger loading={auditSubmitting} disabled={!config?.readConfigured} onClick={() => auditOperation(false)}>
-                不同意
-              </Button>
-            </>
-          )
-        }
+        footer={<Button onClick={() => setMode('')}>关闭</Button>}
       >
-        {mode === '创建' ? (
-          <LicenseCreateForm />
+        {mode === '授权' ? (
+          detail.id
+            ? <LicenseAuthorizationForm key={String(detail.id)} detail={detail} onSaved={() => { setMode(''); void load(); }} />
+            : <Alert type="info" message="正在读取申请信息" />
+        ) : mode === '创建' || mode === '修改' ? (
+          mode === '修改' && !detail.id
+            ? <Alert type="info" message="正在读取原申请" />
+            : <LicenseCreateForm
+                initialValues={mode === '修改' ? {
+                  ...detail, apply_type: detail.apply_type_code, software_type: detail.software_type_code,
+                } : undefined}
+                onSaved={() => { setMode(''); void load(); }}
+              />
         ) : mode === '进度' ? (
           progress.length ? (
             <Steps direction="vertical" items={progress} />
@@ -323,6 +294,7 @@ export default function LicensePage() {
               <h3 className="text-sm font-medium">申请文件</h3>
               {(detail.file_list as LicenseAttachment[]).map(file => <TicketAttachment key={file.filePath} name={file.name} url={file.url} />)}
             </section>}
+            {detail.authorization_result && <AuthorizationResult result={detail.authorization_result as LicenseAuthorizationResult} />}
             {/* 9527：授权激活码（有值才显示，只读） */}
             {detail.activation_code && (
               <Descriptions
@@ -345,44 +317,20 @@ export default function LicensePage() {
                 }))}
               />
             )}
-            {/* 9527：财务审核 = finance_list 下拉 + launch_time 日期可编辑；业务审核 = 自由文本 */}
-            <div className="mt-5 space-y-3">
-              {isFinanceAudit ? (
-                <>
-                  <Select
-                    placeholder="请选择财务意见"
-                    style={{ width: 320 }}
-                    options={LICENSE_FINANCE_OPTIONS.map((o) => ({ label: o.name, value: o.name }))}
-                    onChange={(v) => setAuditRemark(v)}
-                  />
-                  {auditRemark === '其他' && (
-                    <Input placeholder="请输入意见" onChange={(e) => setAuditRemark(e.target.value)} />
-                  )}
-                  <div>
-                    <span className="mr-2 text-sm">上线时间：</span>
-                    <DatePicker.RangePicker
-                      value={undefined}
-                      onChange={(dates) =>
-                        setAuditLaunchTime(dates?.map((d) => d.format('YYYY-MM-DD')) ?? [])
-                      }
-                    />
-                  </div>
-                </>
-              ) : (
-                <Input.TextArea
-                  placeholder="审核意见"
-                  value={auditRemark}
-                  onChange={(e) => setAuditRemark(e.target.value)}
-                />
-              )}
-              <Alert
-                type="warning"
-                message="飞书审批中的申请请在飞书待办里处理；此处审核仅用于未发起飞书审批的兜底类型"
-              />
-            </div>
           </>
         )}
       </Modal>
     </div>
   );
+}
+
+function AuthorizationResult({ result }: { result: LicenseAuthorizationResult }) {
+  const files = [...(result.files ?? []), ...(result.channels ?? []).flatMap(channel => channel.file_list ?? [])];
+  return <section className="mt-4 space-y-2 rounded border p-3">
+    <h3 className="text-sm font-medium">{result.kind === 'platform' ? '平台开通记录' : '授权结果'}</h3>
+    <p className="text-sm">{result.operatorName} · {result.completedAt}</p>
+    {result.explanation && <p className="text-sm">{result.explanation}</p>}
+    {!licenseAttachmentsError(files) && files.map(file =>
+      <TicketAttachment key={file.filePath} name={file.name} url={file.url} />)}
+  </section>;
 }

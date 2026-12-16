@@ -34,6 +34,13 @@ export interface LicenseOptionData {
   resign_type: string[];
   func_list: string[];
   is_dealer: boolean;
+  service_company?: Array<{ name: string }>;
+  service_company_source?: {
+    status: 'ready' | 'unavailable';
+    kind: 'legacy-license-company';
+    checkedAt: string;
+    message: string;
+  };
 }
 
 export interface ServiceCompanyDirectory {
@@ -84,6 +91,9 @@ export const LICENSE_SOFTWARE_TYPE_FALLBACK = [
   { id: 15, name: '城市诱导' },
   { id: 16, name: '充电平台' },
 ];
+/** 使用已确认的软件编号，不重复追加已包含的云门禁。 */
+export const LICENSE_SOFTWARE_TYPE_KNOWN = LICENSE_SOFTWARE_TYPE_FALLBACK;
+export const normalizeLicenseSoftwareName = (value: string) => value.replace(/\s/g, '').toLowerCase();
 
 /** 注册类型静态兜底（9527 license_reg_type；字典 resign_type 按 index 即 id） */
 export const LICENSE_REG_TYPE_FALLBACK = ['首次注册', '延期', '变更', '特殊注册'];
