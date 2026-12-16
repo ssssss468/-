@@ -3,6 +3,7 @@ import { ReadCache } from './read-cache';
 import {
   Optional, Inject, Injectable,
   BadGatewayException,
+  BadRequestException,
   ForbiddenException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -215,5 +216,49 @@ export class BaseRepository {
       throw new BadGatewayException('保存结果不明确，请刷新核对后再操作');
     await this.reads.invalidateArchives();
     return row;
+  }
+
+  /**
+   * Approval-driven updates are the only permitted write path for this project
+   * resource. The archive viewer and work-order reader remain read-only.
+   */
+  async writeApprovedSubsystemParkCode(
+    id: string,
+    parkCode: string,
+    expected: { projectId: string; name: string },
+  ): Promise<{ result: 'written' | 'already' | 'conflict'; row: BaseRow; previous: string }> {
+    if (!/^rec[a-zA-Z0-9]+$/.test(id) || !parkCode)
+      throw new BadRequestException('正式子系统ParkCode回填参数无效');
+    if (!this.configured())
+      throw new ServiceUnavailableException('正式子系统数据访问尚未连接');
+    if (process.env.AISERVICE_LICENSE_PARKCODE_MODE === 'disabled')
+      throw new ForbiddenException('审批ParkCode自动回填已暂停');
+    const before = await this.get('subsystems', id);
+    if (!before || before.record_id !== id || before.fields['演示数据'] === true)
+      throw new BadRequestException('授权申请关联的正式子系统不存在或不可用');
+    const projects = ids(before.fields['所属项目']);
+    if (!expected.projectId || projects.length !== 1 || projects[0] !== expected.projectId ||
+      text(before.fields['业务系统名称']).trim() !== expected.name)
+      throw new BadRequestException('正式子系统所属项目或名称已改变，请核实原申请关联');
+    const previous = text(before.fields['业务系统parkcode']).trim();
+    if (previous) {
+      await this.reads.invalidateArchives();
+      return { result: previous === parkCode ? 'already' : 'conflict', row: before, previous };
+    }
+    const result: NativeResult = await callLarkJson(
+      { operation: 'bitable.appTableRecord.update' },
+      (client: Client) => client.request<NativeResult>({
+        url: `/open-apis/bitable/v1/apps/${BASE_TOKEN}/tables/${READ_TABLES.subsystems}/records/${id}`,
+        method: 'PUT',
+        data: { fields: { '业务系统parkcode': parkCode } },
+      }),
+    );
+    const row = result.data?.record;
+    if (row?.record_id !== id) throw new BadGatewayException('正式子系统ParkCode写入结果待核对');
+    await this.reads.invalidateArchives();
+    const after = await this.get('subsystems', id);
+    if (!after || text(after.fields['业务系统parkcode']) !== parkCode)
+      throw new BadGatewayException('正式子系统ParkCode写入后回读不一致，请重试');
+    return { result: 'written', row: after, previous };
   }
 }

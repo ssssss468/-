@@ -1,0 +1,21 @@
+{
+  "release": {
+    "commit_id": "cd940a54580a2d0beee82947a0ad50632b341efd",
+    "created_at": "1797408502000",
+    "creator": {
+      "email": "suliufang@akeparking.cn",
+      "username": "苏柳方"
+    },
+    "error_logs": [],
+    "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+    "release_id": "7719810613510573054",
+    "status": "finished",
+    "updated_at": "1797408580000"
+  },
+  "documentId": "YkYyd6HPGofCe3xeFc2c3YzrnCd",
+  "revision": 32,
+  "constructionCount": 4,
+  "debuggingCount": 6,
+  "allNamesAndLinksMatch": true,
+  "productionWrites": 0
+}

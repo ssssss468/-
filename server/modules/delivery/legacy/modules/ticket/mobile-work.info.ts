@@ -88,6 +88,9 @@ export function mobileWorkInfo(
     debugProjectListUrl: values.debugProjectListUrl || null,
     debugProjectList: values.debugProjectList || null,
     subsystems: doc.subsystems.map(({ name }) => name),
+    subsystemDetails: doc.subsystems.map(({ id, name, parkcode, sourceParkcode, systemSoftware }) => ({
+      id, name, parkcode, sourceParkcode, systemSoftware,
+    })),
     records,
   };
 }

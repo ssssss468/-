@@ -13,10 +13,13 @@ export interface LicenseItem {
   apply_status_code?: number;
   /** 9527: 有值走飞书审批流，无值走云之家 */
   feishu_flow_id?: string | null;
+  feishu_status?: string | null;
   /** 9527: 后端判定的可办理标记（审核/授权按钮可见性） */
   handel_license_status?: boolean;
   apply_type_code?: number;
   software_type_code?: number;
+  park_code?: string | null;
+  parkcode_backfill?: unknown;
 }
 export interface LicenseList {
   items: LicenseItem[];

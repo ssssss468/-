@@ -1,0 +1,38 @@
+[
+  {
+    "name": "check-license-inputs",
+    "status": 0,
+    "stdout": "PASS license inputs: directory parsing/cache/failure/retry, manual real name validation without directory dependency, legacy alias, live-definition option mapping, conditional reasons and exclusivity\n",
+    "stderr": ""
+  },
+  {
+    "name": "check-license-approval-form",
+    "status": 0,
+    "stdout": "[Nest] 42472  - 2026/12/16 16:04:31     LOG [LicenseApprovalService] 软件授权审批实例已发起：instance_test（apply=apply-isolated type=2）\nTAP version 13\n# Subtest: 真实36控件定义构造实际ID/类型/value，省略后续节点结果字段\nok 1 - 真实36控件定义构造实际ID/类型/value，省略后续节点结果字段\n  ---\n  duration_ms: 11.3737\n  type: 'test'\n  ...\n# Subtest: 真实条件区分内部部门/经销商，不向隐藏字段提交残留值\nok 2 - 真实条件区分内部部门/经销商，不向隐藏字段提交残留值\n  ---\n  duration_ms: 4.1506\n  type: 'test'\n  ...\n# Subtest: 多选条件激活真实支付原因、关联小程序、云车场明细\nok 3 - 多选条件激活真实支付原因、关联小程序、云车场明细\n  ---\n  duration_ms: 4.1807\n  type: 'test'\n  ...\n# Subtest: 身份不能被额外字段替换，未知控件和审批结果输入明确拒绝\nok 4 - 身份不能被额外字段替换，未知控件和审批结果输入明确拒绝\n  ---\n  duration_ms: 1.7347\n  type: 'test'\n  ...\n# Subtest: 不猜默认选项、任意contact、空明细或无效日期\nok 5 - 不猜默认选项、任意contact、空明细或无效日期\n  ---\n  duration_ms: 2.4926\n  type: 'test'\n  ...\n# Subtest: 真实22控件开放平台定义独立选项、联系人与条件输入\nok 6 - 真实22控件开放平台定义独立选项、联系人与条件输入\n  ---\n  duration_ms: 0.91\n  type: 'test'\n  ...\n# Subtest: 流程按实际名称路由，当前错误参数不能将普通授权送入平台流程\nok 7 - 流程按实际名称路由，当前错误参数不能将普通授权送入平台流程\n  ---\n  duration_ms: 3.0168\n  type: 'test'\n  ...\n# Subtest: 实例重试稳定uuid、已进行中复用，原申请人不被办理人替换\nok 8 - 实例重试稳定uuid、已进行中复用，原申请人不被办理人替换\n  ---\n  duration_ms: 9.4527\n  type: 'test'\n  ...\n# Subtest: 申请附件重验真实存储并转换审批file code，不能接受UI伪造code\nok 9 - 申请附件重验真实存储并转换审批file code，不能接受UI伪造code\n  ---\n  duration_ms: 18.0299\n  type: 'test'\n  ...\n# Subtest: 撤回只允许原申请人处理PENDING，并使用真实实例原approval_code\nok 10 - 撤回只允许原申请人处理PENDING，并使用真实实例原approval_code\n  ---\n  duration_ms: 3.6651\n  type: 'test'\n  ...\n# Subtest: 已核实真实常规50控件定义与START策略hash一致\nok 11 - 已核实真实常规50控件定义与START策略hash一致\n  ---\n  duration_ms: 1.1783\n  type: 'test'\n  ...\n# Subtest: 真实常规ACMS映射申请类型注册品牌MAC与永久授权，不猜财务或授权结果\nok 12 - 真实常规ACMS映射申请类型注册品牌MAC与永久授权，不猜财务或授权结果\n  ---\n  duration_ms: 1.2051\n  type: 'test'\n  ...\n# Subtest: 真实特批分支仅填实际有效天数与特殊注册，财务后续必填不冒充申请人字段\nok 13 - 真实特批分支仅填实际有效天数与特殊注册，财务后续必填不冒充申请人字段\n  ---\n  duration_ms: 1.3483\n  type: 'test'\n  ...\n# Subtest: 真实MPGS/云门禁选项按旧业务ID转label再解析真实value，后续激活码不代填\nok 14 - 真实MPGS/云门禁选项按旧业务ID转label再解析真实value，后续激活码不代填\n  ---\n  duration_ms: 1.6782\n  type: 'test'\n  ...\n# Subtest: 真实限时日期区间、P600/P500编号与延期项目明细保留已输入业务值\nok 15 - 真实限时日期区间、P600/P500编号与延期项目明细保留已输入业务值\n  ---\n  duration_ms: 2.0067\n  type: 'test'\n  ...\n# Subtest: 真实MQTT逐表明细映射，申请通道不预填后续授权附件\nok 16 - 真实MQTT逐表明细映射，申请通道不预填后续授权附件\n  ---\n  duration_ms: 1.8678\n  type: 'test'\n  ...\n# Subtest: 真实金额零值可写入，申请人越过START填写财务和结果字段被拒绝\nok 17 - 真实金额零值可写入，申请人越过START填写财务和结果字段被拒绝\n  ---\n  duration_ms: 1.2021\n  type: 'test'\n  ...\n# Subtest: 普通审批仅匹配已核实全名和申请类型控件，禁止相似名称猜流程\nok 18 - 普通审批仅匹配已核实全名和申请类型控件，禁止相似名称猜流程\n  ---\n  duration_ms: 0.66\n  type: 'test'\n  ...\n1..18\n# tests 18\n# suites 0\n# pass 18\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 110.4194\n",
+    "stderr": ""
+  },
+  {
+    "name": "check-license-results",
+    "status": 0,
+    "stdout": "PASS license request deduplication, atomic codes, applicant result injection protection, approval gate, verified files, channel matching, platform confirmation and saved detail\n",
+    "stderr": ""
+  },
+  {
+    "name": "check-license-closure",
+    "status": 0,
+    "stdout": "PASS license closure: shared form/server rejection, conditional fields, valid requests, truthful configuration, available function fallback, stale approval/relaunch and withdrawal protection\n",
+    "stderr": ""
+  },
+  {
+    "name": "check-license-canonical-sources",
+    "status": 0,
+    "stdout": "TAP version 13\n# Subtest: 平台与开放平台同码START策略hash和真实控件一致，后续节点不可申请人填写\nok 1 - 平台与开放平台同码START策略hash和真实控件一致，后续节点不可申请人填写\n  ---\n  duration_ms: 10.4358\n  type: 'test'\n  ...\n# Subtest: 预检以正式Base编码读云目录，客户端parkcode与明细无法覆盖\nok 2 - 预检以正式Base编码读云目录，客户端parkcode与明细无法覆盖\n  ---\n  duration_ms: 9.0956\n  type: 'test'\n  ...\n# Subtest: 云目录每次重新验证所选ID，过期、外项目、重复与UUID输入不能绕过\nok 3 - 云目录每次重新验证所选ID，过期、外项目、重复与UUID输入不能绕过\n  ---\n  duration_ms: 4.5446\n  type: 'test'\n  ...\n# Subtest: 延期按正式ID解析，允许不同ID同名，覆盖伪造名称编码且检查主项重复缺码\nok 4 - 延期按正式ID解析，允许不同ID同名，覆盖伪造名称编码且检查主项重复缺码\n  ---\n  duration_ms: 1.5094\n  type: 'test'\n  ...\n# Subtest: 动态来源明细不能用approval_fields覆盖，包括当前有效真实控件ID\nok 5 - 动态来源明细不能用approval_fields覆盖，包括当前有效真实控件ID\n  ---\n  duration_ms: 1.2443\n  type: 'test'\n  ...\n# Subtest: 服务端真实审批必填失败发生在事务前，浏览器预检不能成为绕过条件\nok 6 - 服务端真实审批必填失败发生在事务前，浏览器预检不能成为绕过条件\n  ---\n  duration_ms: 0.927\n  type: 'test'\n  ...\n# Subtest: 当前申请人缺真实飞书身份在预检和写入事务前拒绝，成功映射只用当前身份\nok 7 - 当前申请人缺真实飞书身份在预检和写入事务前拒绝，成功映射只用当前身份\n  ---\n  duration_ms: 2.1987\n  type: 'test'\n  ...\n# Subtest: 成功request_id按本人先复用，目录和新增身份检查故障不会破坏已成功编号\nok 8 - 成功request_id按本人先复用，目录和新增身份检查故障不会破坏已成功编号\n  ---\n  duration_ms: 6.0373\n  type: 'test'\n  ...\n# Subtest: 预检附件仅内存判断必填，不上传、不接受调用者伪造approval_file_codes\nok 9 - 预检附件仅内存判断必填，不上传、不接受调用者伪造approval_file_codes\n  ---\n  duration_ms: 1.0969\n  type: 'test'\n  ...\n# Subtest: 历史UUID重发仍可读取原单，但云通道必须按原单真实编码重新取数\nok 10 - 历史UUID重发仍可读取原单，但云通道必须按原单真实编码重新取数\n  ---\n  duration_ms: 2.9591\n  type: 'test'\n  ...\n# Subtest: 云目录优先新配置兼容旧配置，业务失败与重复目录明确失败\nok 11 - 云目录优先新配置兼容旧配置，业务失败与重复目录明确失败\n  ---\n  duration_ms: 5.045\n  type: 'test'\n  ...\n1..11\n# tests 11\n# suites 0\n# pass 11\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 69.2473\n",
+    "stderr": ""
+  },
+  {
+    "name": "check-subsystem-source",
+    "status": 0,
+    "stdout": "PASS: subsystem viewers and work order candidates share Base; archive writes and new SQL masters disabled\n",
+    "stderr": ""
+  }
+]
