@@ -16,3 +16,5 @@ Execution: investigation-assigned
 ## Comments
 
 2026-12-15：条件任务，不代替用户在 ERP 侧修改枚举。
+
+2026-12-16用户新决定：先取消“合同来源需完善”对建单的限制。创建上下文和提交复用的共享校验已调整为不因未细分/缺失/未知值阻塞，已知ERP值冲突仍拒绝。此项解除创建门槛不等于D01细分映射已解决；ERP来源、项目关联调试分流、验收null不生成独立任务仍属本票后续。同步核查见`.scratch/contract-create-requirements/affected-modules.md`。

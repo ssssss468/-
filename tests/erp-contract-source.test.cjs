@@ -125,17 +125,52 @@ test('需施工与线上验收按已核实值映射，已有合同源更新而�
   assert.deepEqual(state.data.dly_ticket, snapshot);
 });
 
-test('需调试/线下模板不明确、缺失和新未知值保留原值，context与直调建单均拦截', async () => {
-  for (const values of [['1', '0', '2'], ['1', '1', '1'], ['', '1', '2'], ['1', '', '2'], ['1', '1', ''], ['1', '7', '2']]) {
+test('未细分、缺失及未知ERP要求保留原值，正常回填并允许创建待关联工单', async () => {
+  const originalFetch = global.fetch, originalKey = process.env.AMAP_WEB_SERVICE_KEY;
+  process.env.AMAP_WEB_SERVICE_KEY = 'isolated-test-key';
+  global.fetch = async url => {
+    assert.match(String(url), /^https:\/\/restapi\.amap\.com\/v3\/geocode\/geo\?/);
+    return { ok: true, json: async () => ({ status: '1', geocodes: [{
+      province: '广东省', city: '佛山市', district: '禅城区',
+      location: '113,22', formatted_address: '测试地址', level: '门牌号',
+    }] }) };
+  };
+  try {
+  for (const values of [['0', '0', '1'], ['1', '0', '2'], ['1', '1', '1'], ['', '1', '2'], ['1', '', '2'], ['1', '1', ''], ['1', '7', '2']]) {
     const state = fixture({ values });
     await state.service.ensureLocal(request);
     const row = state.data.dly_contract[0];
     assert.deepEqual([row.deliverySource.erpSource.constructionValue, row.deliverySource.erpSource.debuggingValue,
       row.deliverySource.erpSource.acceptanceValue], values);
-    await assert.rejects(state.fields.createContext(contractId), /合同来源需完善/);
-    const flow = new TicketFlowService({}, {}, {}, {});
+    const context = await state.fields.createContext(contractId);
+    assert.equal(context.source.salesName, 'ERP真实销售');
+    assert.equal(context.needConstruction, row.needConstruction);
+    assert.equal(context.debugMode, row.debugMode);
+    assert.equal(context.source.acceptanceRequirement, row.deliverySource.acceptanceRequirement);
+    const notifications = [];
+    const flow = new TicketFlowService({}, {
+      runWithTicketNo: async (_kind, work) => work('SC-TEST'),
+      writeLog: async () => {},
+      getTicketDetail: async id => ({ id }),
+    }, { resolveManager: async () => ({ staffId: 'grid-user', gridId: 'grid' }) },
+    { queue: async (...args) => notifications.push(args) });
     flow.loadContract = async () => row;
-    await assert.rejects(flow.createDelivery(createInput(row.deliverySource), 'operator', 'record'), /合同来源需完善/);
+    let inserted;
+    flow.insertTicket = async body => (inserted = { id: 'test-ticket', ...body });
+    const input = createInput(context.source, { needConstruction: context.needConstruction, debugMode: context.debugMode });
+    input.values.plannedConstructionStart = '2026-12-17T01:00:00Z';
+    input.values.plannedConstructionEnd = '2026-12-17T02:00:00Z';
+    await flow.createDelivery(input, 'operator');
+    assert.equal(inserted.status, 'pending_project');
+    assert.equal(inserted.currentNode, null);
+    assert.equal(inserted.deliveryFields.manualSource.acceptanceRequirement, row.deliverySource.acceptanceRequirement);
+    assert.deepEqual(inserted.deliveryFields.manualSource.erpSource, row.deliverySource.erpSource);
+    assert.deepEqual(notifications, [['test-ticket', 'operator']]);
+  }
+  } finally {
+    global.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.AMAP_WEB_SERVICE_KEY;
+    else process.env.AMAP_WEB_SERVICE_KEY = originalKey;
   }
 });
 
