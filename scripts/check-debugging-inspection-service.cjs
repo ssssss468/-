@@ -27,6 +27,7 @@ function load(file) {
     if (id === 'drizzle-orm') return {and:()=>null,desc:()=>null,eq:()=>null,inArray:()=>null,sql:()=>null};
     if (id.endsWith('/database/schema')) return tables;
     if (id.startsWith('@shared/')) return load(root + '/shared/' + id.slice(8) + '.ts');
+    if(id==='./amap-checkin-address')return {resolveCheckinAddress:async()=> '隔离测试地址'};
     if (id.startsWith('.')) {
       const next = path.resolve(path.dirname(file), id) + '.ts';
       if (next.includes(path.sep + 'shared' + path.sep) || id === './debugging-inspection-context')
@@ -117,6 +118,23 @@ const completed = () => ({
 });
 
 (async() => {
+  // 对齐施工签到：不传照片、不先出发，保持权限及前置校验。
+  let visitFixture = fixture({debugMode:'onsite',state:{appointmentAt:now}});
+  await visitFixture.send({action:'sign',longitude:113,latitude:23});
+  equal(visitFixture.state.visits.length,1);
+  equal(visitFixture.state.visits[0].signFile,null);
+  equal(visitFixture.state.visits[0].departedAt,null);
+  equal(visitFixture.state.visits[0].address,'隔离测试地址');
+  await rejects(visitFixture.send({action:'sign',longitude:113,latitude:23}),/重复签到/);
+  visitFixture=fixture({debugMode:'onsite'});
+  await rejects(visitFixture.send({action:'sign',longitude:113,latitude:23}),/预约/);
+  visitFixture=fixture({debugMode:'onsite',state:{appointmentAt:now}});
+  await rejects(visitFixture.send({action:'sign',longitude:113,latitude:23},'other'),/调试人员/);
+  await visitFixture.send({action:'sign',longitude:113,latitude:23,file:debugFile});
+  equal(visitFixture.state.visits[0].signFile,debugFile);
+  visitFixture=fixture({debugMode:'remote',state:{appointmentAt:now}});
+  await rejects(visitFixture.send({action:'sign',longitude:113,latitude:23}),/无需签到/);
+
   const unavailable = fixture({needConstruction:false,subsystems:[]});
   await rejects(unavailable.send({action:'task',task:'inspection',draft:inspection()}),/子系统档案不可用/);
   equal(unavailable.snapshots.length,0);
@@ -236,4 +254,3 @@ const completed = () => ({
   equal(f.state.customerToken,fixedToken);
   console.log(`PASS: ${checks} real debugging service assertions with isolated persistence, construction evidence, permissions, lifecycle and review readback`);
 })().catch(error => {console.error(error);process.exitCode=1;});
-

@@ -1,0 +1,10 @@
+const task=await useTaskSpace('调试预约签到对齐验收');const page=task.page('p1');
+let checks=0;const assert=(ok,msg)=>{if(!ok)throw Error(msg);checks++};
+assert(await page.evaluate(()=>!document.querySelector('input[type=file]')&&!document.body.innerText.includes('出发打卡')),'签到无额外照片和出发字段');
+await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='点击签到').click());
+await page.waitForFunction(()=>document.body.innerText.includes('已签到'),undefined,{timeout:5000});
+assert(await page.evaluate(()=>window.posts.length===1&&window.posts[0].action==='sign'&&!window.posts[0].file&&window.doc.state.visits[0].signFile===null),'不传照片即可签到');
+await page.reload();await page.evaluate(()=>[...document.querySelectorAll('nav button')].find(b=>b.textContent.includes('签到')).click());
+assert(await page.evaluate(()=>document.body.innerText.includes('已签到')&&document.body.innerText.includes('测试街道 30 号')),'刷新签到地址回显');
+await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent.includes('修改')).click());
+console.log('PASS',checks);console.log(await page.snapshot());
