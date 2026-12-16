@@ -1,7 +1,8 @@
-import { Controller, Get, Post, Param, Req, Body, Query } from '@nestjs/common';
+import { Controller, Get, Post, Param, Req, Body, Query, BadRequestException } from '@nestjs/common';
 import { NeedLogin, CanRole } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import { ProviderAssignmentService } from './provider-assignment.service';
+import { isBriefingPurpose } from './briefing-files.config';
 @Controller('api/delivery-migrated/provider-assignment')
 @NeedLogin()
 export class ProviderAssignmentController {
@@ -35,8 +36,14 @@ export class ProviderAssignmentController {
     );
   }
   /** 施工交底资料/调试交底资料下拉选项（施工管理后台底表）。 */
-  @Get(':id/project-lists') projectLists(@Param('id') id: string, @Req() r: Request) {
-    return this.service.projectListOptions(id, r.userContext.userId, r.userContext.roles ?? []);
+  @Get(':id/project-lists') projectLists(
+    @Param('id') id: string,
+    @Query('purpose') purpose = '',
+    @Req() r: Request,
+  ) {
+    const selectedPurpose = String(purpose);
+    if (!isBriefingPurpose(selectedPurpose)) throw new BadRequestException('交底资料用途不正确');
+    return this.service.projectListOptions(id, r.userContext.userId, r.userContext.roles ?? [], selectedPurpose);
   }
   @Get(':id/details') details(@Param('id') id: string, @Req() r: Request) {
     return this.service.details(id, r.userContext.userId, r.userContext.roles ?? []);

@@ -4,10 +4,14 @@ const ts=require('typescript'),Module=require('module'),resolve=Module._resolveF
 Module._resolveFilename=function(id,...args){return resolve.call(this,id.startsWith('@shared/')?process.cwd()+'/shared/'+id.slice(8):id,...args)};
 require.extensions['.tsx']=require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(require('fs').readFileSync(f,'utf8'),{fileName:f,compilerOptions:{module:1,target:9,jsx:4,experimentalDecorators:true,esModuleInterop:true}}).outputText,f);
 
-const {BRIEFING_FILES} = require('../server/modules/delivery/briefing-files.config');
+const {
+  CONSTRUCTION_BRIEFING_FILES: constructionFiles,
+  DEBUG_BRIEFING_FILES: debugFiles,
+  briefingFilesFor,
+} = require('../server/modules/delivery/briefing-files.config');
 const {ProviderAssignmentService} = require('../server/modules/delivery/provider-assignment.service');
 const {readDeliveryFieldValues} = require('../shared/delivery-source/delivery-fields');
-const [one,two] = BRIEFING_FILES.map(f=>({...f,title:f.name}));
+const [one,two] = constructionFiles.map(f=>({...f,title:f.name}));
 const service = Object.create(ProviderAssignmentService.prototype);
 service.base = {search:async()=>{throw Error("不得读取飞书基础资料")}};
 service.get = async () => ({});
@@ -28,25 +32,30 @@ service.db = { transaction: async run => {
     insert:()=>({values:async()=>{}}),
   });
 }};
-const input = {constructionStaffId:staffId, debugStaffId:staffId, revision:1,
-  constructionChecklistUrl:'https://example.org/list', constructionProjectList:one.title, debugProjectList:two.title};
+const input = {constructionStaffId:staffId, debugStaffId:'', revision:1,
+  constructionChecklistUrl:'https://example.org/list', constructionProjectList:one.title, debugProjectList:''};
 const submit = changes => service.complete('1',{...input,...changes},'user');
-const list = () => service.projectListOptions('1','user',[]);
+const list = purpose => service.projectListOptions('1','user',[],purpose);
 async function check(){
-  assert.deepEqual((await list()).items,BRIEFING_FILES);
-  assert.equal(BRIEFING_FILES.length,4);
+  assert.deepEqual((await list('construction')).items,constructionFiles);
+  assert.deepEqual((await list('debugging')).items,debugFiles);
+  assert.deepEqual(briefingFilesFor('construction'),constructionFiles);
+  assert.deepEqual(briefingFilesFor('debugging'),debugFiles);
+  assert.equal(constructionFiles.length,4);
+  assert.equal(debugFiles.length,0);
+  await assert.rejects(submit({debugStaffId:staffId,debugProjectList:one.title}),/调试交底资料选项无效/);
   await assert.rejects(submit({constructionProjectList:'无效'}),{status:400});
   await assert.rejects(submit({debugProjectList:'无效'}),{status:400});
-  await assert.rejects(submit({debugProjectList:''}),{status:400});
   await assert.rejects(submit({constructionProjectListUrl:'bad'}),{status:400});
-  await submit({constructionProjectListUrl:two.url});
-  assert.equal(saved.constructionProjectListUrl,one.url);
-  assert.equal(saved.debugProjectListUrl,two.url);
-  const complete = saved;
   await submit({debugStaffId:'',debugProjectList:''});
+  assert.equal(saved.constructionProjectListUrl,one.url);
   assert.equal(saved.debugProjectListUrl,'');
   assert.equal(saved.debugProjectList,'');
-  console.log('PASS file links, submission, validation, storage without document access');
+  const complete = readDeliveryFieldValues({constructionProjectList:one.title,constructionProjectListUrl:one.url,
+    debugProjectList:two.title,debugProjectListUrl:two.url});
+  await submit({constructionProjectListUrl:two.url});
+  assert.equal(saved.constructionProjectListUrl,one.url);
+  console.log('PASS purpose sources, cross-source rejection, clearing, submission, storage');
   checkViews(complete);
 }
 check().catch(e=>{console.error(e);process.exitCode=1});
@@ -81,7 +90,7 @@ function checkViews(complete){
     }
   }
   queries={'provider-assignment':{canComplete:true,job:{state:'pending'}},'assignment-project-lists':{items:[]}};
-  assert.match(render(h(page)),/暂无文件/);
+  assert.match(render(h(page)),/暂无施工交底资料/);
   queries['assignment-project-lists'].items=[one,two].map(f=>({id:f.title,name:f.title,url:f.url}));
   assert.ok(render(h(page)).includes(two.title));
   console.log('PASS form, completion, details dialog, PC, H5, historical records');
