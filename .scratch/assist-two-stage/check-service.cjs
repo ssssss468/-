@@ -82,6 +82,7 @@ function fixture(){
   };
   const cards=[];
   const bot={associationCard:async(receiver,card,uuid,type)=>{
+    assert.ok(uuid.length<=50,'飞书消息uuid长度不得超过50，实际为'+uuid.length);
     if(bot.fail)throw new Error('模拟通知失败');
     cards.push({receiver,card,uuid,type});
     return {message_id:'msg-'+cards.length};
