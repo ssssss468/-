@@ -1,0 +1,11 @@
+{
+  "noIndependentCoordinateField": true,
+  "recognizedCoordinatesVisible": true,
+  "submitted": true,
+  "coordinates": {
+    "longitude": 113.1,
+    "latitude": 23
+  },
+  "operatorRetained": true,
+  "boundary": "isolated HTTP fixture"
+}

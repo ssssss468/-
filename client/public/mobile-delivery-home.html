@@ -980,6 +980,7 @@ function renderTicketDetail(t,doc){
     ['施工交底资料', v.constructionProjectListUrl || v.constructionProjectList],
     ['调试交底资料', v.debugProjectListUrl || v.debugProjectList],
     ['服务地址', v.serviceAddress || t.serviceAddress],
+    ['经纬度', v.longitude!==null && v.longitude!==undefined && v.latitude!==null && v.latitude!==undefined ? v.longitude+'，'+v.latitude : ''],
     ['项目负责人', doc.projectManagerName],
     ['车场联系人', v.parkingContact || t.contactName],
     ['车场联系人联系方式', v.parkingContactPhone || t.contactPhone],
