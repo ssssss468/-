@@ -11,27 +11,50 @@ export class ProviderAssignmentController {
   }
   @Get(':id/people') people(
     @Param('id') id: string,
+    @Query('providerId') providerId = '',
     @Query('keyword') q = '',
     @Query('page') p = '1',
     @Req() r: Request,
   ) {
-    return this.service.people(id, r.userContext.userId, r.userContext.roles ?? [], q, Number(p));
+    return this.service.providerStaffOptionsPage(
+      id,
+      String(providerId ?? ''),
+      r.userContext.userId,
+      r.userContext.roles ?? [],
+      q,
+      Number(p),
+    );
   }
   /** 服务商下拉（第一级）：本地启用服务商列表。 */
-  @Get(':id/providers') providers(@Param('id') id: string, @Req() r: Request) {
-    return this.service.providerOptions(id, r.userContext.userId, r.userContext.roles ?? []);
+  @Get(':id/providers') providers(
+    @Param('id') id: string,
+    @Query('keyword') keyword = '',
+    @Query('page') page = '1',
+    @Req() r: Request,
+  ) {
+    return this.service.providerOptionsPage(
+      id,
+      r.userContext.userId,
+      r.userContext.roles ?? [],
+      String(keyword ?? ''),
+      Number(page),
+    );
   }
   /** 某服务商下的联系人姓名（第二级）：按服务商过滤的启用执行人员。 */
   @Get(':id/provider-staff') providerStaff(
     @Param('id') id: string,
     @Query('providerId') providerId = '',
+    @Query('keyword') keyword = '',
+    @Query('page') page = '1',
     @Req() r: Request,
   ) {
-    return this.service.providerStaffOptions(
+    return this.service.providerStaffOptionsPage(
       id,
       String(providerId ?? ''),
       r.userContext.userId,
       r.userContext.roles ?? [],
+      String(keyword ?? ''),
+      Number(page),
     );
   }
   /** 施工交底资料/调试交底资料下拉选项（施工管理后台底表）。 */

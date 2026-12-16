@@ -20,6 +20,7 @@ export function BaseCombobox<
 >(props: BaseComboboxProps<T, TRaw, TValue>) {
   const {
     fetchFn,
+    fetchEmpty,
     size = 'medium',
     triggerType = 'button',
     renderTrigger,
@@ -102,6 +103,7 @@ export function BaseCombobox<
   return (
     <EntityCombobox
       fetchFn={fetchFn}
+      fetchEmpty={fetchEmpty}
       size={size}
       multiple={multiple}
       value={value}

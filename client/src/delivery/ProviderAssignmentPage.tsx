@@ -1,7 +1,9 @@
 import { briefingFile } from './BriefingFile';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import type { MouseEvent as ReactMouseEvent } from 'react';
+import { X } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import type { ProviderAssignmentDetails as Details, ProviderAssignmentDocument } from '@shared/provider-assignment';
 import { Button } from '@/components/ui/button';
@@ -18,13 +20,70 @@ import {
   SelectContent,
   SelectItem,
 } from '@/components/ui/select';
+import {
+  BaseCombobox,
+  BaseComboboxItem,
+  ItemPill,
+} from '@client/src/components/business-ui/entity-combobox';
 import { getApiErrorMessage } from '@/lib/api-error';
 const api = '/api/delivery-migrated/provider-assignment';
+type DirectoryOption = { id: string; name: string };
+type DirectoryValue = { id: string; name: string };
+
+async function fetchDirectoryOptions(url: string, keyword: string) {
+  return (await http.get<{ items: DirectoryOption[] }>(url, { params: { keyword } })).data;
+}
+
+const directoryValue = (item: DirectoryOption): DirectoryValue => ({
+  id: item.id,
+  name: item.name,
+});
+
+function renderDirectoryItem(
+  item: DirectoryOption,
+  isSelected: boolean,
+  className?: string,
+) {
+  return (
+    <BaseComboboxItem
+      item={item}
+      getItemValue={directoryValue}
+      isSelected={isSelected}
+      className={className}
+    >
+      {item.name}
+    </BaseComboboxItem>
+  );
+}
+
+function renderDirectoryTag(
+  value: { id: string; name: string },
+  onClose: (value: { id: string; name: string }, event: ReactMouseEvent) => void,
+  disabled?: boolean,
+) {
+  return (
+    <ItemPill
+      label={value.name}
+      disabled={disabled}
+      suffix={disabled ? null : (
+        <button
+          type="button"
+          aria-label={'清除' + value.name}
+          className="ml-1 rounded-sm opacity-70 transition-opacity hover:opacity-100"
+          onClick={(event) => onClose(value, event)}
+        >
+          <X className="h-3 w-3" />
+        </button>
+      )}
+    />
+  );
+}
+
 export default function ProviderAssignmentPage() {
   const { id } = useParams(),
     cache = useQueryClient();
-  const [construction, setConstruction] = useState(''),
-    [debug, setDebug] = useState(''),
+  const [construction, setConstruction] = useState<DirectoryValue | null>(null),
+    [debug, setDebug] = useState<DirectoryValue | null>(null),
     [checklist, setChecklist] = useState(''),
     [constructionProject, setConstructionProject] = useState(''),
     [debugProject, setDebugProject] = useState(''),
@@ -43,33 +102,16 @@ export default function ProviderAssignmentPage() {
   });
   useEffect(() => {
     if (q.data) {
-      setConstruction(q.data.constructionStaffId);
-      setDebug(q.data.needsDebug ? q.data.debugStaffId : '');
+      const selected = new Map(q.data.selectedStaff.map(person => [person.id, person]));
+      setConstruction(selected.get(q.data.constructionStaffId) ?? null);
+      setDebug(q.data.needsDebug ? selected.get(q.data.debugStaffId) ?? null : null);
+      setConstructionProvider(null);
+      setDebugProvider(null);
       setChecklist(q.data.constructionChecklistUrl ?? '');
       setConstructionProject(q.data.constructionProjectList ?? '');
       setDebugProject(q.data.debugProjectList ?? '');
     }
   }, [q.data]);
-  const people = useInfiniteQuery({
-    queryKey: ['assignment-people', id],
-    initialPageParam: 1,
-    queryFn: async ({ pageParam, signal }) =>
-      (await http.get<{ items: { id: string; name: string }[]; hasMore: boolean }>(
-        api + '/' + id + '/people', { params: { page: pageParam }, signal },
-      )).data,
-    getNextPageParam: (last, pages) => last.hasMore ? pages.length + 1 : undefined,
-    enabled: !!q.data?.canComplete,
-    retry: false,
-  });
-  const providers = useQuery({
-    queryKey: ['assignment-providers', id],
-    queryFn: async () =>
-      (await http.get<{ items: { id: string; name: string }[] }>(
-        api + '/' + id + '/providers',
-      )).data,
-    enabled: !!q.data?.canComplete,
-    retry: false,
-  });
   const projectLists = useQuery({
     queryKey: ['assignment-project-lists', id],
     queryFn: async () =>
@@ -96,118 +138,94 @@ export default function ProviderAssignmentPage() {
       {name && fileUrl(name) && <p className="text-sm">{briefingFile('查看文件', fileUrl(name))}</p>}
     </div>
   );
-  const [constructionProvider, setConstructionProvider] = useState(''),
-    [debugProvider, setDebugProvider] = useState('');
-  const constructionStaff = useQuery({
-    queryKey: ['assignment-provider-staff', id, constructionProvider],
-    queryFn: async () =>
-      (await http.get<{ items: { id: string; name: string }[] }>(
-        api + '/' + id + '/provider-staff', { params: { providerId: constructionProvider } },
-      )).data,
-    enabled: !!q.data?.canComplete && !!constructionProvider,
-    retry: false,
-  });
-  const debugStaff = useQuery({
-    queryKey: ['assignment-provider-staff', id, debugProvider],
-    queryFn: async () =>
-      (await http.get<{ items: { id: string; name: string }[] }>(
-        api + '/' + id + '/provider-staff', { params: { providerId: debugProvider } },
-      )).data,
-    enabled: !!q.data?.canComplete && !!debugProvider,
-    retry: false,
-  });
+  const [constructionProvider, setConstructionProvider] = useState<DirectoryValue | null>(null),
+    [debugProvider, setDebugProvider] = useState<DirectoryValue | null>(null);
   const details = useQuery({
     queryKey: ['provider-assignment-details', id, q.data?.revision],
     queryFn: async () => (await http.get<Details>(api + '/' + id + '/details')).data,
     enabled: detailsOpen && !!q.data,
     retry: false,
   });
-  const [picked, setPicked] = useState<{ id: string; name: string }[]>([]);
-  const options = [
-    ...new Map(
-      [...(q.data?.selectedStaff ?? []), ...picked, ...(people.data?.pages.flatMap(page => page.items) ?? [])].map((p) => [
-        p.id,
-        p,
-      ]),
-    ).values(),
-  ];
-  const providerList = providers.data?.items ?? [];
-  const staffOf = (providerId: string, staffData?: { items: { id: string; name: string }[] }) =>
-    staffData?.items ?? options.filter((p) => p.id);
-  const field = (
+  const providerFetcher = useCallback(
+    (keyword: string) => fetchDirectoryOptions(api + '/' + id + '/providers', keyword),
+    [id],
+  );
+  const constructionStaffFetcher = useCallback(
+    (keyword: string) => {
+      if (!constructionProvider) return Promise.resolve({ items: [] });
+      return (async () => (await http.get<{ items: DirectoryOption[] }>(
+        api + '/' + id + '/provider-staff',
+        { params: { providerId: constructionProvider.id, keyword } },
+      )).data)();
+    },
+    [id, constructionProvider],
+  );
+  const debugStaffFetcher = useCallback(
+    (keyword: string) => {
+      if (!debugProvider) return Promise.resolve({ items: [] });
+      return (async () => (await http.get<{ items: DirectoryOption[] }>(
+        api + '/' + id + '/provider-staff',
+        { params: { providerId: debugProvider.id, keyword } },
+      )).data)();
+    },
+    [id, debugProvider],
+  );
+  const selectedPerson = (personId: string) =>
+    q.data?.selectedStaff.find(person => person.id === personId) ?? null;
+
+  const providerField = (
     label: string,
-    value: string,
-    set: (value: string) => void,
-    providerId: string,
-    setProvider: (value: string) => void,
-    staffData?: { items: { id: string; name: string }[] },
-    staffLoading?: boolean,
-    staffError?: unknown,
+    value: DirectoryValue | null,
+    onChange: (value: DirectoryValue | null) => void,
     required = true,
   ) => (
-    <div className="space-y-3">
-      <div className="space-y-2">
-        <Label>{label.replace('服务商', '') + '服务商'}{required ? ' *' : ''}</Label>
-        <Select
-          value={providerId || undefined}
-          onValueChange={(v) => {
-            setProvider(v);
-            set('');
-            if (label === '调试服务商') setDebugProject('');
-          }}
-        >
-          <SelectTrigger className="w-full" aria-label={'选择' + label.replace('服务商', '') + '服务商'}>
-            <SelectValue placeholder="请选择服务商" />
-          </SelectTrigger>
-          <SelectContent className="max-h-60">
-            {providers.isLoading ? (
-              <p className="p-2 text-sm text-muted-foreground">正在加载服务商…</p>
-            ) : providers.isError ? (
-              <p className="p-2 text-sm text-destructive">{getApiErrorMessage(providers.error)}</p>
-            ) : (
-              providerList.map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.name}
-                </SelectItem>
-              ))
-            )}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="space-y-2">
-        <Label>{label.replace('服务商', '')}人员{required ? ' *' : ''}</Label>
-        <Select
-          value={value || undefined}
-          onValueChange={(v) => {
-            set(v);
-            if (label === '调试服务商') setDebugProject('');
-            const person = options.find((p) => p.id === v);
-            if (person) setPicked((old) => [...old.filter((p) => p.id !== v), person]);
-          }}
-        >
-          <SelectTrigger className="w-full" aria-label={label.replace('服务商', '') + '人员'}>
-            <SelectValue placeholder={providerId ? '请选择人员' : '请先选择服务商'} />
-          </SelectTrigger>
-          <SelectContent>
-            {!providerId ? (
-              <p className="p-2 text-sm text-muted-foreground">请先选择服务商</p>
-            ) : staffLoading ? (
-              <p className="p-2 text-sm text-muted-foreground">正在加载人员…</p>
-            ) : staffError ? (
-              <p className="p-2 text-sm text-destructive">{getApiErrorMessage(staffError)}</p>
-            ) : (
-              (staffOf(providerId, staffData) ?? []).map((p) => (
-                <SelectItem key={p.id} value={p.id}>
-                  {p.name}
-                </SelectItem>
-              ))
-            )}
-            {(!providerId || staffData?.items?.length) && people.isFetchingNextPage && (
-              <p className="p-2 text-sm text-muted-foreground">正在加载…</p>
-            )}
-          </SelectContent>
-        </Select>
-      </div>
+    <div className="space-y-2">
+      <Label>{label.replace('服务商', '') + '服务商'}{required ? ' *' : ''}</Label>
+      <BaseCombobox
+        triggerType="search"
+        fetchFn={providerFetcher}
+        fetchEmpty
+        multiple={false}
+        value={value}
+        getItemValue={directoryValue}
+        renderItem={renderDirectoryItem}
+        renderTag={renderDirectoryTag}
+        placeholder="请选择或输入名称搜索"
+        searchPlaceholder="输入服务商名称搜索"
+        emptyText="未找到匹配服务商"
+        onChange={onChange}
+      />
+    </div>
+  );
+  const staffField = (
+    label: string,
+    provider: DirectoryValue | null,
+    value: DirectoryValue | null,
+    onChange: (value: DirectoryValue | null) => void,
+    fetchFn: (keyword: string) => Promise<{ items: DirectoryOption[] }>,
+    required = true,
+  ) => (
+    <div className="space-y-2">
+      <Label>{label.replace('服务商', '')}人员{required ? ' *' : ''}</Label>
+      <BaseCombobox
+        triggerType="search"
+        fetchFn={fetchFn}
+        fetchEmpty={!!provider}
+        disabled={!provider}
+        multiple={false}
+        value={value}
+        getItemValue={directoryValue}
+        renderItem={renderDirectoryItem}
+        renderTag={renderDirectoryTag}
+        placeholder={provider ? '请选择或输入姓名搜索' : '请先选择服务商'}
+        searchPlaceholder="输入人员姓名搜索"
+        emptyText={provider ? '该服务商暂无匹配的启用人员' : '请先选择服务商'}
+        onChange={(next) => {
+          if (Array.isArray(next)) return;
+          onChange(next);
+          if (label === '调试服务商') setDebugProject('');
+        }}
+      />
     </div>
   );
   return (
@@ -236,12 +254,12 @@ export default function ProviderAssignmentPage() {
                   <p className="text-green-700">服务商已确认并回填工单</p>
                   {q.data.needsDebug && (
                     <p>
-                      调试服务商：{options.find((p) => p.id === q.data!.debugStaffId)?.name || '—'}
+                      调试服务商：{selectedPerson(q.data.debugStaffId)?.name || '—'}
                     </p>
                   )}
                   <p>
                     施工服务商：
-                    {options.find((p) => p.id === q.data!.constructionStaffId)?.name || '—'}
+                    {selectedPerson(q.data.constructionStaffId)?.name || '—'}
                   </p>
                   {q.data.constructionChecklistUrl ? (
                     <p>
@@ -286,8 +304,10 @@ export default function ProviderAssignmentPage() {
                         return;
                       }
                       await http.post(api + '/' + id + '/complete', {
-                        constructionStaffId: construction,
-                        debugStaffId: q.data.needsDebug ? debug : '',
+                        constructionProviderId: constructionProvider?.id ?? '',
+                        constructionStaffId: construction.id,
+                        debugProviderId: q.data.needsDebug ? debugProvider?.id ?? '' : '',
+                        debugStaffId: q.data.needsDebug ? debug?.id ?? '' : '',
                         constructionChecklistUrl: checklist.trim(),
                         constructionProjectList: constructionProject,
                         constructionProjectListUrl: fileUrl(constructionProject),
@@ -307,13 +327,42 @@ export default function ProviderAssignmentPage() {
                     }
                   }}
                 >
-                  {people.isError && <p role="alert">{getApiErrorMessage(people.error)}</p>}
                   {q.data.needsDebug ? (
-                    field('调试服务商', debug, setDebug, debugProvider, setDebugProvider, debugStaff.data, debugStaff.isLoading, debugStaff.isError, false)
+                    providerField(
+                      '调试服务商',
+                      debugProvider,
+                      (next) => {
+                        setDebugProvider(next);
+                        setDebug(null);
+                        setDebugProject('');
+                      },
+                      false,
+                    )
                   ) : (
                     <p className="text-sm text-muted-foreground">无需调试</p>
                   )}
-                  {field('施工服务商', construction, setConstruction, constructionProvider, setConstructionProvider, constructionStaff.data, constructionStaff.isLoading, constructionStaff.isError)}
+                  {providerField('施工服务商', constructionProvider, (next) => {
+                    setConstructionProvider(next);
+                    setConstruction(null);
+                  })}
+                  {staffField(
+                    '施工服务商',
+                    constructionProvider,
+                    construction,
+                    setConstruction,
+                    constructionStaffFetcher,
+                  )}
+                  {q.data.needsDebug && debugProvider ? staffField(
+                    '调试服务商',
+                    debugProvider,
+                    debug,
+                    (next) => {
+                      setDebug(next);
+                      setDebugProject('');
+                    },
+                    debugStaffFetcher,
+                    false,
+                  ) : null}
                   <div className="space-y-2">
                     <Label htmlFor="construction-checklist">施工清单（飞书在线文档链接） *</Label>
                     <Input
@@ -351,7 +400,7 @@ export default function ProviderAssignmentPage() {
                       {error}
                     </p>
                   )}
-                  <Button type="submit" disabled={busy || people.isFetching}>
+                  <Button type="submit" disabled={busy}>
                     {busy ? '提交中…' : '提交并回填工单'}
                   </Button>
                 </form>

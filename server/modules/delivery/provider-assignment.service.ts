@@ -4,6 +4,12 @@ import { associationGroupConfigSchema } from '@shared/delivery-association';
 import { DeliveryBotService } from './delivery-bot.service';
 import { DebugTaskNotificationService } from './debug-task-notification.service';
 import { DEFAULT_PROVIDER_ASSIGNMENT_GROUP, PROVIDER_ASSIGNMENT_CONFIG } from './provider-assignment-group';
+import {
+  SEARCH_PAGE_SIZE,
+  boundedFuzzySearch,
+  normalizeKeyword,
+  normalizePage,
+} from './provider-search';
 import { DeliveryFieldsService } from './legacy/modules/ticket/delivery-fields.service';
 import { DeliverySurveyApprovalService } from './survey-approval.service';
 import {
@@ -252,32 +258,26 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       ticketNo: assignment.ticketNo, contractName: assignment.contractName ?? null,
       title: row.title, createdAt: row.createdAt.toISOString() };
   }
-  async people(id: string, user: string, roles: string[], keyword: string, page = 1) {
-    await this.get(id, user, roles);
-    if (keyword.length > 100 || !Number.isInteger(page) || page < 1)
-      throw new BadRequestException('搜索参数不正确');
-    const rows = await this.db
-      .select({ id: staff.id, name: staff.name })
-      .from(staff)
-      .where(
-        and(
-          eq(staff.status, 'active'),
-          keyword
-            ? ilike(staff.name, '%' + keyword.trim().replace(/[\\%_]/g, '\\$&') + '%')
-            : undefined,
-        ),
-      )
-      .orderBy(staff.name, staff.id)
-      .limit(31)
-      .offset((page - 1) * 30);
-    return { items: rows.slice(0, 30), hasMore: rows.length > 30 };
-  }
   /** 服务商下拉（第一级）：底表 A1 服务商档案（准入状态=通过）。2026-12-15 起不再依赖「是否仍在合作」字段：底表已删除该列，改为仅按准入状态过滤（选项只含 待审批/通过/待提交）。 */
   async providerOptions(id: string, user: string, roles: string[]) {
     await this.get(id, user, roles);
-    const providers = await this.approvedProviderArchive();
-    return { items: providers.map(({ id, name }) => ({ id, name }))
-      .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN')) };
+    return this.providerOptionsPage(id, user, roles, '');
+  }
+
+  async providerOptionsPage(id: string, user: string, roles: string[], keyword: string, page = 1) {
+    await this.get(id, user, roles);
+    let search: string;
+    let pageNumber: number;
+    try {
+      search = normalizeKeyword(keyword);
+      pageNumber = normalizePage(page);
+    } catch {
+      throw new BadRequestException('搜索参数不正确');
+    }
+    const providers = (await this.approvedProviderArchive())
+      .map(({ id, name }) => ({ id, name }))
+      .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
+    return boundedFuzzySearch(providers, search, option => option.name, pageNumber);
   }
   private async providerDirectoryRows(key: 'providerArchive' | 'providerContacts', fields: string[]) {
     const rows: BaseRow[] = [];
@@ -339,8 +339,31 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
   /** 某服务商下的联系人姓名（第二级）：底表 A5 服务商联系人（角色状态启用）。 */
   async providerStaffOptions(id: string, providerId: string, user: string, roles: string[]) {
     await this.get(id, user, roles);
-    if (!providerId) return { items: [] };
-    return { items: (await this.eligibleExternalStaff(providerId)).map(({ id, name }) => ({ id, name })) };
+    return this.providerStaffOptionsPage(id, providerId, user, roles, '');
+  }
+
+  async providerStaffOptionsPage(
+    id: string,
+    providerId: string,
+    user: string,
+    roles: string[],
+    keyword: string,
+    page = 1,
+  ) {
+    await this.get(id, user, roles);
+    let search: string;
+    let pageNumber: number;
+    try {
+      search = normalizeKeyword(keyword);
+      pageNumber = normalizePage(page);
+    } catch {
+      throw new BadRequestException('搜索参数不正确');
+    }
+    if (!providerId) return { items: [], hasMore: false };
+    const people = (await this.eligibleExternalStaff(providerId))
+      .map(({ id, name }) => ({ id, name }))
+      .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
+    return boundedFuzzySearch(people, search, option => option.name, pageNumber);
   }
   async projectListOptions(id: string, user: string, roles: string[]) {
     await this.get(id, user, roles);
@@ -463,6 +486,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     const body = parsed.data;
     const job = await this.job(id);
     if (!(await this.member(job, user))) throw new ForbiddenException('仅服务商确认群成员可提交');
+    if (!body.debugProviderId && body.debugStaffId)
+      throw new BadRequestException('请先选择调试服务商');
     if (job.state === 'complete') {
       if (
         job.constructionStaffId !== body.constructionStaffId ||
@@ -472,6 +497,14 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       await this.refreshCard(id);
       await this.debugNotifications.deliver(id);
       return { success: true };
+    }
+    const constructionContacts = await this.eligibleExternalStaff(body.constructionProviderId);
+    if (!constructionContacts.some(person => person.id === body.constructionStaffId))
+      throw new BadRequestException('所选施工人员不在当前服务商启用联系人中，请重新选择');
+    if (body.debugProviderId) {
+      const debugContacts = await this.eligibleExternalStaff(body.debugProviderId);
+      if (body.debugStaffId && !debugContacts.some(person => person.id === body.debugStaffId))
+        throw new BadRequestException('所选调试人员不在当前服务商启用联系人中，请重新选择');
     }
     const files = BRIEFING_FILES;
     await this.db.transaction(async (tx) => {
@@ -488,6 +521,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         throw new ConflictException('工单已更新或开始执行，请刷新后重试');
       const needsDebug = row.dispatchMode !== 'none';
       if (!needsDebug && body.debugStaffId)
+        throw new BadRequestException('无需调试的工单不填写调试服务商');
+      if (!needsDebug && body.debugProviderId)
         throw new BadRequestException('无需调试的工单不填写调试服务商');
       if (needsDebug && body.debugStaffId && !body.debugProjectList)
         throw new BadRequestException('请选择调试交底资料');
