@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { ReadCache } from './read-cache';
 import {
@@ -196,6 +197,13 @@ export class BaseRepository {
       }
     }
     const url: string = `/open-apis/bitable/v1/apps/${BASE_TOKEN}/tables/${TABLES[key]}/records${id ? '/' + id : '/batch_create'}`;
+    // This step can follow creation of a contact with the same form request ID.
+    // Separate the Base tokens while keeping retries of the relationship stable.
+    let clientToken = requestId;
+    if (!id && key === 'contactRelations' && requestId) {
+      const hash = createHash('sha256').update('project-contact-relation:' + requestId).digest('hex');
+      clientToken = `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+    }
     const result: NativeResult = await callLarkJson(
       {
         operation: id
@@ -206,7 +214,7 @@ export class BaseRepository {
         client.request<NativeResult>({
           url,
           method: id ? 'PUT' : 'POST',
-          params: !id ? { client_token: requestId } : undefined,
+          params: !id ? { client_token: clientToken } : undefined,
           data: id ? { fields: values } : { records: [{ fields: values }] },
         }),
     );
