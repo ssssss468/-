@@ -12,6 +12,7 @@ import {
 const STATUS_TONE: Record<TicketStatus, string> = {
   pending_project: 'bg-amber-100 text-amber-700',
   pending_subsystem: 'bg-blue-100 text-blue-700',
+  pending_debug_approval: 'bg-amber-100 text-amber-800',
   pending_debugging: 'bg-blue-100 text-blue-700',
   pending_internal_acceptance: 'bg-amber-100 text-amber-700',
   completed: 'bg-emerald-100 text-emerald-700',

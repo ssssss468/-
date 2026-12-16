@@ -4,6 +4,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { BaseRepository } from '../../../../service-center/base.repository';
 import { text } from '../../../../service-center/base-value';
 import { licenseApply, licenseFlowLog } from '../../database/schema';
+import { DebugReadinessService } from '../../../debug-readiness.service';
 import {
   LICENSE_EXTENSION_PARK_CODE_WIDGET,
   LICENSE_EXTENSION_WIDGET,
@@ -85,6 +86,7 @@ export class LicenseParkCodeBackfillService {
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
     @Optional() private readonly base?: BaseRepository,
+    @Optional() private readonly readiness?: DebugReadinessService,
   ) {}
 
   state(row: Pick<LicenseRow, 'applyPayload' | 'feishuInstanceCode'>): LicenseParkCodeBackfillState | null {
@@ -99,7 +101,7 @@ export class LicenseParkCodeBackfillService {
   }
 
   async processApproved(row: LicenseRow, form: unknown): Promise<LicenseParkCodeBackfillState> {
-    return this.db.transaction(async transaction => {
+    const state = await this.db.transaction(async transaction => {
       const [current] = await transaction.select().from(licenseApply)
         .where(eq(licenseApply.id, row.id)).limit(1).for('update');
       if (!current || current.feishuStatus !== 'APPROVED' || current.applyStatus === 6 ||
@@ -112,6 +114,9 @@ export class LicenseParkCodeBackfillService {
       );
       return this.processLocked(current, form, transaction);
     });
+    try { await this.readiness?.reconcileTargets(state.results.filter(result => ['completed', 'already'].includes(result.status)).map(result => result.targetId)); }
+    catch { this.logger.warn('ParkCode已回填，调试准备状态将由补偿任务重试'); }
+    return state;
   }
 
   private async processLocked(row: LicenseRow, form: unknown, store: BackfillStore): Promise<LicenseParkCodeBackfillState> {

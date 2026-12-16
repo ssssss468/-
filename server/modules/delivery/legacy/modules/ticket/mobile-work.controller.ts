@@ -1,4 +1,4 @@
-import { Controller, ForbiddenException, Get, Header, Inject, Param, Req } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Header, Inject, Param, Req, Optional } from '@nestjs/common';
 import { DRIZZLE_DATABASE, NeedLogin, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { Request } from 'express';
@@ -11,6 +11,7 @@ import { DeliveryFieldsService } from './delivery-fields.service';
 import { mobileWorkInfo, mobileWorkStaffIds } from './mobile-work.info';
 import { mobileTasks } from './mobile-work.tasks';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
+import { DebugReadinessService } from '../../../debug-readiness.service';
 
 export { mobileTasks } from './mobile-work.tasks';
 
@@ -24,11 +25,13 @@ export class MobileWorkController {
     private readonly fields: DeliveryFieldsService,
     private readonly acceptance: AcceptanceExecutionService,
     private readonly debugging: DebuggingExecutionService,
+    @Optional() private readonly readiness?: DebugReadinessService,
   ) {}
 
   private async tasks(row: TicketRow, actor: string, user: string) {
     if (row.ticketType !== 'delivery') return [];
-    const tasks = mobileTasks(row, actor);
+    const readiness = this.readiness && row.currentNode === 'debugging' ? await this.readiness.inspect(row) : null;
+    const tasks = mobileTasks(readiness && !readiness.protected ? { ...row, status: readiness.status } : row, actor);
     if (row.projectId && !['pending_project', 'pending_dispatch'].includes(row.status)) {
       const item = await this.acceptance.plannedTask(row.id, user);
       if (item) tasks.push(item);
@@ -100,6 +103,7 @@ export class MobileWorkController {
     if (!tasks.length) throw new ForbiddenException('未获分配本工单任务');
 
     const doc = await this.fields.get(id);
+    const readiness = this.readiness && row.currentNode === 'debugging' ? await this.readiness.inspect(row) : null;
     const ids = mobileWorkStaffIds(row, doc.values);
     const [staffNames, debugging] = await Promise.all([
       this.support.loadStaffNames([...new Set([...Object.values(ids), doc.values.assistDebugStaffId].filter((value): value is string => !!value))]),
@@ -121,7 +125,7 @@ export class MobileWorkController {
         ticketNo: row.ticketNo,
         ticketType: row.ticketType,
         title: row.title,
-        status: row.status,
+        status: readiness && !readiness.protected ? readiness.status : row.status,
         currentNode: row.currentNode,
         needConstruction: row.needConstruction,
         checkinAt: row.checkinAt?.toISOString() ?? null,

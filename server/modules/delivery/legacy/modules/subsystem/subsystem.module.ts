@@ -10,8 +10,9 @@ import { LicenseFilesService } from './license-files.service';
 import { LicenseInputSourceService } from './license-input-source.service';
 import { LicenseServiceCompanyService } from './license-service-company.service';
 import { LicenseCloudChannelService } from './license-cloud-channel.service';
+import { DebugReadinessModule } from '../../../debug-readiness.module';
 @Module({
-  imports: [HttpModule, ServiceCenterModule],
+  imports: [HttpModule, ServiceCenterModule, DebugReadinessModule],
   controllers: [SubsystemController, LicenseController],
   providers: [LicenseApprovalService, LicenseParkCodeBackfillService, LicenseSubsystemSourceService, LicenseFilesService, LicenseInputSourceService, LicenseServiceCompanyService, LicenseCloudChannelService],
 })

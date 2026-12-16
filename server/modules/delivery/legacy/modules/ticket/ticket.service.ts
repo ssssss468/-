@@ -65,11 +65,13 @@ export class TicketService {
     const page = query.page ?? DEFAULT_PAGE;
     const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
     const conditions: SQL[] = ticketColumnConditions(query);
+    const readinessFilter = query.ticketType === 'delivery' &&
+      ['pending_subsystem', 'pending_debug_approval', 'pending_debugging'].includes(query.status ?? '');
 
     if (query.ticketType) {
       conditions.push(eq(ticket.ticketType, query.ticketType));
     }
-    if (query.status) {
+    if (query.status && !readinessFilter) {
       conditions.push(
         query.ticketType === 'delivery'
           ? sql`(CASE
@@ -98,6 +100,12 @@ export class TicketService {
     }
 
     const where = conditions.length > 0 ? and(...conditions) : undefined;
+    if (readinessFilter) {
+      const candidates = await this.db.select().from(ticket).where(where).orderBy(desc(ticket.createdAt));
+      const projected = await this.support.mapTicketItems(candidates);
+      const matching = projected.filter(item => item.status === query.status);
+      return { items: matching.slice((page - 1) * pageSize, page * pageSize), total: matching.length, page, pageSize };
+    }
 
     const [rows, countRows] = await Promise.all([
       this.db

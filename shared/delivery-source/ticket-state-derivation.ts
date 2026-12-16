@@ -46,6 +46,7 @@ const NODE_STATE_BY_STORED: {
   },
   debugging: {
     pending_subsystem: ['pending_subsystem', '待关联子系统'],
+    pending_debug_approval: ['pending_debug_approval', '待审批及编码回填'],
     pending_dispatch: ['pending_subsystem', '待关联子系统'], // 历史遗留：现状展示口径归入待关联子系统
     pending_debugging: ['pending_debugging'],
     in_progress: ['pending_debugging', '待调试'], // 现状口径：调试执行中展示仍为「待调试」

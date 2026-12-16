@@ -107,6 +107,7 @@ export class TicketListQueryDto implements TicketListParams {
     | 'pending_construction'
     | 'pending_customer_acceptance'
     | 'pending_subsystem'
+    | 'pending_debug_approval'
     | 'pending_debugging'
     | 'pending_internal_acceptance'
     | 'completed';

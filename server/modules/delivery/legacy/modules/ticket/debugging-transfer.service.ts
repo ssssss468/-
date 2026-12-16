@@ -14,7 +14,7 @@ import { debugRequirements } from './mobile-work.info';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 
 const internalTypes = ['internal_engineer', 'internal_service', 'grid_staff', 'construction_manager', 'hq_dispatcher'];
-const transferableStatuses = ['pending_construction', 'pending_subsystem', 'pending_debugging', 'pending_accept', 'accepted', 'appointed', 'in_progress'];
+const transferableStatuses = ['pending_construction', 'pending_subsystem', 'pending_debug_approval', 'pending_debugging', 'pending_accept', 'accepted', 'appointed', 'in_progress'];
 const revision = z.object({ revision: z.number().int().nonnegative() }).strict();
 const internalTransferInput = revision.extend({ staffId: z.uuid() });
 const externalCompletionInput = z.object({ staffId: z.uuid() }).strict();

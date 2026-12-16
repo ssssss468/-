@@ -78,6 +78,7 @@ export const TICKET_SOURCE_LABELS: Record<TicketSource, string> = {
 export const TICKET_STATUSES = [
   'pending_project',
   'pending_subsystem',
+  'pending_debug_approval',
   'pending_debugging',
   'pending_internal_acceptance',
   'completed',
@@ -98,6 +99,7 @@ export type TicketStatus = (typeof TICKET_STATUSES)[number];
 export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
   pending_project: '待关联项目',
   pending_subsystem: '待关联子系统',
+  pending_debug_approval: '待审批及编码回填',
   pending_debugging: '待调试',
   pending_internal_acceptance: '待内部验收',
   completed: '已完成',

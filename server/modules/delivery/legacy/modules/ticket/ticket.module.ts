@@ -38,9 +38,10 @@ import { DeliveryFieldsService } from './delivery-fields.service';
 import { ServiceCenterModule } from '../../../../service-center/service-center.module';
 import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
 import { SubsystemAssociationService } from './subsystem-association.service';
+import { DebugReadinessModule } from '../../../debug-readiness.module';
 
 @Module({
-  imports:[ArchiveModule,ProjectModule,ServiceCenterModule],
+  imports:[ArchiveModule,ProjectModule,ServiceCenterModule,DebugReadinessModule],
   controllers: [AcceptanceExecutionController,DeliveryMapController,ProviderAssignmentController,ProjectAssociationController,ReviewScenesController,ReviewChatConfigController,MobileWorkController,DebuggingExecutionController,DebuggingTransferController,BriefingController,ConstructionExecutionController, ConstructionCustomerController, DeliveryDispatchOpenapiController, TicketController, TicketFlowController, DeliveryFieldsController],
   providers: [DeliverySubsystemReader,SubsystemAssociationService,ReviewChatConfigService,ConstructionReviewNotificationsService,DebuggingReviewNotificationsService,DeliverySurveyApprovalService,ErpContractService,AcceptanceExecutionService,ProviderAssignmentService,ProjectAssociationService,ReviewScenesService,DebuggingExecutionService,DebuggingTransferService,BriefingService,ConstructionBudgetService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
   exports: [TicketService],

@@ -29,6 +29,7 @@ import { ticket, ticketExecRecord, ticketLog, sysParam } from '../../database/sc
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { ConstructionBudgetService } from '../../../construction-budget.service';
+import { DebugReadinessService } from '../../../debug-readiness.service';
 
 const reviewAcceptanceJobSchema = z.object({
   requirement: z.enum(['online', 'offline_customer']),
@@ -57,6 +58,7 @@ export class ConstructionExecutionService {
     private readonly acceptance: AcceptanceExecutionService,
     private readonly budget: ConstructionBudgetService,
     @Optional() private readonly reviews?:ConstructionReviewNotificationsService,
+    @Optional() private readonly readiness?: DebugReadinessService,
   ) {}
 
   private state(row: TicketRow): ConstructionState {
@@ -361,10 +363,15 @@ export class ConstructionExecutionService {
   }
   private async nextNode(id: string): Promise<Partial<typeof ticket.$inferInsert>> {
     const fields = await this.fields.get(id);
+    const row = this.readiness ? await this.support.getTicketOrThrow(id) : null;
+    const debugStatus = row && this.readiness ? await this.readiness.preparationStatus({
+      ...row, currentNode: 'debugging', status: 'pending_subsystem',
+      constructionExecution: { ...(row.constructionExecution as object ?? {}), completedAt: new Date().toISOString() },
+    }) : fields.values.subsystemIds.length ? 'pending_debugging' : 'pending_subsystem';
     return fields.debugMode !== 'none'
       ? {
           currentNode: 'debugging',
-          status: fields.values.subsystemIds.length ? 'pending_debugging' : 'pending_subsystem',
+          status: debugStatus,
           handlerStaffId: fields.values.debugStaffId || null,
         }
       : ['offline_ours','none'].includes(fields.source.acceptanceRequirement??'')
