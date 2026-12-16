@@ -1,0 +1,15 @@
+{
+  "at": "2026-12-16T06:21:09.721Z",
+  "tickets": 8,
+  "frontier": [
+    "01",
+    "02",
+    "07"
+  ],
+  "stories": 31,
+  "acyclic": true,
+  "labels": "ready-for-agent",
+  "businessCodeChanged": false,
+  "productionWrites": 0,
+  "notificationsSent": 0
+}

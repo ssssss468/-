@@ -12,6 +12,8 @@ const key = (id: string, staffId: string) => prefix + id + ':' + (staffId || 'un
 const deliveryBase = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery';
 export const debugExecutionUrl = (id: string) =>
   deliveryBase + '/m/work/' + id + '?category=debugging&task=debugging';
+export const constructionExecutionUrl = (id: string) =>
+  deliveryBase + '/m/work/' + id + '?category=construction&task=construction';
 
 function cardEntry(label: string, url: string) {
   return {
@@ -32,7 +34,7 @@ export type ExternalDebugTransfer = {
 type Job = {
   ticketId: string; staffId: string; operator: string;
   /** 缺省为调试服务商任务通知；assist = 协助调试服务商通知（同一张卡片通道，仅文案不同）。 */
-  kind?: 'assist' | 'reassign' | 'external-transfer' | 'assist-dispatch';
+  kind?: 'assist' | 'reassign' | 'external-transfer' | 'assist-dispatch' | 'construction-transfer';
   dispatch?: { requestId: string; assigneeName?: string };
   transfer?: ExternalDebugTransfer;
   /** 补发序号：首次通知缺省（视为 0），转派通知每次补发加 1；参与消息 uuid 计算，保证补发卡片不被飞书按 uuid 去重吞掉。 */
@@ -101,6 +103,24 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     const paramValue = JSON.stringify(job);
     await tx.insert(sysParam).values({ paramKey, paramValue, createdBy: operator })
       .onConflictDoUpdate({ target: sysParam.paramKey, set: { paramValue, updatedAt: new Date() } });
+  }
+
+  async enqueueConstructionTransfer(
+    tx: PostgresJsDatabase,
+    ticketId: string,
+    staffId: string,
+    operator: string,
+    revision: number,
+  ) {
+    const job: Job = {
+      ticketId, staffId, operator, kind: 'construction-transfer',
+      state: 'pending', attempts: 0,
+    };
+    await tx.insert(sysParam).values({
+      paramKey: prefix + ticketId + ':construction-transfer:' + revision,
+      paramValue: JSON.stringify(job),
+      createdBy: operator,
+    }).onConflictDoNothing();
   }
 
   async getExternalTransfer(id: string) {
@@ -212,11 +232,18 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     try {
       const [row] = await this.db.select().from(ticket).where(eq(ticket.id, job.ticketId));
       const current = readDeliveryFieldValues(row?.deliveryFields);
+      const isConstructionTransfer = job.kind === 'construction-transfer';
+      const staffChanged = job.kind !== 'assist-dispatch' &&
+        (job.kind === 'assist' ? current.assistDebugStaffId : current.debugStaffId) !== job.staffId;
       // 协助调试任务只认工单当前的协助调试服务商；改派后旧任务取消。
       if (!row || row.ticketType !== 'delivery' || !row.projectId ||
+          (isConstructionTransfer
+            ? (row.currentNode !== 'construction' ||
+              !['pending_dispatch','pending_construction','pending_accept','accepted','appointed','in_progress'].includes(row.status))
+            : (row.dispatchMode === 'none' || !['construction','debugging'].includes(row.currentNode ?? ''))) ||
           row.dispatchMode === 'none' || !['construction','debugging'].includes(row.currentNode ?? '') ||
           ['pending_dispatch','pending_project','completed', 'closed', 'cancelled'].includes(row.status) ||
-          (job.kind !== 'assist-dispatch' && (job.kind === 'assist' ? current.assistDebugStaffId : current.debugStaffId) !== job.staffId)) {
+          staffChanged) {
         job.state = 'cancelled';
       } else if (job.kind === 'assist-dispatch') {
         const chatId = await providerAssignmentGroup(this.db);
@@ -267,10 +294,12 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
             chatId,
             {
               config: { wide_screen_mode: true },
-              header: { template: 'blue', title: { tag: 'plain_text', content: '交付工单：调试任务身份待核对' } },
+              header: { template: 'blue', title: { tag: 'plain_text', content: isConstructionTransfer
+                ? '交付工单：施工任务身份待核对'
+                : '交付工单：调试任务身份待核对' } },
               elements: [
-                { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + '\n当前选定的调试服务人员档案「' + person.name + '」缺少可用登录账号关联，请核对服务人员来源及绑定。' } },
-                cardEntry('查看执行工单', debugExecutionUrl(row.id)),
+                { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + '\n当前选定的' + (isConstructionTransfer ? '施工' : '调试') + '服务人员档案「' + person.name + '」缺少可用登录账号关联，请核对服务人员来源及绑定。' } },
+                cardEntry('查看执行工单', isConstructionTransfer ? constructionExecutionUrl(row.id) : debugExecutionUrl(row.id)),
               ],
             },
             this.uuid('debug-group-', job, paramKey),
@@ -285,10 +314,24 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
           const reassigned = job.kind === 'reassign';
           const result = await this.bot.associationCard(receiver, {
             config: { wide_screen_mode: true },
-            header: { template: 'blue', title: { tag: 'plain_text', content: assist ? '交付工单：您有新的协助调试任务' : '交付工单：您有新的调试任务' } },
+            header: { template: 'blue', title: { tag: 'plain_text', content: assist
+              ? '交付工单：您有新的协助调试任务'
+              : isConstructionTransfer
+                ? '交付工单：施工任务已转派给您'
+                : '交付工单：您有新的调试任务' } },
             elements: [
-              { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + (assist ? '\n您已被指定为协助调试服务商，请查看执行工单。' : reassigned ? '\n调试任务已转派给您，请打开工单办理。' : row.currentNode === 'construction' ? '\n施工任务已进入待施工，请查看调试准备资料；调试节点开放后可办理子系统关联。' : !current.subsystemIds.length ? '\n请进入调试任务，关联本项目子系统后继续调试。' : '\n请进入执行工单，完成您负责的调试任务。') } },
-              cardEntry('查看执行工单', debugExecutionUrl(row.id)),
+              { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + (assist
+                ? '\n您已被指定为协助调试服务商，请查看执行工单。'
+                : isConstructionTransfer
+                  ? '\n施工任务已转派给您，请打开工单继续办理；已有施工资料和记录保留。'
+                  : reassigned
+                    ? '\n调试任务已转派给您，请打开工单办理。'
+                    : row.currentNode === 'construction'
+                      ? '\n施工任务已进入待施工，请查看调试准备资料；调试节点开放后可办理子系统关联。'
+                      : !current.subsystemIds.length
+                        ? '\n请进入调试任务，关联本项目子系统后继续调试。'
+                        : '\n请进入执行工单，完成您负责的调试任务。') } },
+              cardEntry('查看执行工单', isConstructionTransfer ? constructionExecutionUrl(row.id) : debugExecutionUrl(row.id)),
             ],
           }, this.uuid('debug-', job, paramKey), 'user_id');
           job.state = 'sent'; job.target = 'personal'; job.messageId = result.message_id; delete job.error;
@@ -315,7 +358,13 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
       });
     } else if (saved.length && job.state !== 'cancelled') await this.db.insert(ticketLog).values({
       ticketId: job.ticketId, operator: job.operator, action: 'debug_task_notification',
-      content: job.state === 'sent' ? (job.target === 'group' ? '选定调试服务人员档案缺少登录账号关联，已向服务商确认群发送身份核对提醒，未发送个人通知' : job.kind === 'assist' ? '已向协助调试服务商个人发送调试任务通知（含H5执行入口）' : '已向调试服务商个人发送调试任务通知（含H5执行入口）') : '调试任务通知发送失败：' + job.error,
+      content: job.state === 'sent' ? (job.target === 'group'
+        ? '选定' + (job.kind === 'construction-transfer' ? '施工' : '调试') + '服务人员档案缺少登录账号关联，已向服务商确认群发送身份核对提醒，未发送个人通知'
+        : job.kind === 'assist' ? '已向协助调试服务商个人发送调试任务通知（含H5执行入口）'
+        : job.kind === 'construction-transfer'
+          ? '已向施工服务商个人发送施工任务转派通知（含H5执行入口）'
+          : '已向调试服务商个人发送调试任务通知（含H5执行入口）')
+        : '执行人员任务通知发送失败：' + job.error,
     });
   }
 }

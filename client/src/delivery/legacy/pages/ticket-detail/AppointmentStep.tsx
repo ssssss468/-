@@ -12,8 +12,6 @@ type Command = { action: 'appointment'; appointmentAt: string; revision: number 
 type Props = Snapshot & {
   lockedReason: string;
   busy: boolean;
-  next: string;
-  onNext: () => void;
   save: (command: Command) => Promise<Snapshot>;
   read: () => Promise<Snapshot>;
 };
@@ -76,7 +74,7 @@ function AppointmentPicker({ appointmentAt, revision, onConfirm, onCancel }: Sna
   );
 }
 
-export default function AppointmentStep({ appointmentAt, revision, lockedReason, busy, next, onNext, save, read }: Props) {
+export default function AppointmentStep({ appointmentAt, revision, lockedReason, busy, save, read }: Props) {
   const [open, setOpen] = useState(false);
   const [attempt, setAttempt] = useState<Attempt>();
   const running = useRef(false);
@@ -161,7 +159,6 @@ export default function AppointmentStep({ appointmentAt, revision, lockedReason,
           </> : appointmentAt ? <p className="text-emerald-700">预约已保存</p> :
             <p className="text-muted-foreground">选定后自动保存，可再次点击时间修改。</p>}
         </div>
-        {appointmentAt && !attempt && <Button type="button" className="min-h-11 w-full" disabled={pending} onClick={onNext}>{next}</Button>}
       </>}
     </section>
   );
