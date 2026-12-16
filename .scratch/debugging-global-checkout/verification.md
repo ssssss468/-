@@ -32,3 +32,9 @@ C:/Users/AZP-G0568/.codex/worktrees/ais-debug-global-checkout/aiservice-src。De
 集成后双端类型、全树Oxlint和Nest/Vite构建再次通过；最新服务回归73+独立105=178项断言通过，包含无需出发和照片的直接定位再次签到。
 发布前再次合入1821a4e/5e56e28并发文档及任务回归修正；本次将旧‘checkout独立步骤’断言更新为全局按钮与闭合Dialog行为，check-task-actions通过；AMap静态接线兼容可选签到照片并通过。推送曾被并发拒绝，错误触发release7719733046710373561，仅对应1821a4e，不含本功能，未将其算作本次上线。
 
+
+## 正式发布与生产回读
+release7719734093520407846 finished，commit c5b1f6ce893a2d3ff08a9ede91a38d1caafd31a7，error_logs=[]。相对线上46af6e1完整差异19文件，仅本功能/规格测试/交接及旧回归修正；保留节点状态与新签到并发更新。最终集成重跑任务回归、client类型、全树Oxlint和Vite4914模块通过，DOM弹窗/进度条烟测通过。
+生产030实际页面重载为7节点，暂存签退不再占进度项，资源路径精确含c5b1f6c；GET200确认construction/pending_construction/canEdit=false/visits=0，页面保持前置只读，无生产写入。完整生产本人签退再次签到仍未实测。
+总基线v3.41、工作区AGENTS、每日记忆、仓库交接和外部HTML已同步；实际打开在线副本跳转微信扫码登录，未同步在线文档，未要求用户中断当前工作。
+Windows预提交npm子进程既有问题，按已有约定以人工双端类型/lint/构建及专项通过后SKIP_GIT_HOOKS提交。
