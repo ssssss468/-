@@ -17,6 +17,7 @@ export interface MobileWorkInfo {
   plannedConstructionEnd: string | null;
   constructionStaffName: string | null;
   debugStaffName: string | null;
+  assistDebugStaffName: string | null;
   projectManagerName: string | null;
   serviceLevel: string | null;
   constructionRequirement: string | null;

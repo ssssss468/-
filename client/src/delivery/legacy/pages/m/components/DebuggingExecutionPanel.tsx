@@ -204,8 +204,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     lockedReason={state.receiptAt?'调试回单已提交，不能修改预约。':doc.currentNode==='construction'?'待施工完成并进入调试环节后可预约。':!editable?'当前仅可查看预约时间。':''}
     save={async command=>{const updated=await mutation.mutateAsync(command);return {revision:updated.revision,appointmentAt:updated.state.appointmentAt};}}
     read={async()=>{const latest=(await query.refetch({throwOnError:true})).data!;return {revision:latest.revision,appointmentAt:latest.state.appointmentAt};}}
-    next={requiresDebugging&&(!active||active.outAt)?'下一步：签到':'下一步：现场核查'}
-    onNext={()=>{if(requiresDebugging&&(!active||active.outAt))setStep('checkin');else{setStep('service');setTask('inspection');}}}/>:
+    />:
   step==='checkin'&&requiresDebugging?<div className="space-y-3">
     <p className="font-medium">{active?.outAt ? `第 ${state.visits.length + 1} 次到访` : active ? `第 ${state.visits.length} 次到访` : '首次到访'}</p>
     {active && !active.outAt ? <>
