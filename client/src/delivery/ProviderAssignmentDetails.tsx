@@ -17,7 +17,6 @@ export default function ProviderAssignmentDetails({ data }: { data: Details }) {
       <dt className="text-sm text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap break-words text-sm">{value || '—'}</dd>
     </div>)}</dl>
     <DeliveryReadonlyFields document={d}/>
-    <section className="space-y-2"><h3 className="font-medium">关联子系统</h3><p className="text-sm">{d.subsystems.map(s=>s.name).join('、') || '未关联'}</p></section>
     <section className="space-y-2"><h3 className="font-medium">验收附件</h3>{v.acceptanceFiles.length ? v.acceptanceFiles.map((f,i)=><UniversalLink key={i} className="block text-primary" to={f.url} target="_blank" rel="noreferrer">{f.name}</UniversalLink>) : <p className="text-sm text-muted-foreground">暂无附件</p>}</section>
   </div>;
 }

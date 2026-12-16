@@ -4,6 +4,7 @@ import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from '@
 import type { MobileWorkInfo } from '@shared/delivery-source/mobile-work-info';
 import { TicketAttachment } from '../../ticket-detail/TicketAttachment';
 import { formatDateTime } from '../utils';
+import SubsystemParkCodeList from '../../../../SubsystemParkCodeList';
 
 interface WorkDetails {
   ticketNo: string;
@@ -41,7 +42,9 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
       ? <TicketAttachment url={info.constructionChecklistUrl} name="打开施工清单" /> : null],
     ['施工交底资料', briefingFile(info?.constructionProjectList, info?.constructionProjectListUrl)],
     ['调试交底资料', briefingFile(info?.debugProjectList, info?.debugProjectListUrl)],
-    ['关联子系统', info?.subsystems?.join('、')],
+    ['关联子系统', info?.subsystemDetails?.length
+      ? <SubsystemParkCodeList items={info.subsystemDetails} />
+      : info?.subsystems?.join('、')],
   ];
 
   const displayedRows = compact ? rows.filter(([label]) => !['工单号', '项目名称'].includes(label)) : rows;

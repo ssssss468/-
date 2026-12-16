@@ -1,0 +1,33 @@
+# 页面子任务交付
+
+本子任务没有提交或发布，没有触发生产写入或消息。
+
+## 已修改
+
+- LicensePage增加批准后各未完成状态的回填重试入口，包含missing、conflict及blocked，处理时防重复点击。列表显示当前编码和回填状态，详情显示原申请编码、当前正式编码、来源实例、最近处理及完成时间、主项与延期项逐行结果。原通用Descriptions内无语义区分的车场编码已移除，避免把当前值当作原申请值。重试成功后同时刷新列表和已打开详情，关闭重开重新读取。授权办理弹窗也只读显示当前编码。
+- MobileWorkInfo保留subsystems字符串名称数组，新增可选subsystemDetails供新页面显示逐子系统编码。原先将subsystems改为对象数组会破坏已有客户端和tests/delivery-task-routing.test.cjs的原约定，已修正为兼容扩展。
+- WorkInfoDetails使用新增SubsystemParkCodeList共用组件，正式编码与待核实来源编码分开，375宽度逐项展示，旧名称数组响应可继续显示。
+- shared/license.interface补充API已经返回的feishu_status可选字段，修复此前客户端类型错误。
+
+## 验证
+
+实际LicensePage和WorkInfoDetails组件在隔离API边界完成21项ego DOM检查，并补充4项最终字段语义及授权入口检查，覆盖6状态按钮、来源时间、主项/延期明细、失败重试、成功刷新、重开回显、多子系统、来源码及375布局。results.json和final-results.json保存检查项。
+
+客户端类型检查通过，所改6个类型/服务/页面文件及新增显示组件的Oxlint通过。check-mobile.cjs验证实际mobileWorkInfo转换，保留名称数组并按目标读取最新编码。
+
+没有执行生产批准到真实Base更新验收，隔离API重试成功不能代替真实服务闭环。
+
+## 主会话需衔接
+
+1. 本工作树的PC工单详情和查看弹窗实际共用的是client/src/delivery/DeliveryReadonlyFields.tsx，不是WorkInfoDetails。该共享组件尚无关联子系统区，需主会话增加一行显示doc.subsystems。可导入本子任务新增的SubsystemParkCodeList，在基础信息base数组中加入“关联子系统”对应组件。它会同时覆盖PC工单信息与查看弹窗。
+2. 本页面已为missing、conflict、blocked提供管理员重试。主会话已通知后端retry-parkcode支持forceBackfill强制重新读取这些状态，本子任务未修改后端。
+3. 缺正式值时当前编码界面应依赖实际Base或已确认的主项结果。当前后端persist仅在整单completed时更新申请parkCode，部分成功但主项已写入时申请显示可能仍旧，请服务端确定主项当前值语义。
+4. 原tests/delivery-task-routing.test.cjs需要dist构建文件，单独直接运行会因dist缺失失败，非断言失败。本子任务未运行Nest构建避免与主会话输出目录相互干扰。
+
+## PC入口补充验证
+
+主会话已把共享SubsystemParkCodeList接入DeliveryReadonlyFields。本子任务未改源码组件，仅扩展隔离API夹具，使用真实DeliveryFieldsPanel及真实ProviderAssignmentPage的查看工单弹窗验证。10项检查通过，证据pc-results.json与verify-pc.mjs，涵盖多目标、缺正式码与来源码、两个真实调用入口同值、保持弹窗自身授权接口、更新后关闭重开读回、PC重新进入读回及两个入口无关联空态。
+
+至此本子任务共有35项实际React DOM检查（授权与H5的25项、PC两个入口10项）和6项mobileWorkInfo转换检查。所有DOM操作均使用页面脚本，没有控制系统鼠标或窗口焦点。浏览器任务和5224夹具服务已关闭。
+
+主会话已反馈后端同步forceBackfill、主项部分成功及冲突Base当前值mirror均完成，前述交接1—3项按主会话最终验证收口。生产A20因本地申请及实例关联均0尚不能验证，所有UI证据明确为隔离API边界。

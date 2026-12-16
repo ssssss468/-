@@ -4,7 +4,7 @@ import type { LicenseAuthorizationResult } from '@shared/delivery-source/license
 import { getErrorMessage } from '../../utils/api-error';
 import { TicketAttachment } from '../ticket-detail/TicketAttachment';
 import { licenseAttachmentsError, type LicenseAttachment } from '@shared/delivery-source/license-attachments';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Table, Modal, Form, Input, Select, Button, Alert, Descriptions, Steps, DatePicker } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -20,6 +20,7 @@ import {
   LICENSE_STATUS_LABEL,
   LICENSE_SOFTWARE_TYPE_FALLBACK,
 } from '@shared/delivery-source/license.interface';
+import { LICENSE_PARK_CODE_STATUS_LABELS, type LicenseParkCodeBackfillState, type LicenseParkCodeTargetResult } from '@shared/delivery-source/license-parkcode-backfill';
 import type { LicenseApprovalDefinition, LicenseApprovalField } from '@shared/delivery-source/license-approval-fields';
 
 function hasSavedValue(value: unknown): boolean {
@@ -46,6 +47,21 @@ function savedDate(value: unknown): string {
     timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(date);
   return ['year', 'month', 'day'].map(name => parts.find(part => part.type === name)?.value).join('-');
+}
+
+function savedDateTime(value: unknown): string {
+  if (typeof value !== 'string') return savedText(value);
+  const date = new Date(value);
+  return Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+    }).format(date)
+    : savedText(value);
+}
+
+function canRetryParkCode(status: string | null | undefined, state: LicenseParkCodeBackfillState | null | undefined) {
+  return status === 'APPROVED' && state?.status !== 'completed';
 }
 
 const savedColumnLabels: Record<string, string> = {
@@ -129,6 +145,8 @@ export default function LicensePage() {
     [filters] = Form.useForm();
   const [detailDefinition, setDetailDefinition] = useState<LicenseApprovalDefinition | null>(null);
   const [detailDefinitionError, setDetailDefinitionError] = useState('');
+  const [retryingParkCodeId, setRetryingParkCodeId] = useState<string | null>(null);
+  const detailRequest = useRef(0);
   useEffect(() => {
     let cancelled = false;
     setDetailDefinition(null);
@@ -188,15 +206,38 @@ export default function LicensePage() {
       setError('审批进度读取失败');
     }
   }
+  async function readDetail(id: string) {
+    const request = ++detailRequest.current;
+    setDetail({});
+    try {
+      const response = await http.post<{ data: { license_data: LicenseDetailData } }>(
+        '/api/delivery-migrated/software-licenses/detail', { id },
+      );
+      if (request === detailRequest.current) setDetail(response.data.data.license_data || {});
+    } catch {
+      if (request === detailRequest.current) setError('授权详情读取失败');
+    }
+  }
   function showView(row: LicenseItem, viewMode = '查看') {
     setMode(viewMode);
-    setDetail({});
-    void http
-      .post<{ data: { license_data: LicenseDetailData } }>('/api/delivery-migrated/software-licenses/detail', {
-        id: row.id,
-      })
-      .then((r) => setDetail(r.data.data.license_data || {}))
-      .catch(() => setError('授权详情读取失败'));
+    void readDetail(row.id);
+  }
+  function closeDetail() {
+    detailRequest.current++;
+    setMode('');
+  }
+  async function retryParkCode(id: string) {
+    if (retryingParkCodeId) return;
+    setRetryingParkCodeId(id);
+    try {
+      await http.post('/api/delivery-migrated/software-licenses/retry-parkcode', { id });
+      await load();
+      if (detail.id === id && mode === '查看') await readDetail(id);
+    } catch (failure) {
+      setError(getErrorMessage(failure, 'ParkCode回填重试失败'));
+    } finally {
+      setRetryingParkCodeId(null);
+    }
   }
   /** 撤回：仅审批中（apply_status_code=1）且由申请人本人操作 */
   async function cancelApply(row: LicenseItem) {
@@ -221,6 +262,22 @@ export default function LicensePage() {
 
   const columns: TableColumnsType<LicenseItem> = [
     { title: '子系统名称', dataIndex: 'project_name', fixed: 'left', width: 220 },
+    {
+      title: '当前ParkCode',
+      dataIndex: 'park_code',
+      width: 140,
+      render: (_, row) => row.park_code || '未取得',
+    },
+    {
+      title: 'ParkCode回填',
+      dataIndex: 'parkcode_backfill',
+      width: 150,
+      render: (_, row) => {
+        const state = row.parkcode_backfill as LicenseParkCodeBackfillState | null | undefined;
+        return state ? LICENSE_PARK_CODE_STATUS_LABELS[state.status] ?? state.status
+          : row.feishu_status === 'APPROVED' ? '待回填' : '待审批通过';
+      },
+    },
     { title: '编号', dataIndex: 'license_code', width: 170 },
     { title: '申请类型', dataIndex: 'apply_type', width: 160 },
     { title: '申请人', dataIndex: 'apply_user', width: 130 },
@@ -272,6 +329,9 @@ export default function LicensePage() {
                 await load();
               } catch (failure) { setError(getErrorMessage(failure, '审批状态刷新失败')); }
             }}>刷新状态</Button>}
+            {canRetryParkCode(r.feishu_status, r.parkcode_backfill as LicenseParkCodeBackfillState | null | undefined)
+              && <Button type="link" loading={retryingParkCodeId === r.id}
+                disabled={retryingParkCodeId !== null} onClick={() => void retryParkCode(r.id)}>重试回填</Button>}
             <Button type="link" onClick={() => showView(r)}>
               查看
             </Button>
@@ -352,12 +412,24 @@ export default function LicensePage() {
         open={!!mode}
         title={mode + '软件授权申请'}
         width={960}
-        onCancel={() => setMode('')}
-        footer={<Button onClick={() => setMode('')}>关闭</Button>}
+        onCancel={closeDetail}
+        footer={<Button onClick={closeDetail}>关闭</Button>}
       >
         {mode === '授权' ? (
           detail.id
-            ? <LicenseAuthorizationForm key={String(detail.id)} detail={detail} onSaved={() => { setMode(''); void load(); }} />
+            ? <div className="space-y-4">
+              <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
+                { key: 'name', label: '子系统名称', children: savedText(detail.pro_name) },
+                { key: 'parkcode', label: '当前正式车场编码', children: savedText(detail.park_code) },
+                {
+                  key: 'backfill', label: 'ParkCode回填',
+                  children: (detail.parkcode_backfill as LicenseParkCodeBackfillState | null | undefined)?.status
+                    ? LICENSE_PARK_CODE_STATUS_LABELS[(detail.parkcode_backfill as LicenseParkCodeBackfillState).status]
+                    : '待回填',
+                },
+              ]} />
+              <LicenseAuthorizationForm key={String(detail.id)} detail={detail} onSaved={() => { closeDetail(); void load(); }} />
+            </div>
             : <Alert type="info" message="正在读取申请信息" />
         ) : mode === '创建' || mode === '修改' ? (
           mode === '修改' && !detail.id
@@ -378,7 +450,7 @@ export default function LicensePage() {
           <>
             <Descriptions
               bordered
-              column={2}
+              column={{ xs: 1, sm: 2 }}
               items={[
                 ['project_name', '子系统名称'],
                 ['related_project_name', '关联项目'],
@@ -387,7 +459,6 @@ export default function LicensePage() {
                 ['seller_user', '销售负责人'],
                 ['pro_service_company', '服务单位'],
                 ['contract_no', '合同编号'],
-                ['park_code', '车场编码'],
                 ['mac', 'MAC地址'],
                 ['remark', '备注'],
               ].map(([key, label]) => ({
@@ -397,6 +468,48 @@ export default function LicensePage() {
                 } as Record<string, string>)[key]]),
               }))}
             />
+            <Descriptions
+              className="mt-3"
+              bordered
+              column={2}
+              items={[
+                { key: 'submitted', label: '提交时车场编码', children: savedText(detail.submitted_park_code) },
+                { key: 'current', label: '当前正式车场编码', children: savedText(detail.park_code) },
+              ]}
+            />
+            {(() => {
+              const state = detail.parkcode_backfill as LicenseParkCodeBackfillState | null | undefined;
+              if (!state) return null;
+              return <section className="mt-3 space-y-2 rounded border p-3">
+                <h3 className="text-sm font-medium">
+                  ParkCode自动回填：{LICENSE_PARK_CODE_STATUS_LABELS[state.status] ?? state.status}
+                </h3>
+                <p className="text-sm text-muted-foreground">{state.message}</p>
+                <Descriptions size="small" column={{ xs: 1, sm: 2 }} items={[
+                  { key: 'instance', label: '来源审批实例', children: <span className="break-all">{state.instanceCode}</span> },
+                  { key: 'attempt', label: '最近处理时间', children: savedDateTime(state.lastAttemptAt) },
+                  { key: 'completed', label: '回填完成时间', children: savedDateTime(state.completedAt) },
+                ]} />
+                <Table<LicenseParkCodeTargetResult> size="small" pagination={false} rowKey="targetId" scroll={{ x: 'max-content' }}
+                  dataSource={state.results}
+                  locale={{ emptyText: '尚无可核实的回填目标' }}
+                  columns={[
+                    {
+                      title: '目标', dataIndex: 'source', width: 110,
+                      render: (value: string, record: LicenseParkCodeTargetResult) => value === 'main'
+                        ? '主子系统' : `延期第${(record.rowIndex ?? 0) + 1}项`,
+                    },
+                    { title: '审批编码', dataIndex: 'approvedCode', render: (value: string) => value || '—' },
+                    { title: '正式编码', dataIndex: 'officialCode', render: (value: string) => value || '—' },
+                    { title: '结果', dataIndex: 'status', render: (_value: string, record: LicenseParkCodeTargetResult) => record.message },
+                  ]}
+                />
+                {canRetryParkCode(String(detail.feishu_status ?? ''), state)
+                  && <Button loading={retryingParkCodeId === detail.id} disabled={retryingParkCodeId !== null}
+                    onClick={() => void retryParkCode(String(detail.id))}>重试回填</Button>}
+                <p className="text-xs text-muted-foreground">实际授权结果按原办理流程单独记录。</p>
+              </section>;
+            })()}
             <Descriptions className="mt-3" bordered column={2} items={[
               ['check_func', '申请功能'], ['other_func_name', '其他申请功能'],
               ['applicant_organization', '申请人所属部门/单位'], ['applicant_phone', '申请人联系方式'],

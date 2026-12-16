@@ -1,0 +1,43 @@
+{
+  "at": "2026-12-16T08:07:21.484Z",
+  "count": 10,
+  "scope": "实际PC两个调用入口，隔离API边界",
+  "sourceEvidence": {
+    "pcCaller": "client/src/delivery/legacy/pages/ticket-detail/DeliveryFieldsPanel.tsx",
+    "popupCaller": "client/src/delivery/ProviderAssignmentDetails.tsx",
+    "shared": "client/src/delivery/DeliveryReadonlyFields.tsx"
+  },
+  "results": [
+    "PC工单信息显示两个独立子系统",
+    "PC主子系统显示正式编码",
+    "PC缺正式码时来源码独立待核实",
+    "实际PC工单信息与实际查看工单弹窗共用同一显示结果",
+    "查看弹窗保持自身详情读取权限入口",
+    "实际弹窗重开显示回填后两项目标最新编码",
+    "实际弹窗不保留旧正式值",
+    "PC详情重新进入读取与弹窗一致的新正式编码",
+    "实际PC详情无关联子系统空态明确",
+    "实际查看弹窗无关联子系统空态一致"
+  ],
+  "original": {
+    "text": "主子系统正式ParkCode　MAIN-PC-01第二子系统正式ParkCode　未取得来源ParkCode（待核实）　SOURCE-PC-02",
+    "rows": [
+      "主子系统正式ParkCode　MAIN-PC-01",
+      "第二子系统正式ParkCode　未取得来源ParkCode（待核实）　SOURCE-PC-02"
+    ]
+  },
+  "popup": {
+    "text": "主子系统正式ParkCode　MAIN-PC-01第二子系统正式ParkCode　未取得来源ParkCode（待核实）　SOURCE-PC-02",
+    "rows": [
+      "主子系统正式ParkCode　MAIN-PC-01",
+      "第二子系统正式ParkCode　未取得来源ParkCode（待核实）　SOURCE-PC-02"
+    ]
+  },
+  "reopened": {
+    "text": "主子系统正式ParkCode　APPROVED-MAIN第二子系统正式ParkCode　APPROVED-SECOND来源ParkCode（待核实）　SOURCE-PC-02",
+    "rows": [
+      "主子系统正式ParkCode　APPROVED-MAIN",
+      "第二子系统正式ParkCode　APPROVED-SECOND来源ParkCode（待核实）　SOURCE-PC-02"
+    ]
+  }
+}

@@ -586,6 +586,8 @@ export default function DeliveryFieldsPanel({
     queryKey: ['delivery-fields', ticket.id],
     queryFn: () => getDeliveryFields(ticket.id),
     retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
   });
   if (query.isLoading) return <FieldsSkeleton />;
   if (query.isError)
