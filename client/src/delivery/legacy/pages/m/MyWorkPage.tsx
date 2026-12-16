@@ -1,5 +1,5 @@
 import './mobile.css';
-import {ChevronLeft, ChevronDown, Clock3, MapPin, SlidersHorizontal, UserRound} from 'lucide-react';
+import {ChevronLeft, ChevronDown, Clock3, MapPin, SlidersHorizontal} from 'lucide-react';
 import type { ExecutionGuard } from '../ticket-detail/useExecutionGuard';
 import { toast } from 'sonner';
 import {Tabs,TabsList,TabsTrigger} from '@client/src/components/ui/tabs';
@@ -39,15 +39,10 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
  function reset(){setKeyword('');setProject('');setAddress('');setProgress('');setExpanded(false);}
  const roles=groups.filter(([group])=>work?.tasks.some(t=>belongs(t.id,group)));
  const summary=(w:Work)=><>
-   <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
-     <span>{w.ticketNo}</span>
-     {review&&w.sceneLabel&&<span>{w.sceneLabel}</span>}
-     {!id&&<time dateTime={w.createdAt}>创建于 {new Date(w.createdAt).toLocaleString('zh-CN',{hour12:false,month:'numeric',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'})}</time>}
-   </div>
    <h2 className="text-base font-semibold">{w.projectName||'未关联项目'}</h2>
+   <p className="text-xs text-muted-foreground">{w.ticketNo}{review&&w.sceneLabel&&` · ${w.sceneLabel}`}</p>
    <p className="flex items-start gap-1 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden/>{w.serviceAddress||'未填写地址'}</p>
-   {w.info?.plannedConstructionStart&&<p className="flex items-start gap-1 text-sm text-muted-foreground"><Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden/>预计施工 {new Date(w.info.plannedConstructionStart).toLocaleString('zh-CN',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}</p>}
-   {w.info?.parkingContact&&<p className="flex items-start gap-1 text-sm text-muted-foreground"><UserRound className="mt-0.5 size-4 shrink-0" aria-hidden/>车场联系人 {w.info.parkingContact}</p>}
+   {w.info?.plannedConstructionStart&&<p className="flex items-start gap-1 text-sm text-muted-foreground"><Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden/>计划施工 {new Date(w.info.plannedConstructionStart).toLocaleString('zh-CN',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}</p>}
  </>;
  return <main className="delivery-mobile work-page mx-auto min-h-screen max-w-xl space-y-3">
    <header className="flex items-center justify-between gap-2">
