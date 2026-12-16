@@ -287,5 +287,30 @@ if(require.main===module)(async() => {
   await f.service.customer(f.row.id,fixedToken,'customer');
   equal(f.snapshots.length,approvedCount);
   equal(f.state.customerToken,fixedToken);
+  for (const acceptanceRequirement of ['online','offline_ours','offline_customer','none']) {
+    for (const needConstruction of [true,false]) {
+      for (const executionStaffType of ['internal_engineer','provider_engineer']) {
+        const current=fixture({needConstruction,state:completed(),executionStaffType,
+          constructionExecution:construction.constructionStateSchema.parse({draft:{files:{checklist:[checklist]}}})});
+        current.fieldDoc.source.acceptanceRequirement=acceptanceRequirement;
+        // Construction evaluation is a separate persisted record and never completes debugging.
+        current.row.constructionExecution.customerReceivedAt=now;
+        equal(current.state.customerAt,null);
+        await current.send({action:'receipt'});
+        const token=current.state.customerToken;
+        equal((await current.service.customer(current.row.id,token)).ready,true);
+        await current.service.customer(current.row.id,token,'customer');
+        equal(current.state.done.includes('acceptance'),true);
+        equal(!!current.state.customerAt,true);
+        equal(current.row.constructionExecution.customerReceivedAt,now);
+        equal((await current.service.customer(current.row.id,token)).ready,false);
+        equal(current.row.status,executionStaffType==='provider_engineer'?'pending_internal_acceptance':
+          ['offline_ours','none'].includes(acceptanceRequirement)?'completed':'pending_acceptance');
+        const writes=current.snapshots.length;
+        await current.service.customer(current.row.id,token,'customer');
+        equal(current.snapshots.length,writes);
+      }
+    }
+  }
   console.log(`PASS: ${checks} real debugging service assertions with isolated persistence, construction evidence, permissions, lifecycle and review readback`);
 })().catch(error => {console.error(error);process.exitCode=1;});

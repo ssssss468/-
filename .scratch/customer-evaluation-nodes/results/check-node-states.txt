@@ -1,0 +1,1 @@
+PASS: node state vocabulary matches baseline (8 flow states, 3 task state machines, save/submit/approve/reject, rework paths, skip conditions)

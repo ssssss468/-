@@ -7,7 +7,7 @@ function shared(file){file=path.resolve(file);if(cache.has(file))return cache.ge
 const S=shared(root+'/shared/delivery-source/node-states.ts');
 
 // 1. 流程图 8 状态与基线一致，另含前置状态「待关联项目」
-assert.deepEqual([...S.DELIVERY_FLOWCHART_STATES],['pending_subsystem','pending_dispatch','pending_construction','pending_debugging','pending_customer_acceptance','pending_internal_acceptance','pending_acceptance','completed']);
+assert.deepEqual([...S.DELIVERY_FLOWCHART_STATES],['pending_subsystem','pending_debug_approval','pending_dispatch','pending_construction','pending_debugging','pending_customer_acceptance','pending_internal_acceptance','pending_acceptance','completed']);
 assert.equal(S.DELIVERY_FLOW_STATE_LABELS.pending_project,'待关联项目');
 assert.equal(S.DELIVERY_FLOW_STATE_LABELS.pending_subsystem,'待关联子系统');
 assert.equal(S.DELIVERY_FLOW_STATE_LABELS.pending_dispatch,'待派单');
@@ -31,8 +31,8 @@ for(const [node,o] of Object.entries(S.DELIVERY_NODE_STATE_LABELS))for(const [ke
 
 // 3. 每条状态机的正向下行顺序与基线一致，打回路径回到重做状态
 const happy={
- construction:['pending_dispatch','pending_construction','in_review','done'],
- debugging:['pending_subsystem','pending_debugging','in_progress','pending_customer_acceptance','pending_internal_acceptance','done'],
+ construction:['pending_dispatch','pending_construction','in_review','pending_customer_acceptance','done'],
+ debugging:['pending_subsystem','pending_debug_approval','pending_debugging','in_progress','pending_customer_acceptance','pending_internal_acceptance','done'],
  acceptance:['pending_acceptance','in_progress','done'],
 };
 for(const node of S.DELIVERY_TASK_NODES){
@@ -54,7 +54,7 @@ assert.deepEqual(S.DELIVERY_NODE_REWORK_STATE,{construction:'pending_constructio
 const saveNodes={construction:['pending_construction'],debugging:['pending_debugging','in_progress'],acceptance:['in_progress']};
 for(const [node,states] of Object.entries(saveNodes))for(const s of states){assert(S.canTransition(node,s,'save'),node+' '+s+' 应可暂存');const t=S.DELIVERY_NODE_TRANSITIONS[node].find(x=>x.from===s&&x.action==='save');assert.equal(t.to,s,'暂存不得改变状态');}
 assert(S.canTransition('construction','pending_construction','submit'));
-assert(S.canTransition('debugging','in_progress','submit'));
+assert(S.canTransition('debugging','in_progress','customer_receipt'));
 assert(!S.canTransition('construction','in_review','save'),'审核中不可暂存');
 for(const [node,review] of [['construction','in_review'],['debugging','pending_internal_acceptance']]){
  assert(S.canTransition(node,review,'approve'),node+' 审核中应可通过');
@@ -62,7 +62,7 @@ for(const [node,review] of [['construction','in_review'],['debugging','pending_i
  const reject=S.DELIVERY_NODE_TRANSITIONS[node].find(t=>t.from===review&&t.action==='reject');
  assert.equal(reject.to,S.DELIVERY_NODE_REWORK_STATE[node],node+' 打回应回到重做状态');
  const approve=S.DELIVERY_NODE_TRANSITIONS[node].find(t=>t.from===review&&t.action==='approve');
- assert.equal(approve.to,'done',node+' 审核通过应到完成态');
+ assert.equal(approve.to,node==='construction'?'pending_customer_acceptance':'done',node+' 审核通过后应进入对应下一阶段');
  assert(!S.canTransition(node,review,'submit'),'审核中不可重复提交');
 }
 // 验收节点没有审核环节
@@ -70,7 +70,9 @@ for(const a of ['submit','approve','reject'])assert(!S.DELIVERY_NODE_TRANSITIONS
 // 调试节点：需要客户评价时必经客户验收
 assert(S.canTransition('debugging','in_progress','customer_receipt'));
 assert(S.canTransition('debugging','pending_customer_acceptance','customer_rate'));
-assert.equal(S.DELIVERY_NODE_TRANSITIONS.debugging.find(t=>t.from==='in_progress'&&t.action==='submit').when,'无需客户评价时直接提交内部验收');
+assert(!S.canTransition('debugging','in_progress','submit'),'调试不得绕过客户评价');
+assert(S.canTransition('construction','pending_customer_acceptance','customer_rate'));
+assert(!S.canTransition('construction','pending_customer_acceptance','save'));
 
 // 5. 查询函数与存储提示
 assert(S.isNodeDone('construction','done'));assert(!S.isNodeDone('construction','in_review'));
