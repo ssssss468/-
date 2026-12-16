@@ -40,6 +40,9 @@ async function main() {
   let writes = 0;
   const controller = new LicenseController({ insert() { writes++; throw Error('unexpected write'); } }, {
     approvalCodeFor: async () => '',
+  }, undefined, undefined, {
+    companyOptions: async () => ({ items: [], source: { status: 'unavailable' } }),
+    approvalOptions: async () => ({ software_type: [], func_list: ['受控功能'] }),
   });
   await assert.rejects(controller.submit({ apply_type: 0, pro_name: '只填名称' }, { userContext: { userId: 'tester', userName: '测试员' } }), /软件类型/);
   assert.equal(writes, 0);
@@ -47,7 +50,7 @@ async function main() {
   assert.equal(configuration.writesEnabled, false);
   assert.equal(configuration.approvalTypes.length, 4);
   assert(!configuration.message.includes('已接通'));
-  assert(controller.options().data.func_list.length > 0);
+  assert((await controller.options()).data.func_list.length > 0);
 
   const dialect = new PgDialect();
   const initial = { id: 'apply-1', feishuInstanceCode: 'instance-old', feishuStatus: 'PENDING', applyStatus: 1 };
@@ -80,7 +83,8 @@ async function main() {
   lark.callLarkJson = async () => { onLookup(); return { data: { status: 'APPROVED' } }; };
   const approval = new LicenseApprovalService(db, {});
   assert.equal((await approval.syncInstance('apply-1')).changed, true);
-  assert.equal(current.applyStatus, 3);
+  assert.equal(current.applyStatus, 1);
+  assert.equal(current.auditStatus, 3);
   assert.equal(logs.length, 1);
   current = { ...initial };
   logs = [];
@@ -98,7 +102,8 @@ async function main() {
   assert.equal(logs.length, 0);
   failLog = false;
   assert.equal((await approval.syncInstance('apply-1')).changed, true);
-  assert.equal(current.applyStatus, 3);
+  assert.equal(current.applyStatus, 1);
+  assert.equal(current.auditStatus, 3);
   assert.equal(logs.length, 1);
   current = { ...initial };
   logs = [];

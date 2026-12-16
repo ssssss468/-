@@ -1,8 +1,15 @@
-import { Injectable, Inject, BadRequestException, ConflictException, Logger } from '@nestjs/common';
-import { AuthNPaasService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { Injectable, Inject, Optional, BadRequestException, ConflictException, Logger } from '@nestjs/common';
+import { AuthNPaasService, FileService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, eq, sql } from 'drizzle-orm';
 import { callLarkJson } from '../../../../../common/lark-openapi';
 import { licenseApply, licenseFlowLog, sysParam } from '../../database/schema';
+import { createHash } from 'node:crypto';
+import {
+  approvalFieldDescriptors, buildLicenseApprovalForm, parseApprovalWidgets,
+  type ApprovalIdentity,
+} from './license-approval-form';
+import { licenseAttachmentsError, licenseUploadPrefix, type LicenseAttachment } from '@shared/delivery-source/license-attachments';
+import { VERIFIED_REGULAR_START_POLICY } from './license-approval-start-policy';
 
 /**
  * 申请类型 → 飞书审批后台既有流程 sysParam key。
@@ -33,6 +40,7 @@ export interface LicenseFormValues {
   parkCode: string;
   applyUserName: string;
   remark: string;
+  payload?: Record<string, unknown>;
 }
 
 @Injectable()
@@ -42,6 +50,7 @@ export class LicenseApprovalService {
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
     private readonly auth: AuthNPaasService,
+    @Optional() private readonly files?: FileService,
   ) {}
 
   /** 妙搭 userId → 飞书 user_id（employee_id）；失败抛业务异常。 */
@@ -69,12 +78,11 @@ export class LicenseApprovalService {
     return rows[0]?.paramValue ?? '';
   }
 
-  /** 发起前校验：审批定义存在且启用中（查看定义接口）。 */
-  private async assertDefinitionUsable(approvalCode: string, applyTypeCode: number): Promise<void> {
+  private async readDefinition(approvalCode: string) {
     const result = await callLarkJson<{
       code?: number;
       msg?: string;
-      data?: { approval_name?: string; status?: 'ACTIVE' | 'INACTIVE' | 'DELETED' | 'UNKNOWN' };
+      data?: { approval_name?: string; status?: string; form?: string };
     }>(
       { operation: 'approval.v4.approval.get', requiredScopes: ['approval:approval:readonly'] },
       (client) =>
@@ -83,32 +91,125 @@ export class LicenseApprovalService {
           path: { approval_code: approvalCode },
         }),
     );
-    const name = result.data?.approval_name ?? '';
-    // 仅 ACTIVE 可发起；INACTIVE/DELETED 视为停用
-    if (result.data?.status && result.data.status !== 'ACTIVE') {
-      throw new ConflictException(
-        `「${APPROVAL_TYPE_LABEL[applyTypeCode] ?? applyTypeCode}」审批流已在飞书后台停用（${result.data.status}），请管理员启用后再提交`,
-      );
+    if (result.data?.status !== 'ACTIVE') throw new ConflictException('飞书审批流程未启用或状态无法确认');
+    const widgets = parseApprovalWidgets(result.data.form);
+    const isRegular = ['艾服务软件授权', '常规软件授权流程'].includes(result.data.approval_name ?? '');
+    if (isRegular) {
+      const codeHash = createHash('sha256').update(approvalCode).digest('hex');
+      const definitionHash = createHash('sha256').update(JSON.stringify(widgets)).digest('hex');
+      if (codeHash !== VERIFIED_REGULAR_START_POLICY.approvalCodeHash ||
+        definitionHash !== VERIFIED_REGULAR_START_POLICY.definitionHash) {
+        throw new ConflictException('常规授权审批定义已变化，请重新只读核对同一流程的提交节点字段权限');
+      }
+      const writable = new Set<string>(VERIFIED_REGULAR_START_POLICY.startWritableWidgetIds);
+      const applyPermissions = (fields: typeof widgets): typeof widgets => fields.map(widget => ({
+        ...widget, applicantWritable: writable.has(widget.id),
+        children: widget.children ? applyPermissions(widget.children) : undefined,
+      }));
+      return { approvalCode, approvalName: result.data.approval_name!, widgets: applyPermissions(widgets) };
     }
-    this.logger.log(`审批定义校验通过：${name || approvalCode}（类型${applyTypeCode}）`);
+    return {
+      approvalCode, approvalName: result.data.approval_name ?? '',
+      widgets,
+    };
+  }
+
+  private definitionMatches(applyTypeCode: number, name: string, widgets: Array<{ name: string; type: string }>): boolean {
+    if (applyTypeCode === 2) {
+      return name === '平台功能申请流程' && widgets.some(widget => widget.name === '申请功能' && widget.type === 'checkboxV2');
+    }
+    if (applyTypeCode === 3) {
+      return name === '开放平台接口申请' && widgets.some(widget => widget.name === '开发环境' && widget.type === 'radioV2');
+    }
+    return [0, 1].includes(applyTypeCode) && ['艾服务软件授权', '常规软件授权流程'].includes(name) &&
+      widgets.some(widget => widget.name === '申请类型' && widget.type === 'radioV2');
+  }
+
+  /**
+   * Historical parameter names are not evidence of a workflow's business meaning.
+   * Resolve only an existing definition of the requested type, without modifying it.
+   */
+  private async definitionFor(applyTypeCode: number) {
+    if (!(applyTypeCode in APPROVAL_CODE_KEYS)) throw new BadRequestException('申请类型无效');
+    const keys = [...new Set([APPROVAL_CODE_KEYS[applyTypeCode], ...Object.values(APPROVAL_CODE_KEYS)])];
+    const seen = new Set<string>();
+    const mismatches: string[] = [];
+    for (const key of keys) {
+      const type = Number(Object.keys(APPROVAL_CODE_KEYS).find(candidate => APPROVAL_CODE_KEYS[Number(candidate)] === key));
+      const code = (await this.approvalCodeFor(type)).trim();
+      if (!code || seen.has(code)) continue;
+      seen.add(code);
+      const definition = await this.readDefinition(code);
+      if (this.definitionMatches(applyTypeCode, definition.approvalName, definition.widgets)) return definition;
+      mismatches.push(definition.approvalName);
+    }
+    throw new ConflictException(
+      `「${APPROVAL_TYPE_LABEL[applyTypeCode]}」缺少匹配的飞书审批定义` +
+      (mismatches.length ? `，现有配置实际为「${mismatches.join('」「')}」` : '') +
+      '，请管理员核对原系统审批流程配置',
+    );
+  }
+
+  async definitionFields(applyTypeCode: number): Promise<{
+    approvalName: string; fields: Array<Record<string, unknown>>; warnings: string[];
+  }> {
+    const definition = await this.definitionFor(applyTypeCode);
+    return { approvalName: definition.approvalName, fields: approvalFieldDescriptors(definition.widgets), warnings: [] };
+  }
+
+  async preflight(applyTypeCode: number, payload: Record<string, unknown>, identity: ApprovalIdentity) {
+    const definition = await this.definitionFor(applyTypeCode);
+    const built = buildLicenseApprovalForm(definition.widgets, payload, {
+      ...identity, createdAt: identity.createdAt ?? new Date(),
+    });
+    return { approvalName: definition.approvalName, fields: built.fields, missing: built.missing, errors: built.errors };
+  }
+
+  /**
+   * Approval attachment codes belong to the approval upload API. A storage URL,
+   * Drive token or IM file_key cannot be passed to attachmentV2.
+   */
+  private async approvalAttachmentCodes(payload: Record<string, unknown>, ownerId: string): Promise<string[]> {
+    const error = licenseAttachmentsError(payload.file_list, licenseUploadPrefix(ownerId));
+    if (error) throw new BadRequestException(error);
+    const attachments = (payload.file_list ?? []) as LicenseAttachment[];
+    if (attachments.length && !this.files) throw new ConflictException('申请文件存储服务尚未就绪');
+    const codes: string[] = [];
+    for (const attachment of attachments) {
+      const metadata = await this.files!.getFileMetadata(attachment.filePath);
+      if (!metadata || metadata.filePath !== attachment.filePath ||
+        Number(metadata.metadata?.contentLength) !== attachment.size) {
+        throw new BadRequestException('申请文件存储信息已变化，请重新上传');
+      }
+      const url = new URL(metadata.downloadURL);
+      if (url.protocol !== 'https:') throw new BadRequestException('申请文件下载地址无效');
+      const downloaded = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30000) });
+      if (!downloaded.ok) throw new ConflictException('申请文件读取失败，请重试');
+      const bytes = await downloaded.arrayBuffer();
+      if (bytes.byteLength !== attachment.size) throw new BadRequestException('申请文件实际大小与存储记录不一致');
+      const multipart = new FormData();
+      multipart.append('name', attachment.name);
+      multipart.append('type', 'attachment');
+      multipart.append('content', new Blob([bytes]), attachment.name);
+      const encoded = new Request('https://www.feishu.cn/approval/openapi/v2/file/upload', { method: 'POST', body: multipart });
+      const body = Buffer.from(await encoded.arrayBuffer());
+      const uploaded = await callLarkJson<{ code?: number; data?: { code?: string } }>(
+        { operation: 'approval.v2.file.upload', requiredScopes: ['approval:instance'] },
+        client => client.request({
+          method: 'POST', url: encoded.url,
+          headers: { 'Content-Type': encoded.headers.get('content-type')! },
+          // SDK request merges data objects. Keep multipart bytes intact at the axios boundary.
+          data: {}, transformRequest: [() => body],
+          maxBodyLength: body.byteLength, timeout: 30000,
+        }),
+      );
+      if (!uploaded.data?.code) throw new ConflictException('飞书审批文件上传未返回附件标识');
+      codes.push(uploaded.data.code);
+    }
+    return codes;
   }
 
   // ---------- 实例发起 ----------
-
-  /** 组装创建实例的 form 控件值（JSON 字符串）。 */
-  private instanceForm(values: LicenseFormValues): string {
-    return JSON.stringify([
-      { id: 'widget_license_code', type: 'input', value: values.licenseCode },
-      { id: 'widget_apply_type', type: 'input', value: values.applyTypeName },
-      { id: 'widget_software_type', type: 'input', value: values.softwareTypeName },
-      { id: 'widget_pro_name', type: 'input', value: values.proName },
-      { id: 'widget_subsystem', type: 'input', value: values.subsystemName },
-      { id: 'widget_park_code', type: 'input', value: values.parkCode },
-      { id: 'widget_apply_user', type: 'input', value: values.applyUserName },
-      { id: 'widget_remark', type: 'textarea', value: values.remark },
-    ]);
-  }
-
   /**
    * 发起飞书审批实例：按申请类型路由到飞书后台既有审批流（不自建定义、不覆盖审批人）。
    * @returns instance_code，供调用方写回 dly_license_apply。
@@ -120,12 +221,28 @@ export class LicenseApprovalService {
     applyUserMiaodaId: string,
     applyUserName: string,
   ): Promise<string> {
-    const approvalCode = await this.approvalCodeFor(applyTypeCode);
-    if (!approvalCode)
-      throw new ConflictException(
-        `「${APPROVAL_TYPE_LABEL[applyTypeCode] ?? applyTypeCode}」的 approval_code 尚未配置，请管理员将飞书审批后台流程 code 写入系统参数 ${APPROVAL_CODE_KEYS[applyTypeCode] ?? 'license_approval_code_*'}`,
-      );
-    await this.assertDefinitionUsable(approvalCode, applyTypeCode);
+    const [saved] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, applyId));
+    if (!saved) throw new BadRequestException('授权申请不存在');
+    if (saved.applyStatus === 1 && saved.feishuInstanceCode) return saved.feishuInstanceCode;
+    if (![0, 5, 6].includes(saved.applyStatus)) throw new ConflictException('当前状态不可发起审批');
+    if (saved.applyTypeCode !== applyTypeCode) throw new ConflictException('申请类型已变更，请刷新后重试');
+    if (saved.applyUser && saved.applyUser !== applyUserMiaodaId) {
+      throw new ConflictException('请由原申请人重新发起审批，不能替换审批申请人身份');
+    }
+    const definition = await this.definitionFor(applyTypeCode);
+    const { approvalCode } = definition;
+    const payload = saved.applyPayload as Record<string, unknown>;
+    const hasAttachmentWidget = definition.widgets.some(widget => widget.name === '申请文件' && widget.type === 'attachmentV2');
+    const approvalFileCodes = hasAttachmentWidget ? await this.approvalAttachmentCodes(payload, applyUserMiaodaId) : [];
+    const built = buildLicenseApprovalForm(
+      definition.widgets, { ...payload, approval_file_codes: approvalFileCodes },
+      { ...values, createdAt: saved.createdAt, licenseCode: saved.licenseCode },
+    );
+    if (built.missing.length || built.errors.length) {
+      throw new BadRequestException([
+        ...(built.missing.length ? [`请补充审批必填信息「${built.missing.join('」「')}」`] : []), ...built.errors,
+      ].join('；'));
+    }
     const larkIds = await this.toLarkUserIds([applyUserMiaodaId]);
     const launcherLarkId = larkIds.get(applyUserMiaodaId);
     if (!launcherLarkId) throw new ConflictException('申请人账号无法关联飞书用户，无法发起审批');
@@ -136,8 +253,10 @@ export class LicenseApprovalService {
           data: {
             approval_code: approvalCode,
             user_id: launcherLarkId,
-            form: this.instanceForm(values),
-            // 审批人以飞书后台该流程定义态为准；表单控件值按定义态容错（多余控件被忽略）。
+            form: JSON.stringify(built.items),
+            // Stable across HTTP/local persistence failures, new after a rejected/canceled instance.
+            uuid: createHash('sha256').update(`${applyId}:${saved.feishuInstanceCode ?? 'initial'}`).digest('hex'),
+            // No approver, cc or node override is sent.
           },
         }),
     );
@@ -195,10 +314,11 @@ export class LicenseApprovalService {
     const nodeName = '飞书审批';
     let opinion = `实例状态：${status}`;
     if (status === 'APPROVED') {
-      patch.applyStatus = 3;
+      // Approval success alone is insufficient evidence that the license was issued.
+      patch.applyStatus = 1;
       patch.auditStatus = 3;
       action = 'approved';
-      opinion = '飞书审批全部通过';
+      opinion = '飞书审批全部通过，等待核实实际授权结果';
     } else if (status === 'REJECTED') {
       patch.applyStatus = 5;
       patch.auditStatus = 0;
@@ -231,7 +351,7 @@ export class LicenseApprovalService {
     const rows = await this.db
       .select({ id: licenseApply.id })
       .from(licenseApply)
-      .where(sql`${licenseApply.applyStatus} = 1 AND ${licenseApply.feishuInstanceCode} IS NOT NULL`)
+      .where(sql`${licenseApply.applyStatus} = 1 AND ${licenseApply.feishuStatus} = 'PENDING' AND ${licenseApply.feishuInstanceCode} IS NOT NULL`)
       .limit(batch);
     let changed = 0;
     for (const row of rows) {
@@ -250,9 +370,20 @@ export class LicenseApprovalService {
   async cancelInstance(applyId: string, operatorName: string, operatorMiaodaId: string): Promise<void> {
     const [row] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, applyId));
     if (!row) throw new BadRequestException('授权申请不存在');
-    if (row.applyStatus !== 1 || !row.feishuInstanceCode)
+    if (row.applyStatus !== 1 || row.feishuStatus !== 'PENDING' || !row.feishuInstanceCode)
       throw new ConflictException('仅审批中的申请可以撤回');
-    const approvalCode = await this.approvalCodeFor(row.applyTypeCode);
+    if (row.applyUser && row.applyUser !== operatorMiaodaId) {
+      throw new ConflictException('仅原申请人可以撤回自己的飞书审批');
+    }
+    const instance = await callLarkJson<{
+      code?: number; data?: { approval_code?: string; status?: string };
+    }>(
+      { operation: 'approval.v4.instance.get', requiredScopes: ['approval:instance:readonly'] },
+      client => client.approval.v4.instance.get({ path: { instance_id: row.feishuInstanceCode! } }),
+    );
+    if (instance.data?.status !== 'PENDING') throw new ConflictException('飞书审批状态已变化，请刷新后重试');
+    const approvalCode = instance.data.approval_code;
+    if (!approvalCode) throw new ConflictException('飞书实例未返回原审批定义，无法安全撤回');
     const larkIds = await this.toLarkUserIds([operatorMiaodaId]);
     const operatorLarkId = larkIds.get(operatorMiaodaId);
     if (!operatorLarkId) throw new ConflictException('当前账号无法关联飞书用户，无法撤回审批');
@@ -261,7 +392,7 @@ export class LicenseApprovalService {
       (client) =>
         client.approval.v4.instance.cancel({
           data: {
-            approval_code: approvalCode || row.feishuInstanceCode,
+            approval_code: approvalCode,
             instance_code: row.feishuInstanceCode,
             user_id: operatorLarkId,
           },

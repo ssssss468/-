@@ -14,6 +14,8 @@ export function licenseSubmissionError(values: Record<string, unknown>): string 
   if (!text('seller_user')) return '请先完善项目信息-合同信息-销售负责人';
   if (!text('pro_name') || !text('subsystem_id')) return '请输入子系统名称';
   if (!text('service_company')) return '请输入服务单位';
+  if (text('service_company').length > 200 || /[\u0000-\u001f\u007f]/.test(text('service_company')))
+    return '服务单位名称应为200字以内且不含控制字符';
   if (!text('contract_code')) return '请选择合同信息';
   if (visibility.mpgs && !text('mpgsType')) return '请选择MPGS类型';
   if (visibility.cloud && !text('cloudAccesstype')) return '请选择云门禁类型';
@@ -54,20 +56,21 @@ export function licenseSubmissionError(values: Record<string, unknown>): string 
     const selected = (functions ?? []) as string[];
     if (!selected.length && !text('other_func_name')) return '请选择申请功能或填写其他申请功能';
     if (selected.length > 1) {
-      if (selected.some(value => LICENSE_FUNC_EXCLUSIVE.slice(0, 3).includes(value))) return '此功能不允许与其他功能同时申请';
+      if (selected.some(value => LICENSE_FUNC_EXCLUSIVE.slice(0, 3).includes(value) ||
+        value === 'ACMS/MPGS/RPMS项目上线一点停(2.0)')) return '此功能不允许与其他功能同时申请';
       if (selected.includes('非艾支付支付服务')) return '【非艾支付支付服务】需单独申请';
       if (selected.some(value => value.includes('云托管服务'))) return '【云托管服务】需单独申请';
     }
     if (selected.includes('非艾支付支付服务') && !text('customer_private_flag')) return '请选择客户是否使用私人账号';
     if (selected.includes('【付费】MPGS反向寻车小程序') && !text('programs_type')) return '请选择关联小程序类型';
     const hasFiles = Array.isArray(values.file_list) && values.file_list.length > 0;
-    if (selected.includes('非艾支付渠道申请')) {
-      if (number('channel_apply_reason') === undefined) return '请选择非艾支付渠道申请原因';
+    if (selected.includes('非艾支付渠道申请') || selected.includes('非艾支付进件入口申请')) {
+      if (![0, 1, 2, 3, 4, 5, 6].includes(number('channel_apply_reason') ?? -1)) return '请选择非艾支付渠道申请原因';
       if (number('channel_apply_reason') === 6 && !text('remark')) return '请填写非艾支付渠道申请原因';
       if (!hasFiles) return '请上传申请文件';
     }
     if (selected.includes('支付渠道调整申请')) {
-      if (number('channel_adjust_reason') === undefined) return '请选择支付渠道调整申请原因';
+      if (![0, 1, 2, 3, 4, 5].includes(number('channel_adjust_reason') ?? -1)) return '请选择支付渠道调整申请原因';
       if (number('channel_adjust_reason') === 5 && !text('remark')) return '请填写支付渠道调整申请原因';
       if (!hasFiles) return '请上传申请文件';
     }
