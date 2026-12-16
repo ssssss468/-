@@ -558,17 +558,27 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                             *
                           </FormLabel>
                           <FormControl>
-                            <Input
-                              type="datetime-local"
-                              value={
-                                field.value ? dayjs(field.value).format('YYYY-MM-DDTHH:mm') : ''
-                              }
-                              onChange={(event) =>
-                                field.onChange(
-                                  event.target.value ? dayjs(event.target.value).toISOString() : '',
-                                )
-                              }
-                            />
+                            <div className="relative">
+                              <Input
+                                type="datetime-local"
+                                value={
+                                  field.value ? dayjs(field.value).format('YYYY-MM-DDTHH:mm') : ''
+                                }
+                                onChange={(event) =>
+                                  field.onChange(
+                                    event.target.value ? dayjs(event.target.value).toISOString() : '',
+                                  )
+                                }
+                              />
+                              {!field.value && (
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground"
+                                >
+                                  请选择时间
+                                </span>
+                              )}
+                            </div>
                           </FormControl>
                           <FormMessage />
                         </FormItem>
