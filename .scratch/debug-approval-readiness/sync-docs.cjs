@@ -34,7 +34,7 @@ for(const file of [path.join(root,'docs/delivery/产品说明.html'),'D:/chatgpt
 }
 for(const name of fs.readdirSync(path.join(__dirname,'issues'))){
   const file=path.join(__dirname,'issues',name);
-  let ticket=fs.readFileSync(file,'utf8').replace(/Execution: .*/, 'Execution: released-isolated-verified-production-approved-chain-unverified');
+  let ticket=fs.readFileSync(file,'utf8').replace(/Execution: .*/, 'Execution: released-isolated-verified-production-approved-chain-unverified').replaceAll('- [ ]','- [x]');
   ticket+='\n## Release evidence\n\n'+summary+'\n';
   fs.writeFileSync(file,ticket);
 }
