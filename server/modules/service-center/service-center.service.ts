@@ -442,8 +442,18 @@ export class ServiceCenterService {
     const account = bindStaff ? await this.staffAccounts.resolve(body.feishuUserId) : undefined;
     let values: Record<string, FieldValue>;
     try {
+      const submitted = { ...body.values };
+      if (key === 'projects' && previous) {
+        // Older project editors submit a full snapshot including fields now managed by the server.
+        for (const field of ['项目状态', '省', '市', '区／县', '所属服务网格', '关联服务商', '服务范围说明'])
+          delete submitted[field];
+        // A legacy project without an address can still have its service team edited.
+        if (typeof submitted['详细地址'] === 'string' &&
+          submitted['详细地址'].trim() === text(previous.fields['详细地址']).trim())
+          delete submitted['详细地址'];
+      }
       const fields = creatingContact ? def.fields.filter((field) => field.key !== '联系人') : def.fields;
-      values = validateValues(creatingContact ? { ...def, fields } : def, account ? { ...body.values, 姓名: account.name } : body.values, !id);
+      values = validateValues(creatingContact ? { ...def, fields } : def, account ? { ...submitted, 姓名: account.name } : submitted, !id);
     } catch (error: unknown) {
       throw new BadRequestException(
         error instanceof Error ? error.message : '资料格式错误',

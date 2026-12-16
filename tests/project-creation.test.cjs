@@ -79,6 +79,23 @@ function setupFixture() {
   return { base, setup, index, writes };
 }
 const requestId = '5c6a5f47-8f52-4d94-9c30-4d1a25d79b7c';
+test('旧版表单可更新无地址项目的接单人，派生字段不会写入 Base', async () => {
+  const { base, setup, index, writes } = setupFixture();
+  const get = base.get;
+  base.get = async (table, id) => table === 'projects' && id === 'recExisting'
+    ? row(id, { 项目名称: '【演示】项目', 接单责任归属: '我方网格负责', 演示数据: true })
+    : get(table, id);
+  setup.resolve = async () => assert.fail('未修改地址，无需重新匹配网格');
+  const service = new ServiceCenterService(base, undefined, setup, index);
+  await service.save('projects', { requestId, values: {
+    项目名称: '【演示】项目', 项目状态: '状态待核实', 详细地址: '', 省: '广东省', 市: '佛山市',
+    '区／县': '南海区', 所属服务网格: ['recGrid'], 关联服务商: [],
+    项目指定接单负责人: ['recPerson'], 接单责任归属: '我方网格负责',
+  } }, 'recExisting', true);
+  assert.deepEqual(writes[0].fields['项目指定接单负责人'], ['recPerson']);
+  for (const field of ['项目状态', '详细地址', '省', '市', '区／县', '所属服务网格', '关联服务商'])
+    assert.equal(Object.hasOwn(writes[0].fields, field), false);
+});
 test('总部不需选择服务商；服务端自动派生行政区与网格，清除残留经销商人员', async () => {
   const { base, setup, index, writes } = setupFixture();
   const service = new ServiceCenterService(base, undefined, setup, index);

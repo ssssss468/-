@@ -59,7 +59,11 @@ export class ProjectSetupService {
         throw new BadRequestException('请选择售后责任归属：总部或经销商');
       if (owner === '我方网格负责') {
         values['售后负责经销商'] = [];
-        if (!previous || text(previous.fields['接单责任归属']) !== owner) values['项目指定接单负责人'] = [];
+        const designated = ids(values['项目指定接单负责人'])[0];
+        const previousDesignated = ids(previous?.fields['项目指定接单负责人'])[0];
+        if (!previous || (text(previous.fields['接单责任归属']) !== owner &&
+          (!designated || designated === previousDesignated)))
+          values['项目指定接单负责人'] = [];
       } else {
         const dealers = ids(merged['售后负责经销商']);
         if (dealers.length !== 1) throw new BadRequestException('请选择负责售后的经销商');

@@ -38,6 +38,7 @@ export function ProjectCreationFields({ values, setValues, labels, setLabels, on
   const profile = useCurrentUserProfile();
   const preferenceKey = profile.user_id ? `aiservice:project-dealer:${profile.user_id}:${demo ? 'demo' : 'formal'}` : '';
   const address = String(values['详细地址'] ?? '').trim();
+  const needsAddressMatch = !record || address !== String(record.values['详细地址'] ?? '').trim();
   const [debounced, setDebounced] = useState(address);
   const [touched, setTouched] = useState(false);
   const owner = String(values['接单责任归属'] ?? '');
@@ -49,7 +50,7 @@ export function ProjectCreationFields({ values, setValues, labels, setLabels, on
   const location = useQuery({
     queryKey: ['project-address', debounced, demo],
     queryFn: () => serviceCenter.resolveProjectAddress(debounced, demo),
-    enabled: debounced.length >= 5 && address === debounced,
+    enabled: needsAddressMatch && debounced.length >= 5 && address === debounced,
     staleTime: 60_000,
     retry: false,
   });
@@ -60,7 +61,7 @@ export function ProjectCreationFields({ values, setValues, labels, setLabels, on
     retry: false,
   });
   const current = location.data?.address === address && address === debounced;
-  const gridReady = current && Boolean(location.data?.gridId) && !location.isError;
+  const gridReady = !needsAddressMatch || (current && Boolean(location.data?.gridId) && !location.isError);
   const providerReady = !dealer || Boolean(provider.data && !provider.isError
     && provider.data.values['准入状态'] !== '暂停合作');
   const valid = Boolean(String(values['项目名称'] ?? '').trim() && gridReady
@@ -85,12 +86,13 @@ export function ProjectCreationFields({ values, setValues, labels, setLabels, on
           onChange={(event) => set('项目名称', event.target.value)} placeholder="填写项目名称" />
       </div>
       <div className="editor-field">
-        <Label htmlFor="project-create-address">详细地址<span className="required-mark"> *</span></Label>
+        <Label htmlFor="project-create-address">详细地址{needsAddressMatch && <span className="required-mark"> *</span>}</Label>
         <Textarea id="project-create-address" rows={3} maxLength={200} value={String(values['详细地址'] ?? '')}
           onChange={(event) => set('详细地址', event.target.value)} onBlur={() => setTouched(true)}
           placeholder="填写城市、区县、镇街及门牌号或具体项目地点" aria-describedby="project-create-address-result" />
         <div id="project-create-address-result" className="project-address-result" aria-live="polite">
-          {location.isFetching ? <><Skeleton className="h-3 w-32" /><span>正在识别地址与网格</span></>
+          {!needsAddressMatch ? <span>{record?.labels['所属服务网格']?.join('、') || '暂无服务网格'}</span>
+            : location.isFetching ? <><Skeleton className="h-3 w-32" /><span>正在识别地址与网格</span></>
             : current && location.data ? <span className={location.data.issue ? 'inline-error' : ''}>
               {[location.data.province, location.data.city, location.data.district, location.data.town].filter(Boolean).join(' / ')}
               {' · '}{location.data.gridName || location.data.issue}
@@ -110,7 +112,15 @@ export function ProjectCreationFields({ values, setValues, labels, setLabels, on
           </label>
         </RadioGroup>
       </fieldset>
-      {owner === '我方网格负责' && <p className="project-auto-summary">服务商：艾科智泊 · 由项目服务网格分配接单负责人</p>}
+      {owner === '我方网格负责' && <p className="project-auto-summary">服务商：艾科智泊 · 默认由项目服务网格分配接单负责人</p>}
+      {record && owner === '我方网格负责' && <div className="editor-field">
+        <Label>项目指定接单负责人</Label>
+        <LinkPicker target="staff" label="选择项目指定接单负责人" value={personId ? [personId] : []}
+          labels={labels['项目指定接单负责人']} scope={{ status: '在岗' }} onChange={(selected, names) => {
+            set('项目指定接单负责人', selected);
+            setLabels((old) => ({ ...old, 项目指定接单负责人: names }));
+          }} />
+      </div>}
       {dealer && <div className="project-dealer-fields">
         <div className="editor-field">
           <Label>经销商<span className="required-mark"> *</span></Label>
