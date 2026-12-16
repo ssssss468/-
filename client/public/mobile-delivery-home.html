@@ -315,13 +315,6 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
 
   <div class="home-wrap">
     <div style="margin-bottom:16px;padding:12px;background:#fff6e8" id="environmentNotice"></div>
-    <div class="home-hello">当前登录人员 <b id="helloUser">正在读取身份…</b></div>
-    <p class="list-status">管理权限内全部已提交交付工单，包含PC和手机创建的记录。</p>
-    <nav class="scope-links" aria-label="正式工单入口">
-      <a id="myTasksLink" target="_parent">本人执行任务</a>
-      <a id="pcListLink" target="_parent">PC交付工单</a>
-    </nav>
-
     <!-- 创建工单 -->
     <button class="mod-card" id="cardCreate" type="button" disabled>
       <span class="icon create">
@@ -334,14 +327,9 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
       <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
     </button>
 
-    <div class="list-tools">
-      <h2 class="list-title" id="listTitle">已提交工单</h2>
-      <button type="button" class="list-refresh" id="btnRefreshTickets">刷新列表</button>
-    </div>
-    <p class="list-status" id="listStatus" role="status" aria-live="polite"></p>
-    <div id="ticketList" aria-busy="true"></div>
-
-    <div class="foot-note" id="footNote"></div>
+    <p class="list-status" id="listStatus" role="status" aria-live="polite" hidden></p>
+    <button type="button" class="list-refresh" id="btnRetryTickets" hidden>重新加载</button>
+    <div id="ticketList" aria-label="交付工单列表" aria-busy="true"></div>
   </div>
 </div>
 
@@ -829,7 +817,7 @@ async function loadSubmittedTickets(){
   var signal=listRequest.signal;
   submittedList.loading=true; submittedList.error=''; submittedList.updatedAt=null;
   submittedList.canManage=false; submittedList.total=0; sessionTickets=[];
-  CURRENT_USER={id:'',name:''}; $('helloUser').textContent='正在读取身份…';
+  CURRENT_USER={id:'',name:''};
   renderTickets();
   try {
     if(!IS_MIAODA_ORIGIN) throw new Error('本地文件不读取正式工单，请打开线上建单入口');
@@ -837,7 +825,6 @@ async function loadSubmittedTickets(){
     if(seq!==listSequence) return;
     if(!context || typeof context.canManage!=='boolean') throw new Error('登录身份返回格式异常，请重试');
     CURRENT_USER={id:context.userId || context.staffId || '',name:context.staffName || '已登录账号（尚未绑定执行档案）'};
-    $('helloUser').textContent=CURRENT_USER.name;
     if(!context.canManage){
       var forbidden=new Error('此列表仅管理员或交付经理可查看，请进入本人执行任务');
       forbidden.status=403; throw forbidden;
@@ -863,7 +850,7 @@ async function loadSubmittedTickets(){
   } catch(error){
     if(seq!==listSequence || error.name==='AbortError') return;
     sessionTickets=[]; submittedList.total=0; submittedList.error=error.message || '工单读取失败，请重试';
-    if(error.status===401){CURRENT_USER={id:'',name:''};$('helloUser').textContent='请重新登录';}
+    if(error.status===401){CURRENT_USER={id:'',name:''};}
     if(error.status===401 || error.status===403) submittedList.canManage=false;
   } finally {
     if(seq===listSequence){submittedList.loading=false;renderTickets();}
@@ -879,16 +866,14 @@ function showView(name){
 }
 function renderTickets(){
   var box = $('ticketList');
-  var title = $('listTitle');
   box.setAttribute('aria-busy',String(submittedList.loading));
   $('cardCreate').disabled=!submittedList.canManage || submittedList.loading;
-  $('btnRefreshTickets').disabled=submittedList.loading;
-  $('btnRefreshTickets').textContent=submittedList.loading?'正在刷新…':'刷新列表';
-  title.textContent='已提交工单'+(!submittedList.loading && !submittedList.error?'（'+submittedList.total+'条）':'');
+  $('btnRetryTickets').hidden=!submittedList.error || submittedList.loading;
   var info=$('listStatus');
   info.classList.toggle('list-error',!!submittedList.error);
   info.setAttribute('role',submittedList.error?'alert':'status');
-  info.textContent=submittedList.loading?'正在读取服务端工单…':submittedList.error || (submittedList.updatedAt?'已读取最新记录 · '+formatDate(submittedList.updatedAt):'');
+  info.hidden=!submittedList.loading && !submittedList.error;
+  info.textContent=submittedList.loading?'正在加载工单…':submittedList.error || '';
   if(submittedList.loading || submittedList.error){
     box.replaceChildren();
     return;
@@ -1655,7 +1640,7 @@ $('btnGoList').addEventListener('click', function(){
 $('btnGoPc').addEventListener('click', function(){
   window.parent.location.assign(MIAODA_APP_BASE+'/delivery/tickets/delivery');
 });
-$('btnRefreshTickets').addEventListener('click',function(){void loadSubmittedTickets();});
+$('btnRetryTickets').addEventListener('click',function(){void loadSubmittedTickets();});
 document.addEventListener('visibilitychange',function(){
   if(document.visibilityState==='visible' && $('viewList').style.display!=='none') void loadSubmittedTickets();
 });
@@ -1683,12 +1668,6 @@ function resetForm(){
 }
 
 /* ---------- 初始化 ---------- */
-$('myTasksLink').href=MIAODA_APP_BASE+'/delivery/m';
-$('pcListLink').href=MIAODA_APP_BASE+'/delivery/tickets/delivery';
-/* 合同与工单均读取正式服务端，身份和数据范围以服务端鉴权为准。 */
-$('footNote').innerHTML = IS_MIAODA_ORIGIN
-  ? '合同与PC使用同一ERP来源 · 工单列表及详情读取服务端最新记录'
-  : '本地文件仅供页面预览，不读取或提交正式工单';
 sheet.init();
 /* 工单详情浮层：关闭按钮 + 点遮罩关闭 */
 $('dtClose').addEventListener('click', closeTicketDetail);

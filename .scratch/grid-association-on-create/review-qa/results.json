@@ -1,0 +1,34 @@
+{
+  "scope": "真实组件+隔离HTTP，不是生产建档",
+  "checks": [
+    "其他页新建对象无需在当前候选页即可选中并提交",
+    "502带creationMayExist的创建结果关闭重开保留填写与UUID",
+    "刷新后重新打开仍恢复待决请求",
+    "重试提交相同UUID和完整payload",
+    "明确成功后清理待决请求"
+  ],
+  "creations": [
+    {
+      "requestId": "2d96cd37-022c-42f1-a59e-ca7e1e5d74cd",
+      "revision": 1,
+      "projectRecordId": "recProject",
+      "name": "恢复同一正式子系统",
+      "softwareType": "ACMS",
+      "solutionTags": [
+        "出入口"
+      ],
+      "remark": ""
+    },
+    {
+      "requestId": "2d96cd37-022c-42f1-a59e-ca7e1e5d74cd",
+      "revision": 1,
+      "projectRecordId": "recProject",
+      "name": "恢复同一正式子系统",
+      "softwareType": "ACMS",
+      "solutionTags": [
+        "出入口"
+      ],
+      "remark": ""
+    }
+  ]
+}

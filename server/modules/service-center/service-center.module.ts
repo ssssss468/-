@@ -16,7 +16,7 @@ import { SubsystemCreateService } from './subsystem-create.service';
 import { SubsystemNumberService } from './subsystem-number.service';
 @Module({
   controllers: [ServiceCenterController, AdminPermissionsController],
-  exports: [BaseRepository, SubsystemCatalogService, SubsystemCreateService, SubsystemNumberService],
+  exports: [BaseRepository, SubsystemCatalogService, SubsystemCreateService, SubsystemNumberService, ProjectSetupService],
   providers: [
     ServiceCenterService,
     BaseRepository,
