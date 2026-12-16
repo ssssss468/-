@@ -1,3 +1,4 @@
+import { subsystemIdentity } from '../subsystem-display';
 import type { BriefingState } from './briefing';
 import type { ConstructionDocument, ConstructionDraft, ConstructionStep } from './construction-execution';
 import { debuggingTaskErrors, pointTime, type DebuggingDocument, type DebuggingDraft, type DebuggingTask, type DebuggingInspectionContext } from './debugging-execution';
@@ -42,9 +43,9 @@ export function constructionNodeComplete(doc: ConstructionDocument, draft: Const
 export function debuggingPhotoErrors(draft: DebuggingDraft, subsystems: DeliveryFieldDocument['subsystems']): string[] {
   return subsystems.flatMap(s => {
     const { rules, errors } = subsystemPhotoRules(s);
-    return [...errors.map(error => s.name + '：' + error), ...rules.flatMap(r => {
+    return [...errors.map(error => subsystemIdentity(s) + '：' + error), ...rules.flatMap(r => {
       const count = draft.files['sub:' + s.id + ':' + r.key]?.length ?? 0;
-      return (r.required && count < r.min) || count > r.max ? [s.name + '：' + r.name + ' ' + r.min + '–' + r.max + '张'] : [];
+      return (r.required && count < r.min) || count > r.max ? [subsystemIdentity(s) + '：' + r.name + ' ' + r.min + '–' + r.max + '张'] : [];
     })];
   });
 }

@@ -1,3 +1,4 @@
+import { subsystemIdentity } from '@shared/subsystem-display';
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { appendArrival } from '@shared/delivery-source/arrival-time';
 import {AcceptanceExecutionService} from './acceptance-execution.service';
@@ -210,7 +211,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   if(!preparationSave&&['depart','sign','save','temporary','task','receipt'].includes(cmd.action)){
    await this.readinessService?.requireReady(row);
    if(!doc.fields.values.subsystemIds.length)throw new BadRequestException('请先在当前调试任务中关联子系统，再开始调试执行');
-   const errors=doc.fields.values.subsystemIds.flatMap(id=>{const subsystem=doc.fields.subsystems.find(s=>s.id===id);return subsystem?subsystemPhotoRules(subsystem).errors.map(error=>subsystem.name+'：'+error):['子系统档案不可用：'+id];});
+   const errors=doc.fields.values.subsystemIds.flatMap(id=>{const subsystem=doc.fields.subsystems.find(s=>s.id===id);return subsystem?subsystemPhotoRules(subsystem).errors.map(error=>subsystemIdentity(subsystem)+'：'+error):['子系统档案不可用：'+id];});
    if(errors.length)throw new BadRequestException('请先核实关联子系统：'+errors.join('；'));
   }
   if(cmd.action==='correctArrival'){
