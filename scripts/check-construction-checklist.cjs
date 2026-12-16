@@ -89,6 +89,15 @@ function render(readOnly, count) {
     if (id.endsWith('/useExecutionGuard')) return { useExecutionGuard: () => {} };
     if (id.endsWith('/SubmissionFeedback')) return { SubmissionFeedback: () => null };
     if (id.endsWith('/NodeCompletionStatus')) return { NodeCompletionStatus: ({ complete }) => React.createElement('span',null,complete?'已完成':'未完成') };
+    if (id.endsWith('/ConstructionSaveHistory')) {
+      const historyFile = root + '/client/src/delivery/legacy/pages/ticket-detail/ConstructionSaveHistory.tsx';
+      const historyModule = new Module(historyFile, module);
+      historyModule.require = mod.require;
+      historyModule._compile(ts.transpileModule(fs.readFileSync(historyFile, 'utf8'), {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+      }).outputText, historyFile);
+      return historyModule.exports;
+    }
     if (id.endsWith('/AppointmentStep') || id.endsWith('/CheckinAction') || id.endsWith('/ArrivalRecord')) {
       return { __esModule: true, default: box, CheckinAction: box, ArrivalRecord: box };
     }
