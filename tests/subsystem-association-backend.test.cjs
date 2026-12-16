@@ -226,8 +226,8 @@ test('history preserves UUIDs and drafts, never sends base IDs to UUID lookup; m
 test('ordinary save blocks association/count mutations but permits unrelated edits with unchanged incomplete history; SQL creation is closed', async () => {
   const f = fixture(); f.row().deliveryFields.subsystemIds = [OLD]; f.db.state[getTableName(schema.serviceSubsystem)] = [];
   const current = await f.fields.get(ID);
-  await assert.rejects(f.fields.save(ID, { revision: 0, values: { ...current.values, subsystemIds: ['base:recS'] } }, 'owner'), /专用/);
-  await assert.rejects(f.fields.save(ID, { revision: 0, values: { ...current.values, subsystemCounts: [{ subsystemId: OLD, carparkCount: 1, channelCount: 1 }] } }, 'owner'), /数量/);
+  await assert.rejects(f.fields.save(ID, { revision: 0, values: { ...current.values, operatorInfo: '隔离测试管理方', subsystemIds: ['base:recS'] } }, 'owner'), /专用/);
+  await assert.rejects(f.fields.save(ID, { revision: 0, values: { ...current.values, operatorInfo: '隔离测试管理方', subsystemCounts: [{ subsystemId: OLD, carparkCount: 1, channelCount: 1 }] } }, 'owner'), /数量/);
   const saved = await f.fields.save(ID, { revision: 0, values: { ...current.values, operatorInfo: '普通联系人资料更新' } }, 'owner');
   assert.equal(saved.values.operatorInfo, '普通联系人资料更新'); assert.deepEqual(saved.values.subsystemIds, [OLD]);
   assert.equal(saved.subsystems[0].id, OLD);

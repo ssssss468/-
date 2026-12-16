@@ -20,7 +20,7 @@ export default function ProviderAssignmentDetails({ data }: { data: Details }) {
     ['省', v.province], ['市', v.city], ['区', v.district],
     ['经纬度', v.longitude !== null && v.latitude !== null ? `${v.longitude}, ${v.latitude}` : null],
     ['详细地址', v.serviceAddress], ['车场联系人', v.parkingContact], ['车场联系人联系方式', v.parkingContactPhone],
-    ['运营方／使用方', v.operatorInfo],
+    ['运营方/管理方', v.operatorInfo],
     ['项目负责人', d.projectManagerName], ['预期施工开始时间', v.plannedConstructionStart],
     ['预期施工结束时间', v.plannedConstructionEnd], ['施工服务商', person(v.constructionStaffId)], ['调试服务商', person(v.debugStaffId)],
     ['施工清单', v.constructionChecklistUrl ? <UniversalLink className="break-all text-primary" to={v.constructionChecklistUrl} target="_blank" rel="noreferrer">点击查看文档</UniversalLink> : null],

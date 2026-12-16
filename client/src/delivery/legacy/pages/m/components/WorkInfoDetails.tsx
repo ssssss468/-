@@ -24,6 +24,7 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
     ['当前节点', context.currentNode ? DELIVERY_NODE_LABELS[context.currentNode] : null],
     ['项目名称', work.projectName],
     ['服务地址', work.serviceAddress],
+    ['运营方/管理方', info?.operatorInfo],
     ['车场联系人', info?.parkingContact],
     ['车场联系人联系方式', info?.parkingContactPhone],
     ['项目负责人', info?.projectManagerName],

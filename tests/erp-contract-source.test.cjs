@@ -71,7 +71,7 @@ function createInput(source, changes = {}) {
     contractId, needConstruction: false, debugMode: 'none',
     source: { salesUserId: source.salesUserId, salesName: source.salesName, serviceLevel: '', acceptanceRequirement: source.acceptanceRequirement },
     values: readDeliveryFieldValues({ province: '广东省', city: '佛山市', district: '禅城区',
-      serviceAddress: '测试地址', longitude: 113, latitude: 22, parkingContact: '测试联系人', parkingContactPhone: '123' }),
+      serviceAddress: '测试地址', longitude: 113, latitude: 22, parkingContact: '测试联系人', parkingContactPhone: '123', operatorInfo: '隔离测试管理方' }),
     ...changes,
   };
 }

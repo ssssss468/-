@@ -11,6 +11,7 @@ export interface MobileWorkRecord {
 
 /** Read-only operational information for staff assigned to this work order. */
 export interface MobileWorkInfo {
+  operatorInfo?: string | null;
   parkingContact: string | null;
   parkingContactPhone: string | null;
   plannedConstructionStart: string | null;

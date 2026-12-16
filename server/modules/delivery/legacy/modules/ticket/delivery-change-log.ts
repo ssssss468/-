@@ -12,7 +12,7 @@ const FIELD_LABELS = {
   serviceAddress: '详细地址',
   longitude: '经度',
   latitude: '纬度',
-  operatorInfo: '运营方/使用方',
+  operatorInfo: '运营方/管理方',
   operatorPhone: '运营方/使用方联系方式',
   parkingContact: '车场联系人',
   parkingContactPhone: '车场联系人联系方式',

@@ -12,6 +12,7 @@ import {
   SERVICE_LEVELS,
   ACCEPTANCE_REQUIREMENT_LABELS,
   deliveryFieldValuesSchema,
+  editableDeliveryFieldValuesSchema,
   type DeliveryFieldDocument,
   type DeliveryFieldValues,
   type DeliveryProjectManager,
@@ -124,7 +125,7 @@ function DeliveryFieldsForm({
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
   const form = useForm<FormInput, unknown, DeliveryFieldValues>({
-    resolver: zodResolver(deliveryFieldValuesSchema),
+    resolver: zodResolver(editableDeliveryFieldValuesSchema),
     defaultValues: {
       ...document.values,
       serviceLevel:
@@ -508,16 +509,16 @@ function DeliveryFieldsForm({
                   name="operatorInfo"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>运营方/使用方</FormLabel>
+                      <FormLabel>运营方/管理方 *</FormLabel>
                       <FormControl>
-                        <Input {...field} value={field.value ?? ''} />
+                        <Input {...field} value={field.value ?? ''} maxLength={2000} aria-required="true" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               ) : (
-                <ReadField label="运营方/使用方" value={document.values.operatorInfo} />
+                <ReadField label="运营方/管理方" value={document.values.operatorInfo} />
               )}
               {input('parkingContact', '车场联系人')}
               {input('parkingContactPhone', '车场联系人联系方式')}
