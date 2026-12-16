@@ -125,10 +125,13 @@ assert(!render('inspection', normal, internal, { debugMode: 'onsite', signed:fal
 assert(!render('inspection', normal, internal, { debugMode: 'remote', signed:false }).includes('前往签到后填写资料'));
 assert(!render('inspection', normal, external).includes('前往签到后填写资料'));
 const subsystems = [
-  { id: 'parking', name: '停车系统', productType: '停车收费系统', parkcode: 'P1', systemSoftware: 'PMS' },
-  { id: 'access', name: '门禁系统', productType: '人行门禁系统', parkcode: '', systemSoftware: 'ACS' },
+  { id: 'parking', number:'SYS-202612-000001', name: '停车系统', productType: '停车收费系统', parkcode: 'P1', systemSoftware: 'PMS' },
+  { id: 'access', number:'SYS-202612-000002', name: '门禁系统', productType: '人行门禁系统', parkcode: '', systemSoftware: 'ACS' },
 ];
 html = render('devices', { values: {}, files: {} }, internal, { subsystems });
+assert(html.includes('<strong>SYS-202612-000001</strong>'));
+assert(html.includes('<strong>SYS-202612-000002</strong>'));
+assert(html.includes('历史记录名称'));
 assert(html.includes('车场调试说明'));
 assert(html.includes('系统调试说明'));
 assert(html.includes('请填写该车场整体调试情况'));
