@@ -1,0 +1,75 @@
+{
+  "at": "2026-12-16T13:26:45.365Z",
+  "checks": [
+    {
+      "width": 320,
+      "url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/start",
+      "heading": "工单服务",
+      "links": [
+        {
+          "href": "/app/app_17jva2s4uvj/delivery/m/create",
+          "title": "创建工单填写服务信息，提交新工单",
+          "height": 113.33333587646484
+        },
+        {
+          "href": "/app/app_17jva2s4uvj/delivery/m",
+          "title": "我的工单查看本人任务，继续办理工单",
+          "height": 113.33333587646484
+        }
+      ],
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/start",
+      "heading": "工单服务",
+      "links": [
+        {
+          "href": "/app/app_17jva2s4uvj/delivery/m/create",
+          "title": "创建工单填写服务信息，提交新工单",
+          "height": 112
+        },
+        {
+          "href": "/app/app_17jva2s4uvj/delivery/m",
+          "title": "我的工单查看本人任务，继续办理工单",
+          "height": 112
+        }
+      ],
+      "overflow": false
+    },
+    {
+      "width": 430,
+      "url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/start",
+      "heading": "工单服务",
+      "links": [
+        {
+          "href": "/app/app_17jva2s4uvj/delivery/m/create",
+          "title": "创建工单填写服务信息，提交新工单",
+          "height": 112
+        },
+        {
+          "href": "/app/app_17jva2s4uvj/delivery/m",
+          "title": "我的工单查看本人任务，继续办理工单",
+          "height": 112
+        }
+      ],
+      "overflow": false
+    },
+    "正式创建入口直接打开真实表单",
+    "创建链接整页刷新仍直接进入表单",
+    "正式表单取消返回首页",
+    {
+      "mywork": {
+        "heading": "我的工单",
+        "back": true,
+        "count": "共 28 条",
+        "overflow": false,
+        "error": false
+      }
+    },
+    "本人列表返回客户端且最终入口刷新正常"
+  ],
+  "businessWrites": 0,
+  "notifications": 0,
+  "realPhone": false
+}

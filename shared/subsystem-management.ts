@@ -1,0 +1,48 @@
+import { z } from 'zod';
+import type { BusinessRecord } from './api.interface';
+
+export const SOFTWARE_SYSTEM_OPTIONS = [
+  '停车收费系统', '车位引导系统', '路边停车系统', '人行门禁系统',
+] as const;
+export type SoftwareSystem = (typeof SOFTWARE_SYSTEM_OPTIONS)[number];
+export const SOFTWARE_TYPES_BY_SYSTEM: Record<SoftwareSystem, readonly string[]> = {
+  停车收费系统: [
+    '智汇云', 'ACMS', '智泊云', 'MQTT/嵌入式', '充电平台', '汇泽云', '通通系统',
+    '定制固件三方系统', 'TCP对接三方系统', 'SDK对接三方系统',
+  ],
+  车位引导系统: ['MPGS', 'PGS-SCS', 'PGS', 'P600', 'P500'],
+  路边停车系统: ['RPMS', '全域管理平台', '城市诱导'],
+  人行门禁系统: ['本地门禁', '云门禁'],
+};
+export const SOLUTION_OPTIONS = ['出入口', '车位引导', '人行门禁', '充电', '城市停车', '其他'] as const;
+export const SUBSYSTEM_NUMBER_PATTERN = /^SYS-\d{6}-\d{6,}$/;
+
+export const createSubsystemSchema = z.object({
+  requestId: z.string().uuid(),
+  projectId: z.string().regex(/^rec[a-zA-Z0-9]+$/, '请选择有效的所属项目'),
+  softwareSystem: z.enum(SOFTWARE_SYSTEM_OPTIONS),
+  softwareType: z.string().trim().min(1, '请选择软件类型').max(100),
+  solution: z.union([z.enum(SOLUTION_OPTIONS), z.literal('')]).optional().default(''),
+  note: z.string().trim().max(2000, '备注最多2000字').optional().default(''),
+}).strict().superRefine((body, context) => {
+  if (!SOFTWARE_TYPES_BY_SYSTEM[body.softwareSystem].includes(body.softwareType)) {
+    context.addIssue({ code: 'custom', path: ['softwareType'], message: '软件类型不属于所选软件系统' });
+  }
+});
+export type CreateSubsystemRequest = z.input<typeof createSubsystemSchema>;
+export type ValidCreateSubsystemRequest = z.output<typeof createSubsystemSchema>;
+export interface SubsystemCreateOptions {
+  projects: { id: string; name: string; number?: string }[];
+  hasMore: boolean;
+  nextCursor?: string;
+  softwareSystems: typeof SOFTWARE_SYSTEM_OPTIONS;
+  softwareTypes: typeof SOFTWARE_TYPES_BY_SYSTEM;
+  solutions: typeof SOLUTION_OPTIONS;
+  readOnly: false;
+}
+export interface SubsystemCreateResult {
+  requestId: string;
+  number: string;
+  record: BusinessRecord;
+  reused: boolean;
+}

@@ -19,6 +19,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import {
   constructionCommandSchema,
+  constructionCustomerEvaluationSchema,
   constructionStateSchema,
   CONSTRUCTION_BASE_REQUIREMENTS,
   type ConstructionDocument,
@@ -88,8 +89,9 @@ export class ConstructionExecutionService {
       revision: row.deliveryRevision ?? 0,
       appointmentAt: row.appointmentAt?.toISOString() ?? null,
       state,
-      needsCustomer:
-        fields.debugMode === 'none' && fields.source.acceptanceRequirement === 'online',
+      needsCustomer: true,
+      customerIncludesAcceptance:
+        fields.debugMode === 'none' && fields.source.acceptanceRequirement === 'offline_ours',
       requirementsReady: !budget.error,
       requirements: [...CONSTRUCTION_BASE_REQUIREMENTS, ...photos],
       budgetItems: budget.items,
@@ -142,11 +144,10 @@ export class ConstructionExecutionService {
     if(body.action==='qr'){
       const doc = await this.get(id);
       if (body.revision !== doc.revision) throw new ConflictException('工单已更新，请刷新后重试');
-      if(!doc.needsCustomer)throw new BadRequestException('本工单无需施工扫码验收');
       if(state.customerToken)return doc;
       state.customerToken=randomBytes(32).toString('hex');
       await this.persist(row,state,{updatedBy:operatorId},doc.revision);
-      await this.support.writeLog(id,'construction_acceptance_qr','生成施工客户验收二维码（未提交，不推进流程）',operatorId);
+      await this.support.writeLog(id,'construction_acceptance_qr','生成施工客户评价二维码（未提交，不推进流程）',operatorId);
       return this.get(id);
     }
     if (state.completedAt || state.submittedAt)
@@ -274,7 +275,7 @@ export class ConstructionExecutionService {
     const submission = state.submissions.at(-1);
     const submittedAt = submission?.submittedAt ?? state.submittedAt;
     let reason = !submittedAt ? '历史施工提交快照缺失，只能更正当前结论的说明' : '';
-    if (state.customerReceivedAt) reason = '客户已确认施工验收，只能更正当前结论的说明';
+    if (state.customerReceivedAt) reason = '客户已提交施工评价，只能更正当前结论的说明';
     if (state.review.result === 'rejected' && (!submission || JSON.stringify(state.draft) !== JSON.stringify(submission.draft)))
       reason = '施工整改资料已变更或原提交快照缺失，请等待重新提交；当前只能更正审核说明';
     const values = readDeliveryFieldValues(row.deliveryFields);
@@ -399,14 +400,28 @@ export class ConstructionExecutionService {
       ticketNo: row.ticketNo,
       projectName: fields.projectName,
       receivedAt: state.customerReceivedAt,
-      ready: !!state.submittedAt&&row.status==='pending_customer_acceptance',
+      ready: !!state.submittedAt && row.currentNode === 'construction' && row.status==='pending_customer_acceptance' && state.review?.result === 'approved',
+      includesAcceptance: fields.debugMode === 'none' && fields.source.acceptanceRequirement === 'offline_ours',
+      evaluation: state.customerEvaluation,
     };
   }
-  async confirmCustomer(id: string, token: string): Promise<CustomerAcceptanceView> {
+  async confirmCustomer(id: string, token: string, input?: unknown): Promise<CustomerAcceptanceView> {
     const { row, state } = await this.customerRow(id, token);
     if (state.customerReceivedAt) return this.customerView(id, token);
-    if (row.status !== 'pending_customer_acceptance')
-      throw new BadRequestException('当前不能确认客户验收');
+    if (row.currentNode !== 'construction' || row.status !== 'pending_customer_acceptance' || !state.submittedAt || state.review?.result !== 'approved')
+      throw new BadRequestException('当前不能确认客户评价，请等待施工资料提交并审核通过');
+    const parsed = constructionCustomerEvaluationSchema.safeParse(input ?? {});
+    if (!parsed.success) throw new BadRequestException('客户评价内容格式不正确或超出长度要求');
+    const fields = await this.fields.get(id);
+    const includesAcceptance = fields.debugMode === 'none' && fields.source.acceptanceRequirement === 'offline_ours';
+    if (includesAcceptance) {
+      if (!parsed.data.acceptor || !parsed.data.acceptanceResult || !parsed.data.handoverNote)
+        throw new BadRequestException('请填写验收人、验收结果和移交内容说明');
+      if (parsed.data.acceptanceNormal !== '是') throw new BadRequestException('验收异常须先完成整改');
+      if (!Number.isFinite(Date.parse(parsed.data.acceptanceAt))) throw new BadRequestException('请填写有效验收时间');
+      if (!Number.isFinite(Number(parsed.data.acceptanceMinutes)) || !(Number(parsed.data.acceptanceMinutes) > 0)) throw new BadRequestException('客户评价时长须为大于0的有效数字');
+    }
+    state.customerEvaluation = includesAcceptance ? parsed.data : constructionCustomerEvaluationSchema.parse({ comment: parsed.data.comment });
     state.customerReceivedAt = new Date().toISOString();
     state.completedAt = state.customerReceivedAt;
     await this.persist(row, state, await this.nextNode(id), row.deliveryRevision ?? 0);
@@ -414,7 +429,7 @@ export class ConstructionExecutionService {
     await this.support.writeLog(
       id,
       'construction_customer_acceptance',
-      '客户扫码提交验收信息，施工执行完成',
+      includesAcceptance ? '客户扫码提交施工评价及我方模板验收信息，施工执行完成' : '客户扫码提交施工评价，施工执行完成',
       null,
     );
     return this.customerView(id, token);

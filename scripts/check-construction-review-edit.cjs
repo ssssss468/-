@@ -106,10 +106,10 @@ function fixture(options={}) {
 let checks=0;
 async function check(name,action) {await action();checks++;console.log('PASS '+name);}
 (async()=>{
-  await check('initial approval remains editable after entering debugging and same request is idempotent',async()=>{
+  await check('initial approval awaits customer evaluation and same request remains editable and idempotent',async()=>{
     const test=fixture();
     const first=await test.review(true);
-    assert.equal(test.row.currentNode,'debugging');
+    assert.equal(test.row.currentNode,'construction');
     assert.equal(first.canReview,true);
     assert.equal(first.canChangeResult,true);
     assert.equal(first.reviewMode,'amend');
@@ -133,7 +133,7 @@ async function check(name,action) {await action();checks++;console.log('PASS '+n
     await test.review(false,'资料需补正');
     assert.equal(test.effects.reviewEnqueues.length,1);
     await test.review(true,'核对原提交资料后通过');
-    assert.equal(test.row.currentNode,'debugging');
+    assert.equal(test.row.currentNode,'construction');
     assert.equal(test.row.constructionExecution.submittedAt,submittedAt);
     assert.equal(test.row.constructionExecution.submissions.length,1);
     assert.equal(test.row.constructionExecution.submissions[0].review.result,'approved');
@@ -142,6 +142,7 @@ async function check(name,action) {await action();checks++;console.log('PASS '+n
   await check('same conclusion reason correction preserves downstream state and acceptance effects',async()=>{
     const test=fixture({debugMode:'none',acceptance:'offline_customer'});
     await test.review(true);
+    await test.service.confirmCustomer(test.row.id,test.row.constructionExecution.customerToken,{});
     assert.equal(test.effects.acceptancePlans,1);
     const after={node:test.row.currentNode,status:test.row.status,handler:test.row.handlerStaffId,completedAt:test.row.constructionExecution.completedAt};
     await test.review(true,'补充审核说明');
@@ -195,10 +196,10 @@ async function check(name,action) {await action();checks++;console.log('PASS '+n
     await test.review(false,'更正旧原因');
     assert.equal(test.row.status,'in_progress');
   });
-  await check('automatically completed no-downstream branch can amend but human acceptance stays protected',async()=>{
+  await check('approved no-acceptance branch still awaits customer evaluation and may be returned before customer submission',async()=>{
     const test=fixture({debugMode:'none',acceptance:'none'});
     await test.review(true);
-    assert.equal(test.row.status,'completed');
+    assert.equal(test.row.status,'pending_customer_acceptance');
     await test.review(false,'原施工影像需核实');
     assert.equal(test.row.status,'in_progress');
     assert.equal(test.row.closedAt,null);
@@ -269,7 +270,7 @@ async function check(name,action) {await action();checks++;console.log('PASS '+n
     assert.equal(test.effects.writes,writes);
     assert.equal(test.effects.reviewEnqueues.length,0);
     await test.review(true,'保留原结论，补充核验说明');
-    assert.equal(test.row.currentNode,'debugging');
+    assert.equal(test.row.currentNode,'construction');
     assert.equal(test.row.constructionExecution.reviewHistory.at(-1).next.reason,'保留原结论，补充核验说明');
   });
   for(const [name,patch] of [

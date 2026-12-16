@@ -1,0 +1,84 @@
+[
+  {
+    "scene": "construction",
+    "width": 390,
+    "overflow": false,
+    "node": [
+      {
+        "text": "6客户评价未完成",
+        "x": 255.77084350585938,
+        "right": 361.3229293823242
+      }
+    ]
+  },
+  {
+    "scene": "debugging",
+    "width": 390,
+    "overflow": false,
+    "node": [
+      {
+        "text": "查看调试客户评价待客户扫码",
+        "x": 28.666667938232422,
+        "right": 361.3333549499512
+      },
+      {
+        "text": "6客户评价未完成",
+        "x": 204,
+        "right": 280
+      }
+    ]
+  },
+  {
+    "scene": "construction-customer",
+    "width": 390,
+    "overflow": false,
+    "node": [
+      {
+        "text": "确认并提交客户评价",
+        "x": 24,
+        "right": 183.33334350585938
+      }
+    ]
+  },
+  {
+    "scene": "construction",
+    "width": 1280,
+    "overflow": false,
+    "node": [
+      {
+        "text": "6客户评价未完成",
+        "x": 838.8854370117188,
+        "right": 1236.0000305175781
+      }
+    ]
+  },
+  {
+    "scene": "debugging",
+    "width": 1280,
+    "overflow": false,
+    "node": [
+      {
+        "text": "查看调试客户评价待客户扫码",
+        "x": 28.666667938232422,
+        "right": 1236.00004196167
+      },
+      {
+        "text": "6客户评价未完成",
+        "x": 428.66668701171875,
+        "right": 504.66668701171875
+      }
+    ]
+  },
+  {
+    "scene": "construction-customer",
+    "width": 1280,
+    "overflow": false,
+    "node": [
+      {
+        "text": "确认并提交客户评价",
+        "x": 420.3333435058594,
+        "right": 579.6666870117188
+      }
+    ]
+  }
+]

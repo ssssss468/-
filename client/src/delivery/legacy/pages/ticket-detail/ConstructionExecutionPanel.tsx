@@ -104,7 +104,7 @@ export default function ConstructionExecutionPanel({
         .then((value) => {
           if (active) setQr(value);
         })
-        .catch(() => toast.error('验收二维码生成失败，请刷新重试'));
+        .catch(() => toast.error('客户评价二维码生成失败，请刷新重试'));
     return () => {
       active = false;
     };
@@ -150,7 +150,7 @@ export default function ConstructionExecutionPanel({
     },
   });
   const qrAttempted=useRef(false);
-  useEffect(()=>{if(stage!=='customer'){qrAttempted.current=false;return;}if(!readOnly&&doc?.needsCustomer&&!doc.state.customerToken&&!doc.state.customerReceivedAt&&!mutation.isPending&&!qrAttempted.current){qrAttempted.current=true;mutation.mutate({action:'qr',revision:doc.revision});}},[stage,doc?.needsCustomer,doc?.state.customerToken,readOnly,mutation.isPending]);
+  useEffect(()=>{if(stage!=='customer'){qrAttempted.current=false;return;}if(!readOnly&&!reviewAccess&&ticket.currentNode==='construction'&&!doc?.state.completedAt&&!['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)&&doc?.needsCustomer&&!doc.state.customerToken&&!doc.state.customerReceivedAt&&!mutation.isPending&&!qrAttempted.current){qrAttempted.current=true;mutation.mutate({action:'qr',revision:doc.revision});}},[stage,doc?.needsCustomer,doc?.state.customerToken,doc?.state.completedAt,readOnly,reviewAccess,ticket.currentNode,ticket.status,mutation.isPending]);
   const upload = useMutation({
     mutationFn: async ({ category, file }: { category: string; file: File }) => {
       const store = await getDataloom(),
@@ -236,29 +236,36 @@ export default function ConstructionExecutionPanel({
   }
   const materials = stage === 'execution' || stage === 'process' || stage === 'finish';
   const recordedAt = doc.state.signIn?.time ?? ticket.checkinAt;
-  const qrBlock = doc.needsCustomer ? (
+  const qrBlock = (
     <div className="space-y-3 text-sm">
       {doc.state.customerReceivedAt?<>
-        <p className="text-emerald-700">客户已确认验收</p>
-        <p>客户确认时间：{formatDateTime(doc.state.customerReceivedAt)}</p>
-        <p className="text-muted-foreground">施工执行已完成；交付工单后续验收资料由指定验收人员办理。</p>
+        <p className="text-emerald-700">客户评价已提交</p>
+        <p>客户评价时间：{formatDateTime(doc.state.customerReceivedAt)}</p>
+        {doc.state.customerEvaluation?.comment && <p>评价意见 {doc.state.customerEvaluation.comment}</p>}
+        {doc.state.customerEvaluation?.acceptor && <p>验收人 {doc.state.customerEvaluation.acceptor}</p>}
+        {doc.state.customerEvaluation?.acceptanceAt && <p>验收时间 {formatDateTime(doc.state.customerEvaluation.acceptanceAt)}</p>}
+        {doc.state.customerEvaluation?.acceptanceNormal && <p>是否验收正常 {doc.state.customerEvaluation.acceptanceNormal}</p>}
+        {doc.state.customerEvaluation?.acceptanceResult && <p>验收结果 {doc.state.customerEvaluation.acceptanceResult}</p>}
+        {doc.state.customerEvaluation?.handoverNote && <p>移交内容说明 {doc.state.customerEvaluation.handoverNote}</p>}
+        {doc.state.customerEvaluation?.acceptanceMinutes && <p>客户评价时长 {doc.state.customerEvaluation.acceptanceMinutes} 分钟</p>}
+        <p className="text-muted-foreground">施工执行已完成，后续按工单要求进入调试或交付验收。</p>
       </>:<>
-        <p>请客户扫码确认施工验收。</p>
-        {qr?<Image src={qr} width={240} alt="客户施工验收二维码"/>:<p>{token?'二维码生成中…':mutation.isPending?'二维码生成中…':'验收二维码暂未取得，请重试生成。'}</p>}
-        <p>客户确认结果：尚未确认</p>
+        <p>请客户扫码提交施工客户评价。</p>
+        {doc.customerIncludesAcceptance && <p>本单无需调试，客户评价中包含我方模板的验收结果和移交内容说明。</p>}
+        {qr?<Image src={qr} width={240} alt="施工客户评价二维码"/>:<p>{token?'二维码生成中…':mutation.isPending?'二维码生成中…':ticket.currentNode !== 'construction' || doc.state.completedAt ? '历史施工任务未记录客户评价。' : '客户评价二维码暂未取得，请重试生成。'}</p>}
+        {!doc.state.completedAt && <p className="text-muted-foreground">{doc.state.review?.result === 'approved' && doc.state.submittedAt ? '施工审核已通过，等待客户扫码提交。' : '施工资料提交并审核通过后，客户方可提交评价。'}</p>}
+        <p>客户评价结果：尚未提交</p>
       </>}
-      {!token&&!readOnly?<Button variant="outline" disabled={mutation.isPending} onClick={()=>mutation.mutate({action:'qr',revision:doc.revision})}>重新生成二维码</Button>:<Button variant="outline" onClick={()=>void query.refetch()}>刷新结果</Button>}
+      {!token&&!readOnly&&!reviewAccess&&ticket.currentNode==='construction'&&!doc.state.completedAt&&!['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)?<Button variant="outline" disabled={mutation.isPending} onClick={()=>mutation.mutate({action:'qr',revision:doc.revision})}>生成客户评价二维码</Button>:<Button variant="outline" onClick={()=>void query.refetch()}>刷新结果</Button>}
     </div>
-  ) : null;
+  );
   return (
     <section ref={panel} className="min-w-0 space-y-5 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
       <h2 className="font-semibold">施工执行情况</h2>{doc.state.review&&<p>施工审核：{doc.state.review.result==='pending'?'待审核':doc.state.review.result==='approved'?'已通过':'不通过：'+doc.state.review.reason}</p>}
       {locked && <p role="status" className="text-sm text-muted-foreground">{doc.state.submittedAt ? '施工资料已提交' : '当前施工资料仅可查看'}</p>}
-      <p className="text-xs text-muted-foreground">影像节点按本节点资料是否填齐实时更新，完成后请提交施工资料。{dirty && '当前修改尚未保存，请暂存或提交。'}</p>
+      {dirty&&<p role="status" className="text-sm text-amber-700">当前修改尚未保存，请暂存或提交。</p>}
       <nav aria-label="施工服务进度" className="work-steps construction-node-grid grid grid-cols-3 gap-2 scroll-mt-16">
-        {CONSTRUCTION_STEPS.filter(
-          ([value]) => value !== 'customer' || doc.needsCustomer,
-        ).map(([value, label], index) => {
+        {CONSTRUCTION_STEPS.map(([value, label], index) => {
           const complete = constructionNodeComplete(doc, draft, value, signed);
           return (
           <Button

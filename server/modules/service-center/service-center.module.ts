@@ -12,14 +12,18 @@ import { SubsystemCatalogService } from './subsystem-catalog.service';
 import { ContractResponsibilitiesService } from './contract-responsibilities.service';
 import { ResponsibilityBatchCreateService } from './responsibility-batch-create.service';
 import { ProjectSetupService } from './project-setup.service';
+import { SubsystemCreateService } from './subsystem-create.service';
+import { SubsystemNumberService } from './subsystem-number.service';
 @Module({
   controllers: [ServiceCenterController, AdminPermissionsController],
-  exports: [BaseRepository, SubsystemCatalogService, ProjectSetupService],
+  exports: [BaseRepository, SubsystemCatalogService, SubsystemCreateService, SubsystemNumberService, ProjectSetupService],
   providers: [
     ServiceCenterService,
     BaseRepository,
     ProjectResourcesService,
     SubsystemCatalogService,
+    SubsystemCreateService,
+    SubsystemNumberService,
     ResponsibilityLedgerService,
     ContractResponsibilitiesService,
     ResponsibilityBatchCreateService,

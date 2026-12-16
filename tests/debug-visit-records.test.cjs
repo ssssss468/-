@@ -130,5 +130,5 @@ test('hours are personal, versioned and hidden from normal execution and custome
  assert.equal(f.state.draft.values.trainingStart,undefined);assert.equal(f.row.status,'pending_debugging');
  const locked=fixture({state:{...f.state,customerToken:'token',submittedVisitCount:1}});locked.fieldDoc.values.assistDebugStaffId=assistantId;
  await assert.rejects(record(locked,'assistHours','assistant',{hours:1,note:'锁定后'}),/只可查看/);
- assert.deepEqual(Object.keys(await locked.service.customer(locked.row.id,'token')).sort(),['receivedAt','ticketNo']);
+ assert.deepEqual(Object.keys(await locked.service.customer(locked.row.id,'token')).sort(),['ready','receivedAt','ticketNo']);
 });

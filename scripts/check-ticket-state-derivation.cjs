@@ -24,6 +24,7 @@ const CURRENT_LABEL = (status, currentNode) => {
   if (['closed', 'pending_follow_up', 'pending_settle'].includes(status)) return '已完成';
   if (currentNode === 'construction') {
     if (status === 'pending_internal_acceptance') return '待审核';
+    if (status === 'pending_customer_acceptance') return '待施工客户评价';
     if (status === 'in_progress') return '施工中';
     if (['pending_accept', 'accepted', 'appointed'].includes(status)) return '待施工';
   }
@@ -86,7 +87,7 @@ assert.equal(unk.label, '进行中'); assert.equal(unk.node, null);
 // ---------- 4. 覆盖性：真实可达与历史遗留组合都必须定位到节点状态（不得落兜底） ----------
 // 可达性依据 ticket-flow / construction-execution / debugging-execution / acceptance-execution 的实际写入点。
 const REACHABLE = {
-  construction: ['pending_dispatch', 'pending_construction', 'in_progress', 'pending_internal_acceptance'],
+  construction: ['pending_dispatch', 'pending_construction', 'in_progress', 'pending_internal_acceptance', 'pending_customer_acceptance'],
   debugging: ['pending_subsystem', 'pending_dispatch', 'pending_debugging', 'in_progress',
     'pending_customer_acceptance', 'pending_internal_acceptance', 'pending_acceptance'],
   acceptance: ['pending_acceptance', 'in_progress'],

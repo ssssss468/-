@@ -17,6 +17,7 @@ import { callLarkJson } from '../../common/lark-openapi';
 import { BASE_TOKEN, TABLES, definition } from './service-center.config';
 import { ids, text, type BaseRow } from './base-value';
 import type { Client } from '@larksuiteoapi/node-sdk';
+import { createSubsystemSchema, SUBSYSTEM_NUMBER_PATTERN, SOFTWARE_SYSTEM_OPTIONS } from '@shared/subsystem-management';
 
 type SearchData = NonNullable<
   Parameters<Client['bitable']['appTableRecord']['search']>[0]
@@ -139,6 +140,81 @@ export class BaseRepository {
   }
   async get(key: BaseTableKey, id: string): Promise<BaseRow | undefined> {
     return (await this.batchGet(key, [id]))[0];
+  }
+  private async subsystemFields() {
+    const result = await callLarkJson(
+      { operation: 'bitable.appTableField.list' },
+      (client: Client) => client.bitable.appTableField.list({
+        path: this.path('subsystems'), params: { page_size: 100 },
+      }),
+    );
+    if (!result.data?.items || result.data.has_more)
+      throw new BadGatewayException('子系统字段读取不完整，请核对正式档案结构');
+    return result.data.items;
+  }
+  async assertSubsystemCreateSchema(): Promise<void> {
+    const fields = await this.subsystemFields();
+    for (const name of ['子系统编号', '软件系统']) {
+      const matches = fields.filter(field => field.field_name === name);
+      const valid = name === '子系统编号' ? matches[0]?.type === 1
+        : matches[0]?.type === 3 && SOFTWARE_SYSTEM_OPTIONS.every(option => matches[0].property?.options?.some(item => item.name === option));
+      if (matches.length !== 1 || !valid)
+        throw new BadGatewayException('正式子系统字段未就绪：' + name);
+    }
+  }
+  /** Explicit deployment operation. Never invoked by a viewer GET or by a create form. */
+  async ensureOfficialSubsystemSchema(): Promise<{ created: string[] }> {
+    if (!this.configured()) throw new ServiceUnavailableException('正式子系统数据访问尚未连接');
+    const fields = await this.subsystemFields(), created: string[] = [];
+    for (const name of ['子系统编号', '软件系统']) {
+      const existing = fields.filter(field => field.field_name === name);
+      const expectedType = name === '子系统编号' ? 1 : 3;
+      if (existing.length > 1 || (existing[0] && existing[0].type !== expectedType))
+        throw new BadRequestException('已有子系统字段类型不匹配：' + name);
+      if (!existing.length) {
+        await callLarkJson({ operation: 'bitable.appTableField.create' },
+          (client: Client) => client.bitable.appTableField.create({
+            path: this.path('subsystems'), data: {
+              field_name: name, type: expectedType,
+              ...(name === '软件系统' ? { property: { options: SOFTWARE_SYSTEM_OPTIONS.map(option => ({ name: option })) } } : {}),
+            },
+          }));
+        created.push(name);
+      }
+    }
+    await this.assertSubsystemCreateSchema();
+    return { created };
+  }
+  /** Only the approved create service may call this narrow INSERT capability. */
+  async createOfficialSubsystem(values: Record<string, FieldValue>, requestId: string): Promise<BaseRow> {
+    if (!this.configured()) throw new ServiceUnavailableException('正式子系统数据访问尚未连接');
+    const allowed = new Set(['子系统编号', '业务系统名称', '软件系统', '软件类型', '所属项目', '解决方案标签', '备注', '实例核实状态', '演示数据']);
+    if (Object.keys(values).some(key => !allowed.has(key))) throw new BadRequestException('创建子系统包含不可写字段');
+    const projectIds = ids(values['所属项目']), solution = values['解决方案标签'];
+    const parsed = createSubsystemSchema.safeParse({
+      requestId: '00000000-0000-4000-8000-000000000001', projectId: projectIds[0],
+      softwareSystem: values['软件系统'], softwareType: values['软件类型'],
+      solution: Array.isArray(solution) && solution.length <= 1 ? solution[0] ?? '' : null,
+      note: values['备注'],
+    });
+    if (!requestId || !parsed.success || projectIds.length !== 1 ||
+      typeof values['子系统编号'] !== 'string' || !SUBSYSTEM_NUMBER_PATTERN.test(values['子系统编号']) ||
+      values['业务系统名称'] !== values['子系统编号'] ||
+      values['实例核实状态'] !== '待核实' || values['演示数据'] !== false)
+      throw new BadRequestException('正式子系统创建参数无效');
+    const hash = createHash('sha256').update('official-subsystem:' + requestId).digest('hex');
+    const clientToken = `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+    const result: NativeResult = await callLarkJson(
+      { operation: 'bitable.appTableRecord.batchCreate' },
+      (client: Client) => client.request<NativeResult>({
+        url: `/open-apis/bitable/v1/apps/${BASE_TOKEN}/tables/${READ_TABLES.subsystems}/records/batch_create`,
+        method: 'POST', params: { client_token: clientToken }, data: { records: [{ fields: values }] },
+      }),
+    );
+    const row = result.data?.records?.[0];
+    if (!row?.record_id) throw new BadGatewayException('子系统保存结果待核对，请保留本次表单重试');
+    await this.reads.invalidateArchives();
+    return row;
   }
   async batchGet(key: BaseTableKey, ids: string[]): Promise<BaseRow[]> {
     const unique: string[] = [...new Set(ids)];

@@ -1,0 +1,14 @@
+PASS none/online has independent evaluation and only advances on actual customer submission
+PASS none/offline_customer has independent evaluation and only advances on actual customer submission
+PASS none/offline_ours has independent evaluation and only advances on actual customer submission
+PASS none/none has independent evaluation and only advances on actual customer submission
+PASS onsite/online has independent evaluation and only advances on actual customer submission
+PASS onsite/offline_customer has independent evaluation and only advances on actual customer submission
+PASS onsite/offline_ours has independent evaluation and only advances on actual customer submission
+PASS onsite/none has independent evaluation and only advances on actual customer submission
+PASS template acceptance validates real existing fields without writing invalid input
+PASS fixed QR survives reject and reapproval; customer cannot submit in returned or unapproved phase
+PASS early QR is stable and does not submit or advance, while legacy completed rows remain untouched
+PASS cross-node token misuse, invalid token, unapproved state and cancelled orders cannot evaluate
+PASS atomic revision conflict leaves customer result, flow and notifications untouched
+PASS 13 construction customer evaluation service scenarios
