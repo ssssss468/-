@@ -8,6 +8,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { Request, Response } from 'express';
 import { currentUi, uiAsset } from './ui-cache';
+import { upstreamKey } from './upstream-auth';
 
 const main = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj';
 const cookieName = 'aiservice_employee';
@@ -44,13 +45,12 @@ export class PortalApiController {
       res.clearCookie(cookieName, { httpOnly: true, secure: true, sameSite: 'lax', path: cookiePath });
       return res.json({ authenticated: false });
     }
-    const key = process.env.EMPLOYEE_PORTAL_API_KEY;
-    if (!key) throw new ServiceUnavailableException('手机服务尚未接通');
     const token = req.cookies?.[cookieName];
     if (!path.startsWith('/api/employee-auth/') && (typeof token !== 'string' || !token || token.length > 1024))
       return res.status(401).json({ message: '请先完成手机验证码登录' });
     const suffix = path.startsWith('/api/employee-auth/') ? 'auth/' + path.slice('/api/employee-auth/'.length) : path.slice('/api/'.length);
     const target = new URL(main + '/openapi/employee/' + suffix);
+    const key = upstreamKey(req.method, target.pathname.slice(new URL(main).pathname.length));
     const query = new URL(req.originalUrl, 'https://portal.invalid').search;
     target.search = query;
     const headers: Record<string, string> = { Authorization: 'Bearer ' + key, accept: 'application/json' };
