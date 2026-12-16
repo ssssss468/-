@@ -35,6 +35,7 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
     ['预期施工结束时间', info?.plannedConstructionEnd ? formatDateTime(info.plannedConstructionEnd) : null],
     ['施工服务商', info?.constructionStaffName],
     ['调试服务商', info?.debugStaffName],
+    ['协助调试服务商', info?.assistDebugStaffName],
     ['施工清单', info?.constructionChecklistUrl
       ? <TicketAttachment url={info.constructionChecklistUrl} name="打开施工清单" /> : null],
     ['施工交底资料', briefingFile(info?.constructionProjectList, info?.constructionProjectListUrl)],

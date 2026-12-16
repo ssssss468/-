@@ -95,6 +95,17 @@ export class DeliveryFieldsController {
     return this.fields.save(id, body, req.userContext.userId);
   }
 
+  @Put('tickets/:id/construction-provider')
+  @CanRole(['aiservice_admin','delivery_manager'])
+  transferConstruction(
+    @Param('id') id: string,
+    @Body('staffId') staffId: string,
+    @Body('revision') revision: number,
+    @Req() req: Request,
+  ) {
+    return this.fields.transferConstruction(id, String(staffId ?? ''), Number(revision), req.userContext.userId);
+  }
+
   @Put('contracts/:id/source-fields')
   @CanRole(['aiservice_admin'])
   saveSource(
