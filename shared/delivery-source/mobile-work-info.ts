@@ -12,6 +12,8 @@ export interface MobileWorkRecord {
 export interface MobileWorkSubsystem {
   id: string;
   name: string;
+  number?: string;
+  softwareSystem?: string;
   parkcode: string | null;
   sourceParkcode: string | null;
   systemSoftware: string;

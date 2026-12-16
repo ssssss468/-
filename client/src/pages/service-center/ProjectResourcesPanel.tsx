@@ -29,6 +29,7 @@ import type {
 import { display } from './RecordEditor';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import ContractResponsibilitiesPanel from './ContractResponsibilitiesPanel';
+import { subsystemRecordIdentity } from '@shared/subsystem-display';
 
 const TITLES: Record<ProjectResourceKey, string> = {
   subsystems: '子系统',
@@ -221,7 +222,7 @@ function ProjectResourceListing({
                   <div role="row" className="resource-table-head">
                     {(kind === 'subsystems'
                       ? [
-                          '业务系统名称／软件类型',
+                          '子系统编号／软件系统／软件类型',
                           'ParkCode',
                           '解决方案',
                           '授权有效期',
@@ -245,8 +246,10 @@ function ProjectResourceListing({
                       {kind === 'subsystems' ? (
                         <>
                           <div role="cell">
-                            <strong>{row.name || '系统名称未登记'}</strong>
+                            <strong>{subsystemRecordIdentity(row)}</strong>
+                            <small>{display(row, '软件系统')}</small>
                             <small>{display(row, '软件类型')}</small>
+                            {row.name && row.name !== row.values['子系统编号'] && <small>历史记录名称　{row.name}</small>}
                           </div>
                           <div role="cell" className="resource-code">
                             {display(row, '业务系统parkcode')}

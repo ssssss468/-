@@ -1,0 +1,36 @@
+{
+  "at": "2026-12-16T13:06:36.023Z",
+  "release": "7719887038913776851",
+  "commit": "9b45c82471c73de78b3488ab3352f3460ef01afa",
+  "ticketNo": "SC-202612-064",
+  "construction": {
+    "needsCustomer": true,
+    "includesAcceptance": false,
+    "revision": 10,
+    "customerRecorded": false,
+    "review": "rejected"
+  },
+  "debugging": {
+    "customerRecorded": false,
+    "canEdit": false
+  },
+  "assets": [
+    {
+      "status": 200,
+      "path": "/app_17jva2s4uvj/9b45c82471c73de78b3488ab3352f3460ef01afa/client/assets/polyfills.js",
+      "constructionEvaluation": false,
+      "debugShortcut": false,
+      "constructionPending": false
+    },
+    {
+      "status": 200,
+      "path": "/app_17jva2s4uvj/9b45c82471c73de78b3488ab3352f3460ef01afa/client/assets/index-By8edvq2.js",
+      "constructionEvaluation": true,
+      "debugShortcut": true,
+      "constructionPending": true
+    }
+  ],
+  "businessWrites": 0,
+  "notifications": 0,
+  "realCustomerScan": false
+}

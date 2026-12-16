@@ -1,0 +1,10 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+import {BrowserRouter,Route,Routes} from 'react-router-dom';
+import DeliveryFieldsPanel from '../../client/src/delivery/legacy/pages/ticket-detail/DeliveryFieldsPanel';
+import ProviderAssignmentPage from '../../client/src/delivery/ProviderAssignmentPage';
+import './preview.css';
+const query=new QueryClient({defaultOptions:{queries:{retry:false,refetchOnWindowFocus:false}}});
+const ticket={id:'fixture',ticketType:'delivery'} as any;
+createRoot(document.getElementById('root')!).render(<QueryClientProvider client={query}><BrowserRouter><Routes><Route path='/pc' element={<DeliveryFieldsPanel ticket={ticket}/>}/><Route path='/edit' element={<DeliveryFieldsPanel ticket={ticket} initiallyEditing/>}/><Route path='*' element={<ProviderAssignmentPage/>}/></Routes></BrowserRouter></QueryClientProvider>);
