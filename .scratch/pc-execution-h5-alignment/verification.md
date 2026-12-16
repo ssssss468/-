@@ -27,3 +27,9 @@
 测试备注已恢复，新增工单附件引用已移除。一条协助通知真实发给苏柳方。测试上传对象保留在存储中，未删除他人附件或修改已有角色权限。
 
 Windows环境未注册npm命令，按仓库既有约定以直接执行的双端类型、Oxlint和Stylelint替代precommit工具链，提交时设置SKIP_GIT_HOOKS。没有跳过业务断言或构建。
+
+## 发布及正式域名复查
+
+release7719791595474472143 finished @82980ea45ab5e01eb36df0c607434d1ab729a2cc，error_logs=[]。发布前核实线上7719790282808380415 @8bf4ac7，拟发布提交包含全部线上祖先和已验证改动，完整差异见release-comparison.md。已保留最新协助群派单uuid长度修复和跨天暂存。
+
+正式域名以既有真实登录身份复测，页面commit与release完全一致。工单信息显示派单/转派，轨迹隐藏管理表单，图片实际naturalWidth大于0，调试前置及客户模板验收办理人回显正确。H5暂存不改变已有草稿内容，服务器逐次暂存从1条增加为2条，刷新后PC显示同次记录，执行写入口保持隐藏。见published-verification.json和published-info.png、published-execution.png。

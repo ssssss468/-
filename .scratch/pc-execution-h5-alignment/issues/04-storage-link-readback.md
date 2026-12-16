@@ -2,7 +2,7 @@
 
 Status: in-review
 
-Execution: implemented-live-verified
+Execution: published-live-feature-verified
 
 依赖 02 共用执行展示。真实验证发现旧上传保存的地址带有重复应用路径，文件 GET 返回 HTML，图片与下载不可用。
 
@@ -14,3 +14,12 @@ Execution: implemented-live-verified
 - [x] 上传处理与协议转换测试通过。完整页面及构建回归通过。
 
 证据见 live-upload-cross-client.json、live-production-readback.json。PNG 明确标为界面联验截图，未用于施工完工或现场验收。
+
+
+## 2026-12-16 真实工单联验结果
+
+本次功能联验已通过。SC-202612-063在既有苏柳方身份下完成H5暂存重开、PC同单回读、详情协助派单和真实附件上传下载。测试新增备注与工单附件引用已恢复。施工、调试、管理查看由该账号合法兼任，未假扮其他账号。验收要求与办理人只读回显正确。详情通知真实发苏柳方一次，生产队列sent。原完整工单的现场完工、审核与客户确认尚未验收，不作为本次页面改动已通过结论。逐项证据见verification.md及live-*.json。
+
+最终发布保留施工清单、协助两段派单、跨天暂存及授权全部已上线增量。旧随工仅在共用组件的只读历史区保留。真实附件失败自主新增04票并修复，新旧图片实际返回image/png。工程27项、85项调试服务、任务与来源门禁、11项派单和16项执行DOM通过。
+
+正式release7719791595474472143 finished @82980ea，error_logs=[]。正式域名页面复测通过，版本完全一致，附件缩略图真实加载，H5暂存历史1→2，PC回读同次记录。见published-verification.json。
