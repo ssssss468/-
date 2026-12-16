@@ -1,0 +1,4 @@
+*.log
+apply-change.cjs
+cache/
+preview/

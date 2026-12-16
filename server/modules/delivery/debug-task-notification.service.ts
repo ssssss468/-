@@ -21,6 +21,7 @@ function cardEntry(label: string, url: string) {
 }
 
 const externalKey = (id: string) => prefix + id + ':external-transfer';
+const assistDispatchKey = (id: string) => prefix + id + ':assist-dispatch';
 export type ExternalDebugTransfer = {
   requestId: string;
   revision: number;
@@ -31,7 +32,8 @@ export type ExternalDebugTransfer = {
 type Job = {
   ticketId: string; staffId: string; operator: string;
   /** 缺省为调试服务商任务通知；assist = 协助调试服务商通知（同一张卡片通道，仅文案不同）。 */
-  kind?: 'assist' | 'reassign' | 'external-transfer';
+  kind?: 'assist' | 'reassign' | 'external-transfer' | 'assist-dispatch';
+  dispatch?: { requestId: string; assigneeName?: string };
   transfer?: ExternalDebugTransfer;
   /** 补发序号：首次通知缺省（视为 0），转派通知每次补发加 1；参与消息 uuid 计算，保证补发卡片不被飞书按 uuid 去重吞掉。 */
   seq?: number;
@@ -68,6 +70,24 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
       paramKey: prefix + ticketId + ':assist:' + revision,
       paramValue: JSON.stringify(job), createdBy: operator,
     }).onConflictDoNothing();
+  }
+  async getAssistDispatch(id: string) {
+    const [record] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, assistDispatchKey(id)));
+    if (!record) return null;
+    const job = JSON.parse(record.paramValue) as Job;
+    return job.kind === 'assist-dispatch' && job.dispatch ? { record, job, dispatch: job.dispatch } : null;
+  }
+  async enqueueAssistDispatch(tx: PostgresJsDatabase, ticketId: string, operator: string, requestId: string) {
+    const job: Job = { ticketId, operator, staffId: '', kind: 'assist-dispatch', dispatch: { requestId }, state: 'pending', attempts: 0 };
+    const paramValue = JSON.stringify(job);
+    await tx.insert(sysParam).values({ paramKey: assistDispatchKey(ticketId), paramValue, createdBy: operator })
+      .onConflictDoUpdate({ target: sysParam.paramKey, set: { paramValue, updatedAt: new Date() } });
+  }
+  async completeAssistDispatch(tx: PostgresJsDatabase, current: NonNullable<Awaited<ReturnType<DebugTaskNotificationService['getAssistDispatch']>>>, assigneeName: string) {
+    return tx.update(sysParam).set({
+      paramValue: JSON.stringify({ ...current.job, state: 'completed', dispatch: { ...current.dispatch, assigneeName } }),
+      updatedAt: new Date(),
+    }).where(and(eq(sysParam.id, current.record.id), eq(sysParam.paramValue, current.record.paramValue))).returning({ id: sysParam.id });
   }
   async enqueueTransfer(tx: PostgresJsDatabase, ticketId: string, staffId: string, operator: string) {
     const paramKey = key(ticketId, staffId);
@@ -177,7 +197,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
   }
   /** 飞书按 uuid 对消息去重：首次通知（seq 缺省）的 uuid 与历史完全一致，补发（seq>0）把序号拼入计算，保证每次补发都是新消息。 */
   private uuid(prefix: string, job: Job, paramKey: string) {
-    const identity = job.transfer?.requestId ?? job.seq;
+    const identity = job.dispatch?.requestId ?? job.transfer?.requestId ?? job.seq;
     return prefix + createHash('sha256').update(identity ? paramKey + ':' + identity : paramKey).digest('hex').slice(0, 32);
   }
   private async send(paramKey: string, original: string) {
@@ -195,8 +215,19 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
       if (!row || row.ticketType !== 'delivery' || !row.projectId ||
           row.dispatchMode === 'none' || !['construction','debugging'].includes(row.currentNode ?? '') ||
           ['pending_dispatch','pending_project','completed', 'closed', 'cancelled'].includes(row.status) ||
-          (job.kind === 'assist' ? current.assistDebugStaffId : current.debugStaffId) !== job.staffId) {
+          (job.kind !== 'assist-dispatch' && (job.kind === 'assist' ? current.assistDebugStaffId : current.debugStaffId) !== job.staffId)) {
         job.state = 'cancelled';
+      } else if (job.kind === 'assist-dispatch') {
+        const chatId = await providerAssignmentGroup(this.db);
+        const result = await this.bot.associationCard(chatId, {
+          config: { wide_screen_mode: true },
+          header: { template: 'blue', title: { tag: 'plain_text', content: '交付工单：协助调试服务商派单' } },
+          elements: [
+            { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + '\n请填写协助调试服务商。提交后回填工单，并通知所选人员查看执行工单。' } },
+            cardEntry('填写协助调试服务商', deliveryBase + '/debugging-assist/' + row.id + '/' + job.dispatch!.requestId),
+          ],
+        }, this.uuid('debug-dispatch-', job, paramKey), 'chat_id');
+        job.state = 'sent'; job.messageId = result.message_id; delete job.error;
       } else if (job.kind === 'external-transfer') {
         const transfer = job.transfer!;
         if (transfer.revision !== (row.deliveryRevision ?? 0)) {
@@ -222,6 +253,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
           // 人员已停用/不存在：任务已失效，取消通知。
           job.state = 'cancelled';
         } else if (!person.platformUserId) {
+          if (job.kind === 'assist') throw new Error('协助调试服务商飞书账号未绑定，个人通知待重试');
           if (job.kind === 'reassign') throw new Error('新调试服务商飞书账号未绑定，转派通知待重试');
           // 底表落库人员暂无飞书账号：跳过个人通知，改发服务商确认群留痕，避免空转重试。
           const [cfg] = await this.db
@@ -268,7 +300,13 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     }
     const saved = await this.db.update(sysParam).set({ paramValue: JSON.stringify(job), updatedAt: new Date() })
       .where(and(eq(sysParam.paramKey, paramKey), eq(sysParam.paramValue, leased))).returning({ id: sysParam.id });
-    if (saved.length && job.kind === 'external-transfer') {
+    if (saved.length && job.kind === 'assist-dispatch') {
+      await this.db.insert(ticketLog).values({
+        ticketId: job.ticketId, operator: job.operator, action: 'debugging_assist_dispatch_notification',
+        content: job.state === 'sent' ? '已向施工组飞书群发送协助调试派单' :
+          job.state === 'cancelled' ? '工单不再适用，协助调试派单已失效' : '协助调试群派单发送失败：' + job.error,
+      });
+    } else if (saved.length && job.kind === 'external-transfer') {
       await this.db.insert(ticketLog).values({
         ticketId: job.ticketId, operator: job.operator, action: 'debugging_external_transfer_notification',
         content: job.state === 'sent' ? '已向施工组飞书群发出外部调试转派待办' :

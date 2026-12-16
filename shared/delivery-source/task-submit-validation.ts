@@ -21,7 +21,6 @@ export function constructionSubmitErrors(
 /** The same checks drive both the server gate and links back to the form. */
 export function constructionMissingItems(requirements: ConstructionDocument['requirements'], draft: ConstructionDraft) {
   const errors: { key: string; label: string; stage: 'execution' | 'process' | 'finish' }[] = [];
-  if (!draft.hiddenRecords.length || draft.hiddenRecords.some(r => !r.part.trim() || !r.item.trim() || !r.spec.trim() || !r.quantity.trim() || !Number.isFinite(Number(r.quantity)) || Number(r.quantity) < 0)) errors.push({ key: 'hiddenRecords', label: '隐蔽工程随工记录表', stage: 'process' });
   for (const rule of requirements) {
     const count = draft.files[rule.key]?.length ?? 0;
     if (count < rule.min || count > rule.max) errors.push({ key: rule.key, stage: rule.stage, label: rule.label + '（' + rule.min + '–' + rule.max + (rule.key === 'checklist' ? '份）' : '张）') });

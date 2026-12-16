@@ -1,0 +1,55 @@
+{
+  "at": "2026-12-16T06:28:48.885Z",
+  "results": [
+    {
+      "name": "source-gate",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "process-service",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "checklist-service",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "checklist-ui",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "type-server",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "type-client",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "build-server",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "task-actions",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "build-client",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "lint",
+      "code": 0,
+      "passed": true
+    }
+  ]
+}
