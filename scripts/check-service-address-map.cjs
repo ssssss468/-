@@ -91,7 +91,7 @@ function installAmap() {
 function validValues(overrides = {}) {
   return fields.deliveryFieldValuesSchema.parse({
     ...point, projectManagerStaffId: managerId,
-    parkingContact: '测试联系人', parkingContactPhone: '13800000000', operatorInfo: '隔离测试管理方', ...overrides,
+    parkingContact: '测试联系人', parkingContactPhone: '13800000000', operatorInfo: '地址测试运营方', ...overrides,
   });
 }
 function saveFixture(initial = validValues()) {
