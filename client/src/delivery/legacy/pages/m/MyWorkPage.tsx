@@ -1,5 +1,5 @@
 import './mobile.css';
-import {ChevronLeft, ChevronDown, Clock3, MapPin, SlidersHorizontal} from 'lucide-react';
+import {ChevronLeft, ChevronDown, Clock3, MapPin, RefreshCw, SlidersHorizontal} from 'lucide-react';
 import type { ExecutionGuard } from '../ticket-detail/useExecutionGuard';
 import { toast } from 'sonner';
 import {Tabs,TabsList,TabsTrigger} from '@client/src/components/ui/tabs';
@@ -138,11 +138,12 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    {deliveryRequirementVisibility(w.info??{}).construction&&w.info?.plannedConstructionStart&&<p className="flex items-start gap-1 text-sm text-muted-foreground"><Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden/>计划施工 {new Date(w.info.plannedConstructionStart).toLocaleString('zh-CN',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}</p>}
  </>;
  return <main className={'delivery-mobile work-page mx-auto min-h-screen w-full min-w-0 space-y-3 '+(id?'max-w-4xl':'max-w-xl')}>
-   {!id&&!review&&<Link to="/delivery/m/start" className="inline-flex min-h-11 items-center text-sm text-primary"><ChevronLeft size={18}/>返回客户端首页</Link>}
    <header className="flex flex-wrap items-center justify-between gap-2">
+     {!id&&!review&&<Link to="/delivery/m/start" aria-label="返回客户端首页" className="inline-flex min-h-11 min-w-11 items-center justify-center text-primary"><ChevronLeft size={20}/></Link>}
      {id&&<Link onClick={e=>{if(guard){e.preventDefault();requestLeave(()=>navigate(workLink()));}}} to={workLink()} className="inline-flex min-h-11 items-center text-sm text-primary"><ChevronLeft size={18}/>返回我的工单</Link>}
-     <h1 className={id?'text-base font-semibold':'text-xl font-semibold'}>{id?(info?'工单详情':'我的任务'):'我的工单'}</h1>
+     <h1 className={id?'text-base font-semibold':'flex-1 text-xl font-semibold'}>{id?(info?'工单详情':'我的任务'):'我的工单'}</h1>
      {!id&&identityReady&&!query.isLoading&&!query.isError&&<span role="status" className="text-sm text-muted-foreground">共 {filtered.length} 条</span>}
+     {!id&&<Button variant="ghost" aria-label="刷新工单" title="刷新工单" className="min-h-11 min-w-11 shrink-0" disabled={query.isFetching||!review&&identity.isFetching} onClick={()=>void refreshList()}><RefreshCw size={18}/></Button>}
    </header>
    {review?<section aria-label="评审预览范围" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
      <p className="font-medium">管理员评审 · PC测试工单</p>
@@ -152,10 +153,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
        <Link to="/delivery/m/home" className="underline">手机建单与已提交工单（管理权限）</Link>
      </nav>
    </section>:<>
-     {identityReady&&(!id||!identity.data?.staffId)&&<div aria-label="本人任务范围" className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-       <p>{identity.data?.staffId?identity.data.staffName||'已绑定人员':'尚未绑定执行人员档案，可查看已获授权的任务。'}</p>
-       {!id&&identity.data?.canManage&&<Link to="/delivery/m/home" className="inline-flex min-h-11 items-center text-primary">建单管理</Link>}
-     </div>}
+     {identityReady&&!identity.data?.staffId&&<p className="text-sm text-muted-foreground">尚未绑定执行人员档案，可查看已获授权的任务。</p>}
      {identity.isError&&<div role="alert">{getErrorMessage(identity.error,'当前登录身份读取失败，请重新登录或重试')} <Button variant="outline" disabled={identity.isFetching} onClick={()=>void identity.refetch()}>重新读取身份</Button></div>}
    </>}
    {discardDialog}
@@ -163,10 +161,6 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    {query.isError&&<div role="alert">{getErrorMessage(query.error,'读取失败')} <Button variant="outline" disabled={query.isFetching} onClick={()=>void query.refetch()}>重新加载</Button></div>}
    {unavailableTask&&!info&&<p role="alert" className="rounded border p-3 text-sm">链接指定的任务已失效或不属于本人，当前显示本人可查看的任务。请选择需要办理的任务。</p>}
    {!id&&<>
-     <div className="flex items-center justify-between gap-3">
-       <span className="text-xs text-muted-foreground">{identityReady&&query.isSuccess&&query.dataUpdatedAt?`已更新 ${new Date(query.dataUpdatedAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}`:'刷新后读取最新任务分工'}</span>
-       <Button variant="outline" className="h-9 shrink-0" disabled={query.isFetching||!review&&identity.isFetching} onClick={()=>void refreshList()}>刷新工单</Button>
-     </div>
      <div className="work-filters grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
        <label className="block min-w-0 space-y-1">
          <span className="block text-xs text-muted-foreground">任务类型</span>
