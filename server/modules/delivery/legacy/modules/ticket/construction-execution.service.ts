@@ -148,7 +148,6 @@ export class ConstructionExecutionService {
       return this.get(id);
     }
     if (body.action === 'appointment') {
-      if (state.signIn || row.checkinAt) throw new BadRequestException('已签到，不能更改本次预约');
       patch.appointmentAt = new Date(body.appointmentAt);
       content = '预约上门时间：' + body.appointmentAt;
     } else if (body.action === 'sign') {

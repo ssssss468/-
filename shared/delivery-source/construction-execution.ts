@@ -131,9 +131,6 @@ export const CONSTRUCTION_STEPS = [
 export type ConstructionStep = (typeof CONSTRUCTION_STEPS)[number][0];
 export const CONSTRUCTION_BASE_REQUIREMENTS: ConstructionRequirement[] = [
   { key: 'before', label: '施工前现场现状图', min: 1, max: 2, stage: 'execution' },
-  { key: 'material', label: '施工材料图', min: 4, max: 8, stage: 'process' },
-  { key: 'process', label: '施工过程图', min: 4, max: 6, stage: 'process' },
-  { key: 'wiring', label: '接线图（一体机/PMS/道闸）', min: 1, max: 2, stage: 'process' },
   { key: 'panorama', label: '现场全景照', min: 1, max: 2, stage: 'finish' },
   { key: 'front', label: '设备正面照', min: 4, max: 4, stage: 'finish' },
   { key: 'angle', label: '设备左右45°照', min: 4, max: 4, stage: 'finish' },

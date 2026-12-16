@@ -59,6 +59,7 @@ export default function ConstructionExecutionPanel({
     [dirty, setDirty] = useState(false),
     [qr, setQr] = useState(''),
     [qrOpen, setQrOpen] = useState(false);
+  const stepNav = useRef<HTMLElement>(null);
 
   const doc = query.data,
     signed = Boolean(doc?.state.signIn ? !(doc.state.signIn.longitude===0&&doc.state.signIn.latitude===0) : ticket.checkinAt),
@@ -79,6 +80,14 @@ export default function ConstructionExecutionPanel({
             : 'appointment',
     );
   }, [doc?.state.submittedAt, doc?.needsCustomer, signed]);
+  useEffect(() => {
+    const nav = stepNav.current;
+    const selected = nav?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!nav || !selected) return;
+    const navRect = nav.getBoundingClientRect();
+    const selectedRect = selected.getBoundingClientRect();
+    nav.scrollLeft += selectedRect.left - navRect.left - (nav.clientWidth - selected.clientWidth) / 2;
+  }, [stage, doc?.needsCustomer]);
   const token = doc?.state.customerToken;
   const acceptanceUrl = token
     ? resolveAppUrl(`/delivery/construction-acceptance/${ticket.id}/${token}`)
@@ -206,7 +215,6 @@ export default function ConstructionExecutionPanel({
   const missing = constructionMissingItems(doc.requirements, draft);
   const canSubmit = signed && Boolean(doc.appointmentAt) && !constructionSubmitErrors(doc,draft).length;
   const materials = stage === 'execution' || stage === 'process' || stage === 'finish';
-  const budgetItems = doc.budgetItems ?? [];
   const blockers = missing.filter(item => stage === 'finish' || item.stage === stage);
   const recordedAt = doc.state.signIn?.time ?? ticket.checkinAt;
   const qrBlock = doc.needsCustomer ? (
@@ -227,28 +235,34 @@ export default function ConstructionExecutionPanel({
     <section ref={panel} className="min-w-0 space-y-5 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
       <h2 className="font-semibold">施工执行情况</h2>{doc.state.review&&<p>施工审核：{doc.state.review.result==='pending'?'待审核':doc.state.review.result==='approved'?'已通过':'不通过：'+doc.state.review.reason}</p>}
       {locked && <p role="status" className="text-sm text-muted-foreground">{doc.state.submittedAt ? '施工资料已提交' : '当前施工资料仅可查看'}</p>}
-      <nav aria-label="施工服务进度" tabIndex={-1} className="work-steps grid scroll-mt-16 grid-cols-2 gap-2 sm:grid-cols-3">
+      <p className="text-xs text-muted-foreground">左右滑动查看全部施工节点</p>
+      <nav ref={stepNav} aria-label="施工服务进度，可左右滑动" tabIndex={-1} className="work-steps debugging-steps flex gap-1 overflow-x-auto scroll-mt-16">
         {CONSTRUCTION_STEPS.filter(
           ([value]) => value !== 'customer' || doc.needsCustomer,
-        ).map(([value, label], index) => (
+        ).map(([value, label], index) => {
+          const complete = value === 'appointment' ? !!doc.appointmentAt
+            : value === 'sign' ? signed
+              : value === 'customer' ? !!doc.state.customerReceivedAt : !!doc.state.submittedAt;
+          return (
           <Button
             key={value}
-            size="sm"
-            variant={stage === value ? 'default' : 'outline'}
+            variant="ghost"
             aria-pressed={stage === value}
+            aria-label={`${index + 1}. ${label}`}
             aria-current={stage === value ? 'step' : undefined}
-            className="min-h-10"
+            className="flex min-w-0 flex-col gap-1 whitespace-normal px-1 py-1 text-xs"
             disabled={busy}
             onClick={() => setStage(value)}
           >
-            {index + 1}. {label}
+            <span className={'step-index flex size-7 items-center justify-center rounded-full text-sm '+(stage === value ? 'bg-primary text-primary-foreground' : complete ? 'bg-emerald-100 text-emerald-700' : 'bg-muted text-muted-foreground')}>{complete ? '✓' : index + 1}</span>
+            <span className={stage === value ? 'text-primary' : 'text-muted-foreground'}>{label}</span>
           </Button>
-        ))}
+          );
+        })}
       </nav>
       {stage === 'appointment' && (
         <AppointmentStep key={ticket.id} appointmentAt={doc.appointmentAt} revision={doc.revision} busy={busy}
-          lockedReason={doc.state.signIn || ticket.checkinAt ? '已签到，不能修改本次预约。'
-            : locked || doc.state.completedAt || ['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)
+          lockedReason={locked || doc.state.completedAt || ['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)
               ? '当前仅可查看预约时间。' : ''}
           save={command => mutation.mutateAsync(command)}
           read={async () => (await query.refetch({ throwOnError: true })).data!}
@@ -279,20 +293,8 @@ export default function ConstructionExecutionPanel({
       ) : null}
       {materials ? (
         <div className="space-y-5">
-          {stage === 'process' && (
-            <section className="space-y-2">
-              <h3 className="font-medium">施工清单逐项资料</h3>
-              {budgetItems.map(item => (
-                <p key={item.key} className="text-sm">
-                  第 {item.row} 行 · {item.name} · 合计 {item.quantity}
-                  {item.photo && <span className="block text-muted-foreground">{item.photo}</span>}
-                </p>
-              ))}
-              {!budgetItems.length && doc.requirementsReady && !doc.state.submittedAt && (
-                <p className="text-sm text-muted-foreground">清单中没有合计数量大于 0 的明细。</p>
-              )}
-            </section>
-          )}
+          {stage === 'process' && doc.requirementsReady && !doc.requirements.some(rule => rule.stage === 'process') &&
+            <p className="text-sm text-muted-foreground">施工清单没有需要拍照的过程项目。</p>}
           {doc.requirements
             .filter((rule) => rule.stage === stage)
             .map((rule) => (

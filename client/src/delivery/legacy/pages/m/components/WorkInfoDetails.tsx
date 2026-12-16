@@ -7,6 +7,7 @@ import { formatDateTime } from '../utils';
 
 interface WorkDetails {
   ticketNo: string;
+  createdAt?: string;
   projectName: string | null;
   serviceAddress: string | null;
   info?: MobileWorkInfo;
@@ -17,6 +18,7 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
   const { info, context } = work;
   const rows: [string, ReactNode][] = [
     ['工单号', work.ticketNo],
+    ['创建时间', work.createdAt ? formatDateTime(work.createdAt) : null],
     ['工单标题', context.title],
     ['工单状态', getTicketStatusLabel(context.status, 'delivery', context.currentNode)],
     ['当前节点', context.currentNode ? DELIVERY_NODE_LABELS[context.currentNode] : null],
