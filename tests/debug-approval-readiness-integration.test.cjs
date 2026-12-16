@@ -384,11 +384,10 @@ function waitingExecution() {
   return { current, env };
 }
 
-test('actual debugging command endpoint blocks every new execution action without a ready approval', async () => {
+test('actual debugging command endpoint blocks formal execution actions without a ready approval', async () => {
   const actions = [
     { action: 'depart', longitude: 113, latitude: 23 },
     { action: 'sign', longitude: 113, latitude: 23 },
-    { action: 'save', draft: { values: {}, files: {} } },
     { action: 'task', task: 'inspection', draft: { values: {}, files: {} } },
     { action: 'receipt' },
     { action: 'temporary', longitude: 113, latitude: 23, file: debugFile },
@@ -403,6 +402,20 @@ test('actual debugging command endpoint blocks every new execution action withou
     assert.deepEqual(current.state, before);
     assert.equal(env.db.writes.length, 0);
   }
+});
+
+test('waiting approval permits preparation saves without starting debugging or bypassing readiness', async () => {
+  const { current, env } = waitingExecution();
+  const draft = { values: { equipmentConsistent: '一致' }, files: {} };
+  await current.send({ action: 'save', draft });
+  assert.deepEqual(current.state.draft, draft);
+  assert.equal(current.row.status, 'pending_debug_approval');
+  assert.equal(current.row.deliveryRevision, 1);
+  assert.equal(current.state.visits.length, 0);
+  assert.deepEqual(current.state.done, []);
+  assert.equal(current.snapshots[0].executionPayload.preparation, true);
+  assert.equal(env.db.writes.length, 0);
+  await assert.rejects(current.send({ action: 'sign', longitude: 113, latitude: 23 }), /审批|回填|ParkCode/);
 });
 
 test('actual debugging appointment remains available, waiting GET stays read-only, and permission denial wins', async () => {

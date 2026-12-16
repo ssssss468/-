@@ -227,6 +227,60 @@ test('permission projection agrees with association GET across early constructio
   f.exec().push({ ticketId: ID, deliveryNode: 'debugging', recordType: 'checkin', executionPayload: {} });
   assert.equal((await f.service.preparationPermission(ID, 'owner', false)).canEdit, false);
 });
+test('preparation snapshots allow later association and preserve drafts, actual visits still lock', async () => {
+  const { debuggingState } = require('../dist/shared/delivery-source/debugging-execution.js');
+  const f = fixture();
+  const state = debuggingState.parse({ draft: { values: { equipmentConsistent: '一致' }, files: {} } });
+  f.exec().push({ ticketId: ID, deliveryNode: 'debugging', recordType: 'procedure', executionPayload: { debugging: state, preparation: true } });
+  assert.equal((await f.service.get(ID, 'owner', false)).canEdit, true);
+  await f.save();
+  assert.deepEqual(f.exec()[0].executionPayload.debugging.draft, state.draft);
+  const old = fixture();
+  old.exec().push({ ticketId: ID, deliveryNode: 'debugging', recordType: 'procedure', executionPayload: { debugging: state } });
+  assert.equal((await old.service.get(ID, 'owner', false)).canEdit, false);
+});
+test('merged grid construction preparation snapshot preserves draft, files and history through association; a real visit still freezes edits despite preparation marker', async () => {
+  const { debuggingState } = require('../dist/shared/delivery-source/debugging-execution.js');
+  const f = fixture();
+  f.row().needConstruction = true; f.row().currentNode = 'construction'; f.row().status = 'in_progress';
+  f.row().handlerStaffId = 'construction-worker'; f.row().deliveryFields.debugStaffId = ASSIST;
+  f.db.state[getTableName(schema.sysParam)] = [{
+    paramKey: 'delivery-project-association:' + ID,
+    paramValue: JSON.stringify({ mode: 'grid-preparation', gridStaffId: OWNER, state: 'complete' }),
+  }];
+  f.fields.resolveManager = async () => ({ staffId: OWNER, gridId: 'grid' });
+  const preparation = debuggingState.parse({
+    draft: {
+      values: { equipmentConsistent: '一致', trainingStart: '2026-12-16T14:00' },
+      files: { debugInspection: [{ name: '准备清单.pdf', url: 'https://example.com/preparation.pdf', filePath: 'debugging/preparation.pdf' }] },
+    },
+  });
+  f.exec().push({
+    ticketId: ID, deliveryNode: 'debugging', recordType: 'procedure',
+    executionPayload: { debugging: preparation, preparation: true, save: { summary: '待施工完成前的准备资料' } },
+  });
+  const originalRecords = copy(f.exec());
+  assert.equal((await f.service.preparationPermission(ID, 'owner', false)).canEdit, true);
+  assert.equal((await f.service.get(ID, 'owner', false)).canEdit, true);
+  const saved = await f.save();
+  assert.equal(saved.revision, 1); assert.equal(saved.selected[0].id, 'base:recS');
+  assert.deepEqual(f.exec(), originalRecords);
+  assert.equal(f.row().currentNode, 'construction'); assert.equal(f.row().status, 'in_progress');
+  assert.equal(f.row().handlerStaffId, 'construction-worker'); assert.equal(f.row().deliveryFields.debugStaffId, ASSIST);
+  const actual = debuggingState.parse({
+    ...preparation,
+    visits: [{
+      id: 'real-visit', at: '2026-12-16T14:05:00Z', longitude: 113.1, latitude: 23.1,
+      address: '实际到访', staffId: ASSIST, userId: 'assist', outAt: null, outFile: null,
+    }],
+  });
+  f.exec()[0].executionPayload.debugging = actual;
+  const beforeRejectedSave = copy(f.db.state);
+  assert.equal((await f.service.preparationPermission(ID, 'owner', false)).canEdit, false);
+  assert.equal((await f.service.get(ID, 'owner', false)).canEdit, false);
+  await assert.rejects(f.save('owner', false, ['base:recS'], 1), /实际调试执行资料/);
+  assert.deepEqual(f.db.state, beforeRejectedSave);
+});
 test('owner, assistant, unrelated and managers are authorized on server; transfer and disabled identity revoke writes', async () => {
   const f = fixture();
   const assistant = await f.service.get(ID, 'assist', false);
@@ -308,11 +362,10 @@ test('ordinary save blocks association/count and operator overwrites but permits
   assert.equal(saved.subsystems[0].id, OLD);
   await assert.rejects(f.fields.createSubsystem(ID, {}, 'owner'), /新建尚未开放/);
 });
-test('legacy remote execution requires association and a genuine visit before draft, appointment remains possible', async () => {
+test('legacy remote preparation permits drafts before association and checkin while formal actions require association', async () => {
   const f = fixture(); f.row().dispatchMode = 'remote';
   const execution = new DebuggingExecutionService(f.db, f.support, f.fields);
   for (const body of [
-    { action: 'save', revision: 0, draft: { values: { trainingStart: '2026-12-15' }, files: {} } },
     { action: 'task', revision: 0, task: 'devices', draft: { values: {}, files: {} } },
     { action: 'receipt', revision: 0 },
   ]) await assert.rejects(execution.command(ID, body, 'owner'), /先.*关联/);
@@ -321,8 +374,8 @@ test('legacy remote execution requires association and a genuine visit before dr
   assert.equal(f.row().deliveryRevision, 1);
   await f.save('owner', false, ['base:recS'], 1);
   assert.equal(f.row().deliveryRevision, 2);
-  await assert.rejects(execution.command(ID, { action: 'save', revision: 2, draft: { values: { trainingStart: '2026-12-15' }, files: {} } }, 'owner'), /请先调试签到/);
-  assert.equal(f.row().deliveryRevision, 2);
+  await execution.command(ID, { action: 'save', revision: 2, draft: { values: { trainingStart: '2026-12-15' }, files: {} } }, 'owner');
+  assert.equal(f.row().deliveryRevision, 3);
   assert.equal((await execution.get(ID, 'owner')).fields.debugMode, 'onsite');
 });
 test('historical debugging handler is owner only when debugStaffId is empty, explicit reassignment wins; construction handler stays read-only', async () => {

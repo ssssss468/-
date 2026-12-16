@@ -1,0 +1,5 @@
+{
+  "reproducedAt": "2026-12-16T12:20:37.667Z",
+  "note": "Reproduction of original QA adapter typo; not retained stack from first run",
+  "stack": "TypeError: Cannot read properties of undefined (reading 'parse')\n    at Object.state (C:\\Users\\AZP-G0568\\.codex\\worktrees\\ais-external-debug-briefing\\aiservice-src\\.scratch\\external-debug-briefing\\qa\\server.cjs:59:63)\n    at MobileWorkController.detail (C:\\Users\\AZP-G0568\\.codex\\worktrees\\ais-external-debug-briefing\\aiservice-src\\dist\\server\\modules\\delivery\\legacy\\modules\\ticket\\mobile-work.controller.js:140:71)\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async C:\\Users\\AZP-G0568\\.codex\\worktrees\\ais-external-debug-briefing\\aiservice-src\\.scratch\\external-debug-briefing\\qa\\server.cjs:115:5"
+}

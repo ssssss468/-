@@ -16,3 +16,9 @@ Date: 2026-12-16
 - Nest编译198文件通过；复核补丁后服务端类型、5文件Oxlint和diff检查通过，35组服务回归重跑全部通过。
 - 真实SQL只读抽样：`SELECT grid_no, status FROM dly_service_grid WHERE status='active' LIMIT 3`，无人员字段、无写入、未发通知。
 - 未修改正式创建代理文件；创建服务可直接复用本次公开权限方法与preparationPermission。
+
+## ab8e375合并兼容复核
+
+- 根会话合并最新远端ab8e375后，子系统服务引入debuggingDraftPreparation。复核自动合并结果：网格早期权限仍要求新grid-preparation任务；preparation=true且没有出发/到访/完成/签收等真实执行事实的快照可继续关联，已有草稿不再误锁。
+- 新增真实服务联合回归覆盖：施工in_progress、新网格任务、调试角色已转派、准备快照含文字及附件；网格员关联成功后施工节点/状态/施工人员/调试人员不变，整个调试记录（草稿、附件、save元数据）逐值保留。随后同快照加入真实visit且仍保留preparation=true，权限投影及GET关闭，保存拒绝且整个数据库状态无副作用。
+- 本轮只增补tests/subsystem-association-backend.test.cjs与本记录，不改产品代码、不提交。最新合并产物确认包含debuggingDraftPreparation；该文件19组真实服务回归全部通过，新增联合场景通过，单文件Oxlint和两文件diff检查通过。
