@@ -1,5 +1,6 @@
 import { useExecutionGuard, type ExecutionGuard } from '../../ticket-detail/useExecutionGuard';
 import AppointmentStep from '../../ticket-detail/AppointmentStep';
+import { NodeCompletionStatus } from '../../ticket-detail/NodeCompletionStatus';
 import {debuggingSubmitErrors} from '@shared/delivery-source/task-submit-validation';
 import { useEffect,useRef,useState } from 'react';
 import { useQuery,useMutation,useQueryClient } from '@tanstack/react-query';
@@ -126,12 +127,13 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    {progressNodes.map((node,index)=>{
     const current=step==='service'?task:step;
     const selected=current===node.id;
-    const completed=node.task?state.done.includes(node.task):node.id==='appointment'?!!state.appointmentAt:node.id==='checkin'?!!active&&!active.outAt:node.id==='checkout'?!!active?.outAt:!!state.returnPunch;
+    const completed=node.task==='acceptance'?!!state.customerAt:node.task?state.done.includes(node.task):node.id==='appointment'?!!state.appointmentAt:node.id==='checkin'?state.visits.length>0:node.id==='checkout'?!!active?.outAt:!!state.returnPunch;
     return <Button key={node.id} variant="ghost" aria-current={selected?'step':undefined}
-     disabled={processing} className="flex min-w-0 flex-col gap-1 whitespace-normal px-1 py-1 text-xs"
+     disabled={processing} className="flex h-auto min-h-24 min-w-0 flex-col gap-1 whitespace-normal px-1 py-2 text-xs"
      onClick={()=>{if(node.task)goToTask(node.task);else setStep(node.id);}}>
      <span className={'step-index flex size-7 items-center justify-center rounded-full text-sm '+(selected?'bg-primary text-primary-foreground':completed?'bg-emerald-100 text-emerald-700':'bg-muted text-muted-foreground')}>{completed?'✓':index+1}</span>
-     <span className={selected?'text-primary':'text-muted-foreground'}>{node.label}</span>
+     <span className={'node-label ' + (selected?'text-primary':'text-muted-foreground')}>{node.label}</span>
+     <NodeCompletionStatus complete={completed} />
     </Button>;
    })}
   </nav>

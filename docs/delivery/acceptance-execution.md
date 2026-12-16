@@ -9,3 +9,5 @@
 PC工单验收区域与H5验收任务复用 AcceptanceExecutionPanel。工单号、项目、验收要求、办理人、状态、提交时间只读；附件提交至少1份、最多30份；备注选填、最多4000字。保存草稿不推进；指定人员提交后原工单状态 completed、acceptAt/closedAt 由服务端记录，日志记录动作。重复相同提交幂等，旧版本、其他人员、其他工单附件目录以及完成后的不同内容均拒绝。
 
 验收API为 /api/delivery-migrated/acceptance/tickets/:id；管理角色只读入口为 /manager/tickets/:id，写入仍按指定办理人校验。通用验收接口不再允许绕过交付验收提交；普通资料编辑也不能覆盖由该任务管理的验收附件。只看到任务或收到通知不等于已完成。
+
+2026-12-16：验收任务增加“验收资料提交”节点与已完成/未完成文字，只有state=complete显示已完成；上传与暂存保持未完成，与施工、调试导航的文字状态保持一致。详见`.scratch/task-node-status/spec.md`。
