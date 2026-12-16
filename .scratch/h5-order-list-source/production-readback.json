@@ -1,0 +1,1177 @@
+{
+  "at": "2026-12-16T07:17:19.949Z",
+  "results": [
+    {
+      "path": "/api/delivery-migrated/tickets?ticketType=delivery&page=1&pageSize=100",
+      "status": 200,
+      "total": 63,
+      "items": [
+        {
+          "id": "9f31c945-27e0-4de1-830e-d783c2b7fd72",
+          "ticketNo": "SC-202612-064",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-16T06:56:18.299Z"
+        },
+        {
+          "id": "0e25751b-0f74-4dee-ab37-b9ce727b37b9",
+          "ticketNo": "SC-202612-063",
+          "status": "in_progress",
+          "currentNode": "construction",
+          "createdAt": "2026-12-15T14:31:27.058Z"
+        },
+        {
+          "id": "1106d7ee-1168-4c96-90f0-682ffaf7ddb3",
+          "ticketNo": "SC-202612-062",
+          "status": "pending_subsystem",
+          "currentNode": "debugging",
+          "createdAt": "2026-12-15T13:43:39.935Z"
+        },
+        {
+          "id": "ba84fbb6-dcbf-4dd2-b714-64de91598c31",
+          "ticketNo": "SC-202612-061",
+          "status": "pending_project",
+          "currentNode": null,
+          "createdAt": "2026-12-15T08:14:55.828Z"
+        },
+        {
+          "id": "cae47d2d-a953-4915-a8c2-dc0d230badc0",
+          "ticketNo": "SC-202612-060",
+          "status": "cancelled",
+          "currentNode": null,
+          "createdAt": "2026-12-15T07:24:18.314Z"
+        },
+        {
+          "id": "80f88235-e78d-422a-a084-08236c87c2bc",
+          "ticketNo": "SC-202612-059",
+          "status": "pending_subsystem",
+          "currentNode": "debugging",
+          "createdAt": "2026-12-14T10:35:25.733Z"
+        },
+        {
+          "id": "d3fd654a-d01e-49b3-9f90-27a4edea3004",
+          "ticketNo": "SC-202612-058",
+          "status": "pending_dispatch",
+          "currentNode": "construction",
+          "createdAt": "2026-12-14T10:30:04.500Z"
+        },
+        {
+          "id": "88de5e08-5e27-4576-83a2-360beed46142",
+          "ticketNo": "SC-202612-057",
+          "status": "pending_debugging",
+          "currentNode": "debugging",
+          "createdAt": "2026-12-14T10:12:33.688Z"
+        },
+        {
+          "id": "10b4f59e-f213-4cff-8f70-914b6e1c5db0",
+          "ticketNo": "SC-202612-056",
+          "status": "pending_acceptance",
+          "currentNode": "acceptance",
+          "createdAt": "2026-12-14T10:11:43.681Z"
+        },
+        {
+          "id": "403082f3-3968-42bf-9db1-d5d317dc9de2",
+          "ticketNo": "SC-202612-055",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-10T03:47:52.827Z"
+        },
+        {
+          "id": "b7899c83-b85e-4970-8d73-0a2cf7664e95",
+          "ticketNo": "SC-202612-054",
+          "status": "pending_acceptance",
+          "currentNode": "acceptance",
+          "createdAt": "2026-12-10T03:14:25.709Z"
+        },
+        {
+          "id": "7470bb74-b8eb-410e-82ad-e0cad3a5fd3c",
+          "ticketNo": "SC-202612-053",
+          "status": "pending_acceptance",
+          "currentNode": "acceptance",
+          "createdAt": "2026-12-09T03:29:58.008Z"
+        },
+        {
+          "id": "eecfe30c-8a17-42dd-ad64-aa94b21ad6df",
+          "ticketNo": "SC-202612-051",
+          "status": "pending_acceptance",
+          "currentNode": "acceptance",
+          "createdAt": "2026-12-09T03:29:41.312Z"
+        },
+        {
+          "id": "f773f7e9-6434-4441-9dfc-3c60d6202a41",
+          "ticketNo": "SC-202612-052",
+          "status": "pending_acceptance",
+          "currentNode": "acceptance",
+          "createdAt": "2026-12-09T03:29:17.587Z"
+        },
+        {
+          "id": "99561242-ae9d-4cb3-9a4a-9247699f7643",
+          "ticketNo": "SC-202612-050",
+          "status": "pending_acceptance",
+          "currentNode": "acceptance",
+          "createdAt": "2026-12-09T03:29:15.471Z"
+        },
+        {
+          "id": "f7bb499d-1094-4ea2-abab-9bc34abac775",
+          "ticketNo": "SC-202612-048",
+          "status": "pending_acceptance",
+          "currentNode": "acceptance",
+          "createdAt": "2026-12-09T03:29:03.344Z"
+        },
+        {
+          "id": "fca85115-7b14-4375-9a3f-5b234910b772",
+          "ticketNo": "SC-202612-049",
+          "status": "pending_subsystem",
+          "currentNode": "debugging",
+          "createdAt": "2026-12-09T03:28:39.157Z"
+        },
+        {
+          "id": "4e5b4a5d-0a69-42b4-9a5d-3e2b2826cb46",
+          "ticketNo": "SC-202612-047",
+          "status": "pending_acceptance",
+          "currentNode": "acceptance",
+          "createdAt": "2026-12-09T03:28:37.040Z"
+        },
+        {
+          "id": "704aa7ac-10f0-4155-ad72-cf17b99a311a",
+          "ticketNo": "SC-202612-045",
+          "status": "pending_subsystem",
+          "currentNode": "debugging",
+          "createdAt": "2026-12-09T03:28:27.997Z"
+        },
+        {
+          "id": "b571e60e-fa48-496f-aa25-409aab855ed5",
+          "ticketNo": "SC-202612-046",
+          "status": "pending_subsystem",
+          "currentNode": "debugging",
+          "createdAt": "2026-12-09T03:28:01.878Z"
+        },
+        {
+          "id": "967ce377-e460-4c7f-b356-c4859e82a763",
+          "ticketNo": "SC-202612-044",
+          "status": "pending_subsystem",
+          "currentNode": "debugging",
+          "createdAt": "2026-12-09T03:27:59.052Z"
+        },
+        {
+          "id": "58b25226-de6a-4e61-9425-2967bb1b619b",
+          "ticketNo": "SC-202612-043",
+          "status": "pending_subsystem",
+          "currentNode": "debugging",
+          "createdAt": "2026-12-09T03:27:51.460Z"
+        },
+        {
+          "id": "9b8bf754-7fb4-4c4c-9c87-5c19008db84a",
+          "ticketNo": "SC-202612-042",
+          "status": "pending_subsystem",
+          "currentNode": "debugging",
+          "createdAt": "2026-12-09T03:27:23.792Z"
+        },
+        {
+          "id": "53a829a7-87c5-4f10-88d3-38bfde1628ca",
+          "ticketNo": "SC-202612-041",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:27:20.439Z"
+        },
+        {
+          "id": "2215cc9e-3243-4b65-ae9c-a2151e5925a9",
+          "ticketNo": "SC-202612-040",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:27:12.419Z"
+        },
+        {
+          "id": "b50f3603-ae39-4cac-a568-336aaa948c88",
+          "ticketNo": "SC-202612-039",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:26:44.169Z"
+        },
+        {
+          "id": "667c3b1b-be6f-4e33-ab3a-a04293722580",
+          "ticketNo": "SC-202612-038",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:26:38.225Z"
+        },
+        {
+          "id": "f59314a6-cf43-4fc5-9e49-d2be544bd023",
+          "ticketNo": "SC-202612-037",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:26:31.342Z"
+        },
+        {
+          "id": "8cf0cf8e-8c6b-4703-8918-46f4d806aae2",
+          "ticketNo": "SC-202612-036",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:26:02.481Z"
+        },
+        {
+          "id": "a2f75880-7f00-4ab8-b53a-566ac0cdf30d",
+          "ticketNo": "SC-202612-035",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:25:55.045Z"
+        },
+        {
+          "id": "eecc67a3-dd03-4da7-82cf-c94257ff5b4f",
+          "ticketNo": "SC-202612-034",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:25:45.173Z"
+        },
+        {
+          "id": "6e185231-b54b-4584-856c-6329b9a55716",
+          "ticketNo": "SC-202612-033",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:25:13.390Z"
+        },
+        {
+          "id": "ef8df859-2c47-4ce5-8707-316b785b5611",
+          "ticketNo": "SC-202612-032",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:25:04.467Z"
+        },
+        {
+          "id": "83be48da-c60f-4b79-aa69-41dd41cb8793",
+          "ticketNo": "SC-202612-031",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:24:56.417Z"
+        },
+        {
+          "id": "c7708111-b248-4a94-bcc6-1d9ffab53b71",
+          "ticketNo": "SC-202612-030",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:24:24.282Z"
+        },
+        {
+          "id": "cfc6d9db-74e2-4b84-8b5a-b69263b121db",
+          "ticketNo": "SC-202612-029",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:24:15.504Z"
+        },
+        {
+          "id": "9468881f-c2ad-4e30-8f12-fcf05ce75321",
+          "ticketNo": "SC-202612-028",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:24:09.002Z"
+        },
+        {
+          "id": "1304843e-7b67-4f17-9394-bacc90061255",
+          "ticketNo": "SC-202612-027",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:23:39.709Z"
+        },
+        {
+          "id": "aea1e565-2c46-48d2-89c5-6a43703f7296",
+          "ticketNo": "SC-202612-026",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:23:33.017Z"
+        },
+        {
+          "id": "b5473968-a241-4f9e-81bc-55fb2547eba7",
+          "ticketNo": "SC-202612-025",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:23:26.969Z"
+        },
+        {
+          "id": "fee83a03-b03f-40e3-ac3a-41448f54e809",
+          "ticketNo": "SC-202612-023",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:22:55.630Z"
+        },
+        {
+          "id": "5ca4d15a-fbb0-44d2-bc58-975d57a07219",
+          "ticketNo": "SC-202612-024",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:22:47.400Z"
+        },
+        {
+          "id": "d5bb40de-1e8f-4a18-b4b7-84c813951ec4",
+          "ticketNo": "SC-202612-022",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:22:45.046Z"
+        },
+        {
+          "id": "6b8e841a-cd99-4feb-a942-1b6861a02a45",
+          "ticketNo": "SC-202612-021",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:22:10.170Z"
+        },
+        {
+          "id": "72263140-e64d-4473-b530-6e07653d96ca",
+          "ticketNo": "SC-202612-020",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:21:52.446Z"
+        },
+        {
+          "id": "b0c21cf9-8a66-4133-b46b-cf8f16e9a9d4",
+          "ticketNo": "SC-202612-019",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:21:49.813Z"
+        },
+        {
+          "id": "17dccdd2-e396-4dd0-bcec-2a260524ce95",
+          "ticketNo": "SC-202612-018",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:21:18.929Z"
+        },
+        {
+          "id": "93c5e851-4ff0-4bb5-a05d-36e203d763c0",
+          "ticketNo": "SC-202612-017",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:21:12.416Z"
+        },
+        {
+          "id": "131f6def-984b-47dc-8c66-e13f366a8b02",
+          "ticketNo": "SC-202612-015",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:21:09.767Z"
+        },
+        {
+          "id": "a525f59d-d27b-4ce8-9238-645278a99c9a",
+          "ticketNo": "SC-202612-014",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:20:38.097Z"
+        },
+        {
+          "id": "c4f1d42c-2912-49c0-9c33-d7f7a8d095f1",
+          "ticketNo": "SC-202612-013",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:20:32.372Z"
+        },
+        {
+          "id": "0788b418-0c28-45de-8cd8-0715fc56f524",
+          "ticketNo": "SC-202612-012",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:20:30.902Z"
+        },
+        {
+          "id": "818a09c2-683a-4ac1-9f55-9d82782aec93",
+          "ticketNo": "SC-202612-011",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:19:55.680Z"
+        },
+        {
+          "id": "2d64e712-50fa-4ded-b878-a2628c36d571",
+          "ticketNo": "SC-202612-010",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:19:48.870Z"
+        },
+        {
+          "id": "a0a48683-33b9-4429-9c67-8d7fae2a1112",
+          "ticketNo": "SC-202612-009",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:19:47.387Z"
+        },
+        {
+          "id": "ab028550-12ca-4c3b-9fab-61c0d4b24826",
+          "ticketNo": "SC-202612-008",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:18:46.348Z"
+        },
+        {
+          "id": "05fd95f5-12ea-45e5-965f-a38fcb970075",
+          "ticketNo": "SC-202612-007",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:18:01.882Z"
+        },
+        {
+          "id": "c31e983e-d5f1-412a-b37d-0a8e416eb133",
+          "ticketNo": "SC-202612-006",
+          "status": "in_progress",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:17:14.776Z"
+        },
+        {
+          "id": "33fdf2bf-b26c-49d6-b0bf-2f470aa9965f",
+          "ticketNo": "SC-202612-005",
+          "status": "pending_construction",
+          "currentNode": "construction",
+          "createdAt": "2026-12-09T03:08:00.137Z"
+        },
+        {
+          "id": "1d86234b-c554-4d0f-a588-89bd8098fc9b",
+          "ticketNo": "SC-202612-004",
+          "status": "pending_acceptance",
+          "currentNode": "acceptance",
+          "createdAt": "2026-12-08T02:09:43.974Z"
+        },
+        {
+          "id": "f80eec3c-acf6-4c23-8059-63bb69a0a8c8",
+          "ticketNo": "SC-202612-003",
+          "status": "pending_subsystem",
+          "currentNode": "debugging",
+          "createdAt": "2026-12-08T02:09:28.532Z"
+        },
+        {
+          "id": "788c444a-1114-4be4-9b20-6a732b281435",
+          "ticketNo": "SC-202612-002",
+          "status": "pending_subsystem",
+          "currentNode": "debugging",
+          "createdAt": "2026-12-08T02:09:13.801Z"
+        },
+        {
+          "id": "6f6781ba-4467-42fb-a46c-7b7a182d7cbc",
+          "ticketNo": "SC-202612-001",
+          "status": "in_progress",
+          "currentNode": "construction",
+          "createdAt": "2026-12-08T02:08:50.049Z"
+        }
+      ]
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work",
+      "status": 200,
+      "total": 27,
+      "items": [
+        {
+          "id": "9f31c945-27e0-4de1-830e-d783c2b7fd72",
+          "ticketNo": "SC-202612-064",
+          "createdAt": "2026-12-16T06:56:18.299Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            },
+            {
+              "id": "debugging",
+              "progress": "待施工完成后办理"
+            }
+          ]
+        },
+        {
+          "id": "0e25751b-0f74-4dee-ab37-b9ce727b37b9",
+          "ticketNo": "SC-202612-063",
+          "createdAt": "2026-12-15T14:31:27.058Z",
+          "tasks": [
+            {
+              "id": "debugging",
+              "progress": "待施工完成后办理"
+            },
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "80f88235-e78d-422a-a084-08236c87c2bc",
+          "ticketNo": "SC-202612-059",
+          "createdAt": "2026-12-14T10:35:25.733Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "88de5e08-5e27-4576-83a2-360beed46142",
+          "ticketNo": "SC-202612-057",
+          "createdAt": "2026-12-14T10:12:33.688Z",
+          "tasks": [
+            {
+              "id": "debugging",
+              "progress": "待调试"
+            },
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "10b4f59e-f213-4cff-8f70-914b6e1c5db0",
+          "ticketNo": "SC-202612-056",
+          "createdAt": "2026-12-14T10:11:43.681Z",
+          "tasks": [
+            {
+              "id": "debugging",
+              "progress": "已完成"
+            },
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "f773f7e9-6434-4441-9dfc-3c60d6202a41",
+          "ticketNo": "SC-202612-052",
+          "createdAt": "2026-12-09T03:29:17.587Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "f7bb499d-1094-4ea2-abab-9bc34abac775",
+          "ticketNo": "SC-202612-048",
+          "createdAt": "2026-12-09T03:29:03.344Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "fca85115-7b14-4375-9a3f-5b234910b772",
+          "ticketNo": "SC-202612-049",
+          "createdAt": "2026-12-09T03:28:39.157Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "4e5b4a5d-0a69-42b4-9a5d-3e2b2826cb46",
+          "ticketNo": "SC-202612-047",
+          "createdAt": "2026-12-09T03:28:37.040Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "704aa7ac-10f0-4155-ad72-cf17b99a311a",
+          "ticketNo": "SC-202612-045",
+          "createdAt": "2026-12-09T03:28:27.997Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "b571e60e-fa48-496f-aa25-409aab855ed5",
+          "ticketNo": "SC-202612-046",
+          "createdAt": "2026-12-09T03:28:01.878Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "967ce377-e460-4c7f-b356-c4859e82a763",
+          "ticketNo": "SC-202612-044",
+          "createdAt": "2026-12-09T03:27:59.052Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "58b25226-de6a-4e61-9425-2967bb1b619b",
+          "ticketNo": "SC-202612-043",
+          "createdAt": "2026-12-09T03:27:51.460Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "9b8bf754-7fb4-4c4c-9c87-5c19008db84a",
+          "ticketNo": "SC-202612-042",
+          "createdAt": "2026-12-09T03:27:23.792Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "ef8df859-2c47-4ce5-8707-316b785b5611",
+          "ticketNo": "SC-202612-032",
+          "createdAt": "2026-12-09T03:25:04.467Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "83be48da-c60f-4b79-aa69-41dd41cb8793",
+          "ticketNo": "SC-202612-031",
+          "createdAt": "2026-12-09T03:24:56.417Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "c7708111-b248-4a94-bcc6-1d9ffab53b71",
+          "ticketNo": "SC-202612-030",
+          "createdAt": "2026-12-09T03:24:24.282Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            },
+            {
+              "id": "debugging",
+              "progress": "待施工完成后办理"
+            },
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "72263140-e64d-4473-b530-6e07653d96ca",
+          "ticketNo": "SC-202612-020",
+          "createdAt": "2026-12-09T03:21:52.446Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "b0c21cf9-8a66-4133-b46b-cf8f16e9a9d4",
+          "ticketNo": "SC-202612-019",
+          "createdAt": "2026-12-09T03:21:49.813Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "17dccdd2-e396-4dd0-bcec-2a260524ce95",
+          "ticketNo": "SC-202612-018",
+          "createdAt": "2026-12-09T03:21:18.929Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "05fd95f5-12ea-45e5-965f-a38fcb970075",
+          "ticketNo": "SC-202612-007",
+          "createdAt": "2026-12-09T03:18:01.882Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "c31e983e-d5f1-412a-b37d-0a8e416eb133",
+          "ticketNo": "SC-202612-006",
+          "createdAt": "2026-12-09T03:17:14.776Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "33fdf2bf-b26c-49d6-b0bf-2f470aa9965f",
+          "ticketNo": "SC-202612-005",
+          "createdAt": "2026-12-09T03:08:00.137Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "1d86234b-c554-4d0f-a588-89bd8098fc9b",
+          "ticketNo": "SC-202612-004",
+          "createdAt": "2026-12-08T02:09:43.974Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "f80eec3c-acf6-4c23-8059-63bb69a0a8c8",
+          "ticketNo": "SC-202612-003",
+          "createdAt": "2026-12-08T02:09:28.532Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "788c444a-1114-4be4-9b20-6a732b281435",
+          "ticketNo": "SC-202612-002",
+          "createdAt": "2026-12-08T02:09:13.801Z",
+          "tasks": [
+            {
+              "id": "debugging",
+              "progress": "待关联子系统"
+            },
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        },
+        {
+          "id": "6f6781ba-4467-42fb-a46c-7b7a182d7cbc",
+          "ticketNo": "SC-202612-001",
+          "createdAt": "2026-12-08T02:08:50.049Z",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "/api/delivery-migrated/review-scenes/mobile-work?role=worker",
+      "status": 200,
+      "total": 35,
+      "items": [
+        {
+          "id": "c31e983e-d5f1-412a-b37d-0a8e416eb133",
+          "ticketNo": "SC-202612-006",
+          "createdAt": "2026-12-09T03:17:14.776Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "施工中"
+            }
+          ]
+        },
+        {
+          "id": "33fdf2bf-b26c-49d6-b0bf-2f470aa9965f",
+          "ticketNo": "SC-202612-005",
+          "createdAt": "2026-12-09T03:08:00.137Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "05fd95f5-12ea-45e5-965f-a38fcb970075",
+          "ticketNo": "SC-202612-007",
+          "createdAt": "2026-12-09T03:18:01.882Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "ab028550-12ca-4c3b-9fab-61c0d4b24826",
+          "ticketNo": "SC-202612-008",
+          "createdAt": "2026-12-09T03:18:46.348Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "2d64e712-50fa-4ded-b878-a2628c36d571",
+          "ticketNo": "SC-202612-010",
+          "createdAt": "2026-12-09T03:19:48.870Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "818a09c2-683a-4ac1-9f55-9d82782aec93",
+          "ticketNo": "SC-202612-011",
+          "createdAt": "2026-12-09T03:19:55.680Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "a0a48683-33b9-4429-9c67-8d7fae2a1112",
+          "ticketNo": "SC-202612-009",
+          "createdAt": "2026-12-09T03:19:47.387Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "0788b418-0c28-45de-8cd8-0715fc56f524",
+          "ticketNo": "SC-202612-012",
+          "createdAt": "2026-12-09T03:20:30.902Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "c4f1d42c-2912-49c0-9c33-d7f7a8d095f1",
+          "ticketNo": "SC-202612-013",
+          "createdAt": "2026-12-09T03:20:32.372Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "a525f59d-d27b-4ce8-9238-645278a99c9a",
+          "ticketNo": "SC-202612-014",
+          "createdAt": "2026-12-09T03:20:38.097Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "17dccdd2-e396-4dd0-bcec-2a260524ce95",
+          "ticketNo": "SC-202612-018",
+          "createdAt": "2026-12-09T03:21:18.929Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "131f6def-984b-47dc-8c66-e13f366a8b02",
+          "ticketNo": "SC-202612-015",
+          "createdAt": "2026-12-09T03:21:09.767Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "93c5e851-4ff0-4bb5-a05d-36e203d763c0",
+          "ticketNo": "SC-202612-017",
+          "createdAt": "2026-12-09T03:21:12.416Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "fee83a03-b03f-40e3-ac3a-41448f54e809",
+          "ticketNo": "SC-202612-023",
+          "createdAt": "2026-12-09T03:22:55.630Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "b0c21cf9-8a66-4133-b46b-cf8f16e9a9d4",
+          "ticketNo": "SC-202612-019",
+          "createdAt": "2026-12-09T03:21:49.813Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "72263140-e64d-4473-b530-6e07653d96ca",
+          "ticketNo": "SC-202612-020",
+          "createdAt": "2026-12-09T03:21:52.446Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "6b8e841a-cd99-4feb-a942-1b6861a02a45",
+          "ticketNo": "SC-202612-021",
+          "createdAt": "2026-12-09T03:22:10.170Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "1304843e-7b67-4f17-9394-bacc90061255",
+          "ticketNo": "SC-202612-027",
+          "createdAt": "2026-12-09T03:23:39.709Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "d5bb40de-1e8f-4a18-b4b7-84c813951ec4",
+          "ticketNo": "SC-202612-022",
+          "createdAt": "2026-12-09T03:22:45.046Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "5ca4d15a-fbb0-44d2-bc58-975d57a07219",
+          "ticketNo": "SC-202612-024",
+          "createdAt": "2026-12-09T03:22:47.400Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "b5473968-a241-4f9e-81bc-55fb2547eba7",
+          "ticketNo": "SC-202612-025",
+          "createdAt": "2026-12-09T03:23:26.969Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "aea1e565-2c46-48d2-89c5-6a43703f7296",
+          "ticketNo": "SC-202612-026",
+          "createdAt": "2026-12-09T03:23:33.017Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "9468881f-c2ad-4e30-8f12-fcf05ce75321",
+          "ticketNo": "SC-202612-028",
+          "createdAt": "2026-12-09T03:24:09.002Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "cfc6d9db-74e2-4b84-8b5a-b69263b121db",
+          "ticketNo": "SC-202612-029",
+          "createdAt": "2026-12-09T03:24:15.504Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "ef8df859-2c47-4ce5-8707-316b785b5611",
+          "ticketNo": "SC-202612-032",
+          "createdAt": "2026-12-09T03:25:04.467Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "83be48da-c60f-4b79-aa69-41dd41cb8793",
+          "ticketNo": "SC-202612-031",
+          "createdAt": "2026-12-09T03:24:56.417Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "6e185231-b54b-4584-856c-6329b9a55716",
+          "ticketNo": "SC-202612-033",
+          "createdAt": "2026-12-09T03:25:13.390Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "f59314a6-cf43-4fc5-9e49-d2be544bd023",
+          "ticketNo": "SC-202612-037",
+          "createdAt": "2026-12-09T03:26:31.342Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "eecc67a3-dd03-4da7-82cf-c94257ff5b4f",
+          "ticketNo": "SC-202612-034",
+          "createdAt": "2026-12-09T03:25:45.173Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "a2f75880-7f00-4ab8-b53a-566ac0cdf30d",
+          "ticketNo": "SC-202612-035",
+          "createdAt": "2026-12-09T03:25:55.045Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "8cf0cf8e-8c6b-4703-8918-46f4d806aae2",
+          "ticketNo": "SC-202612-036",
+          "createdAt": "2026-12-09T03:26:02.481Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "667c3b1b-be6f-4e33-ab3a-a04293722580",
+          "ticketNo": "SC-202612-038",
+          "createdAt": "2026-12-09T03:26:38.225Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "b50f3603-ae39-4cac-a568-336aaa948c88",
+          "ticketNo": "SC-202612-039",
+          "createdAt": "2026-12-09T03:26:44.169Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "2215cc9e-3243-4b65-ae9c-a2151e5925a9",
+          "ticketNo": "SC-202612-040",
+          "createdAt": "2026-12-09T03:27:12.419Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        },
+        {
+          "id": "53a829a7-87c5-4f10-88d3-38bfde1628ca",
+          "ticketNo": "SC-202612-041",
+          "createdAt": "2026-12-09T03:27:20.439Z",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

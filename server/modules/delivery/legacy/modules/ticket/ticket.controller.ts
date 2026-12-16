@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query,Req,ForbiddenException } from '@nestjs/common';
+import { Controller, Get, Header, Param, Query,Req,ForbiddenException } from '@nestjs/common';
 
 import type {
   PageResponse,
@@ -18,6 +18,7 @@ export class TicketController {
   constructor(private readonly ticketService: TicketService) {}
 
   @Get()
+  @Header('Cache-Control', 'private, no-store')
   listTickets(
     @Query() query: TicketListQueryDto, @Req() req:Request,
   ): Promise<PageResponse<TicketItem>> {
@@ -32,6 +33,7 @@ export class TicketController {
   }
 
   @Get(':id')
+  @Header('Cache-Control', 'private, no-store')
   getTicket(@Param('id') id: string,@Req() req:Request): Promise<TicketDetail> {
     if(!req.userContext.roles?.some(r=>['aiservice_admin','delivery_manager'].includes(r)))throw new ForbiddenException('请通过我的工单查看本人任务');
     return this.ticketService.getTicketDetail(id);

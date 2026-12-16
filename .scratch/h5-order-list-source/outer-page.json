@@ -1,0 +1,33 @@
+{
+  "at": "2026-12-16T08:06:24.607Z",
+  "iframe": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m",
+  "links": [
+    {
+      "text": "单独打开本人任务",
+      "href": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m"
+    },
+    {
+      "text": "管理建单与已提交工单",
+      "href": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/home"
+    },
+    {
+      "text": "评审样例（管理员）",
+      "href": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/review-scenes"
+    },
+    {
+      "text": "字段来源：师傅端平台操作与资料上传规格",
+      "href": "https://akeparking.feishu.cn/file/XrVCbDljwoqUIPxGRPpc1JOsn0d?from=from_copylink"
+    },
+    {
+      "text": "现有H5参考",
+      "href": "http://10.12.1.80:8085/#/debug/order/detail?id=6953&mode=debug"
+    }
+  ],
+  "buttons": [
+    "体验 H5",
+    "流程与职责",
+    "字段与来源"
+  ],
+  "hasFakeIdentity": false,
+  "hasMockControls": false
+}
