@@ -122,11 +122,10 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
        <Link to="/delivery/m/home" className="underline">手机建单与已提交工单（管理权限）</Link>
      </nav>
    </section>:<>
-     {identityReady&&<section aria-label="本人任务范围" className="space-y-2 text-sm text-muted-foreground">
-       <p>{identity.data?.staffId?`当前执行人员 ${identity.data.staffName||'已绑定人员'}，按本人分工展示任务。`:'当前账号已登录，尚未绑定执行人员档案。已有验收资格的任务仍按权限展示。'}</p>
-       {!id&&<p>PC新单完成项目关联并指派给本人后，适用任务会出现在这里。</p>}
-       {!id&&identity.data?.canManage&&<Link to="/delivery/m/home" className="inline-flex min-h-9 items-center text-primary underline">手机建单与全部已提交工单</Link>}
-     </section>}
+     {identityReady&&(!id||!identity.data?.staffId)&&<div aria-label="本人任务范围" className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+       <p>{identity.data?.staffId?identity.data.staffName||'已绑定人员':'尚未绑定执行人员档案，可查看已获授权的任务。'}</p>
+       {!id&&identity.data?.canManage&&<Link to="/delivery/m/home" className="inline-flex min-h-11 items-center text-primary">建单管理</Link>}
+     </div>}
      {identity.isError&&<div role="alert">{getErrorMessage(identity.error,'当前登录身份读取失败，请重新登录或重试')} <Button variant="outline" disabled={identity.isFetching} onClick={()=>void identity.refetch()}>重新读取身份</Button></div>}
    </>}
    {discardDialog}

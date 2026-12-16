@@ -1,0 +1,26 @@
+{
+  "at": "2026-12-16T13:10:48.493Z",
+  "stage": "before",
+  "management": true,
+  "total": 66,
+  "loaded": 66,
+  "sample": {
+    "id": "9f31c945-27e0-4de1-830e-d783c2b7fd72",
+    "ticketNo": "SC-202612-064"
+  },
+  "tasks": [
+    "construction",
+    "debugging"
+  ],
+  "construction": {
+    "revision": 10
+  },
+  "debugging": {
+    "revision": 10,
+    "status": "in_progress",
+    "currentNode": "construction"
+  },
+  "businessWrites": 0,
+  "notifications": 0,
+  "realPhone": false
+}

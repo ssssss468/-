@@ -1,0 +1,64 @@
+TAP version 13
+# Subtest: H5合同上下文实际读取失败时显示具体原因、清空旧要求并允许重试
+ok 1 - H5合同上下文实际读取失败时显示具体原因、清空旧要求并允许重试
+  ---
+  duration_ms: 27.9785
+  type: 'test'
+  ...
+# Subtest: H5真实合同上下文正常时展示无歧义要求
+ok 2 - H5真实合同上下文正常时展示无歧义要求
+  ---
+  duration_ms: 9.9462
+  type: 'test'
+  ...
+# Subtest: H5上下文存在未细分的验收要求时仍回填已有合同字段，不报来源不完整
+ok 3 - H5上下文存在未细分的验收要求时仍回填已有合同字段，不报来源不完整
+  ---
+  duration_ms: 4.5335
+  type: 'test'
+  ...
+# Subtest: H5历史remote合同回填需调试并归一为onsite，独立验收要求保留
+ok 4 - H5历史remote合同回填需调试并归一为onsite，独立验收要求保留
+  ---
+  duration_ms: 11.1839
+  type: 'test'
+  ...
+# Subtest: H5提交前合同不存在时保留具体错误且绝不发起建单POST
+ok 5 - H5提交前合同不存在时保留具体错误且绝不发起建单POST
+  ---
+  duration_ms: 8.5548
+  type: 'test'
+  ...
+# Subtest: 管理列表直接返回本单服务地址，历史或异常字段回退已有地址且不阻塞读取
+ok 6 - 管理列表直接返回本单服务地址，历史或异常字段回退已有地址且不阻塞读取
+  ---
+  duration_ms: 4.2968
+  type: 'test'
+  ...
+# Subtest: 本人上下文使用真实绑定人员并保留管理权限边界，未绑定不返回演示身份
+ok 7 - 本人上下文使用真实绑定人员并保留管理权限边界，未绑定不返回演示身份
+  ---
+  duration_ms: 2.6187
+  type: 'test'
+  ...
+# Subtest: 本人任务列表给手机卡片提供实际施工时间和联系人，旧单保留联系人且不查询整单来源
+ok 8 - 本人任务列表给手机卡片提供实际施工时间和联系人，旧单保留联系人且不查询整单来源
+  ---
+  duration_ms: 14.6322
+  type: 'test'
+  ...
+# Subtest: 验收候选工单使用逐个 UUID 参数，空候选不扩大列表范围
+ok 9 - 验收候选工单使用逐个 UUID 参数，空候选不扩大列表范围
+  ---
+  duration_ms: 4.7104
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4013.9879
