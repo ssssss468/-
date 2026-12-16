@@ -1,0 +1,21 @@
+{
+  "at": "2026-12-16T06:58:12.207Z",
+  "releaseId": "7719791595474472143",
+  "commit": "82980ea45ab5e01eb36df0c607434d1ab729a2cc",
+  "ticketNo": "SC-202612-063",
+  "environment": "直接正式域名与既有真实登录身份",
+  "checks": [
+    "线上页面commit与finished release完全一致",
+    "工单信息派单与转派面板可用",
+    "轨迹无派单表单",
+    "旧存储附件实际缩略图加载成功且链接正确",
+    "调试前置及验收要求办理人正确",
+    "H5只显示执行内容且施工过程按清单",
+    "正式页面暂存后刷新、服务端历史增加1条且草稿内容未改变",
+    "PC回读同次暂存历史且无执行写入口"
+  ],
+  "beforeSaves": 1,
+  "afterSaves": 2,
+  "attachment": "https://m9odojouw5.feishuapp.com/spark/app/app_17jva2s4uvj/runtime/api/v1/storage/object/bucket_aadlbeayq2qdi/construction%2F0e25751b-0f74-4dee-ab37-b9ce727b37b9%2F8c416a24-64f6-44aa-8675-7d4cfea002ff-TEST-ui-upload-only.png",
+  "passed": true
+}
