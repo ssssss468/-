@@ -1,0 +1,19 @@
+{
+  "create": {
+    "coordinateFieldAbsent": true,
+    "operatorRequired": true,
+    "assets": [
+      "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/1ed2b99d5b5ab5dba3c715d6745c6152711f2649/client/assets/index-B1hFVjfZ.js"
+    ]
+  },
+  "detail": {
+    "coordinatesVisible": true,
+    "addressUnified": true,
+    "oldAddressAbsent": true,
+    "writes": false
+  },
+  "provider": {
+    "coordinatesVisible": true,
+    "writes": false
+  }
+}
