@@ -50,7 +50,7 @@ export function ConstructionSaveHistory({ document: doc }: { document: Construct
   return (
     <section aria-label="施工暂存历史" className="min-w-0 space-y-3 border-t pt-4 text-sm">
       <h3 className="font-medium">施工暂存历史</h3>
-      <p className="text-muted-foreground">暂存后可次日继续填写。暂存仅保存已填写资料，不代表节点完成；资料齐全后仍需正式提交施工资料。</p>
+      <p className="text-muted-foreground">暂存后可次日继续填写。影像节点按资料完整性显示完成状态；资料齐全后仍需正式提交施工资料。</p>
       <p>最后保存时间：{latest?.savedAt ? formatDateTime(latest.savedAt) : '尚无暂存时间记录'}</p>
       {saves.length === 0 && <p className="text-muted-foreground">暂无逐次暂存记录。之前保存的资料可在当前资料区和执行记录中查看。</p>}
       {saves.map((save, index) => {

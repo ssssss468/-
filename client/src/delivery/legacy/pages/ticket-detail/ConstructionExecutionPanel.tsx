@@ -3,7 +3,7 @@ import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
 import { CheckinAction } from './CheckinAction';
 import { ArrivalRecord } from './ArrivalRecord';
 import { useExecutionGuard, type ExecutionGuard } from './useExecutionGuard';
-import {constructionMissingItems,constructionSubmitErrors} from '@shared/delivery-source/task-submit-validation';
+import {constructionMissingItems,constructionSubmitErrors,constructionNodeComplete} from '@shared/delivery-source/task-submit-validation';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -254,14 +254,12 @@ export default function ConstructionExecutionPanel({
     <section ref={panel} className="min-w-0 space-y-5 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
       <h2 className="font-semibold">施工执行情况</h2>{doc.state.review&&<p>施工审核：{doc.state.review.result==='pending'?'待审核':doc.state.review.result==='approved'?'已通过':'不通过：'+doc.state.review.reason}</p>}
       {locked && <p role="status" className="text-sm text-muted-foreground">{doc.state.submittedAt ? '施工资料已提交' : '当前施工资料仅可查看'}</p>}
-      <p className="text-xs text-muted-foreground">按顺序查看施工节点，点击卡片进入；影像节点提交施工资料后标记完成。</p>
+      <p className="text-xs text-muted-foreground">影像节点按本节点资料是否填齐实时更新，完成后请提交施工资料。{dirty && '当前修改尚未保存，请暂存或提交。'}</p>
       <nav aria-label="施工服务进度" className="work-steps construction-node-grid grid grid-cols-3 gap-2 scroll-mt-16">
         {CONSTRUCTION_STEPS.filter(
           ([value]) => value !== 'customer' || doc.needsCustomer,
         ).map(([value, label], index) => {
-          const complete = value === 'appointment' ? !!doc.appointmentAt
-            : value === 'sign' ? signed
-              : value === 'customer' ? !!doc.state.customerReceivedAt : !!doc.state.submittedAt;
+          const complete = constructionNodeComplete(doc, draft, value, signed);
           return (
           <Button
             key={value}
