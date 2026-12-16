@@ -47,6 +47,13 @@
   padding-top: 8px;
 }
 
+.work-page {
+  height: 100dvh;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
 .work-page > :is(article, section),
 .delivery-review > section {
   background: var(--background);

@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-16T14:35:06.996Z",
+  "checks": [
+    "卡片标题区域实际命中整卡链接并进入任务",
+    "底部查看详情保留独立详情目标",
+    {
+      "internalScroll": {
+        "main": 600,
+        "outer": 0,
+        "mode": "contain"
+      }
+    },
+    "滚动后进入任务从顶部开始",
+    {
+      "bottomBoundary": {
+        "outer": 0,
+        "inner": 0,
+        "main": 4877.33349609375
+      }
+    },
+    "嵌入页面顶部和底部滚动均不带动外层"
+  ],
+  "businessWrites": 0,
+  "boundary": "真实MyWorkPage，HTTP与执行子组件为隔离边界"
+}
