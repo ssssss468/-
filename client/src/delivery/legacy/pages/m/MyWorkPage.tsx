@@ -110,6 +110,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    {deliveryRequirementVisibility(w.info??{}).construction&&w.info?.plannedConstructionStart&&<p className="flex items-start gap-1 text-sm text-muted-foreground"><Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden/>计划施工 {new Date(w.info.plannedConstructionStart).toLocaleString('zh-CN',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}</p>}
  </>;
  return <main className="delivery-mobile work-page mx-auto min-h-screen max-w-xl space-y-3">
+   {!id&&!review&&<Link to="/delivery/m/start" className="inline-flex min-h-11 items-center text-sm text-primary"><ChevronLeft size={18}/>返回客户端首页</Link>}
    <header className="flex items-center justify-between gap-2">
      {id&&<Link onClick={e=>{if(guard){e.preventDefault();requestLeave(()=>navigate(workLink()));}}} to={workLink()} className="inline-flex min-h-11 items-center text-sm text-primary"><ChevronLeft size={18}/>返回我的工单</Link>}
      <h1 className={id?'text-base font-semibold':'text-xl font-semibold'}>{id?(info?'工单详情':'我的任务'):'我的工单'}</h1>

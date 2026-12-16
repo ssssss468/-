@@ -1,14 +1,18 @@
 vite v8.2.2 building client environment for production...
 transforming...
-✓ 2967 modules transformed.
+✓ 2969 modules transformed.
 rendering chunks...
 computing gzip size...
 .scratch/h5-production-cleanup/preview/app.css  129.23 kB │ gzip:  21.78 kB
-.scratch/h5-production-cleanup/preview/app.js   714.17 kB │ gzip: 218.01 kB
+.scratch/h5-production-cleanup/preview/app.js   720.20 kB │ gzip: 219.60 kB
 
-✓ built in 3.01s
+✓ built in 3.86s
 [plugin builtin:vite-reporter]
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[PLUGIN_TIMINGS] Plugin hooks ran for 1.8s of this 3.7s build (49%).
+1 hook is listed without a time. Its calls overlapped, so the time inside one call includes work from other calls. To find its cost, profile the build with `node --cpu-prof`:
+  - @tailwindcss/vite:generate:build transform (2 calls)
+See https://rolldown.rs/reference/InputOptions.checks#plugintimings for more details.
