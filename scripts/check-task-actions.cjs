@@ -27,6 +27,7 @@ function render(panel,doc,states,props={}){
   if(id.startsWith('@shared/'))return id.endsWith('/api.interface')?{...construction,getTicketStatusLabel:v=>v}:shared(root+'/shared/'+id.slice(8)+'.ts');
   if(id.includes('/ui/button'))return {Button:p=>{buttons.push(p);buttonText.push(renderToStaticMarkup(React.createElement(React.Fragment,null,p.children)));return React.createElement('button',{disabled:p.disabled},p.children)}};
   if(id.includes('/ui/input'))return {Input:p=>{inputs.push(p);return React.createElement('input',{disabled:p.disabled,type:p.type})}};
+  if(id.endsWith('/ui/dialog'))return new Proxy({Dialog:p=>p.open?box(p):null},{get:(target,key)=>target[key]??box});
   if(id.includes('/ui/'))return new Proxy({},{get:()=>box});
   if(id.endsWith('/AppointmentStep'))return {__esModule:true,default:p=>{appointments.push(p);return null;}};
   // This suite isolates execution actions. The association editor has its own
@@ -89,14 +90,15 @@ result=debugView(doneDoc,'acceptance');assert(!result.button('提交调试回单
 result.button('提交调试回单').onClick();result.button('提交调试回单').onClick();assert.equal(result.commands.length,1);assert.equal(result.commands[0].action,'receipt');
 assert(debugView(doneDoc,'acceptance',debugDraft,'service',true).button('提交调试回单').disabled);
 const siteDoc={...doneDoc,fields:{...debugFields,debugMode:'onsite'},state:{...doneDoc.state,visits:[{at:'now',signFile:attachment}]}};
-assert(debugView(siteDoc,'inspection',debugDraft,'checkout').inputs.some(input=>input.type==='file'));
+// 暂存签退为全局操作，闭合弹窗不渲染照片输入，不再有checkout业务步骤。
+for(const task of ['inspection','devices','training','acceptance'])assert(debugView(siteDoc,task).labels.includes('暂存签退'));
 assert(!debugView(siteDoc).inputs.some(input=>input.type==='file'));
-assert(!debugView({...siteDoc,canEdit:false},'inspection',debugDraft,'checkout').inputs.length);
-assert(!debugView(siteDoc,'inspection',debugDraft,'checkout').labels.includes('回程打卡'));
-assert(!debugView({...siteDoc,state:{...siteDoc.state,receiptAt:'now'}},'inspection',debugDraft,'checkout').labels.includes('回程打卡'));
+assert(!debugView({...siteDoc,canEdit:false}).labels.includes('暂存签退'));
+assert(!debugView(debugDoc).labels.includes('暂存签退'));
+assert(!debugView({...siteDoc,state:{...siteDoc.state,receiptAt:'now'}}).labels.includes('暂存签退'));
 assert(debugView({...siteDoc,state:{...siteDoc.state,receiptAt:'now'}},'inspection',debugDraft,'return').labels.includes('回程打卡'));
 const tempSignedOut={...siteDoc,state:{...siteDoc.state,visits:[{...siteDoc.state.visits[0],outAt:'now',outFile:attachment}]}};
-assert.match(debugView(tempSignedOut,'inspection',debugDraft,'checkout').html,/暂存签退只结束本次到访/);
+assert(!debugView(tempSignedOut).labels.includes('暂存签退'));
 assert(!debugView(tempSignedOut,'inspection',debugDraft,'return').html.includes('已打卡：'));
 assert(debugView({...siteDoc,state:{...siteDoc.state,receiptAt:'now',customerAt:'now',returnPunch:{at:'now',longitude:113,latitude:23,staffId:'a',userId:'b'}}},'inspection',debugDraft,'return').html.includes('已打卡：'));
 assert(!debugView({...siteDoc,status:'pending_internal_acceptance'},'acceptance',debugDraft,'service',false,{readOnly:true}).labels.includes('审核通过'));
@@ -130,7 +132,7 @@ const finish=constructionView('finish');assert(finish.button('提交施工资料
 assert(finish.labels.some(label=>label.includes('隐蔽工程随工记录表')));
 assert(finish.labels.some(label=>label.includes('现场全景照')));
 assert.deepEqual(rules.constructionMissingItems(construction.CONSTRUCTION_BASE_REQUIREMENTS,empty).map(m=>m.key),['hiddenRecords','before','panorama','front','angle','route','checklist']);
-console.log('PASS: actions only on relevant steps, required fields gate submission, receipt before customer feedback, checkout on its own step');
+console.log('PASS: actions only on relevant steps, required fields gate submission, receipt before customer feedback, global checkout outside business steps');
 
 // Exercise the real briefing command: saving must never imply submission/signature.
 const serviceFile=root+'/server/modules/delivery/legacy/modules/ticket/briefing.service.ts',serviceModule=new Module(serviceFile,module);
