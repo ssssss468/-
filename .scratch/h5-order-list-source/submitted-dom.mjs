@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
-const task=await createTaskSpace('h5-submitted-list-isolated');
-const page=task.page('p1');
-await page.goto('http://127.0.0.1:5317');
+const task=await useTaskSpace('h5-order-list-source-20261216');
+const page=await task.newPage();
+await page.goto('http://127.0.0.1:5323');
 await page.waitForFunction(()=>document.querySelector('iframe')?.contentDocument.querySelectorAll('.t-card').length===101,undefined,{timeout:15000});
 const results=[];
 const assert=(value,message)=>{if(!value)throw Error(message);results.push(message);};
@@ -42,5 +42,6 @@ await page.evaluate(()=>fetch('/control',{method:'POST',body:JSON.stringify({can
 await page.evaluate(()=>document.querySelector('iframe').contentDocument.querySelector('#btnRefreshTickets').click());
 await page.waitForFunction(()=>document.querySelector('iframe').contentDocument.querySelector('#listStatus').textContent.includes('登录状态已失效'),undefined,{timeout:5000});
 assert(await page.evaluate(()=>document.querySelector('iframe').contentDocument.querySelector('#helloUser').textContent==='请重新登录'),'登录失效清除上一身份与列表');
-await fs.writeFile('C:/Users/AZP-G0568/.codex/worktrees/ais-h5-submitted-impl/aiservice-src/.scratch/h5-order-list-source/submitted-dom-results.json',JSON.stringify({passed:results.length,results},null,2));
+await fs.writeFile('C:/Users/AZP-G0568/.codex/worktrees/ais-h5-order-list-spec/aiservice-src/.scratch/h5-order-list-source/submitted-dom-results.json',JSON.stringify({passed:results.length,results},null,2));
 console.log(JSON.stringify({passed:results.length,results},null,2));
+await page.close();
