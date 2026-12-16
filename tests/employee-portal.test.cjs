@@ -44,8 +44,41 @@ test('按实际方法和模板选择受限key，拒绝无范围和其他OpenAPI'
   }
 });
 
+test('生产布局只有HTML时按当前正式CDN构建读取资源并拒绝源码映射', async () => {
+  const os = require('node:os');
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'ais-employee-ui-'));
+  const before = process.cwd(), originalFetch = global.fetch;
+  const assetBase = 'https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/' + 'c'.repeat(40) + '/client/assets/';
+  const { EmployeeUiController } = load('server/modules/employee-auth/employee-ui.controller.ts');
+  try {
+    fs.mkdirSync(path.join(temporary, 'dist/client'), { recursive: true });
+    fs.writeFileSync(path.join(temporary, 'dist/client/index.html'),
+      '<script src="' + assetBase + 'index.js"></script><link href="' + assetBase + 'index.css">');
+    process.chdir(temporary);
+    const controller = new EmployeeUiController();
+    const manifest = await controller.manifest();
+    assert.equal(manifest.assetBase, assetBase);
+    assert.deepEqual(manifest.files, ['index.js', 'index.css', 'polyfills.js']);
+    global.fetch = async (url, options) => {
+      assert.equal(url, assetBase + 'index.js');
+      assert.equal(options.headers, undefined, '私有接口key不能发送给CDN');
+      return new Response('window.published=true');
+    };
+    const headers = {};
+    const response = { setHeader: (key, value) => { headers[key] = value; }, send: value => value };
+    assert.equal((await controller.asset('index.js', response)).toString(), 'window.published=true');
+    assert.equal(headers['Content-Type'], 'application/javascript');
+    await assert.rejects(controller.asset('index.js.map', response));
+    await assert.rejects(controller.asset('../.env', response));
+  } finally {
+    process.chdir(before); global.fetch = originalFetch;
+    assert(path.resolve(temporary).startsWith(path.resolve(os.tmpdir()) + path.sep + 'ais-employee-ui-'));
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
+});
+
 test('手机入口真实HTTP验证会话、Origin、路径、链接和构建更新', async t => {
-  const { PortalApiController, PortalViewController, PortalAssetsController } = load('employee-portal/server/portal.controller.ts');
+  const { PortalApiController, PortalViewController, PortalAssetsController, PortalUploadGuard } = load('employee-portal/server/portal.controller.ts');
   const { currentUi, uiAsset } = load('employee-portal/server/ui-cache.ts');
   const originalFetch = global.fetch;
   const before = { ...process.env };
@@ -70,7 +103,7 @@ test('手机入口真实HTTP验证会话、Origin、路径、链接和构建更�
     return Response.json({ data: { ok: true, query: new URL(url).search } });
   };
   class Root {}
-  NestModule({ controllers: [PortalApiController, PortalAssetsController, PortalViewController] })(Root);
+  NestModule({ controllers: [PortalApiController, PortalAssetsController, PortalViewController], providers: [PortalUploadGuard] })(Root);
   const app = await NestFactory.create(Root, { logger: false });
   app.use((req, res, next) => {
     req.userContext = {};
@@ -94,6 +127,18 @@ test('手机入口真实HTTP验证会话、Origin、路径、链接和构建更�
       assert.equal(calls.length, count);
       assert.equal((await request('/api/unknown')).status, 404);
       assert.equal((await request('/api/employee-auth/send', {}, null, 'https://other.invalid')).status, 403);
+    });
+    await t.test('文件缓冲前拒绝未登录、伪造会话和登录接口的multipart', async () => {
+      const form = new FormData(); form.append('file', new Blob(['isolated-file']), 'test.txt');
+      const count = calls.length;
+      const headers = { origin: 'https://portal.invalid' };
+      assert.equal((await originalFetch(base + '/api/employee-files/upload', { method: 'POST', headers, body: form })).status, 401);
+      assert.equal(calls.length, count);
+      assert.equal((await originalFetch(base + '/api/employee-auth/login', { method: 'POST', headers, body: form })).status, 400);
+      assert.equal((await originalFetch(base + '/api/employee-files/upload', {
+        method: 'POST', headers: { ...headers, cookie: 'aiservice_employee=forged-token' }, body: form,
+      })).status, 401);
+      assert(calls.at(-1).url.endsWith('/auth/session'));
     });
     await t.test('登录token仅写入安全cookie，原工单参数原样转发', async () => {
       const response = await request('/api/employee-auth/login', { phone: '13800138000', code: '123456' });

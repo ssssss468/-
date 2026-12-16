@@ -115,7 +115,8 @@ export default function EmployeeAccessGate({ children }: { children: ReactNode }
   if (!applicable) return children;
   if (state === 'ready') return <>
     {children}
-    {enabled && !inFeishu() && <button className="employee-session-logout" type="button" onClick={async () => {
+    {enabled && !inFeishu() && location.pathname === '/delivery/m/start' &&
+    <button className="employee-session-logout" type="button" onClick={async () => {
       try {
         await employeeRequest('logout', {});
         setEmployeeAuthMode(null); setCode(''); setState('loading');
