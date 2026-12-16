@@ -26,3 +26,9 @@
 
 已合入最新远端9456e40，生产基点release7719783690804939802 finished@9456e40，完整保留授权并发更新。两端类型、lint、双端构建、来源门禁、真实施工服务及任务/清单专项共10组检查全部通过。
 生产SC-063读取200，requirementsReady=true，实际过程条目0，旧随工记录1条。仅GET回读，无业务写入，后续用其核验有效空清单和旧记录保留。
+
+## 正式发布和生产回查
+
+release7719785266684316907 finished @5dd1bbe，error_logs为空，已核对基于生产9456e40的完整增量。新发布资源精确含5dd1bbe。SC-063施工GET200，requirementsReady=true、过程清单项0、旧随工记录1条，发布前后一致。实际生产H5点击施工过程影像后，没有随工表或固定比例/进度输入，显示有效空过程清单提示，无输入字段。没有生产保存或提交。证据production-after.json、production-dom.json和production-process.png。
+
+总基线及维护记录、仓库文档和两份HTML已更新。在线副本实际重定向WorkBuddy登录页，未同步在线副本，状态见online-sync.json。浏览器任务已关闭，本地隔离服务已停止。Windows既有预提交npm子进程问题按项目约定以手动双端类型/lint/构建及专项回归通过后使用SKIP_GIT_HOOKS提交。
