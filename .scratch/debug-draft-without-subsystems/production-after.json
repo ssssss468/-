@@ -1,0 +1,58 @@
+{
+  "at": "2026-12-16T12:38:01.068Z",
+  "release": {
+    "commit_id": "ca69aabb5510ae0fcab95fff3c41d87ac4c1eed4",
+    "created_at": "1797424556000",
+    "creator": {
+      "email": "suliufang@akeparking.cn",
+      "username": "苏柳方"
+    },
+    "error_logs": [],
+    "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+    "release_id": "7719879534979828748",
+    "status": "finished",
+    "updated_at": "1797424634000"
+  },
+  "assets": [
+    "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/ca69aabb5510ae0fcab95fff3c41d87ac4c1eed4/client/assets/index-UdIjeAxY.js"
+  ],
+  "versionMatches": true,
+  "behaviorCodePresent": true,
+  "docs": [
+    {
+      "id": "9f31c945-27e0-4de1-830e-d783c2b7fd72",
+      "http": 200,
+      "revision": 10,
+      "status": "in_progress",
+      "currentNode": "construction",
+      "canEdit": false,
+      "subsystems": 0,
+      "visits": 0,
+      "receiptAt": null
+    },
+    {
+      "id": "88de5e08-5e27-4576-83a2-360beed46142",
+      "http": 200,
+      "revision": 6,
+      "status": "pending_debugging",
+      "currentNode": "debugging",
+      "canEdit": true,
+      "subsystems": 1,
+      "visits": 1,
+      "receiptAt": null
+    },
+    {
+      "id": "788c444a-1114-4be4-9b20-6a732b281435",
+      "http": 200,
+      "revision": 1,
+      "status": "pending_subsystem",
+      "currentNode": "debugging",
+      "canEdit": false,
+      "subsystems": 0,
+      "visits": 0,
+      "receiptAt": null
+    }
+  ],
+  "businessWrites": 0,
+  "constructionMessage": true
+}

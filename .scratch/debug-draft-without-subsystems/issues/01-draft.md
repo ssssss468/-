@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] 手机及PC共用面板可填写、上传和保存。
 - [ ] 服务端允许无关联无签到的准备保存，保留字段、附件、版本和权限校验。

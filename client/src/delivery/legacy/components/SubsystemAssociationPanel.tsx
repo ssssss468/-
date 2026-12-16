@@ -13,13 +13,16 @@ const sameIds = (a: string[], b: string[]) =>
   a.length === b.length && a.every(id => b.includes(id));
 
 export default function SubsystemAssociationPanel({
-  ticketId, readOnly = false, disabled = false, onGuardChange, readOnlyItems,
+  ticketId, readOnly = false, disabled = false, onGuardChange, readOnlyItems, prepareMode = false, createdReference, createdName,
 }: {
   ticketId: string;
   readOnly?: boolean;
   disabled?: boolean;
   onGuardChange?: (value: ExecutionGuard) => void;
   readOnlyItems?: AssociationSubsystem[];
+  prepareMode?: boolean;
+  createdReference?: string;
+  createdName?: string;
 }) {
   const cache = useQueryClient();
   const [searchInput, setSearchInput] = useState('');
@@ -32,7 +35,8 @@ export default function SubsystemAssociationPanel({
   const [saveError, setSaveError] = useState('');
   const [conflict, setConflict] = useState(false);
   const sending = useRef(false);
-  const known = useRef(new Map<string, AssociationSubsystem>());
+  const known = useRef(new Map<string, Pick<AssociationSubsystem, 'id' | 'name'>>());
+  const consumedCreated = useRef<string | undefined>(undefined);
   const endpoint = `/api/delivery-migrated/delivery/tickets/${ticketId}/subsystem-association`;
   const key = ['subsystem-association', ticketId, search, cursor];
   const query = useQuery({
@@ -51,6 +55,15 @@ export default function SubsystemAssociationPanel({
   useEffect(() => {
     for (const item of [...(doc?.selected ?? []), ...(doc?.items ?? [])]) known.current.set(item.id, item);
   }, [doc]);
+  useEffect(() => {
+    if (!createdReference || consumedCreated.current === createdReference || !doc?.canEdit || readOnly) return;
+    if (!/^base:rec[a-zA-Z0-9]+$/.test(createdReference)) return;
+    consumedCreated.current = createdReference;
+    if (createdName) known.current.set(createdReference, { id: createdReference, name: createdName });
+    setSelection(previous => [...new Set([...(previous ?? doc.selected.map(item => item.id)), createdReference])]);
+    setBaseRevision(previous => previous ?? doc.revision);
+    setFeedback('正式子系统已创建并选中，请保存关联后回填工单。');
+  }, [createdReference, createdName, doc, readOnly]);
   const selected = selection ?? doc?.selected.map(item => item.id) ?? [];
   const dirty = selection !== null && (!doc || !sameIds(selection, doc.selected.map(item => item.id)));
   useExecutionGuard(dirty, saving, onGuardChange);
@@ -67,7 +80,7 @@ export default function SubsystemAssociationPanel({
   async function refreshRelated() {
     return Promise.allSettled([
       cache.invalidateQueries({ queryKey: ['subsystem-association', ticketId] }, { throwOnError: true }),
-      ...['ticket', 'm-ticket', 'delivery-fields', 'delivery-subsystems', 'debugging-execution', 'construction-execution'].map(name =>
+      ...['ticket', 'm-ticket', 'delivery-fields', 'delivery-subsystems', 'debugging-execution', 'construction-execution', 'project-association', 'association-ticket'].map(name =>
         cache.invalidateQueries({ queryKey: [name, ticketId] }, { throwOnError: true })),
       ...['tickets', 'm-tickets', 'm-delivery-list', 'my-work', 'my-work-list', 'mobile-work'].map(name =>
         cache.invalidateQueries({ queryKey: [name] }, { throwOnError: true })),
@@ -86,7 +99,7 @@ export default function SubsystemAssociationPanel({
       cache.setQueryData(['subsystem-association', ticketId, '', undefined], updated);
       setSearch(''); setSearchInput(''); setCursor(undefined);
       setSelection(null); setBaseRevision(undefined); setConflict(false);
-      setFeedback('子系统关联已保存，可继续原调试流程。');
+      setFeedback(prepareMode ? '子系统关联与正式编码已回填工单。开始调试仍须满足施工及审批条件。' : '子系统关联已保存，可继续原调试流程。');
       // Execution panels keep their local dirty drafts while these queries refresh.
       const refreshed = await refreshRelated();
       if (refreshed.some(result => result.status === 'rejected')) {
@@ -106,7 +119,9 @@ export default function SubsystemAssociationPanel({
   }
   return <section aria-label="子系统关联" className="min-w-0 space-y-4 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
     <h3 className="font-semibold">关联子系统</h3>
-    <p className="text-sm text-muted-foreground">选择本项目已有正式档案。选择后需保存才会生效；本页不新建或修改子系统档案。</p>
+    <p className="text-sm text-muted-foreground">{prepareMode
+      ? '选择本项目正式子系统并保存，正式 ParkCode 将随关联显示在工单中。没有合适档案时，可使用本页的新建子系统入口。'
+      : '选择本项目已有正式档案。选择后需保存才会生效；本页不新建或修改子系统档案。'}</p>
     {query.isLoading && <p role="status">正在查询子系统资料…</p>}
     {query.isError && <div role="alert" className="space-y-2 text-sm">
       <p className="text-destructive">{getErrorMessage(query.error, '子系统资料查询失败，请重试。查询故障不代表没有档案。')}</p>

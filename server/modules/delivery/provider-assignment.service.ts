@@ -497,7 +497,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           config: { wide_screen_mode: true },
           header: {
             template: 'blue',
-            title: { tag: 'plain_text', content: '交付工单：请确认施工及调试服务商' },
+            title: { tag: 'plain_text', content: '交付工单：请确认施工服务商' },
           },
           elements: [
             {
@@ -509,7 +509,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
                   row.ticketNo +
                   '\n' +
                   row.title +
-                  '\n请填写施工服务商；需调试时同时填写调试服务商。提交后回填原工单。',
+                  '\n请填写施工服务商、施工人员及施工资料。提交后回填原工单。',
               },
             },
             {
@@ -574,12 +574,11 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     const body = parsed.data;
     const job = await this.job(id);
     if (!(await this.member(job, user))) throw new ForbiddenException('仅服务商确认群成员可提交');
-    if (!body.debugProviderId && body.debugStaffId)
-      throw new BadRequestException('请先选择调试服务商');
+    if (body.debugProviderId || body.debugStaffId || body.debugProjectList || body.debugProjectListUrl)
+      throw new BadRequestException('施工派单不再填写调试人员或调试交底资料，请刷新页面后重新提交');
     if (job.state === 'complete') {
       if (
-        job.constructionStaffId !== body.constructionStaffId ||
-        job.debugStaffId !== body.debugStaffId
+        job.constructionStaffId !== body.constructionStaffId
       )
         throw new ConflictException('本工单已确认其他服务商');
       await this.refreshCard(id);
@@ -598,15 +597,6 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         row.deliveryRevision !== body.revision
       )
         throw new ConflictException('工单已更新或开始执行，请刷新后重试');
-      const needsDebug = row.dispatchMode !== 'none';
-      if (!needsDebug && body.debugStaffId)
-        throw new BadRequestException('无需调试的工单不填写调试服务商');
-      if (!needsDebug && body.debugProviderId)
-        throw new BadRequestException('无需调试的工单不填写调试服务商');
-      if (needsDebug && body.debugStaffId && !body.debugProjectList)
-        throw new BadRequestException('请选择调试交底资料');
-      if (body.debugProjectList && (!needsDebug || !body.debugStaffId))
-        throw new BadRequestException('未填写调试服务商时不填写调试交底资料');
       const resolveFile = (purpose: BriefingPurpose, name: string, label: string) => {
         if (!name) return '';
         const file = this.briefingFiles(purpose).find(item => item.name === name);
@@ -614,58 +604,31 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         return file.url;
       };
       const constructionProjectListUrl = resolveFile('construction', body.constructionProjectList, '施工');
-      const debugProjectListUrl = resolveFile('debugging', body.debugProjectList, '调试');
-      const selected = [...new Set([body.constructionStaffId, body.debugStaffId].filter(Boolean))];
+      const selected = [body.constructionStaffId];
       const candidates = await this.eligibleExternalStaff();
       const resolved = new Map<string, ProviderContactCandidate>();
       for (const selectedId of selected)
         resolved.set(selectedId, await this.resolveExternalStaff(
           selectedId,
           candidates,
-          selectedId === body.constructionStaffId ? body.constructionProviderId : body.debugProviderId,
+          body.constructionProviderId,
         ));
-      if (body.debugStaffId)
-        await this.resolveExternalStaff(body.debugStaffId, candidates, body.debugProviderId);
       for (const person of new Map([...resolved.values()].map(person => [person.id, person])).values())
         await this.materializeExternalStaff(person, tx);
       const constructionStaffId = resolved.get(body.constructionStaffId)!.id;
       const selectedNames = selected.map(selectedId => resolved.get(selectedId)!.name);
       const existingValues = readDeliveryFieldValues(row.deliveryFields);
-      let debugStaffId = body.debugStaffId ? resolved.get(body.debugStaffId)!.id : '';
-      let debugGrid: { gridId: string; staffId: string; name: string } | null = null;
-      if (needsDebug && !debugStaffId) {
-        const manager = await this.fields.resolveManager(
-          existingValues.province || row.province || '',
-          existingValues.city || row.city || '',
-          existingValues.district || row.district || '',
-          existingValues.town,
-        );
-        if (!manager.staffId || !manager.gridId)
-          throw new BadRequestException('服务地址未匹配到网格员，请检查服务地址及服务网格后重新提交');
-        const [person] = await tx.select().from(staff).where(eq(staff.id, manager.staffId));
-        if (!person || person.status !== 'active')
-          throw new BadRequestException('匹配到的网格员未启用，请检查服务网格后重新提交');
-        if (!person.platformUserId)
-          throw new BadRequestException('匹配到的网格员未绑定飞书账号，请先绑定后重新提交');
-        debugStaffId = person.id;
-        debugGrid = { gridId: manager.gridId, staffId: person.id, name: person.name };
-      }
       const values = {
         ...existingValues,
         constructionStaffId,
-        debugStaffId,
-        ...(debugGrid ? { projectManagerStaffId: debugGrid.staffId } : {}),
         constructionChecklistUrl: body.constructionChecklistUrl,
         constructionProjectListUrl,
-        debugProjectListUrl,
         constructionProjectList: body.constructionProjectList,
-        debugProjectList: needsDebug && body.debugStaffId ? body.debugProjectList : '',
       };
       await tx
         .update(ticket)
         .set({
           deliveryFields: values,
-          ...(debugGrid ? { gridId: debugGrid.gridId } : {}),
           deliveryRevision: body.revision + 1,
           handlerStaffId: constructionStaffId,
           status: 'pending_construction',
@@ -686,7 +649,6 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
             ...latest,
             state: 'complete',
             constructionStaffId: body.constructionStaffId,
-            debugStaffId: body.debugStaffId,
             completedBy: user,
             completedAt: new Date().toISOString(),
           }),
@@ -694,8 +656,6 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           updatedAt: new Date(),
         })
         .where(eq(sysParam.paramKey, key(id)));
-      if (needsDebug && debugStaffId)
-        await this.debugNotifications.enqueue(tx, id, debugStaffId, user);
       await tx
         .insert(ticketLog)
         .values({
@@ -704,16 +664,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           content:
             '服务商确认已回填工单：施工服务商 ' +
             selectedNames[selected.indexOf(body.constructionStaffId)] +
-            (needsDebug && body.debugStaffId
-              ? '；调试服务商 ' + selectedNames[selected.indexOf(body.debugStaffId)]
-              : debugGrid
-                ? '；调试服务商由服务网格兜底：' + debugGrid.name
-                : '；无需调试') +
             '；施工清单已登记' +
             '；施工交底资料 ' + body.constructionProjectList +
-            (needsDebug && body.debugStaffId && body.debugProjectList
-              ? '；调试交底资料 ' + body.debugProjectList
-              : '') +
             '；施工节点进入待施工',
           operator: user,
         });
@@ -737,7 +689,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
             text: {
               tag: 'plain_text',
               content:
-                '施工服务商及适用的调试服务商已回填，施工节点待施工。办理时间：' + job.completedAt,
+                '施工服务商及施工资料已回填，施工节点待施工。办理时间：' + job.completedAt,
             },
           },
           {

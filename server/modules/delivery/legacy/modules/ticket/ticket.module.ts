@@ -9,6 +9,8 @@ import {ProviderAssignmentService} from '../../../provider-assignment.service';
 import {ProviderAssignmentController} from '../../../provider-assignment.controller';
 import {ProjectAssociationService} from '../../../project-association.service';
 import {ProjectAssociationController} from '../../../project-association.controller';
+import { GridAssociationCreateController } from '../../../grid-association-create.controller';
+import { GridAssociationCreateService } from '../../../grid-association-create.service';
 import {ReviewScenesController} from './review-scenes.controller';
 import {ReviewChatConfigController} from './review-chat-config.controller';
 import {ReviewChatConfigService} from './review-chat-config.service';
@@ -42,8 +44,8 @@ import { DebugReadinessModule } from '../../../debug-readiness.module';
 
 @Module({
   imports:[ArchiveModule,ProjectModule,ServiceCenterModule,DebugReadinessModule],
-  controllers: [AcceptanceExecutionController,DeliveryMapController,ProviderAssignmentController,ProjectAssociationController,ReviewScenesController,ReviewChatConfigController,MobileWorkController,DebuggingExecutionController,DebuggingTransferController,BriefingController,ConstructionExecutionController, ConstructionCustomerController, DeliveryDispatchOpenapiController, TicketController, TicketFlowController, DeliveryFieldsController],
-  providers: [DeliverySubsystemReader,SubsystemAssociationService,ReviewChatConfigService,ConstructionReviewNotificationsService,DebuggingReviewNotificationsService,DeliverySurveyApprovalService,ErpContractService,AcceptanceExecutionService,ProviderAssignmentService,ProjectAssociationService,ReviewScenesService,DebuggingExecutionService,DebuggingTransferService,BriefingService,ConstructionBudgetService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
+  controllers: [GridAssociationCreateController,AcceptanceExecutionController,DeliveryMapController,ProviderAssignmentController,ProjectAssociationController,ReviewScenesController,ReviewChatConfigController,MobileWorkController,DebuggingExecutionController,DebuggingTransferController,BriefingController,ConstructionExecutionController, ConstructionCustomerController, DeliveryDispatchOpenapiController, TicketController, TicketFlowController, DeliveryFieldsController],
+  providers: [GridAssociationCreateService,DeliverySubsystemReader,SubsystemAssociationService,ReviewChatConfigService,ConstructionReviewNotificationsService,DebuggingReviewNotificationsService,DeliverySurveyApprovalService,ErpContractService,AcceptanceExecutionService,ProviderAssignmentService,ProjectAssociationService,ReviewScenesService,DebuggingExecutionService,DebuggingTransferService,BriefingService,ConstructionBudgetService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
   exports: [TicketService],
 })
 export class TicketModule {}
