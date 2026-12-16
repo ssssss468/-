@@ -54,27 +54,18 @@ export class LicenseInputSourceService {
       return { items, message: items.length ? '' : '没有可用于审批的匹配人员，请核对姓名或账号关联后重试' };
     }
     const departments = response.result.departmentResult?.items ?? [];
-    const candidates = departments.filter(department => department.openDepartmentID?.startsWith('od-'));
+    const candidates = departments.filter(department =>
+      typeof department.openDepartmentID === 'string' && department.openDepartmentID.trim());
     if (!candidates.length) {
       // 平台目录未提供open_department_id时直接读应用可见的飞书部门，不猜全局数字ID。
       const items = (await this.larkDepartments()).filter(item => item.label.toLocaleLowerCase().includes(query.toLocaleLowerCase())).slice(0, 20);
       return { items, message: items.length ? '' : '没有匹配的可用部门，请修改部门名称重试' };
     }
-    const items = await Promise.all(candidates.map(async department => {
-      const result = await callLarkJson<{
-        code?: number; data?: { department?: { department_id?: string; name?: string } };
-      }>(
-        { operation: 'contact.v3.department.get', requiredScopes: ['contact:department.base:readonly'] },
-        client => client.contact.v3.department.get({
-          path: { department_id: department.openDepartmentID! },
-          params: { department_id_type: 'open_department_id', user_id_type: 'user_id' },
-        }),
-      );
-      const value = result.data?.department?.department_id;
-      const label = result.data?.department?.name || department.name?.zh_cn || department.name?.en_us;
-      if (result.code || !value || !label) throw new BadRequestException('部门身份读取失败，请核对通讯录权限后重试');
-      return { value, label };
-    }));
+    const items = candidates.flatMap(department => {
+      const value = department.openDepartmentID?.trim();
+      const label = department.name?.zh_cn || department.name?.en_us;
+      return value && label ? [{ value, label }] : [];
+    });
     return { items, message: items.length ? '' : '没有可用于审批的匹配部门，请核对部门名称或目录关联后重试' };
   }
 
@@ -86,20 +77,20 @@ export class LicenseInputSourceService {
     do {
       const result = await callLarkJson<{
         code?: number; data?: {
-          items?: Array<{ department_id?: string; name?: string; status?: { is_deleted?: boolean } }>;
+          items?: Array<{ open_department_id?: string; name?: string; status?: { is_deleted?: boolean } }>;
           has_more?: boolean; page_token?: string;
         };
       }>(
         { operation: 'contact.v3.department.children', requiredScopes: ['contact:department.base:readonly'] },
         client => client.contact.v3.department.children({
           path: { department_id: '0' },
-          params: { department_id_type: 'department_id', user_id_type: 'user_id', fetch_child: true, page_size: 50, page_token: cursor },
+          params: { department_id_type: 'open_department_id', user_id_type: 'user_id', fetch_child: true, page_size: 50, page_token: cursor },
         }),
       );
       if (result.code || !Array.isArray(result.data?.items)) throw new BadRequestException('部门目录读取失败，请核对通讯录权限后重试');
       for (const department of result.data.items) {
-        if (department.department_id && department.name && department.status?.is_deleted !== true)
-          items.push({ value: department.department_id, label: department.name });
+        if (department.open_department_id && department.name && department.status?.is_deleted !== true)
+          items.push({ value: department.open_department_id, label: department.name });
       }
       cursor = result.data.has_more ? result.data.page_token : undefined;
       if (result.data.has_more && (!cursor || visited.has(cursor))) throw new BadRequestException('部门目录分页异常，请重试');

@@ -164,7 +164,8 @@ export default function LicenseApprovalFields({ form, definition, loading, error
   const payload = Form.useWatch([], form) ?? {};
   const fields = definition?.fields ?? [];
   const values = licenseApprovalMappedValues(fields, payload);
-  const supplements = fields.filter(field => !LICENSE_APPROVAL_EXISTING_FIELDS.has(field.name));
+  const supplements = fields.filter(field => !LICENSE_APPROVAL_EXISTING_FIELDS.has(field.name) &&
+    !['项目信息及车场编码', '云车场通道明细'].includes(field.name));
   return <section className="mb-4">
     <Form.Item name="approval_field_labels" hidden><ApprovalLabelMetadata /></Form.Item>
     <Space className="mb-3">

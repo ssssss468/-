@@ -18,7 +18,96 @@ import {
   LICENSE_APPLY_TYPE_FILTER,
   LICENSE_APPLY_STATUS_OPTIONS,
   LICENSE_STATUS_LABEL,
+  LICENSE_SOFTWARE_TYPE_FALLBACK,
 } from '@shared/delivery-source/license.interface';
+import type { LicenseApprovalDefinition, LicenseApprovalField } from '@shared/delivery-source/license-approval-fields';
+
+function hasSavedValue(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== '' &&
+    (!Array.isArray(value) || value.length > 0);
+}
+
+function savedText(value: unknown): string {
+  if (!hasSavedValue(value)) return '—';
+  if (Array.isArray(value)) return value.map(savedText).join('、');
+  if (typeof value === 'object' && value !== null) {
+    const record = value as Record<string, unknown>;
+    const label = record.name ?? record.label ?? record.zh_cn ?? record.en_us ?? record.text;
+    return label !== undefined ? savedText(label) : JSON.stringify(value);
+  }
+  return String(value);
+}
+
+function savedDate(value: unknown): string {
+  if (typeof value !== 'string' || /^\d{4}-\d{2}-\d{2}$/.test(value)) return savedText(value);
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return savedText(value);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date);
+  return ['year', 'month', 'day'].map(name => parts.find(part => part.type === name)?.value).join('-');
+}
+
+const savedColumnLabels: Record<string, string> = {
+  erp_number: 'ERP单号', order_no: 'ERP单号', material_name: '物料名称', material_code: '物料编码',
+  channel_name: '通道名称', channel_mac: 'MAC地址', use_count: '使用数量', quantity: '使用数量',
+  id: '通道ID', name: '通道名称', code: '通道编码', entranceName: '通道名称', customCode: '通道编码',
+  pro_name: '子系统名称', related_project_name: '项目名称', park_code: '车场编码',
+  subsystem_id: '子系统ID', software_type: '软件类型', file_list: '附件资料',
+};
+
+function SavedDetailRows({ label, value }: { label: string; value: unknown }) {
+  if (!hasSavedValue(value)) return null;
+  const records = Array.isArray(value) && value.every(item => item && typeof item === 'object' && !Array.isArray(item))
+    ? value as Record<string, unknown>[] : null;
+  const keys = records ? [...new Set(records.flatMap(record => Object.keys(record)))].filter(key => key !== 'subsystem_ref') : [];
+  return <section className="mt-4 space-y-2">
+    <h3 className="text-sm font-medium">{label}</h3>
+    {records && keys.length ? <Table size="small" pagination={false} scroll={{ x: 'max-content' }}
+      dataSource={records.map((record, index) => ({ ...record, savedRowKey: String(index) }))} rowKey="savedRowKey"
+      columns={keys.map(key => ({
+        key, title: savedColumnLabels[key] ?? key, dataIndex: key,
+        render: (cell: unknown) => key === 'software_type'
+          ? LICENSE_SOFTWARE_TYPE_FALLBACK.find(option => String(option.id) === String(cell))?.name ?? savedText(cell)
+          : savedText(cell),
+      }))} /> : <p className="whitespace-pre-wrap break-words text-sm">{savedText(value)}</p>}
+  </section>;
+}
+
+function SavedApprovalField({ field, value, path, labels }: {
+  field: LicenseApprovalField; value: unknown; path: string; labels: Record<string, unknown>;
+}) {
+  if (!hasSavedValue(value)) return null;
+  const label = field.name === 'DateInterval' ? '开通时间' : field.name;
+  if (field.type === 'fieldList' && Array.isArray(value)) return <section className="mt-4 space-y-2">
+    <h3 className="text-sm font-medium">{label}</h3>
+    {value.map((row, index) => <div key={index} className="rounded border p-3">
+      <p className="text-sm">第 {index + 1} 项</p>
+      {(field.children ?? []).map(child => <SavedApprovalField key={child.id} field={child}
+        value={row?.[child.id]} path={`${path}.${index}.${child.id}`} labels={labels} />)}
+    </div>)}
+  </section>;
+  const format = () => {
+    if (field.type === 'date') return savedDate(value);
+    if (field.type === 'dateInterval' && value && typeof value === 'object') {
+      const range = value as Record<string, unknown>;
+      return `${savedDate(range.start)} 至 ${savedDate(range.end)}`;
+    }
+    if (field.type === 'radioV2' || field.type === 'checkboxV2') {
+      return (Array.isArray(value) ? value : [value]).map(item =>
+        field.options.find(option => String(option.value) === String(item))?.text ?? savedText(item)).join('、');
+    }
+    if (field.type === 'contact' || field.type === 'department') {
+      const saved = Array.isArray(labels[path]) ? labels[path] as Array<{ value: string; label: string }> : [];
+      return (Array.isArray(value) ? value : [value]).map(item => {
+        const name = saved.find(option => String(option.value) === String(item))?.label;
+        return name ? `${name}（${String(item)}）` : String(item);
+      }).join('、');
+    }
+    return savedText(value);
+  };
+  return <Descriptions size="small" column={1} items={[{ key: path, label, children: format() }]} />;
+}
 
 /** 9527 license_apply 列表页完整复刻：筛选区、状态枚举、操作列条件按钮、双审批引擎进度、业务/财务审核 */
 export default function LicensePage() {
@@ -38,6 +127,19 @@ export default function LicensePage() {
     >([]);
   const [form] = Form.useForm(),
     [filters] = Form.useForm();
+  const [detailDefinition, setDetailDefinition] = useState<LicenseApprovalDefinition | null>(null);
+  const [detailDefinitionError, setDetailDefinitionError] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    setDetailDefinition(null);
+    setDetailDefinitionError('');
+    if (mode !== '查看' || !detail.id) return;
+    http.get<LicenseApprovalDefinition>('/api/delivery-migrated/software-licenses/approval-fields', {
+      params: { apply_type: detail.apply_type_code ?? detail.apply_type },
+    }).then(response => { if (!cancelled) setDetailDefinition(response.data); })
+      .catch(() => { if (!cancelled) setDetailDefinitionError('审批字段名称读取失败，以下保留原申请资料供核对'); });
+    return () => { cancelled = true; };
+  }, [mode, detail.id, detail.apply_type_code, detail.apply_type]);
 
   async function load(current = page) {
     if (!config?.readConfigured) return;
@@ -288,8 +390,38 @@ export default function LicensePage() {
                 ['park_code', '车场编码'],
                 ['mac', 'MAC地址'],
                 ['remark', '备注'],
-              ].map(([key, label]) => ({ key, label, children: String(detail[key] ?? '—') }))}
+              ].map(([key, label]) => ({
+                key, label, children: savedText(detail[key] ?? detail[({
+                  project_name: 'pro_name', pro_service_company: 'service_company',
+                  contract_no: 'contract_code', mac: 'mac_addr',
+                } as Record<string, string>)[key]]),
+              }))}
             />
+            <Descriptions className="mt-3" bordered column={2} items={[
+              ['check_func', '申请功能'], ['other_func_name', '其他申请功能'],
+              ['applicant_organization', '申请人所属部门/单位'], ['applicant_phone', '申请人联系方式'],
+              ['contract_pro_name', 'ERP项目名'], ['contract_customer', '合同客户'],
+              ['pro_sno', '项目编号'], ['pro_serial', '项目序列号'],
+              ['valid_days', '有效天数'], ['develop_environment', '开发环境'],
+            ].filter(([key]) => hasSavedValue(detail[key])).map(([key, label]) => ({
+              key, label, children: savedText(detail[key]),
+            })).concat(Array.isArray(detail.time_range) ? [{
+              key: 'time_range', label: '起始时间', children: detail.time_range.map(savedDate).join(' 至 '),
+            }] : detail.time_from || detail.time_to ? [{
+              key: 'time_range', label: '起始时间', children: `${savedDate(detail.time_from)} 至 ${savedDate(detail.time_to)}`,
+            }] : [])} />
+            <SavedDetailRows label="其他申请延期子系统" value={detail.extension_projects} />
+            <SavedDetailRows label="云通道明细" value={detail.channel_rows ?? detail.cloud_channel_rows ?? detail.cloud_channel_ids} />
+            <SavedDetailRows label="申请人部门" value={detail.applicant_departments ?? detail.applicant_department_ids} />
+            {detailDefinitionError && <Alert className="mt-3" type="warning" message={detailDefinitionError} />}
+            {detail.approval_fields && typeof detail.approval_fields === 'object' &&
+              Object.entries(detail.approval_fields).map(([id, value], index) => {
+                const field = detailDefinition?.fields.find(item => item.id === id);
+                return field ? <SavedApprovalField key={id} field={field} value={value}
+                  path={`approval_fields.${id}`}
+                  labels={(detail.approval_field_labels ?? {}) as Record<string, unknown>} />
+                  : <SavedDetailRows key={id} label={`历史申请资料 ${index + 1}`} value={value} />;
+              })}
             {Array.isArray(detail.file_list) && !licenseAttachmentsError(detail.file_list) && <section className="mt-3 space-y-2">
               <h3 className="text-sm font-medium">申请文件</h3>
               {(detail.file_list as LicenseAttachment[]).map(file => <TicketAttachment key={file.filePath} name={file.name} url={file.url} />)}

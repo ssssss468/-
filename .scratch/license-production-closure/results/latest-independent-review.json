@@ -1,0 +1,54 @@
+{
+  "at": "2026-12-16T05:36:15.863Z",
+  "mode": "current TypeScript classes and methods; only database/Base/HTTP/identity boundaries isolated; no production writes or network",
+  "findings": [
+    {
+      "name": "SDK openDepartmentID直通，无明细API依赖",
+      "pass": true
+    },
+    {
+      "name": "真实Base解析覆盖客户端云parkcode并真实云服务重查ID",
+      "pass": true
+    },
+    {
+      "name": "云通道失效、重复和对象伪造均拒绝",
+      "pass": true
+    },
+    {
+      "name": "延期正式来源快照覆盖客户端值，拒绝主项/重复/来源parkcode替代",
+      "pass": true
+    },
+    {
+      "name": "云与延期approval_fields覆写被真实mapper拒绝，canonical仍保留",
+      "pass": true
+    },
+    {
+      "name": "当前START policy平台日常跟进不进入申请人字段",
+      "pass": true
+    },
+    {
+      "name": "预检缺必填，submit在事务前拒绝零insert",
+      "pass": true
+    },
+    {
+      "name": "已完成request_id重试在目录故障时仍复用原编号",
+      "pass": true
+    },
+    {
+      "name": "成功重试无需重验新表单/外部身份，跨owner和跨申请标识不得复用",
+      "pass": true
+    },
+    {
+      "name": "真实controller修改重提拒绝非owner，拒绝同owner审批中换request_id",
+      "pass": true
+    }
+  ],
+  "hashes": {
+    "server/modules/delivery/legacy/modules/subsystem/license.controller.ts": "592eccfcdc13800ee95fa0706662f586addb7ba8866d6ee82765c6a1e0210497",
+    "server/modules/delivery/legacy/modules/subsystem/license-approval-form.ts": "737b34ae71e8dfd34445790e939c9fbd34e2e4d87168ed3734dac95e04950841",
+    "server/modules/delivery/legacy/modules/subsystem/license-input-source.service.ts": "1844f67787578fdc0301580bf0c326d6b3d003aea680e64f852b5c590ed01614",
+    "server/modules/delivery/legacy/modules/subsystem/license-approval-start-policy.ts": "2fcf0b271738671227f9e3f7baa3363353042a0d71a73ccf2e392206f2526376",
+    "client/src/delivery/legacy/pages/licenses/LicenseCreateForm.tsx": "bbf4036afbf4f8403772a7d1efc06218cb7cb461248283d178605cbd18906c1d",
+    "client/src/delivery/legacy/pages/licenses/LicensePage.tsx": "522c9f8909d0cce28800dc6a64276036d6663589a2e5209f03d3e3f30b2a1299"
+  }
+}

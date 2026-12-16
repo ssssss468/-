@@ -57,6 +57,30 @@ async function main() {
     assert.match(licenseSubmissionError({ ...base, channel_apply_reason: 0 }), /上传/);
     assert.match(licenseSubmissionError({ ...base, check_func: ['ACMS/MPGS/RPMS项目上线一点停(2.0)', '其他功能'] }), /不允许/);
     assert.match(licenseSubmissionError({ ...base, service_company: ' ' }), /服务单位/);
+    const directory = { search: { search: async () => ({ result: { departmentResult: { items: [
+      { departmentID: 'platform-internal-id', openDepartmentID: 'od-controlled-department', name: { zh_cn: '隔离部门' } },
+    ] } } }) } };
+    const departmentService = new LicenseInputSourceService(db, directory, {});
+    lark.callLarkJson = async () => { throw new Error('department details are intentionally unavailable'); };
+    const departments = await departmentService.approvalDirectory('department', '隔离');
+    assert.deepEqual(departments.items, [{ value: 'od-controlled-department', label: '隔离部门' }]);
+    const { buildLicenseApprovalForm } = require('../server/modules/delivery/legacy/modules/subsystem/license-approval-form.ts');
+    const departmentForm = buildLicenseApprovalForm(
+      [{ id: 'controlled-department', name: '部门', type: 'department', required: true }],
+      { approval_fields: { 'controlled-department': departments.items.map(item => item.value) } },
+      { applyUserName: '隔离申请人' },
+    );
+    assert.deepEqual(departmentForm.missing, []);
+    assert.deepEqual(departmentForm.errors, []);
+    assert.deepEqual(departmentForm.items[0].value, [{ open_id: 'od-controlled-department' }]);
+    const fallbackService = new LicenseInputSourceService(db, { search: { search: async () => ({
+      result: { departmentResult: { items: [] } },
+    }) } }, {});
+    lark.callLarkJson = async () => ({ code: 0, data: { items: [
+      { department_id: 'unrelated-number', open_department_id: 'od-fallback', name: '隔离备用部门' },
+    ] } });
+    assert.deepEqual((await fallbackService.approvalDirectory('department', '备用')).items,
+      [{ value: 'od-fallback', label: '隔离备用部门' }]);
     console.log('PASS license inputs: directory parsing/cache/failure/retry, manual real name validation without directory dependency, legacy alias, live-definition option mapping, conditional reasons and exclusivity');
   } finally {
     global.fetch = originalFetch;
