@@ -69,7 +69,7 @@ export const DEBUG_ACTION_LABELS={correctArrival:'更正调试到场时间',appo
   if(cmd.action==='review'){
    if(!manager)throw new ForbiddenException('仅管理人员可审核');if(row.status!=='pending_internal_acceptance'||!state.customerAt||!state.reviewRequired)throw new BadRequestException('当前没有待审核的外派调试');
    if(!cmd.approve&&!cmd.note)throw new BadRequestException('请填写退回原因');state.reviewResult=cmd.approve?'approved':'returned';state.reviewNote=cmd.note;
-   if(!cmd.approve){state.receiptAt=null;state.customerToken=null;state.customerAt=null;}
+   if(!cmd.approve){state.receiptAt=null;state.customerAt=null;state.done=state.done.filter(task=>task!=='acceptance');}
    await this.persist(row,state,userId,actor?.id??null,'review',cmd.approve?this.next(doc):{status:'pending_debugging'});return this.get(id,userId,true);
   }
   if(!doc.canEdit)throw new ForbiddenException('仅本工单调试执行人员可填写');
@@ -110,7 +110,7 @@ export const DEBUG_ACTION_LABELS={correctArrival:'更正调试到场时间',appo
    // 客户评价（acceptance）不再人工提交，由客户扫码提交后自动完成；回单校验只看前三项任务。
    const missing=DEBUGGING_TASKS.filter(([task])=>task!=='acceptance').flatMap(([task])=>debuggingTaskErrors(task,state.draft,doc.fields.values.subsystemIds,doc.fields.source.acceptanceRequirement,doc.inspectionContext));
    if(missing.length||!DEBUGGING_TASKS.every(([task])=>task==='acceptance'||state.done.includes(task)))throw new BadRequestException('请完成任务：'+[...new Set(missing)].join('、'));
-   this.photoErrors(doc,state);state.submittedVisitCount=state.visits.length;state.receiptAt=now;state.customerToken=randomBytes(24).toString('hex');
+   this.photoErrors(doc,state);state.submittedVisitCount=state.visits.length;state.receiptAt=now;state.customerToken??=randomBytes(24).toString('hex');
    // 内部/外派身份取现有人员档案，不由执行人选择或自行改变审核分支。
    if(['provider_engineer','provider_dispatcher','dealer_service'].includes(actor!.staffType))state.reviewRequired=true;
    else if(['internal_engineer','internal_service','grid_staff','construction_manager','hq_dispatcher'].includes(actor!.staffType))state.reviewRequired=false;
