@@ -1,0 +1,24 @@
+{
+  "product": "C:/Users/AZP-G0568/.codex/worktrees/ais-license-directory-release/aiservice-src",
+  "builtAt": "2026-12-16T05:37:45.766Z",
+  "commit": "715eb980d824fc0ed7b04b5ff3062e7a0aba3160",
+  "files": {
+    "client/src/delivery/legacy/pages/licenses/LicenseCreateForm.tsx": "bbf4036afbf4f8403772a7d1efc06218cb7cb461248283d178605cbd18906c1d",
+    "client/src/delivery/legacy/pages/licenses/LicenseApprovalFields.tsx": "bff16b690823608a5f621acd2e542b12da8e8ec446d997294de2862ccd0e9a33",
+    "client/src/delivery/legacy/pages/licenses/LicensePage.tsx": "522c9f8909d0cce28800dc6a64276036d6663589a2e5209f03d3e3f30b2a1299",
+    "client/src/delivery/legacy/pages/licenses/LicenseAuthorizationForm.tsx": "81cec630d25c8b533c41ecbb24791c53c55608cd84200f310c441a9e6a5ecf2b",
+    "server/modules/delivery/legacy/modules/subsystem/license.controller.ts": "592eccfcdc13800ee95fa0706662f586addb7ba8866d6ee82765c6a1e0210497",
+    "server/modules/delivery/legacy/modules/subsystem/license-approval.service.ts": "5d6e5b760c923127c5eb7888492866a5e41a6cdb241cc6c74d3657102b0adce7",
+    "server/modules/delivery/legacy/modules/subsystem/license-approval-form.ts": "737b34ae71e8dfd34445790e939c9fbd34e2e4d87168ed3734dac95e04950841",
+    "server/modules/delivery/legacy/modules/subsystem/license-approval-start-policy.ts": "2fcf0b271738671227f9e3f7baa3363353042a0d71a73ccf2e392206f2526376",
+    "server/modules/delivery/legacy/modules/subsystem/license-input-source.service.ts": "1844f67787578fdc0301580bf0c326d6b3d003aea680e64f852b5c590ed01614",
+    "server/modules/delivery/legacy/modules/subsystem/license-cloud-channel.service.ts": "0801fdbe73fdccc9225667c407f142d59ac4275dd5a4a2165faf97a1d5b92462",
+    "server/modules/delivery/legacy/modules/subsystem/license-files.service.ts": "341145225314be11ae48e6ffdb01c4566225b59a899dd58c16f8f66a45c342a4",
+    "server/modules/delivery/legacy/modules/subsystem/license-subsystem-source.service.ts": "a03c7ce2cb294610b9c7b18352d3015c662a7b1f2dbf203b7bb2d0a10eccf986",
+    "shared/delivery-source/license-approval-fields.ts": "dc150e73fc776a21fd55a9f005613b79679a9656b0b20f09b22de215201c7520",
+    "shared/delivery-source/license-validation.ts": "875bb23ac77851f87dccbc42345d0b5d2a8b38c53e439f4478b44699bb0a45ce",
+    "shared/delivery-source/license-authorization.ts": "ed1af078a6457f034d271c224a26cd1faf9111af36dd36d60b3f83e24f182d71"
+  },
+  "sourceSnapshotAt": "2026-12-15T17:00:35.347Z",
+  "boundary": "Actual latest UI/controller/services; SQL memory adapter, storage, identity, Lark and legacy HTTP boundaries are isolated; no production instances or messages"
+}

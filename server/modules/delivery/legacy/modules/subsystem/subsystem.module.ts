@@ -8,10 +8,11 @@ import { LicenseSubsystemSourceService } from './license-subsystem-source.servic
 import { LicenseFilesService } from './license-files.service';
 import { LicenseInputSourceService } from './license-input-source.service';
 import { LicenseServiceCompanyService } from './license-service-company.service';
+import { LicenseCloudChannelService } from './license-cloud-channel.service';
 @Module({
   imports: [HttpModule, ServiceCenterModule],
   controllers: [SubsystemController, LicenseController],
-  providers: [LicenseApprovalService, LicenseSubsystemSourceService, LicenseFilesService, LicenseInputSourceService, LicenseServiceCompanyService],
+  providers: [LicenseApprovalService, LicenseSubsystemSourceService, LicenseFilesService, LicenseInputSourceService, LicenseServiceCompanyService, LicenseCloudChannelService],
 })
 export class SubsystemModule {
 }

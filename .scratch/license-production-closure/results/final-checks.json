@@ -1,0 +1,75 @@
+{
+  "at": "2026-12-16T05:37:53.807Z",
+  "results": [
+    {
+      "label": "server-types",
+      "code": 0,
+      "durationMs": 1703
+    },
+    {
+      "label": "client-types",
+      "code": 0,
+      "durationMs": 1670
+    },
+    {
+      "label": "license-canonical-sources",
+      "code": 0,
+      "durationMs": 3542
+    },
+    {
+      "label": "license-approval-form",
+      "code": 0,
+      "durationMs": 3136
+    },
+    {
+      "label": "license-results",
+      "code": 0,
+      "durationMs": 5996
+    },
+    {
+      "label": "license-attachments-source",
+      "code": 0,
+      "durationMs": 3699
+    },
+    {
+      "label": "license-closure",
+      "code": 0,
+      "durationMs": 3642
+    },
+    {
+      "label": "license-inputs",
+      "code": 0,
+      "durationMs": 2545
+    },
+    {
+      "label": "license-approval-inputs",
+      "code": 0,
+      "durationMs": 2311
+    },
+    {
+      "label": "subsystem-source",
+      "code": 0,
+      "durationMs": 407
+    },
+    {
+      "label": "cloud-channel",
+      "code": 0,
+      "durationMs": 1542
+    },
+    {
+      "label": "changed-lint",
+      "code": 0,
+      "durationMs": 7944
+    },
+    {
+      "label": "server-build",
+      "code": 0,
+      "durationMs": 4523
+    },
+    {
+      "label": "client-build",
+      "code": 0,
+      "durationMs": 16546
+    }
+  ]
+}

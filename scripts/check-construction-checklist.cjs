@@ -87,6 +87,8 @@ function render(readOnly, count) {
       TicketAttachment: props => React.createElement('a', { href: props.url }, props.name),
     };
     if (id.endsWith('/useExecutionGuard')) return { useExecutionGuard: () => {} };
+    if (id.endsWith('/SubmissionFeedback')) return { SubmissionFeedback: () => null };
+    if (id.endsWith('/NodeCompletionStatus')) return { NodeCompletionStatus: ({ complete }) => React.createElement('span',null,complete?'已完成':'未完成') };
     if (id.endsWith('/AppointmentStep') || id.endsWith('/CheckinAction') || id.endsWith('/ArrivalRecord')) {
       return { __esModule: true, default: box, CheckinAction: box, ArrivalRecord: box };
     }
