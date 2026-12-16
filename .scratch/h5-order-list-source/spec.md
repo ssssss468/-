@@ -86,3 +86,5 @@ Execution: released-production-bidirectional-verified
 查验源代码基于81fdca1。期间线上finished release为7719796664571252017、提交4d44f41、error_logs为空，关键列表取数逻辑比对一致，移动建单页差异仅字段展示顺序。证据和逐页影响见同目录核查报告及影响矩阵。
 
 用户随后明确要求完成开发与测试，主会话按最新远端增量集成，保留并发调试到访、时间原生输入、统一服务地址及详情经纬度要求。发布7719811498324200633 finished @118df93，包含本批24bc2c7，相关应用源码无差异，error_logs为空。生产SC-065 PC→H5和SC-066 H5→PC同ID均通过，PC编辑后H5重开显示v3，整页刷新及本人任务权限/返回筛选通过。多账号、外部短信和完整现场交付仍按原专项验证边界登记。
+
+最终补齐列表批量返回serviceAddress并恢复手机卡片服务地址，避免用逐单详情请求补列表。发布7719818073238506696 finished @344e8b9，error_logs为空。生产接口、卡片与交付字段地址同值，最终25项DOM和22项相关回归通过，证据见publication.json及verification.md。
