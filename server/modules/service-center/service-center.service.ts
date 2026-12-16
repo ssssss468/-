@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import type {
   AppMetadata,
@@ -23,6 +24,9 @@ import { BaseRepository, type BaseFilter } from './base.repository';
 import { ENTITIES, definition } from './service-center.config';
 import { loadProjectDispatch } from './project-dispatch.plan';
 import { StaffAccountsService } from './staff-accounts.service';
+import { ContractResponsibilitiesService } from './contract-responsibilities.service';
+import { ProjectSetupService } from './project-setup.service';
+import { PROJECT_SERVICE_STATES } from '@shared/api.interface';
 import {
   date,
   effectiveStatus,
@@ -43,6 +47,8 @@ export class ServiceCenterService {
   constructor(
     private readonly base: BaseRepository,
     private readonly staffAccounts: StaffAccountsService,
+    private readonly projectSetup: ProjectSetupService,
+    private readonly responsibilityIndex: ContractResponsibilitiesService,
   ) { this.reads = base.reads ?? new ReadCache(); }
   private readonly reads: ReadCache;
   metadata(): AppMetadata {
@@ -64,7 +70,7 @@ export class ServiceCenterService {
         def.nameField,
         ...def.fields.map((f: FieldDefinition) => f.key),
         '演示数据',
-        ...(key === 'projects' ? ['运营／使用方关系'] : []),
+        ...(key === 'projects' ? ['运营／使用方关系', '项目合同关联', '历史服务责任'] : []),
         ...(key === 'contactRelations' ? ['联系电话'] : []),
       ]),
     ];
@@ -72,7 +78,7 @@ export class ServiceCenterService {
   async list(key: EntityKey, query: ListQuery): Promise<ListResult> {
     if (!['projects', 'contacts', 'contactRelations', 'parties', 'partyRelations', 'grids'].includes(key))
       return this.loadList(key, query);
-    return this.reads.read(['archive-v1', today(), key, query], 60, () => this.loadList(key, query));
+    return this.reads.read([key === 'projects' ? 'project-lifecycle-v2' : 'archive-v1', today(), key, query], 60, () => this.loadList(key, query));
   }
   private async loadList(key: EntityKey, query: ListQuery): Promise<ListResult> {
     if (query.providerId && key !== 'staff' && key !== 'projects')
@@ -111,12 +117,10 @@ export class ServiceCenterService {
       });
     if (query.contactId)
       conditions.push({ field_name: '联系人', operator: 'contains', value: [query.contactId] });
-    if (query.status)
+    if (query.status && key !== 'projects')
       conditions.push({
         field_name:
-          key === 'projects'
-            ? '项目状态'
-            : key === 'providers'
+          key === 'providers'
               ? '准入状态'
               : '状态',
         operator: 'is',
@@ -183,6 +187,29 @@ export class ServiceCenterService {
           })),
       });
     }
+    if (key === 'projects' && query.status) {
+      if (!(PROJECT_SERVICE_STATES as readonly string[]).includes(query.status))
+        throw new BadRequestException('项目状态筛选无效');
+      if (!await this.responsibilityIndex.mayHaveProjectState(query.status, query.demo))
+        return { items: [], hasMore: false, total: 0 };
+      // Continue the native cursor on the server. Never filter only the visible client page.
+      const visible: BusinessRecord[] = [];
+      const seen = new Set<string>();
+      const size = query.pageSize ?? 20;
+      let cursor = query.cursor;
+      do {
+        const page = await this.base.search(key, this.names(key), filter, cursor, size - visible.length);
+        const decorated = await this.decorate(key, page.items ?? []);
+        if (decorated.some((row) => !row.values['项目状态']))
+          throw new ServiceUnavailableException('服务责任状态正在更新，请稍后重试');
+        visible.push(...decorated.filter((row) => row.values['项目状态'] === query.status));
+        if (!page.has_more) return { items: visible, hasMore: false };
+        if (!page.page_token || seen.has(page.page_token)) throw new ConflictException('项目分页异常，请重试');
+        seen.add(page.page_token);
+        cursor = page.page_token;
+      } while (visible.length < size);
+      return { items: visible, hasMore: true, nextCursor: cursor };
+    }
     let source = await this.base.search(
       key,
       this.names(key),
@@ -224,7 +251,7 @@ export class ServiceCenterService {
   async get(key: EntityKey, id: string): Promise<BusinessRecord> {
     recordId(id);
     if (['projects', 'contacts', 'parties'].includes(key))
-      return this.reads.read(['record-v1', today(), key, id], 60, () => this.loadRecord(key, id));
+      return this.reads.read([key === 'projects' ? 'project-record-lifecycle-v2' : 'record-v1', today(), key, id], 60, () => this.loadRecord(key, id));
     return this.loadRecord(key, id);
   }
   private async loadRecord(key: EntityKey, id: string): Promise<BusinessRecord> {
@@ -252,9 +279,10 @@ export class ServiceCenterService {
       targets.set(f.target, set);
     }
     const resolved: Map<EntityKey, Map<string, BaseRow>> = new Map();
-    const [dispatch] = await Promise.all([
+    const [dispatch, , states] = await Promise.all([
       key === 'projects' && rows.length ? loadProjectDispatch(this.base, rows) : undefined,
       key === 'projects' && rows.length ? this.projectParties(rows, records) : undefined,
+      key === 'projects' && rows.length ? this.responsibilityIndex.projectStates(rows) : undefined,
       ...[...targets].map(
         async ([target, targetIds]: [EntityKey, Set<string>]) => {
           const linked: BaseRow[] = await this.base.batchGet(target, [
@@ -272,6 +300,10 @@ export class ServiceCenterService {
       resolved.set('grids', dispatch.grids);
     }
     records.forEach((r: BusinessRecord, index: number) => {
+      if (states) {
+        r.values['项目状态'] = states.get(r.id) ?? '';
+        r.values['项目状态说明'] = states.get(r.id) ? '' : '服务责任索引正在更新，请稍后刷新';
+      }
       if (key === 'grids') {
         const stamp: unknown = rows[index].fields['最近同步时间'];
         const ms: number = Number(stamp);
@@ -419,6 +451,7 @@ export class ServiceCenterService {
     }
     if (account && ids(values['所属服务商']).length !== 1)
       throw new BadRequestException('请选择所属服务商，方便转派时找到该人员。');
+    if (key === 'projects') await this.projectSetup.prepare(values, previous, previous?.fields['演示数据'] === true || demo);
     const merged: Record<string, unknown> = { ...previous?.fields, ...values };
     if (key === 'providers' && '默认接单负责人' in values) {
       const selected: string[] = ids(values['默认接单负责人']);

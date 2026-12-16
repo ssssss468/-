@@ -11,6 +11,8 @@ import { ResponsibilityLedgerService } from './responsibility-ledger.service';
 import { ContractResponsibilitiesService } from './contract-responsibilities.service';
 import { StaffAccountsService } from './staff-accounts.service';
 import { ResponsibilityBatchCreateService } from './responsibility-batch-create.service';
+import { ProjectSetupService } from './project-setup.service';
+import { ProjectAddressQueryDto } from './project-setup.dto';
 
 function authorizedEntity(req: Request, value: string, action: 'read' | 'write' = 'read'): EntityKey {
   if (!isEntityKey(value)) throw new BadRequestException('资料类型不存在');
@@ -28,7 +30,15 @@ export class ServiceCenterController {
     private readonly staffAccounts: StaffAccountsService,
     private readonly contractResponsibilities: ContractResponsibilitiesService,
     private readonly batchCreate: ResponsibilityBatchCreateService,
+    private readonly projectSetup: ProjectSetupService,
   ) {}
+
+  @Get('projects/resolve-address')
+  @Header('Cache-Control', 'private, no-store')
+  resolveProjectAddress(@Req() req: Request, @Query() query: ProjectAddressQueryDto) {
+    requireAdminAccess(req, 'projects', 'write');
+    return this.projectSetup.resolve(query.address, query.demo);
+  }
 
   @Get('staff/feishu-users')
   @Header('Cache-Control', 'private, no-store')
