@@ -24,7 +24,7 @@ export async function sendWorkPhoto(store: WorkStore, photo: StoredPhoto, res: R
   });
 }
 
-@Controller('api/work-orders')
+@Controller(['api/work-orders', 'openapi/employee/work-orders'])
 @NeedLogin()
 export class WorkOrdersController {
   constructor(private readonly orders: WorkOrdersService) {}

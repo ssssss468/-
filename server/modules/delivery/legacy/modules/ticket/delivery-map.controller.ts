@@ -2,7 +2,7 @@ import { Controller, Get, Query, BadRequestException, ServiceUnavailableExceptio
 import { NeedLogin, CanRole } from '@lark-apaas/fullstack-nestjs-core';
 import { resolveServiceAddress, hasAmbiguousPoi, reverseServiceLocation } from './amap-geocode';
 
-@Controller('api/delivery-migrated/maps')
+@Controller(['api/delivery-migrated/maps', 'openapi/employee/delivery-migrated/maps'])
 @NeedLogin()
 export class DeliveryMapController {
   private async request(path: string, params: Record<string, string>) {

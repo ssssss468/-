@@ -499,6 +499,10 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
 var ONLINE_HOME = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/home';
 /* ---------- 妙搭环境与合同接口（与 PC 端创建弹窗同一取数链路） ---------- */
 var MIAODA_APP_BASE = '/app/app_17jva2s4uvj';
+try {
+  var currentAppPath = (window.parent !== window ? window.parent.location.pathname : location.pathname).match(/^\/app\/app_[^/]+/);
+  if(currentAppPath) MIAODA_APP_BASE = currentAppPath[0];
+} catch(e) {}
 /* 销售合同下拉：ERP 台账（合同管理应用 openapi），keyword 搜索 + 分页；选中后 ensure 落地本地拿 contractId。
  * 与 PC 端 DeliveryCreateDialog 的 /api/delivery-migrated/delivery/erp-contracts + /erp-contracts/ensure 完全一致。 */
 var ERP_CONTRACTS_API = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/erp-contracts';
@@ -810,6 +814,8 @@ function requestSubmittedJson(path, signal){
         throw invalid;
       }
       if(!response.ok || data && data.error){
+        if(response.status===401 && window.parent!==window)
+          window.parent.postMessage({type:'employee:session-expired'},window.location.origin);
         var message = data && data.error && data.error.message || data && data.message;
         var failure = new Error(response.status===401 ? '登录状态已失效，请重新登录后刷新' : Array.isArray(message) ? message.join('、') : message || '读取失败，请重试');
         failure.status=response.status;

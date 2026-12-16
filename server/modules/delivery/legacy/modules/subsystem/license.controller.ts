@@ -75,7 +75,7 @@ function auditStatusFromLevel(level: number): number {
  * 创建申请 → 落库（编号 L+yyyyMMdd+3位序号）→ 自动发起飞书审批 →
  * 审批人在飞书里处理 → 定时同步回写 apply_status/audit_status → 进度/详情读本地。
  */
-@Controller('api/delivery-migrated/software-licenses')
+@Controller(['api/delivery-migrated/software-licenses', 'openapi/employee/delivery-migrated/software-licenses'])
 @NeedLogin()
 export class LicenseController {
   private syncTimer?: ReturnType<typeof setInterval>;

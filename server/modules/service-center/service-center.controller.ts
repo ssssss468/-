@@ -20,7 +20,7 @@ function authorizedEntity(req: Request, value: string, action: 'read' | 'write' 
   return value;
 }
 
-@Controller('api/service-center')
+@Controller(['api/service-center', 'openapi/employee/service-center'])
 @NeedLogin()
 export class ServiceCenterController {
   constructor(

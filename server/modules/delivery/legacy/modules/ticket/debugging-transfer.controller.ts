@@ -5,7 +5,7 @@ import { DebuggingTransferService } from './debugging-transfer.service';
 
 const isManager = (req: Request) => !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
 
-@Controller('api/delivery-migrated/debugging/tickets/:id')
+@Controller(['api/delivery-migrated/debugging/tickets/:id', 'openapi/employee/delivery-migrated/debugging/tickets/:id'])
 @NeedLogin()
 export class DebuggingTransferController {
   constructor(private readonly service: DebuggingTransferService) {}

@@ -1,3 +1,4 @@
+import { isAssignedEmployee } from '../../../../employee-auth/employee-actor';
 import { Injectable, Inject, BadRequestException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { AuthNPaasService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, eq, inArray, like, or, sql } from 'drizzle-orm';
@@ -47,7 +48,7 @@ export class AcceptanceExecutionService {
     if(!user)return null;
     const [saved]=await this.db.select().from(sysParam).where(eq(sysParam.paramKey,key(id)));
     const assignment=saved?JSON.parse(saved.paramValue) as Job:await this.plan(id);
-    if(!assignment||assignment.userId!==user)return null;
+    if(!assignment||!isAssignedEmployee(assignment,user))return null;
     const complete=saved&&(assignment as Job).state==='complete';
     return {id:'acceptance',label:'验收任务',complete:!!complete,progress:complete?'已完成':'待验收'};
   }
@@ -61,7 +62,7 @@ export class AcceptanceExecutionService {
       const id=row.paramKey.slice(prefix.length);
       if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))continue;
       try{
-        if((JSON.parse(row.paramValue) as {userId?:unknown})?.userId===user)assignedIds.push(id);
+        if(isAssignedEmployee(JSON.parse(row.paramValue) as {userId?:unknown;staffId?:unknown},user))assignedIds.push(id);
       }catch{ /* A malformed setting must not break the entire mobile work list. */ }
     }
     const requirement=sql<string>`COALESCE(${ticket.deliveryFields}->'manualSource'->>'acceptanceRequirement',${contract.deliverySource}->>'acceptanceRequirement','')`;
@@ -77,12 +78,12 @@ export class AcceptanceExecutionService {
     const assignment=saved?JSON.parse(saved.paramValue) as Job:await this.plan(id);
     if(!assignment)throw new BadRequestException('本工单无需办理验收');
     const job:Job=saved?assignment as Job:{...assignment,state:'pending',card:'pending',attempts:0,note:''};
-    if(!manager&&job.userId!==user)throw new ForbiddenException('仅本工单指定验收人员可查看和办理');
+    if(!manager&&!isAssignedEmployee(job,user))throw new ForbiddenException('仅本工单指定验收人员可查看和办理');
     const [row]=await this.db.select().from(ticket).where(eq(ticket.id,id));
     if(!row||row.ticketType!=='delivery')throw new BadRequestException('工单不存在');
     const fields=await this.fields.get(id);
-    const canSubmit=!!saved&&job.userId===user&&job.state==='pending'&&row.currentNode==='acceptance'&&row.status==='pending_acceptance';
-    const canPrepare=job.userId===user&&job.state==='pending'&&row.currentNode==='debugging'&&['pending_subsystem','pending_debugging','pending_accept','accepted','appointed','in_progress','pending_customer_acceptance','pending_internal_acceptance'].includes(row.status);
+    const canSubmit=!!saved&&isAssignedEmployee(job,user)&&job.state==='pending'&&row.currentNode==='acceptance'&&row.status==='pending_acceptance';
+    const canPrepare=isAssignedEmployee(job,user)&&job.state==='pending'&&row.currentNode==='debugging'&&['pending_subsystem','pending_debugging','pending_accept','accepted','appointed','in_progress','pending_customer_acceptance','pending_internal_acceptance'].includes(row.status);
     const [draft]=!saved?await this.db.select().from(sysParam).where(eq(sysParam.paramKey,draftKey(id))):[];
     return {ticketId:id,ticketNo:row.ticketNo,projectName:fields.projectName,requirement:job.requirement,
       assigneeName:job.name,revision:row.deliveryRevision,state:job.state,started:!!saved,

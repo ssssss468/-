@@ -1,4 +1,5 @@
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { employeeEntryCard } from '../employee-auth/employee-entry-links';
 interface BotResult {
   code: number;
   expire?: number;
@@ -72,7 +73,7 @@ export class DeliveryBotService {
   ) {
     const r = await this.json(
       'im/v1/messages?receive_id_type=' + type,
-      { receive_id: receiver, msg_type: 'interactive', content: JSON.stringify(card), uuid },
+      { receive_id: receiver, msg_type: 'interactive', content: JSON.stringify(employeeEntryCard(card)), uuid },
       await this.token(),
     );
     if (!r.data?.message_id) throw new ServiceUnavailableException('飞书未返回消息编号');
@@ -103,7 +104,7 @@ export class DeliveryBotService {
   async updateCard(messageId: string, card: unknown) {
     await this.json(
       'im/v1/messages/' + encodeURIComponent(messageId),
-      { content: JSON.stringify(card) },
+      { content: JSON.stringify(employeeEntryCard(card)) },
       await this.token(),
       'PATCH',
     );

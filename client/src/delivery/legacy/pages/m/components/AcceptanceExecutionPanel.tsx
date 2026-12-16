@@ -1,9 +1,8 @@
+import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-upload';
 import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
 import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import { getDataloom } from '@lark-apaas/client-toolkit/dataloom';
-import { getDefaultBucketId } from '@lark-apaas/client-toolkit/tools/storage';
 import type { AcceptanceDocument } from '@shared/delivery-source/acceptance-execution';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -119,10 +118,9 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
         }
         setUploading(true);
         try {
-          const store = await getDataloom();
           for (const file of selected) {
             const path = 'delivery-acceptance/' + ticketId + '/' + crypto.randomUUID() + '-' + file.name.replace(/[^\p{L}\p{N}._-]/gu, '_');
-            const result = await store.storage.from(getDefaultBucketId()).uploadFile(file, { filePath: path });
+            const result = await uploadEmployeeAwareFile(file, path);
             if (result.error !== null) throw result.error;
             if (!result.data?.download_url || !result.data.file_path) throw Error('附件上传未返回有效地址');
             const added = { name: file.name, url: deliveryStorageUrl(result.data.download_url, window.location.origin), filePath: result.data.file_path };

@@ -4,7 +4,7 @@ import type { Request } from 'express';
 import { DebuggingExecutionService } from './debugging-execution.service';
 const MANAGER_ROLES=['aiservice_admin','delivery_manager'];
 const isManager=(req:Request)=>!!req.userContext.roles?.some(r=>MANAGER_ROLES.includes(r));
-@Controller('api/delivery-migrated/debugging') @NeedLogin()
+@Controller(['api/delivery-migrated/debugging', 'openapi/employee/delivery-migrated/debugging']) @NeedLogin()
 export class DebuggingExecutionController {
  constructor(private readonly service:DebuggingExecutionService){}
  @Get('tickets/:id') get(@Param('id')id:string,@Req()req:Request){return this.service.get(id,req.userContext.userId);}

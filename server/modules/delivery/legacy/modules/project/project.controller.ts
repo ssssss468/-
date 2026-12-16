@@ -26,7 +26,7 @@ import {
 } from './project.dto';
 import { ProjectService } from './project.service';
 
-@Controller('api/delivery-migrated/projects')
+@Controller(['api/delivery-migrated/projects', 'openapi/employee/delivery-migrated/projects'])
 @NeedLogin()
 export class ProjectController {
   constructor(private readonly projectService: ProjectService) {}

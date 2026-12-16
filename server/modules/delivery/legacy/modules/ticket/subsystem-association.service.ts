@@ -11,6 +11,7 @@ import { DeliveryFieldsService } from './delivery-fields.service';
 import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
 import type { TicketRow } from './ticket-support.service';
 import { DebugReadinessService } from '../../../debug-readiness.service';
+import { staffForEmployee } from '../../../../employee-auth/employee-actor';
 
 const querySchema = z.object({
   search: z.string().trim().max(200).optional(),
@@ -40,7 +41,7 @@ export class SubsystemAssociationService {
   }
   private async access(db: Database, row: TicketRow, user: string, manager: boolean) {
     const values = readDeliveryFieldValues(row.deliveryFields ?? {});
-    const [actor] = await db.select().from(staff).where(and(eq(staff.platformUserId, user), eq(staff.status, 'active'))).limit(1);
+    const [actor] = await db.select().from(staff).where(and(staffForEmployee(user), eq(staff.status, 'active'))).limit(1);
     const assigned = values.debugStaffId || (row.currentNode === 'debugging' ? row.handlerStaffId : null);
     const owner = !!actor && actor.id === assigned;
     const assistant = !!actor && actor.id === values.assistDebugStaffId;
