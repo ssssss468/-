@@ -112,9 +112,9 @@ export function ProjectCreationFields({ values, setValues, labels, setLabels, on
           </label>
         </RadioGroup>
       </fieldset>
-      {owner === '我方网格负责' && <p className="project-auto-summary">服务商：艾科智泊 · 默认由项目服务网格分配接单负责人</p>}
-      {record && owner === '我方网格负责' && <div className="editor-field">
-        <Label>项目指定接单负责人</Label>
+      {owner === '我方网格负责' && <p className="project-auto-summary">服务商：艾科智泊 · 指定接单人优先，未指定时使用网格默认接单人</p>}
+      {owner === '我方网格负责' && <div className="editor-field">
+        <Label>项目指定接单人（选填）</Label>
         <LinkPicker target="staff" label="选择项目指定接单负责人" value={personId ? [personId] : []}
           labels={labels['项目指定接单负责人']} scope={{ status: '在岗' }} onChange={(selected, names) => {
             set('项目指定接单负责人', selected);

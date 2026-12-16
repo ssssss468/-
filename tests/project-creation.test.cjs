@@ -96,12 +96,12 @@ test('旧版表单可更新无地址项目的接单人，派生字段不会写�
   for (const field of ['项目状态', '详细地址', '省', '市', '区／县', '所属服务网格', '关联服务商'])
     assert.equal(Object.hasOwn(writes[0].fields, field), false);
 });
-test('总部不需选择服务商；服务端自动派生行政区与网格，清除残留经销商人员', async () => {
+test('总部未指定接单人时跟随网格；服务端自动派生行政区并清除经销商', async () => {
   const { base, setup, index, writes } = setupFixture();
   const service = new ServiceCenterService(base, undefined, setup, index);
   const saved = await service.save('projects', { requestId, values: {
     项目名称: '【演示】新项目', 详细地址: '测试地址', 接单责任归属: '我方网格负责',
-    售后负责经销商: ['recDealer'], 项目指定接单负责人: ['recOtherPerson'],
+    售后负责经销商: ['recDealer'], 项目指定接单负责人: [],
   } }, undefined, true);
   assert.deepEqual(writes[0].fields['所属服务网格'], ['recGrid']);
   assert.deepEqual(writes[0].fields['售后负责经销商'], []);
@@ -110,6 +110,55 @@ test('总部不需选择服务商；服务端自动派生行政区与网格，�
   assert.equal(writes[0].fields['演示数据'], true);
   assert.equal(writes[0].fields['项目状态'], undefined); // derived display, no schema/data migration
   assert.equal(saved.values['项目状态'], '初始化');
+  assert.deepEqual(writes[0].fields['默认接单负责人'], ['recPerson']);
+  assert.equal(writes[0].fields['接单负责人来源'], '跟随网格');
+});
+
+test('新建总部项目保留指定人并优先接单，网格默认人继续保留为兜底', async () => {
+  const { base, setup, index, writes } = setupFixture();
+  await new ServiceCenterService(base, undefined, setup, index).save('projects', { requestId, values: {
+    项目名称: '【演示】指定人项目', 详细地址: '测试地址', 接单责任归属: '我方网格负责',
+    项目指定接单负责人: ['recOtherPerson'],
+  } }, undefined, true);
+  assert.deepEqual(writes[0].fields['项目指定接单负责人'], ['recOtherPerson']);
+  assert.deepEqual(writes[0].fields['默认接单负责人'], ['recPerson']);
+  assert.equal(writes[0].fields['接单负责人来源'], '项目指定');
+});
+
+test('总部编辑保留指定人、清除后恢复网格；从经销切换不隐式继承旧人员', async () => {
+  const { setup } = setupFixture();
+  const previous = row('recExisting', { 接单责任归属: '我方网格负责', 项目指定接单负责人: ['recOtherPerson'] });
+  const retained = { 接单责任归属: '我方网格负责' };
+  await setup.prepare(retained, previous, true);
+  assert.equal(Object.hasOwn(retained, '项目指定接单负责人'), false);
+  const cleared = { 项目指定接单负责人: [] };
+  await setup.prepare(cleared, previous, true);
+  assert.deepEqual(cleared['项目指定接单负责人'], []);
+  const dealer = row('recExisting', { 接单责任归属: '服务商负责', 项目指定接单负责人: ['recPerson'] });
+  const switched = { 接单责任归属: '我方网格负责' };
+  await setup.prepare(switched, dealer, true);
+  assert.deepEqual(switched['项目指定接单负责人'], []);
+  const selected = { 接单责任归属: '我方网格负责', 项目指定接单负责人: ['recOtherPerson'] };
+  await setup.prepare(selected, dealer, true);
+  assert.deepEqual(selected['项目指定接单负责人'], ['recOtherPerson']);
+});
+
+test('总部指定人员必须唯一、存在、在岗且同环境；失败不写入', async () => {
+  for (const scenario of ['multiple', 'missing', 'inactive', 'formal']) {
+    const { base, setup, index, writes } = setupFixture();
+    const get = base.get;
+    base.get = async (table, id) => {
+      const person = await get(table, id);
+      return table === 'staff' && person && ['inactive', 'formal'].includes(scenario)
+        ? row(id, { ...person.fields, ...(scenario === 'inactive' ? { 状态: '离岗' } : { 演示数据: false }) }) : person;
+    };
+    const people = scenario === 'multiple' ? ['recPerson', 'recOtherPerson']
+      : [scenario === 'missing' ? 'recMissing' : 'recPerson'];
+    await assert.rejects(new ServiceCenterService(base, undefined, setup, index).save('projects', { requestId, values: {
+      项目名称: '【演示】项目', 详细地址: '测试地址', 接单责任归属: '我方网格负责', 项目指定接单负责人: people,
+    } }, undefined, true), /只能指定一名|在岗服务人员|请选择一条有效档案/);
+    assert.equal(writes.length, 0);
+  }
 });
 test('经销项目必须指定在岗且属于该经销商的接单人；无负责人、错单位及无网格均拒绝', async () => {
   for (const people of [[], ['recOtherPerson']]) {
