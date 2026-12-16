@@ -9,3 +9,9 @@
 合并后双端类型、Oxlint、Stylelint、正式子系统来源门禁、九项针对性测试、综合task-actions、13项调试客户页及13组施工客户评价服务回归通过。此前的旧签到前置断言已由最新主线修正，本轮综合脚本通过。Nest199文件及Vite生产构建通过，七项隔离真实组件浏览器检查通过。
 
 发布前生产只读回查66条工单，064施工/调试任务可读，revision10。未写生产业务、未发通知。发布结果和生产回查证据在release.json及results/production-after.json，真实页面记录在results/production-browser.json。
+
+## 最终发布前复核
+
+核对期间主线新增子系统创建/编号/模板及基础信息排序，并已上线release7719888968850509075 finished，commit 1fc5bc83e0ed09f144e2c39342d4dee84da0b5a4，error_logs为空。本候选已正常合入。相对此最新生产提交，应用差异仍仅上述六个前端文件，无服务端或shared差异。
+
+最终扩大回归180项全部通过，双端类型、全仓Oxlint、Stylelint、来源门禁、综合任务动作、调试节点、施工与调试客户评价、Nest及Vite全部通过。最新真实组件隔离浏览器七项复验通过。正式记录为results/final-checks.json及对应final日志。
