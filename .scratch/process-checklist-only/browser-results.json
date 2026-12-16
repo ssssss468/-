@@ -1,0 +1,26 @@
+{
+  "at": "2026-12-16T06:23:21.863Z",
+  "boundary": "实际React组件与真实施工服务HTTP，隔离持久化/清单/上传，无生产定位和业务写入",
+  "results": [
+    {
+      "dynamic": true,
+      "onlyChecklistInputs": true,
+      "missingPhotosBlocked": true,
+      "uploadSaveReload": true,
+      "legacyDataPreserved": true,
+      "submitWithoutLegacyCompletenessGate": true
+    },
+    {
+      "emptyChecklistProcess": true,
+      "noExtraInputs": true,
+      "emptyLegacyRecordsCanSubmit": true
+    },
+    {
+      "unavailableChecklistBlocked": true,
+      "errorDistinctFromEmpty": true
+    },
+    {
+      "readOnlyNoInputs": true
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "at": "2026-12-16T06:23:16.449Z",
+  "boundary": "真实施工执行服务，隔离数据库和预算边界",
+  "checks": [
+    {
+      "dynamic": false,
+      "emptyLegacyRecordsSubmit": true,
+      "processFromChecklistOnly": true
+    },
+    {
+      "dynamic": true,
+      "emptyLegacyRecordsSubmit": true,
+      "processFromChecklistOnly": true
+    },
+    {
+      "missingChecklistPhotoRejected": true,
+      "noWriteOnRejection": true
+    },
+    {
+      "badChecklistStillBlocksSubmit": true,
+      "saveStillAvailable": true
+    },
+    {
+      "legacyDataPreserved": true,
+      "removedLegacyCompletenessGate": true
+    }
+  ]
+}
