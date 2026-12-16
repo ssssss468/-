@@ -3,7 +3,7 @@ import type {
   EntityKey,
   FieldDefinition,
 } from '@shared/api.interface';
-import { AFTER_SALES_OWNER_LABELS } from '@shared/api.interface';
+import { AFTER_SALES_OWNER_LABELS, PROJECT_SERVICE_STATES } from '@shared/api.interface';
 const field = (
   key: string,
   type: FieldDefinition['type'] = 'text',
@@ -53,13 +53,13 @@ export const ENTITIES: EntityDefinition[] = [
       field('项目名称', 'text', { required: true }),
       field('项目编号', 'text', { readOnly: true }),
       field('项目状态', 'select', {
-        options: ['使用中', '待投入使用', '状态待核实'],
+        options: [...PROJECT_SERVICE_STATES], readOnly: true,
       }),
       field('详细地址', 'textarea', { required: true }),
-      field('省'),
-      field('市'),
-      field('区／县'),
-      link('所属服务网格', 'grids'),
+      field('省', 'text', { readOnly: true }),
+      field('市', 'text', { readOnly: true }),
+      field('区／县', 'text', { readOnly: true }),
+      field('所属服务网格', 'link', { target: 'grids', readOnly: true }),
       link('项目指定接单负责人', 'staff'),
       field('默认接单负责人', 'link', { target: 'staff', readOnly: true }),
       field('接单责任归属', 'select', {
@@ -69,8 +69,7 @@ export const ENTITIES: EntityDefinition[] = [
       }),
       link('售后负责经销商', 'providers'),
       field('接单负责人来源', 'text', { readOnly: true }),
-      link('关联服务商', 'providers', true),
-      field('服务范围说明', 'textarea'),
+      field('关联服务商', 'link', { target: 'providers', multiple: true, readOnly: true, secondary: true }),
       field('备注', 'textarea', { secondary: true }),
     ],
   },
