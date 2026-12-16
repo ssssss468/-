@@ -41,9 +41,17 @@ const constructionReviewSchema = z.object({
   reviewer: z.string().nullable().default(null),
   at: z.string().nullable().default(null),
 });
+export const constructionReviewHistorySchema = z.object({
+  submittedAt: z.string(),
+  changedAt: z.string(),
+  operator: z.string(),
+  previous: constructionReviewSchema.nullable(),
+  next: constructionReviewSchema,
+});
 export const constructionStateSchema = z
   .object({
     review: constructionReviewSchema.nullable().default(null),
+    reviewHistory: z.array(constructionReviewHistorySchema).default([]),
     briefing: briefingState.default(() => briefingState.parse({})),
     draft: constructionDraftSchema.default(() => constructionDraftSchema.parse({})),
     draftSaves: z.array(z.object({
