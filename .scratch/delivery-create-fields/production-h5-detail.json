@@ -1,0 +1,12 @@
+{
+  "at": "2026-12-16T07:25:02.191Z",
+  "projectNameAbsent": true,
+  "operatorLabelCorrect": true,
+  "operatorRequired": true,
+  "maxLength": 2000,
+  "writes": false,
+  "detail": {
+    "operatorLabelCorrect": true,
+    "projectNameRetained": true
+  }
+}
