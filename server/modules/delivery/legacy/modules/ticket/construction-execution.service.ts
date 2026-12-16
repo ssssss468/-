@@ -173,6 +173,13 @@ export class ConstructionExecutionService {
       if(checklist.some(file=>!file.filePath.startsWith('construction/'+id+'/')))throw new BadRequestException('施工检查清单必须上传到当前工单');
       state.draft = body.draft;
       content = body.action === 'save' ? '保存施工执行资料（未提交）' : '保存当日进度';
+      if (body.action === 'save' || body.action === 'progress') {
+        state.draftSaves.push({
+          savedAt: now.toISOString(),
+          revision: body.revision + 1,
+          draft: structuredClone(body.draft),
+        });
+      }
       if (body.action === 'progress') {
         const pct = Number(body.draft.progressPct);
         if (
