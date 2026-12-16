@@ -9,6 +9,14 @@ export interface MobileWorkRecord {
   files: MobileWorkAttachment[];
 }
 
+export interface MobileWorkSubsystem {
+  id: string;
+  name: string;
+  parkcode: string | null;
+  sourceParkcode: string | null;
+  systemSoftware: string;
+}
+
 /** Read-only operational information for staff assigned to this work order. */
 export interface MobileWorkInfo {
   operatorInfo?: string | null;
@@ -29,6 +37,9 @@ export interface MobileWorkInfo {
   constructionProjectList: string | null;
   debugProjectListUrl?: string | null;
   debugProjectList: string | null;
+  /** Historical name list remains compatible with existing clients. */
   subsystems: string[];
+  /** Current formal values, read from each associated subsystem. */
+  subsystemDetails?: MobileWorkSubsystem[];
   records: MobileWorkRecord[];
 }

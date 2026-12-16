@@ -7,6 +7,7 @@ import { briefingFile } from './BriefingFile';
 import { UserDisplay } from './legacy/components/business-ui/user-display';
 import { formatDateTime } from './legacy/pages/tickets/format';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import SubsystemParkCodeList from './SubsystemParkCodeList';
 
 function Field({ label, value }: { label: string; value: ReactNode }) {
   return <div className="min-w-0 space-y-1.5" data-detail-field={label}>
@@ -26,6 +27,7 @@ export default function DeliveryReadonlyFields({ document: d }: { document: Deli
     ['施工要求', d.needConstruction === null ? null : d.needConstruction ? '需施工' : '无需施工'],
     ['调试要求', debugModeLabel(d.debugMode)],
     ['验收要求', d.source.acceptanceRequirement ? ACCEPTANCE_REQUIREMENT_LABELS[d.source.acceptanceRequirement] : null],
+    ['关联子系统', <SubsystemParkCodeList items={d.subsystems}/>],
     ['预期施工开始时间', formatDateTime(v.plannedConstructionStart)],
     ['预期施工结束时间', formatDateTime(v.plannedConstructionEnd)],
     ['施工清单', v.constructionChecklistUrl ? <UniversalLink className="break-all text-primary hover:underline" to={v.constructionChecklistUrl} target="_blank" rel="noreferrer">点击查看文档</UniversalLink> : '待服务商确认页填写后自动回填'],
