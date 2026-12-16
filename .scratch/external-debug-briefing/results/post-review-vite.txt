@@ -22,7 +22,7 @@ dist/client/assets/rolldown-runtime-9C0vUP4u.js      1.16 kB │ gzip:     0.64 
 dist/client/assets/radix-B17E61oL.js               157.11 kB │ gzip:    48.86 kB │ map:    769.91 kB
 dist/client/assets/index-iVvP1itK.js             3,373.65 kB │ gzip: 1,027.32 kB │ map: 14,926.53 kB
 
-[plugin builtin:vite-reporter] 
+[plugin builtin:vite-reporter]
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
