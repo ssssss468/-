@@ -24,6 +24,26 @@ function load(relative) {
   return m.exports;
 }
 
+test('按实际方法和模板选择受限key，拒绝无范围和其他OpenAPI', () => {
+  const { upstreamKey } = load('employee-portal/server/upstream-auth.ts');
+  const before = process.env.EMPLOYEE_PORTAL_KEYRING;
+  try {
+    process.env.EMPLOYEE_PORTAL_KEYRING = JSON.stringify({ keys: [
+      { key: 'auth-key', routes: ['POST /openapi/employee/auth/login'] },
+      { key: 'task-key', routes: ['GET /openapi/employee/delivery-migrated/mobile-work/:id'] },
+    ] });
+    assert.equal(upstreamKey('POST', '/openapi/employee/auth/login'), 'auth-key');
+    assert.equal(upstreamKey('GET', '/openapi/employee/delivery-migrated/mobile-work/ticket-id'), 'task-key');
+    assert.throws(() => upstreamKey('POST', '/openapi/employee/delivery-migrated/mobile-work/ticket-id'));
+    assert.throws(() => upstreamKey('POST', '/openapi/customer-pilot'));
+    process.env.EMPLOYEE_PORTAL_KEYRING = JSON.stringify({ keys: [{ key: 'invalid', routes: ['GET /openapi/*'] }] });
+    assert.throws(() => upstreamKey('GET', '/openapi/employee/ui'));
+  } finally {
+    if (before === undefined) delete process.env.EMPLOYEE_PORTAL_KEYRING;
+    else process.env.EMPLOYEE_PORTAL_KEYRING = before;
+  }
+});
+
 test('手机入口真实HTTP验证会话、Origin、路径、链接和构建更新', async t => {
   const { PortalApiController, PortalViewController, PortalAssetsController } = load('employee-portal/server/portal.controller.ts');
   const { currentUi, uiAsset } = load('employee-portal/server/ui-cache.ts');

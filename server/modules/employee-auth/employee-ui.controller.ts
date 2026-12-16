@@ -10,10 +10,14 @@ const mime = (name: string) => name.endsWith('.js') ? 'application/javascript' :
 
 async function publishedUi() {
   for (const [html, assets] of [
-    ['dist/client/employee-ui/index.html', 'dist/client/employee-ui/assets'],
+    ['dist/client/index.html', 'client/assets'],
     ['dist/client/client/index.html', 'dist/client/assets'],
   ]) {
-    try { return { html: await readFile(join(process.cwd(), html), 'utf8'), assets: resolve(process.cwd(), assets) }; }
+    try {
+      const content = await readFile(join(process.cwd(), html), 'utf8');
+      const assetBase = content.match(/https:\/\/lf-miaoda-static\.feishucdn\.com\/app_17jva2s4uvj\/[a-f0-9]{40}\/client\/assets\//)?.[0];
+      return { html: content, assets: resolve(process.cwd(), assets), assetBase };
+    }
     catch { /* Try the local build layout after the deployed layout. */ }
   }
   throw new NotFoundException('手机页面构建不存在');
@@ -24,15 +28,27 @@ async function publishedUi() {
 export class EmployeeUiController {
   @Get()
   async manifest() {
-    const { html, assets } = await publishedUi();
-    const files = (await readdir(assets)).filter(name => assetName.test(name) && !name.includes('..'));
-    return { version: createHash('sha256').update(html).digest('hex').slice(0, 20), html, files };
+    const { html, assets, assetBase } = await publishedUi();
+    const candidates = assetBase ?
+      [...html.matchAll(/\/assets\/([a-z0-9._-]+\.(?:js|css|svg|png|woff2?))/gi)].map(match => match[1]).concat('polyfills.js') :
+      await readdir(assets);
+    const files = [...new Set(candidates.filter(name => assetName.test(name) && !name.includes('..')))];
+    return { version: createHash('sha256').update(html).digest('hex').slice(0, 20), html, files, assetBase };
   }
 
   @Get('assets/:name')
   async asset(@Param('name') name: string, @Res() res: Response) {
     if (!assetName.test(name) || name.includes('..')) throw new NotFoundException();
-    const { assets: directory } = await publishedUi();
+    const { assets: directory, assetBase } = await publishedUi();
+    if (assetBase) {
+      const response = await fetch(assetBase + encodeURIComponent(name), { redirect: 'error', signal: AbortSignal.timeout(30000) });
+      if (!response.ok) throw new NotFoundException();
+      const bytes = Buffer.from(await response.arrayBuffer());
+      if (bytes.length > 20 * 1024 * 1024) throw new NotFoundException();
+      res.setHeader('Content-Type', mime(name));
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.send(bytes);
+    }
     const file = resolve(directory, name);
     if (!file.startsWith(directory + sep)) throw new NotFoundException();
     let bytes: Buffer;
