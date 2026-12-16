@@ -28,3 +28,8 @@ C:/Users/AZP-G0568/.codex/worktrees/ais-ticket-details-sync/aiservice-src。Desk
 ## 发布前集成
 已合入origin/main ec7a23a，保留最新PC共用执行/附件路径及施工跨天保存、群消息uuid修复。线上对照release7719791595474472143 finished @82980ea，error_logs=[]；相对该提交完整差异18文件仅本功能4个产品组件和规格/回归/交接。
 双端类型、全树Oxlint、预览CSS Stylelint、子系统来源、Nest185文件及Vite6391模块通过。check-briefing-files服务及PC/H5/确认页面回归通过；合入并发TicketAttachment后其SSR夹具需提供window.location.origin，以node -e临时注入https://example.org环境后运行通过，未改业务附件组件或测试断言。真实浏览器DOM已覆盖实际window环境。
+
+## 正式发布与生产复验
+release7719792967364496386 finished @aacaef340890613109cb42610e970660f701eb0a，error_logs=[]。线上原82980ea及其最新文档均保留；最终48文件完整差异仅4个产品组件与本轮/并发规格证据文档，无其他产品改动。
+已用实际生产058进入PC查看详情，再进入服务商确认实际点击查看工单，21共同字段、物料表、链接逐项相等。关闭重开再次相等，390宽度通过。资源路径精确含aacaef3；details GET200/revision1未变，无业务POST/PUT。销售员平台UserDisplay异步加载，等待真实姓名加载后比较；最初等待仅字段节点出现过早导致空姓名与已加载姓名不一致，已据现场DOM核实修正测试等待，未伪报为业务缺陷。production-comparison.json保存最终结果，production-intermediate.json保存测量校正证据。
+总基线v3.65、AGENTS索引、每日日志及外部HTML已同步。在线副本实际打开仍为微信扫码登录页，未同步在线文档。PC编辑业务写入和非管理员群成员独立账号接力未本轮实测。Windows既有预提交npm子进程问题，人工双端类型、全局lint、构建和相关回归通过后SKIP_GIT_HOOKS提交。
