@@ -188,13 +188,9 @@ export const CONTRACT_STATUS_LABELS: Record<ContractStatus, string> = {
   voided: '作废',
 };
 
-export const DEBUG_MODES = ['onsite', 'remote', 'none'] as const;
-export type DebugMode = (typeof DEBUG_MODES)[number];
-export const DEBUG_MODE_LABELS: Record<DebugMode, string> = {
-  onsite: '上门调试',
-  remote: '远程调试',
-  none: '无需调试',
-};
+export { DEBUG_MODES, DEBUG_MODE_LABELS } from './debug-mode';
+import type { DebugMode } from './debug-mode';
+export type { DebugMode } from './debug-mode';
 
 export const WARRANTY_START_RULES = [
   'after_delivery',

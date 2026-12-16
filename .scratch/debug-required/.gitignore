@@ -1,0 +1,4 @@
+preview/
+cache/
+*.log
+*.patch

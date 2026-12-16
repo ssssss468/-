@@ -5,7 +5,7 @@ import {mobileWorkInfo,mobileWorkStaffIds} from './mobile-work.info';
 import {Injectable,Inject,BadRequestException} from '@nestjs/common';
 import {DRIZZLE_DATABASE,type PostgresJsDatabase} from '@lark-apaas/fullstack-nestjs-core';
 import {eq,like,and} from 'drizzle-orm';
-import {REVIEW_SCENES,type ReviewSceneRecord} from '../../../../../../shared/delivery-source/review-scenes';
+import {REVIEW_SCENES,findReviewScene,type ReviewSceneRecord} from '../../../../../../shared/delivery-source/review-scenes';
 import {contract,staff,serviceGrid,serviceProject,sysParam,ticket} from '../../database/schema';
 import {ArchiveService} from '../archive/archive.service';import {ProjectService} from '../project/project.service';
 import {TicketFlowService} from './ticket-flow.service';import {DeliveryFieldsService} from './delivery-fields.service';import {TicketSupportService} from './ticket-support.service';
@@ -19,8 +19,8 @@ const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
  async list(){return {scenes:REVIEW_SCENES,records:await this.records(),note:'仅评审样例；工单由PC建单服务创建，未模拟ERP/CRM真实同步或真实定位'};}
  private async person(name:string,type:'internal_engineer'|'provider_engineer',phone:string){const rows=await this.db.select({id:staff.id}).from(staff).where(eq(staff.name,PREFIX+name)).limit(1);return rows[0]?.id??(await this.archive.createStaff({name:PREFIX+name,staffType:type,phone,status:'active'})).id;}
  async create(sceneId:string,operator:string){
-  const scene=REVIEW_SCENES.find(s=>s.id===sceneId);if(!scene)throw new BadRequestException('评审场景不存在');
-  const existing=(await this.records()).find(r=>r.sceneId===sceneId);if(existing){await this.prepare(existing.ticketId,operator);return existing;}
+  const scene=findReviewScene(sceneId);if(!scene)throw new BadRequestException('评审场景不存在');
+  const records=await this.records();const existing=records.find(r=>r.sceneId===sceneId)||records.find(r=>r.sceneId===scene.id);if(existing){await this.prepare(existing.ticketId,operator);return existing;}sceneId=scene.id;
   const trainer=await this.person('调试人员','internal_engineer','19900000001');
   const worker=await this.person('施工人员','provider_engineer','19900000002');
   let grid=(await this.db.select({id:serviceGrid.id}).from(serviceGrid).where(eq(serviceGrid.name,PREFIX+'专用网格')).limit(1))[0]?.id;
@@ -48,7 +48,7 @@ const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
   if(row.currentNode==='acceptance'&&row.status==='pending_acceptance'&&!row.handlerStaffId){const reviewer=await this.person('调试人员','internal_engineer','19900000001');await this.db.update(ticket).set({handlerStaffId:reviewer,updatedBy:operator,updatedAt:new Date()}).where(eq(ticket.id,id));await this.support.writeLog(id,'review_acceptance_assignment','PC评审准备：为专用测试验收任务指定办理人员，仅供读取任务和资料；不代表上游施工已完成',operator);}
   if(row.status==='pending_dispatch'){const worker=await this.person('施工人员','provider_engineer','19900000002');await this.support.writeLog(id,'review_dispatch_fixture','PC准备评审前置状态：模拟外部派单回填，非真实外部系统调用',operator);await this.fields.receiveConstructionDispatch(id,{constructionStaffId:worker,revision:row.deliveryRevision??0});}
  }
- async detail(sceneId:string,mobile=false){const mapping=(await this.records()).find(r=>r.sceneId===sceneId);if(!mapping)throw new BadRequestException('请先在PC端创建本场景工单');const work=await this.support.getTicketDetail(mapping.ticketId),doc=await this.fields.get(mapping.ticketId);return {mapping,scene:REVIEW_SCENES.find(s=>s.id===sceneId),ticket:mobile?{id:work.id,ticketNo:work.ticketNo,title:work.title,ticketType:work.ticketType,currentNode:work.currentNode,status:work.status,needConstruction:work.needConstruction,checkinAt:work.checkinAt,handlerStaffName:work.handlerStaffName,logs:[],execRecords:[]}:work,fields:mobile?{...doc,values:readDeliveryFieldValues({parkingContact:doc.values.parkingContact,plannedConstructionStart:doc.values.plannedConstructionStart,plannedConstructionEnd:doc.values.plannedConstructionEnd,serviceAddress:doc.values.serviceAddress}),source:readContractDeliverySource({}),subsystems:[],missingFields:[],materialRows:[]}:doc};}
+ async detail(sceneId:string,mobile=false){const mapping=(await this.records()).find(r=>r.sceneId===sceneId);if(!mapping)throw new BadRequestException('请先在PC端创建本场景工单');const work=await this.support.getTicketDetail(mapping.ticketId),doc=await this.fields.get(mapping.ticketId);return {mapping,scene:findReviewScene(sceneId),ticket:mobile?{id:work.id,ticketNo:work.ticketNo,title:work.title,ticketType:work.ticketType,currentNode:work.currentNode,status:work.status,needConstruction:work.needConstruction,checkinAt:work.checkinAt,handlerStaffName:work.handlerStaffName,logs:[],execRecords:[]}:work,fields:mobile?{...doc,values:readDeliveryFieldValues({parkingContact:doc.values.parkingContact,plannedConstructionStart:doc.values.plannedConstructionStart,plannedConstructionEnd:doc.values.plannedConstructionEnd,serviceAddress:doc.values.serviceAddress}),source:readContractDeliverySource({}),subsystems:[],missingFields:[],materialRows:[]}:doc};}
  async mobileWorks(role:string){
   if(!['worker','trainer'].includes(role))throw new BadRequestException('请选择施工或调试角色');
   const records=await this.records(),items=[];
@@ -69,11 +69,11 @@ const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
   ]);
   const acceptanceTask=await this.acceptance.plannedTask(row.id,actor.platformUserId??'');
   const info=mobileWorkInfo(row,doc,staffNames,{debugging,canViewAcceptanceFiles:!!acceptanceTask});
-  return {sceneId,sceneLabel:REVIEW_SCENES.find(scene=>scene.id===sceneId)?.label,id:row.id,ticketNo:row.ticketNo,projectName:doc.projectName,serviceAddress:doc.values.serviceAddress||row.serviceAddress||doc.projectAddress,createdAt:row.createdAt.toISOString(),tasks:[...tasks,...(acceptanceTask?[acceptanceTask]:[])],info,context:{id:row.id,ticketNo:row.ticketNo,ticketType:row.ticketType,title:row.title,status:row.status,currentNode:row.currentNode,needConstruction:row.needConstruction,checkinAt:row.checkinAt?.toISOString()??null}};
+  return {sceneId,sceneLabel:findReviewScene(sceneId)?.label,id:row.id,ticketNo:row.ticketNo,projectName:doc.projectName,serviceAddress:doc.values.serviceAddress||row.serviceAddress||doc.projectAddress,createdAt:row.createdAt.toISOString(),tasks:[...tasks,...(acceptanceTask?[acceptanceTask]:[])],info,context:{id:row.id,ticketNo:row.ticketNo,ticketType:row.ticketType,title:row.title,status:row.status,currentNode:row.currentNode,needConstruction:row.needConstruction,checkinAt:row.checkinAt?.toISOString()??null}};
  }
  async task(sceneId:string,kind:string,role:string,userId:string,body?:unknown){
   if(!['worker','trainer'].includes(role)||!['briefing','construction','debugging'].includes(kind))throw new BadRequestException('评审任务或角色无效');
-  const mapping=(await this.records()).find(r=>r.sceneId===sceneId),scene=REVIEW_SCENES.find(s=>s.id===sceneId);if(!mapping||!scene)throw new BadRequestException('请先在PC端创建本场景');
+  const mapping=(await this.records()).find(r=>r.sceneId===sceneId),scene=findReviewScene(sceneId);if(!mapping||!scene)throw new BadRequestException('请先在PC端创建本场景');
   const scoped=await this.support.getTicketOrThrow(mapping.ticketId),scopedContract=(await this.db.select({title:contract.title}).from(contract).where(eq(contract.id,scoped.contractId!)).limit(1))[0];if(!scopedContract?.title.startsWith(PREFIX))throw new BadRequestException('评审接口禁止操作正式工单');
   const person=(await this.db.select().from(staff).where(eq(staff.name,PREFIX+(role==='worker'?'施工人员':'调试人员'))).limit(1))[0];if(!person)throw new BadRequestException('评审人员尚未创建');
   if((kind==='construction'&&role!=='worker')||(kind==='debugging'&&role!=='trainer'))throw new BadRequestException('该评审角色不负责此任务');

@@ -113,7 +113,7 @@ test('移动工单详情：调试本人可查看资料，施工任务只对本�
  assert.equal(detail.info.constructionChecklistUrl,'https://example.test/checklist');
  assert.equal(detail.info.constructionProjectList,'夹具施工交底资料');
  assert.equal(detail.info.debugProjectList,'夹具调试交底资料');
- assert.equal(detail.info.debugRequirement,'线上调试');
+ assert.equal(detail.info.debugRequirement,'需调试');
  assert.equal(detail.info.acceptanceRequirement,'线上验收');
  assert.deepEqual(detail.info.subsystems,['夹具门禁']);
  assert.deepEqual(detail.info.records.map(record=>[record.label,record.files]),[

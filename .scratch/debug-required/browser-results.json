@@ -1,0 +1,38 @@
+{
+  "at": "2026-12-16T04:29:34.790Z",
+  "boundary": "真实React和真实调试服务，隔离持久化/上传，未模拟真实定位成功",
+  "result": [
+    {
+      "mode": "onsite",
+      "sevenNodes": true,
+      "unifiedLabels": true,
+      "unSignedLocked": true,
+      "missingSubmitDidNotWrite": true
+    },
+    {
+      "mode": "remote",
+      "sevenNodes": true,
+      "unifiedLabels": true,
+      "unSignedLocked": true,
+      "missingSubmitDidNotWrite": true
+    },
+    {
+      "legacyRemoteSigned": true,
+      "saveReload": true,
+      "saveFailureKeptVisit": true,
+      "cancelKeptVisit": true,
+      "photoSelectionDoesNotCheckout": true,
+      "checkoutFailureRetry": true,
+      "reopenLockedAndDraftRetained": true,
+      "realLocationNotSimulated": true
+    },
+    {
+      "legacySubmittedPreserved": true,
+      "fixedQrPreserved": true,
+      "noInventedArrival": true
+    },
+    {
+      "noneSkipped": true
+    }
+  ]
+}
