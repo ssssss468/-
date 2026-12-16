@@ -156,6 +156,7 @@ test('创建请求禁止提前指定三类服务商', async () => {
       latitude: 22,
       parkingContact: '联系人',
       parkingContactPhone: '13800000000',
+      operatorInfo: '隔离测试管理方',
       plannedConstructionStart: '2026-12-17T09:00:00+08:00',
       plannedConstructionEnd: '2026-12-17T18:00:00+08:00',
     }),
