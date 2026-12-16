@@ -11,7 +11,7 @@ export function DebuggingReadinessNotice({ readiness, busy, refresh }: {
     <p className="font-medium">等待审批通过及正式ParkCode回填</p>
     <p>所有关联子系统审批通过、正式编码回填成功且施工等前置完成后，任务才进入待调试。</p>
     {reasons.length > 0 && <ul className="list-disc space-y-1 pl-5">{reasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>}
-    <p>可继续查看资料并处理预约及子系统关联，暂不能开始现场调试。</p>
+    <p>可先填写、上传和暂存调试资料，并处理预约及子系统关联。准备条件满足后可出发、签到并正式完成任务。</p>
     <Button variant="outline" disabled={busy} onClick={refresh}>刷新准备状态</Button>
   </section>;
 }

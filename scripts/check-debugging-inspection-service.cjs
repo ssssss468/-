@@ -145,7 +145,8 @@ if(require.main===module)(async() => {
   equal(visitFixture.state.visits[0].signFile,debugFile);
   visitFixture=fixture({debugMode:'remote',state:{appointmentAt:now}});
   equal((await visitFixture.get()).fields.debugMode,'onsite');
-  await rejects(visitFixture.send({action:'save',draft:inspection()}),/请先调试签到/);
+  await visitFixture.send({action:'save',draft:inspection()});
+  equal(visitFixture.state.visits.length,0);
   await visitFixture.send({action:'sign',longitude:113,latitude:23});
   equal(visitFixture.state.visits.length,1);
   await visitFixture.send({action:'save',draft:inspection()});
@@ -239,7 +240,8 @@ if(require.main===module)(async() => {
   equal(f.state.done,['inspection','devices','training']);
 
   f = fixture({needConstruction:false,debugMode:'onsite'});
-  await rejects(f.send({action:'save',draft:inspection()}),/请先调试签到/);
+  await f.send({action:'save',draft:inspection()});
+  equal(f.state.visits.length,0);
   f = fixture({needConstruction:false});
   await rejects(f.send({action:'save',draft:inspection()},'other'),/仅本工单调试人员/);
   await rejects(f.send({action:'save',revision:99,draft:inspection()}),/刷新/);

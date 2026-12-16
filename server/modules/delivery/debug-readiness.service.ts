@@ -37,8 +37,9 @@ function references(payload: unknown): string[] {
 export function hasDebugExecution(payload: unknown): boolean {
   const state = object(object(payload).debugging);
   if (!Object.keys(state).length) return false;
-  if (state.pendingDeparture || state.receiptAt || state.customerAt || state.returnPunch ||
+  if (state.pendingDeparture || state.departedAt || state.receiptAt || state.customerAt || state.returnPunch ||
     array(state.visits).length || array(state.done).length) return true;
+  if (object(payload).preparation === true) return false;
   const draft = object(state.draft);
   return Object.values(object(draft.values)).some(value => typeof value === 'string' && !!value.trim()) ||
     Object.entries(object(draft.files)).some(([key, files]) => key !== 'constructionInspection' && array(files).length > 0);
