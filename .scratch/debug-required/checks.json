@@ -55,6 +55,11 @@
       "name": "task-actions",
       "code": 0,
       "passed": true
+    },
+    {
+      "name": "build-client",
+      "code": 0,
+      "passed": true
     }
   ]
 }

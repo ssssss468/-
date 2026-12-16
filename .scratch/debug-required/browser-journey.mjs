@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
-const task=await useTaskSpace('debug-required-verification');
+const existing=(await listTaskSpaces()).find(space=>space.name==='debug-required-verification');
+const task=existing?await useTaskSpace('debug-required-verification'):await createTaskSpace('debug-required-verification');
 const page=task.page('p1');
 const base='http://127.0.0.1:5267';
 const result=[];
