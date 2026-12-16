@@ -113,7 +113,7 @@ test('移动工单详情：调试本人可查看资料，施工任务只对本�
  assert.equal(detail.info.constructionChecklistUrl,'https://example.test/checklist');
  assert.equal(detail.info.constructionProjectList,'夹具施工交底资料');
  assert.equal(detail.info.debugProjectList,'夹具调试交底资料');
- assert.equal(detail.info.debugRequirement,'线上调试');
+ assert.equal(detail.info.debugRequirement,'需调试');
  assert.equal(detail.info.acceptanceRequirement,'线上验收');
  assert.deepEqual(detail.info.subsystems,['夹具门禁']);
  assert.deepEqual(detail.info.records.map(record=>[record.label,record.files]),[
@@ -198,7 +198,7 @@ test('调试完成边界：内部客户回传和外派审核通过才启动验�
   else{assert.equal(f.row.currentNode,'acceptance');assert.equal(f.row.status,'pending_acceptance');assert.equal(f.row.handlerStaffId,person);assert.equal(f.calls.length,1);assert.equal(f.calls[0][0],'lark-fixture');assert.equal((await f.acceptance.get(id,'1879439246345450')).canEdit,true);}
  }
 });
-test('协助调试服务商：能打开执行页的人均可指派，回填并通知个人、仅可查看不可办理、重复提交不重发；转派通知复用调试任务通道，已发送后可补发',async()=>{
+test('协助调试服务商：每次明确提交均发新卡，同人和原调试人员均发送，旧版本拒绝；协助只读、转派补发保持独立',async()=>{
  const helper='33333333-3333-4333-8333-333333333333',f=fixture();
  f.db.data.dly_staff.push({id:helper,name:'协助执行人',status:'active',platformUserId:'assist-user'});
  f.row.deliveryFields={...f.row.deliveryFields,constructionStaffId:person};
@@ -211,12 +211,24 @@ test('协助调试服务商：能打开执行页的人均可指派，回填并�
  assert.equal(info.canAssist,true);assert.equal(f.row.deliveryFields.assistDebugStaffId,helper);assert.equal(f.row.deliveryRevision,1);assert.equal(info.assistDebugStaffName,'协助执行人');
  assert.equal(f.calls.length,1);assert.equal(f.calls[0][3],'user_id');assert(f.calls[0][1].header.title.content.includes('协助调试'));assert(f.calls[0][1].elements[1].actions[0].url.includes('/'+id+'?category=debugging'));
  assert.deepEqual(mobileTasks(f.row,helper).map(t=>t.id),['debugging']);
- await service.assist(id,{revision:1,staffId:helper},'1879439246345450');assert.equal(f.calls.length,1);assert.equal(f.row.deliveryRevision,2);
+ await service.assist(id,{revision:1,staffId:helper},'1879439246345450');assert.equal(f.calls.length,2);assert.equal(f.row.deliveryRevision,2);
+ assert.notEqual(f.calls[0][2],f.calls[1][2]);
+ await assert.rejects(service.assist(id,{revision:1,staffId:helper},'1879439246345450'),/工单已更新/);
+ assert.equal(f.calls.length,2);
  assert.equal((await service.get(id,'assist-user')).canEdit,false);
  await assert.rejects(service.command(id,{action:'save',revision:2,draft:{values:{},files:{}}},'assist-user'),/仅本工单调试执行人员可填写/);
  await assert.rejects(service.reassignNotify(id,'assist-user'),/仅施工组或管理人员/);
- await service.reassignNotify(id,'1879439246345450');assert.equal(f.calls.length,2);assert.equal(f.calls[1][1].header.title.content,'交付工单：您有新的调试任务');
- await service.reassignNotify(id,'1879439246345450');assert.equal(f.calls.length,3);assert.equal(f.calls[2][1].header.title.content,'交付工单：您有新的调试任务');assert.notEqual(f.calls[2][2],f.calls[1][2]);
+ await service.reassignNotify(id,'1879439246345450');assert.equal(f.calls.length,3);assert.equal(f.calls[2][1].header.title.content,'交付工单：您有新的调试任务');
+ await service.reassignNotify(id,'1879439246345450');assert.equal(f.calls.length,4);assert.equal(f.calls[3][1].header.title.content,'交付工单：您有新的调试任务');assert.notEqual(f.calls[3][2],f.calls[2][2]);
+ for(const revision of [2,3]){
+  await service.assist(id,{revision,staffId:person},'1879439246345450');
+  assert.equal(f.calls.length,revision+3);
+  assert(f.calls.at(-1)[1].header.title.content.includes('协助调试'));
+ }
+ assert.equal(new Set(f.calls.map(call=>call[2])).size,6);
+ assert.equal(f.db.data.dly_sys_param.filter(row=>row.paramKey.includes(':assist:')).length,4);
+ await notifications.deliver(id);assert.equal(f.calls.length,6);
+ assert.equal(f.row.deliveryFields.debugStaffId,person);
 });
 test('派单面板权限：协助派单人人可用；转派通知仅管理人员或本工单施工服务商（与后端拒绝条件一致）',async()=>{
  const helper='33333333-3333-4333-8333-333333333333',f=fixture();

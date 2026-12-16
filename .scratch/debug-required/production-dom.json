@@ -1,0 +1,27 @@
+{
+  "at": "2026-12-16T04:41:15.828Z",
+  "contractDialogDebugOptions": [
+    {
+      "value": "onsite",
+      "label": "需调试"
+    },
+    {
+      "value": "none",
+      "label": "无需调试"
+    }
+  ],
+  "businessWrites": 0,
+  "executionPage": {
+    "nodes": [
+      "预约上门",
+      "签到",
+      "现场核查",
+      "设备调试",
+      "客户培训",
+      "客户评价",
+      "回程打卡"
+    ],
+    "oldModeLabels": false,
+    "buttons": []
+  }
+}

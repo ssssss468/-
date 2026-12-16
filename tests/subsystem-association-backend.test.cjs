@@ -233,7 +233,7 @@ test('ordinary save blocks association/count mutations but permits unrelated edi
   assert.equal(saved.subsystems[0].id, OLD);
   await assert.rejects(f.fields.createSubsystem(ID, {}, 'owner'), /新建尚未开放/);
 });
-test('remote real execution cannot create a draft before association; appointment remains possible and subsequent valid association unlocks draft', async () => {
+test('legacy remote execution requires association and a genuine visit before draft, appointment remains possible', async () => {
   const f = fixture(); f.row().dispatchMode = 'remote';
   const execution = new DebuggingExecutionService(f.db, f.support, f.fields);
   for (const body of [
@@ -246,9 +246,9 @@ test('remote real execution cannot create a draft before association; appointmen
   assert.equal(f.row().deliveryRevision, 1);
   await f.save('owner', false, ['base:recS'], 1);
   assert.equal(f.row().deliveryRevision, 2);
-  await execution.command(ID, { action: 'save', revision: 2, draft: { values: { trainingStart: '2026-12-15' }, files: {} } }, 'owner');
-  assert.equal(f.row().deliveryRevision, 3);
-  await assert.rejects(f.save('owner', false, ['base:recS'], 3), /实际调试/);
+  await assert.rejects(execution.command(ID, { action: 'save', revision: 2, draft: { values: { trainingStart: '2026-12-15' }, files: {} } }, 'owner'), /请先调试签到/);
+  assert.equal(f.row().deliveryRevision, 2);
+  assert.equal((await execution.get(ID, 'owner')).fields.debugMode, 'onsite');
 });
 test('historical debugging handler is owner only when debugStaffId is empty, explicit reassignment wins; construction handler stays read-only', async () => {
   const f = fixture(); f.row().deliveryFields.debugStaffId = ''; f.row().handlerStaffId = OWNER;

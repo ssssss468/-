@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AutoComplete, Form, Input, Select, Button, DatePicker, Modal, Skeleton } from 'antd';
 import dayjs from 'dayjs';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -41,18 +41,48 @@ interface ErpContractOption {
   salesName?: string | null;
 }
 
+export interface LicenseCreateFormProps {
+  initialValues?: Record<string, unknown>;
+  onSaved?: () => void;
+}
+
+function restoredFormValues(saved?: Record<string, unknown>): Record<string, unknown> {
+  if (!saved) return {};
+  const result = { ...saved };
+  if (result.erp_pro_name === undefined && saved.contract_pro_name !== undefined)
+    result.erp_pro_name = saved.contract_pro_name;
+  const apply = saved.apply_type_code ?? saved.apply_type;
+  result.apply_type = typeof apply === 'string' && !/^\d+$/.test(apply)
+    ? LICENSE_APPLY_TYPE_FALLBACK.find(option => option.name === apply)?.id
+    : apply === undefined || apply === null || apply === '' ? undefined : Number(apply);
+  const software = saved.software_type_code ?? saved.software_type;
+  result.software_type = software === undefined || software === null || software === '' ? undefined : Number(software);
+  const range = Array.isArray(saved.time_range) ? saved.time_range
+    : saved.time_from && saved.time_to ? [saved.time_from, saved.time_to] : undefined;
+  result.time_range = range?.length === 2 && range.every(value => dayjs(String(value)).isValid())
+    ? range.map(value => dayjs.isDayjs(value) ? value : dayjs(String(value))) : undefined;
+  const reference = saved.subsystem_ref;
+  if (reference && typeof reference === 'object' && 'source' in reference && reference.source === 'base' &&
+    'id' in reference && typeof reference.id === 'string' && /^rec[a-zA-Z0-9]+$/.test(reference.id))
+    result.subsystem_id = reference.id;
+  return result;
+}
+
 /** 9527 submitLicenseApply.vue 完整复刻：字段、枚举、显隐、校验全部对照 app.js 原始定义 */
-export default function LicenseCreateForm() {
+export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCreateFormProps = {}) {
   const [form] = Form.useForm();
+  const restored = useMemo(() => restoredFormValues(initialValues), [initialValues]);
   const [attachmentUploading, setAttachmentUploading] = useState(false);
   const [subsystems, setSubsystems] = useState<BusinessRecord[]>([]);
   const [subsystemLoading, setSubsystemLoading] = useState(false);
   const [subsystemCursor, setSubsystemCursor] = useState<string>();
   const [subsystemSearch, setSubsystemSearch] = useState('');
-  const [selectedSubsystem, setSelectedSubsystem] = useState<{ source: 'base'; id: string }>();
+  const [selectedSubsystem, setSelectedSubsystem] = useState<{ source: 'base'; id: string; [key: string]: unknown }>();
   const [selectedSubsystemRecord, setSelectedSubsystemRecord] = useState<BusinessRecord>();
+  const [restoredSubsystemOption, setRestoredSubsystemOption] = useState<{ value: string; label: string }>();
   const subsystemRequest = useRef(0);
   const submissionRequest = useRef<string>(crypto.randomUUID());
+  const loadedApplication = useRef<string | undefined>(undefined);
   const [dict, setDict] = useState<LicenseOptionData | null>(null),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(false);
@@ -68,15 +98,37 @@ export default function LicenseCreateForm() {
     [contractError, setContractError] = useState(''),
     [contractList, setContractList] = useState<ErpContractOption[]>([]);
   const contractRequest = useRef(0);
-  const apply = Form.useWatch('apply_type', form) ?? 0,
-    software = Form.useWatch('software_type', form),
-    expiry = Form.useWatch('expire_time', form),
-    brand = Form.useWatch('equipment_brand', form),
+  const apply = Form.useWatch('apply_type', form) ?? restored.apply_type ?? 0,
+    software = Form.useWatch('software_type', form) ?? restored.software_type,
+    expiry = Form.useWatch('expire_time', form) ?? restored.expire_time,
+    brand = Form.useWatch('equipment_brand', form) ?? restored.equipment_brand,
     registration = Form.useWatch('resign_type', form),
     environment = Form.useWatch('develop_environment', form),
     checkFunc: string[] = Form.useWatch('check_func', form) ?? [];
   const devEnvTest = environment === '测试环境';
   const show = licenseVisibility(apply, software, expiry, brand, devEnvTest);
+
+  useEffect(() => {
+    form.resetFields();
+    form.setFieldsValue(restored);
+    const id = initialValues?.id === undefined ? undefined : String(initialValues.id);
+    if (loadedApplication.current !== id) submissionRequest.current = crypto.randomUUID();
+    loadedApplication.current = id;
+    const reference = restored.subsystem_ref;
+    if (reference && typeof reference === 'object' && 'source' in reference && reference.source === 'base' &&
+      'id' in reference && typeof reference.id === 'string' && /^rec[a-zA-Z0-9]+$/.test(reference.id)) {
+      setSelectedSubsystem(reference as { source: 'base'; id: string; [key: string]: unknown });
+      setRestoredSubsystemOption({
+        value: reference.id,
+        label: [restored.pro_name ?? restored.project_name, restored.related_project_name].filter(Boolean).join(' · ') || '原申请所选子系统',
+      });
+    } else {
+      setSelectedSubsystem(undefined);
+      setRestoredSubsystemOption(undefined);
+    }
+    setSelectedSubsystemRecord(undefined);
+    setError('');
+  }, [form, restored, initialValues?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -145,6 +197,7 @@ export default function LicenseCreateForm() {
   function changeApplyType(val: number) {
     setSelectedSubsystem(undefined);
     setSelectedSubsystemRecord(undefined);
+    setRestoredSubsystemOption(undefined);
     form.setFieldsValue({
       subsystem_id: undefined,
       pro_name: undefined,
@@ -185,6 +238,7 @@ export default function LicenseCreateForm() {
     const softwareType = dict?.software_type.find(option => normalizeLicenseSoftwareName(option.name) === normalizeLicenseSoftwareName(softwareName));
     setSelectedSubsystem({ source: 'base', id });
     setSelectedSubsystemRecord(item);
+    setRestoredSubsystemOption(undefined);
     form.setFieldsValue({
       pro_name: item.name,
       related_project_name: (item.labels['所属项目'] ?? []).join('、'),
@@ -266,7 +320,7 @@ export default function LicenseCreateForm() {
     }
     let v: Record<string, unknown>;
     try {
-      v = await form.validateFields();
+      v = { ...restored, ...await form.validateFields() };
     } catch {
       setError('请补齐表单中的必填项后再提交');
       return;
@@ -299,7 +353,7 @@ export default function LicenseCreateForm() {
     setLoading(true);
     try {
       const payload = {
-        ...v, subsystem_ref: selectedSubsystem, request_id: submissionRequest.current,
+        ...v, id: initialValues?.id, subsystem_ref: selectedSubsystem, request_id: submissionRequest.current,
         approval_fields: licenseApprovalSubmissionFields(approvalDefinition?.fields ?? [], v),
       };
       const preflight = await http.post<{ missing: string[]; errors: string[] }>(
@@ -312,18 +366,21 @@ export default function LicenseCreateForm() {
         ].join('、'));
         return;
       }
-      const r = await http.post<{ data?: { license_code?: string } }>(
+      const r = await http.post<{ data?: { license_code?: string; reused?: boolean } }>(
         '/api/delivery-migrated/software-licenses/submit',
         payload,
       );
       Modal.success({
-        title: '提交成功',
-        content: r.data.data?.license_code
+        title: r.data.data?.reused ? '申请已保存' : '提交成功',
+        content: r.data.data?.reused
+          ? `申请编号 ${r.data.data.license_code ?? ''}，已复用原申请，请在列表查看当前办理进度`
+          : r.data.data?.license_code
           ? `申请编号 ${r.data.data.license_code}，飞书审批已发起，请在飞书待办中查看进度`
           : '飞书审批已发起，请在飞书待办中查看进度',
       });
       form.resetFields();
       submissionRequest.current = crypto.randomUUID();
+      onSaved?.();
     } catch (e) {
       const message = (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
       setError(getErrorMessage(e, message || '提交失败，请稍后重试'));
@@ -372,7 +429,7 @@ export default function LicenseCreateForm() {
   const funcOptions = (dict?.func_list ?? LICENSE_FUNC_FALLBACK).map((value) => ({ label: value, value }));
 
   return (
-    <Form form={form} layout="vertical" initialValues={{ apply_type: undefined }} preserve={false}>
+    <Form form={form} layout="vertical" initialValues={{ apply_type: undefined, ...restored }} preserve={false}>
       {error && <Alert type="warning" message={error} className="mb-4" closable onClose={() => setError('')} />}
       {['contract_customer', 'contract_seller', 'erp_pro_name', 'time_from', 'time_to'].map(name => (
         <Form.Item key={name} name={name} hidden><Input /></Form.Item>
@@ -393,10 +450,13 @@ export default function LicenseCreateForm() {
               if (subsystemCursor && !subsystemLoading && element.scrollTop + element.clientHeight >= element.scrollHeight - 12)
                 void searchSubsystems(subsystemSearch, subsystemCursor);
             }}
-            options={(selectedSubsystemRecord && !subsystems.some(item => item.id === selectedSubsystemRecord.id)
+            options={[
+              ...(restoredSubsystemOption && !subsystems.some(item => item.id === restoredSubsystemOption.value)
+                ? [restoredSubsystemOption] : []),
+              ...(selectedSubsystemRecord && !subsystems.some(item => item.id === selectedSubsystemRecord.id)
               ? [selectedSubsystemRecord, ...subsystems] : subsystems).map(item => ({
               value: item.id, label: item.name + ' · ' + (item.labels['所属项目'] ?? []).join('、'),
-            }))} />
+            }))]} />
         </Form.Item>}
         {!devEnvTest && <Form.Item name="pro_name" hidden><Input /></Form.Item>}
         {show.proNameTestEnv && input('pro_name', '子系统名称', false, true)}
@@ -450,6 +510,11 @@ export default function LicenseCreateForm() {
                 label: `${item.docNo} · ${item.title}${item.customerName ? `（${item.customerName}）` : ''}`,
                 item,
               }))}
+              labelRender={option => {
+                if (option.value === restored.contract_code && restored.contract_pro_name)
+                  return `${String(option.value)} · ${String(restored.contract_pro_name)}`;
+                return option.label ?? option.value;
+              }}
               notFoundContent={contractLoading ? <Skeleton.Input active block style={{ width: 220 }} /> : contractError || '无匹配合同'}
               placeholder="输入项目名/合同号搜索 ERP 合同"
               loading={contractLoading}

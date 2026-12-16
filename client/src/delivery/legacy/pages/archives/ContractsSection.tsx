@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, type SubmitHandler } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import {
   Table,
   type TableColumnsType,
@@ -129,7 +130,7 @@ const ContractDialog = ({ contract, onClose }: ContractDialogProps) => {
       projectId: contract?.projectId ?? undefined,
       projectLocation: contract?.projectLocation ?? '',
       needSiteVisit: contract?.needSiteVisit ?? true,
-      debugMode: contract?.debugMode ?? 'onsite',
+      debugMode: normalizeDebugMode(contract?.debugMode) ?? 'onsite',
       needConstruction: contract?.needConstruction ?? false,
       warrantyStartRule: contract?.warrantyStartRule ?? 'after_acceptance',
       warrantyMonths: String(contract?.warrantyMonths ?? 12),

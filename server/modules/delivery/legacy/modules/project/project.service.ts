@@ -1,3 +1,4 @@
+import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import {
   BadRequestException,
   ConflictException,
@@ -24,7 +25,6 @@ import {
 } from '../../database/schema';
 import {
   CONTRACT_STATUSES,
-  DEBUG_MODES,
   DELIVERY_NODES,
   DEVICE_STATUSES,
   DOC_TYPES,
@@ -330,7 +330,7 @@ export class ProjectService {
       projectName: project.name,
       projectLocation: row.projectLocation ?? null,
       needSiteVisit: row.needSiteVisit,
-      debugMode: narrowEnum(row.debugMode, DEBUG_MODES, 'onsite'),
+      debugMode: normalizeDebugMode(row.debugMode) ?? 'onsite',
       needConstruction: row.needConstruction,
       warrantyStartRule: narrowEnum(
         row.warrantyStartRule,

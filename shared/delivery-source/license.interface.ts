@@ -42,6 +42,12 @@ export interface LicenseOptionData {
     message: string;
   };
 }
+
+export interface ServiceCompanyDirectory {
+  source: 'legacy-9527';
+  fetchedAt: string;
+  companies: string[];
+}
 export interface LicenseDetailData {
   [key: string]: unknown;
   audit_status?: number;
@@ -69,14 +75,24 @@ export const LICENSE_APPLY_TYPE_FILTER = [
 export const LICENSE_SOFTWARE_TYPE_FALLBACK = [
   { id: 0, name: 'ACMS' },
   { id: 1, name: 'MPGS' },
-  { id: 2, name: 'MQTT / 嵌入式' },
+  { id: 2, name: 'MQTT/嵌入式' },
   { id: 3, name: '智泊云' },
   { id: 4, name: 'PGS' },
   { id: 5, name: 'P600' },
   { id: 6, name: 'P500' },
+  { id: 7, name: '智汇云' },
+  { id: 8, name: '云门禁' },
+  { id: 9, name: 'RPMS' },
+  { id: 10, name: '定制固件三方系统' },
+  { id: 11, name: 'TCP对接三方系统' },
+  { id: 12, name: 'SDK对接三方系统' },
+  { id: 13, name: '本地门禁' },
+  { id: 14, name: '全域管理平台' },
+  { id: 15, name: '城市诱导' },
+  { id: 16, name: '充电平台' },
 ];
-/** 软件类型8由9527显隐与云门禁校验确认，其他扩展数字未经确认不猜填。 */
-export const LICENSE_SOFTWARE_TYPE_KNOWN = [...LICENSE_SOFTWARE_TYPE_FALLBACK, { id: 8, name: '云门禁' }];
+/** 使用已确认的软件编号，不重复追加已包含的云门禁。 */
+export const LICENSE_SOFTWARE_TYPE_KNOWN = LICENSE_SOFTWARE_TYPE_FALLBACK;
 export const normalizeLicenseSoftwareName = (value: string) => value.replace(/\s/g, '').toLowerCase();
 
 /** 注册类型静态兜底（9527 license_reg_type；字典 resign_type 按 index 即 id） */
@@ -140,25 +156,24 @@ export const LICENSE_FINANCE_OPTIONS = [
 /** 非艾支付渠道申请原因（9527 channel_apply_reasons） */
 export const LICENSE_CHANNEL_APPLY_REASONS = [
   { label: '集团指定支付渠道', value: 0 },
-  { label: '私户,开PP支付/小微', value: 1 },
+  { label: '私户，开PP支付/小微', value: 1 },
   { label: '执照问题无法申请艾支付', value: 2 },
   { label: '建行黑名单无法申请艾支付', value: 3 },
-  { label: '智慧岗亭不支持艾支付,申请微信商户', value: 4 },
+  { label: '智慧岗亭不支持艾支付，申请微信商户', value: 4 },
   { label: '客户单方原因使用非艾支付', value: 5 },
-  { label: '其他（备注说明）', value: 6 },
+  { label: '其他（备注具体原因）', value: 6 },
 ];
-/** 9527 channel_adjust_reasons，独立于非艾支付渠道申请原因。 */
 export const LICENSE_CHANNEL_ADJUST_REASONS = [
-  '开通微信、支付宝无感',
-  '同类商户号切换',
-  '车场复用已有商户号',
-  '关闭支付渠道(非艾支付)',
-  '关闭艾支付',
-  '其他',
-].map((label, value) => ({ label, value }));
+  { label: '开通微信、支付宝无感', value: 0 },
+  { label: '同类商户号切换', value: 1 },
+  { label: '车场复用已有商户号', value: 2 },
+  { label: '关闭支付渠道（非艾支付）', value: 3 },
+  { label: '关闭艾支付', value: 4 },
+  { label: '其他', value: 5 },
+];
 /** 平台功能互斥：这些功能不允许与其他功能同时申请（9527 testForm） */
 export const LICENSE_FUNC_EXCLUSIVE = [
-  'ACMS/MPGS/RPMS项目上线—点停(2.0)',
+  'ACMS/MPGS/RPMS项目上线一点停(2.0)',
   'ACMS项目上线一点停(3.0)',
   'ACMS项目上线一点停(2.0转3.0)',
   '非艾支付支付服务',

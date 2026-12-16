@@ -609,7 +609,7 @@ function mapLiveContract(it){
     salesman: '', acceptReq: '', buildReq: '',
     acceptReqCode: '', salesUserId: '', /* create-context 回填（提交真实接口用） */
     ctxLoaded: false,
-    debugMode: it.debugMode || '',
+    debugMode: normalizeDebugRequirement(it.debugMode),
     needConstruction: !!it.needConstruction,
     warrantyStartRule: it.warrantyStartRule || '',
     warrantyMonths: it.warrantyMonths,
@@ -647,6 +647,9 @@ function readContractResponse(response){
     return payload;
   });
 }
+function normalizeDebugRequirement(mode){
+  return mode === 'onsite' || mode === 'remote' ? 'onsite' : mode === 'none' ? 'none' : '';
+}
 function loadContractContext(c){
   if (!c || !c.live || c.ctxLoaded) return;
   c.ctxLoaded = true; /* 防重复拉取 */
@@ -661,13 +664,13 @@ function loadContractContext(c){
       c.salesUserId = s.salesUserId || '';
       c.acceptReqCode = s.acceptanceRequirement || '';
       c.serviceLevel = s.serviceLevel || '';
-      c.needConstruction = !!ctx.needConstruction; c.debugMode = ctx.debugMode;
+      c.needConstruction = !!ctx.needConstruction; c.debugMode = normalizeDebugRequirement(ctx.debugMode);
       c.salesName = s.salesName || '';
       /* 施工/调试要求：只读，由销售合同决定（与 PC 端 create-context 回填一致，创建页不可编辑、不进提交 body 由用户改写） */
       if (state.contract === c) {
         $('constructionDates').hidden = !c.needConstruction;
         $('fBuildReq').value = c.needConstruction ? '需施工' : '无需施工';
-        $('fDebugReq').value = ({none:'无需调试',remote:'线上调试',onsite:'线下调试'})[c.debugMode] || '';
+        $('fDebugReq').value = ({none:'无需调试',onsite:'需调试'})[c.debugMode] || '';
         if (s.salesUserId || s.salesName) setTriggerVal($('fSalesman'), s.salesName || c.salesman, true);
       }
       /* 映射表：枚举 → 中文展示（与 PC 端 i2 映射一致） */
@@ -728,8 +731,8 @@ function ensureErpContract(c){
 /* ---------- 演示数据（非妙搭环境时兜底；线上走 ERP 台账接口） ---------- */
 var CONTRACTS = [
   {id:'DOC-202612-004', name:'【评审测试20261207】stage-acceptance-online-basic', salesman:'苏柳方', acceptReq:'按合同验收标准执行线上验收', buildReq:'含 2 次现场勘察与 1 次联合调试'},
-  {id:'DOC-202612-003', name:'【评审测试20261207】stage-debugging-onsite-basic',  salesman:'苏柳方', acceptReq:'现场调试完成后出具调试报告', buildReq:'设备上电联调，含旧系统切换'},
-  {id:'DOC-202612-002', name:'【评审测试20261207】stage-debugging-remote-basic',  salesman:'苏柳方', acceptReq:'远程调试验收，截图留存',     buildReq:'远程接入调试，无需到场'},
+  {id:'DOC-202612-003', name:'【评审测试20261207】需调试示例',  salesman:'苏柳方', acceptReq:'调试完成后出具调试报告', buildReq:'设备上电联调，含旧系统切换'},
+  {id:'DOC-202612-002', name:'【评审测试20261207】需调试历史示例',  salesman:'苏柳方', acceptReq:'调试验收，记录留存',     buildReq:'现场签到后开展调试'},
   {id:'DOC-202612-001', name:'【评审测试20261207】none-online-basic',             salesman:'苏柳方', acceptReq:'按乙方交付清单逐项验收',     buildReq:'标准交付流程'}
 ];
 var ORDERS_BY_CONTRACT = {}; /* 关联订单已下线，保留空映射兜底旧数据展示 */
@@ -1489,7 +1492,7 @@ function submitTicketToApi(p){
     .then(readContractResponse)
     .then(function(ctx){
       if (!ctx || !ctx.source || typeof ctx.needConstruction !== 'boolean') throw Error('合同上下文读取失败');
-      body.needConstruction=ctx.needConstruction; body.debugMode=ctx.debugMode;
+      body.needConstruction=ctx.needConstruction; body.debugMode=normalizeDebugRequirement(ctx.debugMode);
       body.values.plannedConstructionStart=p.plannedConstructionStart || ''; body.values.plannedConstructionEnd=p.plannedConstructionEnd || '';
       if (ctx.needConstruction && (!body.values.plannedConstructionStart || !body.values.plannedConstructionEnd)) throw Error('请填写预期施工开始及结束时间');
       var s = (ctx && ctx.source) || {};

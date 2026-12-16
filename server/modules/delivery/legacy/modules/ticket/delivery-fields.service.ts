@@ -1,3 +1,4 @@
+import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
 import { gridAddressCondition } from './grid-manager';
 import { DebugTaskNotificationService } from '../../../debug-task-notification.service';
@@ -144,9 +145,7 @@ export class DeliveryFieldsService {
       projectManagerName: managerRows[0]?.name ?? null,
       erpOrderNo: values.orderNo || sourceContract?.orderNo || null,
       needConstruction: row.needConstruction ?? sourceContract?.needConstruction ?? null,
-      debugMode: ['onsite', 'remote', 'none'].includes(row.dispatchMode ?? '')
-        ? row.dispatchMode
-        : (sourceContract?.debugMode ?? null),
+      debugMode: normalizeDebugMode(row.dispatchMode) ?? normalizeDebugMode(sourceContract?.debugMode),
       surveyTicketNo: source.surveyTicketNo || null,
       materialRows:
         source.materialOrderNo &&
@@ -439,7 +438,8 @@ export class DeliveryFieldsService {
     const issues = erpContractRequirementIssues(source, row);
     if (issues.length)
       throw new BadRequestException('合同来源需完善：' + issues.join('；') + '，请核实ERP字段和业务选项');
-    if (!['onsite', 'remote', 'none'].includes(row.debugMode))
+    const debugMode = normalizeDebugMode(row.debugMode);
+    if (!debugMode)
       throw new BadRequestException('合同调试要求不正确');
     return {
       contractId: row.id,
@@ -447,7 +447,7 @@ export class DeliveryFieldsService {
       projectId: row.projectId,
       orderNo: row.orderNo,
       needConstruction: row.needConstruction,
-      debugMode: row.debugMode as DeliveryCreateContext['debugMode'],
+      debugMode,
       source,
     };
   }

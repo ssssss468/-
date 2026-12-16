@@ -1,3 +1,4 @@
+import { canonicalDebugModeSchema, type DebugMode } from './debug-mode';
 import { z } from 'zod';
 import { subsystemReference } from './subsystem-association';
 import { erpContractSourceSchema } from './erp-contract-source';
@@ -180,7 +181,7 @@ export const manualDeliveryCreateSchema = z
     /** 请求级选址来源，不写入 values 或数据库。缺省兼容手输地址。 */
     addressSource: z.enum(['map', 'text']).optional(),
     needConstruction: z.boolean(),
-    debugMode: z.enum(['onsite', 'remote', 'none']),
+    debugMode: canonicalDebugModeSchema,
     source: contractDeliverySourceSchema.pick({
       salesUserId: true,
       salesName: true,
@@ -246,7 +247,7 @@ export interface DeliveryCreateContext {
   projectId: string | null;
   orderNo: string | null;
   needConstruction: boolean;
-  debugMode: 'onsite' | 'remote' | 'none';
+  debugMode: DebugMode;
   source: ContractDeliverySource;
 }
 export interface DeliveryProjectManager {

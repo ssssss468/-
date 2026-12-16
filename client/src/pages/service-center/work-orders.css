@@ -42,6 +42,8 @@
 .work-checkin svg { color: #23624b; }
 .work-form { display: grid; gap: 8px; margin-top: 16px; }
 .work-form label { margin: 4px 0 0; }
+.work-required-mark { margin-inline-start: 4px; color: #bd242f; }
+.work-photo-label { margin-top: 4px; color: #283e53; font-size: 14px; font-weight: 650; }
 .work-form textarea, .work-form select, .work-form input[type="datetime-local"] { resize: vertical; width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid #c6d3e2; background: #fbfcff; }
 .work-form > button { justify-self: start; margin-top: 5px; }
 .work-resolution-form { padding-top: 15px; border-top: 1px solid var(--service-border); }

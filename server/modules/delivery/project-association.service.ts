@@ -1,3 +1,4 @@
+import { debugModeLabel } from '@shared/delivery-source/debug-mode';
 import { ProviderAssignmentService } from './provider-assignment.service';
 import { DebugTaskNotificationService } from './debug-task-notification.service';
 import { AcceptanceExecutionService } from './legacy/modules/ticket/acceptance-execution.service';
@@ -299,7 +300,6 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       contractSource = full?.deliverySource ? readContractDeliverySource(full.deliverySource) : null;
     }
     const source = values.manualSource ?? contractSource;
-    const debugLabels = { onsite: '线下调试', remote: '线上调试', none: '无需调试' } as const;
     const staffName = async (staffId: string | null) => {
       if (!staffId) return '';
       const [s] = await this.db
@@ -320,7 +320,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       salesName: source?.salesName ?? '',
       serviceLevel: values.serviceLevel,
       constructionText: row.needConstruction ? '需施工' : '无需施工',
-      debugText: debugLabels[row.dispatchMode] ?? row.dispatchMode,
+      debugText: debugModeLabel(row.dispatchMode),
       acceptanceText: source?.acceptanceRequirement
         ? ACCEPTANCE_REQUIREMENT_LABELS[source.acceptanceRequirement]
         : '',

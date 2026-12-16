@@ -1,3 +1,4 @@
+import { SubmissionFeedback, type SubmissionIssue } from './SubmissionFeedback';
 import { CheckinAction } from './CheckinAction';
 import { ArrivalRecord } from './ArrivalRecord';
 import { useExecutionGuard, type ExecutionGuard } from './useExecutionGuard';
@@ -60,6 +61,7 @@ export default function ConstructionExecutionPanel({
     [dirty, setDirty] = useState(false),
     [qr, setQr] = useState(''),
     [qrOpen, setQrOpen] = useState(false);
+  const [submitMissing, setSubmitMissing] = useState<SubmissionIssue[]>([]);
 
   const doc = query.data,
     signed = Boolean(doc?.state.signIn ? !(doc.state.signIn.longitude===0&&doc.state.signIn.latitude===0) : ticket.checkinAt),
@@ -201,11 +203,20 @@ export default function ConstructionExecutionPanel({
     );
   function saveMaterials(action: 'save'|'submit') {
     if (saving.current || busy || locked || !doc || !draft) return;
+    if (action === 'submit') {
+      const issues: SubmissionIssue[] = [];
+      if (!doc.appointmentAt) issues.push({ label: '预约上门时间', go: () => jump('appointment') });
+      if (!signed) issues.push({ label: '现场签到', go: () => jump('sign') });
+      for (const label of constructionSubmitErrors(doc, draft)) {
+        const item = constructionMissingItems(doc.requirements, draft).find(item => item.label === label);
+        issues.push({ label, go: () => jump(item?.stage ?? 'execution', item?.key) });
+      }
+      if (issues.length) { setSubmitMissing(issues); return; }
+    }
     saving.current = true;
     mutation.mutate({ action, revision: doc.revision, draft });
   }
   const missing = constructionMissingItems(doc.requirements, draft);
-  const canSubmit = signed && Boolean(doc.appointmentAt) && !constructionSubmitErrors(doc,draft).length;
   const materials = stage === 'execution' || stage === 'process' || stage === 'finish';
   const blockers = missing.filter(item => stage === 'finish' || item.stage === stage);
   const recordedAt = doc.state.signIn?.time ?? ticket.checkinAt;
@@ -485,15 +496,18 @@ export default function ConstructionExecutionPanel({
           <div className="flex gap-2">
             <Button variant="outline" className="min-h-11 flex-1" disabled={busy}
               onClick={() => saveMaterials('save')}>暂存</Button>
-            {stage === 'finish'
-              ? <Button className="min-h-11 flex-[2]" disabled={busy || !canSubmit}
-                  onClick={() => saveMaterials('submit')}>提交施工资料</Button>
-              : <Button className="min-h-11 flex-[2]" disabled={busy} onClick={() => jump(stage === 'execution' ? 'process' : 'finish')}>
-                  {stage === 'execution' ? '前往施工过程影像' : '前往完工影像'}
-                </Button>}
+            {stage !== 'finish' && <Button className="min-h-11 flex-[2]" disabled={busy} onClick={() => jump(stage === 'execution' ? 'process' : 'finish')}>
+              {stage === 'execution' ? '前往施工过程影像' : '前往完工影像'}
+            </Button>}
           </div>
         </footer>
       )}
+      {!locked && <footer aria-label="施工任务提交" className="sticky bottom-0 z-10 border-t bg-background py-3">
+        <Button className="min-h-11 w-full" disabled={busy} onClick={() => saveMaterials('submit')}>
+          {mutation.isPending && mutation.variables?.action === 'submit' ? '正在提交…' : '提交施工资料'}
+        </Button>
+      </footer>}
+      <SubmissionFeedback title="施工任务" issues={submitMissing} close={() => setSubmitMissing([])} />
       {stage === 'customer' ? qrBlock : null}
       <Dialog open={qrOpen} onOpenChange={setQrOpen}>
         <DialogContent>

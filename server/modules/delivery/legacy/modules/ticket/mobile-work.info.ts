@@ -1,3 +1,4 @@
+import { debugModeLabel } from '@shared/delivery-source/debug-mode';
 import { constructionStateSchema } from '@shared/delivery-source/construction-execution';
 import { ACCEPTANCE_REQUIREMENT_LABELS, type DeliveryFieldDocument } from '@shared/delivery-source/delivery-fields';
 import type { DebuggingState } from '@shared/delivery-source/debugging-execution';
@@ -6,8 +7,8 @@ import type { TicketRow } from './ticket-support.service';
 
 export const debugRequirements: Record<string, string> = {
   none: '无需调试',
-  remote: '线上调试',
-  onsite: '线下调试',
+  remote: '需调试',
+  onsite: '需调试',
 };
 
 export function mobileWorkStaffIds(row: TicketRow, values: DeliveryFieldDocument['values']) {
@@ -73,7 +74,7 @@ export function mobileWorkInfo(
     projectManagerName: doc.projectManagerName,
     serviceLevel: values.serviceLevel || doc.source.serviceLevel || null,
     constructionRequirement: doc.needConstruction === null ? null : doc.needConstruction ? '需施工' : '无需施工',
-    debugRequirement: debugRequirements[doc.debugMode ?? ''] ?? null,
+    debugRequirement: debugModeLabel(doc.debugMode) || null,
     acceptanceRequirement: doc.source.acceptanceRequirement
       ? ACCEPTANCE_REQUIREMENT_LABELS[doc.source.acceptanceRequirement]
       : null,

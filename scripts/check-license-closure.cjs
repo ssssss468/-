@@ -10,6 +10,9 @@ const common = {
   apply_type: 0, software_type: 0, seller_user: '测试销售', pro_name: '测试子系统',
   subsystem_id: 'cda3cdca-5fca-4213-a1f2-0554941aec9b', service_company: '测试服务单位',
   contract_code: 'DEMO-CONTRACT', resign_type: 0, mac_addr: '00:11:22:33:44:55', expire_time: -1, equipment_brand: 1,
+  applicant_unit_name: '内部人员', applicant_departments: [{ larkDepartmentID: 'od_department' }],
+  dealer_name: '真实经销商', applicant_contact: '13800000000', follow_up_contact_ids: '123',
+  authorization_description: '真实授权说明', check_func: ['ACMS项目上线一点停(3.0)'],
 };
 
 async function main() {
@@ -29,12 +32,14 @@ async function main() {
   assert.equal(licenseSubmissionError({ ...common, apply_type: 1, valid_days: 30 }), null);
   assert.match(licenseSubmissionError({ ...common, expire_time: 0, time_range: [] }), /起始时间/);
   assert.match(licenseSubmissionError({ ...common, expire_time: 0, time_range: ['2026-12-17', '2026-12-16'] }), /结束早于开始/);
-  const platform = { ...common, apply_type: 2, time_range: ['2026-12-16', '2026-12-17'], check_func: ['线上支付'] };
+  const platform = { ...common, apply_type: 2, time_range: ['2026-12-16', '2026-12-17'], check_func: ['线上支付'],
+    salesman_contact_ids: '123', meets_ten_parks: '否', confirmed_open: '是',
+    file_list: [{ name: '证明.pdf', url: 'https://files.example.test/proof.pdf', filePath: 'software-licenses/test/proof.pdf', size: 4 }] };
   assert.equal(licenseSubmissionError(platform), null);
   assert.match(licenseSubmissionError({ ...platform, check_func: {} }), /格式/);
   assert.match(licenseSubmissionError({ ...platform, check_func: ['非艾支付支付服务', '线上支付'] }), /单独申请/);
   assert.match(licenseSubmissionError({ ...platform, check_func: ['支付渠道调整申请'], channel_adjust_reason: 5, remark: '原因', file_list: [] }), /申请文件/);
-  assert.equal(licenseSubmissionError({ ...platform, check_func: ['支付渠道调整申请'], channel_adjust_reason: 5, remark: '原因',
+  assert.equal(licenseSubmissionError({ ...platform, check_func: ['支付渠道调整申请'], channel_adjust_reason: 0,
     file_list: [{ name: '证明.pdf', url: 'https://files.example.test/proof.pdf', filePath: 'software-licenses/test/proof.pdf', size: 4 }] }), null);
 
   let writes = 0;
