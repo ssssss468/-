@@ -1,0 +1,5 @@
+*.patch
+outer-entry-backup/
+outer-entry-regenerated.html
+preview/
+cache/
