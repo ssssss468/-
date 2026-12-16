@@ -1,0 +1,1 @@
+const task=await useTaskSpace('process-checklist-only');await task.finish({keep:[]});
