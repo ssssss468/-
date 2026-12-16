@@ -1,0 +1,20 @@
+import fs from 'node:fs/promises';
+const file='C:/Users/AZP-G0568/.codex/worktrees/ais-assist-two-stage/aiservice-src/.scratch/assist-two-stage/live-20261216/';
+const before=JSON.parse(await fs.readFile(file+'before.json','utf8'));
+const task=await useTaskSpace('assist-two-stage-20261216');
+const page=task.page('p1');
+await page.evaluate(recipient=>{
+ const select=document.querySelector('select[aria-label="协助调试服务商"]');
+ if(!select)throw Error('当前派单没有可填写字段');
+ const matches=[...select.options].filter(option=>option.value===recipient.id&&option.textContent===recipient.name);
+ if(matches.length!==1)throw Error('实际苏柳方选项不匹配');
+ select.value=recipient.id;
+ select.dispatchEvent(new Event('change',{bubbles:true}));
+},before.recipient);
+await page.waitForFunction(()=>[...document.querySelectorAll('button')].some(b=>b.textContent==='确认回填并通知协助人员'&&!b.disabled));
+await page.evaluate(()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='确认回填并通知协助人员').click());
+await page.waitForFunction(()=>document.body.textContent.includes('个人通知已提交处理')||document.querySelector('[role=alert]'),undefined,{timeout:60000});
+const result=await page.evaluate(()=>({url:location.href,text:[...document.querySelectorAll('[role=status],[role=alert]')].map(e=>e.textContent),hasSelect:!!document.querySelector('select[aria-label="协助调试服务商"]')}));
+await fs.writeFile(file+'assignment-ui.json',JSON.stringify({at:new Date().toISOString(),...result},null,2));
+console.log(await page.snapshot());
+console.log(JSON.stringify(result));

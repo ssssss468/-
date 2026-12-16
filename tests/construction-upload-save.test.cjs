@@ -7,6 +7,20 @@ const ts = require('typescript');
 const React = require('react');
 const {renderToStaticMarkup} = require('react-dom/server');
 const root = path.resolve(__dirname, '..');
+const storageModule=new Module(root+'/shared/delivery-source/storage-url.ts',module);
+storageModule._compile(ts.transpileModule(fs.readFileSync(storageModule.filename||root+'/shared/delivery-source/storage-url.ts','utf8'),{
+  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
+}).outputText,root+'/shared/delivery-source/storage-url.ts');
+const {deliveryStorageUrl}=storageModule.exports;
+
+test('gateway attachment URL preserves encoded paths and repairs the duplicated app route',()=>{
+ const origin='https://m9odojouw5.feishuapp.com';
+ const gateway='/spark/app/app_17jva2s4uvj/runtime/api/v1/storage/object/bucket/folder%2Fphoto.png?download=1#preview';
+ assert.equal(deliveryStorageUrl(gateway,origin),origin+gateway);
+ assert.equal(deliveryStorageUrl(origin+'/app/app_17jva2s4uvj'+gateway,origin),origin+gateway);
+ assert.equal(deliveryStorageUrl('https://example.com/file.pdf?x=1',origin),'https://example.com/file.pdf?x=1');
+ assert.equal(deliveryStorageUrl('/app/other/spark/app/app_17jva2s4uvj/runtime/api/v1/storage/object/b/f',origin),origin+'/app/other/spark/app/app_17jva2s4uvj/runtime/api/v1/storage/object/b/f');
+});
 
 test('uploaded relative storage reference becomes a valid construction save payload', async () => {
   process.env.CLIENT_BASE_PATH = '/app/app_17jva2s4uvj';
@@ -31,6 +45,7 @@ test('uploaded relative storage reference becomes a valid construction save payl
       if(id.includes('resolveAppUrl'))return {resolveAppUrl};
       if(id==='qrcode')return {};
       if(id==='sonner')return {toast:{}};
+      if(id==='@shared/delivery-source/storage-url')return {deliveryStorageUrl};
       if(id.startsWith('@shared/'))return {};
       if(id.includes('/useExecutionGuard'))return {useExecutionGuard:()=>{}};
       if(id.includes('/ui/'))return new Proxy({},{get:()=>component});
@@ -44,7 +59,7 @@ test('uploaded relative storage reference becomes a valid construction save payl
     const upload = mutations[1];
     assert(upload?.mutationFn, 'real panel upload handler should be registered');
     const uploaded = await upload.mutationFn({category:'before',file:{name:'TEST-upload.png'}});
-    assert.equal(uploaded.file.url,'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj'+relative);
+    assert.equal(uploaded.file.url,'https://m9odojouw5.feishuapp.com'+relative);
     const schemas=new Map();
     // Compile shared schemas as CJS; keep their actual validators, not a replica.
     function schema(filePath){

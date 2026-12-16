@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-16T06:39:46.689Z",
+  "at": "2026-12-16T06:43:43.645Z",
   "results": [
     {
       "name": "source-gate",
@@ -17,17 +17,17 @@
       "passed": true
     },
     {
-      "name": "type-server",
-      "code": 0,
-      "passed": true
-    },
-    {
       "name": "checklist-ui",
       "code": 0,
       "passed": true
     },
     {
       "name": "type-client",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "type-server",
       "code": 0,
       "passed": true
     },
@@ -42,12 +42,12 @@
       "passed": true
     },
     {
-      "name": "build-client",
+      "name": "lint",
       "code": 0,
       "passed": true
     },
     {
-      "name": "lint",
+      "name": "build-client",
       "code": 0,
       "passed": true
     }

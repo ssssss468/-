@@ -128,6 +128,27 @@ export class DeliveryFieldsService {
           .limit(1)
       : [];
     const legacyIds = values.subsystemIds.filter(id => !id.startsWith('base:'));
+    const constructionStaffId =
+      values.constructionStaffId ||
+      (row.currentNode === 'construction' && ['pending_dispatch', 'pending_construction', 'pending_accept', 'accepted', 'appointed', 'in_progress'].includes(row.status)
+        ? row.handlerStaffId ?? ''
+        : '');
+    const debugStaffId =
+      values.debugStaffId ||
+      (row.currentNode === 'debugging' ? row.handlerStaffId ?? '' : '');
+    const providerIds = [...new Set([
+      constructionStaffId,
+      debugStaffId,
+      values.assistDebugStaffId,
+    ].filter(Boolean))];
+    const providerRows = providerIds.length
+      ? await this.db
+          .select({ id: staff.id, name: staff.name })
+          .from(staff)
+          .where(inArray(staff.id, providerIds))
+      : [];
+    const providerName = (staffId: string) =>
+      providerRows.find(person => person.id === staffId)?.name ?? null;
     const selected: DeliverySubsystem[] = this.subsystemReader
       ? await this.subsystemReader.selected(values.subsystemIds, projectId ?? '', project?.address ?? null, this.subsystemReader.projectReference(project, false))
       : legacyIds.length ? (await this.db.select().from(serviceSubsystem).where(inArray(serviceSubsystem.id, legacyIds)))
@@ -158,6 +179,15 @@ export class DeliveryFieldsService {
           : [],
       source,
       values,
+      providerStaffNames: {
+        constructionStaffName: providerName(constructionStaffId),
+        debugStaffName: providerName(debugStaffId),
+        assistDebugStaffName: providerName(values.assistDebugStaffId),
+      },
+      constructionTransferState: this.constructionTransferState(
+        row,
+        values.constructionStaffId,
+      ),
       subsystems: selected,
       missingFields: [],
     };
@@ -196,6 +226,77 @@ export class DeliveryFieldsService {
       if (!doc.values.subsystemIds.length) fields.push('关联子系统');
     }
     return fields;
+  }
+
+  private constructionTransferState(row: TicketRow, staffId: string): DeliveryFieldDocument['constructionTransferState'] {
+    if (row.ticketType !== 'delivery' || !row.needConstruction)
+      return { canTransfer: false, reason: '无需施工' };
+    if (row.currentNode !== 'construction')
+      return { canTransfer: false, reason: '当前不在施工节点' };
+    if (row.status === 'pending_dispatch' && !staffId)
+      return { canTransfer: false, reason: '待首次服务商确认后回填' };
+    if (!['pending_dispatch', 'pending_construction', 'pending_accept', 'accepted', 'appointed', 'in_progress'].includes(row.status))
+      return { canTransfer: false, reason: '当前施工阶段不可转派' };
+    return { canTransfer: true, reason: '' };
+  }
+
+  async transferConstruction(
+    id: string,
+    staffId: string,
+    revision: number,
+    operatorId: string,
+  ): Promise<DeliveryFieldDocument> {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(staffId) ||
+      !Number.isInteger(revision) || revision < 0)
+      throw new BadRequestException('施工服务商转派参数不正确');
+    const { row } = await this.context(id);
+    const currentValues = readDeliveryFieldValues(row.deliveryFields);
+    const state = this.constructionTransferState(row, currentValues.constructionStaffId);
+    if (!state.canTransfer) throw new BadRequestException(state.reason || '当前施工阶段不可转派');
+    if ((row.deliveryRevision ?? 0) !== revision)
+      throw new ConflictException('工单已被其他人修改，请刷新后重试');
+    const [person] = await this.db.select().from(staff)
+      .where(eq(staff.id, staffId)).limit(1);
+    if (!person || person.status !== 'active')
+      throw new BadRequestException('请选择启用中的施工服务商');
+    if (person.id === currentValues.constructionStaffId)
+      throw new BadRequestException('请选择新的施工服务商');
+    await this.db.transaction(async tx => {
+      const updated = await tx
+        .update(ticket)
+        .set({
+          deliveryFields: { ...currentValues, constructionStaffId: person.id },
+          handlerStaffId: person.id,
+          deliveryRevision: revision + 1,
+          updatedAt: new Date(),
+          updatedBy: operatorId,
+        })
+        .where(
+          and(
+            eq(ticket.id, id),
+            eq(ticket.currentNode, 'construction'),
+            sql`COALESCE(${ticket.deliveryRevision}, 0) = ${revision}`,
+          ),
+        )
+        .returning({ id: ticket.id });
+      if (!updated.length) throw new ConflictException('工单已被其他人修改，请刷新后重试');
+      await this.debugNotifications?.enqueueConstructionTransfer(
+        tx,
+        id,
+        person.id,
+        operatorId,
+        revision + 1,
+      );
+      await tx.insert(ticketLog).values({
+        ticketId: id,
+        action: 'construction_provider_transfer',
+        operator: operatorId,
+        content: '施工服务商由 ' + (currentValues.constructionStaffId || '未指定') +
+          ' 转派给 ' + person.name + '（' + person.id + '），施工任务通知已排队',
+      });
+    });
+    await this.debugNotifications?.deliver(id);
+    return this.get(id);
   }
 
   async save(
@@ -237,16 +338,13 @@ export class DeliveryFieldsService {
       if(task.length)throw new BadRequestException('请由指定验收人员通过验收任务维护附件并提交');
     }
     if (values.debugStaffId !== current.values.debugStaffId) {
-      const managed = await this.db
-        .select({ id: sysParam.id })
-        .from(sysParam)
-        .where(eq(sysParam.paramKey, 'delivery-provider-assignment:' + id))
-        .limit(1);
-      if (managed.length)
-        throw new BadRequestException('调试服务商由群内确认待办回填，不能通过普通编辑修改');
+      throw new BadRequestException('调试服务商由专用确认或转派操作回填，不能通过普通编辑修改');
     }
     if (values.constructionStaffId !== current.values.constructionStaffId) {
       throw new BadRequestException('施工服务商由外部系统回填，不能在艾服务中修改');
+    }
+    if (values.assistDebugStaffId !== current.values.assistDebugStaffId) {
+      throw new BadRequestException('协助调试服务商由专用派单操作回填，不能通过普通编辑修改');
     }
     if (
       values.constructionProjectListUrl !== current.values.constructionProjectListUrl ||

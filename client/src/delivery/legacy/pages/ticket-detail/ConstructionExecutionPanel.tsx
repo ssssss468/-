@@ -1,4 +1,5 @@
 import { SubmissionFeedback, type SubmissionIssue } from './SubmissionFeedback';
+import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
 import { CheckinAction } from './CheckinAction';
 import { ArrivalRecord } from './ArrivalRecord';
 import { useExecutionGuard, type ExecutionGuard } from './useExecutionGuard';
@@ -163,7 +164,7 @@ export default function ConstructionExecutionPanel({
         category,
         file: {
           name: file.name,
-          url: resolveAppUrl(result.data.download_url),
+          url: deliveryStorageUrl(result.data.download_url, window.location.origin),
           filePath: result.data.file_path ?? path,
         },
       };
@@ -287,7 +288,7 @@ export default function ConstructionExecutionPanel({
               ? '当前仅可查看预约时间。' : ''}
           save={command => mutation.mutateAsync(command)}
           read={async () => (await query.refetch({ throwOnError: true })).data!}
-          next="下一步：签到" onNext={() => setStage('sign')} />
+        />
       )}
       {stage === 'sign' ? (
         <div className="space-y-3">

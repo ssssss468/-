@@ -1,0 +1,18 @@
+{
+  "at": "2026-12-16T07:01:54.893Z",
+  "latest": {
+    "commit_id": "aacaef340890613109cb42610e970660f701eb0a",
+    "created_at": "1797404382000",
+    "creator": {
+      "email": "suliufang@akeparking.cn",
+      "username": "苏柳方"
+    },
+    "error_logs": [],
+    "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+    "release_id": "7719792967364496386",
+    "status": "finished",
+    "updated_at": "1797404448000"
+  },
+  "containsVerifiedRelease": true,
+  "changedFeatureFiles": []
+}

@@ -72,6 +72,9 @@ export function mobileWorkInfo(
     plannedConstructionEnd: values.plannedConstructionEnd || null,
     constructionStaffName: ids.construction ? staffNames.get(ids.construction) ?? null : null,
     debugStaffName: ids.debugging ? staffNames.get(ids.debugging) ?? null : null,
+    assistDebugStaffName: values.assistDebugStaffId
+      ? staffNames.get(values.assistDebugStaffId) ?? null
+      : null,
     projectManagerName: doc.projectManagerName,
     serviceLevel: values.serviceLevel || doc.source.serviceLevel || null,
     constructionRequirement: doc.needConstruction === null ? null : doc.needConstruction ? '需施工' : '无需施工',
