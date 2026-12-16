@@ -1,0 +1,35 @@
+{
+  "rows": [
+    {
+      "width": 320,
+      "scrollWidth": 320,
+      "filters": "296px"
+    },
+    {
+      "width": 360,
+      "scrollWidth": 360,
+      "filters": "164px 164px"
+    },
+    {
+      "width": 390,
+      "scrollWidth": 390,
+      "filters": "179px 179px"
+    },
+    {
+      "width": 768,
+      "scrollWidth": 768,
+      "filters": "225.333px 225.333px 85.3333px"
+    },
+    {
+      "width": 1024,
+      "scrollWidth": 1024,
+      "filters": "225.333px 225.333px 85.3333px"
+    },
+    {
+      "width": 1440,
+      "scrollWidth": 1440,
+      "filters": "225.333px 225.333px 85.3333px"
+    }
+  ],
+  "typeChanged": true
+}

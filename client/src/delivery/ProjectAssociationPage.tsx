@@ -36,9 +36,9 @@ const InfoField = ({
   className?: string;
   children: ReactNode;
 }) => (
-  <div className={className ? 'space-y-0.5 ' + className : 'space-y-0.5'}>
+  <div className={className ? 'min-w-0 space-y-0.5 ' + className : 'min-w-0 space-y-0.5'}>
     <dt className="text-xs text-muted-foreground">{label}</dt>
-    <dd className="text-sm">{children}</dd>
+    <dd className="text-sm [overflow-wrap:anywhere]">{children}</dd>
   </div>
 );
 type AssociationConfig =
@@ -76,7 +76,7 @@ export function AssociationSettings() {
     setMessage('');
   };
   return (
-    <main className="p-8 space-y-4">
+    <main className="space-y-4 p-4 [overflow-wrap:anywhere] sm:p-8">
       <Link to="/delivery/tickets/delivery">返回交付工单</Link>
       <h1>项目关联接收人设置</h1>
       <p>
@@ -85,7 +85,7 @@ export function AssociationSettings() {
       {q.isError && <p role="alert">{getApiErrorMessage(q.error)}</p>}
       {c && (
         <>
-          <div className="flex gap-2" role="radiogroup" aria-label="推送模式">
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="推送模式">
             <Button
               type="button"
               variant={isGroup ? 'outline' : 'default'}
@@ -262,14 +262,14 @@ export default function ProjectAssociationPage() {
     acceptance: '验收',
   };
   return (
-    <main className="mx-auto max-w-3xl space-y-4 p-6">
+    <main className="mx-auto min-w-0 max-w-3xl space-y-4 p-3 [overflow-wrap:anywhere] sm:p-6">
       <Link className="text-primary text-sm" to="/delivery/tickets/delivery">
         返回交付工单
       </Link>
       {q.isLoading ? (
         <Card>
           <CardContent className="space-y-3 pt-6">
-            <Skeleton className="h-6 w-64" />
+            <Skeleton className="h-6 w-64 max-w-full" />
             <Skeleton className="h-4 w-48" />
             <Skeleton className="h-40 w-full" />
           </CardContent>
@@ -281,7 +281,7 @@ export default function ProjectAssociationPage() {
         </div>
       ) : q.data ? (
         <Card>
-          <CardHeader>
+          <CardHeader className="p-4 sm:p-6">
             {q.data.gridAssociation && (
               <div className="mb-3 rounded-lg border bg-muted/40 p-4">
                 <p className="text-sm text-muted-foreground">服务地址</p>
@@ -290,8 +290,8 @@ export default function ProjectAssociationPage() {
                 </p>
               </div>
             )}
-            <div className="flex items-center gap-2">
-              <CardTitle className="text-lg">
+            <div className="flex flex-wrap items-center gap-2">
+              <CardTitle className="min-w-0 text-lg leading-snug">
                 {q.data.gridAssociation ? '关联项目和子系统' : '关联合同与项目'}
               </CardTitle>
               {q.data.job.state === 'voided' ? (
@@ -308,7 +308,7 @@ export default function ProjectAssociationPage() {
               {q.data.ticketNo} · 办理人：{q.data.job.name}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-5">
+          <CardContent className="space-y-5 p-4 pt-0 sm:p-6 sm:pt-0">
             {q.data.canComplete && (
               <div className="space-y-2">
                 {q.data.gridAssociation && (
@@ -321,7 +321,7 @@ export default function ProjectAssociationPage() {
                     </p>
                     {list.data.suggestions.map(project => (
                       <Button key={project.id} type="button" variant={choice?.id === project.id ? 'default' : 'outline'}
-                        className="h-auto w-full justify-start whitespace-normal text-left"
+                        className="h-auto min-h-11 w-full min-w-0 justify-start whitespace-normal text-left [overflow-wrap:anywhere]"
                         onClick={() => { chosen.current = true; setChoice(project); }}>
                         <span><span className="block">{project.name}</span><span className="block text-xs">{project.address}</span></span>
                       </Button>
@@ -334,16 +334,16 @@ export default function ProjectAssociationPage() {
                     <Button
                       type="button"
                       variant="outline"
-                      className="h-9 w-full justify-between truncate font-normal"
+                      className="h-auto min-h-11 w-full min-w-0 justify-between whitespace-normal text-left font-normal sm:min-h-9"
                       aria-label="项目档案项目名称"
                     >
-                      <span className="truncate">
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
                         {choice ? choice.name : '请选择项目档案中的项目'}
                       </span>
                       <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent align="start" className="w-80 space-y-2 p-3">
+                  <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] max-h-[var(--radix-popover-content-available-height)] space-y-2 overflow-y-auto p-3">
                     <Input
                       aria-label="搜索项目档案名称"
                       placeholder="输入项目名称搜索"
@@ -367,7 +367,7 @@ export default function ProjectAssociationPage() {
                             key={p.id}
                             type="button"
                             variant="ghost"
-                            className="h-auto w-full justify-start whitespace-normal text-left"
+                            className="h-auto min-h-11 w-full min-w-0 justify-start whitespace-normal text-left [overflow-wrap:anywhere]"
                             onClick={() => {
                               chosen.current = true;
                               setChoice(p);
@@ -375,9 +375,9 @@ export default function ProjectAssociationPage() {
                             }}
                           >
                             <span className="min-w-0">
-                              <span className="block truncate">{p.name}</span>
+                              <span className="block [overflow-wrap:anywhere]">{p.name}</span>
                               {p.address ? (
-                                <span className="block truncate text-xs text-muted-foreground">
+                                <span className="block [overflow-wrap:anywhere] text-xs text-muted-foreground">
                                   {p.address}
                                 </span>
                               ) : null}
@@ -551,8 +551,8 @@ export default function ProjectAssociationPage() {
               </p>
             ) : q.data.job.state === 'voided' ? null : q.data.canComplete ? (
               <>
-                <div className="flex items-center gap-3 border-t border-card-border pt-4">
-                  <Button disabled={!choice || busy || creating !== null} onClick={async () => {
+                <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
+                  <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9" disabled={!choice || busy || creating !== null} onClick={async () => {
                     if (!choice || sending.current) return;
                     sending.current = true;
                     setBusy(true);
