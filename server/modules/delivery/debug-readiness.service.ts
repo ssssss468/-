@@ -131,7 +131,11 @@ export class DebugReadinessService implements OnModuleInit, OnModuleDestroy {
     }
     const missing = targets.filter(item => !item.ready);
     return missing.length
-      ? result(false, 'pending_debug_approval', missing.map(item => `${item.id}：${item.reason}`).join('；'))
+      ? result(false, 'pending_debug_approval', missing.map(item => {
+        const formalTarget = formal.find(target => 'base:' + target.record_id === item.id);
+        const label = formalTarget ? text(formalTarget.fields['业务系统名称']).trim() : '';
+        return `${label || `关联子系统第${selected.indexOf(item.id) + 1}项`}：${item.reason}`;
+      }).join('；'))
       : result(true, 'pending_debugging', '');
   }
 

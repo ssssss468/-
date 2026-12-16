@@ -139,6 +139,18 @@ test('newer related pending request blocks historical approval, unrelated applic
   assert.equal((await other.service.inspect(other.row)).ready, false);
 });
 
+test('waiting explanation uses the official subsystem name with an ordinal fallback and retains diagnostic target ID', async () => {
+  const env = fixture({ applications: [], formal: [{ record_id: 'recMain', fields: {
+    '业务系统parkcode': 'PARK-1', '所属项目': ['recProject'], '业务系统名称': '东区停车子系统',
+  } }] });
+  const named = await env.service.inspect(env.row);
+  assert.match(named.reason, /^东区停车子系统：/);
+  assert.equal(named.reason.includes('base:recMain'), false);
+  assert.equal(named.targets[0].id, 'base:recMain');
+  env.base.batchGet = async () => [{ record_id: 'recMain', fields: { '业务系统parkcode': 'PARK-1', '所属项目': ['recProject'] } }];
+  assert.match((await env.service.inspect(env.row)).reason, /^关联子系统第1项：/);
+});
+
 test('each associated main and extension requires its own matching successful target evidence', async () => {
   const app = approved();
   app.applyPayload.extension_projects = [{ subsystem_id: 'recOne', subsystem_ref: { source: 'base', id: 'recOne', projectIds: ['recProject'] } }];

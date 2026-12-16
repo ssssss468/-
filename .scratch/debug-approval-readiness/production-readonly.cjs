@@ -23,7 +23,7 @@ async function request(path,body) {
   const samples=[];
   for(const item of debug) {
     const response=await request('/api/delivery-migrated/debugging/tickets/'+item.id);
-    samples.push({ticketNo:item.ticketNo,status:response.status,currentNode:response.data.currentNode,taskStatus:response.data.status,readiness:response.data.readiness??null});
+    samples.push({ticketId:item.id,ticketNo:item.ticketNo,status:response.status,currentNode:response.data.currentNode,taskStatus:response.data.status,readiness:response.data.readiness??null});
   }
   const result={
     at:new Date().toISOString(),licenseStatus:licenses.status,

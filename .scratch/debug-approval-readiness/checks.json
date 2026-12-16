@@ -1,13 +1,18 @@
 {
-  "at": "2026-12-16T08:43:20.015Z",
+  "at": "2026-12-16T08:46:37.950Z",
   "results": [
+    {
+      "name": "type-client",
+      "code": 0,
+      "passed": true
+    },
     {
       "name": "type-server",
       "code": 0,
       "passed": true
     },
     {
-      "name": "type-client",
+      "name": "readiness-service",
       "code": 0,
       "passed": true
     },
@@ -42,11 +47,6 @@
       "passed": true
     },
     {
-      "name": "task-actions",
-      "code": 1,
-      "passed": false
-    },
-    {
       "name": "approval-backfill-regression",
       "code": 0,
       "passed": true
@@ -58,6 +58,11 @@
     },
     {
       "name": "readiness-independent",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "task-actions",
       "code": 0,
       "passed": true
     }
