@@ -1,3 +1,4 @@
+import { SOFTWARE_SYSTEM_OPTIONS } from '@shared/subsystem-management';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type {
   BusinessRecord,
@@ -37,22 +38,23 @@ export class SubsystemCatalogService {
       });
     }
     const filter: BaseFilter = { conjunction: 'and', conditions };
-    if (query.search?.trim())
+    const search = query.search?.trim();
+    if (search)
       filter.children = [
         {
           conjunction: 'or',
-          conditions: [
+          conditions: [...[
             '子系统编号',
-            '软件系统',
             '业务系统名称',
             '软件类型',
             '业务系统parkcode',
             '来源parkcode',
           ].map((field_name: string) => ({
             field_name,
-            operator: 'contains',
-            value: [query.search.trim()],
-          })),
+            operator: 'contains' as const,
+            value: [search],
+          })), ...SOFTWARE_SYSTEM_OPTIONS.filter(name => name.includes(search))
+            .map(name => ({field_name: '软件系统', operator: 'is' as const, value: [name]}))],
         },
       ];
     const fields = [

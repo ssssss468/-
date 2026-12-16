@@ -36,3 +36,14 @@ test('管理读取仍用Base，创建委托窄服务，通用PUT继续拒绝',as
   assert.throws(()=>controller.update(),/只读/);
   assert.deepEqual(await controller.options({search:'项目'}),{readOnly:false,search:'项目'});
 });
+
+test('编号搜索只对文本字段模糊匹配，软件系统单选用明确选项查询',async()=>{
+ let filter;const base={search:async(_k,_f,q)=>{filter=q;return {items:[],has_more:false,total:0};},batchGet:async()=>[]};
+ const service=new SubsystemCatalogService(base);await service.list({search:'SYS-202612-000001'});
+ assert.ok(!filter.children[0].conditions.some(c=>c.field_name==='软件系统'));
+ assert.ok(filter.children[0].conditions.some(c=>c.field_name==='子系统编号'&&c.operator==='contains'));
+ await service.list({search:'停车'});
+ assert.deepEqual(filter.children[0].conditions.filter(c=>c.field_name==='软件系统'),[
+ {field_name:'软件系统',operator:'is',value:['停车收费系统']},
+ {field_name:'软件系统',operator:'is',value:['路边停车系统']}]);
+});
