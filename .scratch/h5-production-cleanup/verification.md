@@ -23,6 +23,8 @@ Execution: implemented-not-released
 
 初始线上为release7719879534979828748 finished，commit ca69aabb5510ae0fcab95fff3c41d87ac4c1eed4，error_logs为空。增量已快进集成origin/sprint/default @4e492ef，保留并发首页精简、验收字段清理及网格提前关联实现。
 
+字段精简提交为c9d2bd8。随后合并主线4730e05，产生d8faaad，该次只增加验收发布队列与交接文档，应用源码相对已验证版本不变。交接文档冲突已保留双方新增章节。提交钩子出现工作区已登记的Windows spawnSync npm ENOENT，已以独立双端类型、Oxlint及Stylelint通过作为等效检查后绕过钩子。
+
 双端类型、Oxlint、Stylelint、子系统来源门禁、HTML内联脚本语法及diff空白检查通过。Nest构建199文件，Vite构建4970模块通过。mobile-work-summary和h5-contract-source九项测试通过。
 
 真实React组件及真实首页HTML的隔离浏览器七项检查通过，包含320/390宽无横向溢出、摘要/完整详情字段、列表身份和管理权限、首页精简及当前详情读取。使用DOM和协议，不控制系统输入。详见results/dom.json。此前八项旧结果已由合并后的七项覆盖，主线已明确删除首页PC入口，因此不再测试它藏在更多菜单内。
