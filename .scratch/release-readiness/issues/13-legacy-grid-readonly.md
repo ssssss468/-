@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-verified
+Execution: released-verified
 
 - [x] 确认旧档案页面存在新增、编辑和状态变更入口，接口直接写SQL镜像。
 - [x] 旧页面使用正式只读网格目录。

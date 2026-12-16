@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-verified
+Execution: released-verified
 
 - [x] 保留原锁键与事务语义，仅将锁返回值转成文本。
 - [x] 新建的幂等锁、编号锁、重提锁与正式编码回填锁均覆盖。

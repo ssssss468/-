@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-verified
+Execution: released-verified
 
 - [x] 申请类型选项显示中文名称并提交真实ID。
 - [x] 日期按明确年月日格式发送，服务端正确执行日期范围且不静默忽略非法日期。

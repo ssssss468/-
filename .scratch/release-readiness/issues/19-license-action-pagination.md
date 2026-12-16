@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-verified
+Execution: released-verified
 
 - [x] 用实际授权列表组件及可控延迟复现旧操作回调覆盖新页。
 - [x] 撤回、重新发起及保存回调读取当前分页和当前筛选。

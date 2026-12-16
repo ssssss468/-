@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-verified
+Execution: released-verified
 
 - [x] 两个创建入口复用正式创建契约和持久编号能力，无需另填名称。
 - [x] 软件系统必选、软件类型按系统筛选，服务端拒绝不属于该系统的类型。

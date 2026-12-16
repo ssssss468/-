@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-verified
+Execution: released-verified
 
 - [x] 服务商及人员两个旧页面的镜像行显示正式档案链接。
 - [x] 四个旧修改与启停接口拒绝镜像并提示正式入口。
