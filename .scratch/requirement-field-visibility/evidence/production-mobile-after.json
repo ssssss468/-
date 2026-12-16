@@ -1,0 +1,23 @@
+{
+  "ticket": "SC-202612-067",
+  "present": {
+    "施工服务商": false,
+    "调试服务商": false,
+    "协助调试服务商": false,
+    "预期施工开始时间": false,
+    "预期施工结束时间": false,
+    "施工清单": false,
+    "施工交底资料": false,
+    "调试交底资料": false
+  },
+  "basis": {
+    "construction": true,
+    "debugging": true
+  },
+  "hasServiceAddress": true,
+  "hasContract": true,
+  "dialogOpen": true,
+  "viewportWidth": 390,
+  "source": "production H5 actual detail open and GET",
+  "writes": 0
+}

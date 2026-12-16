@@ -1,0 +1,14 @@
+✔ Shanghai city scope covers recognized Yangpu street without changing grid data (24.6846ms)
+✔ most specific active prefix wins and unrelated finer regions do not suppress the parent (15.3791ms)
+✔ same-level ambiguity is refused even when grids share a person (2.9117ms)
+✔ missing fine owner cannot silently fall back to broad owner (1.9419ms)
+✔ wrong provinces, conflicting cities and non-contiguous empty scopes never match (1.1033ms)
+✔ district scope retains town fallback; no address never selects an arbitrary grid (1.8799ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1855.8889

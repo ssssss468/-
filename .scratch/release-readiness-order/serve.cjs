@@ -7,7 +7,7 @@ const { mobileWorkInfo } = load('server/modules/delivery/legacy/modules/ticket/m
 const root = path.resolve(__dirname, '../..');
 const port = 5392;
 const output = path.join(__dirname, 'browser-build');
-const state = { fail: false, denied: false, version: 1, empty: false, noRequirements: false, urlOnly: false };
+const state = { fail: false, denied: false, version: 1, empty: false, noRequirements: false, urlOnly: false, requirementCase: null };
 const history = [];
 const entry = `
 import React from 'react';
@@ -127,7 +127,18 @@ function json(res, status, data) {
         debugProjectList: '', debugProjectListUrl: 'https://example.com/url-only-debug.pdf',
       });
     }
-    if (state.empty || state.noRequirements || state.urlOnly) {
+    if (state.requirementCase) {
+      const cases = {
+        both: { needConstruction: true, debugMode: 'onsite' },
+        constructionOnly: { needConstruction: true, debugMode: 'none' },
+        debugOnly: { needConstruction: false, debugMode: 'onsite' },
+        neither: { needConstruction: false, debugMode: 'none' },
+        unknown: { needConstruction: null, debugMode: null },
+      };
+      Object.assign(current.document, cases[state.requirementCase]);
+      current.document.source.acceptanceRequirement = 'none';
+    }
+    if (state.empty || state.noRequirements || state.urlOnly || state.requirementCase) {
       current.detail.document = {
         ...current.document,
         values: { ...current.document.values, manualSource: undefined, constructionDraft: undefined, acceptanceFiles: [] },

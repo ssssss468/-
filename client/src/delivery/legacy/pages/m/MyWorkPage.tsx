@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import {Tabs,TabsList,TabsTrigger} from '@client/src/components/ui/tabs';
 import WorkInfoDetails from './components/WorkInfoDetails';
 import type {MobileWorkInfo} from '@shared/delivery-source/mobile-work-info';
+import {deliveryRequirementVisibility} from '@shared/delivery-source/requirement-visibility';
 import {mobileTaskProgress} from '@shared/delivery-source/mobile-task-progress';
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@client/src/delivery/legacy/components/ui/dialog';
 import AcceptanceExecutionPanel from './components/AcceptanceExecutionPanel';
@@ -134,11 +135,11 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    <h2 className="text-base font-semibold">{w.projectName||'未关联项目'}</h2>
    <p className="text-xs text-muted-foreground">{w.ticketNo}{review&&w.sceneLabel&&` · ${w.sceneLabel}`}</p>
    <p className="flex items-start gap-1 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden/>{w.serviceAddress||'未填写地址'}</p>
-   {w.info?.plannedConstructionStart&&<p className="flex items-start gap-1 text-sm text-muted-foreground"><Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden/>计划施工 {new Date(w.info.plannedConstructionStart).toLocaleString('zh-CN',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}</p>}
+   {deliveryRequirementVisibility(w.info??{}).construction&&w.info?.plannedConstructionStart&&<p className="flex items-start gap-1 text-sm text-muted-foreground"><Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden/>计划施工 {new Date(w.info.plannedConstructionStart).toLocaleString('zh-CN',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}</p>}
  </>;
- return <main className="delivery-mobile work-page mx-auto min-h-screen max-w-xl space-y-3">
+ return <main className={'delivery-mobile work-page mx-auto min-h-screen w-full min-w-0 space-y-3 '+(id?'max-w-4xl':'max-w-xl')}>
    {!id&&!review&&<Link to="/delivery/m/start" className="inline-flex min-h-11 items-center text-sm text-primary"><ChevronLeft size={18}/>返回客户端首页</Link>}
-   <header className="flex items-center justify-between gap-2">
+   <header className="flex flex-wrap items-center justify-between gap-2">
      {id&&<Link onClick={e=>{if(guard){e.preventDefault();requestLeave(()=>navigate(workLink()));}}} to={workLink()} className="inline-flex min-h-11 items-center text-sm text-primary"><ChevronLeft size={18}/>返回我的工单</Link>}
      <h1 className={id?'text-base font-semibold':'text-xl font-semibold'}>{id?(info?'工单详情':'我的任务'):'我的工单'}</h1>
      {!id&&identityReady&&!query.isLoading&&!query.isError&&<span role="status" className="text-sm text-muted-foreground">共 {filtered.length} 条</span>}
@@ -166,7 +167,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
        <span className="text-xs text-muted-foreground">{identityReady&&query.isSuccess&&query.dataUpdatedAt?`已更新 ${new Date(query.dataUpdatedAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}`:'刷新后读取最新任务分工'}</span>
        <Button variant="outline" className="h-9 shrink-0" disabled={query.isFetching||!review&&identity.isFetching} onClick={()=>void refreshList()}>刷新工单</Button>
      </div>
-     <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
+     <div className="work-filters grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
        <label className="block min-w-0 space-y-1">
          <span className="block text-xs text-muted-foreground">任务类型</span>
          <select aria-label="任务类型" className="h-9 w-full rounded-lg border bg-background px-2 text-sm" value={filterType} onChange={e=>{const type=e.target.value as TaskType|'';setFilterType(type);setProgress('');}}>
@@ -181,7 +182,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
            {filterType&&mobileTaskProgress(filterType).map(v=><option key={v}>{v}</option>)}
          </select>
        </label>
-       <Button variant="outline" className="h-9 bg-background" onClick={()=>{setDraft({keyword,project,address});setExpanded(true);}}><SlidersHorizontal/>筛选</Button>
+       <Button variant="outline" className="col-span-2 h-9 bg-background sm:col-span-1" onClick={()=>{setDraft({keyword,project,address});setExpanded(true);}}><SlidersHorizontal/>筛选</Button>
      </div>
      {activeFilters.length>0&&<div className="flex items-center justify-between gap-2 text-sm">
        <span>{[keyword&&'编号 '+keyword,project&&'项目 '+project,address&&'地址 '+address,filterType&&`任务类型 ${taskTypeLabel}`,progress].filter(Boolean).join(' · ')}</span>

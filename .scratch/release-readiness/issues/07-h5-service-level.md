@@ -5,11 +5,11 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: dispatched
+Execution: implemented-verified
 
-- [ ] 合同初值为SLA-A而用户改选SLA-C时实际提交SLA-C。
-- [ ] 默认值、重选合同、用户修改及空值按现有必填规则处理。
-- [ ] 使用实际手机提交函数捕获请求，并验证服务端及详情回读。
+- [x] 合同初值为SLA-A而用户改选SLA-C时实际提交SLA-C。
+- [x] 默认值、重选合同、用户修改及空值按现有必填规则处理。
+- [x] 使用实际手机提交函数捕获请求，并验证服务端及详情回读。
 
 ## Comments
 

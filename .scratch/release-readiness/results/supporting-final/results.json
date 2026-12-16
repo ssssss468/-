@@ -1,0 +1,97 @@
+[
+  {
+    "name": "check-node-states",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-responsibility-daily-sync",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-contract-responsibilities",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-subsystem-source",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-responsibility-batch-create",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-task-actions",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-license-closure",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-license-inputs",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-construction-checklist-service",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-license-results",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-debugging-inspection-service",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-license-approval-inputs",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-debugging-customer-page",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-construction-customer-evaluation",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-requirement-visibility-service",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-requirement-visibility-integration",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-debugging-node-interactions",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-requirement-visibility-mobile",
+    "code": 0,
+    "passed": true
+  },
+  {
+    "name": "check-requirement-visibility-pc",
+    "code": 0,
+    "passed": true
+  }
+]

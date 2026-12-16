@@ -1,0 +1,30 @@
+{
+  "at": "2026-12-16T13:19:54.798Z",
+  "phase": "before",
+  "method": "GET",
+  "records": [
+    {
+      "name": "ticket",
+      "status": 200,
+      "ticketId": "4b59ef05-5e3b-4c48-82b8-931bd421d125",
+      "ticketNo": "SC-202612-067",
+      "currentNode": "acceptance",
+      "ticketStatus": "pending_acceptance",
+      "needConstruction": false,
+      "debugMode": "none"
+    },
+    {
+      "name": "fields",
+      "status": 200,
+      "ticketId": "4b59ef05-5e3b-4c48-82b8-931bd421d125",
+      "revision": 2,
+      "needConstruction": false,
+      "debugMode": "none",
+      "acceptanceRequirement": "offline_customer",
+      "valuesHash": "ee7d2ad650361fe2323d9b74fa516cbf662db8bf44035c070f0ae08797b38ca7",
+      "hasConstructionStaff": false,
+      "hasDebugStaff": false,
+      "hasAssistStaff": false
+    }
+  ]
+}

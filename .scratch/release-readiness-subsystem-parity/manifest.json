@@ -1,0 +1,14 @@
+{
+  "base": "de7a4c2",
+  "existing": [
+    "client/src/delivery/GridAssociationCreate.tsx",
+    "client/src/delivery/legacy/pages/subsystems/SubsystemCreateDialog.tsx",
+    "server/modules/delivery/grid-association-create.service.ts",
+    "shared/grid-association-create.ts",
+    "tests/grid-association-create.test.cjs"
+  ],
+  "added": [
+    "tests/grid-subsystem-create-parity.test.cjs",
+    "tests/grid-subsystem-create-component.test.cjs"
+  ]
+}

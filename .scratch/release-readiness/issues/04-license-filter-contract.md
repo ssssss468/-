@@ -5,12 +5,12 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: dispatched
+Execution: implemented-verified
 
-- [ ] 申请类型选项显示中文名称并提交真实ID。
-- [ ] 日期按明确年月日格式发送，服务端正确执行日期范围且不静默忽略非法日期。
-- [ ] 撤回状态可筛选，列表与详情文案一致。
-- [ ] 真实选择交互及相应服务过滤回归，空值与历史记录兼容。
+- [x] 申请类型选项显示中文名称并提交真实ID。
+- [x] 日期按明确年月日格式发送，服务端正确执行日期范围且不静默忽略非法日期。
+- [x] 撤回状态可筛选，列表与详情文案一致。
+- [x] 真实选择交互及相应服务过滤回归，空值与历史记录兼容。
 
 ## Comments
 

@@ -5,7 +5,7 @@ const name = 'readiness-order-fields';
 const previous = (await listTaskSpaces()).find(space => space.name === name);
 const task = previous ? await useTaskSpace(name) : await createTaskSpace(name);
 const page = task.page('p1');
-await fetch(base + '/qa/control', { method: 'POST', body: JSON.stringify({ fail: false, denied: false, version: 1, empty: false, noRequirements: false, urlOnly: false }) });
+await fetch(base + '/qa/control', { method: 'POST', body: JSON.stringify({ fail: false, denied: false, version: 1, empty: false, noRequirements: false, urlOnly: false, requirementCase: null }) });
 const evidence = { views: {}, tests: [] };
 for (const [kind, route] of [['pc', '/qa/pc'], ['provider', '/qa/provider'], ['association', '/delivery/associate/11111111-1111-4111-8111-111111111111'], ['mobile', '/qa/mobile'], ['compact', '/qa/compact']]) {
   await page.goto(base + route);
@@ -135,6 +135,8 @@ async function readVariant(kind, route) {
       links: [...scope.querySelectorAll('a')].map(anchor => ({ url: anchor.getAttribute('href'), text: anchor.textContent.trim() })),
       projectLinks: [...scope.querySelectorAll('[data-detail-field="项目名称"] a')].map(anchor => anchor.getAttribute('href')),
       material: !!scope.querySelector('[aria-label="物料清单"]'),
+      labels: [...scope.querySelectorAll('dt,p,h3,.dt-k,.font-semibold')].map(element => element.textContent.trim()),
+      transfers: [...scope.querySelectorAll('button')].filter(button => button.textContent.trim() === '转派').length,
       text: isHome ? scope.textContent : doc.body.textContent,
     };
   }, kind === 'home');
@@ -177,12 +179,11 @@ for (const variant of ['urlOnly', 'empty', 'noRequirements']) {
     if (variant === 'noRequirements') {
       assert.equal(value('施工要求'), '无需施工');
       assert.equal(value('调试要求'), '无需调试');
-      if (kind === 'mobile' || kind === 'compact') {
-        assert(!view.fields.some(field => ['施工清单', '施工交底资料', '调试交底资料'].includes(field.label)));
-      } else {
-        assert.equal(value('施工交底资料'), '无需施工');
-        assert.equal(value('调试交底资料'), '无需调试');
+      for (const label of ['施工清单', '施工交底资料', '调试交底资料', '预期施工开始时间', '预期施工结束时间', '施工服务商', '调试服务商', '协助调试服务商']) {
+        assert(!view.labels.includes(label), kind + ' explicit no-service hides ' + label);
       }
+      assert(!view.labels.includes('服务商信息'));
+      assert.equal(view.transfers, 0);
     }
     if (kind === 'compact') {
       for (const label of ['工单号', '项目名称', '服务地址', '预期施工开始时间']) assert(!view.fields.some(field => field.label === label));
@@ -195,5 +196,46 @@ const preserved = await (await fetch(base + '/qa/data')).json();
 assert.equal(preserved.document.values.longitude, 113);
 assert.equal(preserved.document.values.latitude, 23);
 evidence.tests.push({ name: 'internal-coordinates-preserved-readonly-hidden', pass: true });
+evidence.requirementCases = {};
+const cases = [
+  ['both', true, true], ['constructionOnly', true, false], ['debugOnly', false, true],
+  ['neither', false, false], ['unknown', true, true],
+];
+for (const [name, construction, debugging] of cases) {
+  await fetch(base + '/qa/control', {
+    method: 'POST',
+    body: JSON.stringify({ empty: false, noRequirements: false, urlOnly: false, requirementCase: name }),
+  });
+  const views = {};
+  for (const [kind, route] of variantRoutes) {
+    const view = await readVariant(kind, route);
+    views[kind] = view;
+    const constructionFields = ['施工清单', '施工交底资料', '预期施工结束时间'];
+    const debuggingFields = ['调试交底资料'];
+    for (const label of constructionFields) assert.equal(view.labels.includes(label), construction, name + '/' + kind + '/' + label);
+    for (const label of debuggingFields) assert.equal(view.labels.includes(label), debugging, name + '/' + kind + '/' + label);
+    if (['pc', 'provider', 'association'].includes(kind)) {
+      assert.equal(view.labels.includes('施工服务商'), construction, name + '/' + kind + '/construction provider');
+      assert.equal(view.labels.includes('调试服务商'), debugging, name + '/' + kind + '/debug provider');
+      assert.equal(view.labels.includes('协助调试服务商'), debugging, name + '/' + kind + '/assist provider');
+    }
+    if (['pc', 'provider'].includes(kind)) assert.equal(view.labels.includes('服务商信息'), construction || debugging, name + '/' + kind + ' provider card');
+    if (!construction && !debugging) assert.equal(view.transfers, 0);
+    for (const label of ['施工要求', '调试要求', '验收要求', '合同名称', '现场联系人', '现场联系人联系方式', '关联子系统']) assert(view.labels.includes(label), name + '/' + kind + ' independent ' + label);
+    assert(view.text.includes('MAT-001') && view.text.includes('SYS-202612-000123'));
+    if (kind === 'provider') {
+      assert(!view.labels.includes('验收附件'));
+      assert(!view.links.some(link => link.url === 'https://example.com/restricted.pdf'));
+    }
+    evidence.tests.push({ name: 'requirements-' + name + '-' + kind + '-with-history', pass: true });
+  }
+  const retained = await (await fetch(base + '/qa/data')).json();
+  assert.equal(retained.document.values.constructionProjectList, '施工资料');
+  assert.equal(retained.document.values.debugProjectList, '历史调试资料');
+  assert.equal(retained.document.values.constructionStaffId, '33333333-3333-4333-8333-333333333333');
+  assert.equal(retained.document.values.debugStaffId, '44444444-4444-4444-8444-444444444444');
+  assert.equal(retained.document.values.acceptanceFiles.length, 1);
+  evidence.requirementCases[name] = views;
+}
 await fs.writeFile(new URL('browser-results.json', import.meta.url), JSON.stringify(evidence, null, 2));
 console.log(JSON.stringify(evidence.tests, null, 2));

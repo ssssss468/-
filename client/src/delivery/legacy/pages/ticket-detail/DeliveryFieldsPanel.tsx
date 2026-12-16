@@ -1,6 +1,7 @@
 import { briefingFile } from '../../../BriefingFile';
 import DeliveryReadonlyFields from '../../../DeliveryReadonlyFields';
 import { debugModeLabel } from '@shared/delivery-source/debug-mode';
+import { deliveryRequirementVisibility } from '@shared/delivery-source/requirement-visibility';
 import { useEffect, useRef, useState } from 'react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -278,6 +279,7 @@ function DeliveryFieldsForm({
       ? ACCEPTANCE_REQUIREMENT_LABELS[document.source.acceptanceRequirement]
       : '—',
   ];
+  const visible = deliveryRequirementVisibility(document);
   if (!editing) return <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo} allowProjectNavigation/>;
   return (
     <>
@@ -348,7 +350,7 @@ function DeliveryFieldsForm({
               <ReadField label="施工要求 *" value={req[0]} />
               <ReadField label="调试要求 *" value={req[1]} />
               <ReadField label="验收要求 *" value={req[2]} />
-              <ReadField
+              {visible.construction && <ReadField
                 label="施工清单"
                 value={
                   document.values.constructionChecklistUrl ? (
@@ -364,18 +366,18 @@ function DeliveryFieldsForm({
                     '待服务商确认页填写后自动回填'
                   )
                 }
-              />
-              <ReadField
+              />}
+              {visible.construction && <ReadField
                 label="施工交底资料"
                 value={briefingFile(document.values.constructionProjectList, document.values.constructionProjectListUrl) || '待服务商确认页填写后自动回填'}
-              />
-              <ReadField
+              />}
+              {visible.debugging && <ReadField
                 label="调试交底资料"
                 value={
                   briefingFile(document.values.debugProjectList, document.values.debugProjectListUrl) ||
                   (document.debugMode === 'none' ? '无需调试' : '待服务商确认页填写后自动回填')
                 }
-              />
+              />}
               <div className="space-y-2 sm:col-span-2">
                 <p className="text-sm font-medium">物料清单</p>
                 {document.materialRows.length ? (
@@ -584,6 +586,7 @@ export default function DeliveryFieldsPanel({
       </Card>
     );
   if (!query.data) return null;
+  const visible = deliveryRequirementVisibility(query.data);
   return (
     <div className="grid gap-4">
       <DeliveryFieldsForm
@@ -594,7 +597,7 @@ export default function DeliveryFieldsPanel({
         onSaved={onSaved}
         onCancel={onCancel}
         providerInfo={
-          <Card className="shadow-none">
+          (visible.construction || visible.debugging) ? <Card className="shadow-none">
             <CardHeader className="p-5">
               <CardTitle className="text-sm">服务商信息</CardTitle>
             </CardHeader>
@@ -606,7 +609,7 @@ export default function DeliveryFieldsPanel({
                 }}
               />
             </CardContent>
-          </Card>
+          </Card> : null
         }
       />
     </div>

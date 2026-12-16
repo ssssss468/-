@@ -1,3 +1,4 @@
+import { subsystemIdentity } from '@shared/subsystem-display';
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { appendArrival } from '@shared/delivery-source/arrival-time';
 import {AcceptanceExecutionService} from './acceptance-execution.service';
@@ -65,7 +66,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   }
   if(index>=0)state.visits[index].returned??=state.returnPunch;
  }
- this.normalizeInspectionNotes(state.draft.values);
+ this.normalizeInspectionNotes(state.draft.values,inspectionContext.checklistStatus!=='not_applicable');
  const templateChanges=applyDeviceTemplateView(fields,state);
  const assistHours=manager||assistant ? await this.readHours(id,manager?undefined:actor!.id) : undefined;
  const readiness=await this.readinessService?.inspect(row);
@@ -143,9 +144,9 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   if(state.pendingDeparture)times.push(state.pendingDeparture.point.at);
   if(timestamp>Date.now()||times.some((time,i)=>time && (i<target?Date.parse(time)>timestamp:i>target&&Date.parse(time)<timestamp)))throw new BadRequestException('打卡时间须符合到访先后顺序且不能晚于当前时间');
  }
- private normalizeInspectionNotes(values:Record<string,string>){
+ private normalizeInspectionNotes(values:Record<string,string>,constructionApplicable=true){
   if(values.equipmentConsistent!=='不一致')delete values.inconsistentNote;
-  if(!['非我司施工不合格','我司施工不合格'].includes(values.constructionResult))delete values.abnormalNote;
+  if(constructionApplicable&&!['非我司施工不合格','我司施工不合格'].includes(values.constructionResult))delete values.abnormalNote;
  }
  private async persist(row:TicketRow,state:DebuggingState,userId:string,staffId:string|null,action:keyof typeof DEBUG_ACTION_LABELS,patch:Partial<typeof ticket.$inferInsert>={},save?:SaveMetadata,hours?:AssistHours){
   const at=new Date(Math.max(Date.now(),row.updatedAt.getTime()+1)),revision=row.deliveryRevision??0,recordNo=await this.support.nextExecRecordNo();
@@ -210,7 +211,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   if(!preparationSave&&['depart','sign','save','temporary','task','receipt'].includes(cmd.action)){
    await this.readinessService?.requireReady(row);
    if(!doc.fields.values.subsystemIds.length)throw new BadRequestException('请先在当前调试任务中关联子系统，再开始调试执行');
-   const errors=doc.fields.values.subsystemIds.flatMap(id=>{const subsystem=doc.fields.subsystems.find(s=>s.id===id);return subsystem?subsystemPhotoRules(subsystem).errors.map(error=>subsystem.name+'：'+error):['子系统档案不可用：'+id];});
+   const errors=doc.fields.values.subsystemIds.flatMap(id=>{const subsystem=doc.fields.subsystems.find(s=>s.id===id);return subsystem?subsystemPhotoRules(subsystem).errors.map(error=>subsystemIdentity(subsystem)+'：'+error):['子系统档案不可用：'+id];});
    if(errors.length)throw new BadRequestException('请先核实关联子系统：'+errors.join('；'));
   }
   if(cmd.action==='correctArrival'){
@@ -267,8 +268,8 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
    }
    if(Object.keys(cmd.draft.files).some(k=>!fileKeys.has(k)))throw new BadRequestException('附件分类与当前子系统不符');
    for(const [key,files] of Object.entries(cmd.draft.files))if(key!=='constructionInspection')for(const f of files)this.file(id,f.filePath);
-   if(cmd.draft.values.constructionResult==='我司施工不合格'&&!doc.inspectionContext?.constructionInternal)throw new BadRequestException('当前工单不可选择我司施工不合格');
-   this.normalizeInspectionNotes(cmd.draft.values);
+   if(doc.inspectionContext?.checklistStatus!=='not_applicable'&&cmd.draft.values.constructionResult==='我司施工不合格'&&!doc.inspectionContext?.constructionInternal)throw new BadRequestException('当前工单不可选择我司施工不合格');
+   this.normalizeInspectionNotes(cmd.draft.values,doc.inspectionContext?.checklistStatus!=='not_applicable');
    // 任何资料修改均清除阶段完成标记，防止旧的“完成”标记覆盖新内容。
    state.done=state.done.filter(t=>debugTaskData(t,state.draft,doc.fields.source.acceptanceRequirement)===debugTaskData(t,cmd.draft,doc.fields.source.acceptanceRequirement));state.draft=cmd.draft;
    if(cmd.action==='task'){if(cmd.task==='acceptance')throw new BadRequestException('客户评价由客户扫码提交后自动完成，无需人工提交');const errors=debuggingTaskErrors(cmd.task,state.draft,doc.fields.values.subsystemIds,doc.fields.source.acceptanceRequirement,doc.inspectionContext);if(errors.length)throw new BadRequestException('请补齐：'+errors.join('、'));if(cmd.task==='devices'){this.photoErrors(doc,state);state.deviceTemplates=captureDeviceTemplates(doc.fields.subsystems);}state.done=[...new Set([...state.done,cmd.task])];}

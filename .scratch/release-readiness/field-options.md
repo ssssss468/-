@@ -98,4 +98,4 @@
 
 `manualSource`、`serviceLevel`、`orderNo`、`projectManagerStaffId`、`province`、`city`、`district`、`town`、`serviceAddress`、`longitude`、`latitude`、`operatorInfo`、`operatorPhone`、`parkingContact`、`parkingContactPhone`、`plannedConstructionStart`、`plannedConstructionEnd`、`constructionStaffId`、`debugStaffId`、`constructionProjectList`、`constructionProjectListUrl`、`debugProjectList`、`debugProjectListUrl`、`assistDebugStaffId`、`constructionChecklistUrl`、`constructionDraft`、`serviceMaterialCode`、`subsystemIds`、`subsystemCounts`、`acceptanceFiles`
 
-施工影像固定项、预算正数量动态项、调试条件照片和验收附件限制见audits/field-matrix-execution.json。四类软件系统模板与最新正式编号见catalog-latest.md。
+施工影像固定项、预算正数量动态项、调试条件照片和验收附件限制见audits/field-matrix-execution.json。四类软件系统模板与最新正式编号见audits/catalog-latest.md。

@@ -1,0 +1,17 @@
+✔ reuse projects only for the authenticated request identity (1.4148ms)
+✔ slow projection only blocks actions for its own order (0.4627ms)
+✔ native projection persists the Base link before task writes and leaves failures pending (3.0663ms)
+[Nest] 28792  - 2026/12/16 22:16:24    WARN [CustomerPilotBridge] Initial customer ticket read failed; falling back to the list endpoint.
+✔ concurrent archive misses share one loader and failed loads are retriable (15.893ms)
+✔ employee detail uses the same private repository as creation while enforcing staff ownership (3.4086ms)
+✔ targeted H5 report authorization reads live relation and dispatch data on each request (788.2348ms)
+✔ employee detail overlaps the native lookup with auth and keeps auth errors private (0.4889ms)
+✔ H5 can load first tickets with the live session or verified login and fall back safely (416.3929ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3235.6474

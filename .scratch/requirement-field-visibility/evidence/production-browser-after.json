@@ -1,0 +1,23 @@
+{
+  "ticket": "SC-202612-067",
+  "present": {
+    "服务商信息": false,
+    "施工服务商": false,
+    "调试服务商": false,
+    "协助调试服务商": false,
+    "预期施工开始时间": false,
+    "预期施工结束时间": false,
+    "施工清单": false,
+    "施工交底资料": false,
+    "调试交底资料": false
+  },
+  "basis": {
+    "construction": true,
+    "debugging": true
+  },
+  "hasBasicInfo": true,
+  "hasServiceInfo": true,
+  "statusStillPendingAcceptance": true,
+  "source": "production actual React page",
+  "writes": 0
+}

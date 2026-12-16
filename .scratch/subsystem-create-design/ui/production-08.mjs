@@ -1,0 +1,11 @@
+import fs from 'node:fs/promises';
+const dir='C:/Users/AZP-G0568/.codex/worktrees/ais-subsystem-create-design/aiservice-src/.scratch/subsystem-create-design/ui';const task=await useTaskSpace('subsystem-create-development-20261216');const page=task.page('p1');
+await page.evaluate(()=>[...document.querySelector('[role="dialog"]').querySelectorAll('button')].find(n=>n.textContent==='继续创建').click());
+await page.evaluate(()=>{const n=document.querySelector('#subsystem-project-search');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(n,'内部测试');n.dispatchEvent(new Event('input',{bubbles:true}));});
+await page.waitForFunction(()=>!document.querySelector('[role="dialog"]').innerText.includes('正在读取项目'));
+await page.evaluate(()=>document.querySelector('button[aria-label="所属项目"]').click());await page.waitForFunction(()=>[...document.querySelectorAll('[role="option"]')].some(n=>n.textContent.includes('内部测试')));
+await page.evaluate(()=>[...document.querySelectorAll('[role="option"]')].find(n=>n.textContent.includes('内部测试')).click());
+await page.evaluate(()=>document.querySelector('button[aria-label="软件类型"]').click());await page.waitForFunction(()=>[...document.querySelectorAll('[role="option"]')].some(n=>n.textContent==='ACMS'));
+await page.evaluate(()=>[...document.querySelectorAll('[role="option"]')].find(n=>n.textContent==='ACMS').click());
+await page.evaluate(()=>{const n=document.querySelector('#subsystem-note');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(n,'【开发验收测试20261216】同项目同软件可建多条验证，不用于正式授权或现场调试');n.dispatchEvent(new Event('input',{bubbles:true}));});
+await page.evaluate(()=>document.querySelector('[role="dialog"] button[type="submit"]').click());await page.waitForFunction(()=>document.querySelector('[role="dialog"]').innerText.includes('子系统已创建')||!!document.querySelector('[role="dialog"] [role="alert"]'),undefined,{timeout:120000});const result=await page.evaluate(()=>({at:new Date().toISOString(),text:document.querySelector('[role="dialog"]').innerText,request:window.__subsystemCreateRequest}));await fs.writeFile(dir+'/production-create-second.json',JSON.stringify(result,null,2));console.log(result.text);

@@ -25,7 +25,14 @@ function writeJson(filename, value) {
   const absolute = path.resolve(filename), temporary = absolute + '.pending';
   fs.mkdirSync(path.dirname(absolute), { recursive: true });
   fs.writeFileSync(temporary, JSON.stringify(value, null, 2), { mode: 0o600 });
-  fs.renameSync(temporary, absolute);
+  for (let attempt = 0; ; attempt++) {
+    try { fs.renameSync(temporary, absolute); break; }
+    catch (error) {
+      if (!['EPERM', 'EACCES', 'EBUSY'].includes(error.code) || attempt >= 19) throw error;
+      // Windows scanners/readers can briefly retain the replacement target.
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+  }
 }
 async function main(args = process.argv.slice(2)) {
   const options = argumentsFrom(args);

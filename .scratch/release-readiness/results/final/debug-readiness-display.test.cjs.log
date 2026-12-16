@@ -1,0 +1,11 @@
+✔ approval preparation state remains distinct in PC and mobile labels, state machine and filter (1.7897ms)
+✔ pending state and explicit service failure block new execution while ready and preserved histories continue (0.3408ms)
+✔ browser fixture scenarios satisfy the real schemas including retained legacy visit fields (54.9713ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1199.5029

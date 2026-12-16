@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { createSubsystemSchema, type SubsystemCreateResult } from './subsystem-management';
 
 const reference = z.string().regex(/^rec[a-zA-Z0-9]+$/, '请选择正式档案');
 const baseRequest = {
@@ -16,7 +17,7 @@ export const gridProjectCreateSchema = z.object({
     备注: z.string().trim().max(2000).optional(),
   }).strict(),
 }).strict();
-export const gridSubsystemCreateSchema = z.object({
+export const legacyGridSubsystemCreateSchema = z.object({
   ...baseRequest,
   projectRecordId: reference,
   name: z.string().trim().min(1, '请填写子系统名称').max(200),
@@ -24,6 +25,9 @@ export const gridSubsystemCreateSchema = z.object({
   solutionTags: z.array(z.string().trim().min(1)).min(1, '请选择解决方案标签').max(20),
   remark: z.string().trim().max(2000).default(''),
 }).strict();
+export const gridSubsystemCreateSchema = createSubsystemSchema.safeExtend({
+  revision: baseRequest.revision,
+});
 export interface GridCreatedRecord {
   id: string;
   recordId: string;
@@ -31,7 +35,11 @@ export interface GridCreatedRecord {
   address?: string;
   parkcode?: string | null;
   softwareType?: string;
+  number?: string;
+  softwareSystem?: string;
+  legacy?: boolean;
 }
+export type GridSubsystemCreateResult = SubsystemCreateResult & GridCreatedRecord;
 export interface GridCreateOptions {
   solutionOptions: string[];
   softwareTypeInput: 'text';

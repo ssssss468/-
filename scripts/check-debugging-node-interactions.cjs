@@ -24,7 +24,8 @@ function shared(file) {
 const debugging = shared(root + '/shared/delivery-source/debugging-execution.ts');
 const rules = shared(root + '/shared/delivery-source/task-submit-validation.ts');
 const file = { name: '施工清单.pdf', url: 'https://example.com/checklist', filePath: 'construction/id/checklist.pdf' };
-const external = { constructionInternal: false, checklistStatus: 'not_applicable', files: [] };
+const external = { constructionInternal: false, checklistStatus: 'legacy', files: [] };
+const noConstruction = { ...external, checklistStatus: 'not_applicable' };
 const internal = { ...external, constructionInternal: true };
 const normal = { values: { equipmentConsistent: '一致', constructionResult: '合格' }, files: {} };
 const inspectionErrors = (draft, context = external) => debugging.debuggingTaskErrors('inspection', draft, [], null, context);
@@ -111,7 +112,10 @@ assert(html.includes('<option value="">请选择</option>'));
 assert(/<option[^>]*>一致<\/option>/.test(html));
 assert(/<option[^>]*>不一致<\/option>/.test(html));
 assert(!/<option[^>]*>我司施工不合格<\/option>/.test(html));
-assert(html.includes('本工单无需施工'));
+assert(!render('inspection', explained, noConstruction).includes('施工检查清单'));
+assert(!render('inspection', explained, noConstruction).includes('施工结果'));
+assert(!render('inspection', explained, noConstruction).includes('异常说明'));
+assert.deepEqual(inspectionErrors({values:{equipmentConsistent:'一致'},files:{}},noConstruction),[]);
 assert(/<option[^>]*>我司施工不合格<\/option>/.test(render('inspection', normal, internal)));
 html = render('inspection', explained, { ...internal, checklistStatus: 'available', files: [file] });
 assert(html.includes('请填写现场设备与工单清单不一致的原因'));
@@ -125,10 +129,13 @@ assert(!render('inspection', normal, internal, { debugMode: 'onsite', signed:fal
 assert(!render('inspection', normal, internal, { debugMode: 'remote', signed:false }).includes('前往签到后填写资料'));
 assert(!render('inspection', normal, external).includes('前往签到后填写资料'));
 const subsystems = [
-  { id: 'parking', name: '停车系统', productType: '停车收费系统', parkcode: 'P1', systemSoftware: 'PMS' },
-  { id: 'access', name: '门禁系统', productType: '人行门禁系统', parkcode: '', systemSoftware: 'ACS' },
+  { id: 'parking', number:'SYS-202612-000001', name: '停车系统', productType: '停车收费系统', parkcode: 'P1', systemSoftware: 'PMS' },
+  { id: 'access', number:'SYS-202612-000002', name: '门禁系统', productType: '人行门禁系统', parkcode: '', systemSoftware: 'ACS' },
 ];
 html = render('devices', { values: {}, files: {} }, internal, { subsystems });
+assert(html.includes('<strong>SYS-202612-000001</strong>'));
+assert(html.includes('<strong>SYS-202612-000002</strong>'));
+assert(html.includes('历史记录名称'));
 assert(html.includes('车场调试说明'));
 assert(html.includes('系统调试说明'));
 assert(html.includes('请填写该车场整体调试情况'));

@@ -1,0 +1,11 @@
+✔ legacy clients are canonicalized before DTO validation and only two current modes are exposed (4.2931ms)
+✔ real Base directory synchronization maps current and historical descriptions, keeping unknown contracts out of effective choices (2.3301ms)
+✔ review choices expose the same two requirements while historical remote scene links resolve to required debugging (0.615ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2631.7882

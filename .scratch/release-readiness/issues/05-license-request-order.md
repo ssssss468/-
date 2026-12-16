@@ -5,12 +5,12 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: reproduction-required
+Execution: implemented-verified
 
-- [ ] 先以可控延迟的真实列表组件复现旧响应覆盖现象，无法复现则保留调查证据。
-- [ ] 确认后修复请求时序与失败恢复，旧响应不能覆盖新结果。
-- [ ] 保存后刷新、页码及筛选切换使用相同保护。
-- [ ] 保持服务端分页与查询语义。
+- [x] 先以可控延迟的真实列表组件复现旧响应覆盖现象，无法复现则保留调查证据。
+- [x] 确认后修复请求时序与失败恢复，旧响应不能覆盖新结果。
+- [x] 保存后刷新、页码及筛选切换使用相同保护。
+- [x] 保持服务端分页与查询语义。
 
 ## Comments
 
