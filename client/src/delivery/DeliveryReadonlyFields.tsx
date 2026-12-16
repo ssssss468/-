@@ -26,7 +26,6 @@ export default function DeliveryReadonlyFields({ document: d }: { document: Deli
     ['施工要求', d.needConstruction === null ? null : d.needConstruction ? '需施工' : '无需施工'],
     ['调试要求', debugModeLabel(d.debugMode)],
     ['验收要求', d.source.acceptanceRequirement ? ACCEPTANCE_REQUIREMENT_LABELS[d.source.acceptanceRequirement] : null],
-    ['项目负责人', d.projectManagerName],
     ['预期施工开始时间', formatDateTime(v.plannedConstructionStart)],
     ['预期施工结束时间', formatDateTime(v.plannedConstructionEnd)],
     ['施工清单', v.constructionChecklistUrl ? <UniversalLink className="break-all text-primary hover:underline" to={v.constructionChecklistUrl} target="_blank" rel="noreferrer">点击查看文档</UniversalLink> : '待服务商确认页填写后自动回填'],
@@ -35,6 +34,7 @@ export default function DeliveryReadonlyFields({ document: d }: { document: Deli
   ];
   const service: [string, ReactNode][] = [
     ['省', v.province], ['市', v.city], ['区', v.district], ['详细地址', v.serviceAddress],
+    ['项目负责人', d.projectManagerName],
     ['经纬度', v.longitude !== null && v.latitude !== null ? `${v.longitude}，${v.latitude}` : null],
     ['运营方/使用方', v.operatorInfo], ['车场联系人', v.parkingContact], ['车场联系人联系方式', v.parkingContactPhone],
   ];
@@ -53,7 +53,7 @@ export default function DeliveryReadonlyFields({ document: d }: { document: Deli
     </Card>
     <Card className="shadow-none">
       <CardHeader className="p-5"><CardTitle className="text-sm">服务信息</CardTitle></CardHeader>
-      <CardContent className="p-5 pt-0"><dl className="grid gap-x-10 gap-y-6 sm:grid-cols-2">{service.map(([label, value]) => <Field key={label} label={label} value={value}/>)}</dl></CardContent>
+    <CardContent className="p-5 pt-0"><dl className="grid gap-x-10 gap-y-6 sm:grid-cols-2">{service.map(([label, value]) => <div key={label} className={`min-w-0${label === '详细地址' || label === '项目负责人' ? ' sm:col-span-2' : ''}`}><Field label={label} value={value}/></div>)}</dl></CardContent>
     </Card>
   </div>;
 }

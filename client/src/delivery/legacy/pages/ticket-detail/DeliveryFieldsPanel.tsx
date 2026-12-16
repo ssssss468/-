@@ -345,13 +345,6 @@ function DeliveryFieldsForm({
               <ReadField label="施工要求 *" value={req[0]} />
               <ReadField label="调试要求 *" value={req[1]} />
               <ReadField label="验收要求 *" value={req[2]} />
-              <ReadField label="项目负责人 *" value={
-                editing && addressEdited
-                  ? !resolved ? '待地址识别' : manager.isFetching ? '正在匹配…' :
-                    manager.isError ? getErrorMessage(manager.error, '服务网格匹配失败') :
-                    manager.data?.staffName || '尚未匹配到服务网格的网格员'
-                  : document.projectManagerName
-              } />
               <ReadField
                 label="施工清单"
                 value={
@@ -478,6 +471,13 @@ function DeliveryFieldsForm({
                     />
                   </>
                 )}
+                <ReadField label="项目负责人 *" value={
+                  editing && addressEdited
+                    ? !resolved ? '待地址识别' : manager.isFetching ? '正在匹配…' :
+                      manager.isError ? getErrorMessage(manager.error, '服务网格匹配失败') :
+                      manager.data?.staffName || '尚未匹配到服务网格的网格员'
+                    : document.projectManagerName
+                } />
                 {editing ? (
                   <div className="space-y-2">
                     <p className="text-sm font-medium">经纬度 *</p>
