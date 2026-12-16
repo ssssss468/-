@@ -1,0 +1,77 @@
+{
+  "at": "2026-12-16T07:21:04.600Z",
+  "release": "7719797987274312977",
+  "commit": "4eeff17f30415e42e4fe30e58bf565248e1aaf33",
+  "pageStatus": 200,
+  "assets": [
+    {
+      "path": "/app_17jva2s4uvj/4eeff17f30415e42e4fe30e58bf565248e1aaf33/client/assets/polyfills.js",
+      "status": 200,
+      "hasFocusPlaceholder": false,
+      "hasOpaquePlaceholder": false
+    },
+    {
+      "path": "/obj/unpkg/byted/performance/0.2.3/dist/performance.iife.js",
+      "status": 200,
+      "hasFocusPlaceholder": false,
+      "hasOpaquePlaceholder": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/4eeff17f30415e42e4fe30e58bf565248e1aaf33/client/assets/index-BcEw1mdV.js",
+      "status": 200,
+      "hasFocusPlaceholder": true,
+      "hasOpaquePlaceholder": true
+    },
+    {
+      "path": "/app_17jva2s4uvj/4eeff17f30415e42e4fe30e58bf565248e1aaf33/client/assets/rolldown-runtime-Dd_uD5pT.js",
+      "status": 200,
+      "hasFocusPlaceholder": false,
+      "hasOpaquePlaceholder": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/4eeff17f30415e42e4fe30e58bf565248e1aaf33/client/assets/radix-Dz2cpNTS.js",
+      "status": 200,
+      "hasFocusPlaceholder": false,
+      "hasOpaquePlaceholder": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/4eeff17f30415e42e4fe30e58bf565248e1aaf33/client/assets/index-BlQSYlJ8.css",
+      "status": 200,
+      "hasFocusPlaceholder": false,
+      "hasOpaquePlaceholder": false
+    }
+  ],
+  "current": [
+    {
+      "path": "/app_17jva2s4uvj/4eeff17f30415e42e4fe30e58bf565248e1aaf33/client/assets/polyfills.js",
+      "status": 200,
+      "hasFocusPlaceholder": false,
+      "hasOpaquePlaceholder": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/4eeff17f30415e42e4fe30e58bf565248e1aaf33/client/assets/index-BcEw1mdV.js",
+      "status": 200,
+      "hasFocusPlaceholder": true,
+      "hasOpaquePlaceholder": true
+    },
+    {
+      "path": "/app_17jva2s4uvj/4eeff17f30415e42e4fe30e58bf565248e1aaf33/client/assets/rolldown-runtime-Dd_uD5pT.js",
+      "status": 200,
+      "hasFocusPlaceholder": false,
+      "hasOpaquePlaceholder": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/4eeff17f30415e42e4fe30e58bf565248e1aaf33/client/assets/radix-Dz2cpNTS.js",
+      "status": 200,
+      "hasFocusPlaceholder": false,
+      "hasOpaquePlaceholder": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/4eeff17f30415e42e4fe30e58bf565248e1aaf33/client/assets/index-BlQSYlJ8.css",
+      "status": 200,
+      "hasFocusPlaceholder": false,
+      "hasOpaquePlaceholder": false
+    }
+  ],
+  "businessWrites": 0
+}
