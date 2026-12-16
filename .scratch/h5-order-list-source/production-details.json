@@ -1,0 +1,74 @@
+[
+  {
+    "id": "9f31c945-27e0-4de1-830e-d783c2b7fd72",
+    "rows": [
+      {
+        "prefix": "/tickets/",
+        "status": 200,
+        "id": "9f31c945-27e0-4de1-830e-d783c2b7fd72",
+        "ticketNo": "SC-202612-064",
+        "ticketStatus": "pending_construction",
+        "handlerStaffId": "7de5fd46-6ec9-4bd2-87cd-642a8056a1cc",
+        "handlerStaffName": "苏柳方"
+      },
+      {
+        "prefix": "/delivery/tickets/",
+        "status": 200,
+        "constructionStaffId": "7de5fd46-6ec9-4bd2-87cd-642a8056a1cc",
+        "debugStaffId": "7de5fd46-6ec9-4bd2-87cd-642a8056a1cc"
+      },
+      {
+        "prefix": "/mobile-work/",
+        "status": 200,
+        "id": "9f31c945-27e0-4de1-830e-d783c2b7fd72",
+        "ticketNo": "SC-202612-064",
+        "tasks": [
+          {
+            "id": "construction",
+            "progress": "待施工"
+          },
+          {
+            "id": "debugging",
+            "progress": "待施工完成后办理"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "0e25751b-0f74-4dee-ab37-b9ce727b37b9",
+    "rows": [
+      {
+        "prefix": "/tickets/",
+        "status": 200,
+        "id": "0e25751b-0f74-4dee-ab37-b9ce727b37b9",
+        "ticketNo": "SC-202612-063",
+        "ticketStatus": "in_progress",
+        "handlerStaffId": "03a56706-ec50-4b0d-89ff-895a2f5977f2",
+        "handlerStaffName": "苏柳方"
+      },
+      {
+        "prefix": "/delivery/tickets/",
+        "status": 200,
+        "constructionStaffId": "03a56706-ec50-4b0d-89ff-895a2f5977f2",
+        "debugStaffId": "7de5fd46-6ec9-4bd2-87cd-642a8056a1cc"
+      },
+      {
+        "prefix": "/mobile-work/",
+        "status": 200,
+        "id": "0e25751b-0f74-4dee-ab37-b9ce727b37b9",
+        "ticketNo": "SC-202612-063",
+        "tasks": [
+          {
+            "id": "debugging",
+            "progress": "待施工完成后办理"
+          },
+          {
+            "id": "acceptance",
+            "progress": "待验收"
+          }
+        ]
+      }
+    ]
+  }
+]

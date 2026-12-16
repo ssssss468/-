@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, Req, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Post, Put, Req, Query } from '@nestjs/common';
 import { CanRole, NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import type { DeliveryFieldDocument, DeliverySubsystem } from '@shared/delivery-source/api.interface';
@@ -67,6 +67,7 @@ export class DeliveryFieldsController {
   }
 
   @Get('tickets/:id/fields')
+  @Header('Cache-Control', 'private, no-store')
   @CanRole(['aiservice_admin','delivery_manager'])
   get(@Param('id') id: string): Promise<DeliveryFieldDocument> {
     return this.fields.get(id);

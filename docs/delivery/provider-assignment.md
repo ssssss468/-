@@ -34,3 +34,8 @@ release 7719523744788155397 finished，commit 7907f44，error_logs=[]。双端�
 ## 2026-12-16 交底资料分源与四字段搜索发布
 
 施工与调试交底资料按用途分别返回和校验。施工沿用4个已确认PDF，调试文件真实链接尚未补齐，当前调试选项为空，明确选调试人员时仍需有效调试资料才可提交。施工服务商、施工人员、调试服务商、调试人员支持下拉及名称模糊搜索，人员按已选服务商限制，保存时校验准入、启用状态与正式身份归属。同人兼任同时校验两角色服务商。 release7719807167222959373 finished @f73c090，error_logs=[]。生产回读证据在 `.scratch/briefing-source-and-provider-search-20261216/results/production.json`。实际DOM完整办理与生产提交未测。
+
+
+## 2026-12-16 调试交底六项真实链接补齐
+
+直接读取交底资料原文档YkYyd6HPGofCe3xeFc2c3YzrnCd第32版，施工4项、调试6项按章节分别配置与服务端校验，6项调试PDF名称及链接生产逐项匹配。此前“无法取得调试链接”是未实际读取原文档造成的核查遗漏，空列表限制已解除。 release7719810613510573054 finished @cd940a5，error_logs=[]。生产只读来源匹配通过，无业务提交或发卡，各执行人文件阅读权限未逐人验收。证据见 `.scratch/briefing-source-and-provider-search-20261216/results/debug-source-production.json`。
