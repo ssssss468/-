@@ -16,3 +16,6 @@
 
 ## 工作树
 C:/Users/AZP-G0568/.codex/worktrees/ais-construction-global-actions/aiservice-src；Desktop attach返回Choose a registered linked Git worktree，Git独立树正常。
+
+## 发布前集成回归
+已合入389fff5服务商身份及异常提示增量；相对线上release7719799987019074492 finished @389fff5，本轮只有施工共用组件和任务回归两项产品/测试修改，其余为本轮规格证据文档。双端类型、全树Oxlint、任务动作、Nest185/Vite6397再次通过，预览CSS Stylelint通过。
