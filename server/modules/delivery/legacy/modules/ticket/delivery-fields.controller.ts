@@ -8,7 +8,7 @@ import { ErpContractService } from '../../../erp-contract.service';
 import { SaveContractDeliverySourceDto, SaveDeliveryFieldsDto } from './delivery-fields.dto';
 import { SubsystemAssociationService } from './subsystem-association.service';
 
-@Controller('api/delivery-migrated/delivery')
+@Controller(['api/delivery-migrated/delivery', 'openapi/employee/delivery-migrated/delivery'])
 @NeedLogin()
 export class DeliveryFieldsController {
   constructor(private readonly fields: DeliveryFieldsService, private readonly surveyApprovals: DeliverySurveyApprovalService, private readonly erpContracts: ErpContractService, private readonly associations: SubsystemAssociationService) {}

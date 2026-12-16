@@ -27,7 +27,7 @@ import {
 import { ArchiveService, type ArchiveWriteResult } from './archive.service';
 
 /** 档案层：客户 / 联系人 / 商机合同 / 设备 / 网格 / 人员 / 服务商 */
-@Controller('api/delivery-migrated/archive')
+@Controller(['api/delivery-migrated/archive', 'openapi/employee/delivery-migrated/archive'])
 @NeedLogin()
 export class ArchiveController {
   constructor(private readonly archiveService: ArchiveService) {}

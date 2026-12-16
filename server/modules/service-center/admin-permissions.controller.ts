@@ -26,7 +26,7 @@ function account(user: UserSimpleDTO) {
   return undefined;
 }
 
-@Controller('api/service-center/permissions')
+@Controller(['api/service-center/permissions', 'openapi/employee/service-center/permissions'])
 @NeedLogin()
 export class AdminPermissionsController {
   constructor(private readonly platform: AuthorizationSDK, private readonly directory: AuthNPaasService) {}

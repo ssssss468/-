@@ -2,7 +2,7 @@ import { Body,Controller,Get,Post,Put,Param,Req,Inject,BadRequestException,Forbi
 import { NeedLogin,CanRole,DRIZZLE_DATABASE,type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';import { eq } from 'drizzle-orm';import { z } from 'zod';
 import { staff } from '../../database/schema';import { BriefingService } from './briefing.service';
-@Controller('api/delivery-migrated/briefing') @NeedLogin() export class BriefingController{
+@Controller(['api/delivery-migrated/briefing', 'openapi/employee/delivery-migrated/briefing']) @NeedLogin() export class BriefingController{
  constructor(private readonly service:BriefingService,@Inject(DRIZZLE_DATABASE)private readonly db:PostgresJsDatabase){}
  @Get('identity') identity(@Req()req:Request){return this.service.actor(req.userContext.userId).then(staffId=>({staffId}));}
  @Get('tickets/:id') async get(@Param('id')id:string,@Req()req:Request){const doc=await this.service.get(id,req.userContext.userId);const roles=req.userContext.roles;if(!doc.canTrain&&!doc.canConfirm&&(!Array.isArray(roles)||!roles.some(role=>['aiservice_admin','delivery_manager'].includes(role))))throw new ForbiddenException('无权查看本工单交底资料');if(doc.canConfirm&&!doc.canTrain){doc.state.checkin=null;}return doc;}

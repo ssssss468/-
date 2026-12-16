@@ -4,7 +4,7 @@ import type { Request } from 'express';
 import { canManageAdminAccess } from '../service-center/admin-access';
 import { ResponsibilitySyncService } from './responsibility-sync.service';
 
-@Controller('api/responsibility-sync')
+@Controller(['api/responsibility-sync', 'openapi/employee/responsibility-sync'])
 @NeedLogin()
 export class ResponsibilitySyncController {
   constructor(private readonly service: ResponsibilitySyncService) {}

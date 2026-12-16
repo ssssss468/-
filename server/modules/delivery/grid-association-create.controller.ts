@@ -3,7 +3,7 @@ import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import { GridAssociationCreateService } from './grid-association-create.service';
 
-@Controller('api/delivery-migrated/project-association')
+@Controller(['api/delivery-migrated/project-association', 'openapi/employee/delivery-migrated/project-association'])
 @NeedLogin()
 export class GridAssociationCreateController {
   constructor(private readonly service: GridAssociationCreateService) {}

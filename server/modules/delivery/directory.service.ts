@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {DeliveryBaseReader} from './base-reader.service';
 import {ids, text, type BaseRow} from '../service-center/base-value';
 import {staff, serviceProject, serviceGrid, serviceProvider, contract} from './legacy/database/schema';
+import { normalizeEmployeePhone } from '../employee-auth/employee-session';
 const uuid = (kind: string, id: string) => {const h=createHash('sha256').update('delivery:'+kind+':'+id).digest('hex');return h.slice(0,8)+'-'+h.slice(8,12)+'-4'+h.slice(13,16)+'-8'+h.slice(17,20)+'-'+h.slice(20,32)};
 const excluded = (column: string) => sql`excluded.${sql.identifier(column)}`;
 const chunks = <T>(items: T[]) => Array.from({length: Math.ceil(items.length / 1000)}, (_, i) => items.slice(i * 1000, (i + 1) * 1000));
@@ -16,6 +17,20 @@ export class DeliveryDirectoryService {
   private failure: string|null=null;
   private counts: Record<string, number>={};
   constructor(private readonly base: DeliveryBaseReader, @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
+  async loginStaff(phone: string) {
+    const candidates = await this.db.select().from(staff).where(sql`
+      regexp_replace(${staff.phone}, '[[:space:]()+-]', '', 'g') IN (${phone}, ${'86' + phone}, ${'0086' + phone})
+    `).limit(21);
+    if (!candidates.length || candidates.length > 20) return null;
+    const recordIds = candidates.flatMap(person => person.staffNo.startsWith('BASE-') ? [person.staffNo.slice(5)] : []);
+    if (!recordIds.length) return null;
+    const rows = await this.base.batchGet('staff', recordIds);
+    const matches = rows.map(row => this.person(row)).filter(person =>
+      person.status === 'active' && normalizeEmployeePhone(person.phone) === phone);
+    if (matches.length !== 1) return null;
+    await this.people(rows);
+    return (await this.db.select().from(staff).where(and(eq(staff.id, matches[0].id!), eq(staff.status, 'active'))).limit(1))[0] ?? null;
+  }
   private async all(key:'projects'|'staff'|'grids'|'providers'|'contracts', _name:string) {
     const rows:BaseRow[]=[];let cursor:string|undefined;
     do {const page=await this.base.search(key,[],undefined,cursor,500);rows.push(...(page.items??[]));const next=page.has_more?page.page_token:undefined;if(next&&next===cursor)throw new ServiceUnavailableException('基础资料分页异常');cursor=next;}while(cursor);

@@ -1,3 +1,4 @@
+import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-upload';
 import { SubmissionFeedback, type SubmissionIssue } from './SubmissionFeedback';
 import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
 import { CheckinAction } from './CheckinAction';
@@ -7,9 +8,7 @@ import {constructionMissingItems,constructionSubmitErrors,constructionNodeComple
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
-import { getDataloom } from '@lark-apaas/client-toolkit/dataloom';
-import { getDefaultBucketId } from '@lark-apaas/client-toolkit/tools/storage';
+import { customerPageUrl } from '@client/src/employee-auth/employee-links';
 import QRCode from 'qrcode';
 import { toast } from 'sonner';
 import {
@@ -94,7 +93,7 @@ export default function ConstructionExecutionPanel({
   }, [doc?.state.submittedAt, doc?.needsCustomer, signed]);
   const token = doc?.state.customerToken;
   const acceptanceUrl = token
-    ? resolveAppUrl(`/delivery/construction-acceptance/${ticket.id}/${token}`)
+    ? customerPageUrl(`/delivery/construction-acceptance/${ticket.id}/${token}`)
     : '';
   useEffect(() => {
     let active = true;
@@ -153,11 +152,8 @@ export default function ConstructionExecutionPanel({
   useEffect(()=>{if(stage!=='customer'){qrAttempted.current=false;return;}if(!readOnly&&!reviewAccess&&ticket.currentNode==='construction'&&!doc?.state.completedAt&&!['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)&&doc?.needsCustomer&&!doc.state.customerToken&&!doc.state.customerReceivedAt&&!mutation.isPending&&!qrAttempted.current){qrAttempted.current=true;mutation.mutate({action:'qr',revision:doc.revision});}},[stage,doc?.needsCustomer,doc?.state.customerToken,doc?.state.completedAt,readOnly,reviewAccess,ticket.currentNode,ticket.status,mutation.isPending]);
   const upload = useMutation({
     mutationFn: async ({ category, file }: { category: string; file: File }) => {
-      const store = await getDataloom(),
-        path = `construction/${ticket.id}/${crypto.randomUUID()}-${file.name.replace(/[^\p{L}\p{N}._-]/gu, '_')}`;
-      const result = await store.storage
-        .from(getDefaultBucketId())
-        .uploadFile(file, { filePath: path });
+      const path = `construction/${ticket.id}/${crypto.randomUUID()}-${file.name.replace(/[^\p{L}\p{N}._-]/gu, '_')}`;
+      const result = await uploadEmployeeAwareFile(file,path);
       if (result.error !== null) throw result.error;
       if (!result.data?.download_url) throw new Error('上传未返回有效地址');
       return {

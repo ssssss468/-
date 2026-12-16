@@ -6,7 +6,7 @@ import { requireAdminAccess } from '../service-center/admin-access';
 import { sendWorkPhoto } from './work-orders.controller';
 import { WorkOrdersService } from './work-orders.service';
 
-@Controller('api/work-archive')
+@Controller(['api/work-archive', 'openapi/employee/work-archive'])
 @NeedLogin()
 export class WorkArchiveController {
   constructor(private readonly orders: WorkOrdersService) {}

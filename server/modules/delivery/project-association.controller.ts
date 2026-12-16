@@ -2,7 +2,7 @@ import {Controller,Get,Post,Param,Req,Body,Query} from '@nestjs/common';
 import {NeedLogin,CanRole} from '@lark-apaas/fullstack-nestjs-core';
 import type {Request} from 'express';
 import {ProjectAssociationService} from './project-association.service';
-@Controller('api/delivery-migrated/project-association') @NeedLogin()
+@Controller(['api/delivery-migrated/project-association', 'openapi/employee/delivery-migrated/project-association']) @NeedLogin()
 export class ProjectAssociationController {
  constructor(private readonly service:ProjectAssociationService){}
  @Get('config') @CanRole(['aiservice_admin']) config(){return this.service.config();}

@@ -10,7 +10,7 @@ import { NeedLogin, CanRole } from '@lark-apaas/fullstack-nestjs-core';
 import { SubsystemCatalogService } from '../../../../service-center/subsystem-catalog.service';
 import { ListQueryDto } from '../../../../service-center/service-center.dto';
 
-@Controller('api/delivery-migrated/subsystem-management')
+@Controller(['api/delivery-migrated/subsystem-management', 'openapi/employee/delivery-migrated/subsystem-management'])
 @NeedLogin()
 export class SubsystemController {
   constructor(private readonly catalog: SubsystemCatalogService) {}
