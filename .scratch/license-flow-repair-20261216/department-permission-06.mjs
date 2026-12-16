@@ -1,0 +1,3 @@
+const task=await useTaskSpace('ais-license-department-permission-20261216');const page=task.page('p1');
+const evidence={at:new Date().toISOString(),url:await page.url(),text:await page.evaluate(()=>document.body.innerText),pendingVersion:'0.0.11',pendingVersionId:'7719758825217182989',permissionAdditionBlockedByReview:true,permissionRequestSubmitted:false};
+const fs=await import('node:fs/promises');await fs.writeFile('C:/Users/AZP-G0568/.codex/worktrees/ais-license-repair/aiservice-src/.scratch/license-flow-repair-20261216/department-permission-blocker.json',JSON.stringify(evidence,null,2));console.log({pendingVersion:evidence.pendingVersion,permissionAdditionBlockedByReview:true});

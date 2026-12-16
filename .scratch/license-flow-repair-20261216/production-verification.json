@@ -1,0 +1,114 @@
+{
+  "at": "2026-12-16T05:03:45.925Z",
+  "mode": "authenticated read-only and preflight, no business writes",
+  "checks": [
+    {
+      "name": "configuration",
+      "status": 200,
+      "writesEnabled": true,
+      "approvalTypes": [
+        {
+          "applyType": 0,
+          "configured": true
+        },
+        {
+          "applyType": 1,
+          "configured": true
+        },
+        {
+          "applyType": 2,
+          "configured": true
+        },
+        {
+          "applyType": 3,
+          "configured": true
+        }
+      ]
+    },
+    {
+      "name": "approval-fields",
+      "type": 0,
+      "status": 200,
+      "approvalName": "常规软件授权流程",
+      "fields": 41
+    },
+    {
+      "name": "approval-fields",
+      "type": 1,
+      "status": 200,
+      "approvalName": "常规软件授权流程",
+      "fields": 41
+    },
+    {
+      "name": "approval-fields",
+      "type": 2,
+      "status": 200,
+      "approvalName": "平台功能申请流程",
+      "fields": 32
+    },
+    {
+      "name": "approval-fields",
+      "type": 3,
+      "status": 200,
+      "approvalName": "开放平台接口申请",
+      "fields": 18
+    },
+    {
+      "name": "options",
+      "status": 201,
+      "softwareCount": 17,
+      "companySource": {
+        "status": "unavailable",
+        "kind": "legacy-license-company",
+        "checkedAt": "2026-12-16T05:03:47.398Z",
+        "message": "服务单位目录读取失败，请重试。持续失败时请管理员检查旧授权目录连接和只读认证。"
+      }
+    },
+    {
+      "name": "list",
+      "status": 201,
+      "total": 0
+    },
+    {
+      "name": "directory",
+      "kind": "user",
+      "status": 201,
+      "items": 1,
+      "keys": [
+        "items",
+        "message"
+      ]
+    },
+    {
+      "name": "directory",
+      "kind": "department",
+      "status": 201,
+      "items": 0,
+      "keys": [
+        "items",
+        "message"
+      ]
+    },
+    {
+      "name": "preflight",
+      "status": 201,
+      "missing": [
+        "艾服务申请人联系方式",
+        "艾服务申请人所属部门/单位信息",
+        "软件类型",
+        "注册类型"
+      ],
+      "errors": []
+    }
+  ],
+  "bundle": {
+    "scripts": [
+      "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/8f5d7b989d9c319a9de7864392ecbc381c525655/client/assets/index-DMBdCsub.js"
+    ],
+    "manualCompany": true,
+    "authorization": true,
+    "dynamicFields": true,
+    "resubmit": true,
+    "approvalResultEndpoint": true
+  }
+}
