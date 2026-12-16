@@ -1,4 +1,5 @@
 import { briefingFile } from '../../../BriefingFile';
+import DeliveryReadonlyFields from '../../../DeliveryReadonlyFields';
 import { debugModeLabel } from '@shared/delivery-source/debug-mode';
 import { useEffect, useRef, useState } from 'react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
@@ -49,6 +50,7 @@ import {
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { UserDisplay } from '@client/src/delivery/legacy/components/business-ui/user-display';
 import DeliveryLocationPicker, { type PickedLocation } from './DeliveryLocationPicker';
+import DeliveryProviderTransferFields from './DeliveryProviderTransferFields';
 
 interface ResolvedAddress {
   province: string;
@@ -273,6 +275,7 @@ function DeliveryFieldsForm({
       ? ACCEPTANCE_REQUIREMENT_LABELS[document.source.acceptanceRequirement]
       : '—',
   ];
+  if (!editing) return <DeliveryReadonlyFields document={document}/>;
   return (
     <>
       <Form {...form}>
@@ -600,6 +603,19 @@ export default function DeliveryFieldsPanel({
   if (!query.data) return null;
   return (
     <div className="grid gap-4">
+      <Card className="shadow-none">
+        <CardHeader className="p-5">
+          <CardTitle className="text-sm">服务商信息</CardTitle>
+        </CardHeader>
+        <CardContent className="p-5 pt-0">
+          <DeliveryProviderTransferFields
+            document={query.data}
+            refresh={async () => {
+              await query.refetch({ throwOnError: true });
+            }}
+          />
+        </CardContent>
+      </Card>
       <DeliveryFieldsForm
         key={`${ticket.id}-${query.data.revision}-${JSON.stringify(query.data.source)}`}
         document={query.data}

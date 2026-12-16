@@ -153,6 +153,8 @@ export default function ProviderAssignmentPage() {
     queryKey: ['provider-assignment-details', id, q.data?.revision],
     queryFn: async () => (await http.get<Details>(api + '/' + id + '/details')).data,
     enabled: detailsOpen && !!q.data,
+    staleTime: 0,
+    refetchOnMount: 'always',
     retry: false,
   });
   const providerFetcher = useCallback(
@@ -378,7 +380,7 @@ export default function ProviderAssignmentPage() {
       <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
         <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-4xl">
           <DialogHeader><DialogTitle>工单信息</DialogTitle></DialogHeader>
-          {details.isLoading ? <Skeleton className="h-64 w-full"/> : details.isError ? <p role="alert">{getApiErrorMessage(details.error)}</p> : details.data ? <ProviderAssignmentDetails data={details.data}/> : null}
+          {details.isFetching ? <Skeleton className="h-64 w-full"/> : details.isError ? <div className="space-y-3"><p role="alert">{getApiErrorMessage(details.error)}</p><Button variant="outline" onClick={()=>void details.refetch()}>重试读取工单</Button></div> : details.data ? <ProviderAssignmentDetails data={details.data}/> : null}
         </DialogContent>
       </Dialog>
     </main>

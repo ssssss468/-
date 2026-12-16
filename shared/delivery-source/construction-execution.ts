@@ -46,6 +46,11 @@ export const constructionStateSchema = z
     review: constructionReviewSchema.nullable().default(null),
     briefing: briefingState.default(() => briefingState.parse({})),
     draft: constructionDraftSchema.default(() => constructionDraftSchema.parse({})),
+    draftSaves: z.array(z.object({
+      savedAt: z.string(),
+      revision: z.number().int().nonnegative(),
+      draft: constructionDraftSchema,
+    })).default([]),
     arrivalHistory,
     submittedBudget: z.array(budgetItem).optional(),
     submissions: z.array(z.object({

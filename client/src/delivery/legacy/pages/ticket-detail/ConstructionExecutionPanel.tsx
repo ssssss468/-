@@ -1,4 +1,5 @@
 import { SubmissionFeedback, type SubmissionIssue } from './SubmissionFeedback';
+import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
 import { CheckinAction } from './CheckinAction';
 import { ArrivalRecord } from './ArrivalRecord';
 import { useExecutionGuard, type ExecutionGuard } from './useExecutionGuard';
@@ -29,6 +30,16 @@ import { TicketAttachment } from './TicketAttachment';
 import { formatDateTime } from '../tickets/format';
 import AppointmentStep from './AppointmentStep';
 import { NodeCompletionStatus } from './NodeCompletionStatus';
+import { ConstructionSaveHistory } from './ConstructionSaveHistory';
+
+function materialsFailureMessage(error: unknown) {
+  const status = (error as { response?: { status?: number } } | null)?.response?.status;
+  const reason = getErrorMessage(error, '请求失败或超时，保存结果尚未确认');
+  const conflict = status === 409 || /工单已更新|版本|冲突|revision/i.test(reason);
+  return conflict
+    ? '工单已更新，本地草稿仍保留在当前页面。请先读取最新保存记录，核对后再暂存；请勿直接刷新或关闭页面。'
+    : `${reason}。本地草稿仍保留在当前页面，请先读取最新保存记录确认结果，再重试；请勿直接刷新或关闭页面。`;
+}
 
 export default function ConstructionExecutionPanel({
   ticket,
@@ -125,10 +136,18 @@ export default function ConstructionExecutionPanel({
         setQrOpen(true);
       }
       if(body.action!=='qr' && body.action!=='appointment')toast.success(
-        body.action === 'save' ? '暂存成功' : body.action === 'submit' ? '提交成功，已进入施工审核' : body.action === 'sign' ? '已签到' : '已保存',
+        body.action === 'save' ? '暂存成功，可次日继续填写；完成后仍需正式提交' : body.action === 'submit' ? '提交成功，已进入施工审核' : body.action === 'sign' ? '已签到' : '已保存',
       );
     },
-    onError: (error, body) => { if(body.action==='correctArrival'||body.action==='sign'||body.action==='submit')void query.refetch(); if (body.action !== 'appointment') toast.error(getErrorMessage(error, '施工操作失败')); },
+    onError: (error, body) => {
+      if (body.action === 'save' || body.action === 'progress' || body.action === 'submit') {
+        setDirty(true);
+        toast.error(materialsFailureMessage(error));
+        return;
+      }
+      if (body.action === 'correctArrival' || body.action === 'sign') void query.refetch();
+      if (body.action !== 'appointment') toast.error(getErrorMessage(error, '施工操作失败'));
+    },
   });
   const qrAttempted=useRef(false);
   useEffect(()=>{if(stage!=='customer'){qrAttempted.current=false;return;}if(!readOnly&&doc?.needsCustomer&&!doc.state.customerToken&&!doc.state.customerReceivedAt&&!mutation.isPending&&!qrAttempted.current){qrAttempted.current=true;mutation.mutate({action:'qr',revision:doc.revision});}},[stage,doc?.needsCustomer,doc?.state.customerToken,readOnly,mutation.isPending]);
@@ -145,7 +164,7 @@ export default function ConstructionExecutionPanel({
         category,
         file: {
           name: file.name,
-          url: resolveAppUrl(result.data.download_url),
+          url: deliveryStorageUrl(result.data.download_url, window.location.origin),
           filePath: result.data.file_path ?? path,
         },
       };
@@ -189,7 +208,7 @@ export default function ConstructionExecutionPanel({
         <Skeleton className="h-64 w-full" />
       </div>
     );
-  if ((query.isError && stage !== 'appointment') || !doc || !draft)
+  if ((query.isError && stage !== 'appointment' && !dirty) || !doc || !draft)
     return (
       <div className="rounded-lg border p-4">
         <p className="text-sm text-destructive">
@@ -269,7 +288,7 @@ export default function ConstructionExecutionPanel({
               ? '当前仅可查看预约时间。' : ''}
           save={command => mutation.mutateAsync(command)}
           read={async () => (await query.refetch({ throwOnError: true })).data!}
-          next="下一步：签到" onNext={() => setStage('sign')} />
+        />
       )}
       {stage === 'sign' ? (
         <div className="space-y-3">
@@ -361,6 +380,7 @@ export default function ConstructionExecutionPanel({
             ))}
         </div>
       ) : null}
+      <ConstructionSaveHistory document={doc} />
       {materials && (doc.state.submissions?.length ?? 0) > 0 && (
         <section className="space-y-3 border-t pt-4">
           <h3 className="font-medium">施工提交记录</h3>
@@ -412,9 +432,17 @@ export default function ConstructionExecutionPanel({
           )}
           <p role="status" className="text-sm text-muted-foreground">
             {mutation.isPending ? (mutation.variables?.action === 'submit' ? '正在提交…' : '正在保存…')
-              : mutation.isError && ['save','submit'].includes(mutation.variables?.action ?? '') ? '操作失败，当前资料已保留，请重试。'
-              : dirty ? '资料有变更，尚未暂存' : mutation.isSuccess && mutation.variables.action === 'save' ? '资料已暂存' : '暂存后可稍后继续填写'}
+              : mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') ? materialsFailureMessage(mutation.error)
+              : dirty ? '资料有变更，尚未暂存' : mutation.isSuccess && mutation.variables.action === 'save' ? '资料已暂存，可次日继续填写；完成后仍需正式提交' : '暂存后可次日继续填写，完成后仍需正式提交'}
           </p>
+          {mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') && (
+            <div className="space-y-2">
+              <Button variant="outline" disabled={busy || query.isFetching} onClick={() => void query.refetch()}>
+                {query.isFetching ? '正在读取…' : '读取最新保存记录'}
+              </Button>
+              {query.isError && <p role="alert" className="text-sm text-destructive">最新记录读取失败，本地草稿仍保留，请重试读取。</p>}
+            </div>
+          )}
           <div className="flex gap-2">
             <Button variant="outline" className="min-h-11 flex-1" disabled={busy}
               onClick={() => saveMaterials('save')}>暂存</Button>

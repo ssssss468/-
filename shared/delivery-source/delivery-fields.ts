@@ -228,6 +228,18 @@ export const manualDeliveryCreateSchema = z
         path: ['values', 'constructionStaffId'],
         message: '施工服务商由外部派单后回填，不能在创建时指定',
       });
+    if (body.values.debugStaffId)
+      context.addIssue({
+        code: 'custom',
+        path: ['values', 'debugStaffId'],
+        message: '调试服务商在工单创建后回填，不能在创建时指定',
+      });
+    if (body.values.assistDebugStaffId)
+      context.addIssue({
+        code: 'custom',
+        path: ['values', 'assistDebugStaffId'],
+        message: '协助调试服务商在工单创建后回填，不能在创建时指定',
+      });
     if (
       body.values.subsystemIds.length ||
       body.values.subsystemCounts.length ||
@@ -303,6 +315,15 @@ export interface DeliveryFieldDocument {
   surveyAttachments: ContractDeliverySource['surveyAttachments'];
   source: ContractDeliverySource;
   values: DeliveryFieldValues;
+  providerStaffNames: {
+    constructionStaffName: string | null;
+    debugStaffName: string | null;
+    assistDebugStaffName: string | null;
+  };
+  constructionTransferState: {
+    canTransfer: boolean;
+    reason: string;
+  };
   subsystems: DeliverySubsystem[];
   missingFields: string[];
 }

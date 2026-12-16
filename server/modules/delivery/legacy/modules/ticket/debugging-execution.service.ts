@@ -19,6 +19,7 @@ import { TicketSupportService,type TicketRow } from './ticket-support.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import {resolveCheckinAddress} from './amap-checkin-address';
 import {debuggingInspectionContext} from './debugging-inspection-context';
+import {mobileWorkInfo,mobileWorkStaffIds} from './mobile-work.info';
 const SNAPSHOT='调试执行快照';
 export const DEBUG_ACTION_LABELS={correctArrival:'更正调试到场时间',appointment:'填写调试预约上门时间',depart:'调试出发打卡',sign:'调试到场打卡',return:'回程打卡（回到驻点）',save:'保存调试草稿',temporary:'暂存签退',task:'保存调试阶段结果',receipt:'提交验收回单',review:'调试内部审核',customer:'客户提交评价'};
 @Injectable() export class DebuggingExecutionService {
@@ -34,7 +35,7 @@ export const DEBUG_ACTION_LABELS={correctArrival:'更正调试到场时间',appo
  const inspectionContext=debuggingInspectionContext({ticketId:id,needConstruction:fields.needConstruction,constructionStaffType:constructionActor?.staffType,constructionExecution:row.constructionExecution});
  const state=await this.state(id);
  this.normalizeInspectionNotes(state.draft.values);
- return {ticketId:id,revision:row.deliveryRevision??0,status:row.currentNode==='acceptance'?'completed':row.status,currentNode:row.currentNode,state,canEdit,inspectionContext,fields:manager?fields:{ticketId:id,revision:fields.revision,contractId:null,contractNo:null,projectId:fields.projectId,projectName:fields.projectName,projectAddress:fields.projectAddress,projectManagerName:null,erpOrderNo:null,needConstruction:null,debugMode:fields.debugMode,surveyTicketNo:null,materialRows:[],surveyAttachments:fields.surveyAttachments.map(({name,url})=>({name,url})),source:contractDeliverySourceSchema.parse({acceptanceRequirement:fields.source.acceptanceRequirement}),values:deliveryFieldValuesSchema.parse({debugStaffId:fields.values.debugStaffId,subsystemIds:fields.values.subsystemIds}),subsystems:fields.subsystems.map(s=>({...s,contractId:''})),missingFields:[]}};}
+ return {ticketId:id,revision:row.deliveryRevision??0,status:row.currentNode==='acceptance'?'completed':row.status,currentNode:row.currentNode,state,canEdit,inspectionContext,fields:manager?fields:{ticketId:id,revision:fields.revision,contractId:null,contractNo:null,projectId:fields.projectId,projectName:fields.projectName,projectAddress:fields.projectAddress,projectManagerName:null,erpOrderNo:null,needConstruction:null,debugMode:fields.debugMode,surveyTicketNo:null,materialRows:[],surveyAttachments:fields.surveyAttachments.map(({name,url})=>({name,url})),source:contractDeliverySourceSchema.parse({acceptanceRequirement:fields.source.acceptanceRequirement}),values:deliveryFieldValuesSchema.parse({debugStaffId:fields.values.debugStaffId,subsystemIds:fields.values.subsystemIds}),subsystems:fields.subsystems.map(s=>({...s,contractId:''})),missingFields:[],providerStaffNames:{constructionStaffName:null,debugStaffName:null,assistDebugStaffName:null},constructionTransferState:{canTransfer:false,reason:'请通过工单信息办理施工转派'}}};}
  private normalizeInspectionNotes(values:Record<string,string>){
   if(values.equipmentConsistent!=='不一致')delete values.inconsistentNote;
   if(!['非我司施工不合格','我司施工不合格'].includes(values.constructionResult))delete values.abnormalNote;
@@ -182,8 +183,40 @@ export const DEBUG_ACTION_LABELS={correctArrival:'更正调试到场时间',appo
   const options=await this.db.select({id:staff.id,name:staff.name}).from(staff).where(eq(staff.status,'active')).orderBy(staff.name);
   return {ticketId:id,revision:row.deliveryRevision??0,canAssist,canReassignNotify,debugStaffId:values.debugStaffId,debugStaffName:name(values.debugStaffId),assistDebugStaffId:values.assistDebugStaffId,assistDebugStaffName:name(values.assistDebugStaffId),options};
  }
+ private assistEligible(row:TicketRow){
+  return row.ticketType==='delivery'&&!!row.projectId&&row.dispatchMode!=='none'&&['construction','debugging'].includes(row.currentNode??'')&&!['pending_dispatch','pending_project','completed','closed','cancelled'].includes(row.status);
+ }
+ async triggerAssistDispatch(id:string,input:unknown,user:string,manager=false){
+  const body=z.object({revision:z.number().int().nonnegative(),requestId:z.string().uuid()}).strict().safeParse(input);
+  if(!body.success)throw new BadRequestException('协助调试派单参数不正确');
+  await this.assistInfo(id,user,manager);
+  const row=await this.support.getTicketOrThrow(id);
+  if(!this.assistEligible(row))throw new BadRequestException('当前工单不可发起协助调试派单');
+  if(!this.debugNotifications)throw new BadRequestException('协助调试通知未配置');
+  const current=await this.debugNotifications.getAssistDispatch(id);
+  if(current?.dispatch.requestId!==body.data.requestId){
+   if(body.data.revision!==(row.deliveryRevision??0))throw new ConflictException('工单已更新，请刷新后重试');
+   await this.db.transaction(async tx=>{
+    const updated=await tx.update(ticket).set({deliveryRevision:body.data.revision+1,updatedAt:new Date(),updatedBy:user}).where(and(eq(ticket.id,id),sql`COALESCE(${ticket.deliveryRevision},0)=${body.data.revision}`)).returning({id:ticket.id});
+    if(!updated.length)throw new ConflictException('工单已更新，请刷新后重试');
+    await this.debugNotifications!.enqueueAssistDispatch(tx,id,user,body.data.requestId);
+    await tx.insert(ticketLog).values({ticketId:id,operator:user,action:'debugging_assist_dispatch',content:'模拟施工管理系统触发协助调试群派单，尚未指定协助人'});
+   });
+  }
+  await this.debugNotifications.deliver(id);
+  const result=await this.debugNotifications.getAssistDispatch(id);
+  return {requestId:body.data.requestId,state:result?.job.state??'pending'};
+ }
+ async assistDispatchInfo(id:string,requestId:string,user:string,manager=false){
+  const info=await this.assistInfo(id,user,manager),row=await this.support.getTicketOrThrow(id);
+  const current=await this.debugNotifications?.getAssistDispatch(id);
+  const state=!current||current.dispatch.requestId!==requestId?'expired':current.job.state==='completed'?'completed':!this.assistEligible(row)||current.job.state==='cancelled'?'expired':'pending';
+  const doc=await this.fields.get(id),ids=mobileWorkStaffIds(row,doc.values);
+  const names=await this.support.loadStaffNames([...new Set(Object.values(ids).filter((value):value is string=>!!value))]);
+  return {...info,state,assigneeName:state==='completed'?current?.dispatch.assigneeName:null,work:{ticketNo:row.ticketNo,createdAt:row.createdAt.toISOString(),projectName:doc.projectName,serviceAddress:doc.values.serviceAddress||row.serviceAddress||doc.projectAddress,context:{title:row.title,status:row.status,currentNode:row.currentNode},info:mobileWorkInfo(row,doc,names,{debugging:await this.state(id),canViewAcceptanceFiles:true})}};
+ }
  async assist(id:string,input:unknown,user:string,manager=false){
-  const parsed=z.object({revision:z.number().int().nonnegative(),staffId:z.string().trim().min(1,'请选择协助调试服务商').max(64)}).strict().safeParse(input);
+  const parsed=z.object({revision:z.number().int().nonnegative(),staffId:z.string().trim().min(1,'请选择协助调试服务商').max(64),requestId:z.string().uuid().optional()}).strict().safeParse(input);
   if(!parsed.success)throw new BadRequestException(parsed.error.issues[0]?.message??'协助调试服务商参数不正确');
   await this.assistInfo(id,user,manager);
   const row=await this.support.getTicketOrThrow(id),revision=row.deliveryRevision??0;
@@ -191,8 +224,14 @@ export const DEBUG_ACTION_LABELS={correctArrival:'更正调试到场时间',appo
   if(!row.projectId||row.dispatchMode==='none'||!['construction','debugging'].includes(row.currentNode??'')||['pending_dispatch','pending_project','completed','closed','cancelled'].includes(row.status))throw new BadRequestException('当前工单节点不可指派协助调试服务商');
   const [person]=await this.db.select().from(staff).where(eq(staff.id,parsed.data.staffId));if(!person||person.status!=='active')throw new BadRequestException('请选择启用中的实际执行人员');
   if(!this.debugNotifications)throw new BadRequestException('协助调试通知未配置');
+  const dispatch=parsed.data.requestId?await this.debugNotifications.getAssistDispatch(id):null;
+  if(parsed.data.requestId&&(!dispatch||dispatch.dispatch.requestId!==parsed.data.requestId||['completed','cancelled'].includes(dispatch.job.state)))throw new ConflictException('派单已办理或失效，请打开最新群派单');
   const values=readDeliveryFieldValues(row.deliveryFields??{});values.assistDebugStaffId=person.id;
   await this.db.transaction(async tx=>{
+   if(dispatch){
+    const completed=await this.debugNotifications!.completeAssistDispatch(tx,dispatch,person.name);
+    if(!completed.length)throw new ConflictException('派单状态已更新，请刷新后重试');
+   }
    const updated=await tx.update(ticket).set({deliveryFields:values,deliveryRevision:revision+1,updatedAt:new Date(),updatedBy:user}).where(and(eq(ticket.id,id),sql`COALESCE(${ticket.deliveryRevision},0)=${revision}`)).returning({id:ticket.id});
    if(!updated.length)throw new ConflictException('工单已被其他人修改，请刷新后重试');
    await this.debugNotifications!.enqueueAssist(tx,id,person.id,user,revision+1);

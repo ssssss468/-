@@ -1,0 +1,22 @@
+{
+  "at": "2026-12-16T06:32:03.966Z",
+  "ticketNo": "SC-202612-063",
+  "files": [
+    {
+      "name": "TEST-ui-upload-only.png",
+      "url": "https://m9odojouw5.feishuapp.com/spark/app/app_17jva2s4uvj/runtime/api/v1/storage/object/bucket_aadlbeayq2qdi/construction%2F0e25751b-0f74-4dee-ab37-b9ce727b37b9%2F8c416a24-64f6-44aa-8675-7d4cfea002ff-TEST-ui-upload-only.png"
+    },
+    {
+      "name": "TEST-pc-h5-attachment-readback.png",
+      "url": "https://m9odojouw5.feishuapp.com/spark/app/app_17jva2s4uvj/runtime/api/v1/storage/object/bucket_aadlbeayq2qdi/construction%2F0e25751b-0f74-4dee-ab37-b9ce727b37b9%2F2b16431d-8034-4b0e-8b22-f78bb5d810b3-TEST-pc-h5-attachment-readback.png"
+    }
+  ],
+  "checks": [
+    "真实存储上传明确标为TEST的界面截图",
+    "H5暂存并重开保留新附件",
+    "PC轨迹回读新旧附件正确存储链接",
+    "PC无上传入口",
+    "测试新增引用已通过H5移除并暂存重开验证"
+  ],
+  "boundary": "该PNG仅验证附件链路，不是现场施工证据。新增上传对象保留存储，工单引用已恢复。"
+}

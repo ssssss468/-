@@ -93,7 +93,9 @@ function checkViews(historic){
   const panel=load('legacy/pages/ticket-detail/DeliveryFieldsPanel'), mobile=load('legacy/pages/m/components/WorkInfoDetails');
   Module._load = original;
   for(const values of [historic,readDeliveryFieldValues({constructionProjectList:one.title})]){
-    const document={values,source:{},materialRows:[],subsystems:[],revision:1};
+    const document={values,source:{},materialRows:[],subsystems:[],missingFields:[],revision:1,
+      providerStaffNames:{constructionStaffName:null,debugStaffName:null,assistDebugStaffName:null},
+      constructionTransferState:{canTransfer:false,reason:'测试'}};
     const pageData={...values,needsDebug:true,job:{state:'complete'}};
     const currentValues=values;
     Object.defineProperty(pageData,'debugProjectList',{get:()=>currentValues===historic?historic.debugProjectList:currentValues.debugProjectList,enumerable:true});
