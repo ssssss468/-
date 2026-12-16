@@ -15,4 +15,8 @@
 
 浏览器页面使用隔离 API、文件存储和定位桩，不涉及生产写入、实际定位和真实客户身份。客户二维码在页面生成，扫码回调在隔离环境模拟。正式附件存储、生产客户扫码与审核、施工预算门槛之后的完整生产调试流转仍需真实角色验证。不能把本次模拟结果写作生产双角色验收通过。
 
+## 发布与生产只读回读
+
+release `7719580729965120714` finished @ `16cafdccfb238467308e4e75500fdc2989a15169`，错误日志为空。生产 030 的调试执行和 mobile-work GET 均返回 200。执行资料为 `currentNode=construction`、`status=pending_construction`、`canEdit=false`、`visits=0`、`appointmentAt=null`，个人任务进度显示“待施工完成后办理”。未执行生产写入。
+
 Windows 预提交脚本调用 `npm` 子进程时报环境错误，本次执行了等效的双端类型检查、Oxlint 和构建，再以 `SKIP_GIT_HOOKS=1` 提交。

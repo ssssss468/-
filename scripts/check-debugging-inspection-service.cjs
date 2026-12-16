@@ -93,7 +93,7 @@ function fixture(options = {}) {
     {get:async() => structuredClone(fieldDoc)});
   service.actor = async user => ({
     id:user === 'worker' ? '11111111-1111-4111-8111-111111111111' : user === 'assistant' ? '33333333-3333-4333-8333-333333333333' : 'other-worker',
-    staffType:'internal_engineer',
+    staffType:options.executionStaffType ?? 'internal_engineer',
   });
   const get = (user='worker', manager=false) => service.get(row.id,user,manager);
   const send = (body,user='worker') => service.command(row.id,{revision:row.deliveryRevision,...body},user);
@@ -198,6 +198,35 @@ const completed = () => ({
   f = fixture({needConstruction:false,state:{...completed(),receiptAt:now}});
   await rejects(f.send({action:'save',draft:inspection()}),/已提交/);
   equal(f.snapshots.length,0);
+  f = fixture({needConstruction:false,state:completed(),executionStaffType:'provider_engineer'});
+  await f.send({action:'receipt'});
+  const fixedToken = f.state.customerToken;
+  equal(typeof fixedToken,'string');
+  await rejects(f.service.customer(f.row.id,'wrong-token'),/无效/);
+  await f.service.customer(f.row.id,fixedToken,'customer');
+  equal(f.row.status,'pending_internal_acceptance');
+  equal(f.state.done.includes('acceptance'),true);
+  const firstConfirmationCount=f.snapshots.length;
+  await f.service.customer(f.row.id,fixedToken,'customer');
+  equal(f.snapshots.length,firstConfirmationCount);
+  await f.service.command(f.row.id,{action:'review',revision:f.row.deliveryRevision,approve:false,note:'补齐资料'},'reviewer',true);
+  equal(f.state.customerToken,fixedToken);
+  equal(f.state.customerAt,null);
+  equal(f.state.receiptAt,null);
+  equal(f.state.done.includes('acceptance'),false);
+  equal((await f.service.customer(f.row.id,fixedToken)).receivedAt,null);
+  await rejects(f.service.customer(f.row.id,fixedToken,'customer'),/当前不可提交/);
+  await f.send({action:'receipt'});
+  equal(f.state.customerToken,fixedToken);
+  await f.service.customer(f.row.id,fixedToken,'customer');
+  equal(f.row.status,'pending_internal_acceptance');
+  await f.service.command(f.row.id,{action:'review',revision:f.row.deliveryRevision,approve:true,note:''},'reviewer',true);
+  equal(f.row.currentNode,'acceptance');
+  equal((await f.service.customer(f.row.id,fixedToken)).receivedAt,f.state.customerAt);
+  const approvedCount=f.snapshots.length;
+  await f.service.customer(f.row.id,fixedToken,'customer');
+  equal(f.snapshots.length,approvedCount);
+  equal(f.state.customerToken,fixedToken);
   console.log(`PASS: ${checks} real debugging service assertions with isolated persistence, construction evidence, permissions, lifecycle and review readback`);
 })().catch(error => {console.error(error);process.exitCode=1;});
 
