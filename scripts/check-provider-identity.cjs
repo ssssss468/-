@@ -256,5 +256,13 @@ async function check(name, run) {await run(); checks++; console.log('PASS ' + na
     test.bot.denied = true;
     await assert.rejects(test.transfer.externalInfo('order', 'request', 'operator'), /仅接收本单转派/);
   });
+  await check('same contact in both roles validates both provider scopes', async () => {
+    const current = fixture();
+    await assert.rejects(current.complete({
+      debugProviderId: '99999999-9999-4999-8999-999999999999',
+    }), /不属于已准入/);
+    assert.equal(current.data.ticket[0].status, 'pending_dispatch');
+  });
   console.log('PASS provider identity behavior ' + checks + ' cases');
 })().catch(error => {console.error(error); process.exitCode = 1;});
+

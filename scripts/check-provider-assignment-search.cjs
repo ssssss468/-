@@ -45,47 +45,10 @@ async function check() {
   assert.equal(page.items.length, 30);
   assert.equal(page.hasMore, true);
 
-  service.job = async () => ({ state: 'pending' });
-  service.member = async () => true;
-  service.refreshCard = async () => {};
-  service.debugNotifications = { deliver: async () => {} };
-  service.db = { transaction: async () => ({ success: true }) };
-  service.eligibleExternalStaff = async providerId => {
-    if (!providerId) throw new Error('person search must be provider-scoped');
-    return people.filter(person => person.providerId === providerId && person.name !== '停用人员');
-  };
-  const baseInput = {
-    revision: 1,
-    constructionProviderId: '11111111-1111-4111-8111-111111111111',
-    constructionStaffId: '44444444-4444-4444-8444-444444444444',
-    debugProviderId: '',
-    debugStaffId: '',
-    constructionChecklistUrl: 'https://akeparking.feishu.cn/docs/checklist',
-    constructionProjectList: '施工资料',
-    constructionProjectListUrl: 'https://akeparking.feishu.cn/file/construction.pdf',
-    debugProjectList: '',
-    debugProjectListUrl: undefined,
-  };
-  await assert.rejects(
-    service.complete('ticket', { ...baseInput, constructionProviderId: '' }, 'user'),
-    /请选择施工服务商/,
-  );
-  await assert.rejects(
-    service.complete('ticket', { ...baseInput, constructionStaffId: '55555555-5555-4555-8555-555555555555' }, 'user'),
-    /所选人员不属于已准入服务商的启用联系人/,
-  );
-  await assert.rejects(
-    service.complete('ticket', { ...baseInput, debugProviderId: '', debugStaffId: '44444444-4444-4444-8444-444444444444' }, 'user'),
-    /请先选择调试服务商/,
-  );
-  await assert.rejects(
-    service.complete('ticket', { ...baseInput, debugProviderId: '22222222-2222-4222-8222-222222222222', debugStaffId: '44444444-4444-4444-8444-444444444444' }, 'user'),
-    /所选人员不属于已准入服务商的启用联系人/,
-  );
-  await assert.doesNotReject(service.complete('ticket', baseInput, 'user'));
   console.log('PASS provider and personnel fuzzy search, paging, provider scoping');
 }
 check().catch(error => { console.error(error); process.exitCode = 1; });
+
 
 
 
