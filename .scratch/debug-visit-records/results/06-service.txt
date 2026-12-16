@@ -2,55 +2,55 @@ TAP version 13
 # Subtest: two trips retain four independent points, save snapshots, attachments, actor and task progress
 ok 1 - two trips retain four independent points, save snapshots, attachments, actor and task progress
   ---
-  duration_ms: 556.2996
+  duration_ms: 312.6474
   type: 'test'
   ...
 # Subtest: legacy saves show an empty explanation, a stable ordinal, and the actual then-current draft
 ok 2 - legacy saves show an empty explanation, a stable ordinal, and the actual then-current draft
   ---
-  duration_ms: 14.6905
+  duration_ms: 8.0626
   type: 'test'
   ...
 # Subtest: review return retains past saves; receipt only permits travel, reviewer and assistant cannot write
 ok 3 - review return retains past saves; receipt only permits travel, reviewer and assistant cannot write
   ---
-  duration_ms: 37.1158
+  duration_ms: 38.6069
   type: 'test'
   ...
 # Subtest: concurrent matching deliveries append once; two distinct saves on one revision preserve the winner
 ok 4 - concurrent matching deliveries append once; two distinct saves on one revision preserve the winner
   ---
-  duration_ms: 16.8492
+  duration_ms: 17.7218
   type: 'test'
   ...
 # Subtest: old order-level return is attributed only to a provable visit
 ok 5 - old order-level return is attributed only to a provable visit
   ---
-  duration_ms: 7.9292
+  duration_ms: 9.2856
   type: 'test'
   ...
 # Subtest: final receipt locks draft but allows explicit located checkout and return with no new save
 ok 6 - final receipt locks draft but allows explicit located checkout and return with no new save
   ---
-  duration_ms: 38.8494
+  duration_ms: 35.5177
   type: 'test'
   ...
 # Subtest: manual missing punches preserve original facts, order across midnight and visit locks
 ok 7 - manual missing punches preserve original facts, order across midnight and visit locks
   ---
-  duration_ms: 28.5518
+  duration_ms: 37.5443
   type: 'test'
   ...
 # Subtest: missing arrival belongs to an existing departure, has no coordinates and supports the next visit
 ok 8 - missing arrival belongs to an existing departure, has no coordinates and supports the next visit
   ---
-  duration_ms: 31.688
+  duration_ms: 20.1759
   type: 'test'
   ...
 # Subtest: hours are personal, versioned and hidden from normal execution and customers
 ok 9 - hours are personal, versioned and hidden from normal execution and customers
   ---
-  duration_ms: 72.6019
+  duration_ms: 39.3687
   type: 'test'
   ...
 1..9
@@ -61,4 +61,4 @@ ok 9 - hours are personal, versioned and hidden from normal execution and custom
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 6164.0769
+# duration_ms 4384.5603

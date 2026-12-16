@@ -1,2 +1,2 @@
 >  SWC  Running...
-Successfully compiled: 185 files with swc (473.6ms)
+Successfully compiled: 187 files with swc (584.3ms)

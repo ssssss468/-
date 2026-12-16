@@ -447,11 +447,6 @@
       ],
       [
         "GET",
-        "/api/delivery-migrated/debugging/tickets/order-1/assist-debug",
-        200
-      ],
-      [
-        "GET",
         "/api/delivery-migrated/delivery/tickets/order-1/subsystem-association",
         200
       ],
@@ -720,14 +715,14 @@
     "snapshots": [
       {
         "summary": "A",
-        "visitId": "48f77758-c09c-44f9-bc36-3b272f74ac0e",
+        "visitId": "b0083f8c-a72f-40ff-ae44-8f9e2317f769",
         "at": "2026-12-15T10:00:00.003Z",
         "done": [],
         "actor": "worker"
       },
       {
         "summary": "A2",
-        "visitId": "48f77758-c09c-44f9-bc36-3b272f74ac0e",
+        "visitId": "b0083f8c-a72f-40ff-ae44-8f9e2317f769",
         "at": "2026-12-15T10:00:00.005Z",
         "done": [
           "training"
@@ -736,14 +731,14 @@
       },
       {
         "summary": "B",
-        "visitId": "3687d9bd-3515-4b48-923d-d036145209c8",
+        "visitId": "63c32576-8c77-472d-968c-045442857252",
         "at": "2026-12-16T10:00:00.002Z",
         "done": [],
         "actor": "worker"
       },
       {
         "summary": "退回后复核",
-        "visitId": "2375ecb5-6a62-4dab-a068-ebce5dcfcf8f",
+        "visitId": "6a754d21-a0bc-4e3a-87b0-5b7d456ea388",
         "at": "2026-12-16T10:00:00.015Z",
         "done": [
           "inspection",
