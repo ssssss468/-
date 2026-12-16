@@ -1,5 +1,7 @@
 # 审批通过后自动回填工单parkcode
 
+> 2026-12-16后续用户决定覆盖本文件“不推进调试节点”的条款。审批APPROVED且全部关联目标正式ParkCode回填成功、施工等前置满足后，未开始调试的任务进入待调试；已有执行与终态保留。最新规则、三票及验收见.scratch/debug-approval-readiness。实际许可文件和平台开通仍按原规则独立记录。
+
 Status: ready-for-agent
 
 执行状态为已开发上线。真实审批生产写入A20未验收，当前证据见verification.md。
