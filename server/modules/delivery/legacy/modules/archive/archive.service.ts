@@ -2,6 +2,7 @@ import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -136,9 +137,6 @@ const nextBusinessNo = (
   }, 0);
   return `${prefix}${String(maxSequence + 1).padStart(3, '0')}`;
 };
-
-const buildGridName = (province: string, city: string, district: string): string =>
-  `${province}${city}${district}服务网格`;
 
 const normalizePaging = (
   page?: number,
@@ -987,83 +985,16 @@ export class ArchiveService {
     );
   }
 
-  async createGrid(dto: SaveGridDto): Promise<ArchiveWriteResult> {
-    const province = dto.province.trim();
-    const city = dto.city.trim();
-    const district = dto.district.trim();
-    const name = textOrNull(dto.name) ?? buildGridName(province, city, district);
-
-    return this.insertWithNumberRetry(async () => {
-      const existing = await this.db
-        .select({ no: serviceGrid.gridNo })
-        .from(serviceGrid)
-        .where(like(serviceGrid.gridNo, `GRID-${formatYearMonth(new Date())}-%`));
-      const gridNo = await this.nextNo(
-        existing.map((row) => row.no),
-        'GRID',
-      );
-      const created = await this.db
-        .insert(serviceGrid)
-        .values({
-          gridNo,
-          province,
-          city,
-          district,
-          name,
-          staffId: dto.staffId ?? null,
-          backupStaffId: dto.backupStaffId ?? null,
-          isHq: dto.isHq ?? false,
-          status: dto.status ?? 'active',
-        })
-        .returning({ id: serviceGrid.id });
-      const row = created[0];
-      if (!row) throw new BadRequestException('服务网格创建失败');
-      return row;
-    }, '网格编号生成冲突，请刷新后重试');
+  async createGrid(_dto: SaveGridDto): Promise<ArchiveWriteResult> {
+    throw new ForbiddenException('服务网格由CRM统一维护，请从正式服务网格目录查看');
   }
 
-  async updateGrid(
-    id: string,
-    dto: SaveGridDto,
-  ): Promise<ArchiveWriteResult> {
-    const province = dto.province.trim();
-    const city = dto.city.trim();
-    const district = dto.district.trim();
-    const name = textOrNull(dto.name) ?? buildGridName(province, city, district);
-
-    const patch: Partial<typeof serviceGrid.$inferInsert> = {
-      province,
-      city,
-      district,
-      name,
-      staffId: dto.staffId ?? null,
-      backupStaffId: dto.backupStaffId ?? null,
-      isHq: dto.isHq ?? false,
-    };
-    if (dto.status !== undefined) patch.status = dto.status;
-
-    const updated = await this.db
-      .update(serviceGrid)
-      .set(patch)
-      .where(eq(serviceGrid.id, id))
-      .returning({ id: serviceGrid.id });
-    const row = updated[0];
-    if (!row) throw new NotFoundException('服务网格不存在');
-    return row;
+  async updateGrid(_id: string, _dto: SaveGridDto): Promise<ArchiveWriteResult> {
+    throw new ForbiddenException('服务网格由CRM统一维护，请从正式服务网格目录查看');
   }
 
-  async updateGridStatus(
-    id: string,
-    dto: ArchiveStatusDto,
-  ): Promise<ArchiveWriteResult> {
-    const updated = await this.db
-      .update(serviceGrid)
-      .set({ status: dto.status })
-      .where(eq(serviceGrid.id, id))
-      .returning({ id: serviceGrid.id });
-    const row = updated[0];
-    if (!row) throw new NotFoundException('服务网格不存在');
-    return row;
+  async updateGridStatus(_id: string, _dto: ArchiveStatusDto): Promise<ArchiveWriteResult> {
+    throw new ForbiddenException('服务网格由CRM统一维护，请从正式服务网格目录查看');
   }
 
   // ==================== 人员档案 ====================

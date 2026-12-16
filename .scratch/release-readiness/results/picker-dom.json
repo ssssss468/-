@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-16T13:22:56.479Z",
+  "checks": [
+    {
+      "multiple": false,
+      "disabled": {
+        "trigger": true,
+        "clear": true,
+        "popover": false,
+        "value": "one"
+      },
+      "selectionAndClearAfterEnable": "passed"
+    },
+    {
+      "multiple": true,
+      "disabled": {
+        "trigger": true,
+        "clear": true,
+        "popover": false,
+        "value": "one"
+      },
+      "selectionAndClearAfterEnable": "passed"
+    }
+  ]
+}

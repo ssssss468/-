@@ -102,25 +102,71 @@ test('validation always reads the current directory and rejects stale selections
   assert.equal(reads, 2);
 });
 
-test('controller validates the selected company before submit writes and relaunch creates', () => {
-  const source = fs.readFileSync(root + '/server/modules/delivery/legacy/modules/subsystem/license.controller.ts', 'utf8');
-  const parsed = ts.createSourceFile('license.controller.ts', source, ts.ScriptTarget.ES2022, true);
-  const methods = new Map(parsed.statements
-    .filter(node => ts.isClassDeclaration(node))
-    .flatMap(node => node.members)
-    .filter(node => ts.isMethodDeclaration(node) && node.name?.getText())
-    .map(node => [node.name.getText(), node]));
-  const submit = methods.get('submit').body.getText();
-  const relaunch = methods.get('relaunch').body.getText();
-  const serviceCompanyMethod = methods.get('serviceCompanies');
-  assert.equal(serviceCompanyMethod.modifiers.some(node => node.getText().includes("CanRole(['aiservice_admin'])")), true);
-  assert.equal(serviceCompanyMethod.modifiers.some(node => node.getText().includes("Get('service-companies')")), true);
-  assert.ok(submit.indexOf('validateSelected') > -1);
-  assert.ok(submit.indexOf('validateSelected') < submit.indexOf('files.verify'));
-  assert.ok(submit.indexOf('validateSelected') < submit.indexOf('nextLicenseCode'));
-  assert.ok(relaunch.indexOf('validateSelected') > -1);
-  assert.ok(relaunch.indexOf('validateSelected') < relaunch.indexOf('createInstance'));
-  assert.doesNotMatch(source, /company_list.*fallback|LICENSE_COMPANY_FALLBACK/);
+test('手填真实服务单位在目录不可用时仍可提交预检，名称校验在业务写入前执行', async () => {
+  require('../scripts/register-server-ts.cjs');
+  const { LicenseController } = require('../server/modules/delivery/legacy/modules/subsystem/license.controller.ts');
+  const { LicenseInputSourceService } = require('../server/modules/delivery/legacy/modules/subsystem/license-input-source.service.ts');
+  const inputSource = new LicenseInputSourceService({});
+  inputSource.companyOptions = async () => { throw Error('目录不可用时不应成为名称门禁'); };
+  assert.equal(await inputSource.resolveServiceCompany(' 艾科智泊 '), '广东艾科智泊科技股份有限公司');
+  let writes = 0;
+  const preflightNames = [];
+  const controller = new LicenseController({
+    transaction: async () => { writes++; throw Error('reached write boundary'); },
+  }, {
+    preflight: async (_type, payload) => {
+      preflightNames.push(payload.service_company);
+      return { missing: [], errors: [], fields: [] };
+    },
+  }, undefined, { verify: async files => files }, inputSource);
+  controller.checkedSources = async payload => ({ payload, legacyId: 'fixture-subsystem' });
+  const valid = {
+    apply_type: 0, software_type: 0, seller_user: '测试销售', pro_name: '测试子系统',
+    subsystem_id: 'fixture-subsystem', service_company: '  客户真实单位  ',
+    contract_code: 'FIXTURE-CONTRACT', resign_type: 0, mac_addr: '00:11:22:33:44:55',
+    expire_time: -1, equipment_brand: 1,
+  };
+  const request = { userContext: { userId: 'fixture-user', userName: '隔离申请人' } };
+  await assert.rejects(controller.submit(valid, request), /reached write boundary/);
+  assert.equal(writes, 1);
+  assert.deepEqual(preflightNames, ['客户真实单位']);
+  for (const value of ['', ' ', 'x'.repeat(201), '客户\u0000单位']) {
+    await assert.rejects(controller.submit({ ...valid, service_company: value }, request),
+      error => error.getStatus() === 400);
+  }
+  assert.equal(writes, 1);
+});
+
+test('重新发起沿用原申请真实单位并保留所有者门禁，无需旧目录在线', async () => {
+  require('../scripts/register-server-ts.cjs');
+  const { LicenseController } = require('../server/modules/delivery/legacy/modules/subsystem/license.controller.ts');
+  const saved = {
+    id: 'fixture-application', applyUser: 'fixture-user', applyStatus: 6, applyTypeCode: 0,
+    softwareTypeCode: 0, licenseCode: 'L-FIXTURE', proName: '正式子系统',
+    applyPayload: { service_company: '客户真实单位', subsystem_id: 'fixture-subsystem' },
+  };
+  let launched;
+  let updates = 0;
+  const controller = new LicenseController({
+    select: () => ({ from: () => ({ where: async () => [saved] }) }),
+    update: () => ({ set: () => ({ where: () => ({ returning: async () => {
+      updates++;
+      return [{ id: saved.id }];
+    } }) }) }),
+  }, {
+    preflight: async () => ({ missing: [], errors: [], fields: [] }),
+    createInstance: async (_id, _type, payload) => { launched = payload; },
+  }, undefined, { verify: async files => files }, {
+    companyOptions: async () => { throw Error('旧目录不可用'); },
+  });
+  controller.checkedSources = async payload => ({ payload, legacyId: 'fixture-subsystem' });
+  await controller.relaunch({ id: saved.id }, { userContext: { userId: 'fixture-user', userName: '隔离申请人' } });
+  assert.equal(launched.payload.service_company, '客户真实单位');
+  assert.equal(updates, 1);
+  await assert.rejects(controller.relaunch({ id: saved.id }, {
+    userContext: { userId: 'other-user', userName: '其他人员' },
+  }), /原申请人/);
+  assert.equal(updates, 1);
 });
 
 test('sends the legacy token only from server-side configuration', async () => {

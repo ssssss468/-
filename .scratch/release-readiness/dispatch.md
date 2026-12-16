@@ -1,0 +1,22 @@
+# 正式派单
+
+用户本次要求完成开发及测试，总基线已有自主确认常规测试入口、粒度和补票的授权。采用真实页面与业务服务的最高可行切面，票的依赖只记录真正门槛。
+
+| 票 | 交付行为 | 依赖 | 执行方 | 独立树 |
+| --- | --- | --- | --- | --- |
+| 01 | 正式卡片、列表与旧链接选择同一任务 | 无 | audit_execution | ais-readiness-execution |
+| 02 | 验收草稿和部分上传失败恢复 | 无 | audit_execution | ais-readiness-execution |
+| 03 | 固定客户二维码就绪状态 | 无 | audit_execution | ais-readiness-execution |
+| 04 | 授权类型、日期与撤回筛选 | 无 | audit_catalog_license | ais-readiness-license |
+| 05 | 授权请求顺序复现及修复 | 无 | audit_catalog_license | ais-readiness-license |
+| 06 | 禁用档案选择器保护 | 无 | 主会话 | ais-release-readiness |
+| 07 | 手机建单保留所选SLA | 无 | audit_order_fields | ais-readiness-order-fields |
+| 08 | 销售姓名筛选命中实际来源 | 无 | audit_order_fields | ais-readiness-order-fields |
+| 09 | 项目关联整单共同字段一致 | 无 | audit_order_fields | ais-readiness-order-fields |
+| 10 | 本人及协助详情共同字段补齐 | 无 | audit_order_fields | ais-readiness-order-fields |
+| 11 | 首页详情字段及有效资料链接 | 无 | audit_order_fields | ais-readiness-order-fields |
+| 12 | 全量矩阵、联合验收及上线风险结论 | 所有确证修复票 | 主会话 | ais-release-readiness |
+
+各开发树以4730e05为共同基点。原生代理继承本会话模型，未指定或冒称其他模型。子代理只交付工作区改动及测试证据，主会话审查、提交、合并和发布。
+
+执行代理不改工作区共享基线和其他代理文件，不自行生产写入或发卡。接口和共同契约变化由主会话核对组合消费者。新发现继续按同样方式补票。

@@ -195,6 +195,7 @@ export const LICENSE_APPLY_STATUS_OPTIONS = [
   { label: '完成', value: 3 },
   { label: '重新提交', value: 4 },
   { label: '拒绝', value: 5 },
+  { label: '撤回', value: 6 },
 ];
 export const LICENSE_STATUS_LABEL: Record<number, string> = {
   0: '待审批',

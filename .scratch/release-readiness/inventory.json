@@ -1,0 +1,1066 @@
+{
+  "at": "2026-12-16T13:09:44.965Z",
+  "routeSource": "client/src/app.tsx",
+  "routeCount": 41,
+  "routes": [
+    {
+      "path": "/delivery/construction-review/:id",
+      "element": "{<ConstructionReviewPage/>}",
+      "line": 39
+    },
+    {
+      "path": "/delivery/debugging-review/:id",
+      "element": "{<DebuggingReviewPage/>}",
+      "line": 40
+    },
+    {
+      "path": "/delivery/debugging-assist/:id/:requestId",
+      "element": "{<DebuggingAssistAssignmentPage/>}",
+      "line": 41
+    },
+    {
+      "path": "/delivery/debugging-assist",
+      "element": "{<DebuggingAssistTriggerPage/>}",
+      "line": 42
+    },
+    {
+      "path": "/delivery/debugging-transfer/:id/:requestId",
+      "element": "{<DebuggingTransferPage/>}",
+      "line": 43
+    },
+    {
+      "path": "/delivery/m",
+      "element": "{<DeliveryMobile/>}",
+      "line": 44
+    },
+    {
+      "path": "/delivery/m/home",
+      "element": "{<MobileDeliveryHomePage/>}",
+      "line": 45
+    },
+    {
+      "path": "/delivery/m/work/:id",
+      "element": "{<DeliveryMobile/>}",
+      "line": 46
+    },
+    {
+      "path": "/delivery/m/tickets/:id",
+      "element": "{<DeliveryLegacyMobile/>}",
+      "line": 47
+    },
+    {
+      "path": "/delivery/m/review",
+      "element": "{<DeliveryReview/>}",
+      "line": 48
+    },
+    {
+      "path": "/delivery/construction-acceptance/:id/:token",
+      "element": "{<DeliveryCustomerAcceptance/>}",
+      "line": 49
+    },
+    {
+      "path": "/delivery/m/debugging-acceptance/:id/:token",
+      "element": "{<DeliveryDebugAcceptance/>}",
+      "line": 50
+    },
+    {
+      "path": "/my-work-orders",
+      "element": "{<WorkOrdersPage />}",
+      "line": 51
+    },
+    {
+      "path": "/my-work-orders/schedule",
+      "element": "{<Navigate to=\"/my-work-orders\" replace />}",
+      "line": 52
+    },
+    {
+      "path": "/my-work-orders/:id/project",
+      "element": "{<WorkOrdersPage />}",
+      "line": 53
+    },
+    {
+      "path": "/my-work-orders/:id",
+      "element": "{<WorkOrdersPage />}",
+      "line": 54
+    },
+    {
+      "path": "/work-orders",
+      "element": "{<WorkOrdersPage />}",
+      "line": 55
+    },
+    {
+      "path": "/work-orders/:id",
+      "element": "{<WorkOrdersPage />}",
+      "line": 56
+    },
+    {
+      "path": "/delivery/provider-assignment/:id",
+      "element": "{<ProviderAssignmentPage/>}",
+      "line": 58
+    },
+    {
+      "path": "/delivery/associate/:id",
+      "element": "{<ProjectAssociationPage/>}",
+      "line": 59
+    },
+    {
+      "path": "/delivery/association-settings",
+      "element": "{<AssociationSettings/>}",
+      "line": 60
+    },
+    {
+      "path": "/delivery/tickets/delivery",
+      "element": "{<DeliveryOrdersPage/>}",
+      "line": 61
+    },
+    {
+      "path": "/delivery/tickets/:id",
+      "element": "{<DeliveryDetail/>}",
+      "line": 62
+    },
+    {
+      "path": "/delivery/projects/:id",
+      "element": "{<DeliveryProjectSummary/>}",
+      "line": 63
+    },
+    {
+      "path": "/delivery/review-scenes",
+      "element": "{<DeliveryReview pc/>}",
+      "line": 64
+    },
+    {
+      "path": "/delivery/archives",
+      "element": "{<DeliveryArchives/>}",
+      "line": 65
+    },
+    {
+      "path": "/delivery/subsystems",
+      "element": "{<DeliverySubsystems/>}",
+      "line": 66
+    },
+    {
+      "path": "/delivery/licenses",
+      "element": "{<DeliveryLicenses/>}",
+      "line": 67
+    },
+    {
+      "path": "/work-archive",
+      "element": "{<WorkArchivePage />}",
+      "line": 69
+    },
+    {
+      "path": "/work-archive/:id",
+      "element": "{<WorkArchivePage />}",
+      "line": 70
+    },
+    {
+      "path": "/permissions",
+      "element": "{<PermissionsPage />}",
+      "line": 71
+    },
+    {
+      "path": "/projects",
+      "element": "{<RecordsPage projects />}",
+      "line": 72
+    },
+    {
+      "path": "/projects/:id",
+      "element": "{<ProjectDetailPage />}",
+      "line": 73
+    },
+    {
+      "path": "/responsibilities",
+      "element": "{<ResponsibilityLedgerPage />}",
+      "line": 74
+    },
+    {
+      "path": "/directory/grids",
+      "element": "{<GridDirectoryPage />}",
+      "line": 75
+    },
+    {
+      "path": "/directory/providers/:id",
+      "element": "{<ProviderDetailPage />}",
+      "line": 76
+    },
+    {
+      "path": "/directory/:entity/:id",
+      "element": "{<DirectoryDetailPage />}",
+      "line": 77
+    },
+    {
+      "path": "/directory/partyRelations",
+      "element": "{<Navigate to=\"/projects\" replace />}",
+      "line": 78
+    },
+    {
+      "path": "/directory/contactRelations",
+      "element": "{<Navigate to=\"/projects\" replace />}",
+      "line": 79
+    },
+    {
+      "path": "/directory/:entity",
+      "element": "{<RecordsPage />}",
+      "line": 80
+    },
+    {
+      "path": "/*",
+      "element": "{<NotFound />}",
+      "line": 82
+    }
+  ],
+  "domains": [
+    {
+      "name": "项目档案与关系",
+      "owner": "audit_catalog_license",
+      "entries": [
+        "/projects",
+        "/projects/:id",
+        "/delivery/projects/:id"
+      ],
+      "execution": "auditing"
+    },
+    {
+      "name": "子系统正式目录与工单关联",
+      "owner": "audit_catalog_license",
+      "entries": [
+        "/delivery/subsystems",
+        "项目子系统页签",
+        "工单子系统面板"
+      ],
+      "execution": "auditing"
+    },
+    {
+      "name": "ERP合同与交付建单",
+      "owner": "audit_order_fields",
+      "entries": [
+        "/delivery/tickets/delivery",
+        "/delivery/m/home",
+        "ERP合同查选与ensure"
+      ],
+      "execution": "auditing"
+    },
+    {
+      "name": "交付列表与整单详情",
+      "owner": "audit_order_fields",
+      "entries": [
+        "/delivery/tickets/:id",
+        "/delivery/m/home",
+        "/delivery/associate/:id"
+      ],
+      "execution": "auditing"
+    },
+    {
+      "name": "项目与网格早期关联",
+      "owner": "audit_order_fields",
+      "entries": [
+        "/delivery/associate/:id",
+        "关联卡片",
+        "关联完成态"
+      ],
+      "execution": "auditing"
+    },
+    {
+      "name": "服务商指派与转派协助",
+      "owner": "audit_order_fields",
+      "entries": [
+        "/delivery/provider-assignment/:id",
+        "/delivery/debugging-transfer/:id/:requestId",
+        "/delivery/debugging-assist/:id/:requestId"
+      ],
+      "execution": "auditing"
+    },
+    {
+      "name": "施工执行与审核",
+      "owner": "audit_execution",
+      "entries": [
+        "/delivery/m/work/:id",
+        "/delivery/m/tickets/:id",
+        "/delivery/construction-review/:id",
+        "PC轨迹"
+      ],
+      "execution": "auditing"
+    },
+    {
+      "name": "调试准备执行与审核",
+      "owner": "audit_execution",
+      "entries": [
+        "/delivery/m/work/:id",
+        "/delivery/m/tickets/:id",
+        "/delivery/debugging-review/:id",
+        "PC轨迹"
+      ],
+      "execution": "auditing"
+    },
+    {
+      "name": "交付验收与客户评价",
+      "owner": "audit_execution",
+      "entries": [
+        "/delivery/construction-acceptance/:id/:token",
+        "/delivery/m/debugging-acceptance/:id/:token",
+        "H5验收任务",
+        "PC验收任务"
+      ],
+      "execution": "auditing"
+    },
+    {
+      "name": "软件授权申请审批与编码",
+      "owner": "audit_catalog_license",
+      "entries": [
+        "/delivery/licenses",
+        "项目子系统授权入口",
+        "审批回调与补偿"
+      ],
+      "execution": "auditing"
+    },
+    {
+      "name": "服务条款与批次责任",
+      "owner": "audit_catalog_license",
+      "entries": [
+        "/responsibilities",
+        "项目服务责任页签",
+        "关联合同责任"
+      ],
+      "execution": "auditing"
+    },
+    {
+      "name": "基础档案与历史档案",
+      "owner": "root",
+      "entries": [
+        "/directory/:entity",
+        "/directory/:entity/:id",
+        "/directory/providers/:id",
+        "/delivery/archives",
+        "/directory/grids"
+      ],
+      "execution": "auditing"
+    },
+    {
+      "name": "导航身份权限与系统配置",
+      "owner": "root",
+      "entries": [
+        "/permissions",
+        "/delivery/association-settings",
+        "导航",
+        "员工身份与角色"
+      ],
+      "execution": "auditing"
+    },
+    {
+      "name": "已有售后与员工工作台",
+      "owner": "root",
+      "entries": [
+        "/my-work-orders",
+        "/work-orders",
+        "/work-archive",
+        "深链接与历史转派视图"
+      ],
+      "execution": "auditing"
+    },
+    {
+      "name": "客户门户与短信边界",
+      "owner": "root",
+      "entries": [
+        "customer-h5",
+        "客户身份API",
+        "外部短信与员工H5依赖"
+      ],
+      "execution": "auditing"
+    },
+    {
+      "name": "评审样例与正式环境隔离",
+      "owner": "audit_execution",
+      "entries": [
+        "/delivery/m/review",
+        "/delivery/review-scenes",
+        "写入保护"
+      ],
+      "execution": "auditing"
+    },
+    {
+      "name": "通知日志重试与外部依赖",
+      "owner": "root",
+      "entries": [
+        "飞书卡片与outbox",
+        "ERP/Base/审批/短信",
+        "系统日志"
+      ],
+      "execution": "auditing"
+    }
+  ],
+  "canonicalFields": [
+    {
+      "key": "projects",
+      "label": "项目档案",
+      "readOnly": false,
+      "fields": [
+        {
+          "key": "项目名称",
+          "label": "项目名称",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "项目编号",
+          "label": "项目编号",
+          "type": "text",
+          "readOnly": true
+        },
+        {
+          "key": "项目状态",
+          "label": "项目状态",
+          "type": "select",
+          "options": [
+            "初始化",
+            "服务中",
+            "服务完结"
+          ],
+          "readOnly": true
+        },
+        {
+          "key": "详细地址",
+          "label": "详细地址",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "key": "省",
+          "label": "省",
+          "type": "text",
+          "readOnly": true
+        },
+        {
+          "key": "市",
+          "label": "市",
+          "type": "text",
+          "readOnly": true
+        },
+        {
+          "key": "区／县",
+          "label": "区／县",
+          "type": "text",
+          "readOnly": true
+        },
+        {
+          "key": "所属服务网格",
+          "label": "所属服务网格",
+          "type": "link",
+          "target": "grids",
+          "readOnly": true
+        },
+        {
+          "key": "项目指定接单负责人",
+          "label": "项目指定接单负责人",
+          "type": "link",
+          "target": "staff",
+          "multiple": false
+        },
+        {
+          "key": "默认接单负责人",
+          "label": "默认接单负责人",
+          "type": "link",
+          "target": "staff",
+          "readOnly": true
+        },
+        {
+          "key": "接单责任归属",
+          "label": "售后责任归属",
+          "type": "select",
+          "options": [
+            "我方网格负责",
+            "服务商负责",
+            "待核实"
+          ],
+          "optionLabels": {
+            "我方网格负责": "总部负责",
+            "服务商负责": "经销商负责",
+            "待核实": "待核实"
+          }
+        },
+        {
+          "key": "售后负责经销商",
+          "label": "售后负责经销商",
+          "type": "link",
+          "target": "providers",
+          "multiple": false
+        },
+        {
+          "key": "接单负责人来源",
+          "label": "接单负责人来源",
+          "type": "text",
+          "readOnly": true
+        },
+        {
+          "key": "关联服务商",
+          "label": "关联服务商",
+          "type": "link",
+          "target": "providers",
+          "multiple": true,
+          "readOnly": true,
+          "secondary": true
+        },
+        {
+          "key": "备注",
+          "label": "备注",
+          "type": "textarea",
+          "secondary": true
+        }
+      ]
+    },
+    {
+      "key": "parties",
+      "label": "运营／使用方",
+      "readOnly": false,
+      "fields": [
+        {
+          "key": "主体名称",
+          "label": "主体名称",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "统一社会信用代码",
+          "label": "统一社会信用代码",
+          "type": "text"
+        },
+        {
+          "key": "地址",
+          "label": "地址",
+          "type": "textarea"
+        },
+        {
+          "key": "状态",
+          "label": "状态",
+          "type": "select",
+          "options": [
+            "有效",
+            "停用"
+          ],
+          "required": true
+        },
+        {
+          "key": "备注",
+          "label": "备注",
+          "type": "textarea"
+        },
+        {
+          "key": "CRM客户ID",
+          "label": "CRM客户ID",
+          "type": "text",
+          "secondary": true
+        }
+      ]
+    },
+    {
+      "key": "contacts",
+      "label": "联系人",
+      "readOnly": false,
+      "fields": [
+        {
+          "key": "姓名",
+          "label": "姓名",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "电话",
+          "label": "电话",
+          "type": "text"
+        },
+        {
+          "key": "所属单位",
+          "label": "所属单位",
+          "type": "link",
+          "target": "parties",
+          "multiple": false
+        },
+        {
+          "key": "状态",
+          "label": "状态",
+          "type": "select",
+          "options": [
+            "有效",
+            "停用"
+          ],
+          "required": true
+        },
+        {
+          "key": "备注",
+          "label": "备注",
+          "type": "textarea"
+        },
+        {
+          "key": "CRM联系人ID",
+          "label": "CRM联系人ID",
+          "type": "text",
+          "secondary": true
+        }
+      ]
+    },
+    {
+      "key": "providers",
+      "label": "服务商",
+      "readOnly": false,
+      "fields": [
+        {
+          "key": "服务商名称",
+          "label": "服务商名称",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "联系人",
+          "label": "联系人",
+          "type": "text"
+        },
+        {
+          "key": "默认接单负责人",
+          "label": "默认接单负责人",
+          "type": "link",
+          "target": "staff",
+          "multiple": false
+        },
+        {
+          "key": "承接类型",
+          "label": "承接类型",
+          "type": "multiSelect",
+          "options": [
+            "施工",
+            "调试",
+            "维保",
+            "巡检",
+            "维修"
+          ]
+        },
+        {
+          "key": "对接电话",
+          "label": "对接电话",
+          "type": "text"
+        },
+        {
+          "key": "准入状态",
+          "label": "准入状态",
+          "type": "select",
+          "options": [
+            "待准入",
+            "已准入",
+            "暂停合作"
+          ]
+        },
+        {
+          "key": "服务区域",
+          "label": "服务区域",
+          "type": "link",
+          "target": "grids",
+          "multiple": true
+        },
+        {
+          "key": "备注",
+          "label": "备注",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "key": "staff",
+      "label": "服务人员",
+      "readOnly": false,
+      "fields": [
+        {
+          "key": "姓名",
+          "label": "姓名",
+          "type": "text",
+          "required": true
+        },
+        {
+          "key": "电话",
+          "label": "电话",
+          "type": "text"
+        },
+        {
+          "key": "人员类型",
+          "label": "人员类型",
+          "type": "select",
+          "options": [
+            "内部",
+            "外部"
+          ]
+        },
+        {
+          "key": "所属服务商",
+          "label": "所属服务商",
+          "type": "link",
+          "target": "providers",
+          "multiple": false
+        },
+        {
+          "key": "所属部门",
+          "label": "所属部门",
+          "type": "text"
+        },
+        {
+          "key": "状态",
+          "label": "状态",
+          "type": "select",
+          "options": [
+            "在岗",
+            "休假",
+            "停用"
+          ],
+          "required": true
+        },
+        {
+          "key": "备注",
+          "label": "备注",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "key": "grids",
+      "label": "服务网格",
+      "readOnly": true,
+      "fields": [
+        {
+          "key": "网格名称",
+          "label": "网格名称",
+          "type": "text"
+        },
+        {
+          "key": "网格编号",
+          "label": "网格编号",
+          "type": "text"
+        },
+        {
+          "key": "地域范围",
+          "label": "地域范围",
+          "type": "text"
+        },
+        {
+          "key": "省",
+          "label": "省",
+          "type": "text"
+        },
+        {
+          "key": "市",
+          "label": "市",
+          "type": "text"
+        },
+        {
+          "key": "区／县",
+          "label": "区／县",
+          "type": "text"
+        },
+        {
+          "key": "网格负责人",
+          "label": "网格负责人",
+          "type": "link",
+          "target": "staff",
+          "multiple": true
+        },
+        {
+          "key": "协作人员",
+          "label": "协作人员",
+          "type": "link",
+          "target": "staff",
+          "multiple": true
+        },
+        {
+          "key": "状态",
+          "label": "状态",
+          "type": "select",
+          "options": [
+            "有效",
+            "停用"
+          ],
+          "required": true
+        },
+        {
+          "key": "所属镇街",
+          "label": "所属镇街",
+          "type": "text"
+        },
+        {
+          "key": "CRM同步状态",
+          "label": "CRM同步状态",
+          "type": "text"
+        },
+        {
+          "key": "最近同步时间",
+          "label": "最近同步时间",
+          "type": "text"
+        },
+        {
+          "key": "CRM来源链接",
+          "label": "CRM来源链接",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "key": "partyRelations",
+      "label": "运营／使用方关系",
+      "readOnly": false,
+      "fields": [
+        {
+          "key": "所属项目",
+          "label": "所属项目",
+          "type": "link",
+          "target": "projects",
+          "multiple": false
+        },
+        {
+          "key": "运营／使用方",
+          "label": "运营／使用方",
+          "type": "link",
+          "target": "parties",
+          "multiple": false,
+          "required": true
+        },
+        {
+          "key": "负责范围",
+          "label": "负责范围",
+          "type": "text"
+        },
+        {
+          "key": "关系确认状态",
+          "label": "关系确认状态",
+          "type": "select",
+          "required": true,
+          "options": [
+            "有效",
+            "待核实",
+            "停用"
+          ]
+        },
+        {
+          "key": "生效日期",
+          "label": "生效日期",
+          "type": "date"
+        },
+        {
+          "key": "结束日期",
+          "label": "结束日期",
+          "type": "date"
+        },
+        {
+          "key": "变更说明",
+          "label": "变更说明",
+          "type": "textarea"
+        }
+      ]
+    },
+    {
+      "key": "contactRelations",
+      "label": "项目联系人关系",
+      "readOnly": false,
+      "fields": [
+        {
+          "key": "所属项目",
+          "label": "所属项目",
+          "type": "link",
+          "target": "projects",
+          "multiple": false
+        },
+        {
+          "key": "联系人",
+          "label": "联系人",
+          "type": "link",
+          "target": "contacts",
+          "multiple": false,
+          "required": true
+        },
+        {
+          "key": "对接运营／使用方",
+          "label": "对接运营／使用方",
+          "type": "link",
+          "target": "parties",
+          "multiple": false
+        },
+        {
+          "key": "项目职责",
+          "label": "项目职责",
+          "type": "multiSelect",
+          "options": [
+            "运营联系人",
+            "使用方联系人",
+            "现场联系人",
+            "报修联系人",
+            "验收联系人",
+            "服务商对接人",
+            "技术联系人",
+            "其他"
+          ]
+        },
+        {
+          "key": "主要联系人",
+          "label": "主要联系人",
+          "type": "checkbox"
+        },
+        {
+          "key": "允许提单",
+          "label": "允许提单",
+          "type": "checkbox"
+        },
+        {
+          "key": "关系确认状态",
+          "label": "关系确认状态",
+          "type": "select",
+          "required": true,
+          "options": [
+            "有效",
+            "待核实",
+            "停用"
+          ]
+        },
+        {
+          "key": "生效日期",
+          "label": "生效日期",
+          "type": "date"
+        },
+        {
+          "key": "结束日期",
+          "label": "结束日期",
+          "type": "date"
+        },
+        {
+          "key": "变更说明",
+          "label": "变更说明",
+          "type": "textarea"
+        }
+      ]
+    }
+  ],
+  "delivery": {
+    "serviceLevels": [
+      "SLA-A",
+      "SLA-B",
+      "SLA-C"
+    ],
+    "acceptanceOptions": [
+      "online",
+      "offline_customer",
+      "offline_ours",
+      "none"
+    ],
+    "acceptanceLabels": {
+      "online": "线上验收",
+      "offline_customer": "线下验收-客户模板",
+      "offline_ours": "线下验收-我方模板",
+      "none": "无需验收"
+    },
+    "savedFieldKeys": [
+      "manualSource",
+      "serviceLevel",
+      "orderNo",
+      "projectManagerStaffId",
+      "province",
+      "city",
+      "district",
+      "town",
+      "serviceAddress",
+      "longitude",
+      "latitude",
+      "operatorInfo",
+      "operatorPhone",
+      "parkingContact",
+      "parkingContactPhone",
+      "plannedConstructionStart",
+      "plannedConstructionEnd",
+      "constructionStaffId",
+      "debugStaffId",
+      "constructionProjectList",
+      "constructionProjectListUrl",
+      "debugProjectList",
+      "debugProjectListUrl",
+      "assistDebugStaffId",
+      "constructionChecklistUrl",
+      "constructionDraft",
+      "serviceMaterialCode",
+      "subsystemIds",
+      "subsystemCounts",
+      "acceptanceFiles"
+    ]
+  },
+  "debugging": {
+    "tasks": [
+      [
+        "inspection",
+        "现场核查"
+      ],
+      [
+        "devices",
+        "设备调试"
+      ],
+      [
+        "training",
+        "客户培训"
+      ],
+      [
+        "acceptance",
+        "客户评价"
+      ]
+    ],
+    "fields": {
+      "equipmentConsistent": {
+        "label": "设备清单是否一致",
+        "options": [
+          "一致",
+          "不一致"
+        ]
+      },
+      "inconsistentNote": {
+        "label": "不一致说明",
+        "type": "textarea",
+        "placeholder": "请填写现场设备与工单清单不一致的原因"
+      },
+      "constructionResult": {
+        "label": "施工结果",
+        "options": [
+          "合格",
+          "非我司施工不合格",
+          "我司施工不合格"
+        ]
+      },
+      "abnormalNote": {
+        "label": "异常说明",
+        "type": "textarea",
+        "placeholder": "请填写施工问题及整改措施"
+      },
+      "trainingStart": {
+        "label": "培训开始时间",
+        "type": "datetime-local"
+      },
+      "trainingEnd": {
+        "label": "培训结束时间",
+        "type": "datetime-local"
+      },
+      "acceptanceNormal": {
+        "label": "是否验收正常",
+        "options": [
+          "是",
+          "否"
+        ]
+      },
+      "acceptor": {
+        "label": "验收人"
+      },
+      "acceptanceAt": {
+        "label": "验收时间",
+        "type": "datetime-local"
+      },
+      "acceptanceResult": {
+        "label": "验收结果",
+        "type": "textarea"
+      },
+      "handoverNote": {
+        "label": "移交内容说明",
+        "type": "textarea"
+      },
+      "acceptanceMinutes": {
+        "label": "客户评价时长（分钟）",
+        "type": "number"
+      }
+    }
+  }
+}

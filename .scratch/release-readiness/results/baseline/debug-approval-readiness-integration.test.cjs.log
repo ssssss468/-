@@ -1,0 +1,27 @@
+✔ real approved backfill then readiness reconciliation advances once and preserves roles (59.9567ms)
+✔ an approved current instance with an older-instance success record remains blocked (3.9394ms)
+✔ a newer pending application for the same target cannot borrow an older approved record (2.7877ms)
+✔ all associated targets must succeed; partial state can still validate its own successful target (96.0841ms)
+✔ official code divergence, unavailable archive, missing targets and source-only codes fail closed (84.1052ms)
+✔ approval and backfill do not skip construction, and later construction completion uses same readiness (4.014ms)
+✔ prior real execution protects task and snapshot despite missing new approval proof (2.598ms)
+✔ cancelled, completed and acceptance tasks cannot be revived by a completed backfill (1.8536ms)
+✔ optimistic reconciliation does not overwrite a concurrent new role or status (47.997ms)
+✔ unverifiable success proof is blocked: unknown backfill evidence version (19.918ms)
+✔ unverifiable success proof is blocked: payload main ID disagrees with explicit Base reference (1.612ms)
+✔ unverifiable success proof is blocked: result is labelled as an extension despite being the main target (2.5346ms)
+✔ unverifiable success proof is blocked: result cites an unrelated approval widget (1.468ms)
+✔ legacy procedure record without snapshot preserves actual pre-existing execution (2.2869ms)
+✔ a changed approval or a newly divergent formal value is rechecked under ticket coordination (5.8785ms)
+✔ actual debugging command endpoint blocks formal execution actions without a ready approval (132.6182ms)
+✔ waiting approval permits preparation saves without starting debugging or bypassing readiness (57.7965ms)
+✔ actual debugging appointment remains available, waiting GET stays read-only, and permission denial wins (10.2473ms)
+✔ actual PC filtering, H5 list and H5 detail project the same waiting and ready status without GET writes (86.2018ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 29445.8601
