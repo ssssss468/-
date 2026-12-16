@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-verified
+Execution: released-verified
 
 - [x] 共同字段由现有本人或派单授权服务投影返回。
 - [x] 合同、销售姓名、物料编码和描述在展开详情中可查看。

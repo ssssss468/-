@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-verified
+Execution: released-verified
 
 - [x] 新同步使用合法disabled，原在岗和有效判定保持。
 - [x] 读取兼容旧inactive，停用筛选覆盖两种值，列表总数和分页一致。

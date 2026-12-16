@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-verified
+Execution: released-verified
 
 - [x] 本地修改与服务器版本分开保留，冲突后明确核对并阻止拿新版本静默覆盖。
 - [x] PC/H5共用验收组件，任务切换和返回沿用已有离开保护。

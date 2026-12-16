@@ -1,7 +1,7 @@
 # 上线前全模块与多入口一致性核查
 
 Status: ready-for-agent
-Execution: verified-pending-release
+Execution: released-verified
 
 ## Problem Statement
 

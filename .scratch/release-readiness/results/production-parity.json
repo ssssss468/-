@@ -1,0 +1,105 @@
+{
+  "at": "2026-12-16T14:25:38.849Z",
+  "ticketId": "0e25751b-0f74-4dee-ab37-b9ce727b37b9",
+  "revision": 28,
+  "checks": [
+    {
+      "field": "ticketId",
+      "equal": true
+    },
+    {
+      "field": "mobileTicketId",
+      "equal": true
+    },
+    {
+      "field": "association.contractNo",
+      "equal": true
+    },
+    {
+      "field": "association.contractName",
+      "equal": true
+    },
+    {
+      "field": "association.projectName",
+      "equal": true
+    },
+    {
+      "field": "association.salesDisplayName",
+      "equal": true
+    },
+    {
+      "field": "association.materialRows",
+      "equal": true
+    },
+    {
+      "field": "association.subsystems",
+      "equal": true
+    },
+    {
+      "field": "association.serviceAddress",
+      "equal": true
+    },
+    {
+      "field": "association.serviceLevel",
+      "equal": true
+    },
+    {
+      "field": "association.parkingContact",
+      "equal": true
+    },
+    {
+      "field": "association.parkingContactPhone",
+      "equal": true
+    },
+    {
+      "field": "association.operatorInfo",
+      "equal": true
+    },
+    {
+      "field": "association.constructionChecklistUrl",
+      "equal": true
+    },
+    {
+      "field": "association.constructionProjectList",
+      "equal": true
+    },
+    {
+      "field": "association.constructionProjectListUrl",
+      "equal": true
+    },
+    {
+      "field": "association.debugProjectList",
+      "equal": true
+    },
+    {
+      "field": "association.debugProjectListUrl",
+      "equal": true
+    },
+    {
+      "field": "mobile.contractNo",
+      "equal": true
+    },
+    {
+      "field": "mobile.contractName",
+      "equal": true
+    },
+    {
+      "field": "mobile.materialRows",
+      "equal": true
+    },
+    {
+      "field": "mobile.salesName",
+      "equal": true
+    },
+    {
+      "field": "mobile.serviceAddress",
+      "equal": true
+    },
+    {
+      "field": "mobile.serviceLevel",
+      "equal": true
+    }
+  ],
+  "passed": true,
+  "productionWrites": 0
+}

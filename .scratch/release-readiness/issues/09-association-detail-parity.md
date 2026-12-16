@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-verified
+Execution: released-verified
 
 - [x] 复用已授权数据投影及共同只读字段，不借用扩大权限的PC接口。
 - [x] 服务等级、施工要求、项目负责人来源与共同详情一致。

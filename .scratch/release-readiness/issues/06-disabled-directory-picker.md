@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-verified
+Execution: released-verified
 
 - [x] 复现禁用选择器仍可清空已选值的问题。
 - [x] 触发、清空、搜索和候选操作共同遵守禁用状态。

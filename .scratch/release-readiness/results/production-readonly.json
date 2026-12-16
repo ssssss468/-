@@ -10,7 +10,7 @@
       "responsibilityBatchCreatesEnabled",
       "access"
     ],
-    "at": "2026-12-16T13:24:48.293Z",
+    "at": "2026-12-16T14:25:34.210Z",
     "connected": true,
     "entities": [
       {
@@ -576,7 +576,7 @@
       "canManageLicenses",
       "mobilePath"
     ],
-    "at": "2026-12-16T13:24:48.288Z"
+    "at": "2026-12-16T14:25:34.231Z"
   },
   {
     "path": "/api/service-center/records/projects?pageSize=1",
@@ -587,7 +587,7 @@
       "hasMore",
       "nextCursor"
     ],
-    "at": "2026-12-16T13:24:50.413Z",
+    "at": "2026-12-16T14:25:36.680Z",
     "total": 19433,
     "itemsCount": 1
   },
@@ -600,7 +600,7 @@
       "hasMore",
       "nextCursor"
     ],
-    "at": "2026-12-16T13:24:49.116Z",
+    "at": "2026-12-16T14:25:35.346Z",
     "total": 6692,
     "itemsCount": 1
   },
@@ -613,7 +613,7 @@
       "hasMore",
       "nextCursor"
     ],
-    "at": "2026-12-16T13:24:52.417Z",
+    "at": "2026-12-16T14:25:38.197Z",
     "total": 19395,
     "itemsCount": 1
   },
@@ -626,7 +626,7 @@
       "hasMore",
       "nextCursor"
     ],
-    "at": "2026-12-16T13:24:51.884Z",
+    "at": "2026-12-16T14:25:38.197Z",
     "total": 175,
     "itemsCount": 1
   },
@@ -639,7 +639,7 @@
       "hasMore",
       "nextCursor"
     ],
-    "at": "2026-12-16T13:24:51.331Z",
+    "at": "2026-12-16T14:25:37.551Z",
     "total": 26,
     "itemsCount": 1
   },
@@ -652,7 +652,7 @@
       "hasMore",
       "nextCursor"
     ],
-    "at": "2026-12-16T13:24:52.081Z",
+    "at": "2026-12-16T14:25:38.227Z",
     "total": 397,
     "itemsCount": 1
   },
@@ -668,7 +668,7 @@
       "nextCursor",
       "unassignedCount"
     ],
-    "at": "2026-12-16T13:24:53.114Z",
+    "at": "2026-12-16T14:25:38.669Z",
     "total": 6544,
     "itemsCount": 1
   },
@@ -681,7 +681,7 @@
       "page",
       "pageSize"
     ],
-    "at": "2026-12-16T13:24:53.664Z",
+    "at": "2026-12-16T14:25:38.816Z",
     "total": 66,
     "itemsCount": 1
   },
@@ -760,7 +760,7 @@
       "execRecords",
       "logs"
     ],
-    "at": "2026-12-16T13:24:53.763Z"
+    "at": "2026-12-16T14:25:38.944Z"
   },
   {
     "path": "/api/delivery-migrated/mobile-work/context",
@@ -771,7 +771,7 @@
       "staffName",
       "canManage"
     ],
-    "at": "2026-12-16T13:24:54.201Z"
+    "at": "2026-12-16T14:25:39.933Z"
   },
   {
     "path": "/api/delivery-migrated/mobile-work",
@@ -806,7 +806,7 @@
       "26",
       "27"
     ],
-    "at": "2026-12-16T13:25:06.910Z"
+    "at": "2026-12-16T14:25:52.300Z"
   },
   {
     "path": "/api/delivery-migrated/mobile-work/0e25751b-0f74-4dee-ab37-b9ce727b37b9",
@@ -821,13 +821,15 @@
       "info",
       "context"
     ],
-    "at": "2026-12-16T13:24:57.894Z",
+    "at": "2026-12-16T14:25:42.000Z",
     "tasksCount": 2
   },
   {
     "path": "/api/delivery-migrated/project-association/0e25751b-0f74-4dee-ab37-b9ce727b37b9/ticket",
     "status": 200,
     "keys": [
+      "document",
+      "createdAt",
       "ticketNo",
       "title",
       "status",
@@ -850,7 +852,7 @@
       "plannedConstructionEnd",
       "projectManager"
     ],
-    "at": "2026-12-16T13:24:54.926Z"
+    "at": "2026-12-16T14:25:40.753Z"
   },
   {
     "path": "/api/delivery-migrated/software-licenses/configuration",
@@ -861,7 +863,7 @@
       "approvalTypes",
       "message"
     ],
-    "at": "2026-12-16T13:24:55.198Z"
+    "at": "2026-12-16T14:25:40.291Z"
   },
   {
     "path": "/api/work-orders",
@@ -870,7 +872,7 @@
       "orders",
       "demo"
     ],
-    "at": "2026-12-16T13:25:07.871Z",
+    "at": "2026-12-16T14:25:53.316Z",
     "ordersCount": 4
   },
   {
@@ -879,7 +881,7 @@
     "keys": [
       "orders"
     ],
-    "at": "2026-12-16T13:25:07.280Z",
+    "at": "2026-12-16T14:25:52.690Z",
     "ordersCount": 21
   },
   {
@@ -888,7 +890,7 @@
     "keys": [
       "message"
     ],
-    "at": "2026-12-16T13:25:07.231Z",
+    "at": "2026-12-16T14:25:52.737Z",
     "message": "请先登录。"
   }
 ]
