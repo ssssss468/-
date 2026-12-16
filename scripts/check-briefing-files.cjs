@@ -16,6 +16,8 @@ service.member = async () => true;
 service.refreshCard = async () => {};
 service.debugNotifications = {enqueue:async()=>{}, deliver:async()=>{}};
 const staffId = 'a33e7b4a-ccf2-4ffd-b67e-c75cd9873529';
+service.eligibleExternalStaff = async () => [{id:staffId,name:'隔离服务人员',sourceStaffId:staffId,userId:'1234',staffRecord:{record_id:'recIsolated',fields:{}}}];
+service.materializeExternalStaff = async person => ({id:person.id,status:'active',platformUserId:'1234'});
 service.fields = {resolveManager:async()=>({gridId:'fixture-grid',staffId})};
 const row = {ticketType:'delivery',needConstruction:true,projectId:'1',currentNode:'construction',
   status:'pending_dispatch',deliveryRevision:1,dispatchMode:'onsite'};
@@ -51,6 +53,7 @@ async function check(){
 }
 check().catch(e=>{console.error(e);process.exitCode=1});
 function checkViews(complete){
+  global.window={location:{origin:'https://m9odojouw5.feishuapp.com'}};
   const {createElement:h, Fragment} = require('react');
   const {renderToStaticMarkup:render} = require('react-dom/server');
   const original = Module._load;
