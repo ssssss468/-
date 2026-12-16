@@ -1,7 +1,7 @@
 # 主会话集成验证
 
 Status: ready-for-agent
-Execution: isolated-verified-awaiting-latest-main-merge-and-release
+Execution: latest-main-merged-and-verified-awaiting-release
 
 ## 已完成
 
@@ -23,6 +23,8 @@ Execution: isolated-verified-awaiting-latest-main-merge-and-release
 ## 发布前并发保护
 
 原开发基点48cb94f。2026-12-16发布前重新fetch发现远端ab8e375，包含外部调试交底与调试资料提前暂存。须正常合入并保留preparation标记允许后续关联的既有规则；合入后重跑适用回归、双端类型、lint、构建。最终线上比较与发布结果另记。
+
+已完成合入：实施8660f70，正常合并ab8e375生成d58d7a7，保留双方测试和交接文档。自动合并保留debuggingDraftPreparation；补施工中新网格任务+已暂存调试文字/附件的联合用例，关联不丢草稿，出现真实visit即锁定。审批集成旧测试仍把准备save当正式执行，按最新已上线规则拆开断言，新增准备save不越过审批/签到的独立用例。合并后131/131服务回归通过、双端类型/全仓lint/来源检查及Nest199/Vite构建通过。相对线上ca69aab的差异已核对，仅本批20个源码/测试/交接文件及本批证据，不覆盖并发功能。
 
 ## 生产验证边界
 
