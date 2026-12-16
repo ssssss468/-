@@ -227,6 +227,29 @@ test('没有ERP原始来源的历史合同保留现有明确流程规则', async
   } });
   const context = await state.fields.createContext(contractId);
   assert.equal(context.needConstruction, true);
-  assert.equal(context.debugMode, 'remote');
+  assert.equal(context.debugMode, 'onsite');
   assert.equal(context.source.acceptanceRequirement, 'offline_ours');
+});
+
+
+test('ERP需调试明确映射现场链，旧remote合同和旧客户端创建统一写入onsite', async () => {
+  const state = fixture({ values: ['1', '0', '2'] });
+  await state.service.ensureLocal(request);
+  const row = state.data.dly_contract[0];
+  assert.equal(row.debugMode, 'onsite');
+  assert.equal(row.deliverySource.erpSource.debuggingValue, '0');
+  assert.equal((await state.fields.createContext(contractId)).debugMode, 'onsite');
+  row.debugMode = 'remote';
+  const context = await state.fields.createContext(contractId);
+  assert.equal(context.debugMode, 'onsite');
+  const flow = new TicketFlowService({}, {
+    runWithTicketNo: async (_kind, work) => work('SC-TEST'), writeLog: async () => {},
+  }, { resolveManager: async () => ({ staffId: 'grid-user', gridId: 'grid' }) }, {});
+  flow.loadContract = async () => row;
+  flow.insertTicket = async body => ({ id: 'test-ticket', ...body });
+  const created = await flow.createDelivery(createInput(context.source, { debugMode: 'remote' }), 'operator', 'record');
+  assert.equal(created.dispatchMode, 'onsite');
+  assert.equal(created.currentNode, 'debugging');
+  assert.equal(created.status, 'pending_subsystem');
+  assert.equal(row.debugMode, 'remote');
 });

@@ -1,6 +1,7 @@
 import { briefingFile } from './BriefingFile';
 import type { ProviderAssignmentDetails as Details } from '@shared/provider-assignment';
 import { ACCEPTANCE_REQUIREMENT_LABELS } from '@shared/delivery-source/delivery-fields';
+import { debugModeLabel } from '@shared/delivery-source/debug-mode';
 import { UserDisplay } from './legacy/components/business-ui/user-display';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
@@ -14,7 +15,7 @@ export default function ProviderAssignmentDetails({ data }: { data: Details }) {
     ['服务等级', v.serviceLevel || d.source.serviceLevel],
     ['销售员', data.salesName || (d.source.salesUserId ? <UserDisplay value={d.source.salesUserId}/> : null)],
     ['施工要求', d.needConstruction ? '需施工' : '无需施工'],
-    ['调试要求', ({ none: '无需调试', remote: '线上调试', onsite: '线下调试' } as Record<string,string>)[d.debugMode ?? '']],
+    ['调试要求', debugModeLabel(d.debugMode)],
     ['验收要求', d.source.acceptanceRequirement ? ACCEPTANCE_REQUIREMENT_LABELS[d.source.acceptanceRequirement] : null],
     ['省', v.province], ['市', v.city], ['区', v.district],
     ['经纬度', v.longitude !== null && v.latitude !== null ? `${v.longitude}, ${v.latitude}` : null],

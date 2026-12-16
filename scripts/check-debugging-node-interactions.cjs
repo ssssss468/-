@@ -54,12 +54,15 @@ assert(debugging.debuggingTaskErrors('training', { ...training, files: { trainin
 
 const panelFile = root + '/client/src/delivery/legacy/pages/m/components/DebuggingExecutionPanel.tsx';
 function render(task, draft, context = external, options = {}) {
-  const { readOnly = false, debugMode = 'remote', subsystems = [] } = options;
+  const { readOnly = false, debugMode = 'onsite', subsystems = [], signed = true } = options;
   const doc = {
     ticketId: 'id', revision: 0, canEdit: !readOnly, status: 'pending_debugging',
     inspectionContext: context,
     fields: { debugMode, values: { subsystemIds: subsystems.map(s => s.id) }, subsystems, source: {} },
-    state: debugging.debuggingState.parse({ draft }),
+    state: debugging.debuggingState.parse({ draft, visits: signed ? [{
+      at:'2026-12-16T00:00:00Z',longitude:113,latitude:23,address:'隔离到访',
+      staffId:'worker',userId:'worker',departedAt:null,outAt:null,outFile:null,signFile:null,
+    }] : [] }),
   };
   const states = [draft, false, 'service', task, false, '', '', ''];
   let index = 0;
@@ -67,7 +70,7 @@ function render(task, draft, context = external, options = {}) {
   m.paths = Module._nodeModulePaths(root);
   const req = m.require.bind(m);
   m.require = id => {
-    if (id === 'react') return { ...React, useEffect: () => {}, useRef: () => ({ current: false }), useState: () => [states[index++], () => {}] };
+    if (id === 'react') return { ...React, useEffect: () => {}, useRef: () => ({ current: false }), useState: initial => [index<states.length?states[index++]:typeof initial==='function'?initial():initial, () => {}] };
     if (id === '@tanstack/react-query') return {
       useQuery: () => ({ data: doc, isLoading: false, refetch: () => {} }),
       useMutation: () => ({ isPending: false, mutate: () => {} }),
@@ -76,6 +79,9 @@ function render(task, draft, context = external, options = {}) {
     if (id.startsWith('@shared/')) return id.endsWith('/api.interface')
       ? { getTicketStatusLabel: value => value } : shared(root + '/shared/' + id.slice(8) + '.ts');
     if (id.endsWith('/useExecutionGuard')) return { useExecutionGuard: () => {} };
+    if (id.endsWith('/SubmissionFeedback')) return { SubmissionFeedback: () => null };
+    if (id.endsWith('/NodeCompletionStatus')) return { NodeCompletionStatus: ({complete}) => React.createElement('span',null,complete?'已完成':'未完成') };
+    if (id.endsWith('/ui/dialog')) return new Proxy({ Dialog: p => p.open ? React.createElement('div',null,p.children) : null },{get:(target,key)=>target[key]??(p=>React.createElement('div',null,p.children))});
     if (id.includes('/ui/button')) return { Button: p => React.createElement('button', { disabled: p.disabled }, p.children) };
     if (id.includes('/ui/input')) return { Input: p => React.createElement('input', p) };
     if (id.includes('/ui/textarea')) return { Textarea: p => React.createElement('textarea', p) };
@@ -111,7 +117,8 @@ assert(!html.includes('暂未同步勘察清单'));
 assert(!render('inspection', { ...normal, values: { ...normal.values, inconsistentNote: '旧说明', abnormalNote: '旧异常' } }, internal, { readOnly: true }).includes('旧说明'));
 assert(render('inspection', normal, { ...internal, checklistStatus: 'legacy' }).includes('历史工单未同步施工检查清单'));
 assert(render('inspection', normal, { ...internal, checklistStatus: 'unavailable' }).includes('重新读取清单'));
-assert(render('inspection', normal, internal, { debugMode: 'onsite' }).includes('前往签到后填写资料'));
+assert(render('inspection', normal, internal, { debugMode: 'onsite', signed:false }).includes('前往签到后填写资料'));
+assert(render('inspection', normal, internal, { debugMode: 'remote', signed:false }).includes('前往签到后填写资料'));
 assert(!render('inspection', normal, external).includes('前往签到后填写资料'));
 const subsystems = [
   { id: 'parking', name: '停车系统', productType: '停车收费系统', parkcode: 'P1', systemSoftware: 'PMS' },

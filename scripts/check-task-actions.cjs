@@ -67,7 +67,10 @@ for(const canEdit of [true,false]){
 result=render('pages/m/components/AcceptanceExecutionPanel.tsx',{canEdit:true,state:'pending',requirement:'online',files:[],note:''},[[attachment],'',false]);assert(!result.button('提交').disabled);
 const debugPanel='pages/m/components/DebuggingExecutionPanel.tsx';
 const debugFields={debugMode:'remote',values:{subsystemIds:['a']},subsystems:[],source:{}};
-const debugDoc={canEdit:true,status:'pending_debugging',state:debugging.debuggingState.parse({}),fields:debugFields};
+const debugDoc={canEdit:true,status:'pending_debugging',state:debugging.debuggingState.parse({visits:[{
+ at:'2026-12-16T00:00:00Z',longitude:113,latitude:23,address:'隔离到访',staffId:'a',userId:'worker',
+ departedAt:null,outAt:null,outFile:null,signFile:null,
+}]}),fields:debugFields};
 const debugDraft={values:{equipmentConsistent:'一致',constructionResult:'合格','subsystem:a':'正常',trainingStart:'2026-12-15T08:00',trainingEnd:'2026-12-15T09:00'},files:{training:[attachment],debugInspection:[attachment]}};
 const debugView=(document,task='inspection',draft=debugDraft,step='service',dirty=false,props={})=>
  render(debugPanel,document,[draft,dirty,step,task,false,'',''],props);
@@ -96,7 +99,9 @@ const siteDoc={...doneDoc,fields:{...debugFields,debugMode:'onsite'},state:{...d
 for(const task of ['inspection','devices','training','acceptance'])assert(debugView(siteDoc,task).labels.includes('暂存签退'));
 assert(!debugView(siteDoc).inputs.some(input=>input.type==='file'));
 assert(!debugView({...siteDoc,canEdit:false}).labels.includes('暂存签退'));
-assert(!debugView(debugDoc).labels.includes('暂存签退'));
+assert(debugView(debugDoc).labels.includes('暂存签退'));
+assert(!debugView({...debugDoc,state:{...debugDoc.state,visits:[]}}).labels.includes('暂存签退'));
+assert(debugView({...debugDoc,state:{...debugDoc.state,visits:[]}}).labels.includes('前往签到后填写资料'));
 assert(!debugView({...siteDoc,state:{...siteDoc.state,receiptAt:'now'}}).labels.includes('暂存签退'));
 assert(debugView({...siteDoc,state:{...siteDoc.state,receiptAt:'now'}},'inspection',debugDraft,'return').labels.includes('回程打卡'));
 const tempSignedOut={...siteDoc,state:{...siteDoc.state,visits:[{...siteDoc.state.visits[0],outAt:'now',outFile:attachment}]}};
@@ -199,7 +204,7 @@ dm._compile(ts.transpileModule(fs.readFileSync(debugFile,'utf8'),{compilerOption
 (async()=>{
  const row={id:'d',currentNode:'debugging',status:'pending_debugging',deliveryRevision:0};
  const service=new dm.exports.DebuggingExecutionService({}, {getTicketOrThrow:async()=>row}, {});
- const doc={revision:0,canEdit:true,state:debugging.debuggingState.parse({draft:{values:{note:'草稿'}}})};
+ const doc={revision:0,canEdit:true,fields:{debugMode:'onsite'},state:debugging.debuggingState.parse({draft:{values:{note:'草稿'}}})};
  service.get=async()=>doc;
  service.actor=async()=>({id:'person'});
  service.persist=async(_,state,user,staff,action)=>{

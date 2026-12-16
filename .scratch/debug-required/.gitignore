@@ -1,0 +1,6 @@
+preview/
+cache/
+*.log
+*.patch
+browser-inspect.mjs
+browser-round*.mjs

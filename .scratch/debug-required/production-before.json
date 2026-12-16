@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-16T04:20:37.442Z",
+  "contractContextStatus": 200,
+  "contractNo": "AKE-X202612-125",
+  "debugMode": "onsite",
+  "rawErpDebuggingValue": "0",
+  "acceptanceRequirement": null,
+  "executionStatus": 200,
+  "execution": {
+    "currentNode": "debugging",
+    "status": "pending_debugging",
+    "canEdit": true,
+    "debugMode": "onsite",
+    "visits": 1
+  },
+  "script": [
+    "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/495185a583a7f9042b5b6a7ad13025d1667d3e7c/client/assets/index-CPEzTFnX.js"
+  ],
+  "containsUnifiedRequired": true,
+  "containsLegacyRemoteLabel": true,
+  "containsLegacyOnsiteLabel": true,
+  "containsGlobalSubmit": true,
+  "containsPreservedRevisit": true,
+  "businessWrites": 0
+}

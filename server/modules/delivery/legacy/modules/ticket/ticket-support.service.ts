@@ -1,3 +1,4 @@
+import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import {Optional} from '@nestjs/common';
 import {DeliveryDirectoryService} from '../../../directory.service';
 import {gridManagerId} from './grid-manager';
@@ -301,7 +302,7 @@ export class TicketSupportService {
       city: row.city,
       district: row.district,
       serviceAddress: row.serviceAddress,
-      dispatchMode: row.dispatchMode,
+      dispatchMode: row.ticketType === 'delivery' ? normalizeDebugMode(row.dispatchMode) : row.dispatchMode,
       gridId: row.gridId,
       needConstruction: row.needConstruction,
       firstResponseAt: toIsoString(row.firstResponseAt),
