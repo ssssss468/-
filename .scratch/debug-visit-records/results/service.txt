@@ -1,0 +1,30 @@
+✔ two trips retain four independent points, save snapshots, attachments, actor and task progress (65.435ms)
+✔ legacy saves show an empty explanation, a stable ordinal, and the actual then-current draft (2.8901ms)
+✔ review return retains past saves; receipt only permits travel, reviewer and assistant cannot write (15.2027ms)
+✔ concurrent matching deliveries append once; two distinct saves on one revision preserve the winner (3.4435ms)
+✔ old order-level return is attributed only to a provable visit (3.6549ms)
+✔ final receipt locks draft but allows explicit located checkout and return with no new save (10.8634ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1347.0801
+PASS: 85 real debugging service assertions with isolated persistence, construction evidence, permissions, lifecycle and review readback
+PASS: debugging selections, conditional notes, checklist states, subsystem descriptions, task invalidation and training validation
+PASS: actions only on relevant steps, required fields gate submission, receipt before customer feedback, global checkout outside business steps
+PASS: signature view hides trainer fields before submission and only exposes worker confirmation after submission
+PASS: unsigned construction can edit all steps and save; construction and debugging use separate appointment commands and respect read-only states
+PASS: same-name/photo budget rows with swapped quantities invalidate old photo bindings; corrected attachments pass and sequence changes also invalidate identity
+PASS: construction customer step before/after submit and confirmation, retained draft/submit actions, unnecessary step hidden
+PASS: construction and on-site check-in prerequisites, archive guidance, revisit, address-only history and read-only access
+PASS: debugging appointment preserves draft and status; conflicts, unauthorized edits and post-receipt changes rejected
+PASS: real briefing save/submit/signature lifecycle; drafts do not advance; incomplete submission rejected without writes
+PASS: dispatch budget selection, merged photos, save, submission gate and review snapshot
+PASS: strict budget template gate; rejected and approved submission history preserves original photos, rules and review reasons
+PASS: submitted construction awaits review; unauthorized review and blank rejection denied; reject preserves draft and supports resubmit; approve continues original branch
+PASS: real construction saves before sign-in; submit still requires sign-in; saved timestamp enables sign-in
+PASS: AMap GCJ02 location, zero/IP rejection, permission failure, server address resolution and failure handling, debugging checkin alignment (schema compat + wiring)
+PASS: subsystem viewers and work order candidates share Base; archive writes and new SQL masters disabled
