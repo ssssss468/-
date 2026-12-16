@@ -1,6 +1,6 @@
 import { Injectable, Inject, BadRequestException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { AuthNPaasService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { and, eq, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, like, or, sql } from 'drizzle-orm';
 import { DeliveryBotService } from '../../../delivery-bot.service';
 import { staff, sysParam, ticket, ticketLog, contract } from '../../database/schema';
 import { DeliveryFieldsService } from './delivery-fields.service';
@@ -50,9 +50,21 @@ export class AcceptanceExecutionService {
     return {id:'acceptance',label:'验收任务',complete:!!complete,progress:complete?'已完成':'待验收'};
   }
   async candidateIds(user:string,actor:string){
+    // Parameter values are text and may contain unrelated non-JSON settings. Read only
+    // acceptance assignments, then parse each one without casting the parameter table.
+    const saved=await this.db.select({paramKey:sysParam.paramKey,paramValue:sysParam.paramValue})
+      .from(sysParam).where(like(sysParam.paramKey,prefix+'%'));
+    const assignedIds:string[]=[];
+    for(const row of saved){
+      const id=row.paramKey.slice(prefix.length);
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))continue;
+      try{
+        if((JSON.parse(row.paramValue) as {userId?:unknown})?.userId===user)assignedIds.push(id);
+      }catch{ /* A malformed setting must not break the entire mobile work list. */ }
+    }
     const requirement=sql<string>`COALESCE(${ticket.deliveryFields}->'manualSource'->>'acceptanceRequirement',${contract.deliverySource}->>'acceptanceRequirement','')`;
     const rows=await this.db.select({id:ticket.id}).from(ticket).leftJoin(contract,eq(ticket.contractId,contract.id)).where(and(eq(ticket.ticketType,'delivery'),or(
-      sql`EXISTS (SELECT 1 FROM ${sysParam} p WHERE p.param_key=${prefix}||${ticket.id}::text AND p.param_value::jsonb->>'userId'=${user})`,
+      ...(assignedIds.length?[inArray(ticket.id,assignedIds)]:[]),
       and(sql`${requirement}='online'`,sql`${user}=${ONLINE_ASSIGNEE}`),
       and(sql`${requirement}='offline_customer'`,sql`${actor}<>''`,or(sql`${ticket.deliveryFields}->>'projectManagerStaffId'=${actor}`,sql`${gridManagerId}::text=${actor}`))
     )));
