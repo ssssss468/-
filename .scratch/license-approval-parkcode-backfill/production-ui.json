@@ -1,0 +1,38 @@
+{
+  "at": "2026-12-16T08:23:06.402Z",
+  "release": "7719812902777146620",
+  "commit": "1fb25ac6884319c1ebdfb1f01a2916c7ea8b6251",
+  "license": {
+    "url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/licenses",
+    "headers": [
+      "子系统名称",
+      "当前ParkCode",
+      "ParkCode回填",
+      "编号",
+      "申请类型",
+      "申请人",
+      "申请时间",
+      "备注",
+      "申请状态",
+      "操作"
+    ],
+    "empty": true,
+    "loginRequired": false
+  },
+  "mobile": {
+    "url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/9f31c945-27e0-4de1-830e-d783c2b7fd72?category=debugging&view=info",
+    "hasTicket": true,
+    "subsystemRows": [
+      {
+        "label": "关联子系统",
+        "value": "待来源系统回填"
+      }
+    ],
+    "alerts": [],
+    "loginRequired": false
+  },
+  "businessWrites": 0,
+  "approvalInstancesCreated": 0,
+  "productionApprovedWriteTested": false,
+  "limitation": "SC064当前无关联子系统，仅验证当前页面入口与空态，未执行真实批准到Base写入A20"
+}
