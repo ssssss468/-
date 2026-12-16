@@ -684,6 +684,8 @@ var SLA_OPTIONS = ['SLA-A','SLA-B','SLA-C'];
 var CURRENT_USER = {id:'', name:''};
 var sessionTickets = [];
 var submittedList = {loading:false, error:'', total:0, updatedAt:null, canManage:false};
+var clientCreateEntry = document.body.dataset.clientCreate === 'true';
+var clientCreateOpened = false;
 var listSequence = 0, listRequest = null, detailSequence = 0, detailRequest = null;
 
 var state = {
@@ -830,6 +832,11 @@ async function loadSubmittedTickets(){
       forbidden.status=403; throw forbidden;
     }
     submittedList.canManage=true;
+    if(clientCreateEntry && !clientCreateOpened){
+      clientCreateOpened=true;
+      showView('form');
+      return;
+    }
     var items=[], seen=new Set(), page=1, expectedTotal=0;
     do {
       var result=await requestSubmittedJson('tickets?ticketType=delivery&page='+page+'&pageSize=100',signal);
@@ -1623,10 +1630,15 @@ $('cardCreate').addEventListener('click', function(){
   showView('form');
 });
 // 表单顶栏返回 / 底部取消 → 回列表视图（不用 confirm()：沙箱会静默拦截）
-$('btnBack').addEventListener('click', function(){ showView('list'); });
-$('btnCancel').addEventListener('click', function(){ showView('list'); });
+function leaveCreateForm(){
+  if(clientCreateEntry){window.parent.location.assign(MIAODA_APP_BASE+'/delivery/m/start');return;}
+  showView('list');
+}
+$('btnBack').addEventListener('click', leaveCreateForm);
+$('btnCancel').addEventListener('click', leaveCreateForm);
 // 首页顶栏返回：入口即顶层，有上一页则回退，否则不动
 $('btnHomeBack').addEventListener('click', function(){
+  if(clientCreateEntry){window.parent.location.assign(MIAODA_APP_BASE+'/delivery/m/start');return;}
   if (document.referrer && document.referrer !== location.href) history.back();
 });
 // 成功浮层返回列表后重新查询服务端，不将提交快照当成权威列表。
