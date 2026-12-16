@@ -233,8 +233,12 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
       const [row] = await this.db.select().from(ticket).where(eq(ticket.id, job.ticketId));
       const current = readDeliveryFieldValues(row?.deliveryFields);
       const isConstructionTransfer = job.kind === 'construction-transfer';
-      const staffChanged = job.kind !== 'assist-dispatch' &&
-        (job.kind === 'assist' ? current.assistDebugStaffId : current.debugStaffId) !== job.staffId;
+      const expectedStaffId = job.kind === 'assist'
+        ? current.assistDebugStaffId
+        : isConstructionTransfer
+          ? current.constructionStaffId
+          : current.debugStaffId;
+      const staffChanged = job.kind !== 'assist-dispatch' && expectedStaffId !== job.staffId;
       // 协助调试任务只认工单当前的协助调试服务商；改派后旧任务取消。
       if (!row || row.ticketType !== 'delivery' || !row.projectId ||
           (isConstructionTransfer

@@ -149,6 +149,22 @@ test('线上指定苏柳方；客户模板指定四级地址匹配的项目负�
  const plan=await offline.acceptance.plan(id);assert.equal(plan.userId,'grid-user');assert.equal(plan.staffId,person);
  for(const requirement of ['none','offline_ours']){const f=fixture({requirement});assert.equal(await f.acceptance.plan(id),null);}
 });
+test('施工转派通知只认当前施工服务商，不受调试服务商影响',async()=>{
+ const worker='33333333-3333-4333-8333-333333333333';
+ const f=fixture({need:true,node:'construction',status:'pending_construction'});
+ f.row.handlerStaffId=worker;
+ f.row.deliveryFields=readDeliveryFieldValues({debugStaffId:person,constructionStaffId:worker,assistDebugStaffId:person});
+ f.db.data.dly_staff.push({id:worker,name:'夹具施工人',status:'active',platformUserId:'construction-user'});
+ f.auth.getBatchLarkUserIds=async ids=>ids.includes('construction-user')?['construction-lark']:['debug-lark'];
+ const s=new DebugTaskNotificationService(f.db,f.bot,f.auth);
+ await s.enqueueConstructionTransfer(f.db,id,worker,'operator',0);
+ await s.deliver(id);
+ assert.equal(f.calls.length,1);
+ assert.equal(f.calls[0][0],'construction-lark');
+ assert.equal(f.calls[0][3],'user_id');
+ assert.match(f.calls[0][1].header.title.content,/施工任务已转派给您/);
+ assert.equal(JSON.parse(f.db.data.dly_sys_param[0].paramValue).state,'sent');
+});
 test('线上验收新旧待办均不发卡，失败旧任务也不重发；线下客户模板通知照常',async()=>{
  for(const card of ['pending','failed','sending']){
   const f=fixture({node:'acceptance',status:'pending_acceptance'});
