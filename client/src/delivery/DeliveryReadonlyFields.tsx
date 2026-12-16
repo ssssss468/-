@@ -35,9 +35,9 @@ export default function DeliveryReadonlyFields({ document: d }: { document: Deli
     ['调试交底资料', briefingFile(v.debugProjectList, v.debugProjectListUrl) || (d.debugMode === 'none' ? '无需调试' : '待服务商确认页填写后自动回填')],
   ];
   const service: [string, ReactNode][] = [
-    ['省', v.province], ['市', v.city], ['区', v.district], ['详细地址', v.serviceAddress],
-    ['项目负责人', d.projectManagerName],
+    ['服务地址', v.serviceAddress],
     ['经纬度', v.longitude !== null && v.latitude !== null ? `${v.longitude}，${v.latitude}` : null],
+    ['项目负责人', d.projectManagerName],
     ['运营方/管理方', v.operatorInfo], ['车场联系人', v.parkingContact], ['车场联系人联系方式', v.parkingContactPhone],
   ];
   return <div className="grid gap-5" data-delivery-readonly-fields>
@@ -55,7 +55,7 @@ export default function DeliveryReadonlyFields({ document: d }: { document: Deli
     </Card>
     <Card className="shadow-none">
       <CardHeader className="p-5"><CardTitle className="text-sm">服务信息</CardTitle></CardHeader>
-    <CardContent className="p-5 pt-0"><dl className="grid gap-x-10 gap-y-6 sm:grid-cols-2">{service.map(([label, value]) => <div key={label} className={`min-w-0${label === '详细地址' || label === '项目负责人' ? ' sm:col-span-2' : ''}`}><Field label={label} value={value}/></div>)}</dl></CardContent>
+    <CardContent className="p-5 pt-0"><dl className="grid gap-x-10 gap-y-6 sm:grid-cols-2">{service.map(([label, value]) => <div key={label} className={`min-w-0${label === '服务地址' || label === '项目负责人' ? ' sm:col-span-2' : ''}`}><Field label={label} value={value}/></div>)}</dl></CardContent>
     </Card>
   </div>;
 }

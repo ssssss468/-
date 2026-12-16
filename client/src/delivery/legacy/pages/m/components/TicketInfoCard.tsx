@@ -23,10 +23,13 @@ const InfoRow = ({
 );
 
 export const TicketInfoCard = ({ ticket }: { ticket: TicketDetail }) => {
+  const isDelivery = ticket.ticketType === 'delivery';
   const region = [ticket.province, ticket.city, ticket.district]
     .filter((item): item is string => Boolean(item))
     .join('');
-  const address = ticket.serviceAddress || region || '未填写地址';
+  const address = isDelivery
+    ? ticket.serviceAddress || '未填写地址'
+    : ticket.serviceAddress || region || '未填写地址';
   const phone = ticket.contactPhone;
 
   return (

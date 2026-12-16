@@ -8,8 +8,9 @@ import type {MobileWorkInfo} from '@shared/delivery-source/mobile-work-info';
 import {mobileTaskProgress} from '@shared/delivery-source/mobile-task-progress';
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@client/src/delivery/legacy/components/ui/dialog';
 import AcceptanceExecutionPanel from './components/AcceptanceExecutionPanel';
-import {useState} from 'react';import {Link,useNavigate,useParams,useSearchParams} from 'react-router-dom';import {useQuery} from '@tanstack/react-query';import {axiosForBackend as http} from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';import type {TicketDetail} from '@shared/delivery-source/api.interface';import {Button} from '@client/src/delivery/legacy/components/ui/button';import {Input} from '@client/src/delivery/legacy/components/ui/input';import BriefingPanel from './components/BriefingPanel';import ConstructionExecutionPanel from '../ticket-detail/ConstructionExecutionPanel';import DebuggingExecutionPanel from './components/DebuggingExecutionPanel';import {getErrorMessage} from '@client/src/delivery/legacy/utils/api-error';
+import {useEffect,useState} from 'react';import {Link,useNavigate,useParams,useSearchParams} from 'react-router-dom';import {useQuery,useQueryClient} from '@tanstack/react-query';import {axiosForBackend as http} from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';import type {TicketDetail} from '@shared/delivery-source/api.interface';import {Button} from '@client/src/delivery/legacy/components/ui/button';import {Input} from '@client/src/delivery/legacy/components/ui/input';import BriefingPanel from './components/BriefingPanel';import ConstructionExecutionPanel from '../ticket-detail/ConstructionExecutionPanel';import DebuggingExecutionPanel from './components/DebuggingExecutionPanel';import {getErrorMessage} from '@client/src/delivery/legacy/utils/api-error';
 interface Work{ sceneLabel?:string;sceneId?:string;id:string;ticketNo:string;projectName:string|null;serviceAddress:string|null;createdAt:string;tasks:{id:string;label:string;complete?:boolean;progress?:string;skipped?:boolean}[];context:TicketDetail;info?:MobileWorkInfo; }
+interface MobileIdentity {userId:string;staffId:string|null;staffName:string|null;canManage:boolean;}
 const visibleWork=(work:Work):Work=>({...work,tasks:work.tasks.filter(task=>!task.skipped)});
 type TaskType='construction'|'debugging'|'acceptance';
 const groups=[['construction','施工任务'],['debugging','调试任务'],['acceptance','验收任务']];
@@ -34,7 +35,68 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
      </div>
    </DialogContent>
  </Dialog>;
- const [params]=useSearchParams(),[category,setCategory]=useState(params.get('category')||'construction'),[expanded,setExpanded]=useState(false); const {id:pathId}=useParams(),id=baseReview?params.get('work')||undefined:pathId,[keyword,setKeyword]=useState(''),[project,setProject]=useState(''),[address,setAddress]=useState(''),[task,setTask]=useState(params.get('task')==='briefing'&&baseReview?.role==='worker'?'signature':params.get('task')||''),[filterType,setFilterType]=useState<TaskType|''>(''),[progress,setProgress]=useState('');const review=baseReview;const query=useQuery({queryKey:['my-work',id,review?.sceneId,review?.role],queryFn:async()=>{if(review){const items=(await http.get<Work[]>('/api/delivery-migrated/review-scenes/mobile-work?role='+review.role)).data;if(id){const found=items.find(item=>item.id===id);if(!found)throw Error('该工单不属于当前评审角色');return found;}return items;}return (await http.get<Work|Work[]>('/api/delivery-migrated/mobile-work'+(id?'/'+id:''))).data;},retry:false,refetchOnWindowFocus:'always',refetchOnMount:'always',refetchInterval:id?10000:false});const info=params.get('view')==='info';const list=Array.isArray(query.data)?query.data.map(visibleWork).filter(w=>w.tasks.length):[],work=!query.isError&&query.data&&!Array.isArray(query.data)?visibleWork(query.data):null,selected=work?.tasks.find(t=>t.id===task)??work?.tasks.find(t=>!t.complete)??work?.tasks[0];const workLink=(workId?:string,info=false)=>{if(!review)return workId?'/delivery/m/work/'+workId+'?category='+category+(info?'&view=info':''):'/delivery/m?category='+category;const q=new URLSearchParams({scene:review.sceneId,role:review.role,gps:review.gps,category});if(workId)q.set('work',workId);if(info)q.set('view','info');return '/delivery/m/review?'+q.toString();};const filtered=list.filter(w=>w.ticketNo.includes(keyword)&&(w.projectName??'').includes(project)&&(w.serviceAddress??'').includes(address)&&(!filterType&&!progress||w.tasks.some(t=>(!filterType||belongs(t.id,filterType))&&(!progress||(t.progress||(t.complete?'已完成':'—'))===progress))));
+ const [params,setParams]=useSearchParams();
+ const category=params.get('category')||'construction';
+ const [expanded,setExpanded]=useState(false);
+ const {id:pathId}=useParams(),id=baseReview?params.get('work')||undefined:pathId;
+ const [keyword,setKeyword]=useState(params.get('keyword')||''),[project,setProject]=useState(params.get('project')||''),[address,setAddress]=useState(params.get('address')||'');
+ const [task,setTask]=useState(params.get('task')==='briefing'&&baseReview?.role==='worker'?'signature':params.get('task')||'');
+ const initialType=params.get('type'),[filterType,setFilterType]=useState<TaskType|''>(['construction','debugging','acceptance'].includes(initialType||'')?initialType as TaskType:'');
+ const [progress,setProgress]=useState(params.get('progress')||'');
+ const review=baseReview,cache=useQueryClient();
+ const identity=useQuery({
+   queryKey:['mobile-work-context'],
+   queryFn:async()=>(await http.get<MobileIdentity>('/api/delivery-migrated/mobile-work/context')).data,
+   enabled:!review,retry:false,staleTime:0,gcTime:0,refetchOnMount:'always',refetchOnWindowFocus:!id,
+ });
+ // A new mount verifies the platform identity before displaying cached task data.
+ const identityReady=!!review||(identity.isSuccess&&identity.isFetchedAfterMount&&!identity.isFetching);
+ const query=useQuery({
+   queryKey:['my-work',review?'review':identity.data?.userId,id,review?.sceneId,review?.role],
+   queryFn:async()=>{
+     if(review){
+       const items=(await http.get<Work[]>('/api/delivery-migrated/review-scenes/mobile-work?role='+review.role)).data;
+       if(id){const found=items.find(item=>item.id===id);if(!found)throw Error('该工单不属于当前评审角色');return found;}
+       return items;
+     }
+     return (await http.get<Work|Work[]>('/api/delivery-migrated/mobile-work'+(id?'/'+id:''))).data;
+   },
+   enabled:identityReady,retry:false,refetchOnWindowFocus:guard?false:'always',refetchOnMount:'always',refetchInterval:id&&!guard?10000:false,
+ });
+ async function refreshList(){
+   if(id)return;
+   if(review){await query.refetch();return;}
+   const context=await identity.refetch();
+   if(context.isSuccess)await cache.invalidateQueries({queryKey:['my-work',context.data.userId]});
+ }
+ useEffect(()=>{
+   if(id)return;
+   const visible=()=>{if(document.visibilityState==='visible')void refreshList();};
+   document.addEventListener('visibilitychange',visible);
+   return()=>document.removeEventListener('visibilitychange',visible);
+ },[id,review?.sceneId,review?.role,identity.refetch,query.refetch,cache]);
+ useEffect(()=>{
+   if(id)return;
+   const next=new URLSearchParams(params);
+   for(const [key,value]of Object.entries({keyword,project,address,type:filterType,progress})){
+     if(value)next.set(key,value);else next.delete(key);
+   }
+   if(next.toString()!==params.toString())setParams(next,{replace:true});
+ },[id,keyword,project,address,filterType,progress,params,setParams]);
+ const info=params.get('view')==='info';
+ const list=identityReady&&!query.isError&&Array.isArray(query.data)?query.data.map(visibleWork).filter(w=>w.tasks.length):[];
+ const work=identityReady&&!query.isError&&query.data&&!Array.isArray(query.data)?visibleWork(query.data):null;
+ const selected=work?.tasks.find(t=>t.id===task)??work?.tasks.find(t=>!t.complete)??work?.tasks[0];
+ const workLink=(workId?:string,showInfo=false)=>{
+   const q=new URLSearchParams({category});
+   for(const [key,value]of Object.entries({keyword,project,address,type:filterType,progress}))if(value)q.set(key,value);
+   if(showInfo)q.set('view','info');
+   if(!review)return (workId?'/delivery/m/work/'+workId:'/delivery/m')+'?'+q.toString();
+   q.set('scene',review.sceneId);q.set('role',review.role);q.set('gps',review.gps);
+   if(workId)q.set('work',workId);
+   return '/delivery/m/review?'+q.toString();
+ };
+ const filtered=list.filter(w=>w.ticketNo.includes(keyword)&&(w.projectName??'').includes(project)&&(w.serviceAddress??'').includes(address)&&(!filterType&&!progress||w.tasks.some(t=>(!filterType||belongs(t.id,filterType))&&(!progress||(t.progress||(t.complete?'已完成':'—'))===progress))));
  const [draft,setDraft]=useState({keyword:'',project:'',address:''});
  const taskTypeLabel=groups.find(([type])=>type===filterType)?.[1]||'';
  const activeFilters=[keyword,project,address,filterType?`任务类型 ${taskTypeLabel}`:'',progress].filter(Boolean);
@@ -50,13 +112,31 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    <header className="flex items-center justify-between gap-2">
      {id&&<Link onClick={e=>{if(guard){e.preventDefault();requestLeave(()=>navigate(workLink()));}}} to={workLink()} className="inline-flex min-h-11 items-center text-sm text-primary"><ChevronLeft size={18}/>返回我的工单</Link>}
      <h1 className={id?'text-base font-semibold':'text-xl font-semibold'}>{id?(info?'工单详情':'我的任务'):'我的工单'}</h1>
-     {!id&&!query.isLoading&&!query.isError&&<span role="status" className="text-sm text-muted-foreground">共 {filtered.length} 条</span>}
+     {!id&&identityReady&&!query.isLoading&&!query.isError&&<span role="status" className="text-sm text-muted-foreground">共 {filtered.length} 条</span>}
    </header>
-   {review&&<p className="text-xs text-muted-foreground">管理员评审 · PC测试工单</p>}
+   {review?<section aria-label="评审预览范围" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+     <p className="font-medium">管理员评审 · PC测试工单</p>
+     <p>当前预览{review.role==='worker'?'施工':'调试'}样例人员的任务，仅展示已登记的评审场景。普通PC新建工单请在正式入口按当前登录人员权限查看。</p>
+     <nav aria-label="正式工单入口" className="flex flex-wrap gap-4">
+       <Link to="/delivery/m" className="underline">正式本人任务</Link>
+       <Link to="/delivery/m/home" className="underline">手机建单与已提交工单（管理权限）</Link>
+     </nav>
+   </section>:<>
+     {identityReady&&<section aria-label="本人任务范围" className="space-y-2 text-sm text-muted-foreground">
+       <p>{identity.data?.staffId?`当前执行人员 ${identity.data.staffName||'已绑定人员'}，按本人分工展示任务。`:'当前账号已登录，尚未绑定执行人员档案。已有验收资格的任务仍按权限展示。'}</p>
+       {!id&&<p>PC新单完成项目关联并指派给本人后，适用任务会出现在这里。</p>}
+       {!id&&identity.data?.canManage&&<Link to="/delivery/m/home" className="inline-flex min-h-9 items-center text-primary underline">手机建单与全部已提交工单</Link>}
+     </section>}
+     {identity.isError&&<div role="alert">{getErrorMessage(identity.error,'当前登录身份读取失败，请重新登录或重试')} <Button variant="outline" disabled={identity.isFetching} onClick={()=>void identity.refetch()}>重新读取身份</Button></div>}
+   </>}
    {discardDialog}
-   {query.isLoading&&<p role="status">正在读取…</p>}
+   {(!review&&(identity.isPending||identity.isFetching)||identityReady&&query.isLoading)&&<p role="status">正在读取…</p>}
    {query.isError&&<div role="alert">{getErrorMessage(query.error,'读取失败')} <Button variant="outline" disabled={query.isFetching} onClick={()=>void query.refetch()}>重新加载</Button></div>}
    {!id&&<>
+     <div className="flex items-center justify-between gap-3">
+       <span className="text-xs text-muted-foreground">{identityReady&&query.isSuccess&&query.dataUpdatedAt?`已更新 ${new Date(query.dataUpdatedAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}`:'刷新后读取最新任务分工'}</span>
+       <Button variant="outline" className="h-9 shrink-0" disabled={query.isFetching||!review&&identity.isFetching} onClick={()=>void refreshList()}>刷新工单</Button>
+     </div>
      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
        <label className="block min-w-0 space-y-1">
          <span className="block text-xs text-muted-foreground">任务类型</span>
@@ -92,7 +172,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
          </form>
        </DialogContent>
      </Dialog>
-     {!query.isLoading&&!query.isError&&filtered.length===0&&<p className="py-8 text-center text-sm text-muted-foreground">{activeFilters.length?'没有匹配的工单，请调整筛选条件':'暂无分配给你的任务'}</p>}
+     {identityReady&&!query.isLoading&&!query.isError&&filtered.length===0&&<p className="py-8 text-center text-sm text-muted-foreground">{activeFilters.length?'没有匹配的工单，请调整或清空筛选条件':review?'当前评审角色暂无适用的样例任务':'暂无分配给你的任务。可以刷新列表核对最新分工。'}</p>}
      {filtered.map(w=><article className="space-y-2" key={w.id}>
        {summary(w)}
        <ul className="space-y-2 border-y py-3 text-sm">{w.tasks.map(t=><li key={t.id} className="flex items-center justify-between gap-2">

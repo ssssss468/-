@@ -325,9 +325,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         ? ACCEPTANCE_REQUIREMENT_LABELS[source.acceptanceRequirement]
         : '',
       orderNo: values.orderNo,
-      serviceAddress:
-        [row.province, row.city, row.district].filter(Boolean).join(' ') +
-        (row.serviceAddress ? ' ' + row.serviceAddress : ''),
+      serviceAddress: (values.serviceAddress || row.serviceAddress) ?? '',
       parkingContact: values.parkingContact,
       parkingContactPhone: values.parkingContactPhone,
       operatorInfo: values.operatorInfo,

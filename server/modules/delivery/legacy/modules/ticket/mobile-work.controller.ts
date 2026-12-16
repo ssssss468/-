@@ -1,9 +1,9 @@
-import { Controller, ForbiddenException, Get, Inject, Param, Req } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Header, Inject, Param, Req } from '@nestjs/common';
 import { DRIZZLE_DATABASE, NeedLogin, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { Request } from 'express';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
-import { ticket } from '../../database/schema';
+import { staff, ticket } from '../../database/schema';
 import { AcceptanceExecutionService } from './acceptance-execution.service';
 import { BriefingService } from './briefing.service';
 import { DebuggingExecutionService } from './debugging-execution.service';
@@ -36,7 +36,24 @@ export class MobileWorkController {
     return tasks;
   }
 
+  @Get('context')
+  @Header('Cache-Control', 'private, no-store')
+  async context(@Req() req: Request) {
+    const userId = req.userContext.userId;
+    const staffId = await this.briefing.actor(userId);
+    const person = staffId
+      ? (await this.db.select({ name: staff.name }).from(staff).where(eq(staff.id, staffId)).limit(1))[0]
+      : undefined;
+    return {
+      userId,
+      staffId: staffId ?? null,
+      staffName: person?.name ?? null,
+      canManage: !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)),
+    };
+  }
+
   @Get()
+  @Header('Cache-Control', 'private, no-store')
   async list(@Req() req: Request) {
     const user = req.userContext.userId;
     const actor = await this.briefing.actor(user) ?? '';
@@ -61,7 +78,7 @@ export class MobileWorkController {
         id: row.id,
         ticketNo: row.ticketNo,
         projectName: item.projectName,
-        serviceAddress: row.serviceAddress,
+        serviceAddress: values.serviceAddress || row.serviceAddress,
         createdAt: row.createdAt.toISOString(),
         info: {
           parkingContact: values.parkingContact || row.contactName || null,
@@ -74,6 +91,7 @@ export class MobileWorkController {
   }
 
   @Get(':id')
+  @Header('Cache-Control', 'private, no-store')
   async detail(@Param('id') id: string, @Req() req: Request) {
     const user = req.userContext.userId;
     const actor = await this.briefing.actor(user) ?? '';
@@ -91,7 +109,7 @@ export class MobileWorkController {
       id: row.id,
       ticketNo: row.ticketNo,
       projectName: doc.projectName,
-      serviceAddress: doc.values.serviceAddress || row.serviceAddress || doc.projectAddress,
+      serviceAddress: doc.values.serviceAddress || row.serviceAddress,
       createdAt: row.createdAt.toISOString(),
       tasks,
       info: mobileWorkInfo(row, doc, staffNames, {
