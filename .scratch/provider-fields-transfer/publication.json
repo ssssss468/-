@@ -1,12 +1,24 @@
 {
-  "at": "2026-12-16T06:22:28.853Z",
+  "at": "2026-12-16T07:45:00.000Z",
   "tracker": "Local Markdown",
-  "status": "ready-for-agent",
+  "status": "released-production-smoke-verified",
   "tickets": 8,
   "baseline": "v3.55",
   "index": "D:/workbuddy数据/艾服务开发/.workbuddy/tasks/工单服务商字段与转派-规格与任务索引-2026-12-16.md",
   "onlineBaselineSynced": false,
-  "codeChanged": false,
-  "appReleased": false,
-  "productionWrites": 0
+  "workspaceBaselineUpdated": true,
+  "codeChanged": true,
+  "appReleased": true,
+  "release": {
+    "feature": {
+      "id": "7719794544927755279",
+      "commit": "bc15b7a9c85f02ea58f5a60cb7ae3f32d005dedb"
+    },
+    "fix": {
+      "id": "7719799621678287807",
+      "commit": "01f444c1596a9bf51909a62a2cc4f5d7fb564bd1"
+    }
+  },
+  "productionWrites": 1,
+  "notificationSent": true
 }

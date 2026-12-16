@@ -1,6 +1,6 @@
 import type { BriefingState } from './briefing';
-import type { ConstructionDocument, ConstructionDraft } from './construction-execution';
-import { debuggingTaskErrors, type DebuggingDraft, type DebuggingTask, type DebuggingInspectionContext } from './debugging-execution';
+import type { ConstructionDocument, ConstructionDraft, ConstructionStep } from './construction-execution';
+import { debuggingTaskErrors, pointTime, type DebuggingDocument, type DebuggingDraft, type DebuggingTask, type DebuggingInspectionContext } from './debugging-execution';
 import type { DeliveryFieldDocument } from './delivery-fields';
 import { subsystemPhotoRules } from './subsystem-association';
 
@@ -28,6 +28,17 @@ export function constructionMissingItems(requirements: ConstructionDocument['req
   return errors;
 }
 
+export function constructionNodeComplete(doc: ConstructionDocument, draft: ConstructionDraft, step: ConstructionStep, signed: boolean): boolean {
+  if (step === 'appointment') return !!doc.appointmentAt;
+  if (step === 'sign') return signed;
+  if (step === 'customer') return !!doc.state.customerReceivedAt;
+  if (doc.state.submittedAt) return true;
+  if (step === 'process' && (!doc.requirementsReady || doc.budgetError)) return false;
+  const requirements = doc.requirements.filter(rule => rule.stage === step);
+  if (step !== 'process' && !requirements.length) return false;
+  return constructionMissingItems(requirements, draft).length === 0;
+}
+
 export function debuggingPhotoErrors(draft: DebuggingDraft, subsystems: DeliveryFieldDocument['subsystems']): string[] {
   return subsystems.flatMap(s => {
     const { rules, errors } = subsystemPhotoRules(s);
@@ -40,4 +51,18 @@ export function debuggingPhotoErrors(draft: DebuggingDraft, subsystems: Delivery
 
 export function debuggingSubmitErrors(task: DebuggingTask, draft: DebuggingDraft, fields: Pick<DeliveryFieldDocument, 'values' | 'subsystems'>, acceptanceRequirement?: string | null, inspectionContext?: DebuggingInspectionContext): string[] {
   return [...debuggingTaskErrors(task, draft, fields.values.subsystemIds, acceptanceRequirement, inspectionContext), ...(task === 'devices' ? debuggingPhotoErrors(draft, fields.subsystems) : [])];
+}
+
+export function debuggingNodeComplete(doc: DebuggingDocument, draft: DebuggingDraft, node: string): boolean {
+  if (node === 'appointment') return !!doc.state.appointmentAt;
+  if (node === 'checkin') return doc.state.visits.length > 0 && !doc.state.pendingDeparture;
+  if (node === 'return') {
+    const visit = doc.state.visits.at(-1);
+    return !!visit && !!pointTime(visit, 'returned') && !doc.state.pendingDeparture;
+  }
+  if (node === 'acceptance') return !!doc.state.customerAt;
+  if (node !== 'inspection' && node !== 'devices' && node !== 'training') return false;
+  if (doc.state.receiptAt) return true;
+  if (node === 'devices' && doc.fields.values.subsystemIds.some(id => !doc.fields.subsystems.some(item => item.id === id))) return false;
+  return debuggingSubmitErrors(node, draft, doc.fields, doc.fields.source.acceptanceRequirement, doc.inspectionContext).length === 0;
 }

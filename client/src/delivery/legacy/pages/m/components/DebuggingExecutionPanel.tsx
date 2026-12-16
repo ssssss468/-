@@ -5,7 +5,7 @@ import { SubmissionFeedback, type SubmissionIssue } from '../../ticket-detail/Su
 import { useExecutionGuard, type ExecutionGuard } from '../../ticket-detail/useExecutionGuard';
 import AppointmentStep from '../../ticket-detail/AppointmentStep';
 import { NodeCompletionStatus } from '../../ticket-detail/NodeCompletionStatus';
-import {debuggingSubmitErrors} from '@shared/delivery-source/task-submit-validation';
+import {debuggingSubmitErrors,debuggingNodeComplete} from '@shared/delivery-source/task-submit-validation';
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
 import { useEffect,useRef,useState } from 'react';
@@ -206,12 +206,12 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   {mutation.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(mutation.error,'操作失败，请重试')}</p>}
   <p className="text-sm">节点状态：{doc.currentNode==='construction'?'待施工完成后办理':getTicketStatusLabel(doc.status,'delivery','debugging')}</p>
   {needsAssociation && editable && <p role="status" className="text-sm text-amber-700">请先关联子系统并保存，再定位签到、填写或提交调试资料。预约仍可操作。</p>}
-  <p className="text-xs text-muted-foreground">左右滑动查看全部 {progressNodes.length} 个节点</p>
+  <p className="text-xs text-muted-foreground">左右滑动查看全部 {progressNodes.length} 个节点。资料节点按填写完整性实时更新，填齐后仍需完成任务并提交回单。{dirty && '当前修改尚未保存。'}</p>
   <nav ref={stepNav} aria-label="服务进度，可左右滑动" className="work-steps debugging-steps grid grid-cols-4 gap-1 pb-1">
    {progressNodes.map((node,index)=>{
     const current=step==='service'?task:step;
     const selected=current===node.id;
-    const completed=node.task==='acceptance'?!!state.customerAt:node.task?state.done.includes(node.task):node.id==='appointment'?!!state.appointmentAt:node.id==='checkin'?!!active&&!state.pendingDeparture:!!returnedAt&&!state.pendingDeparture;
+    const completed=debuggingNodeComplete(doc,draft,node.id);
     return <Button key={node.id} variant="ghost" aria-current={selected?'step':undefined}
      disabled={processing} className="flex h-auto min-h-24 min-w-0 flex-col gap-1 whitespace-normal px-1 py-2 text-xs"
      onClick={()=>{if(node.task)goToTask(node.task);else setStep(node.id);}}>

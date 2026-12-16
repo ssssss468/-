@@ -3,7 +3,7 @@ import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
 import { CheckinAction } from './CheckinAction';
 import { ArrivalRecord } from './ArrivalRecord';
 import { useExecutionGuard, type ExecutionGuard } from './useExecutionGuard';
-import {constructionMissingItems,constructionSubmitErrors} from '@shared/delivery-source/task-submit-validation';
+import {constructionMissingItems,constructionSubmitErrors,constructionNodeComplete} from '@shared/delivery-source/task-submit-validation';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -234,9 +234,7 @@ export default function ConstructionExecutionPanel({
     saving.current = true;
     mutation.mutate({ action, revision: doc.revision, draft });
   }
-  const missing = constructionMissingItems(doc.requirements, draft);
   const materials = stage === 'execution' || stage === 'process' || stage === 'finish';
-  const blockers = missing.filter(item => stage === 'finish' || item.stage === stage);
   const recordedAt = doc.state.signIn?.time ?? ticket.checkinAt;
   const qrBlock = doc.needsCustomer ? (
     <div className="space-y-3 text-sm">
@@ -256,14 +254,12 @@ export default function ConstructionExecutionPanel({
     <section ref={panel} className="min-w-0 space-y-5 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
       <h2 className="font-semibold">施工执行情况</h2>{doc.state.review&&<p>施工审核：{doc.state.review.result==='pending'?'待审核':doc.state.review.result==='approved'?'已通过':'不通过：'+doc.state.review.reason}</p>}
       {locked && <p role="status" className="text-sm text-muted-foreground">{doc.state.submittedAt ? '施工资料已提交' : '当前施工资料仅可查看'}</p>}
-      <p className="text-xs text-muted-foreground">按顺序查看施工节点，点击卡片进入；影像节点提交施工资料后标记完成。</p>
+      <p className="text-xs text-muted-foreground">影像节点按本节点资料是否填齐实时更新，完成后请提交施工资料。{dirty && '当前修改尚未保存，请暂存或提交。'}</p>
       <nav aria-label="施工服务进度" className="work-steps construction-node-grid grid grid-cols-3 gap-2 scroll-mt-16">
         {CONSTRUCTION_STEPS.filter(
           ([value]) => value !== 'customer' || doc.needsCustomer,
         ).map(([value, label], index) => {
-          const complete = value === 'appointment' ? !!doc.appointmentAt
-            : value === 'sign' ? signed
-              : value === 'customer' ? !!doc.state.customerReceivedAt : !!doc.state.submittedAt;
+          const complete = constructionNodeComplete(doc, draft, value, signed);
           return (
           <Button
             key={value}
@@ -301,7 +297,7 @@ export default function ConstructionExecutionPanel({
                   body => mutation.mutateAsync(body)} />
             </>
           ) : locked ? <p>尚未签到</p> : !doc.appointmentAt ? (
-            <Button className="w-full" disabled={busy} onClick={() => setStage('appointment')}>去预约</Button>
+            <p className="text-sm text-muted-foreground">请先在顶部“预约上门”节点选择并保存时间，再进行签到。</p>
           ) : (
             <>
               <CheckinAction photo={false} key={ticket.id} busy={busy} repair={!!doc.state.signIn} submit={getPoint => {
@@ -411,51 +407,27 @@ export default function ConstructionExecutionPanel({
           ))}
         </section>
       )}
-      {materials && !locked && (
-        <footer className="space-y-3 border-t pt-4">
-          {((!signed || !doc.appointmentAt) && stage === 'finish' || blockers.length > 0) && (
-            <div className="space-y-1 text-sm">
-              <p className="font-medium">待补资料 · 点击前往</p>
-              {(!signed || !doc.appointmentAt) && stage === 'finish' && (
-                <Button variant="ghost" className="text-primary px-0" disabled={busy} onClick={() => jump(doc.appointmentAt ? 'sign' : 'appointment')}>
-                  {doc.appointmentAt ? '完成签到' : '先预约上门，再签到'}
-                </Button>
-              )}
-              {blockers.map(item => (
-                <Button key={item.key} variant="ghost" disabled={busy}
-                  className="h-auto w-full justify-start whitespace-normal px-0 text-left text-primary"
-                  onClick={() => jump(item.stage, item.key)}>
-                  {item.stage !== stage ? ({ execution: '施工前影像 · ', process: '施工过程影像 · ', finish: '完工影像 · ' } as Record<string,string>)[item.stage] : ''}{item.label}
-                </Button>
-              ))}
-            </div>
-          )}
-          <p role="status" className="text-sm text-muted-foreground">
+      {!locked && mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') && (
+        <div role="alert" aria-label="施工保存异常" className="space-y-2 rounded-lg border p-3">
+          <p className="text-sm text-destructive">{materialsFailureMessage(mutation.error)}</p>
+          <Button variant="outline" disabled={busy || query.isFetching} onClick={() => void query.refetch()}>
+            {query.isFetching ? '正在读取…' : '读取最新保存记录'}
+          </Button>
+          {query.isError && <p className="text-sm text-destructive">最新记录读取失败，本地草稿仍保留，请重试读取。</p>}
+        </div>
+      )}
+      {!locked && <footer aria-label="施工全局操作" className="sticky bottom-0 z-10 space-y-3 border-t bg-background py-3">
+        <p role="status" className="text-sm text-muted-foreground">
             {mutation.isPending ? (mutation.variables?.action === 'submit' ? '正在提交…' : '正在保存…')
               : mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') ? materialsFailureMessage(mutation.error)
               : dirty ? '资料有变更，尚未暂存' : mutation.isSuccess && mutation.variables.action === 'save' ? '资料已暂存，可次日继续填写；完成后仍需正式提交' : '暂存后可次日继续填写，完成后仍需正式提交'}
-          </p>
-          {mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') && (
-            <div className="space-y-2">
-              <Button variant="outline" disabled={busy || query.isFetching} onClick={() => void query.refetch()}>
-                {query.isFetching ? '正在读取…' : '读取最新保存记录'}
-              </Button>
-              {query.isError && <p role="alert" className="text-sm text-destructive">最新记录读取失败，本地草稿仍保留，请重试读取。</p>}
-            </div>
-          )}
-          <div className="flex gap-2">
-            <Button variant="outline" className="min-h-11 flex-1" disabled={busy}
-              onClick={() => saveMaterials('save')}>暂存</Button>
-            {stage !== 'finish' && <Button className="min-h-11 flex-[2]" disabled={busy} onClick={() => jump(stage === 'execution' ? 'process' : 'finish')}>
-              {stage === 'execution' ? '前往施工过程影像' : '前往完工影像'}
-            </Button>}
-          </div>
-        </footer>
-      )}
-      {!locked && <footer aria-label="施工任务提交" className="sticky bottom-0 z-10 border-t bg-background py-3">
-        <Button className="min-h-11 w-full" disabled={busy} onClick={() => saveMaterials('submit')}>
-          {mutation.isPending && mutation.variables?.action === 'submit' ? '正在提交…' : '提交施工资料'}
-        </Button>
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} onClick={() => saveMaterials('save')}>暂存</Button>
+          <Button type="button" aria-label="提交施工资料" className="min-h-11 w-full" disabled={busy} onClick={() => saveMaterials('submit')}>
+            {mutation.isPending && mutation.variables?.action === 'submit' ? '正在提交…' : '提交'}
+          </Button>
+        </div>
       </footer>}
       <SubmissionFeedback title="施工任务" issues={submitMissing} close={() => setSubmitMissing([])} />
       {stage === 'customer' ? qrBlock : null}
