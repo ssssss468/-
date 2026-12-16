@@ -346,7 +346,7 @@ async function executePlanBatched(adapter, plan, options = {}) {
       if (entry.allocateNumber) {
         target[NUMBER_FIELD] = oldState?.target?.[NUMBER_FIELD] ?? numbers.get(entry.recordId);
         if (!NUMBER_PATTERN.test(target[NUMBER_FIELD] ?? '')) {
-          journal.records[entry.recordId] = { ...oldState, status: 'allocation-failed', error: '共享编号预留未返回合法编号', at: now() };
+          journal.records[entry.recordId] = { ...oldState, status: 'allocation-failed', error: oldState?.error ?? '共享编号预留未返回合法编号', at: now() };
           continue;
         }
       }

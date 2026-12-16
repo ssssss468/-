@@ -335,3 +335,18 @@ test('CLI rejects ambiguous commands or malformed flags before any data access',
   assert.throws(() => argumentsFrom(['apply', '--plan']), /参数格式/);
   assert.deepEqual(argumentsFrom(['preview', '--out-dir=local']), { command: 'preview', 'out-dir': 'local' });
 });
+
+test('batch allocation failure retains its diagnostic and resumes with the same record keys',async()=>{
+ const original=[row('recA'),row('recB')],plan=await planFor(original),f=fixture(original,{batched:true});
+ const reserve=f.adapter.reserveNumbers;f.adapter.reserveNumbers=async()=>{throw Error('upstream reservation unavailable');};
+ const journal=await executePlan(f.adapter,plan);assert.equal(journal.summary['allocation-failed'],2);assert.equal(journal.records.recA.error,'upstream reservation unavailable');assert.equal(f.calls.writes,0);
+ f.adapter.reserveNumbers=reserve;const resumed=await executePlan(f.adapter,plan,{journal});assert.equal(resumed.summary.written,2);assert.equal(f.calls.allocations,2);
+});
+
+test('checkpoint replacement retries a brief Windows file lock without losing the previous file',()=>{
+ const fs=require('fs'),os=require('os'),path=require('path'),{writeJson}=require('../scripts/subsystem-history.cjs');
+ const directory=fs.mkdtempSync(path.join(os.tmpdir(),'subsystem-journal-'));const file=path.join(directory,'journal.json');
+ writeJson(file,{value:1});const rename=fs.renameSync;let attempts=0;
+ try{fs.renameSync=(from,to)=>{if(to===file&&attempts++===0){const error=Error('brief file lock');error.code='EPERM';throw error;}return rename(from,to);};writeJson(file,{value:2});assert.equal(attempts,2);assert.deepEqual(JSON.parse(fs.readFileSync(file,'utf8')),{value:2});assert.equal(fs.existsSync(file+'.pending'),false);}
+ finally{fs.renameSync=rename;if(fs.existsSync(file))fs.unlinkSync(file);if(fs.existsSync(file+'.pending'))fs.unlinkSync(file+'.pending');fs.rmdirSync(directory);}
+});
