@@ -1,0 +1,33 @@
+const task=await useTaskSpace('debug-global-checkout-ui');const page=task.page('p1');
+const check=(v,m)=>{if(!v)throw Error(m)};
+const click=name=>page.evaluate(name=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===name);if(!b||b.disabled)throw Error('Button unavailable: '+name);b.click()},name);
+const read=()=>page.evaluate(()=>window.demo.load());
+await page.reload();await page.waitForFunction(()=>!!document.querySelector('footer[aria-label="调试全局操作"]'));
+await page.evaluate(()=>window.failAction='save');await click('暂存签退');
+await page.waitForFunction(()=>document.body.innerText.includes('操作失败，请重试'));
+check(!await page.evaluate(()=>!!document.querySelector('[role=dialog]')),'Save failure opened modal');
+await click('暂存签退');await page.waitForFunction(()=>!!document.querySelector('[role=dialog]'));
+await page.setInputFiles('input[aria-label="签退照片"]',['C:/Users/AZP-G0~1/AppData/Local/Temp/codex-clipboard-356429e5-01f5-4e04-8d08-4b66654d11ee.png']);
+check(!(await read()).state.visits[0].outAt,'Photo selection signed out without confirmation');
+await page.evaluate(()=>window.failAction='temporary');await click('签退');
+await page.waitForFunction(()=>document.querySelector('[role=dialog] [role=alert]')?.textContent.includes('失败'));
+check(!(await read()).state.visits[0].outAt,'Failed checkout ended visit');
+await click('签退');await page.waitForFunction(()=>!!window.demo.load().state.visits[0].outAt);
+await page.waitForFunction(()=>document.body.innerText.includes('第 2 次到访'));
+check(!await page.evaluate(()=>!!document.querySelector('[role=dialog]')),'Dialog did not close');
+check(!(await read()).state.returnPunch,'Checkout incorrectly returned');
+await page.reload();await page.waitForFunction(()=>document.body.innerText.includes('第 2 次到访'));
+await click('出发打卡');await page.waitForFunction(()=>!!window.demo.load().state.departedAt);
+await page.setInputFiles('input[aria-label="到场打卡照片"]',['C:/Users/AZP-G0~1/AppData/Local/Temp/codex-clipboard-356429e5-01f5-4e04-8d08-4b66654d11ee.png']);
+await page.waitForFunction(()=>window.demo.load().state.visits.length===2);
+check((await read()).state.draft.values.equipmentConsistent==='一致','Second visit lost draft');
+check(await page.evaluate(()=>![...document.querySelectorAll('nav button')].some(b=>b.textContent.includes('暂存签退'))),'Checkout still a progress node');
+console.log('PASS global checkout: all forms, save/cancel, save failure, select/confirm separation, checkout failure/retry, immediate signin, reload, second visit draft retained');
+await page.goto('http://127.0.0.1:5193/?readonly=1');await page.waitForFunction(()=>document.body.innerText.includes('调试执行情况'));
+check(!await page.evaluate(()=>!!document.querySelector('footer[aria-label="调试全局操作"]')),'Readonly exposed checkout');
+await page.evaluate(()=>{const d=window.demo.load();d.fields.debugMode='remote';window.demo.save(d)});
+await page.goto('http://127.0.0.1:5193/');await page.waitForFunction(()=>document.body.innerText.includes('调试执行情况'));
+check(!await page.evaluate(()=>!!document.querySelector('footer[aria-label="调试全局操作"]')),'Remote exposed checkout');
+console.log('PASS readonly and remote boundaries');
+
+
