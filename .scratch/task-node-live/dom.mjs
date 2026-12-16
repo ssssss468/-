@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 const task = await useTaskSpace('task-node-live-20261216');
-const page = task.page('p1');
+const page = await task.newPage();
 const results = [];
 async function check(label, expected) {
   const actual = await page.evaluate(label => {
