@@ -5,7 +5,7 @@
 **Blocked by:** 05 — 网格员提前关联正式子系统并回填编码。
 
 **Status:** ready-for-agent
-Execution: implemented-service-verified-awaiting-integrated-ui-and-production
+Execution: released-service-and-dom-verified-live-base-create-open
 
 - [x] 核实并复用正式Base字段、现有PC字段校验及真实必填；只读PC入口不能作为“已提供创建”的交付。
 - [x] 本单网格员获得任务范围新建权限，固定归属已关联项目，不扩大两个目录入口全局写权限。

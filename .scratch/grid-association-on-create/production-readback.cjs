@@ -54,6 +54,10 @@ async function get(path) {
     assert.deepEqual(result.fields, previous.fields, 'current ticket assignments or revision changed');
     assert.equal(result.legacyAssociation.mode, 'legacy');
     assert.equal(result.legacyAssociation.gridAssociation, false);
+    const blockedCreation = await get('/api/delivery-migrated/project-association/' + ids.legacy + '/create-options?kind=project');
+    assert.equal(blockedCreation.status, 403);
+    result.legacyCreation = { http: blockedCreation.status,
+      message: blockedCreation.value.error?.message ?? blockedCreation.value.message };
     const release = JSON.parse(fs.readFileSync(__dirname + '/release.json', 'utf8')).data;
     assert.equal(release.status, 'finished');
     assert.deepEqual(release.error_logs, []);

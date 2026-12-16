@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-isolated-verified-awaiting-integration
+Execution: released-isolated-verified-production-completion-page-readonly-verified
 
 - [x] PC及手机表单、提交校验、完成态与卡片文案移除上述调试收集；施工服务商、人员、清单及施工交底规则保留。
 - [x] 不填调试字段可实际提交，服务端不会再依赖真实调试交底来源。
