@@ -19,19 +19,18 @@ interface AssistInfo {
 }
 
 function Assignment({ticket}:{ticket:TicketItem}) {
-  const [staffId,setStaffId]=useState(''),[result,setResult]=useState('');
-  const url='/api/delivery-migrated/debugging/tickets/'+ticket.id+'/assist-debug';
+  const [requestId,setRequestId]=useState(()=>crypto.randomUUID()),[result,setResult]=useState('');
+  const base='/api/delivery-migrated/debugging/tickets/'+ticket.id;
+  const url=base+'/assist-debug';
   const info=useQuery({queryKey:['assist-trigger',ticket.id],queryFn:async()=>{
     const [response,detail]=await Promise.all([http.get<AssistInfo>(url),getTicket(ticket.id)]);
     if(!detail)throw new Error('工单不存在');
     return {...response.data,canAssist:response.data.canAssist&&!!detail.projectId&&detail.dispatchMode!=='none'&&['construction','debugging'].includes(detail.currentNode||'')&&!['pending_dispatch','pending_project','completed','closed','cancelled'].includes(detail.status)};
   },retry:false});
   const submit=useMutation({
-    mutationFn:async()=>(await http.post<AssistInfo>(url,{revision:info.data!.revision,staffId})).data,
+    mutationFn:async()=>(await http.post<{state:string}>(base+'/assist-dispatch',{revision:info.data!.revision,requestId})).data,
     onSuccess:async data=>{
-      const name=data.assistDebugStaffName||'所选协助人';
-      setResult('已指定'+name+'，协助通知已提交处理。请在飞书确认实际收卡。');
-      setStaffId('');
+      setResult(data.state==='sent'?'协助调试派单已发送到施工组飞书群，请从群卡填写协助调试服务商。':data.state==='failed'?'群派单发送失败，系统将重试，请稍后核对群内收卡。':'群派单已受理，请稍后核对施工组群内收卡。');
       await info.refetch();
     },
     onError:async()=>{await info.refetch();},
@@ -49,24 +48,16 @@ function Assignment({ticket}:{ticket:TicketItem}) {
       {!doc.canAssist&&<p role="status">当前工单无需调试或已离开可指派阶段。</p>}
       <form className="space-y-4" onSubmit={event=>{
         event.preventDefault();
-        if(staffId&&doc.canAssist&&!submit.isPending&&!info.isFetching) {
+        if(doc.canAssist&&!submit.isPending&&!submit.isSuccess&&!info.isFetching) {
           setResult('');
           submit.mutate();
         }
       }}>
-        <label className="block space-y-2 text-sm">
-          <span>协助调试服务商</span>
-          <select aria-label="协助调试服务商" className="h-9 w-full rounded-md border bg-background px-3"
-            value={staffId} disabled={submit.isPending||!doc.canAssist}
-            onChange={event=>{setStaffId(event.target.value);setResult('');submit.reset();}}>
-            <option value="">请选择</option>
-            {doc.options.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
-          </select>
-        </label>
-        <p className="text-sm text-muted-foreground">每次选择人员并点击发送，都会向其飞书个人推送协助调试卡片。重复选择当前协助人、与原调试服务商相同也会发送。原调试服务商保持不变。</p>
-        <Button type="submit" disabled={!staffId||!doc.canAssist||submit.isPending||info.isFetching}>
-          {submit.isPending?'正在提交…':'发送协助调试通知'}
+        <p className="text-sm text-muted-foreground">此处模拟施工管理系统触发，只向施工组飞书群发送派单。群内填写协助调试服务商并回填工单后，再向所选人员发送个人执行工单通知。</p>
+        <Button type="submit" disabled={!doc.canAssist||submit.isPending||info.isFetching||submit.isSuccess}>
+          {submit.isPending?'正在提交…':'模拟施工管理系统触发'}
         </Button>
+        {submit.isSuccess&&<Button type="button" variant="outline" onClick={()=>{setRequestId(crypto.randomUUID());setResult('');submit.reset();}}>再次发起派单</Button>}
       </form>
     </>}
     {submit.error&&<p role="alert">{getErrorMessage(submit.error,'提交失败，请重试')}</p>}
@@ -86,8 +77,8 @@ export default function DebuggingAssistTriggerPage() {
   });
   return <main className="mx-auto max-w-3xl space-y-5 p-4">
     <header className="space-y-2">
-      <h1 className="text-xl font-semibold">协助调试通知</h1>
-      <p className="text-sm text-muted-foreground">施工管理系统接入前，可在此手动发起协助调试。请选择施工或调试阶段的工单。</p>
+      <h1 className="text-xl font-semibold">协助调试派单触发</h1>
+      <p className="text-sm text-muted-foreground">施工管理系统接入前，可在此模拟施工组点击触发按钮。先发群派单，填写后再通知协助人员。</p>
     </header>
     <form className="flex items-end gap-3" onSubmit={event=>{event.preventDefault();setSelected(null);if(search.ticketNo===draft.trim()&&search.page===1)void tickets.refetch();else setSearch({ticketNo:draft.trim(),page:1});}}>
       <label className="block flex-1 space-y-2 text-sm"><span>工单号</span><Input className="h-9" value={draft} placeholder="输入工单号查询" onChange={event=>setDraft(event.target.value)}/></label>

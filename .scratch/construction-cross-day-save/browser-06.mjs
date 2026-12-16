@@ -1,0 +1,31 @@
+import fs from 'node:fs/promises';
+const task=await useTaskSpace('construction cross day save'),page=task.page('p1');
+const file='C:/Users/AZP-G0568/.codex/worktrees/ais-construction-cross-day/aiservice-src/.scratch/construction-cross-day-save/browser-results.json';
+const check=(value,message)=>{if(!value)throw Error(message);};
+const state=async()=>JSON.parse((await page.fetch('/api/fixture/state')).body);
+const click=async label=>page.evaluate(label=>{
+  const button=[...document.querySelectorAll('button')].find(node=>node.textContent.trim()===label);
+  if(!button||button.disabled)throw Error('按钮不可用 '+label);button.click();
+},label);
+await page.goto('http://127.0.0.1:5284');
+await page.waitForFunction(()=>document.querySelector('[data-missing=before]')?.innerText.includes('已上传 1'));
+const remote=await state();
+await page.evaluate(()=>[...document.querySelector('[data-missing=before]').querySelectorAll('button')].find(button=>button.textContent.trim()==='移除').click());
+const remoteDraft=structuredClone(remote.state.draft);
+remoteDraft.files.before[0].name='另一端更新的现场.png';
+await page.fetch('/api/delivery-migrated/construction/tickets/construction-test',{method:'POST',
+  headers:{'content-type':'application/json'},body:JSON.stringify({action:'save',revision:remote.revision,draft:remoteDraft})});
+await click('暂存');
+await page.waitForFunction(()=>document.body.innerText.includes('工单已更新，本地草稿仍保留'));
+check((await state()).state.draftSaves.length===4,'冲突产生额外历史');
+check(await page.evaluate(()=>document.querySelector('[data-missing=before]').innerText.includes('已上传 0')),'冲突时覆盖本地草稿');
+await click('读取最新保存记录');
+await page.waitForFunction(()=>document.querySelector('[aria-label="施工暂存历史"]').innerText.includes('第 4 次暂存'));
+check((await state()).state.draftSaves.length===4,'读回自动覆盖远端');
+check(await page.evaluate(()=>document.querySelector('[data-missing=before]').innerText.includes('已上传 0')),'读回覆盖未保存表单');
+await page.evaluate(()=>document.querySelector('[aria-label="施工暂存历史"] details:last-of-type').open=true);
+check(await page.evaluate(()=>document.querySelector('[aria-label="施工暂存历史"]').innerText.includes('另一端更新的现场.png')),'未展示新保存内容供核对');
+const report=JSON.parse(await fs.readFile(file,'utf8'));
+report.checks.push('另一端更新导致409时保留本地草稿；显式读回历史后核对，不自动提交覆盖');
+await fs.writeFile(file,JSON.stringify(report,null,2));
+console.log(JSON.stringify(report,null,2));

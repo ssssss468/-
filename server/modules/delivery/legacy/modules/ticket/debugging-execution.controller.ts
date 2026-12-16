@@ -12,6 +12,8 @@ export class DebuggingExecutionController {
  @Get('tickets/:id/review-execution') async reviewExecution(@Param('id')id:string,@Req()req:Request){return (await this.service.reviewInfo(id,req.userContext.userId)).execution;}
  @Post('tickets/:id/review') review(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.review(id,body,req.userContext.userId);}
  @Get('tickets/:id/assist-debug') assistInfo(@Param('id')id:string,@Req()req:Request){return this.service.assistInfo(id,req.userContext.userId,isManager(req));}
+ @Post('tickets/:id/assist-dispatch') triggerAssistDispatch(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.triggerAssistDispatch(id,body,req.userContext.userId,isManager(req));}
+ @Get('tickets/:id/assist-dispatch/:requestId') assistDispatchInfo(@Param('id')id:string,@Param('requestId')requestId:string,@Req()req:Request){return this.service.assistDispatchInfo(id,requestId,req.userContext.userId,isManager(req));}
  @Post('tickets/:id/assist-debug') assist(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.assist(id,body,req.userContext.userId,isManager(req));}
  @Post('tickets/:id/reassign-notify') reassignNotify(@Param('id')id:string,@Req()req:Request){return this.service.reassignNotify(id,req.userContext.userId,isManager(req));}
  @Post('tickets/:id') command(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.command(id,body,req.userContext.userId);}
