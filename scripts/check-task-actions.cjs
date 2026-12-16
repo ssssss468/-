@@ -66,6 +66,8 @@ for(const canEdit of [true,false]){
  assert.equal(!!result.button('暂存').disabled,!canEdit);assert(result.button('提交').disabled);
 }
 result=render('pages/m/components/AcceptanceExecutionPanel.tsx',{canEdit:true,state:'pending',requirement:'online',files:[],note:''},[[attachment],'',false]);assert(!result.button('提交').disabled);
+result=render('pages/m/components/AcceptanceExecutionPanel.tsx',{canEdit:true,canSubmit:false,started:false,state:'pending',requirement:'offline_customer',files:[],note:''},[[attachment],'',false]);
+assert(!result.button('暂存').disabled);assert(result.button('提交').disabled);assert.match(result.html,/提前上传、暂存验收附件/);assert.match(result.html,/<input type="file"/);
 const debugPanel='pages/m/components/DebuggingExecutionPanel.tsx';
 const debugFields={debugMode:'remote',values:{subsystemIds:['a']},subsystems:[],source:{}};
 const debugDoc={canEdit:true,status:'pending_debugging',state:debugging.debuggingState.parse({visits:[{
