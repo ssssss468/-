@@ -63,6 +63,7 @@ export function debuggingNodeComplete(doc: DebuggingDocument, draft: DebuggingDr
   if (node === 'acceptance') return !!doc.state.customerAt;
   if (node !== 'inspection' && node !== 'devices' && node !== 'training') return false;
   if (doc.state.receiptAt) return true;
+  if (node === 'devices' && doc.templateChanges?.length) return false;
   if (node === 'devices' && doc.fields.values.subsystemIds.some(id => !doc.fields.subsystems.some(item => item.id === id))) return false;
   return debuggingSubmitErrors(node, draft, doc.fields, doc.fields.source.acceptanceRequirement, doc.inspectionContext).length === 0;
 }

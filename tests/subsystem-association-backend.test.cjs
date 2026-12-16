@@ -164,10 +164,10 @@ test('owner, assistant, unrelated and managers are authorized on server; transfe
   f.people()[1].status = 'disabled'; await assert.rejects(f.save('assist'), /仅管理/);
   assert.equal((await f.save('manager', true)).revision, 1);
 });
-test('cross-project, multi-project, demo, missing tags, unknown tags, deleted formal and forged references cannot be newly associated', async () => {
+test('cross-project, multi-project, demo, unknown software system, deleted formal and forged references cannot be newly associated', async () => {
   for (const patch of [
     { '所属项目': ['recOther'] }, { '所属项目': ['recP', 'recOther'] }, { '演示数据': true },
-    { '解决方案标签': [] }, { '解决方案标签': ['出入口', '城市停车'] },
+    { '软件类型': '' }, { '软件系统': '未知系统' }, { '软件系统': '车位引导系统' },
   ]) {
     const f = fixture(); Object.assign(f.records[0].fields, patch); await assert.rejects(f.save()); assert.equal(f.row().deliveryRevision, 0);
   }
@@ -176,6 +176,14 @@ test('cross-project, multi-project, demo, missing tags, unknown tags, deleted fo
   await assert.rejects(f.save('owner', false, [OLD]), /旧SQL/);
   await assert.rejects(f.save('owner', false, ['base:recS', 'base:recS']), /重复/);
   await assert.rejects(f.save('owner', false, []), /至少/);
+});
+test('solution tags do not control current templates when software type gives a definite software system',async()=>{
+  for(const tags of [[],['出入口','城市停车'],['其他']]){
+    const f=fixture();f.records[0].fields['解决方案标签']=tags;
+    const result=await f.save();
+    assert.equal(result.selected[0].softwareSystem,'停车收费系统');
+    assert.deepEqual(result.selected[0].photoCategories,['0']);
+  }
 });
 test('construction, terminal, receipt, actual draft, completion, checkin and historical execution freeze associations; appointment/departure remain preparation', async () => {
   for (const apply of [

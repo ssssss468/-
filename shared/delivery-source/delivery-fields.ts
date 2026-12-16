@@ -271,6 +271,11 @@ export interface DeliveryProjectManager {
 }
 
 export interface DeliverySubsystem {
+  number?: string;
+  softwareSystem?: string;
+  solutionTags?: string[];
+  /** Historical classification is retained only to compare or render existing execution. */
+  legacyPhotoCategories?: string[];
   source?: 'base' | 'legacy';
   missingFields?: string[];
   sourceParkcode?: string | null;

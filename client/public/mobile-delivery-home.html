@@ -990,6 +990,16 @@ function renderTicketDetail(t,doc){
   var html = rows.map(function(r){
     return '<div class="dt-row"><div class="dt-k">' + escapeHtml(r[0]) + '</div><div class="dt-v">' + escapeHtml(r[1]===null || r[1]===undefined || r[1]===''?'—':String(r[1])) + '</div></div>';
   }).join('');
+  var associated = Array.isArray(doc.subsystems) ? doc.subsystems : [];
+  var subsystemHtml = associated.map(function(item){
+    var number = item.number || ('编号待补（'+String(item.id || '').replace(/^base:/,'').slice(-6)+'）');
+    var software = [item.softwareSystem, item.systemSoftware].filter(Boolean).join(' · ');
+    return '<div style="margin-bottom:10px"><strong>'+escapeHtml(number)+'</strong>'+
+      (software?'<div>'+escapeHtml(software)+'</div>':'')+
+      '<div>正式ParkCode　'+escapeHtml(item.parkcode || '未取得')+'</div>'+
+      (item.name && item.name!==item.number?'<div>历史记录名称　'+escapeHtml(item.name)+'</div>':'')+'</div>';
+  }).join('');
+  html += '<div class="dt-row"><div class="dt-k">关联子系统</div><div class="dt-v">'+(subsystemHtml || '尚未关联子系统')+'</div></div>';
   $('dtBody').innerHTML = html;
   $('dtSource').textContent = '已从服务端读取最新详情 · '+formatDate(new Date());
 }

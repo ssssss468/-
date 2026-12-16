@@ -28,6 +28,7 @@ import { ArrivalRecord } from '../../ticket-detail/ArrivalRecord';
 import { CheckinAction } from '../../ticket-detail/CheckinAction';
 import DebuggingOperatorInfo from './DebuggingOperatorInfo';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+const templateLabels:Record<string,string>={'0':'出入口','1':'车位引导','2':'路边停车','3':'人行门禁'};
 export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewSceneId,reviewAccess=false,onGuardChange}:{onGuardChange?:(value:ExecutionGuard)=>void;ticketId:string;readOnly?:boolean;reviewSceneId?:string;reviewAccess?:boolean}){
  // reviewAccess：审核群成员经调试审核页进入，数据与审核均走群成员校验的 review 接口，不再使用管理人员接口。
  const endpoint=reviewAccess?'/api/delivery-migrated/debugging/tickets/'+ticketId+'/review-execution':reviewSceneId?'/api/delivery-migrated/review-scenes/'+reviewSceneId+'/task/debugging?role=trainer':null;
@@ -78,6 +79,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    const subsystem = doc.fields.subsystems.find(item => item.id === id);
    return subsystem ? subsystemPhotoRules(subsystem).errors.map(error => subsystem.name + '：' + error) : ['关联的子系统档案不可用'];
  });
+ const currentDeviceFileKeys=new Set(doc.fields.subsystems.flatMap(subsystem=>subsystemPhotoRules(subsystem).rules.map(rule=>'sub:'+subsystem.id+':'+rule.key)));
+ const preservedTemplateFiles=Object.entries(draft.files).filter(([key])=>key.startsWith('sub:')&&!currentDeviceFileKeys.has(key)).flatMap(([,files])=>files);
  const processing = mutation.isPending || busy || operatorSaving || associationGuard !== undefined;
  const locked = !editable || needsCheckin || needsAssociation || readinessBlocked || processing || operatorDirty;
  const markDirty=()=>{editRevision.current??=doc.revision;setDirty(true);};
@@ -216,6 +219,15 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   {readinessBlocked && doc.currentNode !== 'construction' && !state.receiptAt &&
     <DebuggingReadinessNotice readiness={doc.readiness} busy={processing||query.isFetching} refresh={()=>void query.refetch()}/>}
   {needsAssociation && editable && <p role="status" className="text-sm text-amber-700">请先关联子系统并保存，再定位签到、填写或提交调试资料。预约仍可操作。</p>}
+  {!!doc.templateChanges?.length && <section aria-label="设备调试模板变更" className="space-y-1 rounded-lg border border-amber-300 p-3 text-sm text-amber-900">
+   <p>设备调试资料现按软件系统选择模板。以下子系统的要求已变化，原附件保留，请核对本页资料后重新提交设备调试。</p>
+   {doc.templateChanges.map(change=><p key={change.subsystemId}>{change.name}：{change.previous.map(value=>templateLabels[value]??value).join('、')||'未确定'} → {change.current.map(value=>templateLabels[value]??value).join('、')||'待补档'}</p>)}
+  </section>}
+  {!!preservedTemplateFiles.length && <details className="space-y-2 rounded-lg border p-3">
+   <summary className="text-sm font-medium">原模板保留附件（{preservedTemplateFiles.length}份）</summary>
+   <p className="text-xs text-muted-foreground">这些附件已保留在原记录中，可继续查看。当前设备调试按软件系统对应的资料要求核对。</p>
+   {preservedTemplateFiles.map(file=><div key={file.filePath} className="py-1"><TicketAttachment name={file.name} url={file.url}/></div>)}
+  </details>}
   <p className="text-xs text-muted-foreground">左右滑动查看全部 {progressNodes.length} 个节点。资料节点按填写完整性实时更新，填齐后仍需完成任务并提交回单。{dirty && '当前修改尚未保存。'}</p>
   <nav ref={stepNav} aria-label="服务进度，可左右滑动" className="work-steps debugging-steps grid grid-cols-4 gap-1 pb-1">
    {progressNodes.map((node,index)=>{

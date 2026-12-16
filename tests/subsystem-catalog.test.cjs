@@ -26,9 +26,13 @@ test('项目页和全局目录使用同一套查询，项目过滤不依赖反�
   await assert.rejects(new SubsystemCatalogService(base).list({status:'其他'}),/状态无效/);
 });
 
-test('旧管理接口也读取Base，POST和PUT对管理人员仍明确拒绝',async()=>{
-  const queries=[];const controller=new SubsystemController({list:async q=>{queries.push(q);return {items:[],hasMore:false,warnings:[]};}});
+test('管理读取仍用Base，创建委托窄服务，通用PUT继续拒绝',async()=>{
+  const queries=[],creates=[];const controller=new SubsystemController(
+    {list:async q=>{queries.push(q);return {items:[],hasMore:false,warnings:[]};}},
+    {options:async q=>({readOnly:false,search:q.search}),create:async(body,user)=>{creates.push({body,user});return {number:'SYS-202612-000001'};}});
   await controller.list({demo:true,pageSize:20});assert.equal(queries[0].demo,false);
-  assert.throws(()=>controller.create(),/只读/);assert.throws(()=>controller.update(),/只读/);
-  assert.deepEqual(controller.options(),{projects:[],contracts:[],readOnly:true});
+  assert.deepEqual(await controller.create({userContext:{userId:'actor'}},{projectId:'recP'}),{number:'SYS-202612-000001'});
+  assert.deepEqual(creates,[{body:{projectId:'recP'},user:'actor'}]);
+  assert.throws(()=>controller.update(),/只读/);
+  assert.deepEqual(await controller.options({search:'项目'}),{readOnly:false,search:'项目'});
 });

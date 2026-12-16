@@ -1,0 +1,41 @@
+{
+  "at": "2026-12-16T12:54:42.733Z",
+  "results": [
+    {
+      "name": "build-server",
+      "exitCode": 0
+    },
+    {
+      "name": "regression",
+      "exitCode": 0
+    },
+    {
+      "name": "type-client",
+      "exitCode": 0
+    },
+    {
+      "name": "type-server",
+      "exitCode": 0
+    },
+    {
+      "name": "lint",
+      "exitCode": 0
+    },
+    {
+      "name": "build-client",
+      "exitCode": 0
+    },
+    {
+      "name": "source-gate",
+      "exitCode": 0
+    },
+    {
+      "name": "task-actions",
+      "exitCode": 0
+    },
+    {
+      "name": "debugging-nodes",
+      "exitCode": 0
+    }
+  ]
+}
