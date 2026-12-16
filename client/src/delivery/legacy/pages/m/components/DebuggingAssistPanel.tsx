@@ -3,6 +3,7 @@ import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {axiosForBackend as http} from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import {toast} from 'sonner';
 import {Button} from '@client/src/delivery/legacy/components/ui/button';
+import {SearchableOptionSelect} from '@client/src/delivery/SearchableOptionSelect';
 import {getErrorMessage} from '@client/src/delivery/legacy/utils/api-error';
 import DebuggingTransferActions from './DebuggingTransferActions';
 interface AssistInfo{ticketId:string;revision:number;canAssist:boolean;canReassignNotify:boolean;debugStaffId:string;debugStaffName:string|null;assistDebugStaffId:string;assistDebugStaffName:string|null;options:{id:string;name:string}[]}
@@ -18,7 +19,7 @@ export default function DebuggingAssistPanel({ticketId,transferBlocked=false}:{t
  if(query.isError||!query.data)return <div className="space-y-2 rounded-xl border bg-background p-4"><p className="text-sm text-destructive">{getErrorMessage(query.error,'调试服务商信息读取失败')}</p><Button variant="outline" onClick={()=>void query.refetch()}>重试读取</Button></div>;
  const info=query.data;
  return <section className="space-y-2 rounded-xl border bg-background p-4"><h3 className="font-semibold">调试服务商派单</h3><p className="text-sm">调试服务商：{info.debugStaffName||'未指定'}</p><p className="text-sm">协助调试服务商：{info.assistDebugStaffName||'未指定'}</p>
- {info.canAssist&&<label className="block space-y-1 text-sm"><span>协助调试服务商</span><select aria-label="协助调试服务商" className="w-full rounded border bg-background p-2" value={staffId} onChange={e=>setStaffId(e.target.value)}><option value="">请选择</option>{info.options.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
+ {info.canAssist&&<label className="block space-y-1 text-sm"><span>协助调试服务商</span><SearchableOptionSelect ariaLabel="协助调试服务商" placeholder="请选择" value={staffId} onChange={setStaffId} options={info.options}/></label>}
  {(info.canAssist||info.canReassignNotify)&&<div className="flex flex-wrap gap-2">{info.canAssist&&<Button disabled={assign.isPending||!staffId} onClick={()=>assign.mutate()}>{assign.isPending?'正在提交…':'提交协助调试服务商'}</Button>}{info.canReassignNotify&&<Button variant="outline" disabled={notify.isPending} onClick={()=>notify.mutate()}>补发调试通知</Button>}</div>}
  <DebuggingTransferActions ticketId={ticketId} refresh={refresh} blocked={transferBlocked}/>
  </section>;
