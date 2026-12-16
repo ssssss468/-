@@ -9,7 +9,7 @@ const FIELD_LABELS = {
   province: '省',
   city: '市',
   district: '区',
-  serviceAddress: '详细地址',
+  serviceAddress: '服务地址',
   longitude: '经度',
   latitude: '纬度',
   operatorInfo: '运营方/管理方',

@@ -460,17 +460,10 @@ function DeliveryFieldsForm({
                     )}
                   />
                 ) : (
-                  <>
-                    <div className="grid gap-4 sm:grid-cols-3">
-                      <ReadField label="省" value={document.values.province} />
-                      <ReadField label="市" value={document.values.city} />
-                      <ReadField label="区" value={document.values.district} />
-                    </div>
-                    <ReadField
-                      label="详细地址"
-                      value={document.values.serviceAddress}
-                    />
-                  </>
+                  <ReadField
+                    label="服务地址"
+                    value={document.values.serviceAddress}
+                  />
                 )}
                 <ReadField label="项目负责人 *" value={
                   editing && addressEdited

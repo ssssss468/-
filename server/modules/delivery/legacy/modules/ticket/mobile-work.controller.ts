@@ -78,7 +78,7 @@ export class MobileWorkController {
         id: row.id,
         ticketNo: row.ticketNo,
         projectName: item.projectName,
-        serviceAddress: row.serviceAddress,
+        serviceAddress: values.serviceAddress || row.serviceAddress,
         createdAt: row.createdAt.toISOString(),
         info: {
           parkingContact: values.parkingContact || row.contactName || null,
@@ -109,7 +109,7 @@ export class MobileWorkController {
       id: row.id,
       ticketNo: row.ticketNo,
       projectName: doc.projectName,
-      serviceAddress: doc.values.serviceAddress || row.serviceAddress || doc.projectAddress,
+      serviceAddress: doc.values.serviceAddress || row.serviceAddress,
       createdAt: row.createdAt.toISOString(),
       tasks,
       info: mobileWorkInfo(row, doc, staffNames, {
