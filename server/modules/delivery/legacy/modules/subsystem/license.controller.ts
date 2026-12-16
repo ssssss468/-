@@ -15,6 +15,7 @@ import type { PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, asc, desc, eq, ilike, sql } from 'drizzle-orm';
 import { licenseApply, licenseFlowLog } from '../../database/schema';
 import { LicenseApprovalService } from './license-approval.service';
+import { LicenseParkCodeBackfillService } from './license-parkcode-backfill.service';
 import { licenseSubmissionError } from '@shared/delivery-source/license-validation';
 import { LICENSE_REG_TYPE_FALLBACK, LICENSE_SOFTWARE_TYPE_KNOWN } from '@shared/delivery-source/license.interface';
 import { licenseAttachmentsError, licenseUploadPrefix } from '@shared/delivery-source/license-attachments';
@@ -77,6 +78,7 @@ export class LicenseController {
     private readonly files: LicenseFilesService,
     private readonly inputSource: LicenseInputSourceService,
     @Optional() private readonly cloudChannels?: LicenseCloudChannelService,
+    @Optional() private readonly parkCodes?: LicenseParkCodeBackfillService,
   ) {}
 
   onModuleInit() {
@@ -306,6 +308,9 @@ export class LicenseController {
           authorization_result: payload.authorization_result,
           feishu_status: row.feishuStatus,
           handel_license_status: row.applyStatus === 1 && row.feishuStatus === 'APPROVED',
+          submitted_park_code: payload.park_code ?? '',
+          park_code: row.parkCode ?? payload.park_code ?? '',
+          parkcode_backfill: this.parkCodes?.state(row) ?? payload.parkcode_backfill ?? null,
           feishu_flow_id: row.feishuInstanceCode ?? null,
           examine_opinion_list: logs.map((log) => `${log.operatorName}（${log.nodeName}）：${log.opinion ?? ''}`),
         },
@@ -535,7 +540,16 @@ export class LicenseController {
   @Post('sync')
   async sync(@Body() body: { id?: string }) {
     if (!body?.id) throw new BadRequestException('缺少申请 ID');
-    return { code: 0, data: await this.approval.syncInstance(body.id) };
+    const sync = await this.approval.syncInstance(body.id);
+    return { code: 0, data: { ...sync, parkcode: await this.backfillState(body.id) } };
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Post('retry-parkcode')
+  async retryParkCode(@Body() body: { id?: string }) {
+    if (!body?.id) throw new BadRequestException('缺少申请 ID');
+    const sync = await this.approval.syncInstance(body.id, { forceBackfill: true });
+    return { code: 0, data: { ...sync, parkcode: await this.backfillState(body.id) } };
   }
 
   @CanRole(['aiservice_admin'])
@@ -642,6 +656,8 @@ export class LicenseController {
       handel_license_status: row.applyStatus === 1 && row.feishuStatus === 'APPROVED',
       feishu_status: row.feishuStatus,
       feishu_flow_id: row.feishuInstanceCode ?? null,
+      park_code: row.parkCode ?? String(payload.park_code ?? ''),
+      parkcode_backfill: this.parkCodes?.state(row) ?? payload.parkcode_backfill ?? null,
     };
   }
 
@@ -666,6 +682,13 @@ export class LicenseController {
     return row.applyStatus === 1 && row.feishuStatus === 'APPROVED'
       ? '审批通过，待授权'
       : APPLY_STATUS_LABEL[row.applyStatus] ?? String(row.applyStatus);
+  }
+
+  private async backfillState(id: string) {
+    const [row] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, id)).limit(1);
+    return row
+      ? this.parkCodes?.state(row) ?? ((row.applyPayload ?? {}) as Record<string, unknown>).parkcode_backfill ?? null
+      : null;
   }
 
   /** 编号：L + yyyyMMdd + 3位当日序号（9527 规则）。 */
@@ -759,6 +782,7 @@ export class LicenseController {
     for (const key of [
       'activation_code', 'authorization_result', 'launch_time',
       'approval_file_codes',
+      'parkcode_backfill',
       'apply_status', 'apply_status_code', 'audit_status', 'feishu_status', 'feishu_flow_id',
     ]) delete payload[key];
     if (Array.isArray(payload.channel_result))

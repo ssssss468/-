@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-16T08:19:52.174Z",
+  "afterReload": {
+    "count": 65,
+    "has065": true,
+    "has066": true,
+    "identity": "苏柳方"
+  },
+  "tasks": {
+    "url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m",
+    "identity": "当前执行人员 苏柳方，按本人分工展示任务。\n\nPC新单完成项目关联并指派给本人后，适用任务会出现在这里。\n\n手机建单与全部已提交工单",
+    "count": 27,
+    "pendingOrdersAbsent": true
+  },
+  "detail": {
+    "url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/9f31c945-27e0-4de1-830e-d783c2b7fd72?category=construction&type=debugging&view=info",
+    "noVisible": true,
+    "heading": "工单详情"
+  },
+  "returned": {
+    "url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m?category=construction&type=debugging",
+    "filter": "debugging",
+    "has064": true
+  }
+}

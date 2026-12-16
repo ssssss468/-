@@ -1,0 +1,27 @@
+const task=await useTaskSpace('h5-order-list-source-20261216');
+const page=task.page('p1');
+await page.evaluate(()=>{window.__connReloadMarker=true;});
+await page.cdp('Page.reload');
+await page.waitForFunction(()=>!window.__connReloadMarker&&document.querySelector('iframe')?.contentDocument?.querySelector('#ticketList')?.innerText.includes('SC-202612-066'),undefined,{timeout:45000});
+const afterReload=await page.evaluate(()=>{
+ const frame=document.querySelector('iframe'),d=frame.contentDocument;
+ return {count:d.querySelectorAll('.t-card').length,has065:frame.contentWindow.sessionTickets.some(t=>t.id==='d0b3fa9c-8b1b-44e3-8852-13b11d64fdc5'),has066:frame.contentWindow.sessionTickets.some(t=>t.id==='6117f95c-c060-455b-aca4-4c71a29240d1'),identity:d.querySelector('#helloUser').innerText};
+});
+await page.evaluate(()=>document.querySelector('iframe').contentDocument.querySelector('#btnRefreshTickets').click());
+await page.waitForFunction(()=>document.querySelector('iframe')?.contentDocument?.querySelector('#ticketList')?.innerText.includes('SC-202612-066'),undefined,{timeout:45000});
+await page.evaluate(()=>document.querySelector('iframe').contentDocument.querySelector('#myTasksLink').click());
+await page.waitForFunction(()=>document.body.innerText.includes('当前执行人员 苏柳方')&&document.body.innerText.includes('SC-202612-064'),undefined,{timeout:45000});
+const tasks=await page.evaluate(()=>({url:location.href,identity:document.querySelector('[aria-label="本人任务范围"]')?.innerText,count:document.querySelectorAll('article').length,pendingOrdersAbsent:!document.body.innerText.includes('SC-202612-065')&&!document.body.innerText.includes('SC-202612-066')}));
+await page.evaluate(()=>{const el=document.querySelector('select[aria-label="任务类型"]');el.value='debugging';el.dispatchEvent(new Event('change',{bubbles:true}));});
+await page.waitForFunction(()=>location.search.includes('type=debugging'));
+await page.evaluate(()=>[...document.querySelectorAll('article')].find(a=>a.innerText.includes('SC-202612-064')).querySelector('a').click());
+await page.waitForFunction(()=>location.pathname.includes('/work/9f31c945-27e0-4de1-830e-d783c2b7fd72')&&document.body.innerText.includes('SC-202612-064'),undefined,{timeout:45000});
+const detail=await page.evaluate(()=>({url:location.href,noVisible:document.body.innerText.includes('SC-202612-064'),heading:document.querySelector('h1')?.innerText}));
+await page.evaluate(()=>[...document.querySelectorAll('a')].find(a=>a.innerText.includes('返回我的工单')).click());
+await page.waitForFunction(()=>location.pathname.endsWith('/delivery/m')&&document.body.innerText.includes('SC-202612-064'),undefined,{timeout:45000});
+const returned=await page.evaluate(()=>({url:location.href,filter:document.querySelector('select[aria-label="任务类型"]').value,has064:document.body.innerText.includes('SC-202612-064')}));
+if(!tasks.pendingOrdersAbsent||returned.filter!=='debugging')throw Error('Permission scope or return filter mismatch');
+const fs=await import('node:fs/promises');
+const result={at:new Date().toISOString(),afterReload,tasks,detail,returned};
+await fs.writeFile('C:/Users/AZP-G0568/.codex/worktrees/ais-h5-order-list-spec/aiservice-src/.scratch/h5-order-list-source/production-refresh-tasks.json',JSON.stringify(result,null,2));
+console.log(result);

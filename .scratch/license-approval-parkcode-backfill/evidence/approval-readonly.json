@@ -1,0 +1,198 @@
+{
+  "at": "2026-12-16T07:07:46.680Z",
+  "readOnly": true,
+  "definitions": [
+    {
+      "kind": "regular",
+      "name": "常规软件授权流程",
+      "definitionCode": 0,
+      "fields": [
+        {
+          "id": "widget17333032187190001",
+          "name": "车场编码",
+          "type": "input"
+        },
+        {
+          "id": "widget17472172773460001",
+          "name": "项目信息及车场编码",
+          "type": "fieldList"
+        },
+        {
+          "id": "widget17472173115890001",
+          "name": "车场编码",
+          "type": "input"
+        }
+      ],
+      "instances": [
+        {
+          "instanceCode": "43850635-84B6-4F0F-B6A7-B7ADE62A14F3",
+          "status": "APPROVED",
+          "code": 0,
+          "fields": []
+        },
+        {
+          "instanceCode": "51244E25-1359-4BEA-9813-400B9C6FF567",
+          "status": "REJECTED",
+          "code": 0,
+          "fields": [
+            {
+              "id": "widget17333032187190001",
+              "name": "车场编码",
+              "type": "input",
+              "value": "无"
+            }
+          ]
+        },
+        {
+          "instanceCode": "4F5FED20-D7D3-46A7-8378-95F7D3602AC3",
+          "status": "APPROVED",
+          "code": 0,
+          "fields": [
+            {
+              "id": "widget17333032187190001",
+              "name": "车场编码",
+              "type": "input",
+              "value": "76JS4BGI4"
+            },
+            {
+              "id": "widget17472172773460001",
+              "name": "项目信息及车场编码",
+              "type": "fieldList",
+              "value": [
+                [
+                  {
+                    "id": "widget17472172934980001",
+                    "name": "项目名称",
+                    "type": "input",
+                    "ext": null,
+                    "value": "76JS4BGI4"
+                  },
+                  {
+                    "id": "widget17472173115890001",
+                    "name": "车场编码",
+                    "type": "input",
+                    "ext": null,
+                    "value": "乐陶苑"
+                  }
+                ]
+              ]
+            },
+            {
+              "id": "widget17472173115890001",
+              "name": "车场编码",
+              "type": "input",
+              "value": "乐陶苑"
+            }
+          ]
+        },
+        {
+          "instanceCode": "3F1C83B1-42D5-4685-B2B0-8F3A3B62EE77",
+          "status": "REJECTED",
+          "code": 0,
+          "fields": [
+            {
+              "id": "widget17333032187190001",
+              "name": "车场编码",
+              "type": "input",
+              "value": "无"
+            }
+          ]
+        },
+        {
+          "instanceCode": "1CFFF981-D1BF-49ED-9368-16EB750EF8B7",
+          "status": "APPROVED",
+          "code": 0,
+          "fields": [
+            {
+              "id": "widget17333032187190001",
+              "name": "车场编码",
+              "type": "input",
+              "value": "无"
+            }
+          ]
+        }
+      ],
+      "listErrors": []
+    },
+    {
+      "kind": "platform",
+      "name": "平台功能申请流程",
+      "definitionCode": 0,
+      "fields": [
+        {
+          "id": "widget17333032187190001",
+          "name": "车场编码",
+          "type": "input"
+        }
+      ],
+      "instances": [
+        {
+          "instanceCode": "2D62EFF4-991F-4BED-8C13-91A9007B8796",
+          "status": "APPROVED",
+          "code": 0,
+          "fields": [
+            {
+              "id": "widget17333032187190001",
+              "name": "车场编码",
+              "type": "input",
+              "value": "76JSEFTWB"
+            }
+          ]
+        },
+        {
+          "instanceCode": "AAB6B4C2-5A2E-4C19-8C90-2FC1C5820A07",
+          "status": "PENDING",
+          "code": 0,
+          "fields": [
+            {
+              "id": "widget17333032187190001",
+              "name": "车场编码",
+              "type": "input",
+              "value": "765OJGC0J"
+            }
+          ]
+        },
+        {
+          "instanceCode": "B67FC3BF-16AB-4A52-B753-B816389689EC",
+          "status": "PENDING",
+          "code": 0,
+          "fields": [
+            {
+              "id": "widget17333032187190001",
+              "name": "车场编码",
+              "type": "input",
+              "value": "765OJGC0J"
+            }
+          ]
+        },
+        {
+          "instanceCode": "692850F2-D116-4FC5-98AD-4EE2AB48FDCD",
+          "status": "APPROVED",
+          "code": 0,
+          "fields": [
+            {
+              "id": "widget17333032187190001",
+              "name": "车场编码",
+              "type": "input",
+              "value": "765OJGC0J"
+            }
+          ]
+        },
+        {
+          "instanceCode": "DBF34759-417A-490F-B74E-420809134785",
+          "status": "APPROVED",
+          "code": 0,
+          "fields": [
+            {
+              "id": "widget17333032187190001",
+              "name": "车场编码",
+              "type": "input",
+              "value": "76JTU8JNC"
+            }
+          ]
+        }
+      ],
+      "listErrors": []
+    }
+  ]
+}
