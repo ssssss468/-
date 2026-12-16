@@ -30,8 +30,39 @@ export const CONSTRUCTION_BRIEFING_FILES = [
   }
 ] as const;
 
-/** 已确认的调试交底资料文件链接。来源分组尚未提供有效记录前保持为空，不得复用施工清单。 */
-export const DEBUG_BRIEFING_FILES = [] as const;
+/** 来源为交底资料文档 YkYyd6HPGofCe3xeFc2c3YzrnCd，revision 32，二、调试交底分组。 */
+export const DEBUG_BRIEFING_FILES = [
+  {
+    "id": "视频一体式停车管理系统ACMS调试手册-V5.8.pdf",
+    "name": "视频一体式停车管理系统ACMS调试手册-V5.8.pdf",
+    "url": "https://akeparking.feishu.cn/file/TUHKbPELXoSwYXxTA7EcImQsnic?from=from_copylink"
+  },
+  {
+    "id": "智汇云系统BEM调试手册-V1.13.pdf",
+    "name": "智汇云系统BEM调试手册-V1.13.pdf",
+    "url": "https://akeparking.feishu.cn/file/IzbObM7PNoHxyZxCdwnchgoanub?from=from_copylink"
+  },
+  {
+    "id": "门禁系统调试手册-V2.15 (1).pdf",
+    "name": "门禁系统调试手册-V2.15 (1).pdf",
+    "url": "https://akeparking.feishu.cn/file/AaHUb9R5NoETuTx4jX5ci546nEd?from=from_copylink"
+  },
+  {
+    "id": "云门禁调试说明-简易版 V1.6.pdf",
+    "name": "云门禁调试说明-简易版 V1.6.pdf",
+    "url": "https://akeparking.feishu.cn/file/DW6tbW8a1oEPCDxr7EkckrtxnxE?from=from_copylink"
+  },
+  {
+    "id": "碧桂园门禁调试文档 V1.0.pdf",
+    "name": "碧桂园门禁调试文档 V1.0.pdf",
+    "url": "https://akeparking.feishu.cn/file/QnorbO8W7oiIYTxyyDAcHysAnyd?from=from_copylink"
+  },
+  {
+    "id": "华润-门禁设备接入朝昔操作指引及验收指南V1.5.pdf",
+    "name": "华润-门禁设备接入朝昔操作指引及验收指南V1.5.pdf",
+    "url": "https://akeparking.feishu.cn/file/WeQGbmoIYovoxXxnhUtcVZKanwf?from=from_copylink"
+  }
+] as const;
 
 export const BRIEFING_FILES_BY_PURPOSE: Record<BriefingPurpose, readonly BriefingFileEntry[]> = {
   construction: CONSTRUCTION_BRIEFING_FILES,
