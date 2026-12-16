@@ -35,6 +35,12 @@ export interface LicenseOptionData {
   func_list: string[];
   is_dealer: boolean;
 }
+
+export interface ServiceCompanyDirectory {
+  source: 'legacy-9527';
+  fetchedAt: string;
+  companies: string[];
+}
 export interface LicenseDetailData {
   [key: string]: unknown;
   audit_status?: number;

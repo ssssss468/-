@@ -6,10 +6,11 @@ import { SubsystemController } from './subsystem.controller';
 import { ServiceCenterModule } from '../../../../service-center/service-center.module';
 import { LicenseSubsystemSourceService } from './license-subsystem-source.service';
 import { LicenseFilesService } from './license-files.service';
+import { LicenseServiceCompanyService } from './license-service-company.service';
 @Module({
   imports: [HttpModule, ServiceCenterModule],
   controllers: [SubsystemController, LicenseController],
-  providers: [LicenseApprovalService, LicenseSubsystemSourceService, LicenseFilesService],
+  providers: [LicenseApprovalService, LicenseSubsystemSourceService, LicenseFilesService, LicenseServiceCompanyService],
 })
 export class SubsystemModule {
 }
