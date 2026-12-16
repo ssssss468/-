@@ -1,0 +1,123 @@
+{
+  "at": "2026-12-16T11:10:53.446Z",
+  "release": {
+    "commit_id": "3b0e6291060c99ec43366a7b624e04b60ec694d8",
+    "created_at": "1797419236000",
+    "creator": {
+      "email": "suliufang@akeparking.cn",
+      "username": "苏柳方"
+    },
+    "error_logs": [],
+    "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+    "release_id": "7719856740485991692",
+    "status": "finished",
+    "updated_at": "1797419301000"
+  },
+  "create": {
+    "labels": [
+      "销售合同 *",
+      "销售员 *",
+      "服务等级",
+      "验收要求",
+      "服务地址 *",
+      "现场联系人 *",
+      "现场联系人联系方式 *"
+    ],
+    "text": "新建交付工单\n基础信息\n销售合同 *\n请选择销售合同\n销售员 *\n—\n服务等级\n请选择服务等级\nSLA-A\nSLA-B\nSLA-C\n\n施工要求\n\n调试要求\n\n验收要求\n服务信息\n服务地址 *\n地图选址\n\n输入地址后自动识别省市区与经纬度\n\n项目负责人 *\n\n尚未匹配到服务网格的网格员\n现场联系人 *\n现场联系人联系方式 *\n取消\n创建工单\nClose",
+    "contactInput": true,
+    "contactPhoneInput": true,
+    "operatorInput": false,
+    "assets": [
+      "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/3b0e6291060c99ec43366a7b624e04b60ec694d8/client/assets/index-Di5gt6zi.js"
+    ],
+    "pass": true,
+    "releaseMatches": true
+  },
+  "detail": {
+    "ticketVisible": true,
+    "fields": [
+      {
+        "label": "项目名称",
+        "value": "【演示】星河商业中心"
+      },
+      {
+        "label": "销售合同",
+        "value": "AKE-X202612-125"
+      },
+      {
+        "label": "服务等级",
+        "value": "SLA-A"
+      },
+      {
+        "label": "销售员",
+        "value": "柳路"
+      },
+      {
+        "label": "施工要求",
+        "value": "需施工"
+      },
+      {
+        "label": "调试要求",
+        "value": "需调试"
+      },
+      {
+        "label": "验收要求",
+        "value": "—"
+      },
+      {
+        "label": "关联子系统",
+        "value": "尚未关联子系统"
+      },
+      {
+        "label": "预期施工开始时间",
+        "value": "2026-12-16 14:56"
+      },
+      {
+        "label": "预期施工结束时间",
+        "value": "2026-12-30 14:56"
+      },
+      {
+        "label": "施工清单",
+        "value": "点击查看文档"
+      },
+      {
+        "label": "施工交底资料",
+        "value": "智慧停车施工技术交底卡.pdf"
+      },
+      {
+        "label": "调试交底资料",
+        "value": "智慧停车施工技术交底卡.pdf"
+      },
+      {
+        "label": "服务地址",
+        "value": "上海市虹口区北外滩街道上海大厦"
+      },
+      {
+        "label": "经纬度",
+        "value": "121.489948，31.244455"
+      },
+      {
+        "label": "项目负责人",
+        "value": "林达源"
+      },
+      {
+        "label": "运营方/管理方",
+        "value": "11"
+      },
+      {
+        "label": "现场联系人",
+        "value": "11111111111"
+      },
+      {
+        "label": "现场联系人联系方式",
+        "value": "1"
+      }
+    ],
+    "assets": [
+      "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/3b0e6291060c99ec43366a7b624e04b60ec694d8/client/assets/index-Di5gt6zi.js"
+    ],
+    "pass": true,
+    "releaseMatches": true
+  },
+  "businessWrites": 0
+}

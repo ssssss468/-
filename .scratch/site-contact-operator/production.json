@@ -1,0 +1,72 @@
+{
+  "at": "2026-12-16T11:16:44.776Z",
+  "release": {
+    "commit_id": "3b0e6291060c99ec43366a7b624e04b60ec694d8",
+    "created_at": "1797419236000",
+    "creator": {
+      "email": "suliufang@akeparking.cn",
+      "username": "苏柳方"
+    },
+    "error_logs": [],
+    "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+    "release_id": "7719856740485991692",
+    "status": "finished",
+    "updated_at": "1797419301000"
+  },
+  "application": "app_17jva2s4uvj",
+  "checks": [
+    {
+      "name": "PC新建现场联系人及无运营方输入",
+      "pass": true
+    },
+    {
+      "name": "PC详情联系人、联系方式及运营方同源回显",
+      "pass": true
+    },
+    {
+      "name": "服务商查看工单同源回显",
+      "pass": true
+    },
+    {
+      "name": "项目关联页同源回显",
+      "pass": true
+    },
+    {
+      "name": "H5新建现场联系人及无运营方输入",
+      "pass": true
+    },
+    {
+      "name": "H5完整资料同源回显",
+      "pass": true
+    },
+    {
+      "name": "SC-202612-064当前调试人运营方填写入口及原值",
+      "pass": true
+    }
+  ],
+  "sample": {
+    "ticketNo": "SC-202612-064",
+    "ticketId": "9f31c945-27e0-4de1-830e-d783c2b7fd72",
+    "revision": 9,
+    "taskStatus": "pending_subsystem",
+    "canEdit": true,
+    "operatorInfo": "11",
+    "inputMatchesApi": true,
+    "saveDisabledWithoutModification": true
+  },
+  "browserTaskSpaceFinished": true,
+  "businessWrites": 0,
+  "onlineBaseline": {
+    "at": "2026-12-16T11:14:51.876Z",
+    "url": "https://www.workbuddy.cn/login/?platform=website&state=0&redirect_uri=https%3A%2F%2Fwww.workbuddy.cn%2Fspace%2Fd%2FXIXaudNpRokHd7sZFkA2Gs",
+    "synced": false,
+    "loginRequired": true,
+    "title": "WorkBuddy - AI Agent 办公新范式"
+  },
+  "boundaries": [
+    "生产仅做页面和GET只读验收，没有创建工单或保存运营方。",
+    "保存、冲突、越权拒绝、刷新重开和PC/H5创建成功链由隔离真实组件与服务HTTP验证。",
+    "真实多账号接力、生产保存和真机操作未在本轮实测。",
+    "WorkBuddy在线基线跳转登录，未同步。"
+  ]
+}
