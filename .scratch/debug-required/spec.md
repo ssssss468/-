@@ -1,7 +1,7 @@
 # 调试要求合并
 
 Status: ready-for-agent
-Execution: dispatched
+Execution: local-verified-awaiting-release
 
 ## Problem Statement
 

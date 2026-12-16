@@ -10,7 +10,7 @@
 
 ## 工程和服务
 
-- 双端TypeScript、全树Oxlint、Nest175文件构建、Vite4915模块构建通过。
+- 双端TypeScript、全树Oxlint、Nest175文件构建、Vite6383模块构建通过。
 - 来源、H5真实脚本、DTO、Base投影、调试转派、任务、项目关联、兜底、子系统及页面共72个测试通过。
 - 真实调试服务85断言通过，独立全局签退服务107断言通过。隔离地址解析不算真实定位。
 - 任务动作、字段条件及节点SSR、来源门禁、9派单与72角色生命周期检查通过。
@@ -36,3 +36,7 @@ ego-browser仅DOM和协议操作，没有使用系统鼠标、焦点切换或系
 集成树C:/Users/AZP-G0568/.codex/worktrees/ais-debug-required/aiservice-src。Desktop关联工具返回Choose a registered linked Git worktree，未能附到聊天，Git独立工作树正常。
 
 发布及并发集成记录将在本节追加。总基线与外部HTML使用sync-docs脚本按最新版本插入，历史维护行保留。
+
+## 并发集成后复验
+
+已合入origin/sprint/default@58b467f，保留协助每次通知、授权表单及网格匹配更新，合并提交9db2108。双端类型、全树Oxlint、Nest构建、72来源业务测试、85调试及107签退断言、任务动作和来源门禁再次通过。真实React与真实服务HTTP的完整DOM套件再次通过。生产发布前基点release7719754046298475521 finished@4716773，拟发布差异包含远端58b467f的并发更新，逐文件核对无回退。
