@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 
-Execution: in-progress
+Execution: completed
 
 2026-12-16 用户明确要求无需施工、无需调试时无需填写且页面不出现对应字段，并授权核查其他页面、派单开发与测试验证。
 
@@ -33,3 +33,5 @@ PC工单详情及编辑、列表查看工单、服务商查看工单与完成态
 ## 版本与协作
 
 接单已fetch，独立工作树ais-requirement-field-visibility基于9b45c82。初核线上finished release7719885539461188634 @4730e05，同时7719887038913776851发布中，最终发布前重新核对。原主目录有其他会话改动，全部保留。实现与证据写入本目录，子代理不提交发布。
+
+Deployment: release7719897051974192307 finished @e29d7f7。真实PC067只读回查通过，完整生产编辑保存及真机未代办。
