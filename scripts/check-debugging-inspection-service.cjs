@@ -9,7 +9,7 @@ const ts = require(root + '/node_modules/typescript');
 const modules = new Map();
 class BusinessError extends Error {}
 const decorator = () => () => {};
-const tables = {staff:{id:'staff.id'},ticket:{id:'ticket.id'},ticketExecRecord:{id:'record.id'},ticketLog:{}};
+const tables = {staff:{id:'staff.id',platformUserId:'staff.platformUserId'},ticket:{id:'ticket.id'},ticketExecRecord:{id:'record.id',staffId:'record.staffId'},ticketLog:{}};
 
 function load(file) {
   file = path.resolve(file);
@@ -21,10 +21,11 @@ function load(file) {
   m.require = id => {
     if (id === '@nestjs/common') return {
       Inject:decorator, Optional:decorator, Injectable:decorator,
-      BadRequestException:BusinessError, ForbiddenException:BusinessError, ConflictException:BusinessError,
+      Body:decorator,Controller:decorator,Get:decorator,Post:decorator,Param:decorator,Req:decorator,
+      BadRequestException:class extends BusinessError {status=400}, ForbiddenException:class extends BusinessError {status=403}, ConflictException:class extends BusinessError {status=409},
     };
-    if (id === '@lark-apaas/fullstack-nestjs-core') return {};
-    if (id === 'drizzle-orm') return {and:()=>null,desc:()=>null,eq:()=>null,inArray:()=>null,sql:()=>null};
+    if (id === '@lark-apaas/fullstack-nestjs-core') return {NeedLogin:decorator,CanRole:decorator};
+    if (id === 'drizzle-orm') return {and:(...terms)=>terms,desc:()=>null,eq:(column,value)=>({column,value}),inArray:()=>null,sql:(_parts,...args)=>({revision:args.at(-1)})};
     if (id.endsWith('/database/schema')) return tables;
     if (id.startsWith('@shared/')) return load(root + '/shared/' + id.slice(8) + '.ts');
     if(id==='./amap-checkin-address')return {resolveCheckinAddress:async()=> '隔离测试地址'};
@@ -80,16 +81,23 @@ function fixture(options = {}) {
   const staffType = options.constructionStaffType ?? 'provider_engineer';
   const db = {
     select: selection => {
+      let staffFilter,identity;
       const terminal = {
-        limit:async() => selection && 'staffType' in selection
+        limit:async() => identity ? (options.people??[]).filter(p=>p.platformUserId===identity&&p.status==='active') : selection && 'legacyReturn' in selection
+          ? snapshots.filter(item=>item.actionName==='回程打卡（回到驻点）').map(item=>({legacyReturn:item.executionPayload})).slice(0,1)
+          : selection && 'staffType' in selection
           ? [{staffType}]
           : [{payload:{debugging:structuredClone(state)}}],
-        orderBy:() => terminal,
+        orderBy:() => selection && 'hoursPayload' in selection ? snapshots.filter(item=>item.executionPayload.assistHours&&(!staffFilter||item.staffId===staffFilter)).map(item=>({hoursPayload:structuredClone(item.executionPayload.assistHours)})) : selection && 'user' in selection ? snapshots.filter(item=>item.actionName==='保存调试草稿').map(item=>({id:item.recordNo,at:item.happenedAt,user:item.createdBy,payload:structuredClone(item.executionPayload)})) : terminal,
       };
-      return {from:() => ({where:() => terminal})};
+      return {from:() => ({where:terms => {staffFilter=Array.isArray(terms)&&terms.find(t=>t?.column===tables.ticketExecRecord.staffId)?.value;identity=Array.isArray(terms)&&terms.find(t=>t?.column===tables.staff.platformUserId)?.value;return terminal;}})};
     },
     transaction:async callback => callback({
-      update:() => ({set:patch => ({where:() => ({returning:async() => {Object.assign(row,patch);return [{id:row.id}];}})})}),
+      update:() => ({set:patch => ({where:terms => ({returning:async() => {
+        const expected=terms.find(term=>term && typeof term.revision==='number');
+        if(expected && expected.revision!==row.deliveryRevision)return [];
+        Object.assign(row,patch);return [{id:row.id}];
+      }})})}),
       insert:table => ({values:async value => {
         if(table === tables.ticketExecRecord) {
           snapshots.push(structuredClone(value));
@@ -99,9 +107,9 @@ function fixture(options = {}) {
     }),
   };
   const service = new DebuggingExecutionService(db,
-    {getTicketOrThrow:async() => row,nextExecRecordNo:async() => 'R-' + (snapshots.length + 1)},
+    {getTicketOrThrow:async() => structuredClone(row),nextExecRecordNo:async() => 'R-' + (snapshots.length + 1)},
     {get:async() => structuredClone(fieldDoc)});
-  service.actor = async user => ({
+  if(!options.people)service.actor = async user => ({
     id:user === 'worker' ? '11111111-1111-4111-8111-111111111111' : user === 'assistant' ? '33333333-3333-4333-8333-333333333333' : 'other-worker',
     staffType:options.executionStaffType ?? 'internal_engineer',
   });
@@ -119,7 +127,8 @@ const completed = () => ({
   },done:['inspection','devices','training'],
 });
 
-(async() => {
+module.exports={fixture,completed,now,debugFile,...load(root+'/server/modules/delivery/legacy/modules/ticket/debugging-execution.controller.ts')};
+if(require.main===module)(async() => {
   // 对齐施工签到：不传照片、不先出发，保持权限及前置校验。
   let visitFixture = fixture({debugMode:'onsite',state:{appointmentAt:now}});
   await visitFixture.send({action:'sign',longitude:113,latitude:23});
@@ -140,7 +149,7 @@ const completed = () => ({
   await visitFixture.send({action:'sign',longitude:113,latitude:23});
   equal(visitFixture.state.visits.length,1);
   await visitFixture.send({action:'save',draft:inspection()});
-  await visitFixture.send({action:'temporary',draft:inspection(),file:debugFile});
+  await visitFixture.send({action:'temporary',longitude:113,latitude:23,draft:inspection(),file:debugFile});
   await rejects(visitFixture.send({action:'save',draft:inspection()}),/再次签到/);
   await visitFixture.send({action:'sign',longitude:113.1,latitude:23.1});
   equal(visitFixture.state.visits.length,2);

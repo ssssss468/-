@@ -1,0 +1,82 @@
+{
+  "at": "2026-12-16T07:45:03.830Z",
+  "ticketNo": "SC-202612-064",
+  "assets": [
+    "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/24a5632ed69ae3e0b4e562fdeec1a15fecbf30ec/client/assets/index-Plq14Dfm.js"
+  ],
+  "steps": [
+    {
+      "name": "预约上门",
+      "footerCount": 1,
+      "actions": [
+        "暂存",
+        "提交"
+      ],
+      "mainButtons": 2,
+      "nextButtons": 0,
+      "overflow": false
+    },
+    {
+      "name": "签到",
+      "footerCount": 1,
+      "actions": [
+        "暂存",
+        "提交"
+      ],
+      "mainButtons": 2,
+      "nextButtons": 0,
+      "overflow": false
+    },
+    {
+      "name": "施工前影像",
+      "footerCount": 1,
+      "actions": [
+        "暂存",
+        "提交"
+      ],
+      "mainButtons": 2,
+      "nextButtons": 0,
+      "overflow": false
+    },
+    {
+      "name": "施工过程影像",
+      "footerCount": 1,
+      "actions": [
+        "暂存",
+        "提交"
+      ],
+      "mainButtons": 2,
+      "nextButtons": 0,
+      "overflow": false
+    },
+    {
+      "name": "完工影像",
+      "footerCount": 1,
+      "actions": [
+        "暂存",
+        "提交"
+      ],
+      "mainButtons": 2,
+      "nextButtons": 0,
+      "overflow": false
+    }
+  ],
+  "before": {
+    "http": 200,
+    "revision": 3,
+    "appointmentAt": null,
+    "signIn": false,
+    "submittedAt": null,
+    "historyCount": 0
+  },
+  "after": {
+    "http": 200,
+    "revision": 3,
+    "appointmentAt": null,
+    "signIn": false,
+    "submittedAt": null,
+    "historyCount": 0
+  },
+  "businessWrites": 0,
+  "passed": true
+}

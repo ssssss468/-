@@ -1,3 +1,6 @@
+import { DebuggingVisitHistory } from './DebuggingVisitHistory';
+import { pointTime, visitIdAt } from '@shared/delivery-source/debugging-execution';
+import { locateForCheckin } from '../../ticket-detail/amap-checkin';
 import { SubmissionFeedback, type SubmissionIssue } from '../../ticket-detail/SubmissionFeedback';
 import { useExecutionGuard, type ExecutionGuard } from '../../ticket-detail/useExecutionGuard';
 import AppointmentStep from '../../ticket-detail/AppointmentStep';
@@ -28,6 +31,11 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const cache=useQueryClient(),key=['debugging-execution',ticketId,readOnly?'manager':'worker',reviewSceneId,reviewAccess];
  const query=useQuery({queryKey:key,queryFn:async()=>(await http.get<DebuggingDocument>(endpoint??('/api/delivery-migrated/debugging/'+(readOnly?'manager/':'')+'tickets/'+ticketId))).data,retry:false,refetchOnWindowFocus:'always',refetchOnMount:'always',refetchInterval:reviewAccess?false:query=>{const d=query.state.data;return d?.canEdit===false||(d?.state.receiptAt&&!d.state.customerAt)?10000:false;}});
  const [draft,setDraft]=useState<DebuggingDraft>({values:{},files:{}}),[dirty,setDirty]=useState(false),[step,setStep]=useState('service'),[task,setTask]=useState<DebuggingTask>('inspection'),[busy,setBusy]=useState(false),[qr,setQr]=useState(''),[note,setNote]=useState('');
+ const [summary,setSummary]=useState('');
+ const pendingSave=useRef<{key:string;requestId:string;revision:number}|null>(null);
+ const editRevision=useRef<number|null>(null);
+ const [locationError,setLocationError]=useState('');
+ const checkoutRevision=useRef<number|null>(null);
  const [checkoutError,setCheckoutError]=useState('');
  const [checkoutOpen,setCheckoutOpen]=useState(false),[checkoutFile,setCheckoutFile]=useState<File|null>(null);
  const [associationGuard,setAssociationGuard]=useState<ExecutionGuard>();
@@ -35,6 +43,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const stepNav=useRef<HTMLElement>(null);
  const associationDetails=useRef<HTMLDetailsElement>(null);
  const doc=query.data,state=doc?.state,active=state?.visits.at(-1);
+ const returnedAt=active?pointTime(active,'returned'):null;
  const requiresDebugging=normalizeDebugMode(doc?.fields.debugMode)==='onsite';
  useEffect(()=>{if(doc?.currentNode==='debugging'&&!doc.fields.values.subsystemIds.length&&associationDetails.current)associationDetails.current.open=true;},[doc?.currentNode,doc?.fields.values.subsystemIds.length,ticketId]);
  useEffect(()=>{
@@ -44,15 +53,16 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   nav.scrollLeft+=selectedRect.left-navRect.left-(nav.clientWidth-selected.clientWidth)/2;
  },[step,task,doc?.fields.debugMode]);
  useEffect(()=>{if(doc&&!dirty)setDraft(doc.state.draft);},[doc,dirty]);
- useEffect(()=>{if(!doc)return;if(requiresDebugging&&state?.receiptAt&&state.customerAt&&state.visits.length&&!state.returnPunch)setStep('return');else if(state?.receiptAt){setStep('service');setTask('acceptance');}else if(!state?.appointmentAt)setStep('appointment');else if(requiresDebugging&&(!active||active.outAt))setStep('checkin');},[ticketId,requiresDebugging,state?.receiptAt,state?.customerAt,state?.visits.length,active?.outAt]);
+ useEffect(()=>{if(!doc)return;if(requiresDebugging&&state?.receiptAt&&state.customerAt&&state.visits.length&&!returnedAt)setStep('return');else if(state?.receiptAt){setStep('service');setTask('acceptance');}else if(!state?.appointmentAt)setStep('appointment');else if(requiresDebugging&&(!active||active.outAt))setStep('checkin');},[ticketId,requiresDebugging,state?.receiptAt,state?.customerAt,state?.visits.length,active?.outAt]);
  useEffect(()=>{let live=true;setQr('');if(state?.customerToken)void QRCode.toDataURL(resolveAppUrl('/delivery/m/debugging-acceptance/'+ticketId+'/'+state.customerToken),{width:220,margin:2}).then(v=>{if(live)setQr(v);}).catch(()=>toast.error('二维码生成失败'));return()=>{live=false;};},[state?.customerToken,ticketId]);
  const sending = useRef(false);
  const mutation=useMutation({onSettled:()=>{sending.current=false;},mutationFn:async(body:Record<string,unknown>)=>(await http.post<DebuggingDocument>(endpoint??('/api/delivery-migrated/debugging/'+(body.action==='review'?'manager/tickets/'+ticketId+'/review':'tickets/'+ticketId)),body.action==='review'?{revision:body.revision,approve:body.approve,note:body.note}:body)).data,onSuccess:async(d,body)=>{
   if(body.action==='appointment') await cache.cancelQueries({queryKey:key});
-  if ('draft' in body) { setDirty(false); setDraft(d.state.draft); }
+  if ('draft' in body) { editRevision.current=null;setDirty(false); setDraft(d.state.draft); }
+  if(body.action==='save'){pendingSave.current=null;setSummary('');}
   if(body.action==='temporary'){setCheckoutOpen(false);setCheckoutFile(null);setStep('checkin');}
   cache.setQueryData(key,d);await Promise.all([cache.invalidateQueries({queryKey:['ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-delivery-list']}),cache.invalidateQueries({queryKey:['m-tickets']}),cache.invalidateQueries({queryKey:['my-work']})]);if(body.action!=='appointment')toast.success(body.action==='save'?'进度已保存':body.action==='task'?'当前任务已完成':body.action==='receipt'?'回单已提交':body.action==='temporary'?'暂存签退成功':body.action==='sign'?'已签到':body.action==='depart'?'已出发打卡':body.action==='return'?'已回程打卡':'操作成功');},onError:(e,body)=>{if(body.action==='sign'||body.action==='correctArrival')void query.refetch();if(body.action!=='appointment')toast.error(getErrorMessage(e,'调试操作失败'));}});
- useExecutionGuard(dirty || associationGuard === 'unsaved', busy || mutation.isPending || associationGuard === 'busy', onGuardChange);
+ useExecutionGuard(!!summary || dirty || associationGuard === 'unsaved', busy || mutation.isPending || associationGuard === 'busy', onGuardChange);
  if(query.isLoading)return <p>正在读取调试资料…</p>;
  if(!doc||!state)return <div className="rounded-xl border p-4"><p>{getErrorMessage(query.error,'调试资料读取失败')}</p><Button onClick={()=>void query.refetch()}>重试</Button></div>;
  if(!requiresDebugging)return <section className="space-y-3 rounded-xl border bg-background p-4"><h3 className="font-semibold">调试执行情况</h3><p>{normalizeDebugMode(doc.fields.debugMode)==='none'?'本工单无需调试，调试任务已跳过。':'调试要求未确认，当前不可办理。'}</p></section>;
@@ -65,12 +75,14 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  });
  const processing = mutation.isPending || busy || associationGuard !== undefined;
  const locked = !editable || needsCheckin || needsAssociation || processing;
+ const markDirty=()=>{editRevision.current??=doc.revision;setDirty(true);};
+ const stale=editRevision.current!==null&&editRevision.current!==doc.revision;
  const command=(body:Record<string,unknown>)=>{
   if(associationGuard){toast.error('请先保存或取消未保存的子系统关联。');return;}
   if(needsAssociation&&['save','task','receipt','temporary'].includes(String(body.action))){toast.error('请先关联子系统并保存，再填写或提交调试资料。');return;}
   if(sending.current || mutation.isPending)return;
   sending.current=true;
-  mutation.mutate({...body,revision:doc.revision});
+  mutation.mutate({...body,revision:'draft' in body ? editRevision.current??doc.revision : doc.revision});
  };
  const receiptIssues = (): SubmissionIssue[] => {
   const issues: SubmissionIssue[] = [];
@@ -99,33 +111,49 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   command({action:'task',task,draft});
  };
  const value=(name:string)=>draft.values[name]??'';
- const update=(name:string,v:string)=>{setDraft(d=>({...d,values:{...d.values,[name]:v}}));setDirty(true);};
+ const update=(name:string,v:string)=>{setDraft(d=>({...d,values:{...d.values,[name]:v}}));markDirty();};
  const field=(name:string,label?:string,placeholder?:string)=>{const rule=DEBUGGING_VALUE_FIELDS[name],title=label??rule?.label??name,options=name==='constructionResult'?debuggingConstructionResults(doc.inspectionContext):rule?.options;return <label key={name} className="block space-y-1 text-sm"><span>{title}</span>{!editable?<p className="whitespace-pre-wrap">{value(name)||'未填写'}</p>:options?<select className="w-full rounded border bg-background p-2" value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}><option value="">请选择</option>{options.map(v=><option key={v}>{v}</option>)}</select>:rule?.type==='textarea'||name.startsWith('subsystem:')?<Textarea placeholder={placeholder??rule?.placeholder} value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}/>:<Input type={rule?.type??'text'} placeholder={placeholder??rule?.placeholder} value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}/>}</label>;};
  const upload=async(file:File)=>{const store=await getDataloom(),path='debugging/'+ticketId+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^\p{L}\p{N}._-]/gu,'_'),result=await store.storage.from(getDefaultBucketId()).uploadFile(file,{filePath:path});if(result.error!==null)throw result.error;if(!result.data?.download_url)throw Error('上传未返回地址');return {name:file.name,url:deliveryStorageUrl(result.data.download_url,window.location.origin),filePath:result.data.file_path??path};};
- const files=(name:string,label:string,min=0,max=30,hint='')=><section key={name} className="space-y-2 rounded-lg border p-3"><div className="flex justify-between text-sm"><span>{label}</span><span>已上传 {draft.files[name]?.length??0} 份</span></div>{min>0&&<p className="text-xs text-muted-foreground">需上传 {min}–{max} 份</p>}{hint&&<p className="text-xs text-muted-foreground">{hint}</p>}{(draft.files[name]??[]).map((f,i)=><div className="flex min-w-0 flex-wrap items-center justify-between" key={f.filePath}><TicketAttachment name={f.name} url={f.url}/>{editable&&<Button variant="ghost" disabled={locked} onClick={()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));setDirty(true);}}>移除</Button>}</div>)}{editable&&<Input aria-label={label} type="file" multiple disabled={locked} onChange={async e=>{const selected=Array.from(e.target.files??[]);e.target.value='';if(!selected.length)return;if(selected.length+(draft.files[name]?.length??0)>max){toast.error('超出附件数量上限');return;}setBusy(true);try{const added=await Promise.all(selected.map(upload));setDraft(d=>({...d,files:{...d.files,[name]:[...(d.files[name]??[]),...added]}}));setDirty(true);}catch(err){toast.error(getErrorMessage(err,'上传失败'));}finally{setBusy(false);}}}/>}</section>;
- const openCheckout=async()=>{
+ const files=(name:string,label:string,min=0,max=30,hint='')=><section key={name} className="space-y-2 rounded-lg border p-3"><div className="flex justify-between text-sm"><span>{label}</span><span>已上传 {draft.files[name]?.length??0} 份</span></div>{min>0&&<p className="text-xs text-muted-foreground">需上传 {min}–{max} 份</p>}{hint&&<p className="text-xs text-muted-foreground">{hint}</p>}{(draft.files[name]??[]).map((f,i)=><div className="flex min-w-0 flex-wrap items-center justify-between" key={f.filePath}><TicketAttachment name={f.name} url={f.url}/>{editable&&<Button variant="ghost" disabled={locked} onClick={()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));markDirty();}}>移除</Button>}</div>)}{editable&&<Input aria-label={label} type="file" multiple disabled={locked} onChange={async e=>{const selected=Array.from(e.target.files??[]);e.target.value='';if(!selected.length)return;if(selected.length+(draft.files[name]?.length??0)>max){toast.error('超出附件数量上限');return;}setBusy(true);try{const added=await Promise.all(selected.map(upload));setDraft(d=>({...d,files:{...d.files,[name]:[...(d.files[name]??[]),...added]}}));markDirty();}catch(err){toast.error(getErrorMessage(err,'上传失败'));}finally{setBusy(false);}}}/>}</section>;
+ const saveVisit=async(checkout=false)=>{
   if(locked||sending.current)return;
-  sending.current=true;
-  setCheckoutError('');
-  setCheckoutFile(null);
+  const lastSave=doc.saves?.at(-1);
+  if(checkout&&!dirty&&!summary.trim()&&lastSave?.visitId===visitIdAt(state,state.visits.length-1)&&lastSave.requestRevision===doc.revision-1){
+   checkoutRevision.current=doc.revision;setCheckoutError('');setCheckoutFile(null);setCheckoutOpen(true);return;
+  }
+  if(!summary.trim()){setCheckoutError('请填写本次完成情况');return;}
+  const revision=editRevision.current??doc.revision;
+  const key=JSON.stringify([ticketId,summary,draft,revision]);
+  if(pendingSave.current?.key!==key)pendingSave.current={key,requestId:crypto.randomUUID(),revision};
+  sending.current=true;setCheckoutError('');setCheckoutFile(null);
   try{
-   await mutation.mutateAsync({action:'save',draft,revision:doc.revision});
-   setCheckoutOpen(true);
+   const saved=await mutation.mutateAsync({action:'save',draft,summary,requestId:pendingSave.current.requestId,revision});
+   if(checkout){checkoutRevision.current=saved.revision;setCheckoutOpen(true);}
   }catch{/* 保存失败由 mutation 展示错误，不打开签退页。 */}
  };
  const confirmCheckout=async()=>{
-  if(!checkoutFile||locked||sending.current)return;
+  if(!checkoutFile||processing||sending.current)return;
   sending.current=true;
   setCheckoutError('');setBusy(true);
   try{
+   const {longitude,latitude}=await locateForCheckin();
    const uploaded=await upload(checkoutFile);
-   await mutation.mutateAsync({action:'temporary',draft,file:uploaded,revision:doc.revision});
+   await mutation.mutateAsync({action:'temporary',longitude,latitude,file:uploaded,revision:checkoutRevision.current});
   }catch(err){
-   setCheckoutError(getErrorMessage(err,'签退失败，请重试。'));
+   setCheckoutError(getErrorMessage(err,err instanceof Error?err.message:'签退失败，请重试。'));
    const latest=await query.refetch();
-   if(latest.data?.state.visits.at(-1)?.outAt){setCheckoutOpen(false);setCheckoutFile(null);setStep('checkin');}
+   if(latest.data && (latest.data.state.visits.at(-1)?.outAt||latest.data.revision!==checkoutRevision.current)){setCheckoutOpen(false);setCheckoutFile(null);setStep('checkin');}
   }
   finally{sending.current=false;setBusy(false);}
+ };
+ const punch=async(action:'depart'|'return')=>{
+  if(processing||sending.current)return;
+  setLocationError('');setBusy(true);sending.current=true;
+  try{
+   const {longitude,latitude}=await locateForCheckin();
+   await mutation.mutateAsync({action,revision:doc.revision,longitude,latitude,...(action==='return'?{visitId:visitIdAt(state,state.visits.length-1)}:{})});
+  }catch(error){setLocationError(getErrorMessage(error,error instanceof Error?error.message:'定位失败，请重试'));}
+  finally{setBusy(false);sending.current=false;}
  };
  const taskNames=DEBUGGING_TASKS.filter(([id])=>id!=='acceptance');
  const unfinished = taskNames.filter(([id]) => !state.done.includes(id)
@@ -143,6 +171,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const arrival = (index: number) => {
    const visit = state.visits[index];
    const submittedCount = state.submittedVisitCount ?? (state.reviewResult ? state.visits.length : 0);
+   if(visit.arrivalSource==='manual')return <p>人工补录到场 · {new Date(visit.at).toLocaleString()} · 无当时定位</p>;
    return <ArrivalRecord key={ticketId + visit.at} recordedAt={visit.at} visitIndex={index} revision={doc.revision}
      history={visit.arrivalHistory} address={visit.address} disabled={processing}
      correct={editable && requiresDebugging && index >= submittedCount
@@ -172,7 +201,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   <h3 className="font-semibold">调试执行情况</h3>
   {state.receiptAt ? <p className="text-sm text-emerald-700">调试回单已提交</p> :
     doc.currentNode==='construction' ? <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">当前仍在施工环节。调试任务已提前通知，待施工完成并流转到调试后，可在本页预约、关联子系统并签到。</p> :
-    !editable && <p className="text-sm text-muted-foreground">当前调试资料仅可查看。若你是协助调试人员，请由本单调试人员办理。</p>}
+    !editable && <p className="text-sm text-muted-foreground">{doc.assistHoursStaffId&&!readOnly?'请在历次执行记录中选择到访，登记本人工时。':'当前调试资料仅可查看。'}</p>}
   {(busy || mutation.isPending || associationGuard === 'busy') && <p role="status" className="text-sm">{mutation.isPending ? '正在保存操作结果…' : '正在处理，请稍候…'}</p>}
   {mutation.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(mutation.error,'操作失败，请重试')}</p>}
   <p className="text-sm">节点状态：{doc.currentNode==='construction'?'待施工完成后办理':getTicketStatusLabel(doc.status,'delivery','debugging')}</p>
@@ -208,6 +237,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     />:
   step==='checkin'&&requiresDebugging?<div className="space-y-3">
     <p className="font-medium">{active?.outAt ? `第 ${state.visits.length + 1} 次到访` : active ? `第 ${state.visits.length} 次到访` : '首次到访'}</p>
+    {editable&&needsCheckin&&state.appointmentAt&&!needsAssociation&&!associationErrors.length&&!state.departedAt&&<Button disabled={processing} onClick={()=>void punch('depart')}>出发打卡</Button>}
     {active && !active.outAt ? <>
       <p role="status" className="text-emerald-700">已签到</p>
       {arrival(state.visits.length - 1)}
@@ -221,19 +251,20 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
           const { longitude, latitude } = getPoint();
           await mutation.mutateAsync({ action:'sign', revision:doc.revision, longitude, latitude });
         }} />}
-    {state.departedAt && <p className="text-sm text-muted-foreground">历史出发打卡：{new Date(state.departedAt).toLocaleString()}</p>}
-    {active?.outAt && <p className="text-sm text-muted-foreground">上次暂存签退：{new Date(active.outAt).toLocaleString()}。再次到访需重新定位签到。</p>}
+    {state.departedAt && <p className="text-sm text-muted-foreground">出发打卡：{new Date(state.departedAt).toLocaleString()}</p>}
+    {active?.outAt && <p className="text-sm text-muted-foreground">{active.makeups?.some(r=>r.point==='checkout')?'上次签退（人工补录）':'上次暂存签退'}：{new Date(active.outAt).toLocaleString()}。再次到访需重新定位签到。</p>}
   </div>:step==='return'&&requiresDebugging?(
     <div className="space-y-3">
      <p className="font-medium">回程打卡（回到驻点）</p>
-     {state.returnPunch?<><p>已打卡：{new Date(state.returnPunch.at).toLocaleString()}</p><p className="text-sm">经纬度：{state.returnPunch.longitude}，{state.returnPunch.latitude}</p></>:!readOnly&&doc.canEdit&&state.receiptAt&&doc.status!=='cancelled'&&state.visits.length>0?<Button disabled={processing} onClick={()=>{if(!navigator.geolocation){toast.error('当前环境不支持定位');return;}setBusy(true);navigator.geolocation.getCurrentPosition(p=>{setBusy(false);command({action:'return',longitude:p.coords.longitude,latitude:p.coords.latitude});},()=>{setBusy(false);toast.error('定位失败，请授权后重试');},{enableHighAccuracy:true,timeout:15000});}}>回程打卡</Button>:<p className="text-sm text-muted-foreground">{state.receiptAt?'尚未打卡':'提交调试回单后可回程打卡。'}</p>}
+     {returnedAt&&!state.pendingDeparture?<p>已回到驻点：{new Date(returnedAt).toLocaleString()}</p>:!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&(active.outAt||state.receiptAt&&!active.id)?<Button disabled={processing} onClick={()=>void punch('return')}>回程打卡</Button>:<p>本次签退后可登记回到驻点。</p>}
+     {!readOnly&&doc.canEdit&&doc.status!=='cancelled'&&state.receiptAt&&active?.id&&!active.outAt&&<Button disabled={processing} onClick={()=>{checkoutRevision.current=doc.revision;setCheckoutError('');setCheckoutOpen(true);}}>本次到访签退</Button>}
     </div>
    ):step==='service'?<>
 
    {task==='inspection'&&<div className="space-y-3">{field('equipmentConsistent')}{value('equipmentConsistent')==='不一致'&&field('inconsistentNote')}<section className="space-y-2 rounded-lg border p-3"><p className="text-sm">施工检查清单</p>{doc.inspectionContext?.checklistStatus==='available'?doc.inspectionContext.files.map(file=><div key={file.filePath}><TicketAttachment name={file.name} url={file.url}/></div>):<p className="text-sm text-muted-foreground">{doc.inspectionContext?.checklistStatus==='not_applicable'?'本工单无需施工，无施工检查清单。':doc.inspectionContext?.checklistStatus==='legacy'?'历史工单未同步施工检查清单':doc.inspectionContext?.checklistStatus==='missing'?'请先由施工服务商在施工节点上传施工检查清单':'施工检查清单读取失败，请刷新重试'}</p>}{(!doc.inspectionContext||doc.inspectionContext.checklistStatus==='unavailable')&&<Button variant="outline" disabled={processing} onClick={()=>void query.refetch()}>重新读取清单</Button>}</section>{field('constructionResult')}{['非我司施工不合格','我司施工不合格'].includes(value('constructionResult'))&&field('abnormalNote')}</div>}
    {task==='devices'&&<div className="space-y-3"><p className="text-sm">关联子系统：关联几个就调试几个</p>{!doc.fields.subsystems.length&&<p className="text-sm">请先在本页上方关联子系统并保存。</p>}<p className="text-xs text-muted-foreground">设备查询、扫码绑定和业务系统通道同步接口尚未接通。</p>{files('debugInspection','调试检查清单',1)}{doc.fields.subsystems.map(s=>{const description=debuggingSubsystemDescription(s.productType),photoRules=subsystemPhotoRules(s);return <section key={s.id} className="space-y-3 rounded-lg border p-3"><strong>{s.name}</strong><p className="text-sm">正式 parkcode：{s.parkcode||'未取得'} · {s.systemSoftware}</p><p className="text-xs text-muted-foreground">来源 parkcode（待核实）：{s.sourceParkcode||'未提供'}</p>{photoRules.errors.map(error=><p key={error} className="text-sm text-amber-700">资料缺失：{error}，请联系档案维护人员。</p>)}{field('subsystem:'+s.id,description.label,description.placeholder)}{photoRules.rules.map(r=>files('sub:'+s.id+':'+r.key,r.name,r.required?r.min:0,r.max,r.requirement??r.description??''))}</section>;})}</div>}
    {task==='training'&&<div className="space-y-3">{field('trainingStart')}{field('trainingEnd')}<p className="text-sm">培训时长：{Date.parse(value('trainingEnd'))>Date.parse(value('trainingStart'))?((Date.parse(value('trainingEnd'))-Date.parse(value('trainingStart')))/60000)+' 分钟':'待填写时间'}</p>{files('training','客户签字培训记录',1,1)}</div>}
-   {task==='acceptance'&&<div className="space-y-3">{state.receiptAt&&!state.customerAt&&<p className="text-sm">回单已提交，请出示二维码并等待客户扫码评价。</p>}{state.customerAt?null:qr?<div className="space-y-2"><Image src={qr} width={220} alt="客户评价二维码"/><p className="text-xs text-muted-foreground">客户填写入口目前要求飞书平台登录与应用访问权限。</p></div>:<p className="text-sm text-muted-foreground">{state.receiptAt?'正在准备客户评价二维码，若长时间未显示，请刷新页面。':'完成现场核查、设备调试、客户培训并提交回单后，生成客户评价二维码。'}</p>}<p className="text-sm">客户评价：{state.customerAt?'已提交':'尚未提交'}</p>{receiptContent}{state.receiptAt&&requiresDebugging&&state.visits.length>0&&doc.canEdit&&!readOnly&&!state.returnPunch&&doc.status!=='cancelled'&&<Button variant="outline" disabled={processing} onClick={()=>setStep('return')}>前往回程打卡</Button>}</div>}
+   {task==='acceptance'&&<div className="space-y-3">{state.receiptAt&&!state.customerAt&&<p className="text-sm">回单已提交，请出示二维码并等待客户扫码评价。</p>}{state.customerAt?null:qr?<div className="space-y-2"><Image src={qr} width={220} alt="客户评价二维码"/><p className="text-xs text-muted-foreground">客户填写入口目前要求飞书平台登录与应用访问权限。</p></div>:<p className="text-sm text-muted-foreground">{state.receiptAt?'正在准备客户评价二维码，若长时间未显示，请刷新页面。':'完成现场核查、设备调试、客户培训并提交回单后，生成客户评价二维码。'}</p>}<p className="text-sm">客户评价：{state.customerAt?'已提交':'尚未提交'}</p>{receiptContent}{state.receiptAt&&requiresDebugging&&state.visits.length>0&&doc.canEdit&&!readOnly&&!returnedAt&&doc.status!=='cancelled'&&<Button variant="outline" disabled={processing} onClick={()=>setStep('return')}>前往回程打卡</Button>}</div>}
    {editable && task!=='acceptance' && (
     <footer className="space-y-3 border-t pt-4">
      {needsCheckin ? <Button className="w-full" variant="outline" disabled={processing} onClick={()=>setStep('checkin')}>前往签到后填写资料</Button> : <>
@@ -243,7 +274,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
       </p>
       {submitErrors.length>0 && <p className="text-sm">待补资料：{submitErrors.join('、')}</p>}
       <div className="flex flex-wrap gap-2">
-       <Button className="min-h-11 flex-1" variant="outline" disabled={locked} onClick={()=>command({action:'save',draft})}>保存进度</Button>
+       <Button className="min-h-11 flex-1" variant="outline" disabled={locked} onClick={()=>void saveVisit()}>保存进度</Button>
        {state.done.includes(task) && !dirty && !submitErrors.length
          ? <Button className="min-h-11 flex-1" disabled={locked} onClick={()=>goToTask(unfinished[0]?.[0]??'acceptance')}>{unfinished.length?'继续下一项':'前往回单'}</Button>
          : <Button className="min-h-11 flex-1" disabled={locked} onClick={completeTask}>完成{currentLabel}</Button>}
@@ -252,10 +283,14 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     </footer>
    )}
   </>:managerReview}
-  <details className="rounded-lg border p-3"><summary>历次执行记录（{state.visits.length}）</summary>{state.visits.map((v,i)=><div key={v.at} className="space-y-1 border-b py-3 text-sm">{arrival(i)}{v.departedAt&&<p>历史出发打卡：{new Date(v.departedAt).toLocaleString()}</p>}{v.signFile&&<TicketAttachment name={v.signFile.name} url={v.signFile.url}/>}<p>暂存签退：{v.outAt?new Date(v.outAt).toLocaleString():'未暂存签退'}</p>{v.outFile&&<TicketAttachment name={v.outFile.name} url={v.outFile.url}/>}</div>)}</details>
+  <DebuggingVisitHistory doc={doc} arrival={arrival} onSaved={!readOnly&&!reviewSceneId&&!reviewAccess?updated=>cache.setQueryData(key,updated):undefined}/>
+  {locationError&&<p role="alert">{locationError}</p>}
+  {editable&&!needsCheckin&&<label className="block text-sm">本次完成情况<Textarea value={summary} maxLength={4000} disabled={processing} onChange={e=>{editRevision.current??=doc.revision;setSummary(e.target.value);setCheckoutError('');}}/></label>}
+  {checkoutError&&!checkoutOpen&&<p role="alert">{checkoutError}</p>}
+  {(stale||mutation.isError)&&editable&&<Button variant="outline" onClick={async()=>{const latest=await query.refetch();if(latest.data&&!latest.isError){editRevision.current=null;pendingSave.current=null;setDraft(latest.data.state.draft);setDirty(false);mutation.reset();}}}>重新载入已保存资料</Button>}
   {editable && <footer aria-label="调试全局操作" className="sticky bottom-0 z-10 space-y-2 border-t bg-background py-3">
    <Button className="min-h-11 w-full" disabled={busy || mutation.isPending || associationGuard === 'busy'} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>
-   {requiresDebugging && !needsCheckin && <Button className="min-h-11 w-full" variant="outline" disabled={locked} onClick={()=>void openCheckout()}>暂存签退</Button>}
+   {requiresDebugging && !needsCheckin && <Button className="min-h-11 w-full" variant="outline" disabled={locked} onClick={()=>void saveVisit(true)}>暂存签退</Button>}
   </footer>}
   <SubmissionFeedback title="调试任务" issues={submitMissing} close={()=>setSubmitMissing([])} />
   <Dialog open={checkoutOpen} onOpenChange={open=>{if(!processing)setCheckoutOpen(open);}}>
@@ -269,7 +304,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     {checkoutError && <p role="alert" className="text-sm text-destructive">{checkoutError}</p>}
     <div className="flex gap-2">
      <Button variant="outline" className="min-h-11 flex-1" disabled={processing} onClick={()=>setCheckoutOpen(false)}>取消，继续填写</Button>
-     <Button className="min-h-11 flex-1" disabled={locked||!checkoutFile} onClick={()=>void confirmCheckout()}>{processing?'正在签退…':'签退'}</Button>
+     <Button className="min-h-11 flex-1" disabled={processing||!checkoutFile} onClick={()=>void confirmCheckout()}>{processing?'正在签退…':'签退'}</Button>
     </div>
    </DialogContent>
   </Dialog>

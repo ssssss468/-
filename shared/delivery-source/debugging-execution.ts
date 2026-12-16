@@ -32,33 +32,64 @@ export function debugTaskData(task:DebuggingTask,draft:DebuggingDraft,acceptance
  const fileKeys=task==='inspection'?['constructionInspection']:task==='training'?['training']:skipAcceptance?[]:task==='acceptance'?['acceptance']:Object.keys(draft.files).filter(k=>k==='debugInspection'||k.startsWith('sub:'));
  return JSON.stringify({values:keys.sort().map(k=>[k,draft.values[k]??'']),files:fileKeys.sort().map(k=>[k,draft.files[k]??[]])});
 }
+const coordinates = {longitude:z.number().min(-180).max(180),latitude:z.number().min(-90).max(90)};
+const travelPunch = z.object({...coordinates,at:z.string(),address:z.string().optional(),source:z.literal('location').optional(),staffId:z.string(),userId:z.string()});
+export type TravelPunch = z.infer<typeof travelPunch>;
+export interface VisitSave {
+  id:string; visitId:string; at:string; savedBy:string; summary:string; draft:DebuggingDraft; done:DebuggingTask[];
+  requestId?:string; requestRevision?:number; savedByUserId:string; requestHash?:string;
+}
+export const visitPoints = {departure:'出发', arrival:'到场', checkout:'签退', returned:'回到驻点'} as const;
+export type VisitPoint = keyof typeof visitPoints;
+const recordKey = {visitId:z.string().min(1).max(100), requestId:z.uuid(), revision:z.number().int().nonnegative()};
+export const makeupInput = z.object({...recordKey, point:z.enum(['departure','arrival','checkout','returned']),
+  actualAt:z.iso.datetime({offset:true}), reason:z.string().trim().min(1).max(1000)}).strict();
+export const hoursInput = z.object({...recordKey, hours:z.number().positive(), note:z.string().trim().min(1).max(1000)}).strict();
+const author = {staffId:z.string(), userId:z.string(), name:z.string(), registeredAt:z.iso.datetime()};
+const makeupRecord = makeupInput.extend({...author, source:z.literal('manual'), originalAt:z.string().nullable(), previousAt:z.string().nullable()});
+export const hoursRecord = hoursInput.extend(author);
+export type AssistHours = z.infer<typeof hoursRecord>;
 export const debuggingState=z.object({
   draft:debuggingDraft.default({values:{},files:{}}),
   done:z.array(z.enum(['inspection','devices','training','acceptance'])).default([]),
   appointmentAt:z.string().nullable().default(null),
   departedAt:z.string().nullable().default(null),
-  returnPunch:z.object({at:z.string(),longitude:z.number(),latitude:z.number(),staffId:z.string(),userId:z.string()}).nullable().default(null),
+  pendingDeparture:z.object({visitId:z.string(),point:travelPunch}).optional(),
+  returnPunch:travelPunch.nullable().default(null),
   submittedVisitCount:z.number().int().nonnegative().optional(),
-  visits:z.array(z.object({arrivalHistory,departedAt:z.string().nullable().default(null),at:z.string(),longitude:z.number(),latitude:z.number(),address:z.string().default(''),staffId:z.string(),userId:z.string(),outAt:z.string().nullable(),outFile:debugFile.nullable(),signFile:debugFile.nullable().default(null)})).default([]),
+  visits:z.array(z.object({id:z.string().optional(),makeups:z.array(makeupRecord).optional(),arrivalSource:z.enum(['location','manual']).optional(),departure:travelPunch.optional(),checkout:travelPunch.optional(),returned:travelPunch.optional(),arrivalHistory,departedAt:z.string().nullable().default(null),at:z.string(),longitude:z.number().nullable(),latitude:z.number().nullable(),address:z.string().default(''),staffId:z.string(),userId:z.string(),outAt:z.string().nullable(),outFile:debugFile.nullable(),signFile:debugFile.nullable().default(null)})).default([]),
   receiptAt:z.string().nullable().default(null),customerToken:z.string().nullable().default(null),
   customerAt:z.string().nullable().default(null),reviewRequired:z.boolean().nullable().default(null),
   reviewResult:z.enum(['approved','returned']).nullable().default(null),reviewNote:z.string().default(''),
 }).strict();
 export type DebuggingState=z.infer<typeof debuggingState>;
+export function visitIdAt(state:DebuggingState,index:number){return state.visits[index]?.id ?? 'visit-'+(index+1);}
+export type DebugVisit = DebuggingState['visits'][number];
+export function pointTime(visit:DebugVisit, point:VisitPoint):string|null {
+ const manual=visit.makeups?.filter(entry=>entry.point===point).at(-1);
+ if(manual)return manual.actualAt;
+ switch(point){
+  case 'departure': return visit.departure?.at ?? visit.departedAt;
+  case 'arrival': return visit.arrivalHistory?.at(-1)?.arrivalAt ?? visit.at;
+  case 'checkout': return visit.checkout?.at ?? visit.outAt;
+  case 'returned': return visit.returned?.at ?? null;
+ }
+}
+export function lockedVisits(state:DebuggingState){return state.submittedVisitCount ?? (state.reviewResult ? state.visits.length : 0);}
 const revision=z.number().int().nonnegative();
 export const debuggingCommand=z.discriminatedUnion('action',[
   correctArrival,
   z.object({action:z.literal('appointment'),revision,appointmentAt:z.string().min(1)}).strict(),
-  z.object({action:z.literal('depart'),revision}).strict(),
-  z.object({action:z.literal('return'),revision,longitude:z.number().min(-180).max(180),latitude:z.number().min(-90).max(90)}).strict(),
+  z.object({action:z.literal('depart'),revision,...coordinates}).strict(),
+  z.object({action:z.literal('return'),revision,...coordinates,visitId:z.string().optional()}).strict(),
   z.object({action:z.literal('sign'),revision,longitude:z.number().min(-180).max(180),latitude:z.number().min(-90).max(90),file:debugFile.optional()}).strict(),
-  z.object({action:z.literal('save'),revision,draft:debuggingDraft}).strict(),
-  z.object({action:z.literal('temporary'),revision,draft:debuggingDraft,file:debugFile}).strict(),
+  z.object({action:z.literal('save'),revision,draft:debuggingDraft,summary:z.string().trim().max(4000).optional(),requestId:z.uuid().optional()}).strict(),
+  z.object({action:z.literal('temporary'),revision,...coordinates,draft:debuggingDraft.optional(),file:debugFile}).strict(),
   z.object({action:z.literal('task'),revision,draft:debuggingDraft,task:z.enum(['inspection','devices','training','acceptance'])}).strict(),
   z.object({action:z.literal('receipt'),revision}).strict(),
   z.object({action:z.literal('review'),revision,approve:z.boolean(),note:z.string().trim().max(4000)}).strict(),
 ]);
-export interface DebuggingDocument {ticketId:string;revision:number;status:string;currentNode?:string|null;state:DebuggingState;canEdit:boolean;fields:DeliveryFieldDocument;inspectionContext?:DebuggingInspectionContext;}
+export interface DebuggingDocument {assistHours?:AssistHours[]; assistHoursStaffId?:string; makeupStaffId?:string;saves?:VisitSave[];ticketId:string;revision:number;status:string;currentNode?:string|null;state:DebuggingState;canEdit:boolean;fields:DeliveryFieldDocument;inspectionContext?:DebuggingInspectionContext;}
 export const DEBUGGING_VALUE_FIELDS:Record<string,{label:string;type?:string;options?:string[];placeholder?:string}>={
   equipmentConsistent:{label:'设备清单是否一致',options:['一致','不一致']},
   inconsistentNote:{label:'不一致说明',type:'textarea',placeholder:'请填写现场设备与工单清单不一致的原因'},
