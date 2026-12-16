@@ -1,7 +1,7 @@
 # 16: 特批授权期限与真实审批
 
 Status: ready-for-agent
-Execution: locally-integrated-blocked-on-source-and-approval-scope
+Execution: released-356e3f2-blocked-on-directory-connectivity-adapter-and-approval-scope
 
 **What to build:** 用户按特批规则填写期限、原因和附件，提交正确流程，实际审批结果可在申请中继续办理。
 

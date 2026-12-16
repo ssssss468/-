@@ -1,7 +1,7 @@
 # 艾服务数据链路问题全量闭环规格
 
 Status: ready-for-agent
-Execution: local-user-flow-evidence-collected-real-end-to-end-blocked
+Execution: released-356e3f2-real-end-to-end-externally-blocked
 Approval: 用户2026-12-15指令“你派单完成开发”，批准拆分和用户验收入口；缺失业务规则及历史范围冲突仍按决策登记处理。
 
 Iteration: 用户2026-12-16进一步明确开发后须模拟用户点击/填写验证全流程；失败时自行补规格、拆票、派单修复并复验，不再逐次要求确认。执行细则见qa-loop。

@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: locally-fixed-dom-retested-awaiting-real-acceptance
+Execution: released-356e3f2-dom-retested-production-failure-recovery-pending
 
 - [x] 先成功读取，再令同一子请求403，重新读取后不保留旧候选、旧资料与转派按钮。
 - [x] 协助派单请求失败后只展示读取错误，移除旧姓名和提交/补发操作。

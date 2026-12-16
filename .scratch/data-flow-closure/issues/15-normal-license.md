@@ -1,7 +1,7 @@
 # 15: 常规授权申请与真实审批
 
 Status: ready-for-agent
-Execution: locally-integrated-blocked-on-source-and-approval-scope
+Execution: released-356e3f2-blocked-on-directory-connectivity-adapter-and-approval-scope
 
 **What to build:** 用户从真实项目/子系统和 ERP 来源填写常规授权，触发正确飞书审批，结果及允许操作在列表和详情一致。
 
