@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Header, Param, Post, Query, Req } from '@nestjs/common';
-import { AuthorizationSDK, NeedLogin, type UserSimpleDTO } from '@lark-apaas/fullstack-nestjs-core';
+import { AuthNPaasService, AuthorizationSDK, NeedLogin, type UserSimpleDTO } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
 import { administratorRole, adminSections, customRoleId, customRolePermissions, editableAdminSections, type AdminSection } from '../../../shared/admin-access';
@@ -14,9 +14,13 @@ function roleId(id: string) {
   return id;
 }
 
+function displayName(name: UserSimpleDTO['name'] | string) {
+  return typeof name === 'string' ? name.trim() : name?.zh_cn?.trim() || name?.en_us?.trim();
+}
+
 function account(user: UserSimpleDTO) {
   const id = user.miaodaUserID?.trim() || user.userID?.trim();
-  const name = user.name?.zh_cn?.trim() || user.name?.en_us?.trim() || user.email?.trim();
+  const name = displayName(user.name) || user.email?.trim();
   const department = user.department?.name?.zh_cn || user.department?.name?.en_us;
   if (id) return { id, name: name || id, department };
   return undefined;
@@ -25,7 +29,28 @@ function account(user: UserSimpleDTO) {
 @Controller('api/service-center/permissions')
 @NeedLogin()
 export class AdminPermissionsController {
-  constructor(private readonly platform: AuthorizationSDK) {}
+  constructor(private readonly platform: AuthorizationSDK, private readonly directory: AuthNPaasService) {}
+
+  private async memberNames(ids: string[]): Promise<Map<string, string>> {
+    if (!ids.length) return new Map();
+    const openIds = ids.filter((id) => id.startsWith('ou_'));
+    const mapped = openIds.length
+      ? await this.directory.getBatchMiaodaUserIdsByOpenIds(openIds).catch(() => [])
+      : [];
+    const openIdMap = new Map(openIds.map((id, index) => [id, mapped[index]]));
+    const pairs = ids.flatMap((id) => {
+      const userId = id.startsWith('ou_') ? openIdMap.get(id) : id;
+      return userId ? [{ id, userId }] : [];
+    });
+    if (!pairs.length) return new Map();
+    const profiles = await this.directory.listUsersByIds(pairs.map(({ userId }) => userId)).catch(() => []);
+    const names = new Map<string, string>();
+    pairs.forEach(({ id }, index) => {
+      const name = displayName(profiles[index]?.name);
+      if (name) names.set(id, name);
+    });
+    return names;
+  }
 
   @Get('roles')
   @Header('Cache-Control', 'private, no-store')
@@ -76,11 +101,13 @@ export class AdminPermissionsController {
     requireManager(req);
     if (page !== undefined && (typeof page !== 'string' || !/^[1-9]\d{0,4}$/.test(page))) throw new BadRequestException('页码无效。');
     const result = await this.platform.members.list(roleId(role), { type: 'User', page: page ? Number(page) : 1, pageSize: 30 });
-    const users = (result.members.userList ?? []).map(account).filter(Boolean);
+    const users = (result.members.userList ?? []).map(account).filter((user) => user !== undefined);
+    const unnamedIds = users.filter((user) => user.name === user.id).map((user) => user.id);
+    const names = await this.memberNames([...new Set(unnamedIds)]);
     // The directory can omit profiles. An incomplete response must not look like a revoked grant.
     const incomplete = users.length < (result.members.userList?.length ?? 0) ||
       (Number(page ?? 1) === 1 && users.length === 0 && result.total > 0);
-    return { users, hasMore: result.hasMore, incomplete };
+    return { users: users.map((user) => ({ ...user, name: names.get(user.id) ?? user.name })), hasMore: result.hasMore, incomplete };
   }
 
   @Post(':role/members')
