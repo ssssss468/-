@@ -5,7 +5,7 @@
 **Blocked by:** 01 — 外部待办共同填写人员和调试交底并回填；02 — 群待办回填到新人员资料查看联验（复用真实页面与服务测试入口）。
 
 **Status:** ready-for-agent
-**Execution:** implemented; isolated-dom-http-verified; production-not-tested
+**Execution:** published; isolated-dom-http-verified; production-resources-verified
 
 - [ ] 页面提供明确重新读取入口，读取或提交期间防重复操作。
 - [ ] 初次GET失败显示错误，恢复后同页重试可以继续办理。

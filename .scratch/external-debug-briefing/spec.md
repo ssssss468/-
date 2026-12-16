@@ -1,7 +1,7 @@
 # 外部调试转派人员与交底资料同步回填
 
 Status: ready-for-agent
-Execution: implemented; service-and-dom-http-verified; not-published; production-receipt-not-tested
+Execution: published; service-and-dom-http-verified; production-resources-verified; production-receipt-not-tested
 
 ## Problem Statement
 
