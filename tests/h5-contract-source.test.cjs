@@ -14,6 +14,7 @@ function fixture(response) {
   const requests = [];
   const context = {
     IS_MIAODA_ORIGIN: true, MIAODA_APP_BASE: '/app', state: { contract },
+    SLA_OPTIONS: ['SLA-A', 'SLA-B', 'SLA-C'],
     miaodaCsrfToken: () => '', showToast: message => messages.push(message),
     setTriggerVal: () => {},
     $: key => elements[key] ??= { value: 'stale', textContent: '', hidden: false },

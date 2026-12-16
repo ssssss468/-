@@ -1,0 +1,130 @@
+{
+  "date": "2026-12-16",
+  "baseline": "4730e059020801d41fdc4e775bbab8ee29b3860e",
+  "scope": ["projects", "subsystems", "grid-association", "erp-contracts", "software-licenses", "responsibilities"],
+  "verification": "source-review-and-local-deterministic-reproduction",
+  "productionBusinessWrites": false,
+  "issues": [
+    {
+      "id": "CATALOG-01",
+      "status": "confirmed",
+      "priority": "P2",
+      "module": "software-licenses",
+      "field": "apply_type",
+      "entry": "/delivery/licenses",
+      "problem": "Filter Select receives id/name options without fieldNames, while creation maps options to label/value.",
+      "evidence": [
+        "shared/delivery-source/license.interface.ts:67",
+        "client/src/delivery/legacy/pages/licenses/LicensePage.tsx:380"
+      ],
+      "acceptance": ["Visible labels and numeric values 0,1,2,3", "Selected value appears in list request", "Creation still permits only 0,1,2"]
+    },
+    {
+      "id": "CATALOG-02",
+      "status": "confirmed",
+      "priority": "P2",
+      "module": "software-licenses",
+      "field": "create_time",
+      "entry": "/delivery/licenses",
+      "problem": "Dayjs string serialization plus server date suffix creates invalid dates and silently removes date predicate.",
+      "evidence": [
+        "client/src/delivery/legacy/pages/licenses/LicensePage.tsx:173",
+        "server/modules/delivery/legacy/modules/subsystem/license.controller.ts:242"
+      ],
+      "localReproduction": {
+        "selected": "2026-12-16",
+        "sent": "Tue, 15 Dec 2026 16:00:00 GMT",
+        "serverDateValid": false
+      },
+      "acceptance": ["YYYY-MM-DD request dates", "Explicit Asia/Shanghai day boundaries", "Malformed and inverted ranges reject", "Final millisecond of ending date included"]
+    },
+    {
+      "id": "CATALOG-03",
+      "status": "confirmed",
+      "priority": "P2",
+      "module": "software-licenses",
+      "field": "apply_status",
+      "entry": "/delivery/licenses",
+      "problem": "Withdrawn status 6 has a label and persistence but is absent from filter options.",
+      "evidence": ["shared/delivery-source/license.interface.ts:191"],
+      "acceptance": ["Withdrawn option label and value 6", "List request and result match withdrawn selection", "All option -1 preserved"]
+    },
+    {
+      "id": "CATALOG-04",
+      "status": "candidate",
+      "priority": "P2",
+      "module": "software-licenses",
+      "field": "list response",
+      "entry": "/delivery/licenses",
+      "problem": "List load lacks sequence guard against out-of-order responses.",
+      "evidence": ["client/src/delivery/legacy/pages/licenses/LicensePage.tsx:162"],
+      "acceptance": ["Deferred older and newer responses establish reproduction before implementation"]
+    }
+  ],
+  "matrix": [
+    {
+      "module": "subsystems",
+      "entries": ["/delivery/subsystems", "/projects/:id#subsystems", "software-license subsystem candidates"],
+      "source": "Formal Base via SubsystemCatalogService",
+      "fields": ["业务系统名称", "软件类型", "业务系统parkcode", "来源parkcode", "所属项目", "实例核实状态", "解决方案标签", "授权有效期", "备注"],
+      "validation": ["Official project record reference", "Verification status 待核实 or 已核实", "Non-demo records for production candidates"],
+      "display": "Official ParkCode first, source ParkCode marked 待核实",
+      "result": "consistent",
+      "contextualDifference": "Global catalog has detail and status filter, project tab presents summary."
+    },
+    {
+      "module": "grid-project-create",
+      "entries": ["project association task"],
+      "source": "Formal Base projects via ProjectSetupService",
+      "fields": ["项目名称", "详细地址", "接单责任归属", "售后负责经销商", "项目指定接单负责人", "备注"],
+      "options": {"接单责任归属": ["我方网格负责", "服务商负责"]},
+      "validation": ["Grid authorization", "Current revision", "Active staff", "Provider membership", "Create request idempotency"],
+      "result": "source-consistent",
+      "runtimeBoundary": "Production create and readback not performed."
+    },
+    {
+      "module": "grid-subsystem-create",
+      "entries": ["project association task"],
+      "source": "Formal Base subsystems",
+      "fields": ["业务系统名称", "软件类型", "所属项目", "解决方案标签", "实例核实状态", "备注"],
+      "options": "Solution options read from actual Base metadata and validated for supported photo categories.",
+      "validation": ["Current project equals selected formal project", "Grid authorization", "Preparation permission", "Current revision"],
+      "result": "source-consistent",
+      "runtimeBoundary": "Production create and readback not performed."
+    },
+    {
+      "module": "license-application",
+      "entries": ["create", "modify and resubmit", "detail"],
+      "sharedComponent": "LicenseCreateForm",
+      "fields": ["apply_type", "software_type", "subsystem_ref", "park_code", "contract", "seller", "service_company", "expiry", "cloud_channel_ids", "attachments"],
+      "validation": ["Formal Base reference", "Exact software mapping", "Actual contract reread", "Owner and status gates", "Original application id on resubmission", "Idempotent request"],
+      "result": "shared-form-consistent",
+      "issues": ["CATALOG-01", "CATALOG-02", "CATALOG-03", "CATALOG-04"]
+    },
+    {
+      "module": "license-authorization",
+      "entries": ["authorization result", "detail", "ParkCode retry"],
+      "sharedValidation": "licenseAuthorizationError",
+      "fields": ["file_list", "channel_result", "confirm_opened", "explain", "activation_code", "parkcode_backfill"],
+      "validation": ["Platform requires confirmed actual opening", "Ordinary software requires one file", "Channel software requires one file for every original channel", "APPROVED gate for ParkCode backfill"],
+      "result": "source-consistent",
+      "runtimeBoundary": "Real approval, formal Base write and external activation not verified."
+    },
+    {
+      "module": "erp-contract",
+      "entries": ["ERP contract search", "work order contract selection"],
+      "source": "ERP ledger and ensureLocal canonical reread",
+      "fields": ["contract number", "ERP record id", "approved status", "buyer", "seller", "sales owner", "requirements"],
+      "validation": ["Unique actual contract", "Approved status", "Canonical reread before local insert", "Server pagination"],
+      "result": "source-consistent"
+    },
+    {
+      "module": "responsibilities",
+      "entries": ["/responsibilities", "/projects/:id#responsibilities"],
+      "sharedComponent": "ContractResponsibilitiesPanel",
+      "fields": ["contract type", "clause status", "responsibility status", "expiry", "responsibility type", "record source", "project", "contract", "clause", "start date", "end date"],
+      "validation": ["Actual project-contract membership", "Valid calendar dates in Asia/Shanghai", "Unique clauses", "Request idempotency"],
+      "result": "consistent"
+    }
+  ]
+}

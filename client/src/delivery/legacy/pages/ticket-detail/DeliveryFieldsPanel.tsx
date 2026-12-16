@@ -280,7 +280,7 @@ function DeliveryFieldsForm({
       : '—',
   ];
   const visible = deliveryRequirementVisibility(document);
-  if (!editing) return <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo}/>;
+  if (!editing) return <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo} allowProjectNavigation/>;
   return (
     <>
       <Form {...form}>

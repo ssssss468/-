@@ -10,7 +10,7 @@ import { ContactsSection } from './ContactsSection';
 import { ContractsSection } from './ContractsSection';
 import { CustomersSection } from './CustomersSection';
 import { DevicesSection } from './DevicesSection';
-import { GridsSection } from './GridsSection';
+import GridDirectoryPage from '@/pages/service-center/GridDirectoryPage';
 import { ProvidersSection } from './ProvidersSection';
 import { StaffsSection } from './StaffsSection';
 
@@ -32,7 +32,7 @@ const ArchivesPage = () => {
       <header className="space-y-1">
         <h1 className="text-xl font-semibold tracking-tight">档案管理</h1>
         <p className="text-sm text-muted-foreground">
-          客户、联系人、商机合同、设备、网格、人员与服务商统一维护
+          客户、联系人、商机合同、设备、人员与服务商档案，服务网格由CRM统一维护
         </p>
       </header>
       <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
@@ -56,7 +56,7 @@ const ArchivesPage = () => {
           <DevicesSection />
         </TabsContent>
         <TabsContent value="grids" className="mt-5">
-          <GridsSection />
+          <GridDirectoryPage />
         </TabsContent>
         <TabsContent value="staffs" className="mt-5">
           <StaffsSection />

@@ -1,0 +1,50 @@
+[
+  {
+    "name": "check-node-states",
+    "code": 1
+  },
+  {
+    "name": "check-task-actions",
+    "code": 1
+  },
+  {
+    "name": "check-responsibility-daily-sync",
+    "code": 0
+  },
+  {
+    "name": "check-subsystem-source",
+    "code": 0
+  },
+  {
+    "name": "check-contract-responsibilities",
+    "code": 0
+  },
+  {
+    "name": "check-responsibility-batch-create",
+    "code": 0
+  },
+  {
+    "name": "check-license-inputs",
+    "code": 0
+  },
+  {
+    "name": "check-license-closure",
+    "code": 0
+  },
+  {
+    "name": "check-construction-checklist-service",
+    "code": 0
+  },
+  {
+    "name": "check-license-approval-inputs",
+    "code": 0
+  },
+  {
+    "name": "check-debugging-inspection-service",
+    "code": 0
+  },
+  {
+    "name": "check-license-results",
+    "code": 0
+  }
+]

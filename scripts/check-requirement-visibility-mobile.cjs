@@ -20,7 +20,7 @@ function shared(file) {
   const ordinary = item.require.bind(item);
   item.require = id => id.startsWith('.') ? shared(path.resolve(path.dirname(file), id) + '.ts') : ordinary(id);
   item._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-    compilerOptions: {module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2022},
+    compilerOptions: {module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2022, esModuleInterop:true},
   }).outputText, file);
   return item.exports;
 }
@@ -71,6 +71,8 @@ function loadComponent(relative, work, listing = false) {
     if (id.endsWith('/BriefingFile')) return {briefingFile:(name, url)=>url ? React.createElement('a', {href:url}, name) : name};
     if (id.endsWith('/TicketAttachment')) return {TicketAttachment:p=>React.createElement('a', {href:p.url}, p.name)};
     if (id.endsWith('/SubsystemParkCodeList')) return {__esModule:true, default:()=>React.createElement('span', null, '子系统保持')};
+    if (id === '../../tickets/format') return shared(path.resolve(path.dirname(filename), id) + '.ts');
+    if (id.endsWith('/user-display')) return {UserDisplay:({value})=>React.createElement('span',null,(value ?? []).join('、'))};
     if (id.endsWith('/utils')) return {formatDateTime:value=>value};
     if (id.endsWith('/api-error')) return {getErrorMessage:()=>''};
     if (id === 'sonner') return {toast:{}};
@@ -114,7 +116,7 @@ for (const construction of [true, false]) for (const debugging of [true, false])
 const unknown = renderInfo(mobileInfo(null, null, true));
 for (const label of [...constructionLabels, ...debuggingLabels]) eq(unknown.includes(label), true, 'unknown is not a negative requirement');
 const unknownEmpty = renderInfo(mobileInfo(null, null, false));
-eq(unknownEmpty.includes('未填写'), true, 'unknown required fields retain the existing missing value display');
+eq(unknownEmpty.includes('<dt class="text-muted-foreground">施工要求</dt><dd class="break-words">—</dd>'), true, 'unknown requirement retains the shared missing-value marker');
 for (const label of [...constructionLabels, ...debuggingLabels]) eq(unknownEmpty.includes('<dt class="text-muted-foreground">' + label + '</dt>'), false, 'unknown optional empty field follows current mobile cleanup');
 
 const htmlSource = fs.readFileSync(root + '/client/public/mobile-delivery-home.html', 'utf8');

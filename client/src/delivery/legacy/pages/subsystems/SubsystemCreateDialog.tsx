@@ -6,6 +6,7 @@ import {
   type CreateSubsystemRequest, type SoftwareSystem, type SubsystemCreateOptions, type SubsystemCreateResult,
 } from '@shared/subsystem-management';
 import { getApiErrorMessage } from '@/lib/api-error';
+import { canReplaceGridCreationRequest } from '@shared/grid-creation-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,37 +15,60 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const api = '/api/delivery-migrated/subsystem-management';
-function initial(): CreateSubsystemRequest {
-  return { requestId: crypto.randomUUID(), projectId: '', softwareSystem: '停车收费系统', softwareType: '', solution: '', note: '' };
+interface TaskContext { ticketId: string; revision: number; projectId: string }
+function initial(projectId = ''): CreateSubsystemRequest {
+  return { requestId: crypto.randomUUID(), projectId, softwareSystem: '停车收费系统', softwareType: '', solution: '', note: '' };
+}
+function taskStorageKey(context: TaskContext) {
+  return `ais-grid-creation:${context.ticketId}:subsystem:${context.projectId}`;
+}
+function restoredTask(context?: TaskContext): CreateSubsystemRequest | null {
+  if (!context) return null;
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(taskStorageKey(context)) || 'null') as { version?: number; draft?: unknown } | null;
+    const parsed = createSubsystemSchema.safeParse(stored?.draft);
+    return stored?.version === 2 && parsed.success && parsed.data.projectId === context.projectId ? parsed.data : null;
+  } catch { return null; }
 }
 export default function SubsystemCreateDialog({
-  open, onOpenChange, onCreated,
+  open, onOpenChange, onCreated, taskContext,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated: (result: SubsystemCreateResult) => void;
+  taskContext?: TaskContext;
 }) {
   const cache = useQueryClient();
-  const [draft, setDraft] = useState<CreateSubsystemRequest>(initial);
+  const [restored] = useState(() => restoredTask(taskContext));
+  const [draft, setDraft] = useState<CreateSubsystemRequest>(() => restored || initial(taskContext?.projectId));
   const [search, setSearch] = useState('');
   const [projectName, setProjectName] = useState('');
   const [validation, setValidation] = useState('');
-  const [attempted, setAttempted] = useState(false);
+  const [attempted, setAttempted] = useState(Boolean(restored));
   const [created, setCreated] = useState<SubsystemCreateResult | null>(null);
   const options = useInfiniteQuery({
-    queryKey: ['subsystem-create-options', search],
+    queryKey: ['subsystem-create-options', taskContext?.ticketId, taskContext?.projectId, search],
     initialPageParam: undefined as string | undefined,
-    queryFn: async ({ pageParam }) => (await http.get<SubsystemCreateOptions>(api + '/options', {
-      params: { search: search.trim() || undefined, cursor: pageParam },
+    queryFn: async ({ pageParam }) => (await http.get<SubsystemCreateOptions>(taskContext
+      ? `/api/delivery-migrated/project-association/${taskContext.ticketId}/create-options` : api + '/options', {
+      params: taskContext ? { kind: 'subsystem' } : { search: search.trim() || undefined, cursor: pageParam },
     })).data,
     getNextPageParam: page => page.hasMore ? page.nextCursor : undefined,
     enabled: open, retry: false,
   });
   const projects = options.data?.pages.flatMap(page => page.projects) ?? [];
+  const selectedProjectName = projectName || projects.find(project => project.id === draft.projectId)?.name || '';
   const create = useMutation({
-    mutationFn: async () => (await http.post<SubsystemCreateResult>(api, draft)).data,
+    mutationFn: async () => {
+      const url = taskContext ? `/api/delivery-migrated/project-association/${taskContext.ticketId}/create-subsystem` : api;
+      const body = taskContext ? { ...draft, revision: taskContext.revision } : draft;
+      return (await http.post<SubsystemCreateResult>(url, body)).data;
+    },
     onSuccess: async result => {
       setCreated(result);
+      if (taskContext) {
+        try { sessionStorage.removeItem(taskStorageKey(taskContext)); } catch {}
+      }
       await Promise.all([
         cache.invalidateQueries({ queryKey: ['base-subsystem-catalog'] }),
         cache.invalidateQueries({ queryKey: ['project-resources'] }),
@@ -56,7 +80,10 @@ export default function SubsystemCreateDialog({
       const status = (error as { response?: { status?: number } }).response?.status;
       // These statuses are rejected before any create. Unknown/5xx outcomes keep the
       // original immutable request so a retry can recover the actual created row.
-      if (status === 400 || status === 401 || status === 403) {
+      if (taskContext ? canReplaceGridCreationRequest(error) : status === 400 || status === 401 || status === 403) {
+        if (taskContext) {
+          try { sessionStorage.removeItem(taskStorageKey(taskContext)); } catch {}
+        }
         setAttempted(false);
         setDraft(previous => ({ ...previous, requestId: crypto.randomUUID() }));
       }
@@ -70,11 +97,18 @@ export default function SubsystemCreateDialog({
       return;
     }
     setValidation('');
+    if (taskContext) {
+      try { sessionStorage.setItem(taskStorageKey(taskContext), JSON.stringify({ version: 2, draft: parsed.data })); }
+      catch {
+        setValidation('浏览器无法保留创建请求，请恢复存储后重试。本次尚未发送创建请求。');
+        return;
+      }
+    }
     setAttempted(true);
     create.mutate();
   };
   const reset = () => {
-    setDraft(initial()); setSearch(''); setProjectName(''); setValidation('');
+    setDraft(initial(taskContext?.projectId)); setSearch(''); setProjectName(''); setValidation('');
     setAttempted(false); setCreated(null); create.reset();
   };
   const changeOpen = (value: boolean) => {
@@ -90,13 +124,18 @@ export default function SubsystemCreateDialog({
           <div className="space-y-3" role="status">
             <p>子系统已创建</p>
             <p className="font-semibold">子系统编号：{created.number}</p>
-            <p>所属项目：{projectName}</p>
+            <p>所属项目：{selectedProjectName}</p>
             <p>{draft.softwareSystem} · {draft.softwareType}</p>
             <p className="text-sm text-muted-foreground">已新增正式档案，软件授权可另行申请。</p>
           </div>
         ) : (
           <form id="subsystem-create-form" className="space-y-4" onSubmit={event => { event.preventDefault(); submit(); }}>
-            <div className="space-y-2">
+            {taskContext ? <div className="space-y-2">
+              <Label>所属项目</Label>
+              <p>{selectedProjectName || '正在读取本单正式项目…'}</p>
+              <p className="text-sm text-muted-foreground">创建后选中正式档案，仍需明确保存本单子系统关联。</p>
+              {options.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(options.error)} <Button type="button" variant="ghost" onClick={() => void options.refetch()}>重试项目读取</Button></p>}
+            </div> : <div className="space-y-2">
               <Label htmlFor="subsystem-project-search">搜索所属项目</Label>
               <Input id="subsystem-project-search" value={search} disabled={locked} onChange={event => setSearch(event.target.value)} placeholder="输入项目名称" />
               <Label>所属项目 *</Label>
@@ -114,7 +153,7 @@ export default function SubsystemCreateDialog({
               {options.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(options.error)} <Button type="button" variant="ghost" onClick={() => void options.refetch()}>重试项目读取</Button></p>}
               {options.hasNextPage && <Button type="button" variant="outline" size="sm" disabled={locked || options.isFetchingNextPage} onClick={() => void options.fetchNextPage()}>加载更多项目</Button>}
               {!options.isLoading && !options.isError && !projects.length && <p className="text-sm">没有匹配的正式项目，请调整搜索。</p>}
-            </div>
+            </div>}
             <div className="space-y-2">
               <Label>子系统编号</Label>
               <p className="text-sm text-muted-foreground">创建成功后自动生成，格式如 SYS-202612-000001</p>
@@ -160,7 +199,7 @@ export default function SubsystemCreateDialog({
             <Button onClick={() => { reset(); onOpenChange(false); }}>完成</Button>
           </> : <>
             <Button variant="outline" disabled={create.isPending} onClick={() => changeOpen(false)}>{attempted ? '关闭并保留本次请求' : '取消'}</Button>
-            <Button type="submit" form="subsystem-create-form" disabled={create.isPending || options.isError}>
+            <Button type="submit" form="subsystem-create-form" disabled={create.isPending || options.isLoading || options.isError}>
               {create.isPending ? '正在创建…' : attempted ? '重试并核对创建结果' : '创建子系统'}
             </Button>
           </>}

@@ -1,0 +1,421 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "kind": "cancel",
+      "outcome": "success",
+      "passed": true,
+      "steps": [
+        {
+          "name": "filter query uses current text",
+          "passed": true
+        },
+        {
+          "name": "real action starts deferred request",
+          "passed": true,
+          "evidence": {
+            "index": 2,
+            "url": "/api/delivery-migrated/software-licenses/cancel",
+            "kind": "cancel",
+            "body": {
+              "id": "fixture-1"
+            }
+          }
+        },
+        {
+          "name": "new filter query resets to page 1",
+          "passed": true
+        },
+        {
+          "name": "pagination queries page 2",
+          "passed": true
+        },
+        {
+          "name": "current page indicator is 2",
+          "passed": true
+        },
+        {
+          "name": "completed action refreshes latest page",
+          "passed": true,
+          "evidence": {
+            "page": 2,
+            "page_size": 50,
+            "pro_name": "UPDATED-FILTER"
+          }
+        },
+        {
+          "name": "completed action preserves current filter",
+          "passed": true,
+          "evidence": {
+            "page": 2,
+            "page_size": 50,
+            "pro_name": "UPDATED-FILTER"
+          }
+        },
+        {
+          "name": "rows and pagination agree after action",
+          "passed": true
+        }
+      ],
+      "requests": [
+        {
+          "index": 0,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 1,
+            "page_size": 50
+          }
+        },
+        {
+          "index": 1,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 1,
+            "page_size": 50,
+            "pro_name": "CURRENT-FILTER"
+          }
+        },
+        {
+          "index": 2,
+          "url": "/api/delivery-migrated/software-licenses/cancel",
+          "kind": "cancel",
+          "body": {
+            "id": "fixture-1"
+          }
+        },
+        {
+          "index": 3,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 1,
+            "page_size": 50,
+            "pro_name": "UPDATED-FILTER"
+          }
+        },
+        {
+          "index": 4,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 2,
+            "page_size": 50,
+            "pro_name": "UPDATED-FILTER"
+          }
+        },
+        {
+          "index": 5,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 2,
+            "page_size": 50,
+            "pro_name": "UPDATED-FILTER"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "cancel",
+      "outcome": "failure",
+      "passed": true,
+      "steps": [
+        {
+          "name": "filter query uses current text",
+          "passed": true
+        },
+        {
+          "name": "real action starts deferred request",
+          "passed": true,
+          "evidence": {
+            "index": 2,
+            "url": "/api/delivery-migrated/software-licenses/cancel",
+            "kind": "cancel",
+            "body": {
+              "id": "fixture-1"
+            }
+          }
+        },
+        {
+          "name": "new filter query resets to page 1",
+          "passed": true
+        },
+        {
+          "name": "pagination queries page 2",
+          "passed": true
+        },
+        {
+          "name": "current page indicator is 2",
+          "passed": true
+        },
+        {
+          "name": "failed action does not issue stale reload",
+          "passed": true
+        },
+        {
+          "name": "failed action retains page 2 rows and filter",
+          "passed": true
+        }
+      ],
+      "requests": [
+        {
+          "index": 0,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 1,
+            "page_size": 50
+          }
+        },
+        {
+          "index": 1,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 1,
+            "page_size": 50,
+            "pro_name": "CURRENT-FILTER"
+          }
+        },
+        {
+          "index": 2,
+          "url": "/api/delivery-migrated/software-licenses/cancel",
+          "kind": "cancel",
+          "body": {
+            "id": "fixture-1"
+          }
+        },
+        {
+          "index": 3,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 1,
+            "page_size": 50,
+            "pro_name": "UPDATED-FILTER"
+          }
+        },
+        {
+          "index": 4,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 2,
+            "page_size": 50,
+            "pro_name": "UPDATED-FILTER"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "relaunch",
+      "outcome": "success",
+      "passed": true,
+      "steps": [
+        {
+          "name": "filter query uses current text",
+          "passed": true
+        },
+        {
+          "name": "real action starts deferred request",
+          "passed": true,
+          "evidence": {
+            "index": 2,
+            "url": "/api/delivery-migrated/software-licenses/relaunch",
+            "kind": "relaunch",
+            "body": {
+              "id": "fixture-1"
+            }
+          }
+        },
+        {
+          "name": "new filter query resets to page 1",
+          "passed": true
+        },
+        {
+          "name": "pagination queries page 2",
+          "passed": true
+        },
+        {
+          "name": "current page indicator is 2",
+          "passed": true
+        },
+        {
+          "name": "completed action refreshes latest page",
+          "passed": true,
+          "evidence": {
+            "page": 2,
+            "page_size": 50,
+            "pro_name": "UPDATED-FILTER"
+          }
+        },
+        {
+          "name": "completed action preserves current filter",
+          "passed": true,
+          "evidence": {
+            "page": 2,
+            "page_size": 50,
+            "pro_name": "UPDATED-FILTER"
+          }
+        },
+        {
+          "name": "rows and pagination agree after action",
+          "passed": true
+        }
+      ],
+      "requests": [
+        {
+          "index": 0,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 1,
+            "page_size": 50
+          }
+        },
+        {
+          "index": 1,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 1,
+            "page_size": 50,
+            "pro_name": "CURRENT-FILTER"
+          }
+        },
+        {
+          "index": 2,
+          "url": "/api/delivery-migrated/software-licenses/relaunch",
+          "kind": "relaunch",
+          "body": {
+            "id": "fixture-1"
+          }
+        },
+        {
+          "index": 3,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 1,
+            "page_size": 50,
+            "pro_name": "UPDATED-FILTER"
+          }
+        },
+        {
+          "index": 4,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 2,
+            "page_size": 50,
+            "pro_name": "UPDATED-FILTER"
+          }
+        },
+        {
+          "index": 5,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 2,
+            "page_size": 50,
+            "pro_name": "UPDATED-FILTER"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "relaunch",
+      "outcome": "failure",
+      "passed": true,
+      "steps": [
+        {
+          "name": "filter query uses current text",
+          "passed": true
+        },
+        {
+          "name": "real action starts deferred request",
+          "passed": true,
+          "evidence": {
+            "index": 2,
+            "url": "/api/delivery-migrated/software-licenses/relaunch",
+            "kind": "relaunch",
+            "body": {
+              "id": "fixture-1"
+            }
+          }
+        },
+        {
+          "name": "new filter query resets to page 1",
+          "passed": true
+        },
+        {
+          "name": "pagination queries page 2",
+          "passed": true
+        },
+        {
+          "name": "current page indicator is 2",
+          "passed": true
+        },
+        {
+          "name": "failed action does not issue stale reload",
+          "passed": true
+        },
+        {
+          "name": "failed action retains page 2 rows and filter",
+          "passed": true
+        }
+      ],
+      "requests": [
+        {
+          "index": 0,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 1,
+            "page_size": 50
+          }
+        },
+        {
+          "index": 1,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 1,
+            "page_size": 50,
+            "pro_name": "CURRENT-FILTER"
+          }
+        },
+        {
+          "index": 2,
+          "url": "/api/delivery-migrated/software-licenses/relaunch",
+          "kind": "relaunch",
+          "body": {
+            "id": "fixture-1"
+          }
+        },
+        {
+          "index": 3,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 1,
+            "page_size": 50,
+            "pro_name": "UPDATED-FILTER"
+          }
+        },
+        {
+          "index": 4,
+          "url": "/api/delivery-migrated/software-licenses/list",
+          "kind": "list",
+          "body": {
+            "page": 2,
+            "page_size": 50,
+            "pro_name": "UPDATED-FILTER"
+          }
+        }
+      ]
+    }
+  ]
+}

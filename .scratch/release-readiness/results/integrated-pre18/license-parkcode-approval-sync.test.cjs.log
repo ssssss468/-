@@ -1,0 +1,19 @@
+✔ pending approval does not write a formal subsystem code (6.8805ms)
+✔ approval transition triggers actual backfill and leaves the license pending issuance (6.5287ms)
+✔ unchanged approved status still compensates previously failed backfill (1.8847ms)
+✔ a changed instance during the API request must not write a formal target (0.7804ms)
+✔ terminal local state 3 is not reopened by a delayed approval response (0.7397ms)
+✔ terminal local state 6 is not reopened by a delayed approval response (0.5221ms)
+✔ explicit sync retries approved missing work after its source is corrected (1.4093ms)
+✔ explicit sync retries approved conflict work after its source is corrected (1.264ms)
+✔ explicit sync retries approved blocked work after its source is corrected (1.4325ms)
+✔ batch compensation advances beyond persistent failures to later pending work (5.9012ms)
+✔ unchanged pending approvals rotate so later applicants still receive automatic status checks (3.011ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4181.3053

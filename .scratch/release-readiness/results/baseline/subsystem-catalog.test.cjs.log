@@ -1,0 +1,11 @@
+✔ 全局目录按项目归属，不提供直接合同关系，授权缺失不阻止展示 (4.7476ms)
+✔ 项目页和全局目录使用同一套查询，项目过滤不依赖反向字段 (1.7344ms)
+✔ 旧管理接口也读取Base，POST和PUT对管理人员仍明确拒绝 (0.7909ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2508.5056

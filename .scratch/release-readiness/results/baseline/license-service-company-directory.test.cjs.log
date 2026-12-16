@@ -1,0 +1,38 @@
+✔ parses the legacy company_list/name response and rejects duplicate names (1618.9839ms)
+✔ maps missing, empty, blank, HTTP, timeout and connection failures to actionable errors (70.2077ms)
+✔ reads the 9527 business envelope and rejects an expired login response (107.3865ms)
+✔ Nest can instantiate the real service without a fetch-function provider (968.2952ms)
+✔ validation always reads the current directory and rejects stale selections (55.7023ms)
+✖ controller validates the selected company before submit writes and relaunch creates (159.0912ms)
+✔ sends the legacy token only from server-side configuration (54.7751ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 6
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4742.5887
+
+✖ failing tests:
+
+test at tests\license-service-company-directory.test.cjs:105:1
+✖ controller validates the selected company before submit writes and relaunch creates (159.0912ms)
+  AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+  
+    assert.ok(submit.indexOf('validateSelected') > -1)
+  
+      at TestContext.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-service-company-directory.test.cjs:118:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:882:14)
+      at Test.run (node:internal/test_runner/test:1432:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1004:18)
+      at Test.postRun (node:internal/test_runner/test:1572:19)
+      at Test.run (node:internal/test_runner/test:1497:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

@@ -1,0 +1,10 @@
+✔ 创建请求禁止提前指定三类服务商 (13.7051ms)
+✔ 施工服务商专用转派保留状态和其他角色并排队施工卡 (8.4214ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2182.3129

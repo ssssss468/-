@@ -1,0 +1,24 @@
+✔ explicit preparation drafts do not bypass readiness, while legacy and actual execution remain protected (3.2828ms)
+✔ current APPROVED and confirmed formal ParkCode makes preparation ready without GET writes (17.5288ms)
+✔ approval pending, rejected, canceled, old instance, failed write and changed code fail closed (17.8415ms)
+✔ formal missing, foreign project, demo or source failure cannot use application code (2.4847ms)
+✔ newer related pending request blocks historical approval, unrelated applications do not qualify (2.1941ms)
+✔ waiting explanation uses the official subsystem name with an ordinal fallback and retains diagnostic target ID (1.5204ms)
+✔ each associated main and extension requires its own matching successful target evidence (1.5133ms)
+✔ unassociated state precedes construction gate, completion cannot be bypassed by approval (1.8598ms)
+✔ real execution or terminal states preserve progress; legacy in_progress without facts waits (3.6915ms)
+✔ reconciliation is idempotent and changes only status/version/log; a concurrent winner is preserved (4.9654ms)
+✔ reverse event order and temporary official failure can recover without repeating authorization (2.809ms)
+✔ round-robin scan proceeds beyond a fixed earliest 100 rows (108.2239ms)
+✔ construction inspection inherited files and an appointment alone are not actual execution (0.3911ms)
+✔ actual debugging command rejects an unapproved start and keeps ordinary permissions first (1028.0179ms)
+✔ construction transition uses approved readiness without reusing the incomplete construction snapshot (251.6765ms)
+✔ approved backfill coordinates affected targets only after its transaction commits (66.4414ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5105.0723

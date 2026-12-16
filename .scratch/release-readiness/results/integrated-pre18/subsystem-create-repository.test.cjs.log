@@ -1,0 +1,10 @@
+✔ Base窄创建只写允许字段，使用稳定独立client_token，禁止授权及手工名称 (1837.2479ms)
+✔ schema断言读取正式软件系统单选枚举，缺字段或不完整分页拒绝 (2.0318ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2090.7431

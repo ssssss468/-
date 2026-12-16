@@ -207,9 +207,14 @@ for (const needConstruction of [false,true,null,undefined]) for(const jobState o
   check(before===JSON.stringify(queryData.provider),'provider render never clears historical task data');
 }
 for(const constructionText of ['无需施工','需施工','',null])for(const jobState of ['pending','complete']){
+  const needConstruction = constructionText === '无需施工' ? false : constructionText === '需施工' ? true : null;
+  const { d } = fixture(needConstruction, 'none', 'none');
+  Object.assign(d.values, { serviceAddress: '验证地址', parkingContact: '联系人' });
+  d.projectManagerName = '负责人';
   queryData={
     association:{ticketNo:'SC-ASSOC',revision:8,job:{state:jobState,name:'办理人'},contractNo:'TEST',canComplete:jobState==='pending',gridAssociation:false},
     associationDetail:{
+      document:d,createdAt:'2026-12-16T00:00:00Z',
       ticketNo:'SC-ASSOC',title:'关联验证',statusLabel:'待关联项目',currentNode:'acceptance',
       contractNo:'TEST',constructionText,debugText:'无需调试',acceptanceText:'无需验收',
       plannedConstructionStart:'2026-12-17T08:00:00Z',plannedConstructionEnd:'2026-12-17T12:00:00Z',
@@ -219,8 +224,10 @@ for(const constructionText of ['无需施工','需施工','',null])for(const job
   stateOverrides=[];
   const before=JSON.stringify(queryData.associationDetail);
   const markup=html(AssociationPage,{});
-  check(has(markup,'预期施工')===(constructionText!=='无需施工'),'association plan follows construction requirement '+jobState+'/'+constructionText);
-  check(markup.includes('2026-12-17T08:00:00Z')===(constructionText!=='无需施工'),'association no-construction hides old start time '+jobState+'/'+constructionText);
+  for (const label of ['预期施工开始时间','预期施工结束时间'])
+    check(has(markup,label)===(constructionText!=='无需施工'),'association plan follows construction requirement '+jobState+'/'+constructionText+'/'+label);
+  const startText=load(root+'/client/src/delivery/legacy/pages/tickets/format.ts').formatDateTime(d.values.plannedConstructionStart);
+  check(markup.includes(startText)===(constructionText!=='无需施工'),'association no-construction hides old start time '+jobState+'/'+constructionText);
   check(has(markup,'施工要求'),'association keeps requirement basis '+jobState+'/'+constructionText);
   check(before===JSON.stringify(queryData.associationDetail),'association render preserves old stored dates');
 }

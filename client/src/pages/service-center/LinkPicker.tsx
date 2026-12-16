@@ -34,9 +34,10 @@ export function LinkPicker({
   const data = useQuery({
     queryKey: ['picker', target, demo, search, scope, version],
     queryFn: () => serviceCenter.list(target, { search, demo, pageSize: 30, ...scope }),
-    enabled: open && Boolean(metadata?.connected),
+    enabled: open && !disabled && Boolean(metadata?.connected),
   });
   const selected = (row: BusinessRecord): void => {
+    if (disabled) return;
     const exists: boolean = value.includes(row.id);
     if (!multiple) {
       onChange([row.id], [row.name]);
@@ -74,13 +75,14 @@ export function LinkPicker({
             size="icon"
             variant="ghost"
             aria-label="清除选择"
+            disabled={disabled}
             onClick={() => onChange([], [])}
           >
             <X size={14} />
           </Button>
         )}
       </div>
-      {open && (
+      {open && !disabled && (
         <div className="picker-popover">
           <div className="search-box">
             <Search size={16} />

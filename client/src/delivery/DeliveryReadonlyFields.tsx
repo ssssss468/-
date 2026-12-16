@@ -18,29 +18,38 @@ function Field({ label, value }: { label: string; value: ReactNode }) {
 }
 
 /** Only presentation: callers retain their own authorized read endpoint and edit controls. */
-export default function DeliveryReadonlyFields({ document: d, afterBasicInfo }: {
+export default function DeliveryReadonlyFields({ document: d, afterBasicInfo, allowProjectNavigation = false }: {
   document: DeliveryFieldDocument;
   afterBasicInfo?: ReactNode;
+  allowProjectNavigation?: boolean;
 }) {
   const v = d.values;
   const base: [string, ReactNode][] = [
-    ['项目名称', d.projectId ? <Link className="text-primary hover:underline" to={'/delivery/projects/'+d.projectId}>{d.projectName || '—'}</Link> : d.projectName || '尚未关联项目'],
+    ['项目名称', d.projectId && allowProjectNavigation ? <Link className="text-primary hover:underline" to={'/delivery/projects/'+d.projectId}>{d.projectName || '—'}</Link> : d.projectName || '尚未关联项目'],
     ['销售合同', d.contractNo],
+    ['合同名称', d.contractName],
     ['服务等级', v.serviceLevel || d.source.serviceLevel],
-    ['销售员', d.source.salesName || (d.source.salesUserId ? <UserDisplay value={[d.source.salesUserId]} size="small"/> : null)],
+    ['销售员', d.salesDisplayName || d.source.salesName || (d.source.salesUserId
+      ? d.salesDisplayName === undefined ? <UserDisplay value={[d.source.salesUserId]} size="small"/> : '人员姓名暂不可用'
+      : null)],
     ['施工要求', d.needConstruction === null ? null : d.needConstruction ? '需施工' : '无需施工'],
     ['调试要求', debugModeLabel(d.debugMode)],
     ['验收要求', d.source.acceptanceRequirement ? ACCEPTANCE_REQUIREMENT_LABELS[d.source.acceptanceRequirement] : null],
     ['关联子系统', <SubsystemParkCodeList items={d.subsystems}/>],
     ['预期施工开始时间', formatDateTime(v.plannedConstructionStart)],
     ['预期施工结束时间', formatDateTime(v.plannedConstructionEnd)],
-    ['施工清单', v.constructionChecklistUrl ? <UniversalLink className="break-all text-primary hover:underline" to={v.constructionChecklistUrl} target="_blank" rel="noreferrer">点击查看文档</UniversalLink> : '待服务商确认页填写后自动回填'],
-    ['施工交底资料', briefingFile(v.constructionProjectList, v.constructionProjectListUrl) || '待服务商确认页填写后自动回填'],
-    ['调试交底资料', briefingFile(v.debugProjectList, v.debugProjectListUrl) || (d.debugMode === 'none' ? '无需调试' : '待服务商确认页填写后自动回填')],
+    ['施工清单', v.constructionChecklistUrl ? <UniversalLink className="break-all text-primary hover:underline" to={v.constructionChecklistUrl} target="_blank" rel="noreferrer">点击查看文档</UniversalLink> : null],
+    ['施工交底资料', briefingFile(
+      v.constructionProjectList || (/^https?:\/\//i.test(v.constructionProjectListUrl) ? '点击查看文档' : null),
+      v.constructionProjectListUrl,
+    ) || (d.needConstruction === false ? '无需施工' : null)],
+    ['调试交底资料', briefingFile(
+      v.debugProjectList || (/^https?:\/\//i.test(v.debugProjectListUrl) ? '点击查看文档' : null),
+      v.debugProjectListUrl,
+    ) || (d.debugMode === 'none' ? '无需调试' : null)],
   ];
   const service: [string, ReactNode][] = [
     ['服务地址', v.serviceAddress],
-    ['经纬度', v.longitude !== null && v.latitude !== null ? `${v.longitude}，${v.latitude}` : null],
     ['项目负责人', d.projectManagerName],
     ['运营方/管理方', v.operatorInfo], ['现场联系人', v.parkingContact], ['现场联系人联系方式', v.parkingContactPhone],
   ];
