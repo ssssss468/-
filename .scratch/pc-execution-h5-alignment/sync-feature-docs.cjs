@@ -22,7 +22,7 @@ const handoff=repo+'/docs/交付工单研发交接.md';
 let hand=fs.readFileSync(handoff,'utf8');
 const heading='## 2026-12-16 PC 工单详情与 H5 执行区同步';
 const start=hand.indexOf(heading);
-const next=start>=0?hand.indexOf('\n## ',start+heading.length):-1;
+const next=start>=0?hand.indexOf('\n##',start+heading.length):-1;
 const tail=next>=0?hand.slice(next):'';
 if(start>=0)hand=hand.slice(0,start).trimEnd();
 hand+='\n\n'+heading+'\n\n'+summary+status+'。\n\n'+evidence+boundary+'规格、四票及实测证据见`.scratch/pc-execution-h5-alignment/verification.md`。\n'+tail;

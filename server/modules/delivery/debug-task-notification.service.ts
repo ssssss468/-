@@ -226,7 +226,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
             { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + '\n请填写协助调试服务商。提交后回填工单，并通知所选人员查看执行工单。' } },
             cardEntry('填写协助调试服务商', deliveryBase + '/debugging-assist/' + row.id + '/' + job.dispatch!.requestId),
           ],
-        }, this.uuid('debug-assist-dispatch-', job, paramKey), 'chat_id');
+        }, this.uuid('debug-dispatch-', job, paramKey), 'chat_id');
         job.state = 'sent'; job.messageId = result.message_id; delete job.error;
       } else if (job.kind === 'external-transfer') {
         const transfer = job.transfer!;
