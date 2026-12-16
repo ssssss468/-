@@ -51,7 +51,7 @@ function load(file) {
 const {ProviderAssignmentService} = load(root + '/server/modules/delivery/provider-assignment.service.ts');
 const {DeliveryDirectoryService} = load(root + '/server/modules/delivery/directory.service.ts');
 const {DebuggingTransferService} = load(root + '/server/modules/delivery/legacy/modules/ticket/debugging-transfer.service.ts');
-const {BRIEFING_FILES, CONSTRUCTION_BRIEFING_FILES} = load(root + '/server/modules/delivery/briefing-files.config.ts');
+const {BRIEFING_FILES, CONSTRUCTION_BRIEFING_FILES, DEBUG_BRIEFING_FILES} = load(root + '/server/modules/delivery/briefing-files.config.ts');
 const uuid = (kind, record) => {
   const hash = createHash('sha256').update('delivery:' + kind + ':' + record).digest('hex');
   return hash.slice(0, 8) + '-' + hash.slice(8, 12) + '-4' + hash.slice(13, 16) + '-8' + hash.slice(17, 20) + '-' + hash.slice(20, 32);
@@ -235,7 +235,7 @@ async function check(name, run) {await run(); checks++; console.log('PASS ' + na
     const document = await test.transfer.externalInfo('order', 'request', 'operator');
     assert.deepEqual(document.options, [{id: canonicalId, name: '正式人员'}]);
     assert.equal(test.data.staff.some(row => row.id === canonicalId), false);
-    const result = await test.transfer.completeExternal('order', 'request', {staffId: aliasId}, 'operator');
+    const result = await test.transfer.completeExternal('order', 'request', {staffId: aliasId, revision: 1, debugProjectListId: DEBUG_BRIEFING_FILES[0].id}, 'operator');
     assert.equal(result.staffId, canonicalId);
     assert.equal(test.data.ticket[0].deliveryFields.debugStaffId, canonicalId);
     assert.equal(test.data.ticket[0].handlerStaffId, canonicalId);
@@ -251,7 +251,7 @@ async function check(name, run) {await run(); checks++; console.log('PASS ' + na
     test.data.ticket[0].deliveryFields.debugStaffId = test.external.transfer.sourceStaffId;
     await test.transfer.externalInfo('order', 'request', 'operator');
     test.source.providerContacts[0].fields['角色状态'] = '停用';
-    await assert.rejects(test.transfer.completeExternal('order', 'request', {staffId: canonicalId}, 'operator'), /不属于已准入/);
+    await assert.rejects(test.transfer.completeExternal('order', 'request', {staffId: canonicalId, revision: 1, debugProjectListId: DEBUG_BRIEFING_FILES[0].id}, 'operator'), /不属于已准入/);
     assert.equal(test.data.ticket[0].deliveryFields.debugStaffId, test.external.transfer.sourceStaffId);
     test.bot.denied = true;
     await assert.rejects(test.transfer.externalInfo('order', 'request', 'operator'), /仅接收本单转派/);

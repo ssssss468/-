@@ -4,7 +4,8 @@ import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
-import type { DebugTransferDocument, ExternalDebugTransferDocument } from '@shared/delivery-source/debugging-transfer';
+import type { DebugTransferDocument, DebugTransferBriefing, ExternalDebugTransferDocument, ExternalDebugTransferResult } from '@shared/delivery-source/debugging-transfer';
+import { briefingFilesFor } from '../../../briefing-files.config';
 import { DebugTaskNotificationService, debugExecutionUrl } from '../../../debug-task-notification.service';
 import { DeliveryBotService } from '../../../delivery-bot.service';
 import { ProviderAssignmentService } from '../../../provider-assignment.service';
@@ -17,7 +18,10 @@ const internalTypes = ['internal_engineer', 'internal_service', 'grid_staff', 'c
 const transferableStatuses = ['pending_construction', 'pending_subsystem', 'pending_debug_approval', 'pending_debugging', 'pending_accept', 'accepted', 'appointed', 'in_progress'];
 const revision = z.object({ revision: z.number().int().nonnegative() }).strict();
 const internalTransferInput = revision.extend({ staffId: z.uuid() });
-const externalCompletionInput = z.object({ staffId: z.uuid() }).strict();
+const externalCompletionInput = revision.extend({
+  staffId: z.uuid(),
+  debugProjectListId: z.string().trim().min(1).max(500),
+});
 
 function validateInput<T>(schema: z.ZodType<T>, input: unknown): T {
   const parsed = schema.safeParse(input);
@@ -106,18 +110,23 @@ export class DebuggingTransferService {
   private async applyAssignment(
     tx: PostgresJsDatabase, row: TicketRow, person: typeof staff.$inferSelect,
     operator: string, action: 'debugging_internal_transfer' | 'debugging_external_transfer_completed',
+    briefing?: DebugTransferBriefing,
   ) {
     const fields = readDeliveryFieldValues(row.deliveryFields);
     if (fields.debugStaffId === person.id) throw new BadRequestException('请选择新的调试服务商');
     const sourceStaffId = fields.debugStaffId;
     await this.updateTicket(tx, row, operator, {
-      deliveryFields: { ...fields, debugStaffId: person.id },
+      deliveryFields: {
+        ...fields, debugStaffId: person.id,
+        ...(briefing ? { debugProjectList: briefing.name, debugProjectListUrl: briefing.url } : {}),
+      },
       ...(row.currentNode === 'debugging' ? { handlerStaffId: person.id } : {}),
     });
     if (person.platformUserId) await this.notifications.enqueueTransfer(tx, row.id, person.id, operator);
     await tx.insert(ticketLog).values({
       ticketId: row.id, action, operator,
       content: '调试服务商由 ' + (sourceStaffId || '未指定') + ' 转派给 ' + person.name + '（' + person.id + '）' +
+        (briefing ? '，调试交底资料：' + briefing.name + '（' + briefing.url + '）' : '') +
         (person.platformUserId ? '，任务通知已排队' : '，由施工组转交执行工单链接'),
     });
   }
@@ -176,32 +185,46 @@ export class DebuggingTransferService {
     const values = readDeliveryFieldValues(row.deliveryFields);
     const pending = !complete && this.isTransferable(row) && current.transfer.revision === (row.deliveryRevision ?? 0)
       && current.transfer.sourceStaffId === values.debugStaffId;
+    // 与初次服务商确认共用正式 debugging 目录；旧名称/URL不匹配时只能查看、不能自动带入。
+    const projectListOptions = pending ? briefingFilesFor('debugging') : [];
+    const selected = projectListOptions.find(file => file.name === values.debugProjectList &&
+      (!values.debugProjectListUrl || file.url === values.debugProjectListUrl));
+    const completedBriefing = complete ? current.transfer.briefing : undefined;
     return {
       ticketId: id, ticketNo: row.ticketNo, title: row.title, requestId,
       serviceAddress: pending ? values.serviceAddress || row.serviceAddress || null : null,
       debugRequirement: pending ? debugRequirements[row.dispatchMode ?? ''] ?? null : null,
-      debugProjectList: pending ? values.debugProjectList || null : null,
+      debugProjectList: pending ? values.debugProjectList || null : completedBriefing?.debugProjectList ?? null,
+      debugProjectListUrl: pending ? values.debugProjectListUrl || null : completedBriefing?.debugProjectListUrl ?? null,
+      revision: current.transfer.revision,
+      projectListOptions,
+      selectedDebugProjectListId: selected?.id ?? null,
+      briefingReselectRequired: pending && !!(values.debugProjectList || values.debugProjectListUrl) && !selected,
       state: complete ? 'completed' : pending ? 'pending' : 'expired',
       options: pending ? await this.externalTargetOptions() : [],
       ...(complete ? { assigneeName: current.transfer.assigneeName, executionUrl: debugExecutionUrl(id) } : {}),
     };
   }
 
-  async completeExternal(id: string, requestId: string, input: unknown, user: string) {
+  async completeExternal(id: string, requestId: string, input: unknown, user: string): Promise<ExternalDebugTransferResult> {
     const body = validateInput(externalCompletionInput, input);
     const current = await this.externalAccess(id, requestId, user);
     const row = await this.support.getTicketOrThrow(id);
-    if (current.job.state !== 'sent' || current.transfer.revision !== (row.deliveryRevision ?? 0) || !this.isTransferable(row) ||
+    if (current.job.state !== 'sent' || body.revision !== current.transfer.revision ||
+        current.transfer.revision !== (row.deliveryRevision ?? 0) || !this.isTransferable(row) ||
         current.transfer.sourceStaffId !== readDeliveryFieldValues(row.deliveryFields).debugStaffId)
       throw new ConflictException('工单已变更，此转派待办不能继续办理');
+    const briefing = briefingFilesFor('debugging').find(file => file.id === body.debugProjectListId);
+    if (!briefing) throw new BadRequestException('调试交底资料选项无效，请重新选择');
+    const resultBriefing = { debugProjectList: briefing.name, debugProjectListUrl: briefing.url };
     const person = await this.db.transaction(async tx => {
       const person = await this.requireExternalAssignee(body.staffId, tx);
-      await this.applyAssignment(tx, row, person, user, 'debugging_external_transfer_completed');
-      const completed = await this.notifications.completeExternalTransfer(tx, current, person.name);
+      await this.applyAssignment(tx, row, person, user, 'debugging_external_transfer_completed', briefing);
+      const completed = await this.notifications.completeExternalTransfer(tx, current, person.name, resultBriefing);
       if (!completed.length) throw new ConflictException('转派待办已变更，请刷新后重试');
       return person;
     });
     await this.notifications.deliver(id);
-    return { staffId: person.id, assigneeName: person.name, executionUrl: debugExecutionUrl(id) };
+    return { staffId: person.id, assigneeName: person.name, executionUrl: debugExecutionUrl(id), ...resultBriefing };
   }
 }

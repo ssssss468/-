@@ -3,7 +3,7 @@ import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
-import { debuggingState } from '@shared/delivery-source/debugging-execution';
+import { debuggingState, debuggingDraftPreparation } from '@shared/delivery-source/debugging-execution';
 import { saveSubsystemAssociationSchema, type SubsystemAssociationDocument } from '@shared/delivery-source/subsystem-association';
 import { staff, ticket, ticketExecRecord, ticketLog, serviceProject } from '../../database/schema';
 import { DeliveryDirectoryService } from '../../../directory.service';
@@ -49,6 +49,7 @@ export class SubsystemAssociationService {
         const parsed = debuggingState.safeParse(payload.debugging);
         if (!parsed.success) return '历史调试执行资料格式异常，请核实后再调整关联';
         const state = parsed.data;
+        if (payload.preparation === true && debuggingDraftPreparation(state)) continue;
         if (state.visits.length || state.done.length || state.receiptAt || state.customerAt ||
           Object.values(state.draft.values).some(value => value.trim()) ||
           Object.entries(state.draft.files).some(([key, files]) => key !== 'constructionInspection' && files.length))

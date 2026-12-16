@@ -8,6 +8,13 @@ const { LICENSE_PARK_CODE_WIDGET, LICENSE_EXTENSION_PARK_CODE_WIDGET } = require
 const dialect = new PgDialect();
 const camel = value => value.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
 const ticketId = '11111111-1111-4111-8111-111111111111';
+test('explicit preparation drafts do not bypass readiness, while legacy and actual execution remain protected', () => {
+  const debugging = { draft: { values: { equipmentConsistent: '一致' }, files: {} } };
+  assert.equal(hasDebugExecution({ debugging }), true);
+  assert.equal(hasDebugExecution({ debugging, preparation: true }), false);
+  for (const facts of [{ visits: [{}] }, { done: ['inspection'] }, { departedAt: '2026-12-16' }, { receiptAt: '2026-12-16' }])
+    assert.equal(hasDebugExecution({ debugging: { ...debugging, ...facts }, preparation: true }), true);
+});
 
 function approved(target = 'recMain', official = 'PARK-1') {
   return {

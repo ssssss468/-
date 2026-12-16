@@ -1,0 +1,67 @@
+{
+  "at": "2026-12-16T08:59:11.067Z",
+  "licenseStatus": 201,
+  "licenseTotal": 0,
+  "licenseResponseKeys": [
+    "code",
+    "data"
+  ],
+  "mobileStatus": 200,
+  "mobileCount": 27,
+  "samples": [
+    {
+      "ticketId": "9f31c945-27e0-4de1-830e-d783c2b7fd72",
+      "ticketNo": "SC-202612-064",
+      "status": 200,
+      "currentNode": "debugging",
+      "taskStatus": "pending_subsystem",
+      "readiness": {
+        "ready": false,
+        "status": "pending_subsystem",
+        "reason": "请先关联子系统",
+        "reasons": [
+          "请先关联子系统"
+        ],
+        "targets": [],
+        "protected": false,
+        "preserved": false
+      }
+    },
+    {
+      "ticketId": "0e25751b-0f74-4dee-ab37-b9ce727b37b9",
+      "ticketNo": "SC-202612-063",
+      "status": 200,
+      "currentNode": "construction",
+      "taskStatus": "in_progress",
+      "readiness": {
+        "ready": false,
+        "status": "pending_debug_approval",
+        "reason": "待施工完成后办理",
+        "reasons": [
+          "待施工完成后办理"
+        ],
+        "targets": [],
+        "protected": true,
+        "preserved": true
+      }
+    },
+    {
+      "ticketId": "88de5e08-5e27-4576-83a2-360beed46142",
+      "ticketNo": "SC-202612-057",
+      "status": 200,
+      "currentNode": "debugging",
+      "taskStatus": "pending_debugging",
+      "readiness": {
+        "ready": true,
+        "status": "pending_debugging",
+        "reason": "",
+        "reasons": [],
+        "targets": [],
+        "protected": true,
+        "preserved": true
+      }
+    }
+  ],
+  "businessWrites": 0,
+  "notes": "软件授权list是只读POST查询，无创建/审批/保存/发卡"
+}

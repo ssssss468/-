@@ -18,3 +18,7 @@
 - 票02由operator_debug_fill完成，新增专用保存接口和调试控件，服务、组件及关联回归通过。
 - 主会话完成双票合并、最终版本补入、35项实际浏览器检查、全仓类型/lint/构建和发布。
 - 详细结果见verification.md，分票原始证据见01-agent-result.md与02-agent-result.md。
+
+## 发布与生产验收
+
+主会话推送 `spec/site-contact-operator` 并创建release7719856740485991692，最终finished @3b0e6291060c99ec43366a7b624e04b60ec694d8，error_logs=[]。PC/H5创建、PC详情、服务商查看、项目关联、H5完整资料及SC-064当前调试人填写入口七组生产只读验收通过，详见production.json。未保存生产业务资料，真实多账号接力仍未实测。
