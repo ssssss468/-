@@ -34,7 +34,7 @@ function render(panel,doc,states,props={}){
   // browser/API suite and must not issue archive queries from this fixture.
   if(id.endsWith('/SubsystemAssociationPanel'))return {__esModule:true,default:()=>null};
   if(id.endsWith('/subsystem-association-contract'))return shared(root+'/shared/delivery-source/subsystem-association.ts');
-  if(id.includes('CheckinAction')||id.includes('ArrivalRecord')){
+  if(id.includes('CheckinAction')||id.includes('ArrivalRecord')||id.endsWith('/NodeCompletionStatus')){
     const source=root+'/client/src/delivery/legacy/pages/ticket-detail/'+path.basename(id)+'.tsx';
     const component=new Module(source,module);
     component.require=m.require;
@@ -173,7 +173,7 @@ signatureView=render('pages/m/components/BriefingPanel.tsx',{...signatureBase,st
 assert(signatureView.labels.includes('提交签字确认'));assert(!signatureView.labels.includes('暂存'));assert(!signatureView.html.includes('type="datetime-local"'));
 console.log('PASS: signature view hides trainer fields before submission and only exposes worker confirmation after submission');let freeEdit=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({}),appointmentAt:null,requirementsReady:true,requirements:[],budgetItems:[]},['execution',empty,false,'','',false],{ticket:{id:'id',currentNode:'construction'}});
 assert(!freeEdit.button('暂存').disabled);freeEdit.button('暂存').onClick();assert.equal(freeEdit.commands[0].action,'save');
-for(const label of ['1. 预约上门','2. 签到','3. 施工前影像','4. 施工过程影像','5. 完工影像'])assert(!freeEdit.button(label).disabled);
+for(const label of ['1. 预约上门','2. 签到','3. 施工前影像','4. 施工过程影像','5. 完工影像'])assert(!freeEdit.button(label+'，未完成').disabled);
 freeEdit=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,state:construction.constructionStateSchema.parse({}),appointmentAt:null,requirementsReady:true,requirements:[],budgetItems:[]},['appointment',empty,false,'','',false],{ticket:{id:'id',currentNode:'construction'}});
 const [appointmentStep]=freeEdit.appointments;
 assert.equal(appointmentStep.lockedReason,'');
@@ -359,13 +359,13 @@ const constructionSend=body=>cs.command('c',{...body,revision:cr.deliveryRevisio
 })().catch(error=>{console.error(error);process.exitCode=1});const acceptanceStates=(qr='')=>['customer',empty,false,'',qr,false];
 const acceptanceDoc={revision:0,state:construction.constructionStateSchema.parse({}),requirementsReady:true,requirements:[],budgetItems:[],needsCustomer:true};
 let customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',acceptanceDoc,acceptanceStates(),{ticket:{id:'id',currentNode:'construction'}});
-assert(!customerView.html.includes('请先在完工影像节点提交资料'));assert(customerView.html.includes('尚未确认'));assert(customerView.labels.includes('重新生成二维码'));assert(!customerView.labels.includes('暂存'));assert(!customerView.labels.includes('提交施工资料'));assert(customerView.labels.includes('6. 验收'));
+assert(!customerView.html.includes('请先在完工影像节点提交资料'));assert(customerView.html.includes('尚未确认'));assert(customerView.labels.includes('重新生成二维码'));assert(!customerView.labels.includes('暂存'));assert(!customerView.labels.includes('提交施工资料'));assert(customerView.labels.includes('6. 验收，未完成'));
 customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{...acceptanceDoc,state:construction.constructionStateSchema.parse({submittedAt:'2026-12-11T00:00:00Z',customerToken:'token'})},acceptanceStates('data:image/png;base64,test'),{ticket:{id:'id',currentNode:'construction'}});
 assert(customerView.html.includes('请客户扫码确认施工验收'));assert(customerView.html.includes('尚未确认'));
 customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{...acceptanceDoc,state:construction.constructionStateSchema.parse({submittedAt:'2026-12-11T00:00:00Z',customerReceivedAt:'2026-12-11T01:00:00Z'})},acceptanceStates(),{ticket:{id:'id',currentNode:'construction'}});
 assert(customerView.html.includes('客户已确认验收'));assert(customerView.html.includes('客户确认时间'));assert(!customerView.html.includes('尚未确认'));
 customerView=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{...acceptanceDoc,needsCustomer:false,state:construction.constructionStateSchema.parse({submittedAt:'now'})},acceptanceStates(),{ticket:{id:'id',currentNode:'debugging'}});
-assert(!customerView.labels.includes('6. 验收'));assert(!customerView.html.includes('请客户扫码'));
+assert(!customerView.labels.some(label=>label.startsWith('6. 验收')));assert(!customerView.html.includes('请客户扫码'));
 console.log('PASS: construction customer step before/after submit and confirmation, retained draft/submit actions, unnecessary step hidden');
 const time='2026-12-10T01:00:00.000Z';
 const original={time,longitude:113.12345,latitude:23.12345,address:'工业路 30 号'};

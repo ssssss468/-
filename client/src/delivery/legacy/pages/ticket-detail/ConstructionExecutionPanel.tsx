@@ -28,6 +28,7 @@ import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { TicketAttachment } from './TicketAttachment';
 import { formatDateTime } from '../tickets/format';
 import AppointmentStep from './AppointmentStep';
+import { NodeCompletionStatus } from './NodeCompletionStatus';
 
 export default function ConstructionExecutionPanel({
   ticket,
@@ -59,7 +60,6 @@ export default function ConstructionExecutionPanel({
     [dirty, setDirty] = useState(false),
     [qr, setQr] = useState(''),
     [qrOpen, setQrOpen] = useState(false);
-  const stepNav = useRef<HTMLElement>(null);
 
   const doc = query.data,
     signed = Boolean(doc?.state.signIn ? !(doc.state.signIn.longitude===0&&doc.state.signIn.latitude===0) : ticket.checkinAt),
@@ -80,14 +80,6 @@ export default function ConstructionExecutionPanel({
             : 'appointment',
     );
   }, [doc?.state.submittedAt, doc?.needsCustomer, signed]);
-  useEffect(() => {
-    const nav = stepNav.current;
-    const selected = nav?.querySelector<HTMLElement>('[aria-current="step"]');
-    if (!nav || !selected) return;
-    const navRect = nav.getBoundingClientRect();
-    const selectedRect = selected.getBoundingClientRect();
-    nav.scrollLeft += selectedRect.left - navRect.left - (nav.clientWidth - selected.clientWidth) / 2;
-  }, [stage, doc?.needsCustomer]);
   const token = doc?.state.customerToken;
   const acceptanceUrl = token
     ? resolveAppUrl(`/delivery/construction-acceptance/${ticket.id}/${token}`)
@@ -235,8 +227,8 @@ export default function ConstructionExecutionPanel({
     <section ref={panel} className="min-w-0 space-y-5 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
       <h2 className="font-semibold">施工执行情况</h2>{doc.state.review&&<p>施工审核：{doc.state.review.result==='pending'?'待审核':doc.state.review.result==='approved'?'已通过':'不通过：'+doc.state.review.reason}</p>}
       {locked && <p role="status" className="text-sm text-muted-foreground">{doc.state.submittedAt ? '施工资料已提交' : '当前施工资料仅可查看'}</p>}
-      <p className="text-xs text-muted-foreground">左右滑动查看全部施工节点</p>
-      <nav ref={stepNav} aria-label="施工服务进度，可左右滑动" tabIndex={-1} className="work-steps debugging-steps flex gap-1 overflow-x-auto scroll-mt-16">
+      <p className="text-xs text-muted-foreground">按顺序查看施工节点，点击卡片进入；影像节点提交施工资料后标记完成。</p>
+      <nav aria-label="施工服务进度" className="work-steps construction-node-grid grid grid-cols-3 gap-2 scroll-mt-16">
         {CONSTRUCTION_STEPS.filter(
           ([value]) => value !== 'customer' || doc.needsCustomer,
         ).map(([value, label], index) => {
@@ -248,14 +240,15 @@ export default function ConstructionExecutionPanel({
             key={value}
             variant="ghost"
             aria-pressed={stage === value}
-            aria-label={`${index + 1}. ${label}`}
+            aria-label={`${index + 1}. ${label}，${complete ? '已完成' : '未完成'}`}
             aria-current={stage === value ? 'step' : undefined}
-            className="flex min-w-0 flex-col gap-1 whitespace-normal px-1 py-1 text-xs"
+            className="flex h-auto min-h-24 min-w-0 flex-col gap-1 whitespace-normal px-1 py-2 text-xs"
             disabled={busy}
             onClick={() => setStage(value)}
           >
             <span className={'step-index flex size-7 items-center justify-center rounded-full text-sm '+(stage === value ? 'bg-primary text-primary-foreground' : complete ? 'bg-emerald-100 text-emerald-700' : 'bg-muted text-muted-foreground')}>{complete ? '✓' : index + 1}</span>
-            <span className={stage === value ? 'text-primary' : 'text-muted-foreground'}>{label}</span>
+            <span className={'node-label ' + (stage === value ? 'text-primary' : 'text-muted-foreground')}>{label}</span>
+            <NodeCompletionStatus complete={complete} />
           </Button>
           );
         })}
