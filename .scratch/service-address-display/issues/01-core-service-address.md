@@ -1,7 +1,7 @@
 # 01 交付工单详情与编辑统一服务地址
 
 Status: ready-for-agent
-Execution: implemented-isolated-verified-production-write-unverified
+Execution: released-production-readonly-verified-business-write-unverified
 
 ## What to build
 

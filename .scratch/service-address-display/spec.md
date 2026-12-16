@@ -1,7 +1,7 @@
 # 交付工单统一显示创建时填写的服务地址
 
 Status: ready-for-agent
-Execution: implemented-isolated-verified
+Execution: released-production-readonly-verified
 
 ## Problem Statement
 
