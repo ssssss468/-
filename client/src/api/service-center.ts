@@ -19,6 +19,7 @@ import type {
   ContractResponsibilityQuery,
   ContractResponsibilityResult,
   CreateResponsibilityBatchRequest,
+  ProjectAddressResolution,
 } from '@shared/api.interface';
 async function request<T>(
   url: string,
@@ -37,6 +38,8 @@ async function request<T>(
   return response.data;
 }
 export const metadata = (): Promise<AppMetadata & { access: AdminAccess }> => request('/metadata', 'GET');
+export const resolveProjectAddress = (address: string, demo = false): Promise<ProjectAddressResolution> =>
+  request('/projects/resolve-address', 'GET', undefined, { address, demo });
 export const responsibilities = (
   query: ResponsibilityLedgerQuery = {},
 ): Promise<ListResult> => request('/responsibilities', 'GET', undefined, query);

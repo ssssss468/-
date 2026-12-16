@@ -1,12 +1,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Check,
-  ChevronDown,
   LoaderCircle,
   Plus,
   Search,
-  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,10 +32,12 @@ import type {
   EntityKey,
   FieldDefinition,
   FieldValue,
-  ListQuery,
   StaffFeishuUser,
 } from '@shared/api.interface';
 import { useService } from './service-context';
+import { LinkPicker } from './LinkPicker';
+import { ProjectCreationFields } from './ProjectCreationFields';
+export { LinkPicker } from './LinkPicker';
 
 export function display(record: BusinessRecord, field: string): string {
   if (record.labels[field]) return record.labels[field].join('、') || '—';
@@ -47,132 +46,6 @@ export function display(record: BusinessRecord, field: string): string {
   return Array.isArray(value)
     ? value.join('、') || '—'
     : String(value ?? '') || '—';
-}
-interface PickerProps {
-  target: EntityKey;
-  label?: string;
-  value: string[];
-  labels?: string[];
-  multiple?: boolean;
-  scope?: Pick<ListQuery, 'providerId' | 'status'>;
-  disabled?: boolean;
-  onChange: (ids: string[], labels: string[]) => void;
-}
-export function LinkPicker({
-  target,
-  label,
-  value,
-  labels = [],
-  multiple,
-  scope,
-  disabled,
-  onChange,
-}: PickerProps) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const { demo, metadata, version } = useService();
-  const data = useQuery({
-    queryKey: ['picker', target, demo, search, scope, version],
-    queryFn: () => serviceCenter.list(target, { search, demo, pageSize: 30, ...scope }),
-    enabled: open && Boolean(metadata?.connected),
-  });
-  const selected = (row: BusinessRecord): void => {
-    const exists: boolean = value.includes(row.id);
-    if (!multiple) {
-      onChange([row.id], [row.name]);
-      setOpen(false);
-      return;
-    }
-    onChange(
-      exists ? value.filter((id: string) => id !== row.id) : [...value, row.id],
-      exists
-        ? labels.filter((_: string, i: number) => value[i] !== row.id)
-        : [...labels, row.name],
-    );
-  };
-  return (
-    <div className="link-picker">
-      <div className="link-picker-value">
-        <Button
-          type="button"
-          variant="outline"
-          aria-label={label ?? '选择关联档案'}
-          disabled={disabled}
-          onClick={() => setOpen(!open)}
-          className="picker-button"
-        >
-          {labels.length
-            ? labels.join('、')
-            : value.length
-              ? '已选择 ' + value.length + ' 条'
-              : '请选择档案'}
-          <ChevronDown size={14} />
-        </Button>
-        {value.length > 0 && (
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            aria-label="清除选择"
-            onClick={() => onChange([], [])}
-          >
-            <X size={14} />
-          </Button>
-        )}
-      </div>
-      {open && (
-        <div className="picker-popover">
-          <div className="search-box">
-            <Search size={16} />
-            <Input
-              aria-label={target === 'contacts' ? '搜索联系人姓名或手机号' : '搜索关联档案'}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={target === 'contacts' ? '输入姓名或手机号' : '输入名称查找'}
-              autoFocus
-            />
-          </div>
-          <div className="picker-options">
-            {data.isFetching && (
-              <div className="small-loading">
-                <LoaderCircle className="spin" size={15} />
-                正在查找
-              </div>
-            )}
-            {data.error && (
-              <p className="inline-error">{getApiErrorMessage(data.error)}</p>
-            )}
-            {data.data?.items.map((row: BusinessRecord) => (
-              <Button
-                key={row.id}
-                type="button"
-                variant="ghost"
-                className="picker-option"
-                onClick={() => selected(row)}
-              >
-                <span>{row.name}{target === 'contacts' && row.values['电话'] ? ' · ' + display(row, '电话') : ''}</span>
-                {value.includes(row.id) && <Check size={15} />}
-              </Button>
-            ))}
-            {!data.isFetching && !data.data?.items.length && !data.error && (
-              <p className="picker-empty">未找到档案，请先在基础资料中建立。</p>
-            )}
-            {data.data?.hasMore && (
-              <p className="picker-empty">{target === 'contacts' ? '还有更多结果，请输入更完整的姓名或手机号。' : '还有更多结果，请输入更具体的名称。'}</p>
-            )}
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setOpen(false)}
-          >
-            完成选择
-          </Button>
-        </div>
-      )}
-    </div>
-  );
 }
 interface EditorProps {
   entity: EntityKey;
@@ -282,6 +155,7 @@ export default function RecordEditor({
   const [labels, setLabels] = useState<Record<string, string[]>>(
     record?.labels ?? {},
   );
+  const [projectReady, setProjectReady] = useState(entity !== 'projects');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [requestId] = useState(() => crypto.randomUUID());
@@ -295,6 +169,10 @@ export default function RecordEditor({
   const set = (key: string, value: FieldValue): void =>
     setValues((old) => ({ ...old, [key]: value }));
   const submit = async (): Promise<void> => {
+    if (entity === 'projects' && !projectReady) {
+      setError('请补全项目地址和售后责任信息');
+      return;
+    }
     setError('');
     setBusy(true);
     const allowed: Record<string, FieldValue> = {};
@@ -454,6 +332,9 @@ export default function RecordEditor({
         </DialogHeader>
         <div className="editor-body">
           <div className="editor-fields">
+            {entity === 'projects' && !readOnly && <ProjectCreationFields
+              values={values} setValues={setValues} labels={labels} setLabels={setLabels}
+              onReady={setProjectReady} record={record} />}
             {bindStaff && !readOnly && <StaffAccountPicker value={feishuUser} onChange={setFeishuUser} />}
             {newProjectContact && <div className="editor-field">
               <Label htmlFor="edit-project-contact-name">联系人姓名<span className="required-mark"> *</span></Label>
@@ -464,12 +345,12 @@ export default function RecordEditor({
             {def.fields
               .filter(
                 (f) =>
-                  !f.secondary && !(f.key in fixed) && !(f.readOnly && !record) &&
+                  !(entity === 'projects' && !readOnly) && !f.secondary && !(f.key in fixed) && !(f.readOnly && !record) &&
                   !(bindStaff && f.key === '姓名') && !(newProjectContact && f.key === '联系人'),
               )
               .flatMap((f) => f.key === '联系人' && entity === 'contactRelations' ? [render(f), phoneField] : [render(f)])}
           </div>
-          {def.fields.some((f) => f.secondary) && (
+          {entity !== 'projects' && def.fields.some((f) => f.secondary) && (
             <details className="secondary-details">
               <summary>更多信息</summary>
               <div className="editor-fields">
@@ -490,7 +371,7 @@ export default function RecordEditor({
           {!readOnly && (
             <Button
               onClick={submit}
-              disabled={busy || !metadata.writesEnabled || !staffReady}
+              disabled={busy || !metadata.writesEnabled || !staffReady || (entity === 'projects' && !projectReady)}
             >
               {busy ? (
                 <LoaderCircle className="spin" size={15} />

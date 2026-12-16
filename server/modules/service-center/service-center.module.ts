@@ -11,6 +11,7 @@ import { StaffAccountsService } from './staff-accounts.service';
 import { SubsystemCatalogService } from './subsystem-catalog.service';
 import { ContractResponsibilitiesService } from './contract-responsibilities.service';
 import { ResponsibilityBatchCreateService } from './responsibility-batch-create.service';
+import { ProjectSetupService } from './project-setup.service';
 @Module({
   controllers: [ServiceCenterController, AdminPermissionsController],
   exports: [BaseRepository, SubsystemCatalogService],
@@ -25,6 +26,7 @@ import { ResponsibilityBatchCreateService } from './responsibility-batch-create.
     GridSyncService,
     GridSyncAutomation,
     StaffAccountsService,
+    ProjectSetupService,
   ],
 })
 export class ServiceCenterModule {}

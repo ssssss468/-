@@ -9,6 +9,7 @@ import type {
 } from '@shared/api.interface';
 import { BaseRepository, type BaseTableKey, type RowsResult } from './base.repository';
 import { date, ids, projectRow, text, type BaseRow } from './base-value';
+import { projectServiceState, type ProjectServiceState } from '@shared/api.interface';
 import {
   contractNumbers, responsibilityMatches, RESPONSIBILITY_CLAUSE_FIELDS, RESPONSIBILITY_FIELDS,
 } from './project-resource-values';
@@ -199,6 +200,57 @@ export class ContractResponsibilitiesService implements OnModuleInit, OnModuleDe
     }
     return { index, batches, contracts,
       clauses: index.clauses.filter((row: BaseRow) => contracts.has(text(row.fields['合同号']).trim())) };
+  }
+
+  /** Reuse the same contract/batch scope as project responsibility cards, in one bulk read. */
+  async mayHaveProjectState(state: string, demo = false): Promise<boolean> {
+    if (state === '初始化') return true;
+    const index = await this.index();
+    if (index.snapshotStatus && !index.snapshotUpdatedAt)
+      throw new ConflictException('服务责任状态正在更新，请稍后重试');
+    const candidates = index.batches.filter((row) => projectServiceState([{
+      status: text(row.fields['责任状态']), verified: text(row.fields['资料核实状态']) === '已核实',
+      start: date(row.fields['服务开始日期']), end: date(row.fields['服务结束日期']),
+    }], date(Date.now())) === state);
+    // The shared legacy index need not carry environment flags. Verify candidate flags live;
+    // demo batches must not force a full scan of the formal project catalogue.
+    for (let offset = 0; offset < candidates.length; offset += 100) {
+      const rows = await this.base.batchGet('responsibilities', candidates.slice(offset, offset + 100).map((row) => row.record_id));
+      if (rows.some((row) => (row.fields['演示数据'] === true) === demo)) return true;
+    }
+    return false;
+  }
+
+  async projectStates(projects: BaseRow[]): Promise<Map<string, ProjectServiceState | undefined>> {
+    const result = new Map<string, ProjectServiceState | undefined>();
+    if (!projects.length) return result;
+    const scoped = projects.filter((row) => ids(row.fields['项目合同关联']).length
+      || ids(row.fields['历史服务责任']).length);
+    for (const row of projects) result.set(row.record_id, '初始化');
+    if (!scoped.length) return result;
+    const index = await this.index();
+    if (index.snapshotStatus && !index.snapshotUpdatedAt) {
+      for (const row of scoped) result.set(row.record_id, undefined);
+      return result;
+    }
+    const relations = await this.base.batchGet('contracts', scoped.flatMap((row) => ids(row.fields['项目合同关联'])));
+    for (const project of scoped) {
+      const own = relations.filter((row) => ids(row.fields['关联项目']).includes(project.record_id));
+      const relationIds = new Set(own.map((row) => row.record_id));
+      const numbers = new Set(contractNumbers(own));
+      const batches = index.batches.filter((row) => {
+        if (ids(row.fields['合同服务条款']).length) {
+          const no = batchContract(row, index.clauseContracts);
+          if (no) return numbers.has(no);
+        }
+        return responsibilityMatches(row, project.record_id, relationIds, numbers);
+      });
+      result.set(project.record_id, projectServiceState(batches.map((row) => ({
+        status: text(row.fields['责任状态']), verified: text(row.fields['资料核实状态']) === '已核实',
+        start: date(row.fields['服务开始日期']), end: date(row.fields['服务结束日期']),
+      })), date(Date.now())));
+    }
+    return result;
   }
 
   private offset(cursor?: string): number {
