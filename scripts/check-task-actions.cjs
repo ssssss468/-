@@ -8,7 +8,7 @@ assert(rules.briefingSubmitErrors(briefingState.parse({}),true).length);
 assert.deepEqual(rules.briefingSubmitErrors({appointmentAt:'2026-12-10T10:00:00Z',files:[attachment]},true),[]);
 const empty=construction.constructionDraftSchema.parse({});
 assert(construction.constructionCommandSchema.safeParse({action:'save',revision:0,draft:empty}).success);
-assert(rules.constructionSubmitErrors({requirementsReady:true,requirements:[]},empty).includes('隐蔽工程随工记录表'));
+assert.deepEqual(rules.constructionSubmitErrors({requirementsReady:true,requirements:[]},empty),[]);
 const complete={...empty,hiddenRecords:[{part:'部位',item:'项目',spec:'规格',quantity:'1'}],files:{before:[attachment]}};
 assert.deepEqual(rules.constructionSubmitErrors({requirementsReady:true,requirements:[{key:'before',label:'现场图',min:1,max:2}]},complete),[]);
 assert(rules.constructionSubmitErrors({requirementsReady:false,requirements:[]},complete).length);
@@ -109,7 +109,7 @@ assert(!debugView(tempSignedOut).labels.includes('暂存签退'));
 assert(!debugView(tempSignedOut,'inspection',debugDraft,'return').html.includes('已打卡：'));
 assert(debugView({...siteDoc,state:{...siteDoc.state,receiptAt:'now',customerAt:'now',returnPunch:{at:'now',longitude:113,latitude:23,staffId:'a',userId:'b'}}},'inspection',debugDraft,'return').html.includes('已打卡：'));
 assert(!debugView({...siteDoc,status:'pending_internal_acceptance'},'acceptance',debugDraft,'service',false,{readOnly:true}).labels.includes('审核通过'));
-result=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,appointmentAt:'2026-12-11T10:00:00Z',state:construction.constructionStateSchema.parse({signIn:{time:'now',longitude:113,latitude:23,address:''}}),requirementsReady:true,requirements:[],budgetItems:[]},['finish',empty,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'}});assert(!result.button('暂存').disabled);assert(!result.button('提交施工资料').disabled);result.button('提交施工资料').onClick();assert.equal(result.commands.length,0);
+result=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,appointmentAt:'2026-12-11T10:00:00Z',state:construction.constructionStateSchema.parse({signIn:{time:'now',longitude:113,latitude:23,address:''}}),requirementsReady:true,requirements:[],budgetItems:[]},['finish',empty,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'}});assert(!result.button('暂存').disabled);assert(!result.button('提交施工资料').disabled);result.button('提交施工资料').onClick();assert.equal(result.commands.length,1);
 result=render('pages/ticket-detail/ConstructionExecutionPanel.tsx',{revision:0,appointmentAt:'2026-12-11T10:00:00Z',state:construction.constructionStateSchema.parse({signIn:{time:'now',longitude:113,latitude:23,address:''}}),requirementsReady:true,requirements:[],budgetItems:[]},['finish',complete,false,'',false,'',false],{ticket:{id:'id',currentNode:'construction'}});assert(!result.button('提交施工资料').disabled);
 result.button('提交施工资料').onClick();result.button('提交施工资料').onClick();assert.equal(result.commands.length,1);assert.equal(result.commands[0].action,'submit');
 const processRule={key:'row-one',label:'一号设备（第 8 行，合计 2）· 拍摄安装照片',min:1,max:100,stage:'process'};
@@ -124,6 +124,8 @@ assert(beforeNode.labels.some(label=>label.includes('施工前现场现状图'))
 assert(!beforeNode.labels.some(label=>label.includes('施工材料图')));
 const processNode=constructionView('process');
 assert(processNode.labels.some(text=>text.includes('一号设备')));
+for(const label of ['隐蔽工程随工记录表','增加记录','进度更新','完成比例','当日进度说明'])assert(!processNode.html.includes(label));
+assert(processNode.inputs.every(input=>input.type==='file'));
 for(const label of ['施工材料图','施工过程图','接线图（一体机/PMS/道闸）'])assert(!processNode.labels.some(text=>text.includes(label)));
 assert(!processNode.labels.some(text=>text.includes('施工前现场现状图')));
 const historicalDraft={...empty,files:{before:[attachment],material:[attachment],process:[attachment],wiring:[attachment],'row-one':[attachment]}};
@@ -136,9 +138,9 @@ assert(readOnlyHistory.inputs.every(input => input.disabled && input.type !== 'f
 assert(beforeNode.labels.includes('前往施工过程影像'));
 assert(processNode.labels.includes('前往完工影像'));
 const finish=constructionView('finish');assert(!finish.button('提交施工资料').disabled);finish.button('提交施工资料').onClick();assert.equal(finish.commands.length,0);
-assert(finish.labels.some(label=>label.includes('隐蔽工程随工记录表')));
+assert(!finish.html.includes('隐蔽工程随工记录表'));
 assert(finish.labels.some(label=>label.includes('现场全景照')));
-assert.deepEqual(rules.constructionMissingItems(construction.CONSTRUCTION_BASE_REQUIREMENTS,empty).map(m=>m.key),['hiddenRecords','before','panorama','front','angle','route','checklist']);
+assert.deepEqual(rules.constructionMissingItems(construction.CONSTRUCTION_BASE_REQUIREMENTS,empty).map(m=>m.key),['before','panorama','front','angle','route','checklist']);
 console.log('PASS: actions only on relevant steps, required fields gate submission, receipt before customer feedback, global checkout outside business steps');
 
 // Exercise the real briefing command: saving must never imply submission/signature.
