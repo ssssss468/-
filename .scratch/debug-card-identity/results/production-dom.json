@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-16T07:31:37.943Z",
+  "debugging": {
+    "ticket": true,
+    "panel": true,
+    "waitingForConstruction": true,
+    "pageError": false,
+    "scripts": [
+      "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/389fff5b9ff24d92d0f1b65d8a45aa41c0be4a90/client/assets/index-CRG_qhEz.js"
+    ]
+  },
+  "productionWrites": 0,
+  "construction": {
+    "ticket": true,
+    "panel": true,
+    "pageError": false
+  },
+  "denied": {
+    "message": "未获分配本工单任务 重新加载",
+    "hasReturn": true,
+    "hasRetry": true,
+    "pageError": false
+  },
+  "passed": true
+}
