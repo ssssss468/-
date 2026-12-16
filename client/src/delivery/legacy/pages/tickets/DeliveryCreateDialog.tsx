@@ -558,10 +558,8 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                             *
                           </FormLabel>
                           <FormControl>
-                            <div className="relative">
                               <Input
                                 type="datetime-local"
-                                className="peer bg-background"
                                 value={
                                   field.value ? dayjs(field.value).format('YYYY-MM-DDTHH:mm') : ''
                                 }
@@ -571,15 +569,6 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                                   )
                                 }
                               />
-                              {!field.value && (
-                                <span
-                                  aria-hidden="true"
-                                  className="pointer-events-none absolute inset-y-0 left-3 right-10 flex items-center bg-background text-sm text-muted-foreground peer-focus:hidden"
-                                >
-                                  请选择时间
-                                </span>
-                              )}
-                            </div>
                           </FormControl>
                           <FormMessage />
                         </FormItem>
