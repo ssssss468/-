@@ -1,4 +1,4 @@
-import { BRIEFING_FILES } from './briefing-files.config';
+import { briefingFilesFor, type BriefingPurpose } from './briefing-files.config';
 import { providerAssignmentSchema } from '@shared/provider-assignment';
 import { associationGroupConfigSchema } from '@shared/delivery-association';
 import { DeliveryBotService } from './delivery-bot.service';
@@ -342,9 +342,9 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     if (!providerId) return { items: [] };
     return { items: (await this.eligibleExternalStaff(providerId)).map(({ id, name }) => ({ id, name })) };
   }
-  async projectListOptions(id: string, user: string, roles: string[]) {
+  async projectListOptions(id: string, user: string, roles: string[], purpose: BriefingPurpose) {
     await this.get(id, user, roles);
-    return { items: BRIEFING_FILES };
+    return { items: briefingFilesFor(purpose) };
   }
 
   async notify(id: string, operator: string) {
@@ -473,7 +473,6 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       await this.debugNotifications.deliver(id);
       return { success: true };
     }
-    const files = BRIEFING_FILES;
     await this.db.transaction(async (tx) => {
       const [row] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
       if (
@@ -493,14 +492,14 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         throw new BadRequestException('请选择调试交底资料');
       if (body.debugProjectList && (!needsDebug || !body.debugStaffId))
         throw new BadRequestException('未填写调试服务商时不填写调试交底资料');
-      const resolveFile = (name: string, label: string) => {
+      const resolveFile = (purpose: BriefingPurpose, name: string, label: string) => {
         if (!name) return '';
-        const file = files.find(item => item.name === name);
+        const file = briefingFilesFor(purpose).find(item => item.name === name);
         if (!file) throw new BadRequestException(label + '交底资料选项无效，请重新选择');
         return file.url;
       };
-      const constructionProjectListUrl = resolveFile(body.constructionProjectList, '施工');
-      const debugProjectListUrl = resolveFile(body.debugProjectList, '调试');
+      const constructionProjectListUrl = resolveFile('construction', body.constructionProjectList, '施工');
+      const debugProjectListUrl = resolveFile('debugging', body.debugProjectList, '调试');
       const selected = [...new Set([body.constructionStaffId, body.debugStaffId].filter(Boolean))];
       // 人员可来自底表 A5（派生 id），本地 staff 表没有的自动落库（无飞书账号也允许，
       // 调试个人通知对无账号人员跳过）；只拦本地存在但已停用的。

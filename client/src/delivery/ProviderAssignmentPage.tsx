@@ -70,30 +70,57 @@ export default function ProviderAssignmentPage() {
     enabled: !!q.data?.canComplete,
     retry: false,
   });
-  const projectLists = useQuery({
-    queryKey: ['assignment-project-lists', id],
+  const constructionProjectLists = useQuery({
+    queryKey: ['assignment-project-lists', id, 'construction'],
     queryFn: async () =>
       (await http.get<{ items: { id: string; name: string; url: string }[] }>(
-        api + '/' + id + '/project-lists',
+        api + '/' + id + '/project-lists', { params: { purpose: 'construction' } },
       )).data,
     enabled: !!q.data?.canComplete,
     retry: false,
   });
-  const fileUrl = (name: string) => projectLists.data?.items.find(file => file.name === name)?.url;
-  const fileSelect = (label: string, name: string, onChange: (name: string) => void) => (
+  const debugProjectLists = useQuery({
+    queryKey: ['assignment-project-lists', id, 'debugging'],
+    queryFn: async () =>
+      (await http.get<{ items: { id: string; name: string; url: string }[] }>(
+        api + '/' + id + '/project-lists', { params: { purpose: 'debugging' } },
+      )).data,
+    enabled: !!q.data?.canComplete,
+    retry: false,
+  });
+  const fileUrl = (name: string, source: typeof constructionProjectLists) =>
+    source.data?.items.find(file => file.name === name)?.url;
+  const briefingRetry = (source: typeof constructionProjectLists, label: string) => (
+    <div className="flex items-center gap-2">
+      <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(source.error)}</p>
+      <Button type="button" size="sm" variant="outline" onClick={() => source.refetch()}>
+        重试{label}
+      </Button>
+    </div>
+  );
+  const fileSelect = (
+    label: string,
+    name: string,
+    onChange: (name: string) => void,
+    source: typeof constructionProjectLists,
+  ) => (
     <div className="min-w-0 space-y-2">
       <Label>{label} *</Label>
       <Select value={name} onValueChange={onChange}>
         <SelectTrigger className="w-full" aria-label={label}>
-          <SelectValue placeholder={projectLists.isLoading ? '正在加载…' : '请选择' + label} />
+          <SelectValue placeholder={source.isLoading ? '正在加载…' : '请选择' + label} />
         </SelectTrigger>
         <SelectContent className="max-h-60">
-          {projectLists.data?.items.map(file => (
+          {source.data?.items.map(file => (
             <SelectItem key={file.id} value={file.name}>{file.name}</SelectItem>
           ))}
         </SelectContent>
       </Select>
-      {name && fileUrl(name) && <p className="text-sm">{briefingFile('查看文件', fileUrl(name))}</p>}
+      {source.isError ? briefingRetry(source, label) : null}
+      {name && fileUrl(name, source) && <p className="text-sm">{briefingFile('查看文件', fileUrl(name, source))}</p>}
+      {!source.isLoading && !source.isError && source.data?.items.length === 0 && (
+        <p role="status" className="text-sm text-muted-foreground">暂无{label}，请联系管理员维护来源。</p>
+      )}
     </div>
   );
   const [constructionProvider, setConstructionProvider] = useState(''),
@@ -173,6 +200,21 @@ export default function ProviderAssignmentPage() {
             )}
           </SelectContent>
         </Select>
+        {label === '调试服务商' && (debugProvider || debug) ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-auto px-2 py-1 text-destructive"
+            onClick={() => {
+              setProvider('');
+              setDebug('');
+              setDebugProject('');
+            }}
+          >
+            清空调试服务商
+          </Button>
+        ) : null}
       </div>
       <div className="space-y-2">
         <Label>{label.replace('服务商', '')}人员{required ? ' *' : ''}</Label>
@@ -290,8 +332,8 @@ export default function ProviderAssignmentPage() {
                         debugStaffId: q.data.needsDebug ? debug : '',
                         constructionChecklistUrl: checklist.trim(),
                         constructionProjectList: constructionProject,
-                        constructionProjectListUrl: fileUrl(constructionProject),
-                        debugProjectListUrl: q.data.needsDebug && debug ? fileUrl(debugProject) : undefined,
+                        constructionProjectListUrl: fileUrl(constructionProject, constructionProjectLists),
+                        debugProjectListUrl: q.data.needsDebug && debug ? fileUrl(debugProject, debugProjectLists) : undefined,
                         debugProjectList: q.data.needsDebug && debug ? debugProject : '',
                         revision: q.data.revision,
                       });
@@ -338,14 +380,8 @@ export default function ProviderAssignmentPage() {
                       </p>
                     )}
                   </div>
-                  {fileSelect('施工交底资料', constructionProject, setConstructionProject)}
-                  {q.data.needsDebug && debug && fileSelect('调试交底资料', debugProject, setDebugProject)}
-                  {projectLists.isError && (
-                    <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(projectLists.error)}</p>
-                  )}
-                  {projectLists.data?.items.length === 0 && (
-                    <p role="status" className="text-sm text-muted-foreground">交底资料文档暂无文件，请联系管理员添加文件。</p>
-                  )}
+                  {fileSelect('施工交底资料', constructionProject, setConstructionProject, constructionProjectLists)}
+                  {q.data.needsDebug && debug && fileSelect('调试交底资料', debugProject, setDebugProject, debugProjectLists)}
                   {error && (
                     <p role="alert" className="text-destructive">
                       {error}
