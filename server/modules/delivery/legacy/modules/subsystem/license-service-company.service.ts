@@ -1,4 +1,4 @@
-import { BadGatewayException, BadRequestException, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, Inject, Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
 import type { ServiceCompanyDirectory } from '@shared/delivery-source/license.interface';
 
 const COMPANY_LIST_PATH = '/admin/license_apply/get_company_list';
@@ -10,12 +10,14 @@ interface LegacyCompany {
 }
 
 interface LegacyCompanyListResponse {
+  code?: unknown;
+  data?: { company_list?: unknown };
   company_list?: unknown;
 }
 
 @Injectable()
 export class LicenseServiceCompanyService {
-  constructor(private readonly fetcher: FetchLike = (...arguments_) => fetch(...arguments_)) {}
+  constructor(@Optional() @Inject('LICENSE_COMPANY_FETCH') private readonly fetcher: FetchLike = (...arguments_) => fetch(...arguments_)) {}
 
   async list(): Promise<ServiceCompanyDirectory> {
     const response = await this.request();
@@ -23,10 +25,14 @@ export class LicenseServiceCompanyService {
       throw new BadGatewayException(`服务单位目录读取失败（HTTP ${response.status}），请确认9527服务状态后重试`);
     }
     const payload = await response.json().catch(() => null) as LegacyCompanyListResponse | null;
-    if (!payload || !Array.isArray(payload.company_list)) {
+    if (payload?.code !== undefined && ![0, 20000, '0', '20000'].includes(payload.code as number | string)) {
+      throw new BadGatewayException('服务单位目录返回业务错误，请检查9527登录认证或目录服务');
+    }
+    const rawList = payload?.data?.company_list ?? payload?.company_list;
+    if (!Array.isArray(rawList)) {
       throw new BadGatewayException('服务单位目录返回缺少company_list，请核查9527接口版本');
     }
-    const rawCompanies = payload.company_list as Array<LegacyCompany | undefined>;
+    const rawCompanies = rawList as Array<LegacyCompany | undefined>;
     if (rawCompanies.some(item => {
       const name = item?.name;
       return typeof name !== 'string' || !name.trim();

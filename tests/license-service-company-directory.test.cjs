@@ -11,7 +11,7 @@ function loadService() {
   const serviceModule = new Module(file, module);
   serviceModule.paths = Module._nodeModulePaths(root);
   serviceModule._compile(ts.transpileModule(fs.readFileSync(file, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, experimentalDecorators: true },
   }).outputText, file);
   return serviceModule.exports.LicenseServiceCompanyService;
 }
@@ -64,6 +64,29 @@ test('maps missing, empty, blank, HTTP, timeout and connection failures to actio
   assert.equal(statusFromError(timeoutFailure), 503);
   const networkFailure = await rejection(() => new Service(async () => { throw new Error('connect timeout'); }).list());
   assert.equal(statusFromError(networkFailure), 503);
+});
+
+test('reads the 9527 business envelope and rejects an expired login response', async () => {
+  const Service = loadService();
+  const directory = await new Service(async () => jsonResponse({
+    code: 20000, data: { company_list: [{ name: '权威目录公司' }] },
+  })).list();
+  assert.deepEqual(directory.companies, ['权威目录公司']);
+  await assert.rejects(() => new Service(async () => jsonResponse({
+    code: 50014, data: { company_list: [{ name: '过期认证数据' }] },
+  })).list(), /登录认证/);
+});
+
+test('Nest can instantiate the real service without a fetch-function provider', async () => {
+  require('reflect-metadata');
+  const { NestFactory } = require('@nestjs/core');
+  const { Module: NestModule } = require('@nestjs/common');
+  const Service = loadService();
+  class DirectoryModule {}
+  NestModule({ providers: [Service] })(DirectoryModule);
+  const application = await NestFactory.createApplicationContext(DirectoryModule, { logger: false, abortOnError: false });
+  assert(application.get(Service) instanceof Service);
+  await application.close();
 });
 
 test('validation always reads the current directory and rejects stale selections', async () => {
