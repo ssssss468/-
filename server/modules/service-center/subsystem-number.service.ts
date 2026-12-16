@@ -32,7 +32,7 @@ export class SubsystemNumberService {
     const unique = [...new Set(reservationKeys)];
     const keys = unique.map(subsystemReservationKey);
     return this.db.transaction(async transaction => {
-      await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${SUBSYSTEM_SEQUENCE_KEY}))`);
+      await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${SUBSYSTEM_SEQUENCE_KEY}))::text AS locked`);
       const existing = await transaction.select().from(sysParam).where(inArray(sysParam.paramKey, keys));
       const stored = new Map(existing.map(row => [row.paramKey, row]));
       const [counter] = await transaction.select().from(sysParam).where(eq(sysParam.paramKey, SUBSYSTEM_SEQUENCE_KEY)).limit(1);

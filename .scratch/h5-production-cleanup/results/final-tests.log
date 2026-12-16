@@ -1,0 +1,1091 @@
+TAP version 13
+# Subtest: real approved backfill then readiness reconciliation advances once and preserves roles
+ok 1 - real approved backfill then readiness reconciliation advances once and preserves roles
+  ---
+  duration_ms: 59.7412
+  type: 'test'
+  ...
+# Subtest: an approved current instance with an older-instance success record remains blocked
+ok 2 - an approved current instance with an older-instance success record remains blocked
+  ---
+  duration_ms: 17.6606
+  type: 'test'
+  ...
+# Subtest: a newer pending application for the same target cannot borrow an older approved record
+ok 3 - a newer pending application for the same target cannot borrow an older approved record
+  ---
+  duration_ms: 6.6581
+  type: 'test'
+  ...
+# Subtest: all associated targets must succeed; partial state can still validate its own successful target
+ok 4 - all associated targets must succeed; partial state can still validate its own successful target
+  ---
+  duration_ms: 12.6925
+  type: 'test'
+  ...
+# Subtest: official code divergence, unavailable archive, missing targets and source-only codes fail closed
+ok 5 - official code divergence, unavailable archive, missing targets and source-only codes fail closed
+  ---
+  duration_ms: 7.5979
+  type: 'test'
+  ...
+# Subtest: approval and backfill do not skip construction, and later construction completion uses same readiness
+ok 6 - approval and backfill do not skip construction, and later construction completion uses same readiness
+  ---
+  duration_ms: 4.7516
+  type: 'test'
+  ...
+# Subtest: prior real execution protects task and snapshot despite missing new approval proof
+ok 7 - prior real execution protects task and snapshot despite missing new approval proof
+  ---
+  duration_ms: 2.8194
+  type: 'test'
+  ...
+# Subtest: cancelled, completed and acceptance tasks cannot be revived by a completed backfill
+ok 8 - cancelled, completed and acceptance tasks cannot be revived by a completed backfill
+  ---
+  duration_ms: 1.504
+  type: 'test'
+  ...
+# Subtest: optimistic reconciliation does not overwrite a concurrent new role or status
+ok 9 - optimistic reconciliation does not overwrite a concurrent new role or status
+  ---
+  duration_ms: 3.269
+  type: 'test'
+  ...
+# Subtest: unverifiable success proof is blocked: unknown backfill evidence version
+ok 10 - unverifiable success proof is blocked: unknown backfill evidence version
+  ---
+  duration_ms: 2.6339
+  type: 'test'
+  ...
+# Subtest: unverifiable success proof is blocked: payload main ID disagrees with explicit Base reference
+ok 11 - unverifiable success proof is blocked: payload main ID disagrees with explicit Base reference
+  ---
+  duration_ms: 1.4939
+  type: 'test'
+  ...
+# Subtest: unverifiable success proof is blocked: result is labelled as an extension despite being the main target
+ok 12 - unverifiable success proof is blocked: result is labelled as an extension despite being the main target
+  ---
+  duration_ms: 1.1289
+  type: 'test'
+  ...
+# Subtest: unverifiable success proof is blocked: result cites an unrelated approval widget
+ok 13 - unverifiable success proof is blocked: result cites an unrelated approval widget
+  ---
+  duration_ms: 0.9805
+  type: 'test'
+  ...
+# Subtest: legacy procedure record without snapshot preserves actual pre-existing execution
+ok 14 - legacy procedure record without snapshot preserves actual pre-existing execution
+  ---
+  duration_ms: 1.8577
+  type: 'test'
+  ...
+# Subtest: a changed approval or a newly divergent formal value is rechecked under ticket coordination
+ok 15 - a changed approval or a newly divergent formal value is rechecked under ticket coordination
+  ---
+  duration_ms: 5.7616
+  type: 'test'
+  ...
+# Subtest: actual debugging command endpoint blocks formal execution actions without a ready approval
+ok 16 - actual debugging command endpoint blocks formal execution actions without a ready approval
+  ---
+  duration_ms: 149.9328
+  type: 'test'
+  ...
+# Subtest: waiting approval permits preparation saves without starting debugging or bypassing readiness
+ok 17 - waiting approval permits preparation saves without starting debugging or bypassing readiness
+  ---
+  duration_ms: 40.2316
+  type: 'test'
+  ...
+# Subtest: actual debugging appointment remains available, waiting GET stays read-only, and permission denial wins
+ok 18 - actual debugging appointment remains available, waiting GET stays read-only, and permission denial wins
+  ---
+  duration_ms: 75.5695
+  type: 'test'
+  ...
+# Subtest: actual PC filtering, H5 list and H5 detail project the same waiting and ready status without GET writes
+ok 19 - actual PC filtering, H5 list and H5 detail project the same waiting and ready status without GET writes
+  ---
+  duration_ms: 29.4005
+  type: 'test'
+  ...
+# Subtest: explicit preparation drafts do not bypass readiness, while legacy and actual execution remain protected
+ok 20 - explicit preparation drafts do not bypass readiness, while legacy and actual execution remain protected
+  ---
+  duration_ms: 3.813
+  type: 'test'
+  ...
+# Subtest: current APPROVED and confirmed formal ParkCode makes preparation ready without GET writes
+ok 21 - current APPROVED and confirmed formal ParkCode makes preparation ready without GET writes
+  ---
+  duration_ms: 24.9366
+  type: 'test'
+  ...
+# Subtest: approval pending, rejected, canceled, old instance, failed write and changed code fail closed
+ok 22 - approval pending, rejected, canceled, old instance, failed write and changed code fail closed
+  ---
+  duration_ms: 293.9269
+  type: 'test'
+  ...
+# Subtest: formal missing, foreign project, demo or source failure cannot use application code
+ok 23 - formal missing, foreign project, demo or source failure cannot use application code
+  ---
+  duration_ms: 4.579
+  type: 'test'
+  ...
+# Subtest: newer related pending request blocks historical approval, unrelated applications do not qualify
+ok 24 - newer related pending request blocks historical approval, unrelated applications do not qualify
+  ---
+  duration_ms: 2.286
+  type: 'test'
+  ...
+# Subtest: waiting explanation uses the official subsystem name with an ordinal fallback and retains diagnostic target ID
+ok 25 - waiting explanation uses the official subsystem name with an ordinal fallback and retains diagnostic target ID
+  ---
+  duration_ms: 2.7454
+  type: 'test'
+  ...
+# Subtest: each associated main and extension requires its own matching successful target evidence
+ok 26 - each associated main and extension requires its own matching successful target evidence
+  ---
+  duration_ms: 5.0167
+  type: 'test'
+  ...
+# Subtest: unassociated state precedes construction gate, completion cannot be bypassed by approval
+ok 27 - unassociated state precedes construction gate, completion cannot be bypassed by approval
+  ---
+  duration_ms: 3.7593
+  type: 'test'
+  ...
+# Subtest: real execution or terminal states preserve progress; legacy in_progress without facts waits
+ok 28 - real execution or terminal states preserve progress; legacy in_progress without facts waits
+  ---
+  duration_ms: 29.2914
+  type: 'test'
+  ...
+# Subtest: reconciliation is idempotent and changes only status/version/log; a concurrent winner is preserved
+ok 29 - reconciliation is idempotent and changes only status/version/log; a concurrent winner is preserved
+  ---
+  duration_ms: 13.1981
+  type: 'test'
+  ...
+# Subtest: reverse event order and temporary official failure can recover without repeating authorization
+ok 30 - reverse event order and temporary official failure can recover without repeating authorization
+  ---
+  duration_ms: 333.2422
+  type: 'test'
+  ...
+# Subtest: round-robin scan proceeds beyond a fixed earliest 100 rows
+ok 31 - round-robin scan proceeds beyond a fixed earliest 100 rows
+  ---
+  duration_ms: 545.5311
+  type: 'test'
+  ...
+# Subtest: construction inspection inherited files and an appointment alone are not actual execution
+ok 32 - construction inspection inherited files and an appointment alone are not actual execution
+  ---
+  duration_ms: 0.7671
+  type: 'test'
+  ...
+# Subtest: actual debugging command rejects an unapproved start and keeps ordinary permissions first
+ok 33 - actual debugging command rejects an unapproved start and keeps ordinary permissions first
+  ---
+  duration_ms: 7446.2238
+  type: 'test'
+  ...
+# Subtest: construction transition uses approved readiness without reusing the incomplete construction snapshot
+ok 34 - construction transition uses approved readiness without reusing the incomplete construction snapshot
+  ---
+  duration_ms: 817.0312
+  type: 'test'
+  ...
+# Subtest: approved backfill coordinates affected targets only after its transaction commits
+ok 35 - approved backfill coordinates affected targets only after its transaction commits
+  ---
+  duration_ms: 210.1988
+  type: 'test'
+  ...
+# Subtest: unassociated preparation saves fields and files, reloads history and retries idempotently without execution
+ok 36 - unassociated preparation saves fields and files, reloads history and retries idempotently without execution
+  ---
+  duration_ms: 71.7919
+  type: 'test'
+  ...
+# Subtest: formal actions, foreign files, readonly actors and stale versions remain rejected
+ok 37 - formal actions, foreign files, readonly actors and stale versions remain rejected
+  ---
+  duration_ms: 22.1599
+  type: 'test'
+  ...
+# Subtest: two trips retain four independent points, save snapshots, attachments, actor and task progress
+ok 38 - two trips retain four independent points, save snapshots, attachments, actor and task progress
+  ---
+  duration_ms: 239.7105
+  type: 'test'
+  ...
+# Subtest: legacy saves show an empty explanation, a stable ordinal, and the actual then-current draft
+ok 39 - legacy saves show an empty explanation, a stable ordinal, and the actual then-current draft
+  ---
+  duration_ms: 9.8378
+  type: 'test'
+  ...
+# Subtest: review return retains past saves; receipt only permits travel, reviewer and assistant cannot write
+ok 40 - review return retains past saves; receipt only permits travel, reviewer and assistant cannot write
+  ---
+  duration_ms: 191.4651
+  type: 'test'
+  ...
+# Subtest: concurrent matching deliveries append once; two distinct saves on one revision preserve the winner
+ok 41 - concurrent matching deliveries append once; two distinct saves on one revision preserve the winner
+  ---
+  duration_ms: 13.3561
+  type: 'test'
+  ...
+# Subtest: old order-level return is attributed only to a provable visit
+ok 42 - old order-level return is attributed only to a provable visit
+  ---
+  duration_ms: 16.0327
+  type: 'test'
+  ...
+# Subtest: final receipt locks draft but allows explicit located checkout and return with no new save
+ok 43 - final receipt locks draft but allows explicit located checkout and return with no new save
+  ---
+  duration_ms: 32.6277
+  type: 'test'
+  ...
+# Subtest: manual missing punches preserve original facts, order across midnight and visit locks
+ok 44 - manual missing punches preserve original facts, order across midnight and visit locks
+  ---
+  duration_ms: 108.9114
+  type: 'test'
+  ...
+# Subtest: missing arrival belongs to an existing departure, has no coordinates and supports the next visit
+ok 45 - missing arrival belongs to an existing departure, has no coordinates and supports the next visit
+  ---
+  duration_ms: 19.0905
+  type: 'test'
+  ...
+# Subtest: hours are personal, versioned and hidden from normal execution and customers
+ok 46 - hours are personal, versioned and hidden from normal execution and customers
+  ---
+  duration_ms: 25.3705
+  type: 'test'
+  ...
+# Subtest: 项目关联/待施工两种时点：通知准确个人、具体工单和H5任务，重复调用不重发
+ok 47 - 项目关联/待施工两种时点：通知准确个人、具体工单和H5任务，重复调用不重发
+  ---
+  duration_ms: 73.7259
+  type: 'test'
+  ...
+# Subtest: 移动工单详情：调试本人可查看资料，施工任务只对本工单施工人开放
+ok 48 - 移动工单详情：调试本人可查看资料，施工任务只对本工单施工人开放
+  ---
+  duration_ms: 52.6101
+  type: 'test'
+  ...
+# Subtest: 无需调试不通知；待派单不提前通知；失败有退避且可重试，改派后旧任务取消
+ok 49 - 无需调试不通知；待派单不提前通知；失败有退避且可重试，改派后旧任务取消
+  ---
+  duration_ms: 13.7864
+  type: 'test'
+  ...
+# Subtest: 线上指定苏柳方；客户模板指定四级地址匹配的项目负责人
+ok 50 - 线上指定苏柳方；客户模板指定四级地址匹配的项目负责人
+  ---
+  duration_ms: 7.3586
+  type: 'test'
+  ...
+# Subtest: 施工转派通知只认当前施工服务商，不受调试服务商影响
+ok 51 - 施工转派通知只认当前施工服务商，不受调试服务商影响
+  ---
+  duration_ms: 4.7899
+  type: 'test'
+  ...
+# Subtest: 线上验收新旧待办均不发卡，失败旧任务也不重发；线下客户模板通知照常
+ok 52 - 线上验收新旧待办均不发卡，失败旧任务也不重发；线下客户模板通知照常
+  ---
+  duration_ms: 15.2883
+  type: 'test'
+  ...
+# Subtest: 验收：草稿不推进、必填附件、版本及目录校验、指定人员权限、提交后完成且幂等
+ok 53 - 验收：草稿不推进、必填附件、版本及目录校验、指定人员权限、提交后完成且幂等
+  ---
+  duration_ms: 36.8644
+  type: 'test'
+  ...
+# Subtest: 调试期间指定验收人提前暂存，阶段流转保留附件备注且只有验收阶段可提交
+ok 54 - 调试期间指定验收人提前暂存，阶段流转保留附件备注且只有验收阶段可提交
+  ---
+  duration_ms: 179.7664
+  type: 'test'
+  ...
+# Subtest: 调试完成边界：内部客户回传和外派审核通过才启动验收，审核退回不通知
+ok 55 - 调试完成边界：内部客户回传和外派审核通过才启动验收，审核退回不通知
+  ---
+  duration_ms: 120.8387
+  type: 'test'
+  ...
+# Subtest: 协助调试服务商：每次明确提交均发新卡，同人和原调试人员均发送，旧版本拒绝；协助只读、转派补发保持独立
+ok 56 - 协助调试服务商：每次明确提交均发新卡，同人和原调试人员均发送，旧版本拒绝；协助只读、转派补发保持独立
+  ---
+  duration_ms: 92.0477
+  type: 'test'
+  ...
+# Subtest: 派单面板权限：协助派单人人可用；转派通知仅管理人员或本工单施工服务商（与后端拒绝条件一致）
+ok 57 - 派单面板权限：协助派单人人可用；转派通知仅管理人员或本工单施工服务商（与后端拒绝条件一致）
+  ---
+  duration_ms: 12.903
+  type: 'test'
+  ...
+# Subtest: 调试转派通知补发：首次排队、已发送后重新排队且uuid不同、待发送/失败中不重复排队、首次uuid与历史一致
+ok 58 - 调试转派通知补发：首次排队、已发送后重新排队且uuid不同、待发送/失败中不重复排队、首次uuid与历史一致
+  ---
+  duration_ms: 20.4125
+  type: 'test'
+  ...
+# Subtest: construction 到场时间更正保留原始记录和历史，按权限、版本及到访锁定，不推进或重发
+ok 59 - construction 到场时间更正保留原始记录和历史，按权限、版本及到访锁定，不推进或重发
+  ---
+  duration_ms: 103.6181
+  type: 'test'
+  ...
+# Subtest: debugging 到场时间更正保留原始记录和历史，按权限、版本及到访锁定，不推进或重发
+ok 60 - debugging 到场时间更正保留原始记录和历史，按权限、版本及到访锁定，不推进或重发
+  ---
+  duration_ms: 67.3564
+  type: 'test'
+  ...
+# Subtest: H5合同上下文实际读取失败时显示具体原因、清空旧要求并允许重试
+ok 61 - H5合同上下文实际读取失败时显示具体原因、清空旧要求并允许重试
+  ---
+  duration_ms: 171.6791
+  type: 'test'
+  ...
+# Subtest: H5真实合同上下文正常时展示无歧义要求
+ok 62 - H5真实合同上下文正常时展示无歧义要求
+  ---
+  duration_ms: 5.6926
+  type: 'test'
+  ...
+# Subtest: H5上下文存在未细分的验收要求时仍回填已有合同字段，不报来源不完整
+ok 63 - H5上下文存在未细分的验收要求时仍回填已有合同字段，不报来源不完整
+  ---
+  duration_ms: 4.698
+  type: 'test'
+  ...
+# Subtest: H5历史remote合同回填需调试并归一为onsite，独立验收要求保留
+ok 64 - H5历史remote合同回填需调试并归一为onsite，独立验收要求保留
+  ---
+  duration_ms: 5.7737
+  type: 'test'
+  ...
+# Subtest: H5提交前合同不存在时保留具体错误且绝不发起建单POST
+ok 65 - H5提交前合同不存在时保留具体错误且绝不发起建单POST
+  ---
+  duration_ms: 3.5895
+  type: 'test'
+  ...
+# Subtest: pending approval does not write a formal subsystem code
+ok 66 - pending approval does not write a formal subsystem code
+  ---
+  duration_ms: 141.8794
+  type: 'test'
+  ...
+# Subtest: approval transition triggers actual backfill and leaves the license pending issuance
+ok 67 - approval transition triggers actual backfill and leaves the license pending issuance
+  ---
+  duration_ms: 59.5999
+  type: 'test'
+  ...
+# Subtest: unchanged approved status still compensates previously failed backfill
+ok 68 - unchanged approved status still compensates previously failed backfill
+  ---
+  duration_ms: 4.7217
+  type: 'test'
+  ...
+# Subtest: a changed instance during the API request must not write a formal target
+ok 69 - a changed instance during the API request must not write a formal target
+  ---
+  duration_ms: 1.6797
+  type: 'test'
+  ...
+# Subtest: terminal local state 3 is not reopened by a delayed approval response
+ok 70 - terminal local state 3 is not reopened by a delayed approval response
+  ---
+  duration_ms: 1.4408
+  type: 'test'
+  ...
+# Subtest: terminal local state 6 is not reopened by a delayed approval response
+ok 71 - terminal local state 6 is not reopened by a delayed approval response
+  ---
+  duration_ms: 1.0732
+  type: 'test'
+  ...
+# Subtest: explicit sync retries approved missing work after its source is corrected
+ok 72 - explicit sync retries approved missing work after its source is corrected
+  ---
+  duration_ms: 2.8109
+  type: 'test'
+  ...
+# Subtest: explicit sync retries approved conflict work after its source is corrected
+ok 73 - explicit sync retries approved conflict work after its source is corrected
+  ---
+  duration_ms: 2.0231
+  type: 'test'
+  ...
+# Subtest: explicit sync retries approved blocked work after its source is corrected
+ok 74 - explicit sync retries approved blocked work after its source is corrected
+  ---
+  duration_ms: 3.5456
+  type: 'test'
+  ...
+# Subtest: batch compensation advances beyond persistent failures to later pending work
+ok 75 - batch compensation advances beyond persistent failures to later pending work
+  ---
+  duration_ms: 67.3951
+  type: 'test'
+  ...
+# Subtest: unchanged pending approvals rotate so later applicants still receive automatic status checks
+ok 76 - unchanged pending approvals rotate so later applicants still receive automatic status checks
+  ---
+  duration_ms: 10.5479
+  type: 'test'
+  ...
+# [Nest] 36192  - 2026/12/16 21:14:03    WARN [LicenseParkCodeBackfillService] 回填正式子系统ParkCode失败：target=recMain apply=c8e22efd-bacb-4220-b51c-450b71d52395
+# Subtest: writes the main and each extension target, then reads the approved codes back
+ok 77 - writes the main and each extension target, then reads the approved codes back
+  ---
+  duration_ms: 18.4592
+  type: 'test'
+  ...
+# Subtest: repeat processing is idempotent and does not duplicate logs
+ok 78 - repeat processing is idempotent and does not duplicate logs
+  ---
+  duration_ms: 86.5021
+  type: 'test'
+  ...
+# Subtest: a different existing official code stays untouched and is marked as a conflict
+ok 79 - a different existing official code stays untouched and is marked as a conflict
+  ---
+  duration_ms: 6.5662
+  type: 'test'
+  ...
+# Subtest: missing or placeholder approval codes never overwrite or invent an official value
+ok 80 - missing or placeholder approval codes never overwrite or invent an official value
+  ---
+  duration_ms: 2.5764
+  type: 'test'
+  ...
+# Subtest: reordered or renamed extension rows are blocked instead of crossing targets
+ok 81 - reordered or renamed extension rows are blocked instead of crossing targets
+  ---
+  duration_ms: 2.4516
+  type: 'test'
+  ...
+# Subtest: a write failure retries later through the already-written Base value and does not add another log
+ok 82 - a write failure retries later through the already-written Base value and does not add another log
+  ---
+  duration_ms: 7.0045
+  type: 'test'
+  ...
+# Subtest: a stale approval row cannot save its result over a resubmitted application
+ok 83 - a stale approval row cannot save its result over a resubmitted application
+  ---
+  duration_ms: 6.7428
+  type: 'test'
+  ...
+# Subtest: Chinese project text in the code field stays missing while valid extension targets proceed
+ok 84 - Chinese project text in the code field stays missing while valid extension targets proceed
+  ---
+  duration_ms: 20.7694
+  type: 'test'
+  ...
+# Subtest: invalid or duplicate extension targets remain visible and do not receive a write
+ok 85 - invalid or duplicate extension targets remain visible and do not receive a write
+  ---
+  duration_ms: 13.9398
+  type: 'test'
+  ...
+# Subtest: a non-approved current instance cannot write any target
+ok 86 - a non-approved current instance cannot write any target
+  ---
+  duration_ms: 2.4691
+  type: 'test'
+  ...
+# Subtest: Base writes survive a failed local confirmation and are reconciled without duplicate writes
+ok 87 - Base writes survive a failed local confirmation and are reconciled without duplicate writes
+  ---
+  duration_ms: 11.2598
+  type: 'test'
+  ...
+# Subtest: requiresAutomaticWork compensates approved failed work and ignores completed terminal work
+ok 88 - requiresAutomaticWork compensates approved failed work and ignores completed terminal work
+  ---
+  duration_ms: 11.5448
+  type: 'test'
+  ...
+# Subtest: controlled Base write uses the subsystem table, one field and verifies the readback
+ok 89 - controlled Base write uses the subsystem table, one field and verifies the readback
+  ---
+  duration_ms: 13.5061
+  type: 'test'
+  ...
+# Subtest: reconciliation of an already-written target also invalidates old directory caches
+ok 90 - reconciliation of an already-written target also invalidates old directory caches
+  ---
+  duration_ms: 1.4022
+  type: 'test'
+  ...
+# Subtest: 管理列表直接返回本单服务地址，历史或异常字段回退已有地址且不阻塞读取
+ok 91 - 管理列表直接返回本单服务地址，历史或异常字段回退已有地址且不阻塞读取
+  ---
+  duration_ms: 7.7939
+  type: 'test'
+  ...
+# Subtest: 本人上下文使用真实绑定人员并保留管理权限边界，未绑定不返回演示身份
+ok 92 - 本人上下文使用真实绑定人员并保留管理权限边界，未绑定不返回演示身份
+  ---
+  duration_ms: 4.6052
+  type: 'test'
+  ...
+# Subtest: 本人任务列表给手机卡片提供实际施工时间和联系人，旧单保留联系人且不查询整单来源
+ok 93 - 本人任务列表给手机卡片提供实际施工时间和联系人，旧单保留联系人且不查询整单来源
+  ---
+  duration_ms: 18.9199
+  type: 'test'
+  ...
+# Subtest: 验收候选工单使用逐个 UUID 参数，空候选不扩大列表范围
+ok 94 - 验收候选工单使用逐个 UUID 参数，空候选不扩大列表范围
+  ---
+  duration_ms: 9.4921
+  type: 'test'
+  ...
+# Subtest: 合同号保持完整字符，去重排序，固定合同系统域名，不采用底表任意链接
+ok 95 - 合同号保持完整字符，去重排序，固定合同系统域名，不采用底表任意链接
+  ---
+  duration_ms: 32.0596
+  type: 'test'
+  ...
+# Subtest: 超过100份合同完整分批，不截断或丢失合同号
+ok 96 - 超过100份合同完整分批，不截断或丢失合同号
+  ---
+  duration_ms: 5.1574
+  type: 'test'
+  ...
+# Subtest: 明确项目来源优先，合同相同也不能把其他项目的责任拉入
+ok 97 - 明确项目来源优先，合同相同也不能把其他项目的责任拉入
+  ---
+  duration_ms: 0.9134
+  type: 'test'
+  ...
+# Subtest: 有明确项目合同关系时仅按关系匹配，无关系时合同号精确匹配
+ok 98 - 有明确项目合同关系时仅按关系匹配，无关系时合同号精确匹配
+  ---
+  duration_ms: 0.5613
+  type: 'test'
+  ...
+# Subtest: 读取子系统排除错误反向关系，不能仅凭项目名称归集
+ok 99 - 读取子系统排除错误反向关系，不能仅凭项目名称归集
+  ---
+  duration_ms: 4.92
+  type: 'test'
+  ...
+# Subtest: 历史责任无需合同也能读到，保持待核实，不调用整库搜索，不泄漏来源字段
+ok 100 - 历史责任无需合同也能读到，保持待核实，不调用整库搜索，不泄漏来源字段
+  ---
+  duration_ms: 1.6964
+  type: 'test'
+  ...
+# Subtest: 评审子系统准备不新建SQL主档，也不通过普通保存绕过正式关联
+ok 101 - 评审子系统准备不新建SQL主档，也不通过普通保存绕过正式关联
+  ---
+  duration_ms: 62.3705
+  type: 'test'
+  ...
+# Subtest: 正式子系统 停车收费系统 使用对应设备资料且不依赖方案
+ok 102 - 正式子系统 停车收费系统 使用对应设备资料且不依赖方案
+  ---
+  duration_ms: 96.4989
+  type: 'test'
+  ...
+# Subtest: 正式子系统 车位引导系统 使用对应设备资料且不依赖方案
+ok 103 - 正式子系统 车位引导系统 使用对应设备资料且不依赖方案
+  ---
+  duration_ms: 1.2718
+  type: 'test'
+  ...
+# Subtest: 正式子系统 路边停车系统 使用对应设备资料且不依赖方案
+ok 104 - 正式子系统 路边停车系统 使用对应设备资料且不依赖方案
+  ---
+  duration_ms: 1.7224
+  type: 'test'
+  ...
+# Subtest: 正式子系统 人行门禁系统 使用对应设备资料且不依赖方案
+ok 105 - 正式子系统 人行门禁系统 使用对应设备资料且不依赖方案
+  ---
+  duration_ms: 1.6769
+  type: 'test'
+  ...
+# Subtest: 明确历史别名可过渡，空值未知及显式软件系统冲突不默认套模板
+ok 106 - 明确历史别名可过渡，空值未知及显式软件系统冲突不默认套模板
+  ---
+  duration_ms: 1.0271
+  type: 'test'
+  ...
+# Subtest: 真实调试GET展示旧新模板差异，保留旧附件且不自动制造完成状态
+ok 107 - 真实调试GET展示旧新模板差异，保留旧附件且不自动制造完成状态
+  ---
+  duration_ms: 192.5569
+  type: 'test'
+  ...
+# Subtest: 已提交旧快照按旧分类只读显示，不受正式档案新分类覆盖
+ok 108 - 已提交旧快照按旧分类只读显示，不受正式档案新分类覆盖
+  ---
+  duration_ms: 4.6724
+  type: 'test'
+  ...
+# Subtest: 新提交的模板快照在档案后来改分类后保持不变
+ok 109 - 新提交的模板快照在档案后来改分类后保持不变
+  ---
+  duration_ms: 4.1871
+  type: 'test'
+  ...
+# Subtest: 真实回单持久化模板快照，之后方案或软件系统变化不重写提交事实
+ok 110 - 真实回单持久化模板快照，之后方案或软件系统变化不重写提交事实
+  ---
+  duration_ms: 14.2515
+  type: 'test'
+  ...
+# Subtest: 新流程保存模板基线后方案改变不产生模板变更或重新要求完成
+ok 111 - 新流程保存模板基线后方案改变不产生模板变更或重新要求完成
+  ---
+  duration_ms: 9.7835
+  type: 'test'
+  ...
+# Subtest: 历史已提交出入口模板恢复后清除新分类缺项，审核读取与原影像校验一致
+ok 112 - 历史已提交出入口模板恢复后清除新分类缺项，审核读取与原影像校验一致
+  ---
+  duration_ms: 8.89
+  type: 'test'
+  ...
+# Subtest: 历史模板恢复时重新校验旧类别并保留归属和档案读取错误
+ok 113 - 历史模板恢复时重新校验旧类别并保留归属和档案读取错误
+  ---
+  duration_ms: 11.8518
+  type: 'test'
+  ...
+# Subtest: authenticated controller GET uses canonical catalog filters, search and cursor; PUT roundtrip advances once and logs readable audit
+ok 114 - authenticated controller GET uses canonical catalog filters, search and cursor; PUT roundtrip advances once and logs readable audit
+  ---
+  duration_ms: 168.3502
+  type: 'test'
+  ...
+# Subtest: grid task owner can prepare formal subsystems before construction dispatch without advancing construction or replacing its worker
+ok 115 - grid task owner can prepare formal subsystems before construction dispatch without advancing construction or replacing its worker
+  ---
+  duration_ms: 12.9292
+  type: 'test'
+  ...
+# Subtest: early grid preparation does not authorize unrelated users, transferred debug owner, stale grid identity or terminal tickets
+ok 116 - early grid preparation does not authorize unrelated users, transferred debug owner, stale grid identity or terminal tickets
+  ---
+  duration_ms: 15.317
+  type: 'test'
+  ...
+# Subtest: construction early preparation requires a genuine new grid task marker; legacy, voided, unknown and malformed jobs remain locked
+ok 117 - construction early preparation requires a genuine new grid task marker; legacy, voided, unknown and malformed jobs remain locked
+  ---
+  duration_ms: 150.1268
+  type: 'test'
+  ...
+# Subtest: permission projection agrees with association GET across early construction, approval waiting, actual work and terminal states
+ok 118 - permission projection agrees with association GET across early construction, approval waiting, actual work and terminal states
+  ---
+  duration_ms: 29.529
+  type: 'test'
+  ...
+# Subtest: preparation snapshots allow later association and preserve drafts, actual visits still lock
+ok 119 - preparation snapshots allow later association and preserve drafts, actual visits still lock
+  ---
+  duration_ms: 158.9528
+  type: 'test'
+  ...
+# Subtest: merged grid construction preparation snapshot preserves draft, files and history through association; a real visit still freezes edits despite preparation marker
+ok 120 - merged grid construction preparation snapshot preserves draft, files and history through association; a real visit still freezes edits despite preparation marker
+  ---
+  duration_ms: 60.7016
+  type: 'test'
+  ...
+# Subtest: owner, assistant, unrelated and managers are authorized on server; transfer and disabled identity revoke writes
+ok 121 - owner, assistant, unrelated and managers are authorized on server; transfer and disabled identity revoke writes
+  ---
+  duration_ms: 28.1272
+  type: 'test'
+  ...
+# Subtest: cross-project, multi-project, demo, unknown software system, deleted formal and forged references cannot be newly associated
+ok 122 - cross-project, multi-project, demo, unknown software system, deleted formal and forged references cannot be newly associated
+  ---
+  duration_ms: 175.6923
+  type: 'test'
+  ...
+# Subtest: solution tags do not control current templates when software type gives a definite software system
+ok 123 - solution tags do not control current templates when software type gives a definite software system
+  ---
+  duration_ms: 68.4586
+  type: 'test'
+  ...
+# Subtest: construction, terminal, receipt, actual draft, completion, checkin and historical execution freeze associations; appointment/departure remain preparation
+ok 124 - construction, terminal, receipt, actual draft, completion, checkin and historical execution freeze associations; appointment/departure remain preparation
+  ---
+  duration_ms: 45.6489
+  type: 'test'
+  ...
+# Subtest: stale revision, phase race, owner transfer race, Base mapping race and conditional update conflict never overwrite
+ok 125 - stale revision, phase race, owner transfer race, Base mapping race and conditional update conflict never overwrite
+  ---
+  duration_ms: 195.6725
+  type: 'test'
+  ...
+# Subtest: audit failure rolls back association, status and revision; commit response performs no external read
+ok 126 - audit failure rolls back association, status and revision; commit response performs no external read
+  ---
+  duration_ms: 13.7754
+  type: 'test'
+  ...
+# Subtest: history preserves UUIDs and drafts, never sends base IDs to UUID lookup; missing/moved/demo formal references stay visible and block completion
+ok 127 - history preserves UUIDs and drafts, never sends base IDs to UUID lookup; missing/moved/demo formal references stay visible and block completion
+  ---
+  duration_ms: 24.588
+  type: 'test'
+  ...
+# Subtest: ordinary save blocks association/count and operator overwrites but permits unrelated edits; SQL creation is closed
+ok 128 - ordinary save blocks association/count and operator overwrites but permits unrelated edits; SQL creation is closed
+  ---
+  duration_ms: 21.7202
+  type: 'test'
+  ...
+# Subtest: legacy remote preparation permits drafts before association and checkin while formal actions require association
+ok 129 - legacy remote preparation permits drafts before association and checkin while formal actions require association
+  ---
+  duration_ms: 165.962
+  type: 'test'
+  ...
+# Subtest: historical debugging handler is owner only when debugStaffId is empty, explicit reassignment wins; construction handler stays read-only
+ok 130 - historical debugging handler is owner only when debugStaffId is empty, explicit reassignment wins; construction handler stays read-only
+  ---
+  duration_ms: 17.3802
+  type: 'test'
+  ...
+# Subtest: unauthorized reads do not reach Base; archive outage leaves selected references visible, readonly avoids candidate requests
+ok 131 - unauthorized reads do not reach Base; archive outage leaves selected references visible, readonly avoids candidate requests
+  ---
+  duration_ms: 11.2077
+  type: 'test'
+  ...
+# Subtest: review fixture requires explicit official selection and preserves existing association as an idempotent view
+ok 132 - review fixture requires explicit official selection and preserves existing association as an idempotent view
+  ---
+  duration_ms: 631.4533
+  type: 'test'
+  ...
+# Subtest: Nest injects canonical reader into fields and association services; real TicketModule explicitly imports its exported Base dependencies
+ok 133 - Nest injects canonical reader into fields and association services; real TicketModule explicitly imports its exported Base dependencies
+  ---
+  duration_ms: 2479.9822
+  type: 'test'
+  ...
+# Subtest: 正式引用有明确来源，旧UUID可读，裸rec或任意字符串不能伪装关联
+ok 134 - 正式引用有明确来源，旧UUID可读，裸rec或任意字符串不能伪装关联
+  ---
+  duration_ms: 23.9545
+  type: 'test'
+  ...
+# Subtest: 出入口与车位引导并存时必须同时收集通道、服务器及引导屏影像
+ok 135 - 出入口与车位引导并存时必须同时收集通道、服务器及引导屏影像
+  ---
+  duration_ms: 3.7434
+  type: 'test'
+  ...
+# Subtest: 出入口与门禁并存时门禁设备要求不被首个分类吞掉
+ok 136 - 出入口与门禁并存时门禁设备要求不被首个分类吞掉
+  ---
+  duration_ms: 1.087
+  type: 'test'
+  ...
+# Subtest: 未明确支持的正式标签不可按名称或默认出入口冒充已就绪
+ok 137 - 未明确支持的正式标签不可按名称或默认出入口冒充已就绪
+  ---
+  duration_ms: 0.7366
+  type: 'test'
+  ...
+# Subtest: 历史引导与路边记录维持原来的照片要求和对象标识
+ok 138 - 历史引导与路边记录维持原来的照片要求和对象标识
+  ---
+  duration_ms: 1.415
+  type: 'test'
+  ...
+# Subtest: 历史对象已不存在时必须保留可阻止执行的档案缺失错误
+ok 139 - 历史对象已不存在时必须保留可阻止执行的档案缺失错误
+  ---
+  duration_ms: 0.4643
+  type: 'test'
+  ...
+# Subtest: 全局目录按项目归属，不提供直接合同关系，授权缺失不阻止展示
+ok 140 - 全局目录按项目归属，不提供直接合同关系，授权缺失不阻止展示
+  ---
+  duration_ms: 9.3384
+  type: 'test'
+  ...
+# Subtest: 项目页和全局目录使用同一套查询，项目过滤不依赖反向字段
+ok 141 - 项目页和全局目录使用同一套查询，项目过滤不依赖反向字段
+  ---
+  duration_ms: 2.7264
+  type: 'test'
+  ...
+# Subtest: 管理读取仍用Base，创建委托窄服务，通用PUT继续拒绝
+ok 142 - 管理读取仍用Base，创建委托窄服务，通用PUT继续拒绝
+  ---
+  duration_ms: 2.1037
+  type: 'test'
+  ...
+# Subtest: Base窄创建只写允许字段，使用稳定独立client_token，禁止授权及手工名称
+ok 143 - Base窄创建只写允许字段，使用稳定独立client_token，禁止授权及手工名称
+  ---
+  duration_ms: 14073.7048
+  type: 'test'
+  ...
+# Subtest: schema断言读取正式软件系统单选枚举，缺字段或不完整分页拒绝
+ok 144 - schema断言读取正式软件系统单选枚举，缺字段或不完整分页拒绝
+  ---
+  duration_ms: 3.5804
+  type: 'test'
+  ...
+# Subtest: 实际创建服务保存正式档案、独立编号和两级软件，不收名称或授权字段
+ok 145 - 实际创建服务保存正式档案、独立编号和两级软件，不收名称或授权字段
+  ---
+  duration_ms: 142.7661
+  type: 'test'
+  ...
+# Subtest: 同项目同软件可多建，同次请求在新服务实例重试仍回同记录和编号
+ok 146 - 同项目同软件可多建，同次请求在新服务实例重试仍回同记录和编号
+  ---
+  duration_ms: 84.0737
+  type: 'test'
+  ...
+# Subtest: 并发新请求获得不同编号，同请求仅外部创建一次
+ok 147 - 并发新请求获得不同编号，同请求仅外部创建一次
+  ---
+  duration_ms: 8.7554
+  type: 'test'
+  ...
+# Subtest: 外部已写入但响应丢失后通过稳定编号恢复，改变同请求资料被拒绝
+ok 148 - 外部已写入但响应丢失后通过稳定编号恢复，改变同请求资料被拒绝
+  ---
+  duration_ms: 11.3178
+  type: 'test'
+  ...
+# Subtest: 响应丢失后的编号恢复保留后续核实与授权，不重复创建或覆盖合法结果
+ok 149 - 响应丢失后的编号恢复保留后续核实与授权，不重复创建或覆盖合法结果
+  ---
+  duration_ms: 7.416
+  type: 'test'
+  ...
+# Subtest: 响应丢失后编号查回仍拒绝项目或软件归属改变，不伪报原请求成功
+ok 150 - 响应丢失后编号查回仍拒绝项目或软件归属改变，不伪报原请求成功
+  ---
+  duration_ms: 17.7262
+  type: 'test'
+  ...
+# Subtest: 真实项目、单项方案和软件组合在保存前校验，额外名称与编码字段被拒
+ok 151 - 真实项目、单项方案和软件组合在保存前校验，额外名称与编码字段被拒
+  ---
+  duration_ms: 6.1389
+  type: 'test'
+  ...
+# Subtest: 历史预留接口与新建共享持久化流水且按原标识幂等
+ok 152 - 历史预留接口与新建共享持久化流水且按原标识幂等
+  ---
+  duration_ms: 12.6686
+  type: 'test'
+  ...
+# Subtest: 项目候选真实目录及四类软件供创建使用，不返回合同或虚拟项目
+ok 153 - 项目候选真实目录及四类软件供创建使用，不返回合同或虚拟项目
+  ---
+  duration_ms: 8.1147
+  type: 'test'
+  ...
+# Subtest: 编号月份使用中国时区，流水超过六位不截断，schema拒绝错误类别
+ok 154 - 编号月份使用中国时区，流水超过六位不截断，schema拒绝错误类别
+  ---
+  duration_ms: 4.0706
+  type: 'test'
+  ...
+# Subtest: 批量历史预留仅一次事务且跨服务重启同键稳定
+ok 155 - 批量历史预留仅一次事务且跨服务重启同键稳定
+  ---
+  duration_ms: 96.5679
+  type: 'test'
+  ...
+# Subtest: 外部回读资料不相符不报告成功，不覆盖错误档案
+ok 156 - 外部回读资料不相符不报告成功，不覆盖错误档案
+  ---
+  duration_ms: 4.0825
+  type: 'test'
+  ...
+# Subtest: full pagination records page counts, terminal cursor and unique IDs without writes
+ok 157 - full pagination records page counts, terminal cursor and unique IDs without writes
+  ---
+  duration_ms: 36.3361
+  type: 'test'
+  ...
+# Subtest: pagination duplicates, missing/repeated tokens, changing totals and incomplete results reject
+ok 158 - pagination duplicates, missing/repeated tokens, changing totals and incomplete results reject
+  ---
+  duration_ms: 4.1093
+  type: 'test'
+  ...
+# Subtest: software aliases are explicit, unknown and ambiguous names remain unmapped
+ok 159 - software aliases are explicit, unknown and ambiguous names remain unmapped
+  ---
+  duration_ms: 1.0321
+  type: 'test'
+  ...
+# Subtest: preview preserves duplicate project/software rows, original values and multi-solutions
+ok 160 - preview preserves duplicate project/software rows, original values and multi-solutions
+  ---
+  duration_ms: 135.2353
+  type: 'test'
+  ...
+# Subtest: unknown software, missing/multiple project, conflicting classification and malformed/duplicate numbers are exceptions
+ok 161 - unknown software, missing/multiple project, conflicting classification and malformed/duplicate numbers are exceptions
+  ---
+  duration_ms: 12.3561
+  type: 'test'
+  ...
+# Subtest: tampered plan content rejects before data operations
+ok 162 - tampered plan content rejects before data operations
+  ---
+  duration_ms: 2.0072
+  type: 'test'
+  ...
+# Subtest: execute reserves shared numbers and changes only the two permitted fields
+ok 163 - execute reserves shared numbers and changes only the two permitted fields
+  ---
+  duration_ms: 89.7368
+  type: 'test'
+  ...
+# Subtest: checkpoint resumes after committed response loss without reallocation or rewriting
+ok 164 - checkpoint resumes after committed response loss without reallocation or rewriting
+  ---
+  duration_ms: 6.8502
+  type: 'test'
+  ...
+# Subtest: failure before commit is retryable and uses the persisted same reservation
+ok 165 - failure before commit is retryable and uses the persisted same reservation
+  ---
+  duration_ms: 5.4833
+  type: 'test'
+  ...
+# Subtest: unavailable readback stops before later records and preserves uncertainty
+ok 166 - unavailable readback stops before later records and preserves uncertainty
+  ---
+  duration_ms: 5.0468
+  type: 'test'
+  ...
+# Subtest: latest data and a concurrent change during allocation are never overwritten
+ok 167 - latest data and a concurrent change during allocation are never overwritten
+  ---
+  duration_ms: 3.1296
+  type: 'test'
+  ...
+# Subtest: targeted restore only undoes this run and rejects later user changes
+ok 168 - targeted restore only undoes this run and rejects later user changes
+  ---
+  duration_ms: 5.6141
+  type: 'test'
+  ...
+# Subtest: an already numbered and classified row is unchanged, no reservation is made
+ok 169 - an already numbered and classified row is unchanged, no reservation is made
+  ---
+  duration_ms: 1.5835
+  type: 'test'
+  ...
+# Subtest: restore recovers a committed update whose transport response was lost
+ok 170 - restore recovers a committed update whose transport response was lost
+  ---
+  duration_ms: 3.5391
+  type: 'test'
+  ...
+# Subtest: batch execution uses a shared reservation batch, preserves old fields and is idempotent
+ok 171 - batch execution uses a shared reservation batch, preserves old fields and is idempotent
+  ---
+  duration_ms: 1112.8091
+  type: 'test'
+  ...
+# Subtest: partial batch commit is recovered by each readback and unfinished rows can resume
+ok 172 - partial batch commit is recovered by each readback and unfinished rows can resume
+  ---
+  duration_ms: 10.2225
+  type: 'test'
+  ...
+# Subtest: SDK adapter keeps preview read-only
+ok 173 - SDK adapter keeps preview read-only
+  ---
+  duration_ms: 2801.793
+  type: 'test'
+  ...
+# Subtest: SDK adapter posts batch reservations through the authenticated application route
+ok 174 - SDK adapter posts batch reservations through the authenticated application route
+  ---
+  duration_ms: 366.9758
+  type: 'test'
+  ...
+# Subtest: SDK batch patch refuses original-field conflicts and sends only permitted deltas
+ok 175 - SDK batch patch refuses original-field conflicts and sends only permitted deltas
+  ---
+  duration_ms: 3.1852
+  type: 'test'
+  ...
+# Subtest: CLI rejects ambiguous commands or malformed flags before any data access
+ok 176 - CLI rejects ambiguous commands or malformed flags before any data access
+  ---
+  duration_ms: 0.8368
+  type: 'test'
+  ...
+# Subtest: 同项目同软件两条记录用独立编号展示但保留原ID和名称
+ok 177 - 同项目同软件两条记录用独立编号展示但保留原ID和名称
+  ---
+  duration_ms: 4.0972
+  type: 'test'
+  ...
+# Subtest: 尚未分号的历史记录明确待补，原标识尾部可区分且不伪造编号
+ok 178 - 尚未分号的历史记录明确待补，原标识尾部可区分且不伪造编号
+  ---
+  duration_ms: 1.6099
+  type: 'test'
+  ...
+# Subtest: 整单和手机共用ParkCode展示同时保留编号、软件分类和历史值
+ok 179 - 整单和手机共用ParkCode展示同时保留编号、软件分类和历史值
+  ---
+  duration_ms: 134.1171
+  type: 'test'
+  ...
+# Subtest: 历史记录无编号和当前无关联各自明确展示
+ok 180 - 历史记录无编号和当前无关联各自明确展示
+  ---
+  duration_ms: 95.3984
+  type: 'test'
+  ...
+1..180
+# tests 180
+# suites 0
+# pass 180
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 35196.3128

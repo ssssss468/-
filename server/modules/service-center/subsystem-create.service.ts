@@ -115,7 +115,7 @@ export class SubsystemCreateService {
     // Commit the request payload before making the external request. An uncertain external
     // result therefore keeps both its number and its payload bound to the original request.
     await this.db.transaction(async transaction => {
-      await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${key}))`);
+      await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${key}))::text AS locked`);
       const [row] = await transaction.select().from(sysParam).where(eq(sysParam.paramKey, key)).limit(1);
       if (row && (JSON.parse(row.paramValue) as CreateJob).hash !== hash)
         throw new ConflictException('本次提交内容已经改变，请取消后重新创建');
@@ -125,7 +125,7 @@ export class SubsystemCreateService {
       });
     });
     return this.db.transaction(async transaction => {
-      await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${key}))`);
+      await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${key}))::text AS locked`);
       const [saved] = await transaction.select().from(sysParam).where(eq(sysParam.paramKey, key)).limit(1);
       const job = JSON.parse(saved.paramValue) as CreateJob;
       if (job.hash !== hash) throw new ConflictException('本次提交内容已经改变，请重新创建');
