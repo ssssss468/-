@@ -9,7 +9,7 @@ import {deliveryRequirementVisibility} from '@shared/delivery-source/requirement
 import {mobileTaskProgress} from '@shared/delivery-source/mobile-task-progress';
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@client/src/delivery/legacy/components/ui/dialog';
 import AcceptanceExecutionPanel from './components/AcceptanceExecutionPanel';
-import {useEffect,useState} from 'react';import {Link,useNavigate,useParams,useSearchParams} from 'react-router-dom';import {useQuery,useQueryClient} from '@tanstack/react-query';import {axiosForBackend as http} from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';import type {TicketDetail} from '@shared/delivery-source/api.interface';import {Button} from '@client/src/delivery/legacy/components/ui/button';import {Input} from '@client/src/delivery/legacy/components/ui/input';import BriefingPanel from './components/BriefingPanel';import ConstructionExecutionPanel from '../ticket-detail/ConstructionExecutionPanel';import DebuggingExecutionPanel from './components/DebuggingExecutionPanel';import {getErrorMessage} from '@client/src/delivery/legacy/utils/api-error';
+import {useEffect,useRef,useState} from 'react';import {Link,useNavigate,useParams,useSearchParams} from 'react-router-dom';import {useQuery,useQueryClient} from '@tanstack/react-query';import {axiosForBackend as http} from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';import type {TicketDetail} from '@shared/delivery-source/api.interface';import {Button} from '@client/src/delivery/legacy/components/ui/button';import {Input} from '@client/src/delivery/legacy/components/ui/input';import BriefingPanel from './components/BriefingPanel';import ConstructionExecutionPanel from '../ticket-detail/ConstructionExecutionPanel';import DebuggingExecutionPanel from './components/DebuggingExecutionPanel';import {getErrorMessage} from '@client/src/delivery/legacy/utils/api-error';
 interface Work{ sceneLabel?:string;sceneId?:string;id:string;ticketNo:string;projectName:string|null;serviceAddress:string|null;createdAt:string;tasks:{id:string;label:string;complete?:boolean;progress?:string;skipped?:boolean}[];context:TicketDetail;info?:MobileWorkInfo; }
 interface MobileIdentity {userId:string;staffId:string|null;staffName:string|null;canManage:boolean;}
 const visibleWork=(work:Work):Work=>({...work,tasks:work.tasks.filter(task=>!task.skipped)});
@@ -22,6 +22,7 @@ function preferredTask(tasks:Work['tasks'],task:string,category:string) {
 }
 export interface ReviewPreview {sceneId:string;role:'worker'|'trainer';gps:string;}
 export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={}){
+ const scrollPage=useRef<HTMLElement>(null);
  const [guard,setGuard]=useState<ExecutionGuard>();
  const navigate=useNavigate();
  const [leave,setLeave]=useState<(()=>void)|null>(null);
@@ -89,6 +90,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    if(next.toString()!==params.toString())setParams(next,{replace:true});
  },[id,keyword,project,address,filterType,progress,params,setParams]);
  const info=params.get('view')==='info';
+ useEffect(()=>{scrollPage.current?.scrollTo({top:0});},[id,info]);
  const list=identityReady&&!query.isError&&Array.isArray(query.data)?query.data.map(visibleWork).filter(w=>w.tasks.length):[];
  const work=identityReady&&!query.isError&&query.data&&!Array.isArray(query.data)?visibleWork(query.data):null;
  const selected=work?preferredTask(work.tasks,task,category):undefined;
@@ -137,7 +139,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    <p className="flex items-start gap-1 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden/>{w.serviceAddress||'未填写地址'}</p>
    {deliveryRequirementVisibility(w.info??{}).construction&&w.info?.plannedConstructionStart&&<p className="flex items-start gap-1 text-sm text-muted-foreground"><Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden/>计划施工 {new Date(w.info.plannedConstructionStart).toLocaleString('zh-CN',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}</p>}
  </>;
- return <main className={'delivery-mobile work-page mx-auto min-h-screen w-full min-w-0 space-y-3 '+(id?'max-w-4xl':'max-w-xl')}>
+ return <main ref={scrollPage} className={'delivery-mobile work-page mx-auto min-h-screen w-full min-w-0 space-y-3 '+(id?'max-w-4xl':'max-w-xl')}>
    <header className="flex flex-wrap items-center justify-between gap-2">
      {!id&&!review&&<Link to="/delivery/m/start" aria-label="返回客户端首页" className="inline-flex min-h-11 min-w-11 items-center justify-center text-primary"><ChevronLeft size={20}/></Link>}
      {id&&<Link onClick={e=>{if(guard){e.preventDefault();requestLeave(()=>navigate(workLink()));}}} to={workLink()} className="inline-flex min-h-11 items-center text-sm text-primary"><ChevronLeft size={18}/>返回我的工单</Link>}
@@ -197,12 +199,13 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
        </DialogContent>
      </Dialog>
      {identityReady&&!query.isLoading&&!query.isError&&filtered.length===0&&<p className="py-8 text-center text-sm text-muted-foreground">{activeFilters.length?'没有匹配的工单，请调整或清空筛选条件':review?'当前评审角色暂无适用的样例任务':'暂无分配给你的任务。可以刷新列表核对最新分工。'}</p>}
-     {filtered.map(w=><article className="space-y-2" key={w.id}>
+     {filtered.map(w=><article className="relative space-y-2" key={w.id}>
+       <Link to={workLink(w.id)} aria-label={'查看工单 '+w.ticketNo} className="absolute inset-0 z-10 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"/>
        {summary(w)}
        <ul className="space-y-2 border-y py-3 text-sm">{w.tasks.map(t=><li key={t.id} className="flex items-center justify-between gap-2">
          <span>{t.label}</span><span className={t.complete?'text-emerald-700':'text-primary'}>{t.progress||(t.complete?'已完成':'—')}</span>
        </li>)}</ul>
-       <div className="grid grid-cols-2 gap-3 pt-1">
+       <div className="relative z-20 grid grid-cols-2 gap-3 pt-1">
          <Button variant="outline" asChild><Link to={workLink(w.id,true)}>查看详情</Link></Button>
          <Button asChild><Link to={workLink(w.id)}>查看任务</Link></Button>
        </div>

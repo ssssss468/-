@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-verified
+Execution: released-verified
 
 - [x] 新同步保存共享枚举认可的准入和启停值。
 - [x] 存量admitted正确显示已准入，suspended及eliminated不丢失含义。

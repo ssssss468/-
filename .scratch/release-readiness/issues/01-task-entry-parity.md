@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-verified
+Execution: released-verified
 
 - [x] 合法task、category、默认选择及兼任任务切换有统一优先级和刷新行为。
 - [x] 旧手机详情保留参数，交付接口失败明确报错或重试，不能回退成另一套可写执行页。

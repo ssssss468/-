@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-verified
+Execution: released-verified
 
 - [x] 合同初值为SLA-A而用户改选SLA-C时实际提交SLA-C。
 - [x] 默认值、重选合同、用户修改及空值按现有必填规则处理。

@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-verified
+Execution: released-verified
 
 - [x] 姓名来源覆盖当前工单保存值、合同来源及已有平台账号显示。
 - [x] 保留旧salesUserId筛选兼容，姓名筛选为服务端分页前过滤。

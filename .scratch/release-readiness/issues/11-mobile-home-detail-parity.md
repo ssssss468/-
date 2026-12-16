@@ -5,7 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 **Status:** ready-for-agent
-Execution: implemented-verified
+Execution: released-verified
 
 - [x] 使用当前服务端数据及共同字段口径，避免回退浏览器快照。
 - [x] 资料链接显示文件名或明确入口，历史纯文本保持可读。
