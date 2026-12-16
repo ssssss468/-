@@ -31,3 +31,16 @@ HTML内联脚本语法和客户端类型检查通过。Vite生产构建通过，
 Oxlint、Stylelint、子系统来源门禁及git diff --check通过。
 
 提交钩子遇到已登记Windows spawnSync npm ENOENT，已通过独立Oxlint/Stylelint与类型/构建验证后绕过该钩子。
+
+
+## 2026-12-16 用户授权推送后的实际结果
+
+Execution: released-real-phone-pending
+
+已将4e07365增量合入最新主线，推送07810af到sprint/default。发布时保留后续已入主线的验收字段精简，实际release7719885539461188634 finished @4730e059020801d41fdc4e775bbab8ee29b3860e，error_logs=[]。原在途7719882873356618950于十分钟后failed且未返回错误日志，本次在其终态后创建独立发布，没有把原任务当作本次成功。
+
+最新候选双端类型、Nest199及Vite6436、全局Oxlint和正式来源检查通过；验收组件并发增量合入后客户端类型及Vite复核通过。相对原正式ca69aab完整产品差异已核查，包含网格关联、验收字段精简与本次首页清理，未回退其余功能。
+
+正式页面真实登录与服务端数据12项检查通过，实际66条工单，065同ID、地址与详情回读、创建表单打开及返回、正式资源commit和四种模拟宽度通过。正式接口四组200，无业务写入、无通知。截图production-mobile.png为桌面Chromium模拟手机宽度，不是真机截图。
+
+真实手机验收仍未完成。当前没有可连接的手机调试设备，未获得真实手机型号、系统、浏览器及操作证据。real-phone-acceptance.md保留待验，phone-entry.png提供不含凭证的正式链接二维码。不能把上线成功或桌面模拟通过写成真实手机验收通过。

@@ -1,0 +1,17 @@
+{
+  "at": "2026-12-16T13:00:43.749Z",
+  "contextStatus": 200,
+  "canManage": true,
+  "listStatus": 200,
+  "total": 66,
+  "loaded": 66,
+  "detailStatus": 200,
+  "fieldsStatus": 200,
+  "ticketId": "d0b3fa9c-8b1b-44e3-8852-13b11d64fdc5",
+  "ticketNo": "SC-202612-065",
+  "revision": 2,
+  "savedServiceAddress": "广东省佛山市禅城区祖庙街道祖庙路21号",
+  "writes": 0,
+  "notifications": 0,
+  "realPhone": false
+}

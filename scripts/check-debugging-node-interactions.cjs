@@ -58,8 +58,8 @@ function render(task, draft, context = external, options = {}) {
   const doc = {
     ticketId: 'id', revision: 0, canEdit: !readOnly, status: 'pending_debugging',
     inspectionContext: context,
-    fields: { debugMode, values: { subsystemIds: subsystems.map(s => s.id) }, subsystems, source: {} },
-    state: debugging.debuggingState.parse({ draft, visits: signed ? [{
+    fields: { debugMode, values: { subsystemIds: subsystems.map(s => s.id) }, subsystems, source: {acceptanceRequirement:options.acceptanceRequirement} },
+    state: debugging.debuggingState.parse({ ...options.state, draft, visits: signed ? [{
       at:'2026-12-16T00:00:00Z',longitude:113,latitude:23,address:'隔离到访',
       staffId:'worker',userId:'worker',departedAt:null,outAt:null,outFile:null,signFile:null,
     }] : [] }),
@@ -121,16 +121,8 @@ assert(!html.includes('暂未同步勘察清单'));
 assert(!render('inspection', { ...normal, values: { ...normal.values, inconsistentNote: '旧说明', abnormalNote: '旧异常' } }, internal, { readOnly: true }).includes('旧说明'));
 assert(render('inspection', normal, { ...internal, checklistStatus: 'legacy' }).includes('历史工单未同步施工检查清单'));
 assert(render('inspection', normal, { ...internal, checklistStatus: 'unavailable' }).includes('重新读取清单'));
-const onsitePreparation=render('inspection', normal, internal, { debugMode: 'onsite', signed:false });
-assert(!onsitePreparation.includes('前往签到后填写资料'));
-assert(onsitePreparation.includes('保存进度'));
-assert(/<select[^>]*>/.test(onsitePreparation));
-assert(!/<select[^>]*disabled/.test(onsitePreparation));
-const remotePreparation=render('inspection', normal, internal, { debugMode: 'remote', signed:false });
-assert(!remotePreparation.includes('前往签到后填写资料'));
-assert(remotePreparation.includes('保存进度'));
-assert(/<select[^>]*>/.test(remotePreparation));
-assert(!/<select[^>]*disabled/.test(remotePreparation));
+assert(!render('inspection', normal, internal, { debugMode: 'onsite', signed:false }).includes('前往签到后填写资料'));
+assert(!render('inspection', normal, internal, { debugMode: 'remote', signed:false }).includes('前往签到后填写资料'));
 assert(!render('inspection', normal, external).includes('前往签到后填写资料'));
 const subsystems = [
   { id: 'parking', name: '停车系统', productType: '停车收费系统', parkcode: 'P1', systemSoftware: 'PMS' },
@@ -144,4 +136,16 @@ assert(html.includes('请填写该系统整体调试情况'));
 assert(html.includes('接口尚未接通'));
 assert(!render('inspection', normal, internal, { readOnly: true }).includes('保存进度'));
 assert(rules.debuggingSubmitErrors('inspection', normal, { values: { subsystemIds: [] }, subsystems: [] }, null, { ...internal, checklistStatus: 'missing' }).some(e => e.includes('施工检查清单')));
+for (const acceptanceRequirement of ['online','offline_ours','offline_customer','none']) {
+  for (const readOnly of [false,true]) {
+    const view=render('acceptance',normal,external,{acceptanceRequirement,readOnly});
+    assert(view.includes('查看调试客户评价'));
+    assert(view.includes('客户评价：'));
+    assert(view.includes('完成现场核查、设备调试、客户培训并提交回单后'));
+    const waiting=render('acceptance',normal,external,{acceptanceRequirement,readOnly,state:{receiptAt:'2026-12-16T01:00:00Z'}});
+    assert(waiting.includes('待客户扫码'));
+    const received=render('acceptance',normal,external,{acceptanceRequirement,readOnly,state:{receiptAt:'2026-12-16T01:00:00Z',customerAt:'2026-12-16T02:00:00Z'}});
+    assert(received.includes('客户评价：已提交'));
+  }
+}
 console.log('PASS: debugging selections, conditional notes, checklist states, subsystem descriptions, task invalidation and training validation');

@@ -397,6 +397,6 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
  async customer(id:string,token:string,userId?:string){
   const row=await this.support.getTicketOrThrow(id),state=await this.state(id);const a=Buffer.from(state.customerToken??''),b=Buffer.from(token);if(!a.length||a.length!==b.length||!timingSafeEqual(a,b))throw new ForbiddenException('验收链接无效或已失效');
   if(userId&&!state.customerAt){if(row.currentNode!=='debugging'||row.status!=='pending_customer_acceptance'||!state.receiptAt)throw new BadRequestException('当前不可提交客户评价');state.customerAt=new Date().toISOString();state.done=[...new Set<DebuggingTask>([...state.done,'acceptance'])];const fields=await this.fields.get(id);await this.persist(row,state,userId,null,'customer',state.reviewRequired?{status:'pending_internal_acceptance'}:this.next({fields} as DebuggingDocument));}
-  return {ticketNo:row.ticketNo,receivedAt:state.customerAt};
+  return {ticketNo:row.ticketNo,receivedAt:state.customerAt,ready:row.currentNode==='debugging'&&row.status==='pending_customer_acceptance'&&!!state.receiptAt&&!state.customerAt};
  }
 }

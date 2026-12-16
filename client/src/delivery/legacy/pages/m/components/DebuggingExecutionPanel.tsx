@@ -229,6 +229,11 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    <p className="text-xs text-muted-foreground">这些附件已保留在原记录中，可继续查看。当前设备调试按软件系统对应的资料要求核对。</p>
    {preservedTemplateFiles.map(file=><div key={file.filePath} className="py-1"><TicketAttachment name={file.name} url={file.url}/></div>)}
   </details>}
+  <Button variant="outline" className="min-h-11 w-full justify-between" disabled={processing}
+    onClick={()=>goToTask('acceptance')}>
+    <span>查看调试客户评价</span>
+    <span>{state.customerAt?'已提交':state.receiptAt?'待客户扫码':'待提交回单'}</span>
+  </Button>
   <p className="text-xs text-muted-foreground">左右滑动查看全部 {progressNodes.length} 个节点。资料节点按填写完整性实时更新，填齐后仍需完成任务并提交回单。{dirty && '当前修改尚未保存。'}</p>
   <nav ref={stepNav} aria-label="服务进度，可左右滑动" className="work-steps debugging-steps grid grid-cols-4 gap-1 pb-1">
    {progressNodes.map((node,index)=>{

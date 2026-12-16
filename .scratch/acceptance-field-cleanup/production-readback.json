@@ -1,0 +1,25 @@
+{
+  "at": "2026-12-16T13:01:27.427Z",
+  "release": "7719885539461188634",
+  "commit": "4730e059020801d41fdc4e775bbab8ee29b3860e",
+  "pageStatus": 200,
+  "assets": [
+    {
+      "path": "/app_17jva2s4uvj/4730e059020801d41fdc4e775bbab8ee29b3860e/client/assets/polyfills.js",
+      "status": 200,
+      "oldCard": false,
+      "emptyHint": false,
+      "uploadRetained": false,
+      "earlySaveRetained": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/4730e059020801d41fdc4e775bbab8ee29b3860e/client/assets/index-BCNXJSSB.js",
+      "status": 200,
+      "oldCard": false,
+      "emptyHint": false,
+      "uploadRetained": true,
+      "earlySaveRetained": true
+    }
+  ],
+  "businessWrites": false
+}
