@@ -1,0 +1,18 @@
+[
+  {
+    "path": "client/src/delivery/legacy/pages/licenses/LicensePage.tsx",
+    "sha256": "4418C230773F159880C5B99C793182995F3A66EDD75A80F96D5B4FF6361D7790"
+  },
+  {
+    "path": "client/src/delivery/legacy/pages/licenses/LicenseAuthorizationForm.tsx",
+    "sha256": "97213AA13A25FFBF1DAB380B51E5F319554B4182E7357AC98CB33844B4A9A1C9"
+  },
+  {
+    "path": "client/src/delivery/legacy/pages/licenses/LicenseFileUpload.tsx",
+    "sha256": "1597A534765AA553E747AE5689784D77B5758203DC3578E9F8BC643D58183E73"
+  },
+  {
+    "path": "shared/delivery-source/license-authorization.ts",
+    "sha256": "6E6AF5F1D374A5828BA3B3C8E7E3C84BD68F1904310021C04B76784B168ECD0A"
+  }
+]

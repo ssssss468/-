@@ -1,0 +1,67 @@
+{
+  "at": "2026-12-16T04:58:10.475Z",
+  "mode": "Actual production definition GET and new service preflight; no instances or uploads",
+  "results": [
+    {
+      "applyType": 0,
+      "approvalName": "常规软件授权流程",
+      "fields": 41,
+      "missingFields": [
+        "艾服务申请人联系方式",
+        "艾服务申请人所属部门/单位信息",
+        "软件类型",
+        "注册类型"
+      ],
+      "errors": []
+    },
+    {
+      "applyType": 1,
+      "approvalName": "常规软件授权流程",
+      "fields": 41,
+      "missingFields": [
+        "艾服务申请人联系方式",
+        "艾服务申请人所属部门/单位信息",
+        "软件类型",
+        "有效天数"
+      ],
+      "errors": []
+    },
+    {
+      "applyType": 2,
+      "approvalName": "平台功能申请流程",
+      "fields": 32,
+      "missingFields": [
+        "艾服务申请人",
+        "艾服务申请人所属部门/单位信息",
+        "艾服务申请人联系方式",
+        "项目名称",
+        "软件类型",
+        "申请功能",
+        "服务单位",
+        "合同项目名",
+        "ERP订单明细",
+        "DateInterval",
+        "日常跟进人员"
+      ],
+      "errors": []
+    },
+    {
+      "applyType": 3,
+      "approvalName": "开放平台接口申请",
+      "fields": 18,
+      "missingFields": [
+        "艾服务申请人",
+        "艾服务申请人所属部门/单位信息",
+        "艾服务申请人联系方式",
+        "开发环境",
+        "项目名称",
+        "软件类型",
+        "项目合作模式",
+        "申请文件链接",
+        "是否达到10个车场",
+        "业务员"
+      ],
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "at": "2026-12-16T04:25:34.284Z",
+  "changed": true,
+  "definitions": [
+    {
+      "key": "license_approval_code_regular",
+      "definitionName": "常规软件授权流程",
+      "active": true,
+      "verified": true,
+      "codeHash": "9f0a32dd5ab8259f695902f3caeb8fae1dfbb3b58e2aa5399029a9385a20f7dd"
+    },
+    {
+      "key": "license_approval_code_platform",
+      "definitionName": "平台功能申请流程",
+      "active": true,
+      "verified": true,
+      "codeHash": "d2856248d5ca0f1cddb16fda470606b710158ce899b4f2f83bbfac86cc67b27d"
+    },
+    {
+      "key": "license_approval_code_open_platform",
+      "definitionName": "开放平台接口申请",
+      "active": true,
+      "verified": true,
+      "codeHash": "bd537bd185edc9a4a9a91cea0b5c131b291fa5dd75cb76397c571c3b641d5bce"
+    }
+  ],
+  "approvalDefinitionsModified": false,
+  "approvalInstancesCreated": false
+}

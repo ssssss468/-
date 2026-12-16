@@ -1,0 +1,32 @@
+{
+  "at": "2026-12-16T05:00:54.933Z",
+  "status": 200,
+  "code": 0,
+  "scopes": [
+    {
+      "grant_status": 1,
+      "scope_name": "approval:approval:readonly",
+      "scope_type": "tenant"
+    },
+    {
+      "grant_status": 1,
+      "scope_name": "approval:instance",
+      "scope_type": "tenant"
+    },
+    {
+      "grant_status": 1,
+      "scope_name": "approval:approval:readonly",
+      "scope_type": "user"
+    },
+    {
+      "grant_status": 1,
+      "scope_name": "approval:instance:write",
+      "scope_type": "user"
+    },
+    {
+      "grant_status": 1,
+      "scope_name": "approval:instance:read",
+      "scope_type": "user"
+    }
+  ]
+}

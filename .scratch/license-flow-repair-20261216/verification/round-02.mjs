@@ -1,0 +1,1 @@
+const task=await useTaskSpace('license-authorization-independent-20261216');const page=task.page('p1');await page.evaluate(()=>[...document.querySelectorAll('button')].find(e=>e.textContent==='办理授权').click());await page.waitForFunction(()=>document.querySelector('input[type=file]'));console.log(await page.snapshot());
