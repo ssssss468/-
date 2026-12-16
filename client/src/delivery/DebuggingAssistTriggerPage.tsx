@@ -37,8 +37,6 @@ function Assignment({ticket}:{ticket:TicketItem}) {
     onError:async()=>{await info.refetch();},
   });
   const doc=info.data;
-  const unchanged=!!doc&&staffId===doc.assistDebugStaffId;
-  const primary=!!doc&&staffId===doc.debugStaffId;
   return <section className="space-y-4 rounded-xl border bg-background p-4">
     <h2 className="font-semibold">{ticket.ticketNo} · {ticket.title}</h2>
     <p className="text-sm text-muted-foreground">{DELIVERY_NODE_LABELS[ticket.currentNode!]} · {TICKET_STATUS_LABELS[ticket.status]}</p>
@@ -51,7 +49,7 @@ function Assignment({ticket}:{ticket:TicketItem}) {
       {!doc.canAssist&&<p role="status">当前工单无需调试或已离开可指派阶段。</p>}
       <form className="space-y-4" onSubmit={event=>{
         event.preventDefault();
-        if(staffId&&!unchanged&&!primary&&doc.canAssist&&!submit.isPending&&!info.isFetching) {
+        if(staffId&&doc.canAssist&&!submit.isPending&&!info.isFetching) {
           setResult('');
           submit.mutate();
         }
@@ -65,10 +63,8 @@ function Assignment({ticket}:{ticket:TicketItem}) {
             {doc.options.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
           </select>
         </label>
-        {unchanged&&<p role="status">该人员已是当前协助人，重复选择不会发送新通知。</p>}
-        {primary&&!unchanged&&<p role="status">该人员是原调试服务商，请选择其他协助人。</p>}
-        <p className="text-sm text-muted-foreground">点击后将回填协助人并向其飞书个人发送执行工单卡片。原调试服务商保持不变。</p>
-        <Button type="submit" disabled={!staffId||unchanged||primary||!doc.canAssist||submit.isPending||info.isFetching}>
+        <p className="text-sm text-muted-foreground">每次选择人员并点击发送，都会向其飞书个人推送协助调试卡片。重复选择当前协助人、与原调试服务商相同也会发送。原调试服务商保持不变。</p>
+        <Button type="submit" disabled={!staffId||!doc.canAssist||submit.isPending||info.isFetching}>
           {submit.isPending?'正在提交…':'发送协助调试通知'}
         </Button>
       </form>

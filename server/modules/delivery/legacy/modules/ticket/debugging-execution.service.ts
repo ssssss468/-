@@ -188,15 +188,15 @@ export const DEBUG_ACTION_LABELS={correctArrival:'更正调试到场时间',appo
   if(parsed.data.revision!==revision)throw new ConflictException('工单已更新，请刷新后重试');
   if(!row.projectId||row.dispatchMode==='none'||!['construction','debugging'].includes(row.currentNode??'')||['pending_dispatch','pending_project','completed','closed','cancelled'].includes(row.status))throw new BadRequestException('当前工单节点不可指派协助调试服务商');
   const [person]=await this.db.select().from(staff).where(eq(staff.id,parsed.data.staffId));if(!person||person.status!=='active')throw new BadRequestException('请选择启用中的实际执行人员');
-  const values=readDeliveryFieldValues(row.deliveryFields??{}),changed=values.assistDebugStaffId!==person.id;values.assistDebugStaffId=person.id;
+  if(!this.debugNotifications)throw new BadRequestException('协助调试通知未配置');
+  const values=readDeliveryFieldValues(row.deliveryFields??{});values.assistDebugStaffId=person.id;
   await this.db.transaction(async tx=>{
    const updated=await tx.update(ticket).set({deliveryFields:values,deliveryRevision:revision+1,updatedAt:new Date(),updatedBy:user}).where(and(eq(ticket.id,id),sql`COALESCE(${ticket.deliveryRevision},0)=${revision}`)).returning({id:ticket.id});
    if(!updated.length)throw new ConflictException('工单已被其他人修改，请刷新后重试');
-   // 与调试服务商同一人时不另发协助通知，避免同一人收到两张卡。
-   if(changed&&person.id!==values.debugStaffId)await this.debugNotifications?.enqueue(tx,id,person.id,user,'assist');
-   await tx.insert(ticketLog).values({ticketId:id,action:'debugging_assist_assign',operator:user,content:'指定协助调试服务商：'+person.name+(changed?'':'（未变更）')});
+   await this.debugNotifications!.enqueueAssist(tx,id,person.id,user,revision+1);
+   await tx.insert(ticketLog).values({ticketId:id,action:'debugging_assist_assign',operator:user,content:'指定协助调试服务商并触发通知：'+person.name});
   });
-  if(this.debugNotifications)void this.debugNotifications.deliver(id).catch(()=>{});
+  await this.debugNotifications.deliver(id);
   return this.assistInfo(id,user,manager);
  }
  async customer(id:string,token:string,userId?:string){
