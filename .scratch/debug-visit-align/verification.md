@@ -10,3 +10,5 @@
 ## 发布结果
 
 release7719730358687157516 finished @761423b，error_logs=[]。实际认证H5页面和761423b的JS资源200，包含新签到提示，旧拍照流程提示不存在。未进行生产签到、修改或通知。见production-readback.json。
+
+补充工程回归 scripts/check-task-actions.cjs 全部通过，已更新旧出发/拍照及四项准备清单断言，继续验证施工提交、调试预约、交底与审核历史。

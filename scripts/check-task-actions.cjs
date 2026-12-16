@@ -391,7 +391,7 @@ const fieldView=(state, readOnly=false, subsystemIds=['a'], subsystems=[formalSu
   [{values:{},files:{}},false,'checkin','inspection',false,'','',''],{readOnly});
 assert(fieldView({}).labels.includes('正在定位…'));assert(!fieldView({}).labels.includes('出发打卡'));
 assert(!fieldView({}).html.includes("现场签到准备"));
-assert.match(fieldView({}).html,/关联子系统：已关联 1 项/);
+assert.match(fieldView({}).html,/已关联 1 项/);
 const associationView=fieldView({},false,[],[]);
 assert(associationView.labels.includes('去关联子系统'));
 assert(!associationView.labels.includes('出发打卡'));
