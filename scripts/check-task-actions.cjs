@@ -35,7 +35,7 @@ function render(panel,doc,states,props={}){
   // browser/API suite and must not issue archive queries from this fixture.
   if(id.endsWith('/SubsystemAssociationPanel'))return {__esModule:true,default:()=>null};
   if(id.endsWith('/subsystem-association-contract'))return shared(root+'/shared/delivery-source/subsystem-association.ts');
-  if(id.includes('CheckinAction')||id.includes('ArrivalRecord')||id.endsWith('/NodeCompletionStatus')||id.endsWith('/SubmissionFeedback')){
+  if(id.includes('CheckinAction')||id.includes('ArrivalRecord')||id.endsWith('/NodeCompletionStatus')||id.endsWith('/SubmissionFeedback')||id.endsWith('/ConstructionSaveHistory')){
     const source=root+'/client/src/delivery/legacy/pages/ticket-detail/'+path.basename(id)+'.tsx';
     const component=new Module(source,module);
     component.require=m.require;

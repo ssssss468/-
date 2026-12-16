@@ -10,6 +10,7 @@ import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import { TicketAttachment } from './TicketAttachment';
 import { formatDateTime } from '../tickets/format';
+import { ConstructionSaveHistory } from './ConstructionSaveHistory';
 
 /** PC only: show saved node data, never mount the worker execution form. */
 export function DeliveryExecutionSnapshot({ ticket }: { ticket: TicketDetail }) {
@@ -45,6 +46,10 @@ export function DeliveryExecutionSnapshot({ ticket }: { ticket: TicketDetail }) 
     !recordedAt &&
     !groups.length &&
     !state.draft.hiddenRecords.length &&
+    !state.draft.progressPct &&
+    !state.draft.progressNote &&
+    !state.draft.abnormalReason &&
+    !(state.draftSaves?.length) &&
     !state.progress.length &&
     !state.submittedAt
   )
@@ -68,47 +73,7 @@ export function DeliveryExecutionSnapshot({ ticket }: { ticket: TicketDetail }) 
             </div>
           ) : null}
         </dl>
-        {state.draft.hiddenRecords.length ? (
-          <section>
-            <h3 className="mb-2 text-sm font-medium">隐蔽工程随工记录表</h3>
-            <div className="space-y-3">
-              {state.draft.hiddenRecords.map((record, index) => (
-                <dl
-                  key={index}
-                  className="grid grid-cols-2 gap-3 border-t pt-3 text-sm sm:grid-cols-4"
-                >
-                  {(
-                    [
-                      ['part', '部位'],
-                      ['item', '隐检项目'],
-                      ['spec', '规格'],
-                      ['quantity', '数量'],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <div key={key}>
-                      <dt className="text-xs text-muted-foreground">{label}</dt>
-                      <dd className="mt-1 break-words">{record[key] || '—'}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ))}
-            </div>
-          </section>
-        ) : null}
-        {state.progress.length ? (
-          <section>
-            <h3 className="mb-2 text-sm font-medium">进度更新</h3>
-            {state.progress.map((entry, index) => (
-              <div key={index} className="space-y-1 border-t py-3 text-sm">
-                <p className="text-xs text-muted-foreground">
-                  {formatDateTime(entry.time)} · {entry.pct}%
-                </p>
-                <p>{entry.note}</p>
-                {entry.reason ? <p>{entry.reason}</p> : null}
-              </div>
-            ))}
-          </section>
-        ) : null}
+        <ConstructionSaveHistory document={query.data} />
         {groups.map(([category, files]) => (
           <section key={category}>
             <h3 className="mb-2 text-sm font-medium">
