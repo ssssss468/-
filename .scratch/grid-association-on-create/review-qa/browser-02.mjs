@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+const task = await useTaskSpace('grid-association-independent-review-20261216');
+const page = task.page('p1');
+await page.evaluate(()=>document.querySelector('#offpage').click());
+await page.waitForFunction(()=>document.body.textContent.includes('新建不在当前页（已选，其他页）'));
+assert.equal(await page.evaluate(()=>[...document.querySelectorAll('button')].find(element=>element.textContent==='保存关联').disabled),false);
+await page.evaluate(()=>[...document.querySelectorAll('button')].find(element=>element.textContent==='保存关联').click());
+await page.waitForFunction(()=>document.body.textContent.includes('已保存关联（1）'));
+console.log(await page.fetch('/qa/state'));
+await page.evaluate(()=>document.querySelector('#open-create').click());
+await page.waitForFunction(()=>document.body.textContent.includes('解决方案标签'));
+console.log(await page.snapshot({scope:'full_page'}));
