@@ -9,6 +9,7 @@ const rows=[];
 for(const route of ['/projects','/delivery/tickets/delivery','/permissions']){
  await page.goto(base+route);
  await page.waitForFunction(()=>!!document.querySelector('.service-main')&&!document.body.textContent.includes('正在载入工作台'));
+ if(route==='/permissions')await page.waitForFunction(()=>!document.body.textContent.includes('正在读取成员'));
  for(const width of [320,390,768,1440]){
   await page.cdp('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<1024});
   rows.push(await page.evaluate(()=>{
@@ -22,7 +23,7 @@ await page.cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,device
 await page.evaluate(()=>document.querySelector('button[aria-label="打开系统导航"]').click());
 await page.waitForFunction(()=>!!document.querySelector('[data-slot="sheet-content"]'));
 const nav=await page.evaluate(()=>({text:document.querySelector('[data-slot="sheet-content"]').textContent,labelsVisible:[...document.querySelectorAll('[data-slot="sheet-content"] .service-nav span')].every(n=>getComputedStyle(n).display!=='none')}));
-await page.evaluate(()=>document.querySelector('[data-slot="sheet-content"] a[href="/projects"]').click());
+await page.evaluate(()=>document.querySelector('[data-slot="sheet-content"] a[href$="/projects"]').click());
 await page.waitForFunction(()=>!document.querySelector('[data-slot="sheet-content"]'));
 await page.goto(base+'/delivery/m/start');
 await page.waitForFunction(()=>document.body.textContent.includes('工单服务'));
