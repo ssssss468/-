@@ -24,9 +24,10 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
     ['当前节点', context.currentNode ? DELIVERY_NODE_LABELS[context.currentNode] : null],
     ['项目名称', work.projectName],
     ['服务地址', work.serviceAddress],
+    ['项目负责人', info?.projectManagerName],
+    ['运营方/管理方', info?.operatorInfo],
     ['车场联系人', info?.parkingContact],
     ['车场联系人联系方式', info?.parkingContactPhone],
-    ['项目负责人', info?.projectManagerName],
     ['服务等级', info?.serviceLevel],
     ['施工要求', info?.constructionRequirement],
     ['调试要求', info?.debugRequirement],
@@ -43,7 +44,7 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
     ['关联子系统', info?.subsystems?.join('、')],
   ];
 
-  const displayedRows = compact ? rows.filter(([label]) => !['工单号', '项目名称', '服务地址'].includes(label)) : rows;
+  const displayedRows = compact ? rows.filter(([label]) => !['工单号', '项目名称'].includes(label)) : rows;
   return (
     <section className={compact ? 'work-details space-y-4' : 'work-details space-y-4 rounded-xl border bg-background p-4'}>
       {!compact && <h2 className="font-semibold">工单详情</h2>}

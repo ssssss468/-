@@ -13,6 +13,7 @@ import {
   SERVICE_LEVELS,
   ACCEPTANCE_REQUIREMENT_LABELS,
   deliveryFieldValuesSchema,
+  editableDeliveryFieldValuesSchema,
   type DeliveryFieldDocument,
   type DeliveryFieldValues,
   type DeliveryProjectManager,
@@ -126,7 +127,7 @@ function DeliveryFieldsForm({
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
   const form = useForm<FormInput, unknown, DeliveryFieldValues>({
-    resolver: zodResolver(deliveryFieldValuesSchema),
+    resolver: zodResolver(editableDeliveryFieldValuesSchema),
     defaultValues: {
       ...document.values,
       serviceLevel:
@@ -345,13 +346,6 @@ function DeliveryFieldsForm({
               <ReadField label="施工要求 *" value={req[0]} />
               <ReadField label="调试要求 *" value={req[1]} />
               <ReadField label="验收要求 *" value={req[2]} />
-              <ReadField label="项目负责人 *" value={
-                editing && addressEdited
-                  ? !resolved ? '待地址识别' : manager.isFetching ? '正在匹配…' :
-                    manager.isError ? getErrorMessage(manager.error, '服务网格匹配失败') :
-                    manager.data?.staffName || '尚未匹配到服务网格的网格员'
-                  : document.projectManagerName
-              } />
               <ReadField
                 label="施工清单"
                 value={
@@ -478,6 +472,13 @@ function DeliveryFieldsForm({
                     />
                   </>
                 )}
+                <ReadField label="项目负责人 *" value={
+                  editing && addressEdited
+                    ? !resolved ? '待地址识别' : manager.isFetching ? '正在匹配…' :
+                      manager.isError ? getErrorMessage(manager.error, '服务网格匹配失败') :
+                      manager.data?.staffName || '尚未匹配到服务网格的网格员'
+                    : document.projectManagerName
+                } />
                 {editing ? (
                   <div className="space-y-2">
                     <p className="text-sm font-medium">经纬度 *</p>
@@ -511,16 +512,16 @@ function DeliveryFieldsForm({
                   name="operatorInfo"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>运营方/使用方</FormLabel>
+                      <FormLabel>运营方/管理方 *</FormLabel>
                       <FormControl>
-                        <Input {...field} value={field.value ?? ''} />
+                        <Input {...field} value={field.value ?? ''} maxLength={2000} aria-required="true" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               ) : (
-                <ReadField label="运营方/使用方" value={document.values.operatorInfo} />
+                <ReadField label="运营方/管理方" value={document.values.operatorInfo} />
               )}
               {input('parkingContact', '车场联系人')}
               {input('parkingContactPhone', '车场联系人联系方式')}

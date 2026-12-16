@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { Button } from '@client/src/components/ui/button';
+import { SearchableOptionSelect } from '@client/src/delivery/SearchableOptionSelect';
 import WorkInfoDetails from './legacy/pages/m/components/WorkInfoDetails';
 import { getErrorMessage } from './legacy/utils/api-error';
 
@@ -51,11 +52,9 @@ export default function DebuggingAssistAssignmentPage() {
         }}>
           <label className="block space-y-2 text-sm">
             <span>协助调试服务商</span>
-            <select aria-label="协助调试服务商" className="h-9 w-full rounded-md border bg-background px-3"
-              value={staffId} onChange={event => { setStaffId(event.target.value); submit.reset(); }} disabled={submit.isPending}>
-              <option value="">请选择</option>
-              {doc.options.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
-            </select>
+            <SearchableOptionSelect ariaLabel="协助调试服务商" placeholder="请选择"
+              value={staffId} onChange={value => { setStaffId(value); submit.reset(); }}
+              options={doc.options} disabled={submit.isPending} />
           </label>
           <Button type="submit" disabled={!staffId || submit.isPending || query.isFetching}>{submit.isPending ? '正在回填…' : '确认回填并通知协助人员'}</Button>
         </form>}

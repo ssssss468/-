@@ -172,6 +172,11 @@ export const deliveryFieldValuesSchema = z
   });
 export type DeliveryFieldValues = z.infer<typeof deliveryFieldValuesSchema>;
 
+export const editableDeliveryFieldValuesSchema = deliveryFieldValuesSchema.refine(
+  (values) => Boolean(values.operatorInfo),
+  { path: ['operatorInfo'], message: '请填写运营方/管理方' },
+);
+
 export const manualDeliveryCreateSchema = z
   .object({
     contractId: z.uuid('请选择销售合同'),
@@ -201,6 +206,7 @@ export const manualDeliveryCreateSchema = z
       [body.values.serviceAddress, '详细地址', ['values', 'serviceAddress']],
       [body.values.parkingContact, '车场联系人', ['values', 'parkingContact']],
       [body.values.parkingContactPhone, '车场联系人联系方式', ['values', 'parkingContactPhone']],
+      [body.values.operatorInfo, '运营方/管理方', ['values', 'operatorInfo']],
     ];
     for (const [value, label, path] of required)
       if (!value.trim()) context.addIssue({ code: 'custom', path, message: '请填写' + label });

@@ -356,13 +356,6 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
       </div>
 
       <div class="field">
-        <div class="lab">项目名称 <span class="hint">创建后由指定人员关联项目</span></div>
-        <div class="control" style="background:#f8f9fb;border-style:dashed;">
-          <input type="text" id="fProjectName" placeholder="自动关联，无需填写" disabled />
-        </div>
-      </div>
-
-      <div class="field">
         <div class="lab"><span class="req">*</span> 销售员 <span class="hint">随合同自动填写</span></div>
         <button type="button" class="trigger" id="fSalesman" readonly-ctx="1">
           <span class="val placeholder">待选择合同</span>
@@ -405,6 +398,14 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
       </div>
 
       <div class="field">
+        <div class="lab"><span class="req">*</span> 项目负责人</div>
+        <button type="button" class="trigger" id="fManager" readonly-ctx="1">
+          <span class="val placeholder">尚未匹配到服务网格的网格员</span>
+        </button>
+        <p class="field-error" id="fManagerError" hidden></p>
+      </div>
+
+      <div class="field">
         <div class="lab"><span class="req">*</span> 车场联系人</div>
         <div class="control"><input type="text" id="fContact" placeholder="请输入车场联系人" data-required="1" /></div>
       </div>
@@ -415,16 +416,8 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
       </div>
 
       <div class="field">
-        <div class="lab">运营方/使用方信息</div>
-        <div class="control"><input type="text" id="fOperator" placeholder="请输入运营方/使用方信息" /></div>
-      </div>
-
-      <div class="field">
-        <div class="lab"><span class="req">*</span> 项目负责人</div>
-        <button type="button" class="trigger" id="fManager" readonly-ctx="1">
-          <span class="val placeholder">尚未匹配到服务网格的网格员</span>
-        </button>
-        <p class="field-error" id="fManagerError" hidden></p>
+        <div class="lab"><span class="req">*</span> 运营方/管理方</div>
+        <div class="control"><input type="text" id="fOperator" aria-label="运营方/管理方" aria-required="true" maxlength="2000" placeholder="请输入运营方/管理方" /></div>
       </div>
 
     </div>
@@ -907,10 +900,10 @@ function openTicketDetail(t){
     ['省/市/区', [t.province, t.city, t.district].filter(Boolean).join(' / ')],
     ['经纬度', t.latlng],
     ['详细地址', t.address],
+    ['项目负责人', t.manager],
     ['车场联系人', t.contact],
     ['联系方式', t.contactPhone],
-    ['运营方信息', t.operator],
-    ['项目负责人', t.manager],
+    ['运营方/管理方', t.operator],
     ['当前节点', t.currentNode],
     ['节点状态', t.nodeStatus],
     ['提交人', t.creatorName],
@@ -1372,6 +1365,8 @@ function validateForm(){
   if (!ct.value.trim()){ markFail(ct.closest('.control')); errs.push('车场联系人'); } else markOk(ct.closest('.control'));
   var ph = $('fContactPhone');
   if (!ph.value.trim()){ markFail(ph.closest('.control')); errs.push('车场联系人联系方式'); } else markOk(ph.closest('.control'));
+  var operator = $('fOperator');
+  if (!operator.value.trim() || operator.value.trim().length > 2000){ markFail(operator.closest('.control')); errs.push('运营方/管理方（必填，最多2000字）'); } else markOk(operator.closest('.control'));
 
   return errs;
 }

@@ -377,7 +377,6 @@ export default function ProjectAssociationPage() {
                   <InfoField label="施工要求">{detail.data.constructionText}</InfoField>
                   <InfoField label="调试要求">{detail.data.debugText}</InfoField>
                   <InfoField label="验收要求">{detail.data.acceptanceText || '—'}</InfoField>
-                  <InfoField label="项目负责人">{detail.data.projectManager || '—'}</InfoField>
                   {detail.data.plannedConstructionStart || detail.data.plannedConstructionEnd ? (
                     <InfoField label="预期施工" className="sm:col-span-2">
                       {detail.data.plannedConstructionStart || '—'} ~{' '}
@@ -387,11 +386,14 @@ export default function ProjectAssociationPage() {
                   <InfoField label="服务地址" className="sm:col-span-2">
                     {detail.data.serviceAddress || '—'}
                   </InfoField>
+                  <InfoField label="项目负责人" className="sm:col-span-2">
+                    {detail.data.projectManager || '—'}
+                  </InfoField>
                   <InfoField label="车场联系人">
                     {detail.data.parkingContact || '—'}
                     {detail.data.parkingContactPhone ? ' · ' + detail.data.parkingContactPhone : ''}
                   </InfoField>
-                  <InfoField label="运营方/使用方">{detail.data.operatorInfo || '—'}</InfoField>
+                  <InfoField label="运营方/管理方">{detail.data.operatorInfo || '—'}</InfoField>
                 </dl>
               ) : null}
             </div>

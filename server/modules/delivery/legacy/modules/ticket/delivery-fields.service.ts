@@ -18,7 +18,7 @@ import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack
 import { and, eq, sql, inArray } from 'drizzle-orm';
 import {
   contractDeliverySourceSchema,
-  deliveryFieldValuesSchema,
+  editableDeliveryFieldValuesSchema,
   readContractDeliverySource,
   readDeliveryFieldValues,
   type ContractDeliverySource,
@@ -213,6 +213,7 @@ export class DeliveryFieldsService {
       fields.push('服务地址（经纬度）');
     if (!doc.values.parkingContact) fields.push('车场联系人');
     if (!doc.values.parkingContactPhone) fields.push('车场联系人联系方式');
+    if (!doc.values.operatorInfo) fields.push('运营方/管理方');
     if (!doc.projectManagerName) fields.push('项目负责人');
     if (doc.needConstruction) {
       if (!doc.values.plannedConstructionStart) fields.push('预期施工开始时间');
@@ -304,7 +305,7 @@ export class DeliveryFieldsService {
     operatorId: string,
   ): Promise<DeliveryFieldDocument> {
     validateAddressSource(body.addressSource);
-    const parsed = deliveryFieldValuesSchema.safeParse(body.values);
+    const parsed = editableDeliveryFieldValuesSchema.safeParse(body.values);
     if (!parsed.success)
       throw new BadRequestException(parsed.error.issues[0]?.message ?? '字段格式不正确');
     const values: DeliveryFieldValues = parsed.data;
