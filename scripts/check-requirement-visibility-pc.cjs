@@ -74,6 +74,7 @@ const fields = load(root+'/shared/delivery-source/delivery-fields.ts');
 const Panel = load(root+'/client/src/delivery/legacy/pages/ticket-detail/DeliveryFieldsPanel.tsx').default;
 const Readonly = load(root+'/client/src/delivery/DeliveryReadonlyFields.tsx').default;
 const Providers = load(root+'/client/src/delivery/legacy/pages/ticket-detail/DeliveryProviderTransferFields.tsx').default;
+const Assignment = load(root+'/client/src/delivery/ProviderAssignmentDetails.tsx').default;
 const eq = (actual,expected,message) => { checks++; assert.equal(actual,expected,message); };
 const constructionLabels = ['预期施工开始时间','预期施工结束时间','施工清单','施工交底资料'];
 const debugLabels = ['调试交底资料'];
@@ -119,6 +120,12 @@ function document(needConstruction,debugMode,residual) {
       eq(html.includes('服务商信息'),needConstruction||debugMode!=='none','empty provider card');
       eq(html.includes('施工交底资料'),needConstruction,'panel construction briefing');
       eq(html.includes('调试交底资料'),debugMode!=='none','panel debugging briefing');
+      if (needConstruction || debugMode!=='none') {
+        eq(html.indexOf('基础信息')<html.indexOf('服务商信息'),true,'PC basic information precedes provider card');
+        eq(html.indexOf('服务商信息')<html.indexOf('服务信息'),true,'PC provider card precedes service information');
+      } else {
+        eq(html.indexOf('基础信息')<html.indexOf('服务信息'),true,'PC layout has no empty provider slot');
+      }
       if (initiallyEditing) {
         const before=structuredClone(doc.values);
         scenario.formValues.parkingContact='更正联系人';
@@ -133,6 +140,19 @@ function document(needConstruction,debugMode,residual) {
           'constructionChecklistUrl','constructionProjectList','constructionProjectListUrl','debugProjectList','debugProjectListUrl'])
           eq(scenario.saved.values[key],before[key],'hidden value retained '+key);
       }
+    }
+    const assignment=renderToStaticMarkup(React.createElement(Assignment,{data:{
+      document:doc,people:[],ticketNo:'SC-TEST',title:'测试',createdAt:'2026-12-16T08:00:00Z',contractName:'测试合同',
+    }}));
+    eq(assignment.includes('服务商信息'),needConstruction||debugMode!=='none','assignment provider card');
+    eq(assignment.includes('施工服务商'),needConstruction,'assignment construction role');
+    eq(assignment.includes('协助调试服务商'),debugMode!=='none','assignment assist role');
+    eq(assignment.includes('验收附件'),false,'assignment hides non-applicable acceptance files');
+    if (needConstruction || debugMode!=='none') {
+      eq(assignment.indexOf('基础信息')<assignment.indexOf('服务商信息'),true,'assignment basic information precedes provider card');
+      eq(assignment.indexOf('服务商信息')<assignment.indexOf('服务信息'),true,'assignment provider card precedes service information');
+    } else {
+      eq(assignment.indexOf('基础信息')<assignment.indexOf('服务信息'),true,'assignment layout has no empty provider slot');
     }
   }
   scenario={doc:document(true,'none',true)};

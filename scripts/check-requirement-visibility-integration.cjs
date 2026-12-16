@@ -35,11 +35,18 @@ function load(file) {
         queries.push(config);
         if(config.queryKey[0]==='assist-trigger-tickets')return {data:{items:[queryData.ticket],total:1},isFetching:false};
         if(config.queryKey[0]==='assist-trigger')return {data:queryData.assist,error:queryData.assistError,isFetching:false,isLoading:!!queryData.assistLoading};
+        if(config.queryKey[0]==='provider-assignment')return {data:queryData.provider,isError:false,isLoading:false};
+        if(config.queryKey[0]==='assignment-project-lists')return {data:{items:[]},isError:false,isLoading:false};
+        if(config.queryKey[0]==='provider-assignment-details')return {data:undefined,isError:false,isLoading:false};
+        if(config.queryKey[0]==='project-association')return {data:queryData.association,isError:false,isLoading:false};
+        if(config.queryKey[0]==='association-projects')return {data:{items:[],next:null},isError:false,isLoading:false};
+        if(config.queryKey[0]==='association-ticket')return {data:queryData.associationDetail,isError:false,isLoading:false};
         return {data:config.queryKey[0] === 'construction-execution' ? queryData?.construction : queryData?.fields,isError:false};
       },
       useMutation:()=>({isPending:false,isSuccess:false,mutate:()=>{},reset:()=>{}}),
+      useQueryClient:()=>({invalidateQueries:async()=>{}}),
     };
-    if (id === 'react-router-dom') return {Link: ({to,children}) => React.createElement('a',{href:to},children),useSearchParams:()=>[new URLSearchParams()]};
+    if (id === 'react-router-dom') return {Link: ({to,children}) => React.createElement('a',{href:to},children),useSearchParams:()=>[new URLSearchParams()],useParams:()=>({id:'current-order'})};
     if (id.endsWith('/api.interface')) return {
       DELIVERY_NODE_LABELS:{acceptance:'验收',debugging:'调试',construction:'施工'},
       TICKET_STATUS_LABELS:{pending_debugging:'待调试',pending_acceptance:'待验收'},
@@ -47,13 +54,16 @@ function load(file) {
       CONSTRUCTION_BASE_REQUIREMENTS:[],
     };
     if (id.endsWith('/user-display')) return {UserDisplay: ({value}) => React.createElement('span',null,value?.join('、'))};
+    if (id.endsWith('/entity-combobox')) return new Proxy({},{get:()=>box});
+    if (id.endsWith('/SubsystemAssociationPanel')) return {__esModule:true,default:()=>null};
+    if (id.endsWith('/GridAssociationCreate')) return {GridAssociationCreate:()=>null};
     if (id.includes('/ui/')) return new Proxy({}, {get:() => box});
     if (id.endsWith('/SubsystemParkCodeList')) return {__esModule:true,default:() => React.createElement('span',null,'正式子系统')};
     if (id.endsWith('/TicketAttachment')) return {TicketAttachment:({name,url})=>React.createElement('a',{href:url},name)};
     if (id.endsWith('/utils')) return {formatDateTime:value=>value || '未设置'};
     if (id.includes('/api/delivery-fields')) return {};
     if (id.endsWith('/legacy/api/ticket')) return {getTicket:async()=>queryData.detail,listTickets:async()=>({items:[],total:0})};
-    if (id.endsWith('/utils/api-error')) return {getErrorMessage:(error,fallback)=>error?.message??fallback};
+    if (id.endsWith('/utils/api-error') || id.endsWith('/lib/api-error')) return {getErrorMessage:(error,fallback)=>error?.message??fallback,getApiErrorMessage:(error)=>error?.message??'读取失败'};
     if (id.startsWith('@lark-apaas/')) return {UniversalLink:({to,children})=>React.createElement('a',{href:to},children),axiosForBackend:{get:async()=>({data:queryData.assist})}};
     if (id.startsWith('@shared/')) return load(path.join(root,'shared',id.slice(8)));
     if (id.startsWith('@client/src/')) return load(path.join(root,'client/src',id.slice(12)));
@@ -74,6 +84,8 @@ const WorkInfo = load(root + '/client/src/delivery/legacy/pages/m/components/Wor
 const ProviderDetails = load(root + '/client/src/delivery/ProviderAssignmentDetails.tsx').default;
 const Media = load(root + '/client/src/delivery/legacy/pages/ticket-detail/TicketMediaGallery.tsx').TicketMediaGallery;
 const AssistTrigger = load(root + '/client/src/delivery/DebuggingAssistTriggerPage.tsx').default;
+const ProviderPage = load(root + '/client/src/delivery/ProviderAssignmentPage.tsx').default;
+const AssociationPage = load(root + '/client/src/delivery/ProjectAssociationPage.tsx').default;
 const html = (component, props) => {stateIndex=0;return renderToStaticMarkup(React.createElement(component, props));};
 const constructionLabels = ['预期施工开始时间','预期施工结束时间','施工清单','施工交底资料'];
 const debugLabels = ['调试交底资料'];
@@ -166,6 +178,52 @@ for (const needConstruction of [true,false]) for (const debugMode of ['onsite','
   const preserved={values:{equipmentConsistent:'一致',constructionResult:'旧异常选项',abnormalNote:'旧记录'},files:{}};
   check(debugging.debuggingTaskErrors('inspection',preserved,[],null,absent).length===0,'hidden historical result must not block completion');
 }
+for (const needConstruction of [false,true,null,undefined]) for(const jobState of ['pending','complete']){
+  queryData={provider:{
+    ticketNo:'SC-LEGACY',projectName:'旧任务项目',revision:8,needConstruction,
+    job:{state:jobState},canComplete:true,selectedStaff:[{id:'old-worker',name:'旧施工人员'}],
+    constructionStaffId:'old-worker',constructionChecklistUrl:'https://files.example.test/legacy-provider-list',
+    constructionProjectList:'旧派单施工交底',
+  }};
+  stateOverrides=[];
+  const before=JSON.stringify(queryData.provider);
+  const markup=html(ProviderPage,{});
+  if(needConstruction===false){
+    check(markup.includes('本工单无需施工，无需办理施工派单。'),'legacy provider task explains no-construction '+jobState);
+    check(!/<form\b/.test(markup),'legacy provider task hides assignment form '+jobState);
+    check(!markup.includes('旧施工人员'),'legacy provider completion hides old construction staff '+jobState);
+    check(!markup.includes('legacy-provider-list'),'legacy provider completion hides old construction list '+jobState);
+    check(!markup.includes('旧派单施工交底'),'legacy provider completion hides old briefing '+jobState);
+    check(!markup.includes('服务商已确认并回填工单'),'no-construction does not show applicable completion fields '+jobState);
+  }else{
+    check(!markup.includes('本工单无需施工，无需办理施工派单。'),'applicable or unknown provider task keeps original state '+jobState);
+    check(/<form\b/.test(markup)===(jobState==='pending'),'applicable or unknown provider task keeps original form '+jobState);
+    if(jobState==='complete'){
+      check(markup.includes('旧施工人员'),'applicable or unknown provider completion retains staff');
+      check(markup.includes('legacy-provider-list'),'applicable or unknown provider completion retains list');
+    }
+  }
+  check(markup.includes('查看工单'),'legacy provider task retains whole-order entry');
+  check(before===JSON.stringify(queryData.provider),'provider render never clears historical task data');
+}
+for(const constructionText of ['无需施工','需施工','',null])for(const jobState of ['pending','complete']){
+  queryData={
+    association:{ticketNo:'SC-ASSOC',revision:8,job:{state:jobState,name:'办理人'},contractNo:'TEST',canComplete:jobState==='pending',gridAssociation:false},
+    associationDetail:{
+      ticketNo:'SC-ASSOC',title:'关联验证',statusLabel:'待关联项目',currentNode:'acceptance',
+      contractNo:'TEST',constructionText,debugText:'无需调试',acceptanceText:'无需验收',
+      plannedConstructionStart:'2026-12-17T08:00:00Z',plannedConstructionEnd:'2026-12-17T12:00:00Z',
+      serviceAddress:'验证地址',parkingContact:'联系人',projectManager:'负责人',
+    },
+  };
+  stateOverrides=[];
+  const before=JSON.stringify(queryData.associationDetail);
+  const markup=html(AssociationPage,{});
+  check(has(markup,'预期施工')===(constructionText!=='无需施工'),'association plan follows construction requirement '+jobState+'/'+constructionText);
+  check(markup.includes('2026-12-17T08:00:00Z')===(constructionText!=='无需施工'),'association no-construction hides old start time '+jobState+'/'+constructionText);
+  check(has(markup,'施工要求'),'association keeps requirement basis '+jobState+'/'+constructionText);
+  check(before===JSON.stringify(queryData.associationDetail),'association render preserves old stored dates');
+}
 (async()=>{
   const ticket={id:'current-order',ticketNo:'SC-CURRENT',title:'当前工单',currentNode:'debugging',status:'pending_debugging',projectId:'project'};
   const renderAssist=(debugMode,error)=>{
@@ -195,5 +253,5 @@ for (const needConstruction of [true,false]) for (const debugMode of ['onsite','
   queryData.detail={...ticket,dispatchMode:null};
   check((await query.queryFn()).debugMode===null,'query projects current unknown requirement without previous-mode fallback');
   stateOverrides=[];
-  console.log(`PASS: ${checks} independent applicability checks across real readonly, task, provider, media and dedicated trigger views plus the submission gate`);
+  console.log(`PASS: ${checks} independent applicability checks across real readonly, task, provider page/details, association, media and dedicated trigger views plus the submission gate`);
 })().catch(error=>{console.error(error);process.exitCode=1;});

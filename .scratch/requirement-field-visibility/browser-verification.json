@@ -1,0 +1,23 @@
+{
+  "checks": 264,
+  "result": "PASS",
+  "browser": "ego-browser",
+  "mode": "DOM evaluate/CDP only",
+  "taskSpace": "requirement-field-visibility-20261216",
+  "page": "p1",
+  "viewportWidths": [
+    1365,
+    390
+  ],
+  "productionWrites": 0,
+  "systemInput": false,
+  "source": {
+    "builtAt": "2026-12-16T13:27:10.471Z",
+    "components": {
+      "client/src/delivery/DeliveryReadonlyFields.tsx": "4ed1843550d61df6daba2ae47e9f9f013c326a74a151e5f4495de8aaee62cfea",
+      "client/src/delivery/legacy/pages/ticket-detail/DeliveryFieldsPanel.tsx": "a967b7b4d327937589d98f34c1bbe12b5d7e6857d4ff926b582fd45f85405dd7",
+      "client/src/delivery/legacy/pages/ticket-detail/DeliveryProviderTransferFields.tsx": "9c299063a82ae13aeefd4790a1d1fe4f72c3bbe4e1157be7bbd8889ab96a5317",
+      "client/src/delivery/legacy/pages/m/components/WorkInfoDetails.tsx": "49fe66f89b0b2e495953ed4ba0d03e9c41390d134488ea7dfc2c0333d6b18eb9"
+    }
+  }
+}

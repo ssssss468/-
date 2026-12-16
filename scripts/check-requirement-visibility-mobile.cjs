@@ -95,9 +95,9 @@ for (const construction of [true, false]) for (const debugging of [true, false])
   const before = JSON.stringify(info);
   for (const compact of [true, false]) {
     const html = renderInfo(info, compact);
-    for (const label of constructionLabels) eq(html.includes('<dt class="text-muted-foreground">' + label + '</dt>'), construction, label);
-    for (const label of debuggingLabels) eq(html.includes('<dt class="text-muted-foreground">' + label + '</dt>'), debugging, label);
-    for (const label of retainedLabels) eq(html.includes(label), true, label + ' retained');
+    for (const label of constructionLabels) eq(html.includes('<dt class="text-muted-foreground">' + label + '</dt>'), construction && populated && !(compact && label === '预期施工开始时间'), label);
+    for (const label of debuggingLabels) eq(html.includes('<dt class="text-muted-foreground">' + label + '</dt>'), debugging && populated, label);
+    for (const label of retainedLabels) eq(html.includes(label), !(compact && label === '服务地址'), label + ' follows existing compact summary');
     eq(html.includes('历史施工记录'), true, 'historical records retained');
     eq(html.includes('历史签字.pdf'), true, 'historical files retained');
     eq(html, renderInfo(JSON.parse(JSON.stringify(info)), compact), 'read-only reload is stable');
@@ -114,7 +114,8 @@ for (const construction of [true, false]) for (const debugging of [true, false])
 const unknown = renderInfo(mobileInfo(null, null, true));
 for (const label of [...constructionLabels, ...debuggingLabels]) eq(unknown.includes(label), true, 'unknown is not a negative requirement');
 const unknownEmpty = renderInfo(mobileInfo(null, null, false));
-eq(unknownEmpty.includes('待来源系统回填'), true, 'unknown empty keeps the existing missing value display');
+eq(unknownEmpty.includes('未填写'), true, 'unknown required fields retain the existing missing value display');
+for (const label of [...constructionLabels, ...debuggingLabels]) eq(unknownEmpty.includes('<dt class="text-muted-foreground">' + label + '</dt>'), false, 'unknown optional empty field follows current mobile cleanup');
 
 const htmlSource = fs.readFileSync(root + '/client/public/mobile-delivery-home.html', 'utf8');
 function sourceFunction(name) {
