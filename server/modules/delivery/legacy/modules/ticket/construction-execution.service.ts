@@ -15,7 +15,8 @@ import {
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import {
   constructionCommandSchema,
   constructionStateSchema,
@@ -24,11 +25,28 @@ import {
   type ConstructionState,
   type CustomerAcceptanceView,
 } from '@shared/delivery-source/api.interface';
-import { ticket, ticketExecRecord } from '../../database/schema';
+import { ticket, ticketExecRecord, ticketLog, sysParam } from '../../database/schema';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { ConstructionBudgetService } from '../../../construction-budget.service';
 import { DebugReadinessService } from '../../../debug-readiness.service';
+
+const reviewAcceptanceJobSchema = z.object({
+  requirement: z.enum(['online', 'offline_customer']),
+  userId: z.string(),
+  staffId: z.string().nullable(),
+  name: z.string(),
+  state: z.enum(['pending', 'complete']),
+  card: z.enum(['pending', 'sending', 'sent', 'failed']),
+  attempts: z.number().int().nonnegative(),
+  note: z.string(),
+  submittedAt: z.iso.datetime({ offset: true }).optional(),
+  submittedFiles: z.array(z.object({
+    name: z.string().min(1),
+    url: z.string().max(3000),
+    filePath: z.string().max(2000),
+  })).optional(),
+}).passthrough();
 
 @Injectable()
 export class ConstructionExecutionService {
@@ -101,7 +119,7 @@ export class ConstructionExecutionService {
     if (!updated.length) throw new ConflictException('工单已更新，请刷新后重试');
     if(acceptancePlan)await this.acceptance.enqueue(tx,row.id,acceptancePlan,patch.updatedBy||row.createdBy||'');
     if(patch.status==='pending_internal_acceptance')await this.reviews?.enqueue(tx,row,'submit');
-    if(row.status==='pending_internal_acceptance'&&state.review?.result==='rejected'&&patch.status==='in_progress')await this.reviews?.enqueue(tx,row,'reject',state.review.reason);
+    if(state.review?.result==='rejected'&&patch.status==='in_progress'&&(row.status==='pending_internal_acceptance'||this.state(row).review?.result==='approved'))await this.reviews?.enqueue(tx,row,'reject',state.review.reason);
     });
     if(acceptancePlan)await this.acceptance.notify(row.id);
     if(this.reviews && flushReviews)void this.reviews.flush().catch(()=>{});
@@ -247,8 +265,102 @@ export class ConstructionExecutionService {
     await this.support.writeLog(id, 'construction_' + body.action, content, operatorId);
     return this.get(id);
   }
-  async reviewInfo(id:string,user:string){if(!this.reviews)throw new ForbiddenException('施工审核未配置');await this.reviews.requireReviewer(user);const row=await this.support.getTicketOrThrow(id),execution=await this.get(id);return {ticket:{id:row.id,ticketNo:row.ticketNo,title:row.title,currentNode:row.currentNode,status:row.status,checkinAt:row.checkinAt?.toISOString()??null},execution,revision:execution.revision,canReview:row.currentNode==='construction'&&row.status==='pending_internal_acceptance'&&execution.state.review?.result==='pending'};}
-  async review(id:string,input:unknown,user:string){const parsed=z.object({revision:z.number().int().nonnegative(),approve:z.boolean(),reason:z.string().trim().max(4000).default('')}).strict().safeParse(input);if(!parsed.success)throw new BadRequestException('审核结果格式不正确');const body=parsed.data;const info=await this.reviewInfo(id,user);if(!info.canReview)throw new BadRequestException('当前没有待审核施工资料');if(body.revision!==info.revision)throw new ConflictException('工单已更新，请刷新');if(!body.approve&&!body.reason)throw new BadRequestException('请填写不通过原因');const row=await this.support.getTicketOrThrow(id),state=info.execution.state;state.review={result:body.approve?'approved':'rejected',reason:body.reason,reviewer:user,at:new Date().toISOString()};const submission=state.submissions.at(-1);if(submission?.submittedAt===state.submittedAt)submission.review={...state.review};let patch:Partial<typeof ticket.$inferInsert>={updatedBy:user};if(!body.approve){state.submittedAt=null;state.completedAt=null;patch.status='in_progress';}else if(info.execution.needsCustomer){state.customerToken??=randomBytes(32).toString('hex');patch.status='pending_customer_acceptance';}else{state.completedAt=new Date().toISOString();patch={...patch,...await this.nextNode(id)};}await this.persist(row,state,patch,body.revision);await this.support.writeLog(id,'construction_review',body.approve?'施工审核通过':'施工审核不通过：'+body.reason,user);return this.reviewInfo(id,user);}
+  private async reviewCapability(row: TicketRow, state: ConstructionState) {
+    const pending = row.currentNode === 'construction' && row.status === 'pending_internal_acceptance' && state.review?.result === 'pending';
+    if (pending) return { canReview: true, canChangeResult: true, reviewMode: 'initial' as const, reviewBlockReason: '' };
+    if (!state.review || state.review.result === 'pending' || ['closed', 'cancelled'].includes(row.status))
+      return { canReview: false, canChangeResult: false, reviewMode: 'unavailable' as const, reviewBlockReason: '当前没有可修改的施工审核结果' };
+    const result = { canReview: true, canChangeResult: true, reviewMode: 'amend' as const, reviewBlockReason: '' };
+    const submission = state.submissions.at(-1);
+    const submittedAt = submission?.submittedAt ?? state.submittedAt;
+    let reason = !submittedAt ? '历史施工提交快照缺失，只能更正当前结论的说明' : '';
+    if (state.customerReceivedAt) reason = '客户已确认施工验收，只能更正当前结论的说明';
+    if (state.review.result === 'rejected' && (!submission || JSON.stringify(state.draft) !== JSON.stringify(submission.draft)))
+      reason = '施工整改资料已变更或原提交快照缺失，请等待重新提交；当前只能更正审核说明';
+    const values = readDeliveryFieldValues(row.deliveryFields);
+    if (values.acceptanceFiles.length || row.acceptAt)
+      reason = '验收资料已办理，只能更正当前结论的说明';
+    if (!reason) {
+      const [execution] = await this.db.select({ id: ticketExecRecord.id }).from(ticketExecRecord)
+        .where(and(eq(ticketExecRecord.ticketId, row.id), inArray(ticketExecRecord.deliveryNode, ['debugging', 'acceptance']))).limit(1);
+      const [operation] = await this.db.select({ id: ticketLog.id }).from(ticketLog)
+        .where(and(eq(ticketLog.ticketId, row.id), inArray(ticketLog.action, ['subsystem_association', 'delivery_acceptance_save', 'delivery_acceptance_submit']))).limit(1);
+      if (execution || operation) reason = '后续调试或验收已实际办理，只能更正当前结论的说明';
+    }
+    if (!reason) {
+      const [saved] = await this.db.select({ paramValue: sysParam.paramValue }).from(sysParam)
+        .where(eq(sysParam.paramKey, 'delivery-acceptance-task:' + row.id)).limit(1);
+      if (saved) {
+        try {
+          const parsed = reviewAcceptanceJobSchema.safeParse(JSON.parse(saved.paramValue));
+          if (!parsed.success) throw new Error('验收任务记录格式不正确');
+          const job = parsed.data;
+          if (job.state === 'complete' || job.submittedAt || job.note.trim() || job.submittedFiles?.length)
+            reason = '验收资料已办理，只能更正当前结论的说明';
+        } catch {
+          reason = '验收任务记录无法核验，暂不能改变结论；可以更正审核说明';
+        }
+      }
+    }
+    if (reason) return { ...result, canChangeResult: false, reviewBlockReason: reason };
+    return result;
+  }
+  async reviewInfo(id: string, user: string) {
+    if (!this.reviews) throw new ForbiddenException('施工审核未配置');
+    await this.reviews.requireReviewer(user);
+    const row = await this.support.getTicketOrThrow(id), execution = await this.get(id);
+    if ((row.deliveryRevision ?? 0) !== execution.revision)
+      throw new ConflictException('工单已更新，请刷新后重新读取审核结果');
+    return {
+      ticket: { id: row.id, ticketNo: row.ticketNo, title: row.title, currentNode: row.currentNode, status: row.status, checkinAt: row.checkinAt?.toISOString() ?? null },
+      execution, revision: execution.revision, ...await this.reviewCapability(row, execution.state),
+    };
+  }
+  async review(id: string, input: unknown, user: string) {
+    const parsed = z.object({ revision: z.number().int().nonnegative(), approve: z.boolean(), reason: z.string().trim().max(4000).default('') }).strict().safeParse(input);
+    if (!parsed.success) throw new BadRequestException('审核结果格式不正确');
+    const body = parsed.data, info = await this.reviewInfo(id, user);
+    if (!info.canReview) throw new BadRequestException(info.reviewBlockReason);
+    if (body.revision !== info.revision) throw new ConflictException('工单已更新，请刷新');
+    if (!body.approve && !body.reason) throw new BadRequestException('请填写不通过原因');
+    const row = await this.support.getTicketOrThrow(id), state = info.execution.state;
+    if ((row.deliveryRevision ?? 0) !== body.revision || row.currentNode !== info.ticket.currentNode || row.status !== info.ticket.status)
+      throw new ConflictException('工单已更新，请刷新');
+    const previous = state.review ? { ...state.review } : null;
+    const nextResult = body.approve ? 'approved' : 'rejected';
+    if (previous?.result === nextResult && previous.reason === body.reason) return info;
+    const changedResult = previous?.result !== nextResult;
+    if (changedResult && !info.canChangeResult) throw new BadRequestException(info.reviewBlockReason);
+    const submission = state.submissions.at(-1), submittedAt = submission?.submittedAt ?? state.submittedAt;
+    if (!submittedAt && changedResult) throw new BadRequestException('缺少原施工提交记录，不能修改审核结论');
+    const now = new Date().toISOString();
+    state.review = { result: nextResult, reason: body.reason, reviewer: user, at: now };
+    state.reviewHistory.push({ submittedAt: submittedAt ?? previous?.at ?? now, changedAt: now, operator: user, previous, next: { ...state.review } });
+    if (submission) submission.review = { ...state.review };
+    let patch: Partial<typeof ticket.$inferInsert> = { updatedBy: user };
+    if (changedResult) {
+      if (!body.approve) {
+        const worker = readDeliveryFieldValues(row.deliveryFields).constructionStaffId || (row.currentNode === 'construction' ? row.handlerStaffId : null);
+        if (!worker) throw new BadRequestException('施工服务商资料缺失，不能安全退回，请先核对人员档案');
+        state.submittedAt = null;
+        state.completedAt = null;
+        patch = { ...patch, currentNode: 'construction', status: 'in_progress', handlerStaffId: worker, closedAt: null };
+      } else {
+        state.submittedAt = submittedAt;
+        if (info.execution.needsCustomer) {
+          state.customerToken ??= randomBytes(32).toString('hex');
+          patch = { ...patch, currentNode: 'construction', status: 'pending_customer_acceptance' };
+        } else {
+          state.completedAt = now;
+          patch = { ...patch, ...await this.nextNode(id) };
+        }
+      }
+    }
+    await this.persist(row, state, patch, body.revision);
+    await this.support.writeLog(id, info.reviewMode === 'amend' ? 'construction_review_amend' : 'construction_review',
+      (info.reviewMode === 'amend' ? '更正施工审核结果：' : '') + (body.approve ? '施工审核通过' : '施工审核不通过') + (body.reason ? '：' + body.reason : ''), user);
+    return this.reviewInfo(id, user);
+  }
   private async nextNode(id: string): Promise<Partial<typeof ticket.$inferInsert>> {
     const fields = await this.fields.get(id);
     const row = this.readiness ? await this.support.getTicketOrThrow(id) : null;

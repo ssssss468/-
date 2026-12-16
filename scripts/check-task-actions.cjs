@@ -160,9 +160,9 @@ const decorator=()=>()=>{};
 serviceModule.require=id=>{if(id==='zod')return require(root+'/node_modules/zod');if(id==='node:crypto')return require(id);
  if(id==='@nestjs/common')return {Optional:decorator,Inject:decorator,Injectable:decorator,BadRequestException:BusinessError,NotFoundException:BusinessError,ForbiddenException:BusinessError,ConflictException:BusinessError};
  if(id==='./amap-checkin-address')return {resolveCheckinAddress:async()=> '测试定位地址'};if(id==='@lark-apaas/fullstack-nestjs-core')return {};
- if(id==='drizzle-orm')return {and:()=>null,eq:()=>null,sql:()=>null};
+ if(id==='drizzle-orm')return {and:()=>null,eq:()=>null,inArray:()=>null,sql:()=>null};
  if(id.startsWith('@shared/'))return shared(root+'/shared/'+id.slice(8)+'.ts');
- if(id.endsWith('/schema'))return {staff:{},ticket:{},ticketExecRecord:{}};
+ if(id.endsWith('/schema'))return {staff:{},ticket:{},ticketExecRecord:{},ticketLog:{},sysParam:{}};
  return {};
 };
 serviceModule._compile(ts.transpileModule(fs.readFileSync(serviceFile,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,experimentalDecorators:true}}).outputText,serviceFile);
@@ -238,7 +238,7 @@ dm._compile(ts.transpileModule(fs.readFileSync(debugFile,'utf8'),{compilerOption
  assert.equal(doc.revision,1);
  console.log('PASS: debugging appointment preserves draft and status; conflicts, unauthorized edits and post-receipt changes rejected');
 })().catch(error=>{console.error(error);process.exitCode=1});
-const cr={id:'c',ticketType:'delivery',currentNode:'construction',status:'pending_construction',deliveryRevision:0,constructionExecution:construction.constructionStateSchema.parse({}),appointmentAt:null};
+const cr={id:'c',ticketType:'delivery',currentNode:'construction',status:'pending_construction',handlerStaffId:'11111111-1111-4111-8111-111111111111',deliveryRevision:0,constructionExecution:construction.constructionStateSchema.parse({}),appointmentAt:null};
 const {parseBudgetGrid}=shared(root+'/server/modules/delivery/construction-budget-workbook.ts');
 const grid = [[], [], [], [], []];
 grid[3][8] = '勘察预算数量';
@@ -301,7 +301,7 @@ assert(parseBudgetGrid(zeroGrid, merged, 'test').error);
 let budgetResult = {items:[], error:'无权读取施工清单'};
 const checklistUrl = 'https://akeparking.feishu.cn/file/test';
 const cs = new cm.exports.ConstructionExecutionService(
-  {insert:()=>({values:async()=>{}})},
+  {insert:()=>({values:async()=>{}}),select:()=>({from:()=>({where:()=>({limit:async()=>[]})})})},
   {getTicketOrThrow:async()=>cr,nextExecRecordNo:async()=> 'R',writeLog:async()=>{}},
   {get:async()=>({values:{constructionChecklistUrl:checklistUrl},debugMode:'none',source:{acceptanceRequirement:'online'}})},
   {requireWorker:async()=>{}}, {},
@@ -372,7 +372,9 @@ const pcHistoryView = render('pages/ticket-detail/ConstructionExecutionPanel.tsx
  assert.match(pcHistoryView.html,/控制器内部照/);
  assert.match(pcHistoryView.html,/影像需补齐/);
  console.log('PASS: strict budget template gate; rejected and approved submission history preserves original photos, rules and review reasons');
- await assert.rejects(cs.review('c',{revision:cr.deliveryRevision,approve:true,reason:''},'reviewer'),/没有待审核/);
+ const approvedRevision=cr.deliveryRevision;
+ await cs.review('c',{revision:cr.deliveryRevision,approve:true,reason:''},'reviewer');
+ assert.equal(cr.deliveryRevision,approvedRevision);
  console.log('PASS: submitted construction awaits review; unauthorized review and blank rejection denied; reject preserves draft and supports resubmit; approve continues original branch');
  console.log('PASS: real construction saves before sign-in; submit still requires sign-in; saved timestamp enables sign-in');
 })().catch(error=>{console.error(error);process.exitCode=1});const acceptanceStates=(qr='')=>['customer',empty,false,'',qr,false];
