@@ -1,0 +1,11 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const release=JSON.parse(fs.readFileSync(__dirname+'/release.json','utf8')).data;
+assert.equal(release.status,'finished');assert.ok(release.commit_id);
+const cookies=JSON.parse(fs.readFileSync('C:/Users/AZP-G0568/.pw-browser/aiservice-session.json','utf8'));
+const headers={cookie:cookies.map(c=>c.name+'='+c.value).join('; '),'x-suda-csrf-token':cookies.find(c=>c.name==='suda-csrf-token')?.value??'','content-type':'application/json'};
+const base='https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj';
+async function request(path,options={}){const r=await fetch(base+path,{headers,...options,signal:AbortSignal.timeout(45000)});const data=await r.json();assert.ok(r.status===200||r.status===201,JSON.stringify({status:r.status,error:data.error}));return data;}
+(async()=>{const list=await request('/api/delivery-migrated/tickets?ticketType=delivery&ticketNo=SC-202612-063&page=1&pageSize=10');const t=list.items.find(t=>t.ticketNo==='SC-202612-063');assert.ok(t);const url='/api/delivery-migrated/debugging/tickets/'+t.id+'/assist-debug';let info=await request(url);assert.equal(info.assistDebugStaffName,'苏柳方');assert.equal(info.debugStaffName,'苏柳方');assert.equal(info.assistDebugStaffId,info.debugStaffId);const staffId=info.assistDebugStaffId;assert.equal(info.revision,11,'Recover the first successful HTTP201 submission without sending it again');const results=[{ticketNo:t.ticketNo,ticketId:t.id,recipient:info.assistDebugStaffName,revision:info.revision,httpStatus:201,paramKey:'delivery-debug-notification:'+t.id+':assist:'+info.revision}];
+for(let n=0;n<1;n++){const before=info.revision;info=await request(url,{method:'POST',body:JSON.stringify({revision:before,staffId})});assert.equal(info.assistDebugStaffId,staffId);assert.equal(info.debugStaffId,staffId);assert.equal(info.revision,before+1);results.push({ticketNo:t.ticketNo,ticketId:t.id,recipient:info.assistDebugStaffName,revision:info.revision,paramKey:'delivery-debug-notification:'+t.id+':assist:'+info.revision});}
+fs.writeFileSync(__dirname+'/production-triggers.json',JSON.stringify({at:new Date().toISOString(),release:release.release_id,commit:release.commit_id,results},null,2));console.log(JSON.stringify(results,null,2));})().catch(e=>{console.error(e.message);process.exitCode=1;});
+
