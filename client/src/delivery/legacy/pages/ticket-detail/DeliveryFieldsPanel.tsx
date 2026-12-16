@@ -1,4 +1,5 @@
 import { briefingFile } from '../../../BriefingFile';
+import { debugModeLabel } from '@shared/delivery-source/debug-mode';
 import { useEffect, useRef, useState } from 'react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -267,13 +268,7 @@ function DeliveryFieldsForm({
     );
   const req = [
     document.needConstruction === null ? '—' : document.needConstruction ? '需施工' : '无需施工',
-    document.debugMode === 'onsite'
-      ? '线下调试'
-      : document.debugMode === 'remote'
-        ? '线上调试'
-        : document.debugMode === 'none'
-          ? '无需调试'
-          : '—',
+    debugModeLabel(document.debugMode) || '—',
     document.source.acceptanceRequirement
       ? ACCEPTANCE_REQUIREMENT_LABELS[document.source.acceptanceRequirement]
       : '—',

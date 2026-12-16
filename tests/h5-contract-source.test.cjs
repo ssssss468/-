@@ -63,7 +63,20 @@ test('H5上下文存在未细分的验收要求时仍回填已有合同字段，
   assert.equal(state.contract.salesName, 'ERP真实销售');
   assert.equal(state.contract.acceptReqCode, '');
   assert.equal(state.elements.fBuildReq.value, '需施工');
-  assert.equal(state.elements.fDebugReq.value, '线下调试');
+  assert.equal(state.elements.fDebugReq.value, '需调试');
+  assert.deepEqual(state.messages, []);
+});
+
+test('H5历史remote合同回填需调试并归一为onsite，独立验收要求保留', async () => {
+  const state = fixture({ ok: true, json: async () => ({
+    needConstruction: false, debugMode: 'remote',
+    source: { salesName: 'ERP真实销售', acceptanceRequirement: 'offline_customer', serviceLevel: '' },
+  }) });
+  state.context.loadContractContext(state.contract);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(state.contract.debugMode, 'onsite');
+  assert.equal(state.elements.fDebugReq.value, '需调试');
+  assert.equal(state.elements.fAcceptReq.value, '线下验收-客户模板');
   assert.deepEqual(state.messages, []);
 });
 

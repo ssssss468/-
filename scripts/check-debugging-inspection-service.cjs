@@ -69,12 +69,13 @@ function fixture(options = {}) {
   const fieldDoc = {
     ticketId:row.id,revision:0,contractId:null,contractNo:null,projectId:'project-1',projectName:'隔离验收项目',
     projectAddress:'测试地址',projectManagerName:null,erpOrderNo:null,needConstruction:options.needConstruction ?? true,
-    debugMode:options.debugMode ?? 'remote',surveyTicketNo:null,materialRows:[],surveyAttachments:[],
+    debugMode:options.debugMode ?? 'onsite',surveyTicketNo:null,materialRows:[],surveyAttachments:[],
     source:delivery.contractDeliverySourceSchema.parse({acceptanceRequirement:'online'}),
     values:delivery.deliveryFieldValuesSchema.parse({debugStaffId:'11111111-1111-4111-8111-111111111111',constructionStaffId:'22222222-2222-4222-8222-222222222222',subsystemIds:[subsystemId]}),
     subsystems:options.subsystems ?? [subsystem],missingFields:[],
   };
-  let state = debugging.debuggingState.parse(options.state ?? {});
+  const activeVisit = {departedAt:null,at:now,longitude:113,latitude:23,address:'隔离测试地址',staffId:'11111111-1111-4111-8111-111111111111',userId:'worker',outAt:null,outFile:null,signFile:null};
+  let state = debugging.debuggingState.parse(options.state ?? (options.debugMode ? {} : {appointmentAt:now,visits:[activeVisit]}));
   const logs = [], snapshots = [];
   const staffType = options.constructionStaffType ?? 'provider_engineer';
   const db = {
@@ -110,6 +111,7 @@ function fixture(options = {}) {
 }
 const inspection = values => ({values:{equipmentConsistent:'一致',constructionResult:'合格',...values},files:{}});
 const completed = () => ({
+  appointmentAt:now,visits:[{departedAt:null,at:now,longitude:113,latitude:23,address:'隔离测试地址',staffId:'11111111-1111-4111-8111-111111111111',userId:'worker',outAt:null,outFile:null,signFile:null}],
   draft:{
     values:{equipmentConsistent:'一致',constructionResult:'合格',['subsystem:'+subsystemId]:'调试正常',
       trainingStart:'2026-12-15T08:00',trainingEnd:'2026-12-15T09:00'},
@@ -133,7 +135,29 @@ const completed = () => ({
   await visitFixture.send({action:'sign',longitude:113,latitude:23,file:debugFile});
   equal(visitFixture.state.visits[0].signFile,debugFile);
   visitFixture=fixture({debugMode:'remote',state:{appointmentAt:now}});
-  await rejects(visitFixture.send({action:'sign',longitude:113,latitude:23}),/无需签到/);
+  equal((await visitFixture.get()).fields.debugMode,'onsite');
+  await rejects(visitFixture.send({action:'save',draft:inspection()}),/请先调试签到/);
+  await visitFixture.send({action:'sign',longitude:113,latitude:23});
+  equal(visitFixture.state.visits.length,1);
+  await visitFixture.send({action:'save',draft:inspection()});
+  await visitFixture.send({action:'temporary',draft:inspection(),file:debugFile});
+  await rejects(visitFixture.send({action:'save',draft:inspection()}),/再次签到/);
+  await visitFixture.send({action:'sign',longitude:113.1,latitude:23.1});
+  equal(visitFixture.state.visits.length,2);
+  equal(visitFixture.state.draft.values,inspection().values);
+
+  // Historical remote receipts remain valid and read-only without inventing site visits.
+  const historical = fixture({needConstruction:false,debugMode:'remote',state:{...completed(),visits:[],receiptAt:now,customerToken:'existing-customer-token',reviewRequired:false}});
+  historical.row.status='pending_customer_acceptance';
+  const historicalState=structuredClone(historical.state);
+  equal((await historical.get()).fields.debugMode,'onsite');
+  equal(historical.state,historicalState);
+  equal(historical.row.deliveryRevision,0);
+  await rejects(historical.send({action:'save',draft:inspection()}),/已提交/);
+  await historical.service.customer(historical.row.id,'existing-customer-token','customer');
+  equal(historical.state.visits.length,0);
+  equal(historical.state.customerToken,'existing-customer-token');
+  equal(historical.row.currentNode,'acceptance');
 
   const unavailable = fixture({needConstruction:false,subsystems:[]});
   await rejects(unavailable.send({action:'task',task:'inspection',draft:inspection()}),/子系统档案不可用/);

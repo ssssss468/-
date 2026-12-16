@@ -1,3 +1,4 @@
+import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import {ProjectAssociationService} from '../../../project-association.service';
 import { erpContractRequirementIssues } from '@shared/delivery-source/erp-contract-source';
 import {
@@ -238,7 +239,7 @@ export class TicketFlowService {
       throw new BadRequestException('服务地址未匹配到网格员，请补齐所属镇／街道或检查服务网格');
     if (
       value.needConstruction !== contractRow.needConstruction ||
-      value.debugMode !== contractRow.debugMode
+      value.debugMode !== normalizeDebugMode(contractRow.debugMode)
     )
       throw new BadRequestException('施工要求、调试要求必须与所选销售合同一致');
     if (value.values.debugStaffId) {

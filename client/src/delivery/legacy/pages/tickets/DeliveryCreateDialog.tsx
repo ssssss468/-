@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import dayjs from 'dayjs';
+import { debugModeLabel, normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import {
   SERVICE_LEVELS,
@@ -244,7 +245,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
       return;
     contextApplied.current = data.contractId;
     form.setValue('needConstruction', data.needConstruction);
-    form.setValue('debugMode', data.debugMode);
+    form.setValue('debugMode', normalizeDebugMode(data.debugMode) ?? data.debugMode);
     form.setValue('source', {
       salesUserId: data.source.salesUserId,
       salesName: data.source.salesName ?? '',
@@ -441,9 +442,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                 {read(
                   '调试要求',
                   context.data
-                    ? { onsite: '线下调试', remote: '线上调试', none: '无需调试' }[
-                        context.data.debugMode
-                      ]
+                    ? debugModeLabel(context.data.debugMode)
                     : null,
                   '',
                 )}
