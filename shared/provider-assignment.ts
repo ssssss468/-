@@ -34,6 +34,7 @@ export const providerAssignmentSchema = z
   .strict();
 export type ProviderAssignmentRequest = z.infer<typeof providerAssignmentSchema>;
 export interface ProviderAssignmentDocument {
+  needConstruction?: boolean | null;
   selectedStaff: {id:string;name:string}[];
   ticketNo: string;
   projectName: string;

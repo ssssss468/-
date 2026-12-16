@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { deliveryRequirementVisibility } from '@shared/delivery-source/requirement-visibility';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { toast } from 'sonner';
@@ -282,42 +283,43 @@ export default function DeliveryProviderTransferFields({ document, refresh }: {
 }) {
   const [dialog, setDialog] = useState<'construction' | 'debug' | 'assist' | null>(null);
   const { providerStaffNames: names, constructionTransferState: construction } = document;
-  const debugEmpty = document.debugMode === 'none' ? '无需调试' : '未指定';
+  const visible = deliveryRequirementVisibility(document);
   const close = () => setDialog(null);
+  if (!visible.construction && !visible.debugging) return null;
   return (
     <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
-      <FieldRow
+      {visible.construction && <FieldRow
         label="施工服务商"
         value={names.constructionStaffName || (construction.reason === '无需施工' ? '无需施工' : '未指定')}
         action={construction.canTransfer && (
           <TransferButton open={dialog === 'construction'} onClick={() => setDialog('construction')} />
         )}
-      />
-      <FieldRow
+      />}
+      {visible.debugging && <FieldRow
         label="调试服务商"
-        value={names.debugStaffName || debugEmpty}
+        value={names.debugStaffName || '未指定'}
         action={document.debugMode !== 'none' && (
           <TransferButton open={dialog === 'debug'} onClick={() => setDialog('debug')} />
         )}
-      />
-      <FieldRow
+      />}
+      {visible.debugging && <FieldRow
         label="协助调试服务商"
-        value={names.assistDebugStaffName || (document.debugMode === 'none' ? '无需调试' : '未指定')}
+        value={names.assistDebugStaffName || '未指定'}
         action={document.debugMode !== 'none' && (
           <TransferButton open={dialog === 'assist'} onClick={() => setDialog('assist')} />
         )}
-      />
-      {dialog === 'construction' && construction.canTransfer && (
+      />}
+      {visible.construction && dialog === 'construction' && construction.canTransfer && (
         <Dialog open onOpenChange={value => { if (!value) close(); }}>
           <ConstructionTransferDialog document={document} refresh={async () => { close(); await refresh(); }} />
         </Dialog>
       )}
-      {dialog === 'debug' && (
+      {visible.debugging && dialog === 'debug' && (
         <Dialog open onOpenChange={value => { if (!value) close(); }}>
           <DebugTransferDialog document={document} refresh={async () => { close(); await refresh(); }} />
         </Dialog>
       )}
-      {dialog === 'assist' && (
+      {visible.debugging && dialog === 'assist' && (
         <Dialog open onOpenChange={value => { if (!value) close(); }}>
           <AssistTransferDialog document={document} refresh={async () => { close(); await refresh(); }} />
         </Dialog>

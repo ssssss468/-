@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { briefingFile } from '../../../../BriefingFile';
 import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source/api.interface';
 import type { MobileWorkInfo } from '@shared/delivery-source/mobile-work-info';
+import { isDeliveryFieldVisible } from '@shared/delivery-source/requirement-visibility';
 import { TicketAttachment } from '../../ticket-detail/TicketAttachment';
 import { formatDateTime } from '../utils';
 import SubsystemParkCodeList from '../../../../SubsystemParkCodeList';
@@ -53,6 +54,7 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
     '施工服务商', '调试服务商', '协助调试服务商', '施工清单', '施工交底资料', '调试交底资料', '关联子系统',
   ]);
   const displayedRows = rows.filter(([label, value]) =>
+    isDeliveryFieldVisible(label, info ?? {}) &&
     !(compact && summaryFields.has(label)) &&
     !(optionalFields.has(label) && (value === null || value === undefined || value === '')),
   );

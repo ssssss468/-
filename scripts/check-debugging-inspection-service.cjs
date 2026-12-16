@@ -206,15 +206,15 @@ if(require.main===module)(async() => {
   await rejects(f.send({action:'save',draft:{...inspection(),files:{constructionInspection:[checklist]}}}),/不可上传或修改/);
   equal(f.snapshots.length,1);
 
-  f = fixture({needConstruction:false,constructionStaffType:'provider_engineer'});
+  f = fixture({needConstruction:true,constructionStaffType:'provider_engineer',constructionExecution:construction.constructionStateSchema.parse({submittedAt:now})});
   equal((await f.get()).inspectionContext.constructionInternal,false);
   await rejects(f.send({action:'save',draft:inspection({constructionResult:'我司施工不合格',abnormalNote:'问题及整改措施'})}),/不可选择/);
-  f = fixture({needConstruction:false,constructionStaffType:'internal_engineer'});
+  f = fixture({needConstruction:true,constructionStaffType:'internal_engineer',constructionExecution:construction.constructionStateSchema.parse({submittedAt:now})});
   equal((await f.get()).inspectionContext.constructionInternal,true);
   await f.send({action:'task',task:'inspection',draft:inspection({constructionResult:'我司施工不合格',abnormalNote:'问题及整改措施'})});
   equal(f.state.draft.values.abnormalNote,'问题及整改措施');
 
-  f = fixture({needConstruction:false});
+  f = fixture({needConstruction:true,constructionExecution:construction.constructionStateSchema.parse({submittedAt:now})});
   await rejects(f.send({action:'task',task:'inspection',draft:inspection({
     equipmentConsistent:'不一致',inconsistentNote:'   ',constructionResult:'非我司施工不合格',abnormalNote:'   ',
   })}),/不一致说明.*异常说明/);
