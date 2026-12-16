@@ -63,7 +63,7 @@ const entry='**PC详情派单与H5执行区同步（2026-12-16）**：'+status+'
 const p=/^\*\*PC详情派单与H5执行区同步（2026-12-16）\*\*：.*$/m;
 index=p.test(index)?index.replace(p,entry):index.replace('### 需求侧资料',entry+'\n\n### 需求侧资料');
 fs.writeFileSync(agents,index);
-for(const file of ['verification.md','release.json','release-comparison.md','published-verification.json','live-production-readback.json','live-final-candidate.json','live-upload-cross-client.json','live-production-roundtrip.json','live-assist-submit.json']){
+for(const file of ['verification.md','release.json','release-comparison.md','published-verification.json','live-production-readback.json','live-final-candidate.json','live-upload-cross-client.json','live-production-roundtrip.json','live-assist-submit.json','latest-release-retention.json','online-sync.json']){
  if(fs.existsSync(path.join(dir,file)))fs.copyFileSync(path.join(dir,file),path.join(canonical,file));
 }
 console.log({version:state.version,status});

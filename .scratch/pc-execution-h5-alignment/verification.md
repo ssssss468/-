@@ -33,3 +33,7 @@ Windows环境未注册npm命令，按仓库既有约定以直接执行的双端�
 release7719791595474472143 finished @82980ea45ab5e01eb36df0c607434d1ab729a2cc，error_logs=[]。发布前核实线上7719790282808380415 @8bf4ac7，拟发布提交包含全部线上祖先和已验证改动，完整差异见release-comparison.md。已保留最新协助群派单uuid长度修复和跨天暂存。
 
 正式域名以既有真实登录身份复测，页面commit与release完全一致。工单信息显示派单/转派，轨迹隐藏管理表单，图片实际naturalWidth大于0，调试前置及客户模板验收办理人回显正确。H5暂存不改变已有草稿内容，服务器逐次暂存从1条增加为2条，刷新后PC显示同次记录，执行写入口保持隐藏。见published-verification.json和published-info.png、published-execution.png。
+
+后续并发发布7719792967364496386 finished @aacaef3已包含82980ea。逐份比较本次详情、轨迹、执行编排、施工执行、附件与地址转换源码无变化，error_logs=[]，本次功能继续保留。见latest-release-retention.json。
+
+在线基线副本实查跳转WorkBuddy登录页，尚未同步。该登录限制只影响在线文档副本，本地总基线、任务、研发交接、仓库产品说明和外部流转HTML均已更新。见online-sync.json。
