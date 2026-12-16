@@ -8,6 +8,7 @@ import { getErrorMessage } from '../utils/api-error';
 import type { ExecutionGuard } from '../pages/ticket-detail/useExecutionGuard';
 import { useExecutionGuard } from '../pages/ticket-detail/useExecutionGuard';
 import type { SubsystemAssociationDocument, AssociationSubsystem } from './subsystem-association-contract';
+import { subsystemIdentity } from '@shared/subsystem-display';
 
 const sameIds = (a: string[], b: string[]) =>
   a.length === b.length && a.every(id => b.includes(id));
@@ -70,7 +71,9 @@ export default function SubsystemAssociationPanel({
   const editable = Boolean(doc?.canEdit) && !readOnly;
   const locked = !editable || saving || disabled || query.isFetching || query.isError;
   const describe = (item: AssociationSubsystem) => <div className="min-w-0 space-y-1 text-sm">
-    <p className="break-words font-medium">{item.name || '名称缺失'}</p>
+    <p className="break-words font-medium">{subsystemIdentity(item)}</p>
+    <p className="break-words text-muted-foreground">软件系统：{item.softwareSystem || '待补充'}</p>
+    {item.name && item.name !== item.number && <p className="break-words text-muted-foreground">历史记录名称：{item.name}</p>}
     <p className="break-words text-muted-foreground">软件：{item.systemSoftware || '未填写'}</p>
     <p className="break-words">正式 parkcode：{item.parkcode || '未取得'}</p>
     <p className="break-words text-muted-foreground">来源 parkcode（待核实）：{item.sourceParkcode || '未提供'}</p>
@@ -138,7 +141,7 @@ export default function SubsystemAssociationPanel({
         <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
           event.preventDefault(); setSearch(searchInput.trim()); setCursor(undefined); setFeedback('');
         }}>
-          <label className="min-w-0 flex-1 space-y-1 text-sm">子系统名称或正式 parkcode
+          <label className="min-w-0 flex-1 space-y-1 text-sm">子系统编号、软件或正式 parkcode
             <Input className="h-9 w-full" value={searchInput} disabled={saving || disabled}
               onChange={event => setSearchInput(event.target.value)} />
           </label>
@@ -149,7 +152,7 @@ export default function SubsystemAssociationPanel({
         <p className="text-sm">待保存选择：{selected.length} 项</p>
         <div className="space-y-2">
           {doc.items.map(item => <label key={item.id} className="flex min-w-0 items-start gap-3 rounded-lg border p-3">
-            <Checkbox aria-label={`选择${item.name}`} className="mt-1"
+            <Checkbox aria-label={`选择${subsystemIdentity(item)}`} className="mt-1"
               checked={selected.includes(item.id)}
               disabled={locked || !item.id.startsWith('base:') || !!item.missingFields?.length}
               onCheckedChange={checked => {
@@ -164,7 +167,7 @@ export default function SubsystemAssociationPanel({
         {/* Off-page selections stay visible and removable, including after a failed save. */}
         {selected.filter(id => id.startsWith('base:') && !doc.items.some(item => item.id === id)).map(id =>
           <div key={id} className="flex flex-wrap items-center justify-between gap-2 rounded border p-3 text-sm">
-            <span>{known.current.get(id)?.name || id}（已选，其他页）</span>
+            <span>{known.current.get(id) ? subsystemIdentity(known.current.get(id)!) : id}（已选，其他页）</span>
             <Button variant="outline" disabled={locked} onClick={() => {
               setSelection(selected.filter(value => value !== id));
               setBaseRevision(revision => revision ?? doc.revision); setFeedback('');

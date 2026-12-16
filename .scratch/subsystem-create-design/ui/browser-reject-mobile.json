@@ -1,0 +1,130 @@
+{
+  "softwareCleared": true,
+  "rejected": {
+    "editable": true,
+    "text": "创建子系统\n搜索所属项目\n所属项目 *\n隔离项目\n隔离项目\n子系统编号\n\n创建成功后自动生成，格式如 SYS-202612-000001\n\n软件系统 *\n车位引导系统\n停车收费系统\n车位引导系统\n路边停车系统\n人行门禁系统\n软件类型 *\nMPGS\nMPGS\nPGS-SCS\nPGS\nP600\nP500\n解决方案\n不填写\n不填写\n出入口\n车位引导\n人行门禁\n充电\n城市停车\n其他\n备注\n\n新档案为待核实。ParkCode和授权有效期在后续授权流程维护。\n\n隔离真实校验失败，尚未创建\n\n本次未创建，可修改资料后重新提交。\n\n取消\n创建子系统\nClose",
+    "evidence": {
+      "requests": [
+        {
+          "method": "GET",
+          "url": "/api/delivery-migrated/subsystem-management?pageSize=20"
+        },
+        {
+          "method": "GET",
+          "url": "/api/delivery-migrated/subsystem-management/options"
+        },
+        {
+          "method": "POST",
+          "url": "/api/delivery-migrated/subsystem-management",
+          "body": {
+            "requestId": "7145cfeb-8f95-437a-be31-f314d064d233",
+            "projectId": "recProject",
+            "softwareSystem": "车位引导系统",
+            "softwareType": "MPGS",
+            "solution": "",
+            "note": ""
+          }
+        }
+      ],
+      "writes": [],
+      "rows": []
+    }
+  },
+  "success": {
+    "requests": [
+      {
+        "method": "GET",
+        "url": "/api/delivery-migrated/subsystem-management?pageSize=20"
+      },
+      {
+        "method": "GET",
+        "url": "/api/delivery-migrated/subsystem-management/options"
+      },
+      {
+        "method": "POST",
+        "url": "/api/delivery-migrated/subsystem-management",
+        "body": {
+          "requestId": "7145cfeb-8f95-437a-be31-f314d064d233",
+          "projectId": "recProject",
+          "softwareSystem": "车位引导系统",
+          "softwareType": "MPGS",
+          "solution": "",
+          "note": ""
+        }
+      },
+      {
+        "method": "POST",
+        "url": "/api/delivery-migrated/subsystem-management",
+        "body": {
+          "requestId": "2307082a-14d7-4534-94ba-fad36f5f571c",
+          "projectId": "recProject",
+          "softwareSystem": "车位引导系统",
+          "softwareType": "PGS",
+          "solution": "",
+          "note": ""
+        }
+      },
+      {
+        "method": "GET",
+        "url": "/api/delivery-migrated/subsystem-management?pageSize=20"
+      },
+      {
+        "method": "GET",
+        "url": "/api/delivery-migrated/subsystem-management?pageSize=20&search=SYS-202612-000001"
+      }
+    ],
+    "writes": [
+      {
+        "operation": "create",
+        "fields": {
+          "子系统编号": "SYS-202612-000001",
+          "业务系统名称": "SYS-202612-000001",
+          "软件系统": "车位引导系统",
+          "软件类型": "PGS",
+          "所属项目": [
+            "recProject"
+          ],
+          "解决方案标签": [],
+          "备注": "",
+          "实例核实状态": "待核实",
+          "演示数据": false
+        },
+        "requestId": "isolated-admin:2307082a-14d7-4534-94ba-fad36f5f571c"
+      }
+    ],
+    "rows": [
+      {
+        "record_id": "recCreated1",
+        "fields": {
+          "子系统编号": "SYS-202612-000001",
+          "业务系统名称": "SYS-202612-000001",
+          "软件系统": "车位引导系统",
+          "软件类型": "PGS",
+          "所属项目": [
+            "recProject"
+          ],
+          "解决方案标签": [],
+          "备注": "",
+          "实例核实状态": "待核实",
+          "演示数据": false
+        }
+      }
+    ]
+  },
+  "mobile": {
+    "width": 390,
+    "dialogWidth": 342.1133728027344,
+    "left": 23.94331932067871,
+    "right": 366.0566921234131,
+    "noOverflow": true
+  },
+  "checks": {
+    "softwareClear": true,
+    "explicitRejectNoWrite": true,
+    "editableAfterReject": true,
+    "correctedCreate": true,
+    "newRequestAfterRejected": true,
+    "mobileNoOverflow": true
+  },
+  "productionWrites": 0
+}
