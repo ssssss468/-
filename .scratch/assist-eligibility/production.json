@@ -1,0 +1,58 @@
+{
+  "at": "2026-12-17T02:26:46.971Z",
+  "results": [
+    {
+      "id": "6117f95c-c060-455b-aca4-4c71a29240d1",
+      "ticketNo": "SC-202612-066",
+      "status": "pending_dispatch",
+      "projectId": "81789e0e-7d3a-4bc3-8aa8-8e24b9543e5b",
+      "canAssist": true,
+      "reason": ""
+    },
+    {
+      "id": "d0b3fa9c-8b1b-44e3-8852-13b11d64fdc5",
+      "ticketNo": "SC-202612-065",
+      "status": "pending_project",
+      "projectId": null,
+      "canAssist": true,
+      "reason": ""
+    },
+    {
+      "id": "ba84fbb6-dcbf-4dd2-b714-64de91598c31",
+      "ticketNo": "SC-202612-061",
+      "status": "pending_project",
+      "projectId": null,
+      "canAssist": true,
+      "reason": ""
+    },
+    {
+      "id": "d3fd654a-d01e-49b3-9f90-27a4edea3004",
+      "ticketNo": "SC-202612-058",
+      "status": "pending_dispatch",
+      "projectId": "9c9b2d77-3d21-47ae-8683-3879828d8b62",
+      "canAssist": true,
+      "reason": ""
+    },
+    {
+      "id": "4b59ef05-5e3b-4c48-82b8-931bd421d125",
+      "ticketNo": "SC-202612-067",
+      "status": "pending_acceptance",
+      "projectId": "445d3803-051f-4b55-86cb-5c844df8537e",
+      "canAssist": false,
+      "reason": "本工单无需调试，不能指派协助调试服务商"
+    },
+    {
+      "id": "cae47d2d-a953-4915-a8c2-dc0d230badc0",
+      "ticketNo": "SC-202612-060",
+      "status": "cancelled",
+      "projectId": "56108666-15c3-44a6-8c9c-c0b714a2c042",
+      "canAssist": false,
+      "reason": "工单已取消，不能指派协助调试服务商"
+    }
+  ],
+  "assets": [
+    "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/654c99ce6d81eb686e9102e53a03efdb74841475/client/assets/index-y-iRtBXG.js"
+  ],
+  "businessWrites": 0,
+  "notificationsSent": 0
+}
