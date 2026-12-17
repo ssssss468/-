@@ -1,6 +1,0 @@
-@import "tailwindcss";
-@import "../../client/src/tailwind-theme.css";
-@source "./preview.tsx";
-@source "../../client/src/delivery/legacy/pages/ticket-detail/DeliveryProviderTransferFields.tsx";
-@source "../../client/src/components/ui";
-html, body { margin: 0; padding: 0; }

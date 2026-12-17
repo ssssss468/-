@@ -1,5 +1,0 @@
-{
-  "action": "QuerySendDetails",
-  "errorCode": "NoPermission",
-  "httpStatus": 403
-}

@@ -1,1 +1,0 @@
-PASS: 13 real customer page checks for waiting, ready, submitting, received and invalid-link states

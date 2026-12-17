@@ -449,7 +449,7 @@ test('actual PC filtering, H5 list and H5 detail project the same waiting and re
   source.values = { ...source.values, ...env.ticket.deliveryFields };
   const mobile = new MobileWorkController(
     env.db, { actor: async () => worker }, support, { get: async () => clone(source) },
-    { plannedTask: async () => null, plannedTasks: async () => new Map(), candidateIds: async () => [] },
+    { plannedTask: async () => null, candidateIds: async () => [] },
     { state: async () => debuggingState.parse({}) }, env.readiness,
   );
   const request = { userContext: { userId: 'worker-platform', roles: [] } };

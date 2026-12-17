@@ -2,12 +2,7 @@ import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import {getTicketStatusLabel} from '@shared/delivery-source/api.interface';
 import {readDeliveryFieldValues} from '@shared/delivery-source/delivery-fields';
 import type {TicketRow} from './ticket-support.service';
-import { assistBlockedReason } from '@shared/delivery-source/assist-eligibility';
-export function mobileTasks(row:TicketRow,actor:string){const v=readDeliveryFieldValues(row.deliveryFields??{}),tasks:{id:string;label:string;complete?:boolean;progress?:string;skipped?:boolean}[]=[];if(!actor||row.ticketType!=='delivery')return tasks;
- if(['pending_project','pending_dispatch'].includes(row.status)||!row.projectId){
-  if(v.assistDebugStaffId===actor&&!assistBlockedReason(row))tasks.push({id:'debugging',label:'协助调试任务',complete:false,progress:'已指派协助，可查看工单，待调试阶段办理'});
-  return tasks;
- }
+export function mobileTasks(row:TicketRow,actor:string){const v=readDeliveryFieldValues(row.deliveryFields??{}),tasks:{id:string;label:string;complete?:boolean;progress?:string;skipped?:boolean}[]=[];if(!actor||row.ticketType!=='delivery'||['pending_project','pending_dispatch'].includes(row.status)||!row.projectId)return tasks;
  const trainer=v.debugStaffId===actor,worker=(v.constructionStaffId||(row.currentNode==='construction'?row.handlerStaffId:null))===actor;
  // 项目交底已移到施工派单（PC端填写），H5 调试人员只看自己要完成的调试任务。
  const briefing=(row.constructionExecution as {briefing?:{submittedAt?:string|null;signature?:unknown}}|null)?.briefing;

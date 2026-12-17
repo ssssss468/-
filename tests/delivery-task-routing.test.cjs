@@ -26,7 +26,7 @@ function database(seed={}){
  };
  const db={data};
  db.select=(projection)=>({from:table=>{let predicate,limit=Infinity;const b={where:p=>(predicate=p,b),limit:n=>(limit=n,b),for:()=>b,orderBy:()=>b,then:(ok,no)=>Promise.resolve(data[getTableName(table)].filter(r=>matches(r,predicate)).slice(0,limit).map(r=>projection?Object.fromEntries(Object.entries(projection).map(([k,c])=>[k,r[c.name.replace(/_([a-z])/g,(_,x)=>x.toUpperCase())]])):structuredClone(r))).then(ok,no)};return b;}});
- db.insert=table=>({values:values=>{const run=()=>{const rows=Array.isArray(values)?values:[values];for(const r of rows){const name=getTableName(table);if(r.paramKey&&data[name].some(x=>x.paramKey===r.paramKey))continue;data[name].push({...structuredClone(r),id:r.id||'fixture-'+(++sequence)});}return [];};return{onConflictDoNothing:async()=>run(),onConflictDoUpdate:async({set})=>{const existing=data[getTableName(table)].find(r=>r.paramKey===values.paramKey);if(existing)Object.assign(existing,structuredClone(set));else run();return [];},then:(ok,no)=>Promise.resolve().then(run).then(ok,no)};}});
+ db.insert=table=>({values:values=>{const run=()=>{const rows=Array.isArray(values)?values:[values];for(const r of rows){const name=getTableName(table);if(r.paramKey&&data[name].some(x=>x.paramKey===r.paramKey))continue;data[name].push({...structuredClone(r),id:r.id||'fixture-'+(++sequence)});}return [];};return{onConflictDoNothing:async()=>run(),then:(ok,no)=>Promise.resolve().then(run).then(ok,no)};}});
  db.update=table=>({set:patch=>({where:predicate=>{const run=()=>{const rows=data[getTableName(table)].filter(r=>matches(r,predicate));for(const row of rows)Object.assign(row,structuredClone(patch));return rows.map(r=>({id:r.id}));};return{returning:async()=>run(),then:(ok,no)=>Promise.resolve().then(run).then(ok,no)};}})});
  db.transaction=async fn=>{const backup=structuredClone(data);try{return await fn(db);}catch(e){for(const k of Object.keys(data))data[k]=backup[k];throw e;}};
  return db;
@@ -197,77 +197,7 @@ test('验收：草稿不推进、必填附件、版本及目录校验、指定�
  await assert.rejects(s.command(id,{action:'submit',revision:1,files:[{...file,filePath:'other-order/file'}],note:''},plan.userId),/本工单/);
  const body={action:'submit',revision:1,files:[file],note:'完成'};await s.command(id,body,plan.userId);assert.equal(f.row.status,'completed');assert(f.row.closedAt);assert.equal(f.row.deliveryFields.acceptanceFiles.length,1);
  await s.command(id,body,plan.userId);assert.equal(f.row.deliveryRevision,2);
- await assert.rejects(s.command(id,{...body,note:'修改'},plan.userId),/已更新/);
-});
-test('验收提交后本人可暂存修改再提交，原正式附件与完成时间保留，历史可追溯',async()=>{
- for(const requirement of ['online','offline_customer']){
-  const f=fixture({requirement,node:'acceptance',status:'pending_acceptance'}),s=f.acceptance,plan=await s.plan(id);
-  await s.enqueue(f.db,id,plan,'operator');
-  const original={name:'首次.pdf',url:'https://example.test/first.pdf',filePath:'delivery-acceptance/'+id+'/first.pdf'};
-  const replacement={name:'补传.pdf',url:'https://example.test/second.pdf',filePath:'delivery-acceptance/'+id+'/second.pdf'};
-  const first=await s.command(id,{action:'submit',revision:0,files:[original],note:'首次提交'},plan.userId);
-  assert.equal(first.canEdit,true);assert.equal(first.canSubmit,true);
-  const closed=f.row.closedAt.getTime(),accepted=f.row.acceptAt.getTime();
-  const saved=await s.command(id,{action:'save',revision:1,files:[replacement],note:'修订草稿'},plan.userId);
-  assert.equal(saved.state,'complete');assert.equal(saved.hasDraft,true);
-  assert.deepEqual(saved.files,[replacement]);
-  assert.deepEqual(f.row.deliveryFields.acceptanceFiles,[original],'暂存不替换正式附件');
-  const managerView=await s.get(id,'other',true);
-  assert.deepEqual(managerView.files,[original]);assert.equal(managerView.note,'首次提交');assert.equal(managerView.hasDraft,false);
-  assert.equal(f.row.closedAt.getTime(),closed);assert.equal(f.row.acceptAt.getTime(),accepted);
-  const reopened=await s.get(id,plan.userId);
-  assert.equal(reopened.note,'修订草稿');assert.equal(reopened.revision,2);
-  const second=await s.command(id,{action:'submit',revision:2,files:[replacement],note:'补充后再次提交'},plan.userId);
-  assert.equal(second.hasDraft,false);assert.equal(second.state,'complete');assert.equal(second.revision,3);
-  assert.deepEqual(f.row.deliveryFields.acceptanceFiles,[replacement]);
-  assert.equal(f.row.status,'completed');assert.equal(f.row.closedAt.getTime(),closed);assert.equal(f.row.acceptAt.getTime(),accepted);
-  assert.equal(second.submissionHistory.length,1);assert.deepEqual(second.submissionHistory[0].files,[original]);
-  assert.equal(second.submissionHistory[0].note,'首次提交');
-  assert.equal(second.submissionHistory[0].submittedAt,first.submittedAt);
-  await s.command(id,{action:'submit',revision:2,files:[replacement],note:'补充后再次提交'},plan.userId);
-  assert.equal(f.row.deliveryRevision,3);assert.equal((await s.get(id,plan.userId)).submissionHistory.length,1);
-  assert.equal(f.calls.length,0);
- }
-});
-test('已完成验收保留本人权限、并发版本、必填附件与本单目录校验',async()=>{
- const f=fixture({node:'acceptance',status:'pending_acceptance'}),s=f.acceptance,plan=await s.plan(id);
- await s.enqueue(f.db,id,plan,'operator');
- const file={name:'原件.pdf',url:'https://example.test/first.pdf',filePath:'delivery-acceptance/'+id+'/first.pdf'};
- await s.command(id,{action:'submit',revision:0,files:[file],note:'首次'},plan.userId);
- await assert.rejects(s.command(id,{action:'save',revision:1,files:[file],note:'越权'},'other'),/指定验收人员/);
- const manager=await s.get(id,'other',true);assert.equal(manager.canEdit,false);assert.equal(manager.canSubmit,false);
- await assert.rejects(s.command(id,{action:'submit',revision:1,files:[],note:''},plan.userId),/上传验收附件/);
- await assert.rejects(s.command(id,{action:'save',revision:1,files:[{...file,filePath:'delivery-acceptance/other/file'}],note:''},plan.userId),/本工单/);
- await assert.rejects(s.command(id,{action:'save',revision:0,files:[file],note:'旧版本'},plan.userId),/已更新/);
- assert.equal(f.row.deliveryRevision,1);assert.deepEqual(f.row.deliveryFields.acceptanceFiles,[file]);
- for(const [node,status]of [['acceptance','cancelled'],['acceptance','closed'],['debugging','completed']]){
-  f.row.currentNode=node;f.row.status=status;
-  assert.equal((await s.get(id,plan.userId)).canEdit,false);
-  await assert.rejects(s.command(id,{action:'save',revision:1,files:[file],note:'禁止'},plan.userId),/不可办理/);
- }
-});
-test('验收再次提交时工单取消或任务改派，事务回滚且不覆盖历史和正式附件',async()=>{
- for(const race of ['cancel','reassign']){
-  const f=fixture({node:'acceptance',status:'pending_acceptance'}),s=f.acceptance,plan=await s.plan(id);
-  await s.enqueue(f.db,id,plan,'operator');
-  const file={name:'正式.pdf',url:'https://example.test/first.pdf',filePath:'delivery-acceptance/'+id+'/first.pdf'};
-  await s.command(id,{action:'submit',revision:0,files:[file],note:'正式'},plan.userId);
-  const transaction=f.db.transaction;
-  f.db.transaction=async fn=>{
-   if(race==='cancel')f.db.data.dly_ticket[0].status='cancelled';
-   else{
-    const job=f.db.data.dly_sys_param.find(row=>row.paramKey==='delivery-acceptance-task:'+id);
-    job.paramValue=JSON.stringify({...JSON.parse(job.paramValue),userId:'new-assignee'});
-   }
-   return transaction(fn);
-  };
-  await assert.rejects(s.command(id,{action:'submit',revision:1,files:[{...file,name:'不应覆盖.pdf'}],note:'不应覆盖'},plan.userId),/已流转|已更新/);
-  assert.deepEqual(f.db.data.dly_ticket[0].deliveryFields.acceptanceFiles,[file]);
-  assert.equal(f.db.data.dly_ticket[0].deliveryRevision,1);
-  assert.equal(f.db.data.dly_ticket_log.filter(row=>row.action==='delivery_acceptance_submit').length,1);
-  const job=JSON.parse(f.db.data.dly_sys_param.find(row=>row.paramKey==='delivery-acceptance-task:'+id).paramValue);
-  assert.equal(job.note,'正式');assert.equal(job.submissionHistory?.length??0,0);
- }
+ await assert.rejects(s.command(id,{...body,note:'修改'},plan.userId),/已完成/);
 });
 test('调试期间指定验收人提前暂存，阶段流转保留附件备注且只有验收阶段可提交',async()=>{
  for(const requirement of ['online','offline_customer']){
@@ -458,63 +388,3 @@ for (const node of ['construction', 'debugging']) {
   assert.equal(row.deliveryRevision,2);
  });
 }
-
-test('协助指派放开未关联项目和待派单，个人及群通知均发送，原工单阶段保持',async()=>{
- for(const status of ['pending_project','pending_dispatch']){
-  const f=fixture({need:true,node:status==='pending_project'?null:'construction',status});f.row.projectId=null;
-  const notifications=new DebugTaskNotificationService(f.db,f.bot,f.auth);
-  const service=new DebuggingExecutionService(f.db,{getTicketOrThrow:async()=>f.row},f.fields,undefined,f.acceptance,undefined,notifications);
-  const info=await service.assistInfo(id,'1879439246345450');assert.equal(info.canAssist,true);assert.equal(info.assistBlockedReason,'');
-  await service.assist(id,{revision:0,staffId:person},'1879439246345450');
-  assert.equal(f.row.status,status);assert.equal(f.row.projectId,null);assert.equal(f.row.deliveryFields.assistDebugStaffId,person);
-  assert.deepEqual(mobileTasks(f.row,person).map(t=>t.id),['debugging']);assert.match(mobileTasks(f.row,person)[0].progress,/可查看工单/);assert.equal(mobileTasks(f.row,'unrelated').length,0);
-  assert.equal(JSON.parse(f.db.data.dly_sys_param[0].paramValue).state,'sent');assert.equal(f.calls.length,1);
-  const requestId='33333333-3333-4333-8333-333333333333';
-  await service.triggerAssistDispatch(id,{revision:1,requestId},'1879439246345450');
-  assert.equal(f.calls.length,2);assert.equal(f.calls[1][3],'chat_id');
-  assert.equal(f.row.status,status);assert.equal((await service.assistInfo(id,'1879439246345450')).canAssist,true);
- }
-});
-test('协助不可办理时读取与提交返回相同具体原因，且无写入和通知',async()=>{
- for(const [status,node,mode,reason] of [
-  ['completed','debugging','onsite','工单已完成'],['closed','construction','onsite','工单已关闭'],
-  ['cancelled','construction','onsite','工单已取消'],['pending_acceptance','acceptance','onsite','当前处于验收节点'],
-  ['pending_project',null,'none','本工单无需调试'],
- ]){
-  const f=fixture({status,node,mode});const notifications=new DebugTaskNotificationService(f.db,f.bot,f.auth);
-  const service=new DebuggingExecutionService(f.db,{getTicketOrThrow:async()=>f.row},f.fields,undefined,f.acceptance,undefined,notifications);
-  const info=await service.assistInfo(id,'1879439246345450');assert.equal(info.canAssist,false);assert(info.assistBlockedReason.includes(reason));
-  await assert.rejects(service.assist(id,{revision:0,staffId:person},'1879439246345450'),e=>e.message===info.assistBlockedReason);
-  await assert.rejects(service.triggerAssistDispatch(id,{revision:0,requestId:'33333333-3333-4333-8333-333333333333'},'1879439246345450'),e=>e.message===info.assistBlockedReason);
-  assert.equal(f.calls.length,0);assert.equal(f.db.data.dly_sys_param.length,0);assert.equal(f.row.deliveryRevision,0);
- }
-});
-
-test('验收列表批量计算与原单项计划一致，不读取完整资料且同地址只匹配一次',async()=>{
- const f=fixture({requirement:'offline_customer'});f.db.data.dly_contract=[];
- f.row.deliveryFields.manualSource=readContractDeliverySource({acceptanceRequirement:'offline_customer'});
- Object.assign(f.row.deliveryFields,{province:'广东省',city:'深圳市',district:'南山区',town:'粤海街道'});
- let fullReads=0,managerReads=0;
- f.fields.resolveManager=async()=>{managerReads++;return {staffId:person};};
- const original=f.fields.get;f.fields.get=async()=>{fullReads++;return original();};
- const user='1879439246345450';const expected=await f.acceptance.plannedTask(id,user);
- fullReads=0;managerReads=0;
- const rows=Array.from({length:12},(_,index)=>({...f.row,id:index?'other-'+index:id}));
- const batch=await f.acceptance.plannedTasks(rows,user);
- assert.equal(batch.size,12);assert.deepEqual(batch.get(id),expected);assert.equal(fullReads,0);assert.equal(managerReads,1);
- const saved={...expected,userId:'someone-else',staffId:'another-staff',state:'pending'};
- f.db.data.dly_sys_param.push({paramKey:'delivery-acceptance-task:'+id,paramValue:JSON.stringify(saved)});
- assert.equal((await f.acceptance.plannedTasks([f.row],user)).size,0,'历史正式指派不得被当前计划覆盖');
- f.db.data.dly_sys_param[0].paramValue=JSON.stringify({...saved,userId:user,staffId:person,state:'complete'});
- assert.equal((await f.acceptance.plannedTasks([f.row],user)).get(id).complete,true);
- assert.equal((await f.acceptance.plannedTasks([f.row],'aiservice-employee:'+person)).get(id).complete,true);
- f.row.status='pending_project';assert.equal((await f.acceptance.plannedTasks([f.row],user)).size,0);
-});
-test('验收批量投影使用合同来源及手动来源优先，其他用户无任务',async()=>{
- const f=fixture();f.db.data.dly_contract=[{id:'contract',deliverySource:readContractDeliverySource({acceptanceRequirement:'online'})}];f.row.contractId='contract';
- f.fields.get=async()=>{throw Error('不应读取完整工单');};
- assert.equal((await f.acceptance.plannedTasks([f.row],'1879439246345450')).size,1);
- assert.equal((await f.acceptance.plannedTasks([f.row],'other')).size,0);
- f.row.deliveryFields.manualSource=readContractDeliverySource({acceptanceRequirement:'none'});
- assert.equal((await f.acceptance.plannedTasks([f.row],'1879439246345450')).size,0);
-});

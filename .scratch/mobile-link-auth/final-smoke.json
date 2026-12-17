@@ -1,8 +1,0 @@
-{
-  "portalPageStatus": 200,
-  "sessionStatus": 200,
-  "enabled": true,
-  "authenticated": false,
-  "anonymousUploadStatus": 401,
-  "bridgeWithoutEmployeeStatus": 401
-}

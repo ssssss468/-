@@ -1,7 +1,0 @@
-const fs=require('node:fs'),crypto=require('node:crypto');
-const saved=JSON.parse(fs.readFileSync('C:/Users/AZP-G0568/.pw-browser/aiservice-session.json','utf8'));
-const headers={cookie:saved.map(c=>c.name+'='+c.value).join('; '),'x-suda-csrf-token':saved.find(c=>c.name==='suda-csrf-token')?.value??''};
-(async()=>{const results=[];for(const [kind,id] of [['construction','9f31c945-27e0-4de1-830e-d783c2b7fd72'],['construction','0e25751b-0f74-4dee-ab37-b9ce727b37b9'],['debugging','88de5e08-5e27-4576-83a2-360beed46142']]){
-const response=await fetch('https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/api/delivery-migrated/'+kind+'/tickets/'+id,{headers,signal:AbortSignal.timeout(30000)});
-if(!response.ok)throw Error(kind+' read '+response.status);const doc=await response.json();results.push({kind,id,http:response.status,revision:doc.revision,hasToken:!!doc.state.customerToken,hasSignIn:kind==='construction'?!!doc.state.signIn:!!doc.state.visits?.length,hasCustomer:!!(doc.state.customerAt||doc.state.customerReceivedAt),hasReceipt:!!doc.state.receiptAt,hash:crypto.createHash('sha256').update(JSON.stringify(doc)).digest('hex'),stateHash:crypto.createHash('sha256').update(JSON.stringify(doc.state)).digest('hex')});}
-fs.writeFileSync(__dirname+'/production-'+(process.argv[2]||'before')+'.json',JSON.stringify(results,null,2));console.log(results);})().catch(e=>{console.error(e);process.exitCode=1;});

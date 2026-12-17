@@ -65,7 +65,6 @@ export function mobileWorkInfo(
   }
 
   return {
-    readonlyDetails: doc.readonlyDetails,
     contractNo: doc.contractNo,
     contractName: doc.contractName ?? null,
     salesName: doc.salesDisplayName || doc.source.salesName || null,

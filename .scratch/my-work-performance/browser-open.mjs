@@ -1,1 +1,0 @@
-const task=await createTaskSpace('my-work-performance-20261217');const p=task.page('p1');await p.goto('https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m');console.log(await p.snapshot());

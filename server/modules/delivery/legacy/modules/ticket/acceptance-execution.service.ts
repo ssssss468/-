@@ -6,17 +6,14 @@ import { DeliveryBotService } from '../../../delivery-bot.service';
 import { staff, sysParam, ticket, ticketLog, contract } from '../../database/schema';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { acceptanceCommand, type AcceptanceDocument } from '@shared/delivery-source/acceptance-execution';
-import { readContractDeliverySource, readDeliveryFieldValues, type DeliveryFieldDocument } from '@shared/delivery-source/delivery-fields';
+import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { gridManagerId } from './grid-manager';
-import type { TicketRow } from './ticket-support.service';
-import { mapConcurrent } from '../../../map-concurrent';
 
 const ONLINE_ASSIGNEE='1879439246345450';
 const prefix='delivery-acceptance-task:',key=(id:string)=>prefix+id;
 const draftKey=(id:string)=>'delivery-acceptance-draft:'+id;
-const amendmentKey=(id:string)=>'delivery-acceptance-amendment:'+id;
 type Plan={requirement:'online'|'offline_customer';userId:string;staffId:string|null;name:string};
-type Job=Plan & {state:'pending'|'complete';card:'pending'|'sending'|'sent'|'failed';attempts:number;nextAttemptAt?:string;messageId?:string;error?:string;note:string;submittedAt?:string;submittedFiles?:AcceptanceDocument['files'];submissionHistory?:AcceptanceDocument['submissionHistory']};
+type Job=Plan & {state:'pending'|'complete';card:'pending'|'sending'|'sent'|'failed';attempts:number;nextAttemptAt?:string;messageId?:string;error?:string;note:string;submittedAt?:string;submittedFiles?:AcceptanceDocument['files']};
 @Injectable()
 export class AcceptanceExecutionService {
   private timer?: ReturnType<typeof setInterval>;
@@ -26,8 +23,8 @@ export class AcceptanceExecutionService {
   constructor(@Inject(DRIZZLE_DATABASE) private readonly db:PostgresJsDatabase,
     private readonly fields:DeliveryFieldsService, private readonly bot:DeliveryBotService,
     private readonly auth:AuthNPaasService){}
-  async plan(id:string,context?:Pick<DeliveryFieldDocument,'source'|'values'>):Promise<Plan|null>{
-    const doc=context??await this.fields.get(id),requirement=doc.source.acceptanceRequirement;
+  async plan(id:string):Promise<Plan|null>{
+    const doc=await this.fields.get(id),requirement=doc.source.acceptanceRequirement;
     if(requirement!=='online'&&requirement!=='offline_customer')return null;
     if(requirement==='online'){
       const [person]=await this.db.select().from(staff).where(and(eq(staff.platformUserId,ONLINE_ASSIGNEE),eq(staff.status,'active'))).limit(1);
@@ -54,38 +51,6 @@ export class AcceptanceExecutionService {
     if(!assignment||!isAssignedEmployee(assignment,user))return null;
     const complete=saved&&(assignment as Job).state==='complete';
     return {id:'acceptance',label:'验收任务',complete:!!complete,progress:complete?'已完成':'待验收'};
-  }
-  /** List projection only. No subsystem, sales-name or complete ticket document reads. */
-  async plannedTasks(rows:TicketRow[],user:string) {
-    const tasks=new Map<string,{id:string;label:string;complete:boolean;progress:string}>();
-    const eligible=rows.filter(row=>row.projectId&&!['pending_project','pending_dispatch'].includes(row.status));
-    if(!user||!eligible.length)return tasks;
-    const saved=await this.db.select({paramKey:sysParam.paramKey,paramValue:sysParam.paramValue})
-      .from(sysParam).where(inArray(sysParam.paramKey,eligible.map(row=>key(row.id))));
-    const jobs=new Map(saved.map(row=>[row.paramKey,JSON.parse(row.paramValue) as Job]));
-    const contractIds=[...new Set(eligible.filter(row=>!jobs.has(key(row.id))).map(row=>row.contractId).filter((id):id is string=>!!id))];
-    const contracts=contractIds.length
-      ? await this.db.select({id:contract.id,deliverySource:contract.deliverySource}).from(contract).where(inArray(contract.id,contractIds))
-      : [];
-    // Request-local deduplication. Recheck the real assignment on every request.
-    const plans=new Map<string,Promise<Plan|null>>();
-    await mapConcurrent(eligible,4,async row=>{
-      let assignment:Plan|Job|null=jobs.get(key(row.id))??null;
-      if(!assignment){
-        const values=readDeliveryFieldValues(row.deliveryFields??{province:row.province??'',city:row.city??'',district:row.district??''});
-        const source=values.manualSource??readContractDeliverySource(contracts.find(item=>item.id===row.contractId)?.deliverySource);
-        const planKey=JSON.stringify(source.acceptanceRequirement==='offline_customer'
-          ? [source.acceptanceRequirement,values.province,values.city,values.district,values.town]
-          : [source.acceptanceRequirement]);
-        let pending=plans.get(planKey);
-        if(!pending){pending=this.plan(row.id,{values,source});plans.set(planKey,pending);}
-        assignment=await pending;
-      }
-      if(!assignment||!isAssignedEmployee(assignment,user))return;
-      const complete=jobs.has(key(row.id))&&(assignment as Job).state==='complete';
-      tasks.set(row.id,{id:'acceptance',label:'验收任务',complete,progress:complete?'已完成':'待验收'});
-    });
-    return tasks;
   }
   async candidateIds(user:string,actor:string){
     // Parameter values are text and may contain unrelated non-JSON settings. Read only
@@ -117,20 +82,13 @@ export class AcceptanceExecutionService {
     const [row]=await this.db.select().from(ticket).where(eq(ticket.id,id));
     if(!row||row.ticketType!=='delivery')throw new BadRequestException('工单不存在');
     const fields=await this.fields.get(id);
-    const canAmend=!!saved&&isAssignedEmployee(job,user)&&job.state==='complete'&&row.currentNode==='acceptance'&&row.status==='completed';
-    const canSubmit=canAmend||!!saved&&isAssignedEmployee(job,user)&&job.state==='pending'&&row.currentNode==='acceptance'&&row.status==='pending_acceptance';
+    const canSubmit=!!saved&&isAssignedEmployee(job,user)&&job.state==='pending'&&row.currentNode==='acceptance'&&row.status==='pending_acceptance';
     const canPrepare=isAssignedEmployee(job,user)&&job.state==='pending'&&row.currentNode==='debugging'&&['pending_subsystem','pending_debugging','pending_accept','accepted','appointed','in_progress','pending_customer_acceptance','pending_internal_acceptance'].includes(row.status);
     const [draft]=!saved?await this.db.select().from(sysParam).where(eq(sysParam.paramKey,draftKey(id))):[];
-    const [amendment]=saved&&job.state==='complete'?await this.db.select().from(sysParam).where(eq(sysParam.paramKey,amendmentKey(id))):[];
-    const amendmentValue=amendment?JSON.parse(amendment.paramValue) as {files?:AcceptanceDocument['files'];note?:string}:{};
-    const hasDraft=!manager&&Array.isArray(amendmentValue.files);
     return {ticketId:id,ticketNo:row.ticketNo,projectName:fields.projectName,requirement:job.requirement,
       assigneeName:job.name,revision:row.deliveryRevision,state:job.state,started:!!saved,
       canEdit:canSubmit||canPrepare,canSubmit,
-      submittedAt:job.submittedAt,
-      files:hasDraft?amendmentValue.files!:readDeliveryFieldValues(row.deliveryFields).acceptanceFiles,
-      note:hasDraft?amendmentValue.note??'':draft?JSON.parse(draft.paramValue).note??'':job.note,
-      hasDraft,submissionHistory:job.submissionHistory??[]};
+      submittedAt:job.submittedAt,files:readDeliveryFieldValues(row.deliveryFields).acceptanceFiles,note:draft?JSON.parse(draft.paramValue).note??'':job.note};
   }
   async command(id:string,input:unknown,user:string){
     const parsed=acceptanceCommand.safeParse(input);
@@ -154,42 +112,27 @@ export class AcceptanceExecutionService {
       return this.get(id,user);
     }
     const initial=await this.job(id);
+    if(initial.job.state==='complete'){
+      if(body.action==='submit'&&JSON.stringify(initial.job.submittedFiles)===JSON.stringify(body.files)&&initial.job.note===body.note)return doc;
+      throw new ConflictException('验收已完成，不能更改已提交资料');
+    }
     if(!doc.canEdit)throw new BadRequestException('当前验收节点不可办理');
-    const amending=initial.job.state==='complete';
-    if(amending&&!doc.hasDraft&&body.action==='submit'&&JSON.stringify(initial.job.submittedFiles)===JSON.stringify(body.files)&&initial.job.note===body.note)return doc;
     if(body.action==='submit'&&!doc.canSubmit)throw new BadRequestException('尚未进入验收阶段，仅可上传和暂存附件');
     if(body.revision!==doc.revision)throw new ConflictException('工单已更新，请刷新后再提交');
     if(body.action==='submit'&&!body.files.length)throw new BadRequestException('请上传验收附件后提交');
     for(const file of body.files)if(!file.filePath.startsWith('delivery-acceptance/'+id+'/')&&!file.filePath.startsWith('delivery/'+id+'/'))throw new BadRequestException('附件必须上传到本工单验收目录');
     await this.db.transaction(async tx=>{
       const [row]=await tx.select().from(ticket).where(eq(ticket.id,id)).for('update');
-      if(!row)throw new ConflictException('工单已流转或资料已更新，请刷新');
       const {job}=initial;
       const now=new Date();
-      const updated=await tx.update(ticket).set({
-        ...(!(amending&&body.action==='save')?{deliveryFields:{...readDeliveryFieldValues(row.deliveryFields),acceptanceFiles:body.files}}:{}),
-        deliveryRevision:doc.revision+1,updatedBy:user,updatedAt:now,
-        ...(body.action==='submit'&&!amending?{status:'completed',acceptAt:now,closedAt:now}:{})})
-        .where(and(eq(ticket.id,id),eq(ticket.currentNode,'acceptance'),eq(ticket.status,amending?'completed':'pending_acceptance'),eq(ticket.deliveryRevision,body.revision))).returning({id:ticket.id});
+      const updated=await tx.update(ticket).set({deliveryFields:{...readDeliveryFieldValues(row.deliveryFields),acceptanceFiles:body.files},deliveryRevision:doc.revision+1,updatedBy:user,updatedAt:now,
+        ...(body.action==='submit'?{status:'completed',acceptAt:now,closedAt:now}:{})})
+        .where(and(eq(ticket.id,id),eq(ticket.currentNode,'acceptance'),eq(ticket.status,'pending_acceptance'),eq(ticket.deliveryRevision,body.revision))).returning({id:ticket.id});
       if(!updated.length)throw new ConflictException('工单已流转或资料已更新，请刷新');
-      const history=amending&&body.action==='submit'&&job.submittedAt
-        ?[...(job.submissionHistory??[]),{submittedAt:job.submittedAt,files:job.submittedFiles??readDeliveryFieldValues(row.deliveryFields).acceptanceFiles,note:job.note}]
-        :job.submissionHistory;
-      const saved=await tx.update(sysParam).set({paramValue:JSON.stringify({...job,
-        ...(!(amending&&body.action==='save')?{note:body.note}:{}),
-        ...(body.action==='submit'?{state:'complete',submittedAt:now.toISOString(),submittedFiles:body.files,submissionHistory:history}:{})}),updatedAt:now,updatedBy:user})
+      const saved=await tx.update(sysParam).set({paramValue:JSON.stringify({...job,note:body.note,...(body.action==='submit'?{state:'complete',submittedAt:now.toISOString(),submittedFiles:body.files}:{})}),updatedAt:now,updatedBy:user})
         .where(and(eq(sysParam.paramKey,key(id)),eq(sysParam.paramValue,initial.row.paramValue))).returning({id:sysParam.id});
       if(!saved.length)throw new ConflictException('验收任务已更新，请刷新');
-      if(amending&&body.action==='save'){
-        const draftValue=JSON.stringify({files:body.files,note:body.note});
-        await tx.insert(sysParam).values({paramKey:amendmentKey(id),paramValue:draftValue,createdBy:user}).onConflictDoNothing();
-        await tx.update(sysParam).set({paramValue:draftValue,updatedAt:now,updatedBy:user}).where(eq(sysParam.paramKey,amendmentKey(id)));
-      }else if(amending){
-        await tx.update(sysParam).set({paramValue:'{}',updatedAt:now,updatedBy:user}).where(eq(sysParam.paramKey,amendmentKey(id)));
-      }
-      await tx.insert(ticketLog).values({ticketId:id,operator:user,action:'delivery_acceptance_'+body.action,
-        content:amending?(body.action==='submit'?'验收资料再次提交成功，历史提交已保留，工单保持已完成':'暂存验收修改（未再次提交，原提交资料保留）'):
-          body.action==='submit'?'验收资料提交成功，验收节点已完成':'保存验收资料（未提交，不推进节点）'});
+      await tx.insert(ticketLog).values({ticketId:id,operator:user,action:'delivery_acceptance_'+body.action,content:body.action==='submit'?'验收资料提交成功，验收节点已完成':'保存验收资料（未提交，不推进节点）'});
     });
     return this.get(id,user);
   }
