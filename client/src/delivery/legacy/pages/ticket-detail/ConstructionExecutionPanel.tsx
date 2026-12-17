@@ -5,7 +5,7 @@ import { CheckinAction } from './CheckinAction';
 import { ArrivalRecord } from './ArrivalRecord';
 import { useExecutionGuard, type ExecutionGuard } from './useExecutionGuard';
 import {constructionMissingItems,constructionSubmitErrors,constructionNodeComplete} from '@shared/delivery-source/task-submit-validation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { customerPageUrl } from '@client/src/employee-auth/employee-links';
@@ -45,10 +45,12 @@ export default function ConstructionExecutionPanel({
   onGuardChange,
   readOnly = false,
   reviewSceneId,reviewGps,reviewAccess=false,
+  beforeHistory,
 }: {
   ticket: TicketDetail;
   onGuardChange?: (value: ExecutionGuard) => void;
   readOnly?: boolean;reviewAccess?:boolean;reviewSceneId?:string;reviewGps?:string;
+  beforeHistory?: ReactNode;
 }) {
   const endpoint=reviewAccess?'/api/delivery-migrated/construction/tickets/'+ticket.id+'/review-execution':reviewSceneId?'/api/delivery-migrated/review-scenes/'+reviewSceneId+'/task/construction?role=worker':`/api/delivery-migrated/construction/tickets/${ticket.id}`;
   const cache = useQueryClient(),
@@ -379,37 +381,6 @@ export default function ConstructionExecutionPanel({
             ))}
         </div>
       ) : null}
-      <ConstructionSaveHistory document={doc} />
-      {materials && (doc.state.submissions?.length ?? 0) > 0 && (
-        <section className="space-y-3 border-t pt-4">
-          <h3 className="font-medium">施工提交记录</h3>
-          {doc.state.submissions.map((submission, index) => (
-            <details key={index} className="space-y-2 rounded-lg border p-3 text-sm">
-              <summary className="cursor-pointer">
-                第 {index + 1} 次提交 · {formatDateTime(submission.submittedAt)} ·
-                {submission.review.result === 'pending' ? '待审核' : submission.review.result === 'approved' ? '已通过' : '已退回'}
-              </summary>
-              {submission.review.reason && <p>审核说明：{submission.review.reason}</p>}
-              <a className="text-primary underline" href={submission.sourceUrl} target="_blank" rel="noreferrer">本次施工清单</a>
-              {submission.budget.map(item => (
-                <p key={item.key}>第 {item.row} 行 · {item.name} · 合计 {item.quantity} · {item.photo || '无附加拍照要求'}</p>
-              ))}
-              {Object.entries(submission.draft.files).map(([category, files]) => (
-                <div key={category} className="space-y-2">
-                  <p>{submission.budget.find(item => item.key === category)?.name
-                    || doc.requirements.find(rule => rule.key === category)?.label
-                    || '历史施工资料'}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {files.map((file, fileIndex) => (
-                      <TicketAttachment key={fileIndex} url={file.url} name={file.name} />
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </details>
-          ))}
-        </section>
-      )}
       {!locked && mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') && (
         <div role="alert" aria-label="施工保存异常" className="space-y-2 rounded-lg border p-3">
           <p className="text-sm text-destructive">{materialsFailureMessage(mutation.error)}</p>
@@ -442,6 +413,38 @@ export default function ConstructionExecutionPanel({
           {qrBlock}
         </DialogContent>
       </Dialog>
+      {beforeHistory}
+      <ConstructionSaveHistory document={doc} />
+      {(doc.state.submissions?.length ?? 0) > 0 && (
+        <section aria-label="施工提交记录" className="space-y-3 border-t pt-4">
+          <h3 className="font-medium">施工提交记录</h3>
+          {doc.state.submissions.map((submission, index) => (
+            <details key={index} className="space-y-2 rounded-lg border p-3 text-sm">
+              <summary className="cursor-pointer">
+                第 {index + 1} 次提交 · {formatDateTime(submission.submittedAt)} ·
+                {submission.review.result === 'pending' ? '待审核' : submission.review.result === 'approved' ? '已通过' : '已退回'}
+              </summary>
+              {submission.review.reason && <p>审核说明：{submission.review.reason}</p>}
+              <a className="text-primary underline" href={submission.sourceUrl} target="_blank" rel="noreferrer">本次施工清单</a>
+              {submission.budget.map(item => (
+                <p key={item.key}>第 {item.row} 行 · {item.name} · 合计 {item.quantity} · {item.photo || '无附加拍照要求'}</p>
+              ))}
+              {Object.entries(submission.draft.files).map(([category, files]) => (
+                <div key={category} className="space-y-2">
+                  <p>{submission.budget.find(item => item.key === category)?.name
+                    || doc.requirements.find(rule => rule.key === category)?.label
+                    || '历史施工资料'}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {files.map((file, fileIndex) => (
+                      <TicketAttachment key={fileIndex} url={file.url} name={file.name} />
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </details>
+          ))}
+        </section>
+      )}
     </section>
   );
 }
