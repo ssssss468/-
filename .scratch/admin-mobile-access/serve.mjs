@@ -17,16 +17,18 @@ await build({configFile:false,publicDir:false,logLevel:'error',cacheDir:dir+'/ca
  name:'isolate-unrelated-integrations',enforce:'pre',resolveId(id){
   if(id.startsWith('@lark-apaas/')&&!id.endsWith('.css'))return dir+'/boundary.tsx';
   if(id.endsWith('/business-ui/user-display'))return dir+'/boundary.tsx';
-  if(/(BriefingPanel|WorkInfoDetails|ConstructionExecutionPanel|DebuggingExecutionPanel|AcceptanceExecutionPanel|SubsystemAssociationPanel|TicketActionBar|DeliveryProviderTransferFields|DeliveryLocationPicker)$/.test(id))return '\0unused';
+  if(id.endsWith('/WorkInfoDetails'))return '\0workinfo';
+  if(/(BriefingPanel|ConstructionExecutionPanel|DebuggingExecutionPanel|AcceptanceExecutionPanel|SubsystemAssociationPanel|TicketActionBar|DeliveryProviderTransferFields|DeliveryLocationPicker)$/.test(id))return '\0unused';
   if(id.endsWith('/TicketTimeline'))return '\0timeline';
  },load(id){
   if(id==='\0unused')return 'export default function Unrelated(){return null;}';
+  if(id==='\0workinfo')return 'export default function Unrelated(){return null;};export const WorkSubmissionRecords=()=>null;';
   if(id==='\0timeline')return 'export const TicketTimeline=()=>null;';
  }}],resolve:{alias:{'@/inspector.dev.css':root+'/node_modules/@lark-apaas/client-toolkit/lib/inspector.dev.css','@shared':root+'/shared','@client':root+'/client','@':root+'/client/src'}},
  build:{outDir:dir+'/preview',emptyOutDir:true,cssCodeSplit:false,rollupOptions:{input:dir+'/entry.tsx',output:{entryFileNames:'app.js',assetFileNames:'app.[ext]'}}}});
-let role='admin',traffic=[],tickets=[],docs={},writes=[];
+let role='admin',denyPersonal=false,traffic=[],tickets=[],docs={},writes=[];
 function reset(){
- role='admin';traffic=[];writes=[];docs={};
+ role='admin';denyPersonal=false;traffic=[];writes=[];docs={};
  tickets=Array.from({length:31},(_,i)=>{
   const id='11111111-1111-4111-8111-'+String(i+1).padStart(12,'0');
   const ticket={id,ticketNo:'SC-TEST-'+(i+1),title:'隔离工单 '+(i+1),projectName:null,serviceAddress:'广东省佛山市测试路'+i,contactName:'原联系人',contactPhone:'13800138000',ticketType:i===1?'survey':i===2?'aftersales':'delivery',status:i===0?'pending_project':i===3?'completed':i===4?'cancelled':'pending_construction',currentNode:'construction',createdAt:'2026-12-17T00:00:00Z',logs:[],execRecords:[],needConstruction:false};
@@ -43,9 +45,13 @@ http.createServer(async(req,res)=>{
  const body=bytes?JSON.parse(bytes):null;
  if(p==='/qa/reset'){reset();return send(true);}
  if(p==='/qa/role'){role=url.searchParams.get('value');return send(true);}
- if(p==='/qa/state')return send({role,traffic,writes,tickets,docs});
+ if(p==='/qa/personal'){denyPersonal=url.searchParams.get('value')==='denied';return send(true);}
+ if(p==='/qa/state')return send({role,denyPersonal,traffic,writes,tickets,docs});
  if(p==='/api/delivery-migrated/mobile-work/context')return send({userId:'test-user',staffId:'worker',staffName:'隔离人员',canManage:role==='admin'});
- if(p.startsWith('/api/delivery-migrated/mobile-work'))return send(p.endsWith('/mobile-work')?[]:{id:tickets[0].id,ticketNo:'SC-OWN',projectName:'本人执行',createdAt:tickets[0].createdAt,tasks:[{id:'construction',label:'施工执行'}],context:tickets[0]});
+ if(p.startsWith('/api/delivery-migrated/mobile-work')){
+  if(denyPersonal&&!p.endsWith('/mobile-work'))return send({message:'仅本人任务可访问'},403);
+  return send(p.endsWith('/mobile-work')?[]:{id:tickets[0].id,ticketNo:'SC-OWN',projectName:'本人执行',createdAt:tickets[0].createdAt,tasks:[{id:'construction',label:'施工执行'}],context:tickets[0]});
+ }
  if(p==='/api/delivery-migrated/tickets'){
   if(role!=='admin')return send({message:'无权读取全部工单'},403);
   const page=Number(url.searchParams.get('page')||1),size=Number(url.searchParams.get('pageSize')||25);

@@ -154,7 +154,7 @@ const TicketDetailPage = ({ mobileBackTo }: { mobileBackTo?: string } = {}) => {
                 </TabsTrigger>
               ))}
             </TabsList>
-            <TabsContent value="info">
+            <TabsContent value="info" forceMount>
               {ticket.ticketType === 'delivery' ? (
                 <div className="space-y-4">
                   <DeliveryFieldsPanel ticket={ticket} />

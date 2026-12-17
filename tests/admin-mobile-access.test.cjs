@@ -72,3 +72,26 @@ test('真实字段保存服务允许编辑未派本人及终态工单，保留�
   }
  }finally{Module._resolveFilename=resolve;}
 });
+test('勘察与售后真实编辑服务允许终态保存，只改白名单字段并保留状态',async()=>{
+ const resolve=Module._resolveFilename;
+ Module._resolveFilename=function(name,parent,...rest){
+  if(name.startsWith('@shared/'))name=path.resolve(__dirname,'../dist/shared',name.slice(8));
+  return resolve.call(this,name,parent,...rest);
+ };
+ try{
+  const {TicketFlowService}=require('../dist/server/modules/delivery/legacy/modules/ticket/ticket-flow.service.js');
+  for(const ticketType of ['survey','aftersales'])for(const status of ['pending','completed','closed','cancelled']){
+   const row={id:'11111111-1111-4111-8111-111111111111',ticketType,status,title:'原标题',contactName:'',contactPhone:'',province:'',city:'',district:'',serviceAddress:''};
+   const logs=[];let saved;
+   const service=Object.create(TicketFlowService.prototype);
+   Object.assign(service,{support:{
+    getTicketOrThrow:async()=>row,
+    writeLog:async(...args)=>logs.push(args),
+    getTicketDetail:async()=>row,
+   },db:{update:()=>({set:values=>({where:async()=>{saved=values;Object.assign(row,values);}})})}});
+   await service.updateInfo(row.id,{title:'管理员修改标题',contactName:'新联系人',contactPhone:'13800138000',province:'广东省',city:'佛山市',district:'禅城区',serviceAddress:'测试路1号'},'new-admin');
+   assert.equal(row.status,status);assert.equal(row.title,'管理员修改标题');assert.equal(row.contactName,'新联系人');
+   assert.equal(saved.status,undefined);assert.equal(logs.length,1);assert.equal(logs[0][3],'new-admin');
+  }
+ }finally{Module._resolveFilename=resolve;}
+});

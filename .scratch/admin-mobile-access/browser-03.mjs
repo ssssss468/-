@@ -22,5 +22,13 @@ const scrolling=await page.evaluate(()=>{
 });
 assert(scrolling.top>0);assert.equal(scrolling.outer,0);assert.equal(scrolling.contain,'contain');
 await page.screenshot({path:'C:/Users/AZP-G0568/.codex/worktrees/ais-admin-mobile/aiservice-src/.scratch/admin-mobile-access/results/admin-390.png'});
-await fs.writeFile('C:/Users/AZP-G0568/.codex/worktrees/ais-admin-mobile/aiservice-src/.scratch/admin-mobile-access/results/browser-03.json',JSON.stringify({checks:['本人执行缓存不覆盖管理详情','进度页点击编辑会切回信息表单','取消编辑回到详情','列表独立滚动且外层保持0'],scrolling},null,2));
+await fetch(origin+'/qa/personal?value=denied');
+await page.goto(origin+'/delivery/m/work/11111111-1111-4111-8111-000000000001?task=construction&category=construction');
+await page.waitForFunction(()=>document.body.textContent.includes('返回全部工单')&&!![...document.querySelectorAll('button')].find(b=>b.textContent==='编辑工单'));
+await fetch(origin+'/qa/personal?value=allowed');
+await page.waitForFunction(()=>[...document.querySelectorAll('a')].some(a=>a.textContent==='管理工单'));
+await page.evaluate(()=>[...document.querySelectorAll('a')].find(a=>a.textContent==='管理工单').click());
+await page.waitForFunction(()=>document.body.textContent.includes('返回全部工单'));
+assert(!(await page.url()).includes('task='));
+await fs.writeFile('C:/Users/AZP-G0568/.codex/worktrees/ais-admin-mobile/aiservice-src/.scratch/admin-mobile-access/results/browser-03.json',JSON.stringify({checks:['本人执行缓存不覆盖管理详情','进度页点击编辑会切回信息表单','取消编辑回到详情','列表独立滚动且外层保持0','管理员未分配任务卡自动进入可编辑管理详情','本人任务页提供管理工单直达入口'],scrolling},null,2));
 console.log(await page.snapshot());

@@ -90,7 +90,7 @@ export default function TicketInfoEditor({ ticket, initiallyOpen=false, hideTrig
           if (!busy) setOpen(next);
         }}
       >
-        <DialogContent>
+        <DialogContent className="delivery-dialog">
           <DialogHeader>
             <DialogTitle>编辑工单信息</DialogTitle>
           </DialogHeader>
