@@ -19,6 +19,7 @@ import { UserDisplay } from '@client/src/delivery/legacy/components/business-ui/
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { TicketAttachment } from './TicketAttachment';
 import { DeliveryExecutionPanels } from './DeliveryExecutionPanels';
+import { isAssistWorkRecord, readAssistWorkRecord } from './DebugAssistWork';
 
 const ACTION_LABELS: Record<string, string> = {review_operation:'评审执行操作',review_scene_created:'PC评审建单',review_dispatch_fixture:'评审派单前置准备',review_fixture_repair:'评审前置字段校正',review_external_result:'PC模拟外部回传',
   debugging_correctArrival:'更正调试到场时间',
@@ -213,18 +214,31 @@ export const TicketTimeline = ({
     ticket.ticketType === 'delivery' ? (ticket.currentNode ?? 'construction') : 'execution',
   );
   const operations = view === 'operations';
+  const debugAssistRecords = !operations && filter === 'debugging'
+    ? ticket.execRecords.filter((record) => record.deliveryNode === 'debugging' && isAssistWorkRecord(record))
+    : [];
+  const legacyAssistRecords = debugAssistRecords.filter(record => !readAssistWorkRecord(record));
+  const debugAssistHours = debugAssistRecords
+    .map(readAssistWorkRecord)
+    .filter((value): value is NonNullable<typeof value> => value !== null)
+    .sort((a, b) => dayjs(a.happenedAt).valueOf() - dayjs(b.happenedAt).valueOf());
+  const debugRecords = !operations && filter === 'debugging'
+    ? ticket.execRecords.filter((record) => record.deliveryNode === 'debugging' && !isAssistWorkRecord(record))
+    : [];
   const events = useMemo<TimelineEvent[]>(() => {
     const records = operations
       ? ticket.logs.map(logEvent)
-      : ticket.ticketType === 'delivery'
-        ? ticket.execRecords.filter((record) => record.deliveryNode === filter).map(execEvent)
+      : ticket.ticketType === 'delivery' && filter === 'debugging'
+        ? debugRecords.map(execEvent)
+        : ticket.ticketType === 'delivery'
+          ? ticket.execRecords.filter((record) => record.deliveryNode === filter).map(execEvent)
         : [...ticket.execRecords.map(execEvent), ...ticket.dispatches.map(dispatchEvent)];
     return records.sort((a, b) =>
       operations
         ? dayjs(b.at).valueOf() - dayjs(a.at).valueOf()
         : dayjs(a.at).valueOf() - dayjs(b.at).valueOf(),
     );
-  }, [ticket, filter, operations]);
+  }, [ticket, filter, operations, debugRecords]);
   const filters =
     ticket.ticketType === 'delivery'
       ? [
@@ -266,7 +280,49 @@ export const TicketTimeline = ({
       </CardHeader>
       <CardContent className="p-5 pt-0 sm:px-6">
         {!operations && filter === 'debugging' ? (
-          <DeliveryExecutionPanels ticket={ticket} filter={filter} />
+          <div className="space-y-5">
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">调试</h3>
+              <DeliveryExecutionPanels ticket={ticket} filter={filter} />
+            </section>
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">协助调试</h3>
+              {debugAssistHours.length ? (
+                <ul className="space-y-2">
+                  {debugAssistHours.map((item, index) => (
+                    <li
+                      key={`${item.happenedAt}-${index}`}
+                      className="rounded-lg border bg-background p-4 text-sm"
+                    >
+                      <p>{item.date} {item.startTime}—{item.endTime}</p>
+                      <p className="mt-1 text-muted-foreground">
+                        {[item.staffName || '协助调试人员', `工时 ${item.hours} 分钟`]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                legacyAssistRecords.length ? (
+                  <ul className="space-y-2">
+                    {legacyAssistRecords.map(record => (
+                      <li key={record.id} className="rounded-lg border bg-background p-4 text-sm">
+                        <p>{dayjs(record.happenedAt).format('YYYY-MM-DD HH:mm')}</p>
+                        <p className="mt-1 text-muted-foreground">
+                          {[record.staffName || '协助调试人员', record.workMinutes === null ? '' : `工时 ${record.workMinutes} 分钟`, record.note || '']
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">暂无协助调试执行工时</p>
+                )
+              )}
+            </section>
+          </div>
         ) : null}
         {!operations && (filter === 'construction' || filter === 'acceptance') ? (
           <DeliveryExecutionPanels ticket={ticket} filter={filter} />

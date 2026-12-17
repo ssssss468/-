@@ -1,4 +1,5 @@
 import { employeeStaffId, staffForEmployee } from '../../../../employee-auth/employee-actor';
+import { getAssistWork, saveAssistWork } from './assist-work-hours';
 import { subsystemIdentity } from '@shared/subsystem-display';
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { assistBlockedReason } from '@shared/delivery-source/assist-eligibility';
@@ -33,6 +34,8 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
 @Injectable() export class DebuggingExecutionService {
  constructor(@Inject(DRIZZLE_DATABASE)private readonly db:PostgresJsDatabase,private readonly support:TicketSupportService,private readonly fields:DeliveryFieldsService,@Optional()private readonly directory?:DeliveryDirectoryService,@Optional()private readonly acceptance?:AcceptanceExecutionService,@Optional()private readonly reviews?:DebuggingReviewNotificationsService,@Optional()private readonly debugNotifications?:DebugTaskNotificationService,@Optional()private readonly readinessService?:DebugReadinessService){}
  async actor(userId:string){if(this.directory&&!employeeStaffId(userId))await this.directory.syncIdentity(userId);return (await this.db.select().from(staff).where(and(staffForEmployee(userId),eq(staff.status,'active'))).limit(1))[0]??null;}
+ async assistWork(id:string,user:string){const row=await this.support.getTicketOrThrow(id),actor=await this.actor(user);return getAssistWork(this.db,row,actor?.id??'');}
+ async submitAssistWork(id:string,input:unknown,user:string){const actor=await this.actor(user);if(!actor)throw new ForbiddenException('尚未绑定协助调试人员');await saveAssistWork(this.db,id,actor.id,user,input,()=>this.support.nextExecRecordNo());return this.assistWork(id,user);}
  async state(id:string):Promise<DebuggingState>{const rows=await this.db.select({payload:ticketExecRecord.executionPayload}).from(ticketExecRecord).where(and(eq(ticketExecRecord.ticketId,id),eq(ticketExecRecord.procedureName,SNAPSHOT))).orderBy(desc(ticketExecRecord.happenedAt),desc(ticketExecRecord.id)).limit(1);return debuggingState.parse((rows[0]?.payload as Record<string,unknown>|undefined)?.debugging??{});}
  private async saves(id:string):Promise<VisitSave[]>{
   const rows=await this.db.select({id:ticketExecRecord.id,at:ticketExecRecord.happenedAt,user:ticketExecRecord.createdBy,payload:ticketExecRecord.executionPayload})

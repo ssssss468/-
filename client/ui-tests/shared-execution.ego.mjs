@@ -86,17 +86,35 @@ results.push('施工加载失败：权限错误可区分并保留重试');
 await clean();
 await go('debugging-completed');
 await waitText('调试执行情况');
+await waitText('协助调试');
+await waitText('2026-12-17 09:00—10:30');
+await waitText('协助人员');
 await waitText('调试回单已提交');
 assert.match(await text(), /历次执行记录（2）/);
 assert.match(await text(), /第一次签到照片\.png/);
 assert.match(await text(), /第一次签退照片\.png/);
+const debugGroup = await page.evaluate(() => {
+  const sections = [...document.querySelectorAll('section')];
+  const debug = sections.find(section => section.querySelector('h3')?.textContent === '调试');
+  const assist = sections.find(section => section.querySelector('h3')?.textContent === '协助调试');
+  return {
+    debug: debug?.textContent ?? '',
+    assist: assist?.textContent ?? '',
+    debugHasAssistHours: debug?.textContent.includes('2026-12-17 09:00—10:30') ?? false,
+    assistHasMainRecord: assist?.textContent.includes('保存调试草稿') ?? false,
+  };
+});
+assert.equal(debugGroup.debugHasAssistHours, false);
+assert.equal(debugGroup.assistHasMainRecord, false);
+assert.match(debugGroup.debug, /调试回单已提交/);
+assert.match(debugGroup.assist, /2026-12-17 09:00—10:30/);
 await clickNode('回程打卡');
 await waitText('已打卡');
 assert.match(await text(), /回程打卡（回到驻点）/);
 assert.equal(await page.evaluate(() => [...document.querySelectorAll('input[type=file]')].length), 0);
 assert.equal(await posts(), 0);
 assert.equal(await puts(), 0);
-results.push('调试完成：多次到访、签到签退附件、回程打卡历史可见，无办理动作');
+results.push('调试完成：调试与协助调试分组、主调试记录与协助工时隔离、附件可见，无办理动作');
 
 await go('debugging-returned');
 await waitText('审核退回：现场核查资料不合格');

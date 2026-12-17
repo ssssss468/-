@@ -83,6 +83,12 @@ const ticket = {
   needConstruction: true, dispatchMode: 'onsite', checkinAt: '2026-12-16T01:00:00.000Z',
   logs: [], execRecords: [], dispatches: [],
 };
+if (scene === 'debugging-completed') {
+  ticket.execRecords = [
+    {id:'assist-new', deliveryNode:'debugging', recordType:'procedure', procedureName:'协助调试执行工时', actionName:'填写协助执行工时', staffName:'协助人员', happenedAt:'2026-12-17T01:00:00.000Z', workMinutes:90, executionPayload:{assistWorkHours:{date:'2026-12-17',startTime:'09:00',endTime:'10:30'}}},
+    {id:'debug-record', deliveryNode:'debugging', recordType:'procedure', procedureName:'调试执行快照', actionName:'保存调试草稿', staffName:'调试人员', happenedAt:'2026-12-16T03:00:00.000Z', workMinutes:null, executionPayload:{debugging:{}}},
+  ];
+}
 if (scene === 'construction-skipped') { ticket.needConstruction = false; ticket.currentNode = 'debugging'; }
 if (scene === 'construction-not-started') { ticket.checkinAt = null; }
 if (scene.startsWith('debugging')) { ticket.currentNode = scene === 'debugging-not-started' ? 'construction' : 'debugging'; }
