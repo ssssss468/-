@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "data": [
+    {
+      "active": true,
+      "attempts": 0,
+      "send_count": 1,
+      "sent_at": "2026-12-17T10:18:52.919057+08:00"
+    }
+  ]
+}

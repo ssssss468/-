@@ -10,6 +10,7 @@ import { getErrorMessage } from './legacy/utils/api-error';
 interface AssignmentDocument {
   revision: number;
   state: 'pending' | 'completed' | 'expired';
+  expiredReason?: string;
   assigneeName: string | null;
   assistDebugStaffName: string | null;
   options: { id: string; name: string }[];
@@ -44,7 +45,7 @@ export default function DebuggingAssistAssignmentPage() {
       <section className="space-y-3 rounded-xl border bg-background p-4">
         <p>工单号　{doc.work.ticketNo}</p>
         <p>当前协助调试服务商　{doc.assistDebugStaffName || '未指定'}</p>
-        {doc.state === 'expired' && <p role="status">此派单已失效，请从最新群卡进入办理。</p>}
+        {doc.state === 'expired' && <p role="status">{doc.expiredReason || '此派单已失效，请从最新群卡进入办理。'}</p>}
         {(submitted || doc.state === 'completed') && <p role="status">已回填协助调试服务商 {doc.assigneeName || doc.assistDebugStaffName}，个人通知已提交处理，请在飞书核对实际收卡。</p>}
         {!submitted && doc.state === 'pending' && <form className="space-y-3" onSubmit={event => {
           event.preventDefault();

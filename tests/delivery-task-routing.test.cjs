@@ -26,7 +26,7 @@ function database(seed={}){
  };
  const db={data};
  db.select=(projection)=>({from:table=>{let predicate,limit=Infinity;const b={where:p=>(predicate=p,b),limit:n=>(limit=n,b),for:()=>b,orderBy:()=>b,then:(ok,no)=>Promise.resolve(data[getTableName(table)].filter(r=>matches(r,predicate)).slice(0,limit).map(r=>projection?Object.fromEntries(Object.entries(projection).map(([k,c])=>[k,r[c.name.replace(/_([a-z])/g,(_,x)=>x.toUpperCase())]])):structuredClone(r))).then(ok,no)};return b;}});
- db.insert=table=>({values:values=>{const run=()=>{const rows=Array.isArray(values)?values:[values];for(const r of rows){const name=getTableName(table);if(r.paramKey&&data[name].some(x=>x.paramKey===r.paramKey))continue;data[name].push({...structuredClone(r),id:r.id||'fixture-'+(++sequence)});}return [];};return{onConflictDoNothing:async()=>run(),then:(ok,no)=>Promise.resolve().then(run).then(ok,no)};}});
+ db.insert=table=>({values:values=>{const run=()=>{const rows=Array.isArray(values)?values:[values];for(const r of rows){const name=getTableName(table);if(r.paramKey&&data[name].some(x=>x.paramKey===r.paramKey))continue;data[name].push({...structuredClone(r),id:r.id||'fixture-'+(++sequence)});}return [];};return{onConflictDoNothing:async()=>run(),onConflictDoUpdate:async({set})=>{const existing=data[getTableName(table)].find(r=>r.paramKey===values.paramKey);if(existing)Object.assign(existing,structuredClone(set));else run();return [];},then:(ok,no)=>Promise.resolve().then(run).then(ok,no)};}});
  db.update=table=>({set:patch=>({where:predicate=>{const run=()=>{const rows=data[getTableName(table)].filter(r=>matches(r,predicate));for(const row of rows)Object.assign(row,structuredClone(patch));return rows.map(r=>({id:r.id}));};return{returning:async()=>run(),then:(ok,no)=>Promise.resolve().then(run).then(ok,no)};}})});
  db.transaction=async fn=>{const backup=structuredClone(data);try{return await fn(db);}catch(e){for(const k of Object.keys(data))data[k]=backup[k];throw e;}};
  return db;
@@ -388,3 +388,34 @@ for (const node of ['construction', 'debugging']) {
   assert.equal(row.deliveryRevision,2);
  });
 }
+
+test('协助指派放开未关联项目和待派单，个人及群通知均发送，原工单阶段保持',async()=>{
+ for(const status of ['pending_project','pending_dispatch']){
+  const f=fixture({need:true,node:status==='pending_project'?null:'construction',status});f.row.projectId=null;
+  const notifications=new DebugTaskNotificationService(f.db,f.bot,f.auth);
+  const service=new DebuggingExecutionService(f.db,{getTicketOrThrow:async()=>f.row},f.fields,undefined,f.acceptance,undefined,notifications);
+  const info=await service.assistInfo(id,'1879439246345450');assert.equal(info.canAssist,true);assert.equal(info.assistBlockedReason,'');
+  await service.assist(id,{revision:0,staffId:person},'1879439246345450');
+  assert.equal(f.row.status,status);assert.equal(f.row.projectId,null);assert.equal(f.row.deliveryFields.assistDebugStaffId,person);
+  assert.deepEqual(mobileTasks(f.row,person).map(t=>t.id),['debugging']);assert.match(mobileTasks(f.row,person)[0].progress,/可查看工单/);assert.equal(mobileTasks(f.row,'unrelated').length,0);
+  assert.equal(JSON.parse(f.db.data.dly_sys_param[0].paramValue).state,'sent');assert.equal(f.calls.length,1);
+  const requestId='33333333-3333-4333-8333-333333333333';
+  await service.triggerAssistDispatch(id,{revision:1,requestId},'1879439246345450');
+  assert.equal(f.calls.length,2);assert.equal(f.calls[1][3],'chat_id');
+  assert.equal(f.row.status,status);assert.equal((await service.assistInfo(id,'1879439246345450')).canAssist,true);
+ }
+});
+test('协助不可办理时读取与提交返回相同具体原因，且无写入和通知',async()=>{
+ for(const [status,node,mode,reason] of [
+  ['completed','debugging','onsite','工单已完成'],['closed','construction','onsite','工单已关闭'],
+  ['cancelled','construction','onsite','工单已取消'],['pending_acceptance','acceptance','onsite','当前处于验收节点'],
+  ['pending_project',null,'none','本工单无需调试'],
+ ]){
+  const f=fixture({status,node,mode});const notifications=new DebugTaskNotificationService(f.db,f.bot,f.auth);
+  const service=new DebuggingExecutionService(f.db,{getTicketOrThrow:async()=>f.row},f.fields,undefined,f.acceptance,undefined,notifications);
+  const info=await service.assistInfo(id,'1879439246345450');assert.equal(info.canAssist,false);assert(info.assistBlockedReason.includes(reason));
+  await assert.rejects(service.assist(id,{revision:0,staffId:person},'1879439246345450'),e=>e.message===info.assistBlockedReason);
+  await assert.rejects(service.triggerAssistDispatch(id,{revision:0,requestId:'33333333-3333-4333-8333-333333333333'},'1879439246345450'),e=>e.message===info.assistBlockedReason);
+  assert.equal(f.calls.length,0);assert.equal(f.db.data.dly_sys_param.length,0);assert.equal(f.row.deliveryRevision,0);
+ }
+});
