@@ -1,6 +1,6 @@
 # zby-04员工短信登录接入
 
-Status: in-progress
+Status: needs-info
 
 用户2026-12-17提供sms-sender-zby-04.zip并明确用于手机登录。沿用mobile-link-auth和全量05票，本次增量替换员工短信发送，不另建重复父任务。
 
@@ -19,3 +19,7 @@ Status: in-progress
 ## 验证和边界
 
 本机TCP连接172.28.4.229:8080五秒超时。生产运行时检查待发布后验证。用户正式人员电话上一轮为空，本轮未代填、未向其他员工发码。实际网关受理、短信实收和真机登录仍待验收。其余工程和隔离HTTP验证见tests.tap及后续verification.md。
+
+## 最终结果
+
+release7720082127484210456 finished @4894a32，生产四位页面已通过。生产GET连通诊断返回不可达，和本机超时分别记录。51项回归通过，实际短信未发送。详见verification.md。
