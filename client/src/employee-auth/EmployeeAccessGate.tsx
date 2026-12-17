@@ -98,8 +98,8 @@ export default function EmployeeAccessGate({ children }: { children: ReactNode }
   async function login(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (!/^1[3-9]\d{9}$/.test(phone) || !/^\d{6}$/.test(code)) {
-      setError('请输入有效手机号和6位验证码'); return;
+    if (!/^1[3-9]\d{9}$/.test(phone) || !/^\d{4}$/.test(code)) {
+      setError('请输入有效手机号和4位验证码'); return;
     }
     setBusy('login'); setError('');
     try {
@@ -144,9 +144,9 @@ export default function EmployeeAccessGate({ children }: { children: ReactNode }
         }} placeholder="请输入手机号" required />
       <label htmlFor="employee-code">短信验证码</label>
       <div className="employee-code-row">
-        <Input id="employee-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6}
+        <Input id="employee-code" inputMode="numeric" autoComplete="one-time-code" maxLength={4}
           value={code} disabled={!!busy} onChange={event => setCode(event.target.value.replace(/\D/g, ''))}
-          placeholder="6位验证码" required />
+          placeholder="4位验证码" required />
         <Button type="button" variant="outline" disabled={!!busy || remaining > 0} onClick={send}>
           {remaining ? `${remaining}秒后重发` : busy === 'send' ? '发送中…' : '获取验证码'}
         </Button>

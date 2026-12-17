@@ -84,7 +84,7 @@ test('真实Nest守卫顺序与短信会话的完整HTTP路径',async t=>{
   let unavailable=false,cooling=false,codeActive=false,roleFailure=false;
   const directory={async loginStaff(phone){if(unavailable)throw new common.ServiceUnavailableException('目录不可用');return people.find(p=>p.status==='active'&&p.phone===phone)||null;}};
   const sms={async send(){if(cooling)return false;cooling=true;codeActive=true;return true;},async verify(phone,code,aud){
-    if(aud!=='employee'||code!=='654321'||!codeActive)return false;codeActive=false;return true;
+    if(aud!=='employee'||code!=='0123'||!codeActive)return false;codeActive=false;return true;
   }};
   const access=new EmployeeAuthService(db,directory,sms);
   const context={history:[],setContext(value){this.history.push(value);}};
@@ -144,15 +144,15 @@ test('真实Nest守卫顺序与短信会话的完整HTTP路径',async t=>{
     await t.test('发送、限流、错码、正确登录、真实守卫前置、权限继承',async()=>{
       assert.equal((await request('/api/employee-auth/send',{phone:'13800138000'})).status,201);
       assert.equal((await request('/api/employee-auth/send',{phone:'13800138000'})).status,429);
-      assert.equal((await request('/api/employee-auth/login',{phone:'13800138000',code:'000000'})).status,401);
-      const logged=await request('/api/employee-auth/login',{phone:'13800138000',code:'654321'});
+      assert.equal((await request('/api/employee-auth/login',{phone:'13800138000',code:'9999'})).status,401);
+      const logged=await request('/api/employee-auth/login',{phone:'13800138000',code:'0123'});
       assert.equal(logged.status,201);assert.match(logged.cookie,/HttpOnly/);assert.match(logged.cookie,/Secure/);assert.match(logged.cookie,/SameSite=Lax/);
       cookie=logged.cookie.split(';')[0];
       const task=await request('/api/delivery-migrated/mobile-work',undefined,cookie);
       assert.equal(task.status,200);assert.equal(task.body.userId,'platform-one');assert.deepEqual(task.body.roles,['delivery_manager']);
       assert.equal((await request('/api/employee-auth/session?mode=sms',undefined,cookie)).body.authenticated,true);
       assert(context.history.some(entry=>entry.userId==='platform-one'&&entry.internalToken===undefined));
-      assert.equal((await request('/api/employee-auth/login',{phone:'13800138000',code:'654321'})).status,401);
+      assert.equal((await request('/api/employee-auth/login',{phone:'13800138000',code:'0123'})).status,401);
     });
     await t.test('篡改、资料变化、停用、权限读取失败都拒绝',async()=>{
       assert.equal((await request('/api/delivery-migrated/mobile-work',undefined,cookie+'x')).status,401);
@@ -163,7 +163,7 @@ test('真实Nest守卫顺序与短信会话的完整HTTP路径',async t=>{
     });
     await t.test('未绑定飞书的正式人员可用独立身份，不能办理他人任务',async()=>{
       cooling=false;await request('/api/employee-auth/send',{phone:'13900139000'});
-      const logged=await request('/api/employee-auth/login',{phone:'13900139000',code:'654321'});
+      const logged=await request('/api/employee-auth/login',{phone:'13900139000',code:'0123'});
       const ext=logged.cookie.split(';')[0];
       const task=await request('/api/delivery-migrated/mobile-work',undefined,ext);
       assert.equal(task.status,200);assert.equal(task.body.userId,actors.employeeSubject(second));assert.deepEqual(task.body.roles,[]);
