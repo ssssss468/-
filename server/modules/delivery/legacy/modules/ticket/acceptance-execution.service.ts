@@ -6,8 +6,10 @@ import { DeliveryBotService } from '../../../delivery-bot.service';
 import { staff, sysParam, ticket, ticketLog, contract } from '../../database/schema';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { acceptanceCommand, type AcceptanceDocument } from '@shared/delivery-source/acceptance-execution';
-import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
+import { readContractDeliverySource, readDeliveryFieldValues, type DeliveryFieldDocument } from '@shared/delivery-source/delivery-fields';
 import { gridManagerId } from './grid-manager';
+import type { TicketRow } from './ticket-support.service';
+import { mapConcurrent } from '../../../map-concurrent';
 
 const ONLINE_ASSIGNEE='1879439246345450';
 const prefix='delivery-acceptance-task:',key=(id:string)=>prefix+id;
@@ -24,8 +26,8 @@ export class AcceptanceExecutionService {
   constructor(@Inject(DRIZZLE_DATABASE) private readonly db:PostgresJsDatabase,
     private readonly fields:DeliveryFieldsService, private readonly bot:DeliveryBotService,
     private readonly auth:AuthNPaasService){}
-  async plan(id:string):Promise<Plan|null>{
-    const doc=await this.fields.get(id),requirement=doc.source.acceptanceRequirement;
+  async plan(id:string,context?:Pick<DeliveryFieldDocument,'source'|'values'>):Promise<Plan|null>{
+    const doc=context??await this.fields.get(id),requirement=doc.source.acceptanceRequirement;
     if(requirement!=='online'&&requirement!=='offline_customer')return null;
     if(requirement==='online'){
       const [person]=await this.db.select().from(staff).where(and(eq(staff.platformUserId,ONLINE_ASSIGNEE),eq(staff.status,'active'))).limit(1);
@@ -52,6 +54,38 @@ export class AcceptanceExecutionService {
     if(!assignment||!isAssignedEmployee(assignment,user))return null;
     const complete=saved&&(assignment as Job).state==='complete';
     return {id:'acceptance',label:'验收任务',complete:!!complete,progress:complete?'已完成':'待验收'};
+  }
+  /** List projection only. No subsystem, sales-name or complete ticket document reads. */
+  async plannedTasks(rows:TicketRow[],user:string) {
+    const tasks=new Map<string,{id:string;label:string;complete:boolean;progress:string}>();
+    const eligible=rows.filter(row=>row.projectId&&!['pending_project','pending_dispatch'].includes(row.status));
+    if(!user||!eligible.length)return tasks;
+    const saved=await this.db.select({paramKey:sysParam.paramKey,paramValue:sysParam.paramValue})
+      .from(sysParam).where(inArray(sysParam.paramKey,eligible.map(row=>key(row.id))));
+    const jobs=new Map(saved.map(row=>[row.paramKey,JSON.parse(row.paramValue) as Job]));
+    const contractIds=[...new Set(eligible.filter(row=>!jobs.has(key(row.id))).map(row=>row.contractId).filter((id):id is string=>!!id))];
+    const contracts=contractIds.length
+      ? await this.db.select({id:contract.id,deliverySource:contract.deliverySource}).from(contract).where(inArray(contract.id,contractIds))
+      : [];
+    // Request-local deduplication. Recheck the real assignment on every request.
+    const plans=new Map<string,Promise<Plan|null>>();
+    await mapConcurrent(eligible,4,async row=>{
+      let assignment:Plan|Job|null=jobs.get(key(row.id))??null;
+      if(!assignment){
+        const values=readDeliveryFieldValues(row.deliveryFields??{province:row.province??'',city:row.city??'',district:row.district??''});
+        const source=values.manualSource??readContractDeliverySource(contracts.find(item=>item.id===row.contractId)?.deliverySource);
+        const planKey=JSON.stringify(source.acceptanceRequirement==='offline_customer'
+          ? [source.acceptanceRequirement,values.province,values.city,values.district,values.town]
+          : [source.acceptanceRequirement]);
+        let pending=plans.get(planKey);
+        if(!pending){pending=this.plan(row.id,{values,source});plans.set(planKey,pending);}
+        assignment=await pending;
+      }
+      if(!assignment||!isAssignedEmployee(assignment,user))return;
+      const complete=jobs.has(key(row.id))&&(assignment as Job).state==='complete';
+      tasks.set(row.id,{id:'acceptance',label:'验收任务',complete,progress:complete?'已完成':'待验收'});
+    });
+    return tasks;
   }
   async candidateIds(user:string,actor:string){
     // Parameter values are text and may contain unrelated non-JSON settings. Read only
