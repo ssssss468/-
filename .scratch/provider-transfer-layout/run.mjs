@@ -1,0 +1,25 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { build } from 'vite';
+import tailwind from '@tailwindcss/vite';
+const dir = import.meta.dirname;
+await build({
+  configFile: false, publicDir: false, logLevel: 'error', cacheDir: dir + '/cache',
+  plugins: [tailwind(), { name: 'platform-boundary', enforce: 'pre', resolveId(id) {
+    if (id.startsWith('@lark-apaas/')) return (dir + '/boundary.tsx').replaceAll('\\', '/');
+  } }],
+  resolve: { alias: { '@shared': path.resolve('shared'), '@client': path.resolve('client'), '@': path.resolve('client/src') } },
+  build: { outDir: dir + '/dist', emptyOutDir: true, rollupOptions: {
+    input: dir + '/preview.tsx', output: { entryFileNames: 'app.js', assetFileNames: 'app.[ext]' },
+  } },
+});
+http.createServer((req, res) => {
+  const pathname = new URL(req.url, 'http://localhost').pathname;
+  if (pathname === '/app.js' || pathname === '/app.css') {
+    res.setHeader('content-type', pathname.endsWith('.js') ? 'text/javascript' : 'text/css');
+    return res.end(fs.readFileSync(dir + '/dist' + pathname));
+  }
+  res.setHeader('content-type', 'text/html;charset=utf-8');
+  res.end('<meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><link rel="stylesheet" href="/app.css"><script type="module" src="/app.js"></script>');
+}).listen(5296, '127.0.0.1', () => console.log('Transfer fixture http://127.0.0.1:5296'));

@@ -10,4 +10,6 @@ Status: needs-info
 
 管理员诊断返回provider=aliyun、configured=true和transportReachable=null，不将配置完成称作短信受理。原zby-04私网不可达记录保留历史，新直连不依赖该私网。
 
-发布及正式诊断结果待本轮结束补记。未把本批标记为短信全部打通，原全量05票保持未完成。在线副本仍有历史登录阻塞。
+release7720089396326222819已finished，commit29f27651392ba221743e8564b0e62c427727217c，error_logs=[]。上线前获取origin/main及sprint/default并正常合并，相对生产a4dba3d仅本批两个服务文件、测试与说明共五个文件。手机入口真实页面及管理员诊断HTTP200，provider=aliyun、configured=true、transportReachable=null、templateId=SMS_109370005，输入仍为四位。正式SQL再次只读核验苏柳方active且has_phone=false。未写人员资料或发送任何短信。
+
+未把本批标记为短信全部打通，原全量05票保持未完成。在线副本仍有历史登录阻塞。接收手机号是后续真实SendSms、实收及登录的必要信息。
