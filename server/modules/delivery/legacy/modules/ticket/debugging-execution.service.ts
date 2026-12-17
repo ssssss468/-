@@ -25,10 +25,11 @@ import {resolveCheckinAddress} from './amap-checkin-address';
 import {debuggingInspectionContext} from './debugging-inspection-context';
 import {mobileWorkInfo,mobileWorkStaffIds} from './mobile-work.info';
 import { DebugReadinessService } from '../../../debug-readiness.service';
-import { debuggingDraftPreparation } from '@shared/delivery-source/debugging-execution';
+import { debuggingDraftPreparation,hasDebugExecutionState } from '@shared/delivery-source/debugging-execution';
 type SaveMetadata={summary:string;name?:string;requestId?:string;requestRevision:number;requestHash:string;inspectionFiles?:DebuggingState['draft']['files'][string]};
 const SNAPSHOT='调试执行快照';
 const operatorInfoInput=z.object({revision:z.number().int().nonnegative(),value:z.string().trim().max(2000,'运营方/管理方最多2000字')}).strict();
+const DEBUG_PREPARATION_ACTIONS=new Set(['depart','sign','task','receipt','temporary']);
 export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登记协助工时",correctArrival:'更正调试到场时间',appointment:'填写调试预约上门时间',depart:'调试出发打卡',sign:'调试到场打卡',return:'回程打卡（回到驻点）',save:'保存调试草稿',temporary:'暂存签退',task:'保存调试阶段结果',receipt:'提交验收回单',review:'调试内部审核',customer:'客户提交评价'};
 @Injectable() export class DebuggingExecutionService {
  constructor(@Inject(DRIZZLE_DATABASE)private readonly db:PostgresJsDatabase,private readonly support:TicketSupportService,private readonly fields:DeliveryFieldsService,@Optional()private readonly directory?:DeliveryDirectoryService,@Optional()private readonly acceptance?:AcceptanceExecutionService,@Optional()private readonly reviews?:DebuggingReviewNotificationsService,@Optional()private readonly debugNotifications?:DebugTaskNotificationService,@Optional()private readonly readinessService?:DebugReadinessService){}
@@ -82,7 +83,9 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   const current=readDeliveryFieldValues(row.deliveryFields),assigned=current.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null);
   if(!actor||!assigned||actor.id!==assigned)throw new ForbiddenException('仅本工单调试服务商可填写运营方/管理方');
   if(!['pending_debugging','pending_subsystem','pending_debug_approval','pending_accept','accepted','appointed','in_progress'].includes(row.status))throw new BadRequestException('当前调试资料仅可查看');
-  if((await this.state(id)).receiptAt)throw new BadRequestException('调试资料已提交，运营方/管理方仅可查看');
+  const executionState=await this.state(id);
+  if(hasDebugExecutionState(executionState))throw new BadRequestException('已有调试执行记录，运营方/管理方请在关联页维护');
+  if(executionState.receiptAt)throw new BadRequestException('调试资料已提交，运营方/管理方仅可查看');
   const value=cmd.value,previous=current.operatorInfo??'';
   await this.db.transaction(async tx=>{
    const updated=await tx.update(ticket).set({deliveryFields:{...current,operatorInfo:value},deliveryRevision:cmd.revision+1,updatedAt:new Date(),updatedBy:userId}).where(and(eq(ticket.id,id),eq(ticket.currentNode,'debugging'),sql`COALESCE(${ticket.deliveryRevision},0)=${cmd.revision}`)).returning({id:ticket.id});
@@ -112,6 +115,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   if(replay(doc))return doc;
   if(doc.revision!==cmd.revision||doc.revision!==(row.deliveryRevision??0))throw new ConflictException('工单已更新，请刷新核对');
   const state=doc.state;
+  if('point' in cmd)this.requireDebugPreparation(id,doc.fields,'sign');
   if(doc.fields.debugMode!=='onsite'||row.currentNode!=='debugging'||state.receiptAt||!['pending_debugging','pending_subsystem','pending_accept','accepted','appointed','in_progress'].includes(row.status))throw new BadRequestException('当前节点只可查看');
   let index=state.visits.findIndex((_,i)=>visitIdAt(state,i)===cmd.visitId);
   const pending=state.pendingDeparture;
@@ -150,6 +154,11 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   if(values.equipmentConsistent!=='不一致')delete values.inconsistentNote;
   if(constructionApplicable&&!['非我司施工不合格','我司施工不合格'].includes(values.constructionResult))delete values.abnormalNote;
  }
+ private requireDebugPreparation(id:string,fields:DebuggingDocument['fields'],action:string){
+  if(!DEBUG_PREPARATION_ACTIONS.has(action))return;
+  const missing=[!fields.projectId?.trim()?'关联项目':'',!fields.values.subsystemIds.length?'关联子系统':'',!fields.values.operatorInfo?.trim()?'运营方/管理方':''].filter(Boolean);
+  if(missing.length)throw new BadRequestException('请先在 /delivery/associate/'+id+' 补齐'+missing.join('、')+'，再执行调试操作');
+ }
  private async persist(row:TicketRow,state:DebuggingState,userId:string,staffId:string|null,action:keyof typeof DEBUG_ACTION_LABELS,patch:Partial<typeof ticket.$inferInsert>={},save?:SaveMetadata,hours?:AssistHours){
   const at=new Date(Math.max(Date.now(),row.updatedAt.getTime()+1)),revision=row.deliveryRevision??0,recordNo=await this.support.nextExecRecordNo();
   const acceptancePlan=patch.currentNode==='acceptance'&&patch.status==='pending_acceptance'?await this.acceptance?.plan(row.id):null;
@@ -180,6 +189,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
    if(cmd.action==='save'&&cmd.requestId){const latest=await this.get(id,userId,manager);if(repeated(latest))return latest;}
    throw new ConflictException('工单资料已更新，请刷新');
   }
+  this.requireDebugPreparation(id,doc.fields,cmd.action);
   const active=state.visits.at(-1),now=new Date().toISOString();
   if(!state.deviceTemplates&&!doc.templateChanges?.length)state.deviceTemplates=captureDeviceTemplates(doc.fields.subsystems);
   const preparationSave=cmd.action==='save'&&debuggingDraftPreparation(state);
@@ -324,7 +334,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   if(!row.projectId||row.dispatchMode==='none'||!['construction','debugging'].includes(row.currentNode??'')||['pending_dispatch','pending_project','completed','closed','cancelled'].includes(row.status))throw new BadRequestException('当前工单无需发送调试转派通知');
   if(!this.debugNotifications)throw new ForbiddenException('调试任务通知未配置');
   const result=await this.debugNotifications.queueResend(id,user);
-  const outcome={resent:'重新向调试服务商个人补发执行工单',queued:'向调试服务商个人推送执行工单',skipped:'该调试服务商的通知已在排队或重试中，不重复排队',ineligible:'当前无需向调试服务商推送执行工单'}[result];
+  const outcome={resent:'重新向调试服务商个人补发执行工单',queued:'向调试服务商个人推送执行工单',preparation:'调试准备未齐备，已改为补齐提醒',skipped:'该调试服务商的通知已在排队或重试中，不重复排队',ineligible:'当前无需向调试服务商推送执行工单'}[result];
   await this.support.writeLog(id,'debugging_reassign_notice',(manager?'管理人员':'施工组')+'触发调试转派通知，'+outcome,user);
   return {ticketId:id,debugStaffId:values.debugStaffId};
  }

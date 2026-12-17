@@ -34,7 +34,7 @@ function fixture(options = {}) {
   const row = {
     id: ticketId, ticketType: 'delivery', currentNode: 'debugging', status: 'pending_debug_approval',
     dispatchMode: 'onsite', needConstruction: false, projectId: 'project-1', updatedAt: new Date(),
-    deliveryRevision: 7, deliveryFields: { subsystemIds: ['base:recMain'] }, constructionExecution: {},
+    deliveryRevision: 7, deliveryFields: { subsystemIds: ['base:recMain'], operatorInfo: '运营方/管理方' }, constructionExecution: {},
     ...options.row,
   };
   const rows = {
@@ -165,7 +165,7 @@ test('each associated main and extension requires its own matching successful ta
     targetId: 'recOne', source: 'extension', rowIndex: 0, status: 'completed', approvedCode: 'PARK-2',
     officialCode: 'PARK-2', evidence: { instanceCode: 'current', widgetId: LICENSE_EXTENSION_PARK_CODE_WIDGET },
   });
-  const env = fixture({ applications: [app], row: { deliveryFields: { subsystemIds: ['base:recMain', 'base:recOne'] } },
+  const env = fixture({ applications: [app], row: { deliveryFields: { subsystemIds: ['base:recMain', 'base:recOne'], operatorInfo: '运营方/管理方' } },
     formal: [{ record_id: 'recMain', fields: { '业务系统parkcode': 'PARK-1', '所属项目': ['recProject'] } },
       { record_id: 'recOne', fields: { '业务系统parkcode': 'PARK-2', '所属项目': ['recProject'] } }] });
   assert.equal((await env.service.inspect(env.row)).ready, true);
@@ -256,7 +256,7 @@ test('actual debugging command rejects an unapproved start and keeps ordinary pe
   const { debuggingState } = require('../shared/delivery-source/debugging-execution.ts');
   const env = fixture({ applications: [] });
   const document = {
-    revision: 7, canEdit: true, fields: { debugMode: 'onsite', values: { subsystemIds: ['base:recMain'] }, subsystems: [] },
+    revision: 7, canEdit: true, fields: { debugMode: 'onsite', projectId: 'project-1', values: { subsystemIds: ['base:recMain'], operatorInfo: '运营方/管理方' }, subsystems: [] },
     state: debuggingState.parse({ appointmentAt: '2026-12-17T01:00:00Z' }),
   };
   const service = new DebuggingExecutionService(env.db, { getTicketOrThrow: async () => env.row }, {}, undefined, undefined, undefined, undefined, env.service);

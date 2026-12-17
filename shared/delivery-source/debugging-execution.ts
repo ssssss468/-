@@ -68,6 +68,9 @@ export function debuggingDraftPreparation(state:DebuggingState):boolean {
  return !state.visits.length && !state.pendingDeparture && !state.departedAt &&
    !state.done.length && !state.receiptAt && !state.customerAt && !state.returnPunch;
 }
+export function hasDebugExecutionState(state:DebuggingState):boolean {
+  return !debuggingDraftPreparation(state);
+}
 export function visitIdAt(state:DebuggingState,index:number){return state.visits[index]?.id ?? 'visit-'+(index+1);}
 export type DebugVisit = DebuggingState['visits'][number];
 export function pointTime(visit:DebugVisit, point:VisitPoint):string|null {

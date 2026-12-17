@@ -10,7 +10,8 @@ export type ExternalDebugTransferInput = {
 export type ExternalDebugTransferResult = {
   staffId: string;
   assigneeName: string;
-  executionUrl: string;
+  executionUrl?: string;
+  preparationRequired?: boolean;
   debugProjectList: string;
   debugProjectListUrl: string;
 };
@@ -43,4 +44,5 @@ export type ExternalDebugTransferDocument = {
   options: DebugTransferPerson[];
   assigneeName?: string;
   executionUrl?: string;
+  preparationRequired?: boolean;
 };

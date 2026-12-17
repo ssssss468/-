@@ -11,6 +11,8 @@ import { DeliveryFieldsService } from './delivery-fields.service';
 import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
 import type { TicketRow } from './ticket-support.service';
 import { DebugReadinessService } from '../../../debug-readiness.service';
+import { DebugTaskNotificationService } from '../../../debug-task-notification.service';
+import { isExternalDebugStaff } from '../../../debug-preparation';
 import { staffForEmployee } from '../../../../employee-auth/employee-actor';
 
 const querySchema = z.object({
@@ -27,6 +29,7 @@ export class SubsystemAssociationService {
     private readonly reader: DeliverySubsystemReader,
     @Optional() private readonly directory?: DeliveryDirectoryService,
     @Optional() private readonly readiness?: DebugReadinessService,
+    @Optional() private readonly debugNotifications?: DebugTaskNotificationService,
   ) {}
   private async gridPreparation(db: Database, row: TicketRow) {
     if (!row.needConstruction || row.dispatchMode === 'none') return null;
@@ -43,7 +46,9 @@ export class SubsystemAssociationService {
     const values = readDeliveryFieldValues(row.deliveryFields ?? {});
     const [actor] = await db.select().from(staff).where(and(staffForEmployee(user), eq(staff.status, 'active'))).limit(1);
     const assigned = values.debugStaffId || (row.currentNode === 'debugging' ? row.handlerStaffId : null);
-    const owner = !!actor && actor.id === assigned;
+    const [assignedPerson] = assigned ? await db.select().from(staff).where(eq(staff.id, assigned)).limit(1) : [];
+    const managerFallback = isExternalDebugStaff(assignedPerson) && !!actor && actor.id === values.projectManagerStaffId;
+    const owner = !!actor && !!assigned && ((actor.id === assigned && !isExternalDebugStaff(assignedPerson)) || managerFallback);
     const assistant = !!actor && actor.id === values.assistDebugStaffId;
     const grid = await this.gridPreparation(db, row);
     const gridOwner = !!actor && actor.id === grid?.gridStaffId;
@@ -119,6 +124,7 @@ export class SubsystemAssociationService {
     const page = this.reader.projectReference(context.project)
       ? await this.reader.candidates(context.project, { pageSize: 20 })
       : { items: [], hasMore: false, nextCursor: undefined };
+    let shouldNotifyExecution = false;
     // This snapshot contains all external reads. No fallible Base request is made after commit.
     const response: SubsystemAssociationDocument = {
       ticketId: id, revision: body.revision, canEdit: true, lockedReason: '',
@@ -160,7 +166,16 @@ export class SubsystemAssociationService {
         content: JSON.stringify({ before, after: body.subsystemIds, revision: body.revision + 1, summary: '关联子系统调整为：' + selected.map(item => item.name).join('、') }),
       });
       response.revision = body.revision + 1;
+      shouldNotifyExecution = row.currentNode === 'debugging' && preparationStatus === 'pending_debugging' &&
+        !!(values.debugStaffId || row.handlerStaffId);
     });
+    if (shouldNotifyExecution) {
+      const staffId = current.debugStaffId || context.row.handlerStaffId || '';
+      if (staffId) {
+        await this.debugNotifications?.enqueue(this.db, id, staffId, user);
+        await this.debugNotifications?.deliver(id);
+      }
+    }
     return response;
   }
 }

@@ -357,27 +357,14 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       const userId = text(row.fields['飞书用户ID']).trim();
       const matches = byUser.get(userId) ?? [];
       const staffRecord = matches.length === 1 ? matches[0] : undefined;
-      const unavailableReason = !userId ? undefined : !/^\d{1,30}$/.test(userId)
-        ? '飞书用户ID不是有效的妙搭登录用户ID，请核实服务商联系人档案'
-        : matches.length > 1 ? '该飞书账号对应多个正式服务人员档案，请核实后重新选择'
-        : !staffRecord ? '该飞书账号尚未关联正式服务人员档案，请先维护服务人员账号'
-        : text(staffRecord.fields['状态']) !== '在岗' ? '该飞书账号关联的正式服务人员已停用，请重新选择'
-        : !staffRecord.record_id ? '正式服务人员记录标识缺失，请核实后重新选择' : undefined;
       people.push({
-        id: staffRecord?.record_id && !unavailableReason ? uuidKind('staff', staffRecord.record_id) : sourceStaffId,
-        name: staffRecord && !unavailableReason ? text(staffRecord.fields['姓名']).trim() || name : name,
+        id: staffRecord?.record_id ? uuidKind('staff', staffRecord.record_id) : sourceStaffId,
+        name: staffRecord ? text(staffRecord.fields['姓名']).trim() || name : name,
         providerId: provider.id, sourceStaffId, sourceRecordId: recordId,
         providerKey: provider.key, providerName: provider.name,
         ...(userId ? { userId } : {}),
         ...(staffRecord ? { staffRecord } : {}),
-        ...(unavailableReason ? { unavailableReason } : {}),
       });
-    }
-    const bindings = new Map<string, number>();
-    for (const person of people) if (person.userId) bindings.set(person.userId, (bindings.get(person.userId) ?? 0) + 1);
-    for (const person of people) if (person.userId && bindings.get(person.userId)! > 1) {
-      person.unavailableReason = '该飞书账号绑定多个启用服务商联系人，请核实后重新选择';
-      person.id = person.sourceStaffId;
     }
     return people.filter(person => !selected || person.providerId === selected.id)
       .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
@@ -389,15 +376,9 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     if (matches.length !== 1)
       throw new BadRequestException(matches.length ? '所选人员对应多个服务商联系人，请核实后重新选择' : '所选人员不属于已准入服务商的启用联系人，请重新选择');
     const person = matches[0];
-    if (person.unavailableReason) throw new BadRequestException(person.unavailableReason);
     return person;
   }
   async materializeExternalStaff(person: ProviderContactCandidate, database: PostgresJsDatabase = this.db) {
-    if (person.unavailableReason) throw new BadRequestException(person.unavailableReason);
-    if (person.userId) {
-      const [receiver] = await this.auth.getBatchLarkUserIds([person.userId]);
-      if (!receiver) throw new BadRequestException('所选执行人员的飞书身份无法匹配，请核实账号后重试');
-    }
     if (person.staffRecord) {
       await this.directory.syncStaffRecords([person.staffRecord], database);
     } else {
