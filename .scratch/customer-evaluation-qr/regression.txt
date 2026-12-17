@@ -1,0 +1,26 @@
+TAP version 13
+# Subtest: gateway attachment URL preserves encoded paths and repairs the duplicated app route
+ok 1 - gateway attachment URL preserves encoded paths and repairs the duplicated app route
+  ---
+  duration_ms: 2.1601
+  type: 'test'
+  ...
+# Subtest: uploaded relative storage reference becomes a valid construction save payload
+not ok 2 - uploaded relative storage reference becomes a valid construction save payload
+  ---
+  duration_ms: 366.8465
+  type: 'test'
+  location: 'C:\\Users\\AZP-G0568\\.codex\\worktrees\\ais-customer-rating-qr\\aiservice-src\\tests\\construction-upload-save.test.cjs:25:1'
+  failureType: 'testCodeFailure'
+  error: 'undefined'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 1
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1258.5452
