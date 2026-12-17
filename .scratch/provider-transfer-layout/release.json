@@ -2,17 +2,17 @@
   "ok": true,
   "identity": "user",
   "data": {
-    "commit_id": "4e0f70cb062402f60c57ea30b12b77d49656f8b1",
-    "created_at": "1797473770000",
+    "commit_id": "01a97015c61c63443abec82500e0a617b9d726b4",
+    "created_at": "1797519531000",
     "creator": {
       "email": "suliufang@akeparking.cn",
       "username": "苏柳方"
     },
     "error_logs": [],
     "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
-    "release_id": "7720090945144900808",
+    "release_id": "7720287355425590208",
     "status": "finished",
-    "updated_at": "1797473838000"
+    "updated_at": "1797519596000"
   },
   "_notice": {
     "update": {
