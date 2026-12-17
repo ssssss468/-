@@ -25,12 +25,17 @@ export class CustomerSms {
 
   async send(phone: string, audience: string) {
     const employee = audience === 'employee';
-    const gateway = employee ? employeeSmsGateway() : null;
     const accessKeyId = process.env.AISERVICE_SMS_ACCESS_KEY_ID;
     const accessKeySecret = process.env.AISERVICE_SMS_ACCESS_KEY_SECRET;
     const signName = process.env.AISERVICE_SMS_SIGN;
     const templateCode = process.env.AISERVICE_SMS_TEMPLATE;
-    if (!employee && (!accessKeyId || !accessKeySecret || !signName || !templateCode))
+    const aliyunConfigured = Boolean(accessKeyId && accessKeySecret && signName && templateCode);
+    // Employee login uses the supplied zby-04 adapter only as a fallback. When
+    // the direct Aliyun credentials are configured, use the same approved
+    // signature/template as the customer SMS flow so production can send
+    // without depending on the private adapter network.
+    const gateway = employee && !aliyunConfigured ? employeeSmsGateway() : null;
+    if (!aliyunConfigured && !gateway)
       throw new ServiceUnavailableException('短信验证码服务尚未开通。');
 
     const db = this.database();
