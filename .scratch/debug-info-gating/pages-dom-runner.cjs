@@ -192,4 +192,4 @@ const clickButton = (dom, label) => {
 })().catch(error => {
   console.error(error);
   process.exitCode = 1;
-});\n
+});
