@@ -304,9 +304,26 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
 .field,.trigger{scroll-margin-block:72px;}
 .submit-bar .btn{border-radius:8px;font-weight:500;}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;}}
+#createEntryGate{display:none;}
+body[data-client-create="true"] #viewList{display:none!important;}
+body[data-client-create="true"] #createEntryGate:not([hidden]){display:block;}
+.create-entry-status{padding:24px 16px;line-height:1.7;}
 </style>
 </head>
 <body>
+
+<div id="createEntryGate">
+  <header class="topbar">
+    <button class="back" id="btnCreateGateBack" aria-label="返回首页" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <h1>新建交付工单</h1>
+  </header>
+  <div class="create-entry-status">
+    <p id="createEntryStatus" role="status" aria-live="polite">正在确认建单权限…</p>
+    <button type="button" class="list-refresh" id="btnRetryCreateEntry" hidden>重新加载</button>
+  </div>
+</div>
 
 <!-- ========== 视图一：工单列表（首页） ========== -->
 <div id="viewList">
@@ -697,7 +714,6 @@ var CURRENT_USER = {id:'', name:''};
 var sessionTickets = [];
 var submittedList = {loading:false, error:'', total:0, updatedAt:null, canManage:false};
 var clientCreateEntry = document.body.dataset.clientCreate === 'true';
-var clientCreateOpened = false;
 var listSequence = 0, listRequest = null, detailSequence = 0, detailRequest = null;
 
 var state = {
@@ -805,12 +821,17 @@ function statusLabel(t){
   }
   return labels[t.status] || t.status || '—';
 }
-function requestSubmittedJson(path, signal){
-  return fetch(MIAODA_APP_BASE+'/api/delivery-migrated/'+path, {
-    credentials:'include', cache:'no-store', signal:signal,
+async function requestSubmittedJson(path, signal){
+  var controller=new AbortController(), timedOut=false;
+  var cancel=function(){controller.abort();};
+  if(signal){if(signal.aborted) controller.abort();else signal.addEventListener('abort',cancel,{once:true});}
+  var timer=setTimeout(function(){timedOut=true;controller.abort();},15000);
+  try {
+  var response=await fetch(MIAODA_APP_BASE+'/api/delivery-migrated/'+path, {
+    credentials:'include', cache:'no-store', signal:controller.signal,
     headers:{accept:'application/json','x-suda-csrf-token':miaodaCsrfToken()}
-  }).then(function(response){
-    return response.text().then(function(raw){
+  });
+  var raw=await response.text();
       var data;
       try { data = JSON.parse(raw); } catch(e) {
         var invalid = new Error(response.status===401 || /<html|<!doctype/i.test(raw) ? '登录状态已失效，请重新登录后刷新' : '服务器返回格式异常，请重试');
@@ -818,16 +839,23 @@ function requestSubmittedJson(path, signal){
         throw invalid;
       }
       if(!response.ok || data && data.error){
-        if(response.status===401 && window.parent!==window)
-          window.parent.postMessage({type:'employee:session-expired'},window.location.origin);
+        if(response.status===401 && window.parent!==window){
+          try { window.parent.postMessage({type:'employee:session-expired'},window.parent.location.origin); }
+          catch(e) { /* Preserve the login error even when the parent cannot receive messages. */ }
+        }
         var message = data && data.error && data.error.message || data && data.message;
         var failure = new Error(response.status===401 ? '登录状态已失效，请重新登录后刷新' : Array.isArray(message) ? message.join('、') : message || '读取失败，请重试');
         failure.status=response.status;
         throw failure;
       }
       return data;
-    });
-  });
+  } catch(error) {
+    if(timedOut) throw new Error('读取超时，请重新加载');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    if(signal) signal.removeEventListener('abort',cancel);
+  }
 }
 async function loadSubmittedTickets(){
   var seq=++listSequence;
@@ -846,12 +874,12 @@ async function loadSubmittedTickets(){
     if(!context || typeof context.canManage!=='boolean') throw new Error('登录身份返回格式异常，请重试');
     CURRENT_USER={id:context.userId || context.staffId || '',name:context.staffName || '已登录账号（尚未绑定执行档案）'};
     if(!context.canManage){
-      var forbidden=new Error('此列表仅管理员或交付经理可查看，请进入本人执行任务');
+      var forbidden=new Error(clientCreateEntry ? '当前账号没有创建工单权限，请返回首页查看我的工单' : '此列表仅管理员或交付经理可查看，请进入本人执行任务');
       forbidden.status=403; throw forbidden;
     }
     submittedList.canManage=true;
-    if(clientCreateEntry && !clientCreateOpened){
-      clientCreateOpened=true;
+    if(clientCreateEntry){
+      $('createEntryGate').hidden=true;
       showView('form');
       return;
     }
@@ -890,6 +918,16 @@ function showView(name){
   if(name==='list') void loadSubmittedTickets();
 }
 function renderTickets(){
+  if(clientCreateEntry){
+    if(submittedList.loading || submittedList.error || !submittedList.canManage){
+      $('createEntryGate').hidden=false;
+      $('viewForm').style.display='none';
+      $('createEntryStatus').textContent=submittedList.loading?'正在确认建单权限…':submittedList.error || '暂时无法确认建单权限，请重新加载';
+      $('createEntryStatus').setAttribute('role',submittedList.error?'alert':'status');
+      $('btnRetryCreateEntry').hidden=submittedList.loading || !submittedList.error;
+    }
+    return;
+  }
   var box = $('ticketList');
   box.setAttribute('aria-busy',String(submittedList.loading));
   $('cardCreate').disabled=!submittedList.canManage || submittedList.loading;
@@ -1715,6 +1753,7 @@ $('btnHomeBack').addEventListener('click', function(){
 });
 // 成功浮层返回列表后重新查询服务端，不将提交快照当成权威列表。
 $('btnGoList').addEventListener('click', function(){
+  if(clientCreateEntry){window.parent.location.assign(MIAODA_APP_BASE+'/delivery/m/home');return;}
   $('successOverlay').classList.remove('show');
   resetForm();
   showView('list');
@@ -1724,11 +1763,13 @@ $('btnGoPc').addEventListener('click', function(){
   window.parent.location.assign(MIAODA_APP_BASE+'/delivery/tickets/delivery');
 });
 $('btnRetryTickets').addEventListener('click',function(){void loadSubmittedTickets();});
+$('btnRetryCreateEntry').addEventListener('click',function(){void loadSubmittedTickets();});
+$('btnCreateGateBack').addEventListener('click',function(){window.parent.location.assign(MIAODA_APP_BASE+'/delivery/m/start');});
 document.addEventListener('visibilitychange',function(){
-  if(document.visibilityState==='visible' && $('viewList').style.display!=='none') void loadSubmittedTickets();
+  if(!clientCreateEntry && document.visibilityState==='visible' && $('viewList').style.display!=='none') void loadSubmittedTickets();
 });
 window.addEventListener('pageshow',function(event){
-  if(event.persisted && $('viewList').style.display!=='none') void loadSubmittedTickets();
+  if(!clientCreateEntry && event.persisted && $('viewList').style.display!=='none') void loadSubmittedTickets();
 });
 
 function resetForm(){
