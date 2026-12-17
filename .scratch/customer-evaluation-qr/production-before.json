@@ -1,0 +1,38 @@
+[
+  {
+    "kind": "construction",
+    "id": "9f31c945-27e0-4de1-830e-d783c2b7fd72",
+    "http": 200,
+    "revision": 11,
+    "hasToken": true,
+    "hasSignIn": true,
+    "hasCustomer": false,
+    "hasReceipt": false,
+    "hash": "59bc77f4ead2f266e3417b4635fc5a182e5042071d7f9a370ec3c9c9b3e1b009",
+    "stateHash": "9d4f3dfd6953a9000000d0214ffd0dd465057a9f308843b80c51d44c82f75842"
+  },
+  {
+    "kind": "construction",
+    "id": "0e25751b-0f74-4dee-ab37-b9ce727b37b9",
+    "http": 200,
+    "revision": 28,
+    "hasToken": false,
+    "hasSignIn": true,
+    "hasCustomer": false,
+    "hasReceipt": false,
+    "hash": "9177cb405753cc4b1d9c123269b38c5fe4af0e8456bc106bec729903e33e16c1",
+    "stateHash": "7ee4174ca236863d8b24b144aa312f54d7d1c9d31b17cc9f0971a534a1afdd3e"
+  },
+  {
+    "kind": "debugging",
+    "id": "88de5e08-5e27-4576-83a2-360beed46142",
+    "http": 200,
+    "revision": 6,
+    "hasToken": false,
+    "hasSignIn": true,
+    "hasCustomer": false,
+    "hasReceipt": false,
+    "hash": "78ca78fb1b6f622cb7f96fb12d12fff12a4d49c453a857fd4ff2c07fb307f4a2",
+    "stateHash": "0cb17bfef6f5d6567b22891c1b359ca56bdfc3068ce65c588cb06eb7511c6563"
+  }
+]

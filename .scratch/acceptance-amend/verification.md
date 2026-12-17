@@ -1,6 +1,6 @@
 # 验收提交后修改附件并再次提交
 
-Status: in-progress
+Status: done
 
 用户要求截图中的验收任务提交后仍可修改附件、再次上传和重新提交。沿用线上验收及线下客户模板的原指定验收人权限。原实现get在任务complete后关闭canEdit，command直接拒绝任何变更。新增回归先运行，三个断言明确失败，修改后通过。
 
@@ -10,4 +10,8 @@ Status: in-progress
 
 36项任务、通知及短信身份/附件权限回归通过，包含两种验收方式、暂存正式资料隔离、重复请求、历史、并发版本、越权、目录、必填及取消/改派事务回滚。实际MyWorkPage和编辑器调用实际编译后AcceptanceExecutionService，数据库与文件存储隔离，十组交互检查及320/390/430/1280宽度通过，包括修订草稿期间PC只读继续展示正式提交结果。双端类型、全仓Oxlint、Stylelint、正式子系统来源检查、Nest220/Vite6464通过。没有以隔离组件结果声称生产附件实际上传或真机验收。
 
-生产SC-067已由用户提交，回查revision3、state=complete、1份附件，canEdit/canSubmit均false，确认限制与用户要求吻合。正式提交时间为2026-12-17T02:52:35.815Z。发布和正式回查结果待追加。不代用户重新提交或暂存SC-067，不改变其真实验收结论。
+生产SC-067已由用户提交，发布前回查revision3、state=complete、1份附件，canEdit/canSubmit均false，确认限制与用户要求吻合。正式提交时间为2026-12-17T02:52:35.815Z。
+
+发布前获取远端并保留并发客户评价二维码增量。最新生产1a88015，拟发布e6e022a应用差异仅本批组件、服务及共享类型三个文件，未覆盖此前样式或功能。合并后追加客户端类型、全仓Oxlint及Vite6465通过。release7720107023010762033已finished @e6e022a5f5904e32b8f231c929f07efbb9d3f929，error_logs=[]。
+
+生产本人验收接口HTTP200，canEdit/canSubmit均true。revision3、state=complete、1份附件、无修订草稿、无历史及原提交时间保持，附件名称/路径与备注的SHA256摘要前后一致。公开员工入口实际JS版本f36894ecc52be5359389已包含再次提交及暂存说明。代理浏览器没有用户短信会话，正式手机登录后上传与再次提交未代验，真实手机仍待用户办理。没有代用户提交或暂存SC-067，零生产业务写入和通知。生产证据见production-before.json、production-after.json及release.json。
