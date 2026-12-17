@@ -1,0 +1,35 @@
+{
+  "at": "2026-12-16T14:27:25.155Z",
+  "commit": "06e26ce48f64e6d485549261d216a4231af29997",
+  "dom": {
+    "fields": [
+      "项目名称",
+      "销售合同",
+      "合同名称",
+      "服务等级",
+      "销售员",
+      "施工要求",
+      "调试要求",
+      "验收要求",
+      "关联子系统",
+      "预期施工开始时间",
+      "预期施工结束时间",
+      "施工清单",
+      "施工交底资料",
+      "调试交底资料",
+      "服务地址",
+      "项目负责人",
+      "运营方/管理方",
+      "现场联系人",
+      "现场联系人联系方式"
+    ],
+    "script": "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/06e26ce48f64e6d485549261d216a4231af29997/client/assets/index-CTG6QxXv.js"
+  },
+  "markers": {
+    "acceptanceConflict": true,
+    "taskCreationStorage": true,
+    "contractName": true
+  },
+  "passed": true,
+  "productionWrites": 0
+}

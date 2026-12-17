@@ -2,6 +2,7 @@ import { ACCEPTANCE_REQUIREMENT_LABELS, type DeliveryFieldDocument } from './del
 import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from './api.interface';
 import { debugModeLabel } from './debug-mode';
 import { subsystemIdentity } from '../subsystem-display';
+import { isDeliveryFieldVisible } from './requirement-visibility';
 
 export interface DeliveryDetailItem { text: string; url?: string; route?: string }
 export interface DeliveryDetailField {
@@ -94,7 +95,9 @@ export function buildDeliveryReadonlyDetails(d: DeliveryFieldDocument, summary: 
         file('constructionBriefing', '施工交底资料', v.constructionProjectList, v.constructionProjectListUrl, d.needConstruction === false ? '无需施工' : '—'),
         file('debugBriefing', '调试交底资料', v.debugProjectList, v.debugProjectListUrl, d.debugMode === 'none' ? '无需调试' : '—'),
       ] },
-    ].sort((left, right) => ['base', 'providers', 'summary', 'service', 'documents'].indexOf(left.key) -
+    ].map(section => ({ ...section, fields: section.fields.filter(item => isDeliveryFieldVisible(item.label, d)) }))
+      .filter(section => section.fields.length > 0)
+      .sort((left, right) => ['base', 'providers', 'summary', 'service', 'documents'].indexOf(left.key) -
       ['base', 'providers', 'summary', 'service', 'documents'].indexOf(right.key)),
     materialRows: d.materialRows.map(({ serviceMaterialCode, materialList }) => ({ serviceMaterialCode, materialList })),
   };

@@ -1,0 +1,17 @@
+✔ two trips retain four independent points, save snapshots, attachments, actor and task progress (63.7376ms)
+✔ legacy saves show an empty explanation, a stable ordinal, and the actual then-current draft (2.9595ms)
+✔ review return retains past saves; receipt only permits travel, reviewer and assistant cannot write (11.1949ms)
+✔ concurrent matching deliveries append once; two distinct saves on one revision preserve the winner (3.1112ms)
+✔ old order-level return is attributed only to a provable visit (3.3095ms)
+✔ final receipt locks draft but allows explicit located checkout and return with no new save (8.2174ms)
+✔ manual missing punches preserve original facts, order across midnight and visit locks (11.4473ms)
+✔ missing arrival belongs to an existing departure, has no coordinates and supports the next visit (4.7732ms)
+✔ hours are personal, versioned and hidden from normal execution and customers (16.271ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1492.6486

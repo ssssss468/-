@@ -8,6 +8,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
+  // Authentication requests and bridge responses contain one-time codes and session credentials.
+  process.env.LOG_REQUEST_BODY = 'false';
+  process.env.LOG_RESPONSE_BODY = 'false';
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     abortOnError: process.env.NODE_ENV !== 'development',
   });

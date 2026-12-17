@@ -12,7 +12,7 @@ import { TicketListQueryDto } from './ticket.dto';
 import { TicketService } from './ticket.service';
 
 /** 工单读取接口：列表、工作台、详情（写接口见 TicketFlowController） */
-@Controller('api/delivery-migrated/tickets')
+@Controller(['api/delivery-migrated/tickets', 'openapi/employee/delivery-migrated/tickets'])
 @NeedLogin()
 export class TicketController {
   constructor(private readonly ticketService: TicketService) {}

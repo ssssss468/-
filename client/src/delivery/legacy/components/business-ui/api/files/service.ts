@@ -1,6 +1,5 @@
 'use client';
-import { getDataloom } from '@lark-apaas/client-toolkit/dataloom';
-import { getDefaultBucketId } from '@lark-apaas/client-toolkit/tools/storage';
+import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-upload';
 
 export interface UploadFileData {
   id: string;
@@ -10,10 +9,7 @@ export interface UploadFileData {
 }
 
 export async function uploadFile(file: File): Promise<UploadFileData> {
-  const dataloom = await getDataloom();
-  const bucket = dataloom.storage.from(getDefaultBucketId());
-
-  const result = await bucket.uploadFile(file);
+  const result = await uploadEmployeeAwareFile(file);
 
   if (result.error) {
     throw result.error;

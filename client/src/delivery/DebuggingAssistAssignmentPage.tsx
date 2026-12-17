@@ -35,7 +35,7 @@ export default function DebuggingAssistAssignmentPage() {
     onError: async () => { await query.refetch(); },
   });
   const doc = query.data;
-  return <main className="mx-auto max-w-2xl space-y-4 p-4">
+  return <main className="mx-auto min-w-0 max-w-2xl space-y-4 p-4 [overflow-wrap:anywhere]">
     <h1 className="text-xl font-semibold">协助调试服务商派单</h1>
     <p className="text-sm text-muted-foreground">填写协助调试服务商并回填工单后，系统向所选人员发送查看执行工单的个人通知。</p>
     {query.isLoading && <p role="status">正在读取派单…</p>}
@@ -50,13 +50,13 @@ export default function DebuggingAssistAssignmentPage() {
           event.preventDefault();
           if (staffId && !submit.isPending && !query.isFetching) submit.mutate();
         }}>
-          <label className="block space-y-2 text-sm">
+          <label className="block min-w-0 space-y-2 text-sm [&_button]:min-h-11 sm:[&_button]:min-h-9">
             <span>协助调试服务商</span>
             <SearchableOptionSelect ariaLabel="协助调试服务商" placeholder="请选择"
               value={staffId} onChange={value => { setStaffId(value); submit.reset(); }}
               options={doc.options} disabled={submit.isPending} />
           </label>
-          <Button type="submit" disabled={!staffId || submit.isPending || query.isFetching}>{submit.isPending ? '正在回填…' : '确认回填并通知协助人员'}</Button>
+          <Button className="h-auto min-h-11 w-full whitespace-normal sm:min-h-9 sm:w-auto" type="submit" disabled={!staffId || submit.isPending || query.isFetching}>{submit.isPending ? '正在回填…' : '确认回填并通知协助人员'}</Button>
         </form>}
         {submit.error && <p role="alert">{getErrorMessage(submit.error, '回填失败，请重试')}</p>}
       </section>

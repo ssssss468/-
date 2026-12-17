@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "identity": "user",
+  "data": {
+    "app": {
+      "app_id": "app_17m3k7g91jy",
+      "app_type": "full_stack",
+      "badge_status": "open",
+      "created_at": "2026-12-16T14:02:56Z",
+      "description": "员工与服务商手机链接入口。飞书内自动进入原应用，外部浏览器使用员工短信验证码，复用正式工单及本人权限。",
+      "icon_url": "https://lf3-static.bytednsdoc.com/obj/eden-cn/ylcylz_fsph_ryhs/ljhwZthlaukjlkulzlp/feisuda/avatar/8.svg",
+      "name": "艾服务手机工作台",
+      "updated_at": "2026-12-16T14:02:56Z"
+    }
+  },
+  "_notice": {
+    "update": {
+      "command": "lark-cli update",
+      "current": "1.0.100",
+      "latest": "1.0.101",
+      "message": "lark-cli 1.0.101 available, current 1.0.100, run: lark-cli update"
+    }
+  }
+}

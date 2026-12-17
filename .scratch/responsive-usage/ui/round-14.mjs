@@ -1,0 +1,15 @@
+const task=await useTaskSpace('手机与PC页面兼容核查');
+const page=task.page('p1');
+await page.cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+await page.goto('http://127.0.0.1:5291');
+await page.waitForFunction(()=>document.querySelector('h1')?.textContent==='项目档案');
+await page.evaluate(()=>document.querySelector('button[aria-label="打开系统导航"]').click());
+await page.waitForFunction(()=>!!document.querySelector('[data-slot="sheet-content"]'));
+await page.evaluate(()=>document.querySelector('[data-slot="sheet-content"] a[href="/projects"]').click());
+await page.waitForFunction(()=>!document.querySelector('[data-slot="sheet-content"]'));
+await page.evaluate(()=>document.querySelector('button[aria-label="打开系统导航"]').click());
+await page.waitForFunction(()=>!!document.querySelector('[data-slot="sheet-content"]'));
+await page.cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:844,deviceScaleFactor:1,mobile:false});
+await page.waitForFunction(()=>!document.querySelector('[data-slot="sheet-content"]'));
+await page.evaluate(()=>document.querySelector('button[aria-label="收起导航"]').click());
+console.log(await page.evaluate(()=>({sameRouteCloses:true,resizeCloses:true,desktopCollapsed:document.querySelector('.service-workspace').classList.contains('compact-sidebar'),mainLeft:document.querySelector('.service-main').getBoundingClientRect().left})));

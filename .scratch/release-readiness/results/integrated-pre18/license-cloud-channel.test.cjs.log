@@ -1,0 +1,17 @@
+✔ uses exact parkcode POST contract and shared directory environment without legacy IDs (50.0231ms)
+✔ real source ID is mandatory but optional name/code may remain empty (4.6931ms)
+✔ rejects HTTP, business, missing/invalid recordList, bad rows, duplicate IDs and empty sources (4.6177ms)
+✔ selection re-fetches the same parkcode and returns only latest trusted source fields (1.2977ms)
+✔ removed or cross-park IDs are rejected after source recheck (0.8767ms)
+✔ invalid selection or missing parkcode does not query an arbitrary directory (0.716ms)
+✔ timeout, network, address errors remain explicit and invalid timeout config safely falls back (1.7679ms)
+✔ real Nest ApplicationContext resolves optional fetch dependency and supports explicit test injection (25.7907ms)
+✔ new legacy directory configuration takes priority over old aliases and preserves API prefix (1.4388ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1759.5161

@@ -66,16 +66,27 @@ export function mobileWorkInfo(
 
   return {
     readonlyDetails: doc.readonlyDetails,
+    contractNo: doc.contractNo,
+    contractName: doc.contractName ?? null,
+    salesName: doc.salesDisplayName || doc.source.salesName || null,
+    salesUserId: doc.source.salesUserId || null,
+    materialRows: doc.materialRows,
+    longitude: values.longitude,
+    latitude: values.latitude,
     operatorInfo: values.operatorInfo || null,
     parkingContact: values.parkingContact || row.contactName || null,
     parkingContactPhone: values.parkingContactPhone || row.contactPhone || null,
     plannedConstructionStart: values.plannedConstructionStart || null,
     plannedConstructionEnd: values.plannedConstructionEnd || null,
-    constructionStaffName: ids.construction ? staffNames.get(ids.construction) ?? null : null,
-    debugStaffName: ids.debugging ? staffNames.get(ids.debugging) ?? null : null,
-    assistDebugStaffName: values.assistDebugStaffId
-      ? staffNames.get(values.assistDebugStaffId) ?? null
-      : null,
+    constructionStaffName: doc.providerStaffNames
+      ? doc.providerStaffNames.constructionStaffName
+      : ids.construction ? staffNames.get(ids.construction) ?? null : null,
+    debugStaffName: doc.providerStaffNames
+      ? doc.providerStaffNames.debugStaffName
+      : ids.debugging ? staffNames.get(ids.debugging) ?? null : null,
+    assistDebugStaffName: doc.providerStaffNames
+      ? doc.providerStaffNames.assistDebugStaffName
+      : values.assistDebugStaffId ? staffNames.get(values.assistDebugStaffId) ?? null : null,
     projectManagerName: doc.projectManagerName,
     serviceLevel: values.serviceLevel || doc.source.serviceLevel || null,
     constructionRequirement: doc.needConstruction === null ? null : doc.needConstruction ? '需施工' : '无需施工',

@@ -25,6 +25,13 @@ export interface MobileWorkSubsystem {
 export interface MobileWorkInfo {
   /** Complete current details from the caller's existing authorized fields read. */
   readonlyDetails?: DeliveryReadonlyDetails;
+  contractNo?: string | null;
+  contractName?: string | null;
+  salesName?: string | null;
+  salesUserId?: string | null;
+  materialRows?: { serviceMaterialCode: string; materialList: string }[];
+  longitude?: number | null;
+  latitude?: number | null;
   operatorInfo?: string | null;
   parkingContact: string | null;
   parkingContactPhone: string | null;

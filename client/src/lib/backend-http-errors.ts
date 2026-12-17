@@ -1,6 +1,7 @@
 import { AxiosError, type AxiosResponse } from 'axios';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { getApiErrorMessage } from './api-error';
+import { getEmployeeAuthMode } from '../employee-auth/employee-http';
 
 export function requireSuccessfulResponse(response: AxiosResponse): AxiosResponse {
   if (response.status >= 400) {
@@ -16,5 +17,14 @@ export function requireSuccessfulResponse(response: AxiosResponse): AxiosRespons
 }
 
 export function installBackendErrorHandling() {
+  axiosForBackend.interceptors.request.use(config => {
+    if (getEmployeeAuthMode() === 'sms') config.meta = { ...config.meta, autoJumpToLogin: false };
+    return config;
+  });
   axiosForBackend.interceptors.response.use(requireSuccessfulResponse);
+  axiosForBackend.interceptors.response.use(undefined, error => {
+    if (getEmployeeAuthMode() === 'sms' && error.response?.status === 401)
+      window.dispatchEvent(new Event('employee-session-expired'));
+    return Promise.reject(error);
+  });
 }

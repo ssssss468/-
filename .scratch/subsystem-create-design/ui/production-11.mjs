@@ -1,0 +1,1 @@
+const task=await useTaskSpace('subsystem-create-development-20261216');const page=task.page('p1');await page.goto('https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/projects/reczz28eFeApOiMF');await page.waitForFunction(()=>document.body.innerText.includes('内部测试'),undefined,{timeout:30000});console.log((await page.evaluate(()=>document.body.innerText)).slice(-3500));

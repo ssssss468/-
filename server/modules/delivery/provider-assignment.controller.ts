@@ -3,7 +3,7 @@ import { NeedLogin, CanRole } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import { ProviderAssignmentService } from './provider-assignment.service';
 import { isBriefingPurpose } from './briefing-files.config';
-@Controller('api/delivery-migrated/provider-assignment')
+@Controller(['api/delivery-migrated/provider-assignment', 'openapi/employee/delivery-migrated/provider-assignment'])
 @NeedLogin()
 export class ProviderAssignmentController {
   constructor(private readonly service: ProviderAssignmentService) {}

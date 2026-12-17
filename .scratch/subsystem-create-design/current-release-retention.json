@@ -1,0 +1,11 @@
+{
+  "at": "2026-12-16T13:49:32.286Z",
+  "featureRelease": "7719895226382814470",
+  "featureCommit": "763c9fafda97e2bed1ac185341b679bff8c466b0",
+  "currentRelease": "7719897051974192307",
+  "currentCommit": "e29d7f72f08cd08da744218be0eaaf18df3a3a45",
+  "featureIsAncestor": true,
+  "creationNumberCatalogClassificationUnchanged": true,
+  "debuggingDelta": "并发需求只增加施工检查区显隐，编号标题和软件系统模板保留",
+  "actualProjectPageVerified": true
+}

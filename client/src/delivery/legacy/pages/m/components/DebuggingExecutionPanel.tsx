@@ -1,3 +1,5 @@
+import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-upload';
+import { subsystemIdentity } from '@shared/subsystem-display';
 import { DebuggingVisitHistory } from './DebuggingVisitHistory';
 import { DebuggingReadinessNotice } from './DebuggingReadinessNotice';
 import { debuggingReadinessBlocked } from '@shared/delivery-source/debugging-readiness';
@@ -13,9 +15,7 @@ import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
 import { useEffect,useRef,useState } from 'react';
 import { useQuery,useMutation,useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
-import { getDataloom } from '@lark-apaas/client-toolkit/dataloom';
-import { getDefaultBucketId } from '@lark-apaas/client-toolkit/tools/storage';
+import { customerPageUrl as resolveAppUrl } from '@client/src/employee-auth/employee-links';
 import QRCode from 'qrcode';import { toast } from 'sonner';
 import { DEBUGGING_STEPS,DEBUGGING_TASKS,DEBUGGING_VALUE_FIELDS,debuggingConstructionResults,debuggingSubsystemDescription,type DebuggingDocument,type DebuggingDraft,type DebuggingTask } from '@shared/delivery-source/debugging-execution';
 import SubsystemAssociationPanel from '../../../components/SubsystemAssociationPanel';
@@ -72,11 +72,12 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  if(!requiresDebugging)return <section className="space-y-3 rounded-xl border bg-background p-4"><h3 className="font-semibold">调试执行情况</h3><p>{normalizeDebugMode(doc.fields.debugMode)==='none'?'本工单无需调试，调试任务已跳过。':'调试要求未确认，当前不可办理。'}</p></section>;
  const editable=!readOnly&&doc.canEdit&&!state.receiptAt&&['pending_debugging','pending_subsystem','pending_debug_approval','pending_accept','accepted','appointed','in_progress'].includes(doc.status);
  const readinessBlocked = debuggingReadinessBlocked(doc);
+ const constructionApplicable = doc.inspectionContext?.checklistStatus !== 'not_applicable';
  const needsCheckin = requiresDebugging&&(!active||!!active.outAt);
  const needsAssociation = !doc.fields.values.subsystemIds.length;
  const associationErrors = doc.fields.values.subsystemIds.flatMap(id => {
    const subsystem = doc.fields.subsystems.find(item => item.id === id);
-   return subsystem ? subsystemPhotoRules(subsystem).errors.map(error => subsystem.name + '：' + error) : ['关联的子系统档案不可用'];
+   return subsystem ? subsystemPhotoRules(subsystem).errors.map(error => subsystemIdentity(subsystem) + '：' + error) : ['关联的子系统档案不可用'];
  });
  const currentDeviceFileKeys=new Set(doc.fields.subsystems.flatMap(subsystem=>subsystemPhotoRules(subsystem).rules.map(rule=>'sub:'+subsystem.id+':'+rule.key)));
  const preservedTemplateFiles=Object.entries(draft.files).filter(([key])=>key.startsWith('sub:')&&!currentDeviceFileKeys.has(key)).flatMap(([,files])=>files);
@@ -125,7 +126,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const value=(name:string)=>draft.values[name]??'';
  const update=(name:string,v:string)=>{setDraft(d=>({...d,values:{...d.values,[name]:v}}));markDirty();};
  const field=(name:string,label?:string,placeholder?:string)=>{const rule=DEBUGGING_VALUE_FIELDS[name],title=label??rule?.label??name,options=name==='constructionResult'?debuggingConstructionResults(doc.inspectionContext):rule?.options;return <label key={name} className="block space-y-1 text-sm"><span>{title}</span>{!editable?<p className="whitespace-pre-wrap">{value(name)||'未填写'}</p>:options?<select className="w-full rounded border bg-background p-2" value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}><option value="">请选择</option>{options.map(v=><option key={v}>{v}</option>)}</select>:rule?.type==='textarea'||name.startsWith('subsystem:')?<Textarea placeholder={placeholder??rule?.placeholder} value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}/>:<Input type={rule?.type??'text'} placeholder={placeholder??rule?.placeholder} value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}/>}</label>;};
- const upload=async(file:File)=>{const store=await getDataloom(),path='debugging/'+ticketId+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^\p{L}\p{N}._-]/gu,'_'),result=await store.storage.from(getDefaultBucketId()).uploadFile(file,{filePath:path});if(result.error!==null)throw result.error;if(!result.data?.download_url)throw Error('上传未返回地址');return {name:file.name,url:deliveryStorageUrl(result.data.download_url,window.location.origin),filePath:result.data.file_path??path};};
+ const upload=async(file:File)=>{const path='debugging/'+ticketId+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^\p{L}\p{N}._-]/gu,'_'),result=await uploadEmployeeAwareFile(file,path);if(result.error!==null)throw result.error;if(!result.data?.download_url)throw Error('上传未返回地址');return {name:file.name,url:deliveryStorageUrl(result.data.download_url,window.location.origin),filePath:result.data.file_path??path};};
  const files=(name:string,label:string,min=0,max=30,hint='')=><section key={name} className="space-y-2 rounded-lg border p-3"><div className="flex justify-between text-sm"><span>{label}</span><span>已上传 {draft.files[name]?.length??0} 份</span></div>{min>0&&<p className="text-xs text-muted-foreground">需上传 {min}–{max} 份</p>}{hint&&<p className="text-xs text-muted-foreground">{hint}</p>}{(draft.files[name]??[]).map((f,i)=><div className="flex min-w-0 flex-wrap items-center justify-between" key={f.filePath}><TicketAttachment name={f.name} url={f.url}/>{editable&&<Button variant="ghost" disabled={locked} onClick={()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));markDirty();}}>移除</Button>}</div>)}{editable&&<Input aria-label={label} type="file" multiple disabled={locked} onChange={async e=>{const selected=Array.from(e.target.files??[]);e.target.value='';if(!selected.length)return;if(selected.length+(draft.files[name]?.length??0)>max){toast.error('超出附件数量上限');return;}setBusy(true);try{const added=await Promise.all(selected.map(upload));setDraft(d=>({...d,files:{...d.files,[name]:[...(d.files[name]??[]),...added]}}));markDirty();}catch(err){toast.error(getErrorMessage(err,'上传失败'));}finally{setBusy(false);}}}/>}</section>;
  const saveVisit=async(checkout=false)=>{
   if(locked||sending.current)return;
@@ -300,8 +301,26 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     </div>
    ):step==='service'?<>
 
-   {task==='inspection'&&<div className="space-y-3">{field('equipmentConsistent')}{value('equipmentConsistent')==='不一致'&&field('inconsistentNote')}<section className="space-y-2 rounded-lg border p-3"><p className="text-sm">施工检查清单</p>{doc.inspectionContext?.checklistStatus==='available'?doc.inspectionContext.files.map(file=><div key={file.filePath}><TicketAttachment name={file.name} url={file.url}/></div>):<p className="text-sm text-muted-foreground">{doc.inspectionContext?.checklistStatus==='not_applicable'?'本工单无需施工，无施工检查清单。':doc.inspectionContext?.checklistStatus==='legacy'?'历史工单未同步施工检查清单':doc.inspectionContext?.checklistStatus==='missing'?'请先由施工服务商在施工节点上传施工检查清单':'施工检查清单读取失败，请刷新重试'}</p>}{(!doc.inspectionContext||doc.inspectionContext.checklistStatus==='unavailable')&&<Button variant="outline" disabled={processing} onClick={()=>void query.refetch()}>重新读取清单</Button>}</section>{field('constructionResult')}{['非我司施工不合格','我司施工不合格'].includes(value('constructionResult'))&&field('abnormalNote')}</div>}
-   {task==='devices'&&<div className="space-y-3"><p className="text-sm">关联子系统：关联几个就调试几个</p>{!doc.fields.subsystems.length&&<p className="text-sm">可先上传调试检查清单并保存进度，关联子系统后补充各系统调试资料。</p>}<p className="text-xs text-muted-foreground">设备查询、扫码绑定和业务系统通道同步接口尚未接通。</p>{files('debugInspection','调试检查清单',1)}{doc.fields.subsystems.map(s=>{const description=debuggingSubsystemDescription(s.productType),photoRules=subsystemPhotoRules(s);return <section key={s.id} className="space-y-3 rounded-lg border p-3"><strong>{s.name}</strong><p className="text-sm">正式 parkcode：{s.parkcode||'未取得'} · {s.systemSoftware}</p><p className="text-xs text-muted-foreground">来源 parkcode（待核实）：{s.sourceParkcode||'未提供'}</p>{photoRules.errors.map(error=><p key={error} className="text-sm text-amber-700">资料缺失：{error}，请联系档案维护人员。</p>)}{field('subsystem:'+s.id,description.label,description.placeholder)}{photoRules.rules.map(r=>files('sub:'+s.id+':'+r.key,r.name,r.required?r.min:0,r.max,r.requirement??r.description??''))}</section>;})}</div>}
+   {task==='inspection'&&<div className="space-y-3">
+    {field('equipmentConsistent')}
+    {value('equipmentConsistent')==='不一致'&&field('inconsistentNote')}
+    {constructionApplicable&&<>
+     <section className="space-y-2 rounded-lg border p-3">
+      <p className="text-sm">施工检查清单</p>
+      {doc.inspectionContext?.checklistStatus==='available'
+       ? doc.inspectionContext.files.map(file=><div key={file.filePath}><TicketAttachment name={file.name} url={file.url}/></div>)
+       : <p className="text-sm text-muted-foreground">{doc.inspectionContext?.checklistStatus==='legacy'
+        ? '历史工单未同步施工检查清单'
+        : doc.inspectionContext?.checklistStatus==='missing'
+         ? '请先由施工服务商在施工节点上传施工检查清单'
+         : '施工检查清单读取失败，请刷新重试'}</p>}
+      {(!doc.inspectionContext||doc.inspectionContext.checklistStatus==='unavailable')&&<Button variant="outline" disabled={processing} onClick={()=>void query.refetch()}>重新读取清单</Button>}
+     </section>
+     {field('constructionResult')}
+     {['非我司施工不合格','我司施工不合格'].includes(value('constructionResult'))&&field('abnormalNote')}
+    </>}
+   </div>}
+   {task==='devices'&&<div className="space-y-3"><p className="text-sm">关联子系统：关联几个就调试几个</p>{!doc.fields.subsystems.length&&<p className="text-sm">可先上传调试检查清单并保存进度，关联子系统后补充各系统调试资料。</p>}<p className="text-xs text-muted-foreground">设备查询、扫码绑定和业务系统通道同步接口尚未接通。</p>{files('debugInspection','调试检查清单',1)}{doc.fields.subsystems.map(s=>{const description=debuggingSubsystemDescription(s.productType),photoRules=subsystemPhotoRules(s);return <section key={s.id} className="space-y-3 rounded-lg border p-3"><strong>{subsystemIdentity(s)}</strong>{s.name&&s.name!==s.number&&<p className="text-xs text-muted-foreground">历史记录名称　{s.name}</p>}<p className="text-sm">正式 parkcode：{s.parkcode||'未取得'} · {s.systemSoftware}</p><p className="text-xs text-muted-foreground">来源 parkcode（待核实）：{s.sourceParkcode||'未提供'}</p>{photoRules.errors.map(error=><p key={error} className="text-sm text-amber-700">资料缺失：{error}，请联系档案维护人员。</p>)}{field('subsystem:'+s.id,description.label,description.placeholder)}{photoRules.rules.map(r=>files('sub:'+s.id+':'+r.key,r.name,r.required?r.min:0,r.max,r.requirement??r.description??''))}</section>;})}</div>}
    {task==='training'&&<div className="space-y-3">{field('trainingStart')}{field('trainingEnd')}<p className="text-sm">培训时长：{Date.parse(value('trainingEnd'))>Date.parse(value('trainingStart'))?((Date.parse(value('trainingEnd'))-Date.parse(value('trainingStart')))/60000)+' 分钟':'待填写时间'}</p>{files('training','客户签字培训记录',1,1)}</div>}
    {task==='acceptance'&&<div className="space-y-3">{state.receiptAt&&!state.customerAt&&<p className="text-sm">回单已提交，请出示二维码并等待客户扫码评价。</p>}{state.customerAt?null:qr?<div className="space-y-2"><Image src={qr} width={220} alt="客户评价二维码"/><p className="text-xs text-muted-foreground">客户填写入口目前要求飞书平台登录与应用访问权限。</p></div>:<p className="text-sm text-muted-foreground">{state.receiptAt?'正在准备客户评价二维码，若长时间未显示，请刷新页面。':'完成现场核查、设备调试、客户培训并提交回单后，生成客户评价二维码。'}</p>}<p className="text-sm">客户评价：{state.customerAt?'已提交':'尚未提交'}</p>{receiptContent}{state.receiptAt&&requiresDebugging&&state.visits.length>0&&doc.canEdit&&!readOnly&&!returnedAt&&doc.status!=='cancelled'&&<Button variant="outline" disabled={processing} onClick={()=>setStep('return')}>前往回程打卡</Button>}</div>}
    {editable && task!=='acceptance' && (

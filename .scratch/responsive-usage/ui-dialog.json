@@ -1,0 +1,16 @@
+{
+  "routeNavigationClosedMenu": true,
+  "dialog": {
+    "width": 390,
+    "top": 16,
+    "bottom": 828,
+    "height": 812,
+    "viewportHeight": 844,
+    "scrollable": true,
+    "closeWidth": 44,
+    "closeHeight": 44,
+    "inputFont": "16px",
+    "saveReachable": true
+  },
+  "saveClosed": true
+}

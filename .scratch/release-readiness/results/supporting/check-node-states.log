@@ -1,0 +1,52 @@
+node:assert:152
+  throw new AssertionError(obj);
+  ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
+    'pending_subsystem',
++   'pending_debug_approval',
+    'pending_dispatch',
+    'pending_construction',
+    'pending_debugging',
+    'pending_customer_acceptance',
+    'pending_internal_acceptance',
+
+    at Object.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\scripts\check-node-states.cjs:10:8)
+    at Module._compile (node:internal/modules/cjs/loader:1941:14)
+    at Object..js (node:internal/modules/cjs/loader:2072:10)
+    at Module.load (node:internal/modules/cjs/loader:1663:32)
+    at Module._load (node:internal/modules/cjs/loader:1453:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: [
+    'pending_subsystem',
+    'pending_debug_approval',
+    'pending_dispatch',
+    'pending_construction',
+    'pending_debugging',
+    'pending_customer_acceptance',
+    'pending_internal_acceptance',
+    'pending_acceptance',
+    'completed'
+  ],
+  expected: [
+    'pending_subsystem',
+    'pending_dispatch',
+    'pending_construction',
+    'pending_debugging',
+    'pending_customer_acceptance',
+    'pending_internal_acceptance',
+    'pending_acceptance',
+    'completed'
+  ],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.24.0

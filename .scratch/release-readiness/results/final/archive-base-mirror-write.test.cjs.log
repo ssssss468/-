@@ -1,0 +1,16 @@
+✔ updateProvider 拒绝正式Base镜像且不写库，普通历史本地记录保留可编辑 (6.5164ms)
+✔ updateProvider 记录不存在返回404，检查后变为镜像也不能写入 (1.3043ms)
+✔ updateProviderStatus 拒绝正式Base镜像且不写库，普通历史本地记录保留可编辑 (0.7196ms)
+✔ updateProviderStatus 记录不存在返回404，检查后变为镜像也不能写入 (0.6151ms)
+✔ updateStaff 拒绝正式Base镜像且不写库，普通历史本地记录保留可编辑 (0.7358ms)
+✔ updateStaff 记录不存在返回404，检查后变为镜像也不能写入 (0.5056ms)
+✔ updateStaffStatus 拒绝正式Base镜像且不写库，普通历史本地记录保留可编辑 (0.4337ms)
+✔ updateStaffStatus 记录不存在返回404，检查后变为镜像也不能写入 (0.3926ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 8
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2860.5249

@@ -40,14 +40,14 @@ export function SearchableOptionSelect({
           variant="outline"
           aria-label={ariaLabel}
           aria-expanded={open}
-          className="h-9 w-full justify-between truncate font-normal"
+          className="h-auto min-h-9 w-full min-w-0 justify-between whitespace-normal font-normal"
           disabled={disabled}
         >
-          <span className="truncate">{selected?.name || placeholder}</span>
+          <span className="min-w-0 text-left [overflow-wrap:anywhere]">{selected?.name || placeholder}</span>
           <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] p-0">
+      <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] p-0">
         <Command>
           <CommandInput aria-label={'搜索' + ariaLabel} placeholder="输入姓名搜索" />
           <CommandList>
@@ -55,13 +55,14 @@ export function SearchableOptionSelect({
             {options.map(option => (
               <CommandItem
                 key={option.id}
+                className="min-h-11 whitespace-normal sm:min-h-9"
                 value={option.id + ' ' + option.name}
                 onSelect={() => {
                   onChange(option.id);
                   setOpen(false);
                 }}
               >
-                <span className="truncate">{option.name}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{option.name}</span>
                 <Check className={selected?.id === option.id ? 'ml-auto h-4 w-4 text-primary' : 'ml-auto h-4 w-4 opacity-0'} />
               </CommandItem>
             ))}

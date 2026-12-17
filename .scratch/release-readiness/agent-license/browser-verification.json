@@ -1,0 +1,412 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "Dropdown contains 常规软件授权",
+      "passed": true,
+      "evidence": [
+        "常规软件授权",
+        "特批授权",
+        "平台功能申请",
+        "开放平台接口申请"
+      ]
+    },
+    {
+      "name": "Actual form dispatch sends query",
+      "passed": true
+    },
+    {
+      "name": "Type request value 0",
+      "passed": true
+    },
+    {
+      "name": "Type response rendered 0",
+      "passed": true
+    },
+    {
+      "name": "Dropdown contains 特批授权",
+      "passed": true,
+      "evidence": [
+        "常规软件授权",
+        "特批授权",
+        "平台功能申请",
+        "开放平台接口申请"
+      ]
+    },
+    {
+      "name": "Actual form dispatch sends query",
+      "passed": true
+    },
+    {
+      "name": "Type request value 1",
+      "passed": true
+    },
+    {
+      "name": "Type response rendered 1",
+      "passed": true
+    },
+    {
+      "name": "Dropdown contains 平台功能申请",
+      "passed": true,
+      "evidence": [
+        "常规软件授权",
+        "特批授权",
+        "平台功能申请",
+        "开放平台接口申请"
+      ]
+    },
+    {
+      "name": "Actual form dispatch sends query",
+      "passed": true
+    },
+    {
+      "name": "Type request value 2",
+      "passed": true
+    },
+    {
+      "name": "Type response rendered 2",
+      "passed": true
+    },
+    {
+      "name": "Dropdown contains 开放平台接口申请",
+      "passed": true,
+      "evidence": [
+        "常规软件授权",
+        "特批授权",
+        "平台功能申请",
+        "开放平台接口申请"
+      ]
+    },
+    {
+      "name": "Actual form dispatch sends query",
+      "passed": true
+    },
+    {
+      "name": "Type request value 3",
+      "passed": true
+    },
+    {
+      "name": "Type response rendered 3",
+      "passed": true
+    },
+    {
+      "name": "Dropdown contains 撤回",
+      "passed": true,
+      "evidence": [
+        "常规软件授权",
+        "特批授权",
+        "平台功能申请",
+        "开放平台接口申请",
+        "全部",
+        "待审批",
+        "审批中",
+        "完成",
+        "重新提交",
+        "拒绝",
+        "撤回"
+      ]
+    },
+    {
+      "name": "Calendar displays 2026-12-16",
+      "passed": true
+    },
+    {
+      "name": "Calendar displays 2026-12-18",
+      "passed": true
+    },
+    {
+      "name": "Actual form dispatch sends query",
+      "passed": true
+    },
+    {
+      "name": "Withdrawn sends numeric 6",
+      "passed": true
+    },
+    {
+      "name": "Calendar sends date-only strings",
+      "passed": true,
+      "evidence": [
+        "2026-12-16",
+        "2026-12-18"
+      ]
+    },
+    {
+      "name": "Actual form dispatch sends query",
+      "passed": true
+    },
+    {
+      "name": "Actual form dispatch sends query",
+      "passed": true
+    },
+    {
+      "name": "Old success cannot replace newest rows",
+      "passed": true
+    },
+    {
+      "name": "Actual form dispatch sends query",
+      "passed": true
+    },
+    {
+      "name": "Actual form dispatch sends query",
+      "passed": true
+    },
+    {
+      "name": "Old failure leaves latest spinner active",
+      "passed": true
+    },
+    {
+      "name": "Latest success ends loading",
+      "passed": true
+    },
+    {
+      "name": "Actual form dispatch sends query",
+      "passed": true
+    },
+    {
+      "name": "Actual form dispatch sends query",
+      "passed": true
+    },
+    {
+      "name": "Latest failure displays retryable error",
+      "passed": true
+    },
+    {
+      "name": "Old success cannot clear latest error",
+      "passed": true
+    },
+    {
+      "name": "Actual form dispatch sends query",
+      "passed": true
+    },
+    {
+      "name": "Retry recovers error and loading",
+      "passed": true
+    },
+    {
+      "name": "Actual pagination sends page 2 then 3",
+      "passed": true
+    },
+    {
+      "name": "Latest page rows and page indicator agree",
+      "passed": true
+    },
+    {
+      "name": "Saved callback refreshes current page with selected filters",
+      "passed": true,
+      "evidence": {
+        "page": 3,
+        "page_size": 50,
+        "apply_type": 3,
+        "apply_status": 6,
+        "create_time": [
+          "2026-12-16",
+          "2026-12-18"
+        ]
+      }
+    },
+    {
+      "name": "Saved refresh result rendered",
+      "passed": true
+    }
+  ],
+  "requests": [
+    {
+      "url": "/api/delivery-migrated/software-licenses/list",
+      "body": {
+        "page": 1,
+        "page_size": 50
+      },
+      "index": 0
+    },
+    {
+      "url": "/api/delivery-migrated/software-licenses/list",
+      "body": {
+        "page": 1,
+        "page_size": 50,
+        "apply_type": 0
+      },
+      "index": 1
+    },
+    {
+      "url": "/api/delivery-migrated/software-licenses/list",
+      "body": {
+        "page": 1,
+        "page_size": 50,
+        "apply_type": 1
+      },
+      "index": 2
+    },
+    {
+      "url": "/api/delivery-migrated/software-licenses/list",
+      "body": {
+        "page": 1,
+        "page_size": 50,
+        "apply_type": 2
+      },
+      "index": 3
+    },
+    {
+      "url": "/api/delivery-migrated/software-licenses/list",
+      "body": {
+        "page": 1,
+        "page_size": 50,
+        "apply_type": 3
+      },
+      "index": 4
+    },
+    {
+      "url": "/api/delivery-migrated/software-licenses/list",
+      "body": {
+        "page": 1,
+        "page_size": 50,
+        "apply_type": 3,
+        "apply_status": 6,
+        "create_time": [
+          "2026-12-16",
+          "2026-12-18"
+        ]
+      },
+      "index": 5
+    },
+    {
+      "url": "/api/delivery-migrated/software-licenses/list",
+      "body": {
+        "page": 1,
+        "page_size": 50,
+        "apply_type": 3,
+        "apply_status": 6,
+        "create_time": [
+          "2026-12-16",
+          "2026-12-18"
+        ]
+      },
+      "index": 6
+    },
+    {
+      "url": "/api/delivery-migrated/software-licenses/list",
+      "body": {
+        "page": 1,
+        "page_size": 50,
+        "apply_type": 3,
+        "apply_status": 6,
+        "create_time": [
+          "2026-12-16",
+          "2026-12-18"
+        ]
+      },
+      "index": 7
+    },
+    {
+      "url": "/api/delivery-migrated/software-licenses/list",
+      "body": {
+        "page": 1,
+        "page_size": 50,
+        "apply_type": 3,
+        "apply_status": 6,
+        "create_time": [
+          "2026-12-16",
+          "2026-12-18"
+        ]
+      },
+      "index": 8
+    },
+    {
+      "url": "/api/delivery-migrated/software-licenses/list",
+      "body": {
+        "page": 1,
+        "page_size": 50,
+        "apply_type": 3,
+        "apply_status": 6,
+        "create_time": [
+          "2026-12-16",
+          "2026-12-18"
+        ]
+      },
+      "index": 9
+    },
+    {
+      "url": "/api/delivery-migrated/software-licenses/list",
+      "body": {
+        "page": 1,
+        "page_size": 50,
+        "apply_type": 3,
+        "apply_status": 6,
+        "create_time": [
+          "2026-12-16",
+          "2026-12-18"
+        ]
+      },
+      "index": 10
+    },
+    {
+      "url": "/api/delivery-migrated/software-licenses/list",
+      "body": {
+        "page": 1,
+        "page_size": 50,
+        "apply_type": 3,
+        "apply_status": 6,
+        "create_time": [
+          "2026-12-16",
+          "2026-12-18"
+        ]
+      },
+      "index": 11
+    },
+    {
+      "url": "/api/delivery-migrated/software-licenses/list",
+      "body": {
+        "page": 1,
+        "page_size": 50,
+        "apply_type": 3,
+        "apply_status": 6,
+        "create_time": [
+          "2026-12-16",
+          "2026-12-18"
+        ]
+      },
+      "index": 12
+    },
+    {
+      "url": "/api/delivery-migrated/software-licenses/list",
+      "body": {
+        "page": 2,
+        "page_size": 50,
+        "apply_type": 3,
+        "apply_status": 6,
+        "create_time": [
+          "2026-12-16",
+          "2026-12-18"
+        ]
+      },
+      "index": 13
+    },
+    {
+      "url": "/api/delivery-migrated/software-licenses/list",
+      "body": {
+        "page": 3,
+        "page_size": 50,
+        "apply_type": 3,
+        "apply_status": 6,
+        "create_time": [
+          "2026-12-16",
+          "2026-12-18"
+        ]
+      },
+      "index": 14
+    },
+    {
+      "url": "/api/delivery-migrated/software-licenses/list",
+      "body": {
+        "page": 3,
+        "page_size": 50,
+        "apply_type": 3,
+        "apply_status": 6,
+        "create_time": [
+          "2026-12-16",
+          "2026-12-18"
+        ]
+      },
+      "index": 15
+    }
+  ]
+}

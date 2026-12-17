@@ -1,0 +1,5 @@
+{
+  "afterNew": "子系统名称当前ParkCodeParkCode回填编号申请类型申请人申请时间备注申请状态操作未取得待审批通过LATEST fixture查看进度",
+  "afterOld": "子系统名称当前ParkCodeParkCode回填编号申请类型申请人申请时间备注申请状态操作未取得待审批通过STALE fixture查看进度",
+  "staleOverwroteLatest": true
+}

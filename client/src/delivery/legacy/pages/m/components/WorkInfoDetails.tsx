@@ -2,9 +2,11 @@ import type { ReactNode } from 'react';
 import { briefingFile } from '../../../../BriefingFile';
 import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source/api.interface';
 import type { MobileWorkInfo } from '@shared/delivery-source/mobile-work-info';
+import { isDeliveryFieldVisible } from '@shared/delivery-source/requirement-visibility';
 import { TicketAttachment } from '../../ticket-detail/TicketAttachment';
 import { detailDate as formatDateTime } from '@shared/delivery-source/readonly-details';
 import SubsystemParkCodeList from '../../../../SubsystemParkCodeList';
+import { UserDisplay } from '../../../components/business-ui/user-display';
 import DeliveryReadonlyDetails from '../../../../DeliveryReadonlyDetails';
 
 interface WorkDetails {
@@ -25,6 +27,11 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
     ['工单状态', getTicketStatusLabel(context.status, 'delivery', context.currentNode)],
     ['当前节点', context.currentNode ? DELIVERY_NODE_LABELS[context.currentNode] : null],
     ['项目名称', work.projectName || '尚未关联项目'],
+    ['销售合同', info?.contractNo],
+    ['合同名称', info?.contractName],
+    ['销售员', info?.salesName || (info?.salesUserId
+      ? info.salesName === undefined ? <UserDisplay value={[info.salesUserId]} size="small"/> : '人员姓名暂不可用'
+      : null)],
     ['服务地址', work.serviceAddress],
     ['项目负责人', info?.projectManagerName],
     ['运营方/管理方', info?.operatorInfo],
@@ -40,9 +47,15 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
     ['调试服务商', info?.debugStaffName],
     ['协助调试服务商', info?.assistDebugStaffName],
     ['施工清单', info?.constructionChecklistUrl
-      ? <TicketAttachment url={info.constructionChecklistUrl} name="打开施工清单" /> : null],
-    ['施工交底资料', briefingFile(info?.constructionProjectList, info?.constructionProjectListUrl)],
-    ['调试交底资料', briefingFile(info?.debugProjectList, info?.debugProjectListUrl)],
+      ? <TicketAttachment url={info.constructionChecklistUrl} name="点击查看文档" /> : null],
+    ['施工交底资料', briefingFile(
+      info?.constructionProjectList || (/^https?:\/\//i.test(info?.constructionProjectListUrl || '') ? '点击查看文档' : null),
+      info?.constructionProjectListUrl,
+    )],
+    ['调试交底资料', briefingFile(
+      info?.debugProjectList || (/^https?:\/\//i.test(info?.debugProjectListUrl || '') ? '点击查看文档' : null),
+      info?.debugProjectListUrl,
+    )],
     ['关联子系统', info?.subsystemDetails?.length
       ? <SubsystemParkCodeList items={info.subsystemDetails} />
       : info?.subsystems?.join('、')],
@@ -51,9 +64,11 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
   const summaryFields = new Set(['工单号', '项目名称', '服务地址', '预期施工开始时间']);
   const optionalFields = new Set([
     '运营方/管理方', '服务等级', '创建时间', '预期施工开始时间', '预期施工结束时间',
+    '销售合同', '合同名称', '销售员',
     '施工服务商', '调试服务商', '协助调试服务商', '施工清单', '施工交底资料', '调试交底资料', '关联子系统',
   ]);
   const displayedRows = rows.filter(([label, value]) =>
+    isDeliveryFieldVisible(label, info ?? {}) &&
     !(compact && summaryFields.has(label)) &&
     !(optionalFields.has(label) && (value === null || value === undefined || value === '')),
   );
@@ -62,16 +77,20 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
       {!compact && <h2 className="font-semibold">工单详情</h2>}
       {info?.readonlyDetails ? (
         <DeliveryReadonlyDetails details={info.readonlyDetails} hideKeys={compact ? ['ticketNo', 'projectName', 'serviceAddress', 'plannedConstructionStart'] : []}
-          hideEmptyKeys={['operatorInfo', 'serviceLevel', 'createdAt', 'plannedConstructionStart', 'plannedConstructionEnd', 'constructionStaffName', 'debugStaffName', 'assistDebugStaffName', 'constructionChecklist', 'constructionBriefing', 'debugBriefing', 'subsystems']} />
+          hideEmptyKeys={['contractNo', 'contractName', 'salesName', 'operatorInfo', 'serviceLevel', 'createdAt', 'plannedConstructionStart', 'plannedConstructionEnd', 'constructionStaffName', 'debugStaffName', 'assistDebugStaffName', 'constructionChecklist', 'constructionBriefing', 'debugBriefing', 'subsystems']} />
       ) : <dl className="divide-y">
         {displayedRows.map(([label, value]) => (
-          <div key={label} className="grid gap-1 py-3 text-sm min-[360px]:grid-cols-[120px_minmax(0,1fr)]">
+          <div key={label} data-detail-field={label} className="grid gap-1 py-3 text-sm min-[360px]:grid-cols-[120px_minmax(0,1fr)]">
             <dt className="text-muted-foreground">{label}</dt>
             <dd className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{value || '—'}</dd>
 
           </div>
         ))}
       </dl>}
+      {!info?.readonlyDetails && !!info?.materialRows?.length && <section className="space-y-2 border-t pt-4" aria-label="物料清单">
+        <h3 className="font-medium">物料清单</h3>
+        {info.materialRows.map((row, index) => <div key={index} className="whitespace-pre-wrap break-words text-sm">{row.serviceMaterialCode || '—'}　{row.materialList || '—'}</div>)}
+      </section>}
       <section className="space-y-3 border-t pt-4">
         <h3 className="font-medium">已提交记录</h3>
         {info?.records?.length ? (

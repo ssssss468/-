@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, NotFoundException, Optional, UnauthorizedException } from '@nestjs/common';
+import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { and, eq as dbEq } from 'drizzle-orm';
+import { employeeStaffId } from '../employee-auth/employee-actor';
+import { staff as deliveryStaff } from '../delivery/legacy/database/schema';
 import { BaseRepository, type BaseFilter } from '../service-center/base.repository';
 import { effectiveStatus, ids, text, type BaseRow } from '../service-center/base-value';
 import { loadProjectDispatch, resolveDispatch } from '../service-center/project-dispatch.plan';
@@ -28,22 +32,33 @@ const eq = (field_name: string, value: string): BaseFilter => ({
 });
 const staffFields = ['姓名', '状态', '妙搭用户ID', '飞书OpenID', '对外服务电话', '所属服务商'];
 
-function staffFrom(row?: BaseRow): StaffIdentity | undefined {
+function staffFrom(row?: BaseRow, employeeActor?: string): StaffIdentity | undefined {
   if (!row?.record_id || text(row.fields['状态']) !== '在岗') return undefined;
-  const userId = text(row.fields['妙搭用户ID']);
+  const userId = employeeActor || text(row.fields['妙搭用户ID']);
   const openId = text(row.fields['飞书OpenID']);
   const name = text(row.fields['姓名']);
-  if (!userId || !openId || !name) return undefined;
+  if (!userId || !openId && !employeeActor || !name) return undefined;
   return { id: row.record_id, userId, openId, name, providerId: ids(row.fields['所属服务商'])[0], phone: text(row.fields['对外服务电话']) || undefined };
 }
 
 @Injectable()
 export class WorkDirectory {
-  constructor(private readonly base: BaseRepository) {}
+  constructor(private readonly base: BaseRepository, @Optional() @Inject(DRIZZLE_DATABASE) private readonly db?: PostgresJsDatabase) {}
 
   async staff(userId: string | undefined, demoChoice?: string) {
     if (demoMode()) return demoStaff.find((person) => person.id === demoChoice) ?? demoStaff[0];
-    if (!userId) throw new UnauthorizedException('请通过飞书登录。');
+    if (!userId) throw new UnauthorizedException('请先完成登录。');
+    const employeeId = employeeStaffId(userId);
+    if (employeeId) {
+      const [person] = this.db ? await this.db.select().from(deliveryStaff).where(
+        and(dbEq(deliveryStaff.id, employeeId), dbEq(deliveryStaff.status, 'active')),
+      ).limit(1) : [];
+      const sourceId = person?.staffNo.startsWith('BASE-') ? person.staffNo.slice(5) : '';
+      const identity = sourceId ? staffFrom(await this.base.get('staff', sourceId), userId) : undefined;
+      if (!identity) throw new ForbiddenException('当前手机号未绑定有效在岗人员');
+      if (onlineWorkPilot() && !pilotStaff().includes(identity.id)) throw new ForbiddenException('当前账号未加入工单试点。');
+      return identity;
+    }
     const response = await this.base.search('staff', staffFields, eq('妙搭用户ID', userId), undefined, 2);
     const rows = response.items ?? [];
     const identity = rows.length === 1 && !response.has_more ? staffFrom(rows[0]) : undefined;

@@ -4,7 +4,7 @@ import type { Request } from 'express';
 import { BriefingService } from './briefing.service';
 import { ConstructionExecutionService } from './construction-execution.service';
 
-@Controller('api/delivery-migrated/construction')
+@Controller(['api/delivery-migrated/construction', 'openapi/employee/delivery-migrated/construction'])
 @NeedLogin()
 export class ConstructionExecutionController {
   constructor(private readonly service: ConstructionExecutionService,private readonly briefing:BriefingService) {}
@@ -27,7 +27,7 @@ export class ConstructionExecutionController {
 }
 
 // 随机验收凭据只允许读取该单据最小摘要和提交一次验收确认。
-@Controller('api/delivery-migrated/construction-customer')
+@Controller(['api/delivery-migrated/construction-customer', 'openapi/employee/delivery-migrated/construction-customer'])
 export class ConstructionCustomerController {
   constructor(private readonly service: ConstructionExecutionService) {}
   @Get(':id/:token') get(@Param('id') id: string, @Param('token') token: string) {

@@ -1,0 +1,10 @@
+✔ 真实下拉分页限制每页大小，首/中/末页无重复且hasMore正确 (6.0438ms)
+✔ 空末页无更多；ERP错误对象不伪装成空合同或空白成功行 (16.1891ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5269.0877

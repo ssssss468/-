@@ -1,0 +1,50 @@
+{
+  "at": "2026-12-16T14:15:49.361Z",
+  "results": [
+    {
+      "name": "server-types",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "client-types",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "formal-subsystem-source",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "global-stylelint",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "server-build",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "customer-types",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "customer-build",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "global-oxlint",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "client-build",
+      "code": 0,
+      "passed": true
+    }
+  ]
+}

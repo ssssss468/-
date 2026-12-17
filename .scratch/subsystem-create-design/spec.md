@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 
-Execution: specified-not-implemented
+Execution: released-and-verified-with-documented-exceptions
 
 2026-12-16。用户随后指令派单完成开发并测试验证，六票拆分和测试方式已获授权，正式任务在issues目录，分工见dispatch.md。执行结果另记，不以派单表示完成。
 

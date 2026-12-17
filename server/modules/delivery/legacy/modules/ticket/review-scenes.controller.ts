@@ -1,5 +1,5 @@
 import {Controller,Get,Post,Param,Req,Query,Body} from '@nestjs/common';import {NeedLogin,CanRole} from '@lark-apaas/fullstack-nestjs-core';import type {Request} from 'express';import {ReviewScenesService} from './review-scenes.service';
-@Controller('api/delivery-migrated/review-scenes') @NeedLogin() export class ReviewScenesController{
+@Controller(['api/delivery-migrated/review-scenes', 'openapi/employee/delivery-migrated/review-scenes']) @NeedLogin() export class ReviewScenesController{
  constructor(private readonly service:ReviewScenesService){}
  @Get() @CanRole(['aiservice_admin']) list(){return this.service.list();}
  @Post(':id/create') @CanRole(['aiservice_admin']) create(@Param('id')id:string,@Req()req:Request){return this.service.create(id,req.userContext.userId);}

@@ -14,7 +14,7 @@ import { ListQueryDto } from '../../../../service-center/service-center.dto';
 import { SubsystemCreateService } from '../../../../service-center/subsystem-create.service';
 import type { Request } from 'express';
 
-@Controller('api/delivery-migrated/subsystem-management')
+@Controller(['api/delivery-migrated/subsystem-management', 'openapi/employee/delivery-migrated/subsystem-management'])
 @NeedLogin()
 export class SubsystemController {
   constructor(private readonly catalog: SubsystemCatalogService, private readonly creation: SubsystemCreateService) {}

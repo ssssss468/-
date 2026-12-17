@@ -1,0 +1,23 @@
+[Nest] 26656  - 2026/12/16 21:08:14    WARN [LicenseParkCodeBackfillService] 回填正式子系统ParkCode失败：target=recMain apply=7f675de0-6dcd-4013-8381-e328626f99c3
+✔ writes the main and each extension target, then reads the approved codes back (17.2692ms)
+✔ repeat processing is idempotent and does not duplicate logs (7.956ms)
+✔ a different existing official code stays untouched and is marked as a conflict (3.1426ms)
+✔ missing or placeholder approval codes never overwrite or invent an official value (2.4808ms)
+✔ reordered or renamed extension rows are blocked instead of crossing targets (2.3876ms)
+✔ a write failure retries later through the already-written Base value and does not add another log (9.8629ms)
+✔ a stale approval row cannot save its result over a resubmitted application (3.5296ms)
+✔ Chinese project text in the code field stays missing while valid extension targets proceed (2.2165ms)
+✔ invalid or duplicate extension targets remain visible and do not receive a write (2.486ms)
+✔ a non-approved current instance cannot write any target (1.2345ms)
+✔ Base writes survive a failed local confirmation and are reconciled without duplicate writes (2.7893ms)
+✔ requiresAutomaticWork compensates approved failed work and ignores completed terminal work (0.8166ms)
+✔ controlled Base write uses the subsystem table, one field and verifies the readback (2.369ms)
+✔ reconciliation of an already-written target also invalidates old directory caches (0.9615ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8343.152

@@ -166,10 +166,12 @@ export class DeliveryFieldsService {
       revision: row.deliveryRevision ?? 0,
       contractId: row.contractId,
       contractNo: sourceContract?.docNo ?? null,
+      contractName: sourceContract?.title ?? null,
       projectId,
       projectName: project?.name ?? null,
       projectAddress: project?.address ?? null,
       projectManagerName: managerRows[0]?.name ?? null,
+      salesDisplayName: source.salesName || null,
       erpOrderNo: values.orderNo || sourceContract?.orderNo || null,
       needConstruction: row.needConstruction ?? sourceContract?.needConstruction ?? null,
       debugMode: normalizeDebugMode(row.dispatchMode) ?? normalizeDebugMode(sourceContract?.debugMode),
@@ -213,6 +215,7 @@ export class DeliveryFieldsService {
         salesName = '姓名暂不可用';
       }
     }
+    doc.salesDisplayName = salesName || null;
     const readiness = this.readiness && row.currentNode === 'debugging'
       ? await this.readiness.inspect(row) : null;
     doc.readonlyDetails = buildDeliveryReadonlyDetails(doc, {

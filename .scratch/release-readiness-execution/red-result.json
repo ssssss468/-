@@ -1,0 +1,58 @@
+{
+  "passed": false,
+  "results": [
+    {
+      "name": "category opens debugging and task URL survives group switch",
+      "passed": false,
+      "error": "Error: category selected 施工任务"
+    },
+    {
+      "name": "filtered list points to same debugging task",
+      "passed": false,
+      "error": "Error: link http://127.0.0.1:54722/delivery/m/work/11111111-1111-4111-8111-111111111111?category=construction&type=debugging"
+    },
+    {
+      "name": "query-only navigation and unavailable task feedback",
+      "passed": false,
+      "error": "Error: page.waitForFunction timed out after 7000ms on page p1; last URL was \"http://127.0.0.1:54722/delivery/m/work/11111111-1111-4111-8111-111111111111?task=debugging&category=debugging\"."
+    },
+    {
+      "name": "legacy delivery redirects preserving task context",
+      "passed": false,
+      "error": "Error: lost query http://127.0.0.1:54722/delivery/m/work/11111111-1111-4111-8111-111111111111"
+    },
+    {
+      "name": "legacy delivery permission failure shows retry without old execution",
+      "passed": false,
+      "error": "Error: page.waitForFunction timed out after 7000ms on page p1; last URL was \"http://127.0.0.1:54722/delivery/m/tickets/11111111-1111-4111-8111-111111111111\"."
+    },
+    {
+      "name": "legacy aftersales remains accessible",
+      "passed": true
+    },
+    {
+      "name": "acceptance dirty note survives remote revision refresh",
+      "passed": false,
+      "error": "Error: page.waitForFunction timed out after 7000ms on page p1; last URL was \"http://127.0.0.1:54722/acceptance\"."
+    },
+    {
+      "name": "acceptance task leave requires explicit discard",
+      "passed": false,
+      "error": "Error: page.waitForFunction timed out after 7000ms on page p1; last URL was \"http://127.0.0.1:54722/delivery/m/work/11111111-1111-4111-8111-111111111111?category=acceptance&task=acceptance\"."
+    },
+    {
+      "name": "partial upload preserves first success and can save without reupload",
+      "passed": false,
+      "error": "Error: 调试期间可提前上传、暂存验收附件；进入验收阶段后才能正式提交。\n\n验收附件 *\n备注\n暂存提交\n附件上传失败"
+    },
+    {
+      "name": "acceptance 409 retains local fields and offers explicit recovery",
+      "passed": true
+    },
+    {
+      "name": "fixed QR gates before receipt, after return and reuses original token",
+      "passed": false,
+      "error": "Error: pre-receipt button enabled"
+    }
+  ]
+}

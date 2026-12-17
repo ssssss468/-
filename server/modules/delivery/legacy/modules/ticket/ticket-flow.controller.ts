@@ -33,7 +33,7 @@ interface TicketOperatorRequest {
 }
 
 /** 工单写接口：创建、派单、执行、验收、闭环全流程 */
-@Controller('api/delivery-migrated/tickets')
+@Controller(['api/delivery-migrated/tickets', 'openapi/employee/delivery-migrated/tickets'])
 @NeedLogin()
 export class TicketFlowController {
   constructor(private readonly ticketFlowService: TicketFlowService) {}

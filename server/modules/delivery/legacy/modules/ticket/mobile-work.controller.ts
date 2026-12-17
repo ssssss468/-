@@ -15,7 +15,7 @@ import { DebugReadinessService } from '../../../debug-readiness.service';
 
 export { mobileTasks } from './mobile-work.tasks';
 
-@Controller('api/delivery-migrated/mobile-work')
+@Controller(['api/delivery-migrated/mobile-work', 'openapi/employee/delivery-migrated/mobile-work'])
 @NeedLogin()
 export class MobileWorkController {
   constructor(

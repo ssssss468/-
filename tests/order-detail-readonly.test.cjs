@@ -54,7 +54,11 @@ test('真实字段服务输出统一姓名、摘要、联系人和正式子系�
  assert.equal(fields.parkingContact.value,'长联系人【测试勿施工】');
  assert.equal(fields.parkingContactPhone.value,'测试单，请勿联系客户');
  assert.equal(fields.serviceAddress.value,'本单地址原文');
- assert.equal(fields.plannedConstructionStart.value,'2026-12-16 09:30');
+ assert.equal(fields.plannedConstructionStart,undefined);
+ assert.equal(fields.constructionChecklist,undefined);
+ assert.equal(fields.debugBriefing,undefined);
+ const applicable=buildDeliveryReadonlyDetails({...doc,needConstruction:true,debugMode:'onsite'});
+ assert.equal(rows(applicable).plannedConstructionStart.value,'2026-12-16 09:30');
  assert.match(fields.subsystems.items[0].text,/正式ParkCode：PARK-CURRENT/);
  assert.match(fields.subsystems.items[0].text,/来源ParkCode（待核实）：OLD-NOT-USE/);
  assert.deepEqual(doc.readonlyDetails.materialRows,[{serviceMaterialCode:'MATERIAL-01',materialList:'控制器2台\n线材100米'}]);
@@ -98,8 +102,8 @@ test('服务信息顺序、空值及无需分支一致，不显示项目主档�
  const result=buildDeliveryReadonlyDetails(doc),fields=rows(result);
  assert.deepEqual(result.sections.find(s=>s.key==='service').fields.map(f=>f.label),['服务地址','项目负责人','运营方/管理方','现场联系人','现场联系人联系方式']);
  assert.equal(fields.serviceAddress.value,'—');assert.equal(fields.projectName.value,'尚未关联项目');
- assert.equal(fields.constructionRequirement.value,'无需施工');assert.equal(fields.debugBriefing.value,'无需调试');
- assert.equal(fields.plannedConstructionEnd.value,'—');
+ assert.equal(fields.constructionRequirement.value,'无需施工');assert.equal(fields.debugBriefing,undefined);
+ assert.equal(fields.plannedConstructionEnd,undefined);
 });
 test('资料只允许http(s)，非法时间/非web协议不会生成有效链接',()=>{
  for(const url of ['javascript:alert(1)','data:text/html,test','file:///C:/secret','//evil.test'])assert.equal(detailLink(url),undefined);

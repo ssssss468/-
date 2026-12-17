@@ -42,7 +42,7 @@ function DebuggingTransferContent({ id, requestId }: { id?: string; requestId?: 
   const selectedFile = doc?.projectListOptions.find(file => file.id === selectedProjectListId);
   const busy = info.isFetching || submit.isPending;
   const canSubmit = !!doc?.options.some(person => person.id === staffId) && !!selectedFile && !busy;
-  return <main className="mx-auto max-w-2xl space-y-4 p-4">
+  return <main className="mx-auto min-w-0 max-w-2xl space-y-4 p-4 [overflow-wrap:anywhere]">
     <h1 className="text-xl font-semibold">外部调试转派</h1>
     <Button type="button" variant="outline" disabled={busy}
       onClick={() => { void info.refetch(); }}>重新读取</Button>
@@ -68,11 +68,11 @@ function DebuggingTransferContent({ id, requestId }: { id?: string; requestId?: 
             onFocus={event => event.target.select()} />
         </label>}
       </div>}
-      {doc.state === 'pending' && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 border-y py-4 text-sm">
+      {doc.state === 'pending' && <dl className="grid grid-cols-1 gap-2 border-y py-4 text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-3">
         <dt className="text-muted-foreground">服务地址</dt>
         <dd className="break-words">{doc.serviceAddress || '未填写'}</dd>
         <dt className="text-muted-foreground">调试要求</dt>
-        <dd>{doc.debugRequirement || '未填写'}</dd>
+        <dd className="min-w-0 whitespace-pre-wrap">{doc.debugRequirement || '未填写'}</dd>
         <dt className="text-muted-foreground">当前调试交底资料</dt>
         <dd className="whitespace-pre-wrap break-words">{briefingFile(doc.debugProjectList, doc.debugProjectListUrl) || '暂无资料'}</dd>
       </dl>}
@@ -83,24 +83,24 @@ function DebuggingTransferContent({ id, requestId }: { id?: string; requestId?: 
         <label className="block space-y-1 text-sm">
           <span>新的外部调试服务商</span>
           <Select value={staffId} onValueChange={setStaffId} disabled={busy}>
-            <SelectTrigger className="w-full" aria-label="新的外部调试服务商">
+            <SelectTrigger className="h-auto min-h-11 w-full min-w-0 whitespace-normal text-left sm:min-h-9 [&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:break-words" aria-label="新的外部调试服务商">
               <SelectValue placeholder="请选择" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)]">
               <SelectItem value="">请选择</SelectItem>
-              {doc.options.map(person => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}
+              {doc.options.map(person => <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" key={person.id} value={person.id}>{person.name}</SelectItem>)}
             </SelectContent>
           </Select>
         </label>
         <label className="block space-y-1 text-sm">
           <span>调试交底资料（必填）</span>
           <Select value={selectedProjectListId} onValueChange={setProjectListId} disabled={busy}>
-            <SelectTrigger className="w-full" aria-label="调试交底资料">
+            <SelectTrigger className="h-auto min-h-11 w-full min-w-0 whitespace-normal text-left sm:min-h-9 [&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:break-words" aria-label="调试交底资料">
               <SelectValue placeholder="请选择调试交底资料" />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)]">
               <SelectItem value="">请选择调试交底资料</SelectItem>
-              {doc.projectListOptions.map(file => <SelectItem key={file.id} value={file.id}>{file.name}</SelectItem>)}
+              {doc.projectListOptions.map(file => <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" key={file.id} value={file.id}>{file.name}</SelectItem>)}
             </SelectContent>
           </Select>
         </label>
@@ -109,7 +109,7 @@ function DebuggingTransferContent({ id, requestId }: { id?: string; requestId?: 
         </p>}
         {!doc.projectListOptions.length && <p role="alert">暂无有效调试交底资料，暂不能回填。</p>}
         {selectedFile && <p className="text-sm">已选资料：{briefingFile(selectedFile.name, selectedFile.url)}</p>}
-        <Button type="submit" disabled={!canSubmit}>确认回填</Button>
+        <Button className="h-auto min-h-11 w-full whitespace-normal sm:min-h-9 sm:w-auto" type="submit" disabled={!canSubmit}>确认回填</Button>
         {submit.error && <p role="alert">{getErrorMessage(submit.error, '外部调试转派回填失败')}</p>}
       </form>}
     </section>}

@@ -1,5 +1,6 @@
 import type { DeliveryReadonlyDetails as Details } from '@shared/delivery-source/readonly-details';
 import { detailLink, detailRoute } from '@shared/delivery-source/readonly-details';
+import { isDeliveryFieldVisible } from '@shared/delivery-source/requirement-visibility';
 import { Link } from 'react-router-dom';
 import { Fragment, type ReactNode } from 'react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
@@ -8,9 +9,15 @@ import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLi
 export default function DeliveryReadonlyDetails({ details, hideKeys = [], hideEmptyKeys = [], afterBasicInfo, allowProjectNavigation = false }: {
   details: Details; hideKeys?: string[]; hideEmptyKeys?: string[]; afterBasicInfo?: ReactNode; allowProjectNavigation?: boolean;
 }) {
+  const values = new Map(details.sections.flatMap(section => section.fields.map(field => [field.key, field.value] as const)));
+  const requirements = {
+    constructionRequirement: values.get('constructionRequirement'),
+    debugRequirement: values.get('debugRequirement'),
+    acceptanceRequirement: values.get('acceptanceRequirement'),
+  };
   return <div className="grid min-w-0 gap-5" data-delivery-readonly-fields>
     {details.sections.map(section => {
-      const fields = section.fields.filter(field => !hideKeys.includes(field.key) &&
+      const fields = section.fields.filter(field => !hideKeys.includes(field.key) && isDeliveryFieldVisible(field.label, requirements) &&
         !(hideEmptyKeys.includes(field.key) && (!field.value || field.value === '—' ||
           (['constructionBriefing', 'debugBriefing'].includes(field.key) && /^无需/.test(field.value))) && !field.items?.length));
       if (!fields.length) return null;

@@ -1,0 +1,9 @@
+✔ 新增正式服务人员按飞书身份保存，拒绝无绑定和重复绑定 (8.7924ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2031.2989

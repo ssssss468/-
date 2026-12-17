@@ -1,0 +1,12 @@
+import fs from 'node:fs/promises';
+const dir='C:/Users/AZP-G0568/.codex/worktrees/ais-subsystem-create-design/aiservice-src/.scratch/subsystem-create-design/ui';
+const task=await useTaskSpace('subsystem-create-development-20261216');const page=task.page('p1');
+await page.evaluate(()=>[...document.querySelectorAll('[role="option"]')].find(n=>n.textContent.includes('内部测试')).click());
+await page.evaluate(()=>document.querySelector('button[aria-label="软件类型"]').click());await page.waitForFunction(()=>[...document.querySelectorAll('[role="option"]')].some(n=>n.textContent==='ACMS'));
+await page.evaluate(()=>[...document.querySelectorAll('[role="option"]')].find(n=>n.textContent==='ACMS').click());
+await page.evaluate(()=>{const n=document.querySelector('#subsystem-note');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(n,'【开发验收测试20261216】自动编号与真实创建验证，不用于正式授权或现场调试');n.dispatchEvent(new Event('input',{bubbles:true}));});
+const before=await page.evaluate(()=>({text:document.querySelector('[role="dialog"]').innerText,labels:[...document.querySelector('[role="dialog"]').querySelectorAll('label')].map(n=>n.textContent),note:document.querySelector('#subsystem-note').value}));
+await page.screenshot({path:dir+'/production-create-dialog.png'});
+await page.evaluate(()=>document.querySelector('[role="dialog"] button[type="submit"]').click());
+await page.waitForFunction(()=>document.querySelector('[role="dialog"]').innerText.includes('子系统已创建')||!!document.querySelector('[role="dialog"] [role="alert"]'),undefined,{timeout:120000});
+const after=await page.evaluate(()=>document.querySelector('[role="dialog"]').innerText);await fs.writeFile(dir+'/production-create-first.json',JSON.stringify({at:new Date().toISOString(),before,after},null,2));console.log(after);

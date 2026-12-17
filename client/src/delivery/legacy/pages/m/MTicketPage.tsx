@@ -1,10 +1,8 @@
 import './mobile.css';
-import DebuggingExecutionPanel from './components/DebuggingExecutionPanel';
-import ConstructionRolePanel from './components/ConstructionRolePanel';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import type { TicketDetail } from '@shared/delivery-source/api.interface';
@@ -122,18 +120,30 @@ const DetailSkeleton = () => (
 const MTicketPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const ticketId = id ?? '';
   const { staffId } = useCurrentStaff();
   const [activeAction, setActiveAction] = useState<ActionKey | null>(null);
 
   const query = useQuery({
     queryKey: ['m-ticket', ticketId],
-    queryFn: async () => { const probe=await import('@lark-apaas/client-toolkit/utils/getAxiosForBackend'); const work=await probe.axiosForBackend.get('/api/delivery-migrated/mobile-work/'+ticketId).catch(()=>null); if(work) {navigate('/delivery/m/work/'+ticketId,{replace:true}); return null;} return getTicketDetail(ticketId); },
+    queryFn: async () => {
+      const probe=await import('@lark-apaas/client-toolkit/utils/getAxiosForBackend');
+      try {
+        await probe.axiosForBackend.get('/api/delivery-migrated/mobile-work/'+ticketId);
+      } catch(error) {
+        const detail=await getTicketDetail(ticketId);
+        if(detail.ticketType==='delivery')throw error;
+        return detail;
+      }
+      navigate('/delivery/m/work/'+ticketId+location.search,{replace:true});
+      return null;
+    },
     enabled: Boolean(ticketId),
     retry: false,
   });
 
-  const ticket = query.data ?? null;
+  const ticket = query.isError ? null : query.data ?? null;
   const actions = ticket ? actionsForTicket(ticket) : [];
   const closeAction = () => setActiveAction(null);
   const changeAction = (next: ActionKey | null) => (open: boolean) =>
@@ -169,10 +179,6 @@ const MTicketPage = () => {
             工单不存在或已被撤回
           </div>
         ) : null}
-        {ticket?.ticketType === 'delivery' && ticket.currentNode === 'construction' && ticket.needConstruction ? (
-          <ConstructionRolePanel ticket={ticket} />
-        ) : null}
-        {ticket?.ticketType === 'delivery' && ticket.currentNode === 'debugging' ? <DebuggingExecutionPanel ticketId={ticket.id}/> : null}
         {ticket ? (
           ticket.ticketType === 'delivery' ? (
             <TicketInfoCard ticket={ticket} />

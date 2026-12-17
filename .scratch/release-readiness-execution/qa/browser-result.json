@@ -1,0 +1,65 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "name": "category opens debugging and task URL survives group switch",
+      "passed": true
+    },
+    {
+      "name": "filtered list points to same debugging task",
+      "passed": true
+    },
+    {
+      "name": "query-only navigation and unavailable task feedback",
+      "passed": true
+    },
+    {
+      "name": "default task, explicit task priority and invalid category remain bounded to visible tasks",
+      "passed": true
+    },
+    {
+      "name": "legacy delivery redirects preserving task context",
+      "passed": true
+    },
+    {
+      "name": "legacy delivery permission failure shows retry without old execution",
+      "passed": true
+    },
+    {
+      "name": "legacy aftersales remains accessible",
+      "passed": true
+    },
+    {
+      "name": "acceptance dirty note survives remote revision refresh",
+      "passed": true
+    },
+    {
+      "name": "acceptance task leave requires explicit discard",
+      "passed": true
+    },
+    {
+      "name": "upload busy prevents switching acceptance task",
+      "passed": true
+    },
+    {
+      "name": "partial upload preserves first success and can save without reupload",
+      "passed": true
+    },
+    {
+      "name": "acceptance 409 retains local fields and offers explicit recovery",
+      "passed": true
+    },
+    {
+      "name": "fixed QR gates before receipt, after return and reuses original token",
+      "passed": true
+    },
+    {
+      "name": "acceptance preparation transitions, readonly parity and reopen saved fields",
+      "passed": true
+    },
+    {
+      "name": "failed acceptance permission refresh preserves draft and removes write controls",
+      "passed": true
+    }
+  ]
+}

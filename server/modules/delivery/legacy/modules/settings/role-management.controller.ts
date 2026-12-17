@@ -26,7 +26,7 @@ import {
 import { RoleManagementService } from './role-management.service';
 
 /** 角色目录与成员管理，仅管理员可用 */
-@Controller('api/delivery-migrated/settings/roles')
+@Controller(['api/delivery-migrated/settings/roles', 'openapi/employee/delivery-migrated/settings/roles'])
 export class RoleManagementController {
   constructor(
     private readonly roleManagementService: RoleManagementService,
