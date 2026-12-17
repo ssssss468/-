@@ -4,7 +4,8 @@ import { authClient } from '@lark-apaas/client-toolkit/auth';
 import { ArrowRight, CircleAlert, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { employeeRequest, isEmployeePage, setEmployeeAuthMode } from './employee-http';
+import { employeeApiBase, employeeRequest, isEmployeePage, setEmployeeAuthMode } from './employee-http';
+import { EmployeeAccountContext } from './EmployeeAccountContext';
 import './employee-login.css';
 
 const inFeishu = () => /(?:Lark|Feishu)\//i.test(navigator.userAgent);
@@ -38,6 +39,10 @@ export default function EmployeeAccessGate({ children }: { children: ReactNode }
   const [busy, setBusy] = useState<'send' | 'login' | null>(null);
   const [remaining, setRemaining] = useState(0);
   const [retry, setRetry] = useState(0);
+  const [accountBusy, setAccountBusy] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const preferenceKey = 'aiservice-account:' + employeeApiBase();
+  const smsMode = () => sessionStorage.getItem(preferenceKey) !== null || !inFeishu();
 
   useEffect(() => {
     if (!remaining) return;
@@ -49,7 +54,15 @@ export default function EmployeeAccessGate({ children }: { children: ReactNode }
     let active = true;
     if (!applicable) { setEmployeeAuthMode(null); return; }
     setState('loading'); setError('');
-    const mode = inFeishu() ? 'feishu' : 'sms';
+    let mode: 'sms' | 'feishu';
+    try {
+      mode = smsMode() ? 'sms' : 'feishu';
+      if (sessionStorage.getItem(preferenceKey) === 'signed-out') {
+        setEmployeeAuthMode(null); setEnabled(true); setState('sms'); return;
+      }
+    } catch {
+      setError('浏览器无法保存账号状态，请允许本地存储后重试'); setState('error'); return;
+    }
     employeeRequest('session?mode=' + mode).then(result => {
       if (!active) return;
       setEnabled(result.enabled === true);
@@ -85,7 +98,7 @@ export default function EmployeeAccessGate({ children }: { children: ReactNode }
       if (!applicable || !enabled) return;
       setEmployeeAuthMode(null); setCode('');
       setError('登录已过期，请重新登录后继续办理');
-      setState(inFeishu() ? 'error' : 'sms');
+      setState(smsMode() ? 'sms' : 'error');
     };
     const receive = (event: MessageEvent) => {
       const frame = document.querySelector<HTMLIFrameElement>('iframe[title="交付工单移动端"]');
@@ -123,6 +136,7 @@ export default function EmployeeAccessGate({ children }: { children: ReactNode }
       await employeeRequest('login', { phone, code });
       const session = await employeeRequest('session?mode=sms');
       if (!session.authenticated) throw new Error('登录会话未能保存，请检查浏览器Cookie设置后重试');
+      sessionStorage.setItem(preferenceKey, 'sms');
       setEnabled(true); setCode(''); setState('loading');
       window.location.replace(window.location.href);
     } catch (reason) { setError(reason instanceof Error ? reason.message : '登录失败，请重试'); }
@@ -130,17 +144,24 @@ export default function EmployeeAccessGate({ children }: { children: ReactNode }
   }
 
   if (!applicable) return children;
-  if (state === 'ready') return <>
-    {children}
-    {enabled && !inFeishu() && location.pathname === '/delivery/m/start' &&
-    <button className="employee-session-logout" type="button" onClick={async () => {
+  if (state === 'ready') return <EmployeeAccountContext.Provider value={{
+    busy: accountBusy, error,
+    login: () => {
+      setError(''); setMessage(''); setCode(''); setPhone('');
+      setSwitching(true); setState('sms');
+    },
+    logout: async () => {
+      if (accountBusy) return;
+      setAccountBusy(true); setError('');
       try {
         await employeeRequest('logout', {});
-        setEmployeeAuthMode(null); setCode(''); setState('loading');
+        setEmployeeAuthMode(null); setCode(''); setPhone(''); setSwitching(false); setState('sms');
+        sessionStorage.setItem(preferenceKey, 'signed-out');
         window.location.replace(window.location.href);
-      } catch (reason) { setError(reason instanceof Error ? reason.message : '退出失败，请重试'); setState('error'); }
-    }}>退出登录</button>}
-  </>;
+      } catch (reason) { setError(reason instanceof Error ? reason.message : '退出失败，请重试'); }
+      finally { setAccountBusy(false); }
+    },
+  }}>{children}</EmployeeAccountContext.Provider>;
   if (state === 'loading') return <LoginShell>
     <section className="employee-login-state" role="status">
       <LoaderCircle className="employee-login-spinner" size={28} aria-hidden="true" />
@@ -193,6 +214,8 @@ export default function EmployeeAccessGate({ children }: { children: ReactNode }
         {!busy && <ArrowRight aria-hidden="true" />}
       </Button>
     </form>
+    {switching && <Button type="button" variant="ghost" className="mt-3 min-h-11 w-full" disabled={!!busy}
+      onClick={() => { setError(''); setMessage(''); setCode(''); setSwitching(false); setState('ready'); }}>返回当前账号</Button>}
     <p className="employee-login-help">手机号未登记或收不到验证码？<br />请联系管理员核对人员资料</p>
     </section>
   </LoginShell>;

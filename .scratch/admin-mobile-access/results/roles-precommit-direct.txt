@@ -1,0 +1,1 @@
+PASS: precommit-equivalent Oxlint, server/client TypeScript and Stylelint

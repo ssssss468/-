@@ -1,6 +1,10 @@
 # 手机管理员全部工单验证
 
-Status: implemented
+Status: published
+
+当前线上版本为release7720136453859347708 finished @ae411c64cff9640885eda438dcd01bdff8a22672，error_logs=[]，包含手机管理员全部工单与编辑、原生角色缺失补查。首版管理员功能发布为release7720130522705595594 @d7b2624909731cfc34b9797bb8574324a586dd54。
+
+早期发布7720129909520223419指向b8aec4f，当时功能分支尚未进入sprint/default，因此不包含本次管理员功能。上线状态以release7720136453859347708及production-resources.json为准。
 
 ## 实现
 
@@ -8,6 +12,17 @@ Status: implemented
 - 管理员可打开任意工单，交付工单使用真实资料编辑器，勘察和售后使用真实通用编辑器；保存后刷新回读。
 - 群卡片旧执行链接先尝试本人任务，管理员不是该单执行人时自动进入管理详情；本人任务页增加“管理工单”入口。
 - 普通成员继续只读本人任务。管理读写沿用正式管理员工单接口和字段版本校验，未放宽服务端守卫。
+- 原生请求未携带roles时，手机上下文、管理列表和详情、通用信息保存、交付字段读写共用身份守卫内现有平台角色查询。请求已有roles（包括空数组）时不查询；每请求最多补查一次，平台失败或返回异常时以503关闭，不授予管理权限。短信人员仍沿原独立身份和平台用户绑定规则。
+
+## 2026-12-17角色缺失补查（已发布）
+
+- 修改`server/modules/employee-auth/employee-identity.guard.ts`，将短信已有角色读取提取为同一私有方法，并在原生管理请求roles确实缺失时调用。没有新增角色来源，也没有把群管理员映射为应用管理员。
+- `tests/employee-link-auth.test.cjs`增加真实Nest HTTP链路，使用真实`PermissionService`和`AuthZPaasGuard`。管理员roles缺失时上下文、列表、详情、通用保存、字段读取和字段保存分别补查一次；已有管理员角色的六类请求零补查。
+- 普通成员roles缺失时上下文canManage=false，列表、详情和保存均为403；平台查询失败时六类请求均为503。管理员上下文canManage=true已覆盖未分配旧链接回退所需条件，原浏览器旧链接回退证据继续有效。
+- 最终21项相关回归通过，其中管理员/本人10项、真实员工HTTP链11项。日志为`results/roles-services-final.txt`，员工HTTP单次日志为`results/roles-employee-http.txt`，管理/本人单项日志为`results/roles-admin-unit.txt`。
+- 双端TypeScript、全仓Oxlint、Stylelint、正式子系统来源检查、Nest构建221文件和Vite构建6466模块通过。成功日志为`results/roles-type-server.txt`、`roles-type-client.txt`、`roles-oxlint-direct.txt`、`roles-stylelint-direct.txt`、`roles-subsystem-source.txt`、`roles-build-server.txt`、`roles-build-client.txt`。
+- 包管理器启动脚本因本机找不到`fullstack-cli`而失败，未继续安装或修改依赖；失败记录保留为`results/roles-pnpm-*-failed.txt`。随后直接调用仓库现有工具完成上述检查和构建。
+- 增量已随release7720136453859347708发布。发布后生产当前管理员读取67条全部工单和28条本人任务，SC-202612-068未分配给本人仍可读取管理详情及字段，主应用与员工入口资源均为ae411c6，生产业务写入0。真实飞书容器、其他管理员账号和实体手机仍未验收。
 
 ## 验证
 
@@ -16,9 +31,11 @@ Status: implemented
 - 320×480 小屏编辑弹窗可滚动至保存并实际保存。编辑中切换轨迹再返回，未保存字段保留。
 - 双端 TypeScript、全仓 Oxlint、Stylelint、正式来源检查、Nest 构建和 Vite 构建通过。
 - 生产当前管理员只读回查显示全部工单 66 条、本人任务 28 条，可读取未分配给本人的 SC-202612-066 管理详情和字段，未写入生产业务。
+- 发布后主应用与员工入口资源均包含本轮管理员界面，全部工单列表、任意详情及字段接口 HTTP 200。发布后只读复查为 67 条，样本 SC-202612-068 可读且未分配给本人。
 
 ## 边界
 
+- 权限页“管理员”对应平台应用角色aiservice_admin，手机同时识别既有delivery_manager。飞书群主或群管理员不会自动映射为应用角色，需在艾服务权限配置中赋予管理员。
 - 生产编辑保存未代用户执行，避免改动正在办理的工单；编辑能力在真实服务与隔离页面中验证。
 - 普通浏览器短信入口需要人员档案绑定正确的妙搭用户 ID 才能读取平台管理员角色。飞书内使用平台原生身份角色。
 - 实体手机和其他群成员账号未冒充登录验收。

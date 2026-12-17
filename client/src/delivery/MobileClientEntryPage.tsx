@@ -1,10 +1,13 @@
-import { ArrowRight, ClipboardList, FilePlus2 } from 'lucide-react';
+import { ArrowRight, ClipboardList, FilePlus2, LogIn, LogOut } from 'lucide-react';
+import { useEmployeeAccount } from '@/employee-auth/EmployeeAccountContext';
+import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import './legacy/pages/m/mobile.css';
 
 export default function MobileClientEntryPage() {
+  const account = useEmployeeAccount();
   const identity = useQuery({
     queryKey: ['mobile-work-context'],
     queryFn: async () => (await http.get<{ canManage: boolean }>('/api/delivery-migrated/mobile-work/context')).data,
@@ -14,8 +17,18 @@ export default function MobileClientEntryPage() {
   return (
     <main className="delivery-mobile mx-auto min-h-dvh max-w-xl bg-slate-50">
       <header className="px-2 pb-8 pt-10">
-        <p className="mb-3 text-sm font-medium text-primary">艾服务</p>
-        <h1 className="text-2xl font-semibold tracking-tight">工单服务</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight">工单服务</h1>
+          {account && <div className="flex flex-wrap gap-2" aria-label="账号操作">
+            <Button type="button" variant="outline" className="min-h-11" disabled={account.busy} onClick={account.login}>
+              <LogIn className="size-4" aria-hidden="true" />账号登录
+            </Button>
+            <Button type="button" variant="ghost" className="min-h-11" disabled={account.busy} onClick={() => void account.logout()}>
+              <LogOut className="size-4" aria-hidden="true" />{account.busy ? '正在退出…' : '退出账号'}
+            </Button>
+          </div>}
+        </div>
+        {account?.error && <p role="alert" className="mt-3 text-sm text-destructive">{account.error}</p>}
         <p className="mt-3 text-base text-muted-foreground">{manages ? '创建服务工单，查看和管理全部工单。' : '创建服务工单，查看和办理我的工单。'}</p>
       </header>
       <nav aria-label="客户端入口" className="space-y-4">
