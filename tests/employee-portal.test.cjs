@@ -9,6 +9,27 @@ const { Module: NestModule } = require('@nestjs/common');
 const { NestFactory } = require('@nestjs/core');
 const root = path.resolve(__dirname, '..');
 const cache = new Map();
+test('群卡电脑按钮在飞书窗口打开主应用，手机链接保留员工入口与工单参数', () => {
+  const { employeeEntryCard } = load('server/modules/employee-auth/employee-entry-links.ts');
+  const before = process.env.AISERVICE_EMPLOYEE_ENTRY_URL;
+  try {
+    process.env.AISERVICE_EMPLOYEE_ENTRY_URL = 'https://portal.feishuapp.com/app/app_test';
+    const url = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/associate/ticket-id?task=project#details';
+    const input = { elements: [{ tag: 'button', text: { content: '关联项目' }, url }] };
+    const output = employeeEntryCard(input).elements[0];
+    assert.equal(output.url, undefined);
+    assert.equal(output.multi_url.url, 'https://portal.feishuapp.com/app/app_test/delivery/associate/ticket-id?task=project#details');
+    const desktop = new URL(output.multi_url.pc_url);
+    assert.equal(desktop.origin, 'https://applink.feishu.cn');
+    assert.equal(desktop.searchParams.get('mode'), 'window');
+    assert.equal(desktop.searchParams.get('url'), url);
+    assert.equal(input.elements[0].url, url);
+    assert.deepEqual(employeeEntryCard({ tag: 'button', url: 'https://example.com' }), { tag: 'button', url: 'https://example.com' });
+  } finally {
+    if (before === undefined) delete process.env.AISERVICE_EMPLOYEE_ENTRY_URL;
+    else process.env.AISERVICE_EMPLOYEE_ENTRY_URL = before;
+  }
+});
 function load(relative) {
   const file = path.resolve(root, relative);
   if (cache.has(file)) return cache.get(file).exports;

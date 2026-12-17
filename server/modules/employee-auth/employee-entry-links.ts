@@ -26,8 +26,17 @@ export function employeeEntryLink(value: string): string {
 export function employeeEntryCard(value: unknown): unknown {
   if (typeof value === 'string') return employeeEntryLink(value);
   if (Array.isArray(value)) return value.map(employeeEntryCard);
-  if (value && typeof value === 'object') return Object.fromEntries(
-    Object.entries(value).map(([key, entry]) => [key, employeeEntryCard(entry)]),
-  );
+  if (value && typeof value === 'object') {
+    const source = value as Record<string, unknown>;
+    const mapped = Object.fromEntries(Object.entries(source).map(([key, entry]) => [key, employeeEntryCard(entry)]));
+    if (source.tag === 'button' && typeof source.url === 'string' && source.url.startsWith(original + '/')) {
+      const target = new URL('https://applink.feishu.cn/client/web_url/open');
+      target.searchParams.set('mode', 'window');
+      target.searchParams.set('url', source.url);
+      delete mapped.url;
+      mapped.multi_url = { url: employeeEntryLink(source.url), pc_url: target.toString() };
+    }
+    return mapped;
+  }
   return value;
 }

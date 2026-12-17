@@ -9,7 +9,7 @@ import { EmployeeAccountContext } from './EmployeeAccountContext';
 import './employee-login.css';
 
 const inFeishu = () => /(?:Lark|Feishu)\//i.test(navigator.userAgent);
-const isDesktop = () => !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) && window.innerWidth >= 768;
+const isDesktop = () => !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 function LoginShell({ children }: { children: ReactNode }) {
   return <main className="employee-login">
@@ -55,6 +55,13 @@ export default function EmployeeAccessGate({ children }: { children: ReactNode }
     let active = true;
     if (!applicable) { setEmployeeAuthMode(null); return; }
     setState('loading'); setError('');
+    if (portal && (isDesktop() || inFeishu())) {
+      const target = new URL('https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj' + location.pathname);
+      target.search = window.location.search;
+      target.hash = window.location.hash;
+      window.location.replace(target.toString());
+      return;
+    }
     let mode: 'sms' | 'feishu';
     try {
       mode = smsMode() ? 'sms' : 'feishu';
@@ -82,7 +89,7 @@ export default function EmployeeAccessGate({ children }: { children: ReactNode }
         setEmployeeAuthMode(null); setState('sms');
       } else {
         const target = new URL(window.location.href);
-        if (target.searchParams.has('_ais_feishu_attempt')) throw new Error('未取得飞书身份，请点击浏览器中的飞书登录后重试');
+        if (target.searchParams.has('_ais_feishu_attempt')) throw new Error('暂未取得飞书身份，请重新使用飞书登录');
         target.searchParams.set('_ais_feishu_attempt', '1');
         authClient.session.redirectToLogin({ returnUrl: target.toString() });
       }
