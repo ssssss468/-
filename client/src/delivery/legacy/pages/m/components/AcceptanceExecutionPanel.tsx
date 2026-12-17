@@ -64,11 +64,11 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
     mutationFn: async (action: 'save' | 'submit') => (await http.post<AcceptanceDocument>(api + 'tickets/' + ticketId, {
       action, revision: baseline!.revision, files, note,
     })).data,
-    onSuccess: async data => {
+    onSuccess: async (data, action) => {
       loadDocument(data);
       cache.setQueryData(key, data);
       await Promise.all(['ticket', 'delivery-fields', 'my-work', 'm-ticket', 'tickets', 'delivery-acceptance'].map(name => cache.invalidateQueries({ queryKey: [name] })));
-      toast.success(data.state === 'complete' ? '提交成功' : '暂存成功');
+      toast.success(action === 'save' ? '暂存成功' : '提交成功');
     },
     onError: error => {
       toast.error(getErrorMessage(error, '验收资料提交失败'));
@@ -103,6 +103,10 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
     </div>}
     {doc.started === false && <p className="rounded border p-3 text-sm text-muted-foreground">
       {editable ? '调试期间可提前上传、暂存验收附件；进入验收阶段后才能正式提交。' : '验收任务尚未启动，调试期间指定验收人可提前上传、暂存附件。'}
+    </p>}
+    {doc.state === 'complete' && editable && <p className="rounded border p-3 text-sm text-muted-foreground">
+      已提交，可修改附件和备注后再次提交。暂存时保留上次正式提交的资料。
+      {doc.hasDraft && '当前显示的是已暂存的修改。'}
     </p>}
     <div className="acceptance-files space-y-3"><h4 className="acceptance-label">验收附件 <span className="text-destructive">*</span></h4>
       {files.map((file, index) => <div className="acceptance-file" key={file.filePath}>
@@ -144,8 +148,19 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
     </label>
     {!readOnly && <div className="acceptance-actions">
       <Button type="button" variant="outline" disabled={disabled || stale} onClick={() => mutation.mutate('save')}>暂存</Button>
-      <Button type="button" disabled={disabled || stale || doc.canSubmit === false || !files.length} onClick={() => mutation.mutate('submit')}>提交</Button>
+      <Button type="button" disabled={disabled || stale || doc.canSubmit === false} onClick={() => {
+        if (!files.length) { toast.error('请上传验收附件后提交'); return; }
+        mutation.mutate('submit');
+      }}>{doc.state === 'complete' ? '再次提交' : '提交'}</Button>
     </div>}
+    {!!doc.submissionHistory?.length && <details className="rounded border p-3 text-sm">
+      <summary className="min-h-11 cursor-pointer">历史提交（{doc.submissionHistory.length}次）</summary>
+      <div className="space-y-4">{doc.submissionHistory.map((entry, index) => <div key={index} className="space-y-2 border-t pt-3">
+        <p>{new Date(entry.submittedAt).toLocaleString('zh-CN')}</p>
+        {entry.files.map(file => <div key={file.filePath} className="acceptance-file"><TicketAttachment url={file.url} name={file.name}/></div>)}
+        {entry.note && <p className="whitespace-pre-wrap">{entry.note}</p>}
+      </div>)}</div>
+    </details>}
     <Dialog open={confirmReload} onOpenChange={setConfirmReload}>
       <DialogContent className="delivery-dialog">
         <DialogHeader><DialogTitle>重新载入服务器资料？</DialogTitle></DialogHeader>
