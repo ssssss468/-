@@ -1,0 +1,8 @@
+import fs from 'node:fs/promises';const t=await useTaskSpace('create-no-service-level-20261217');const p=t.page('p1');
+await p.evaluate(()=>document.querySelector('button[aria-label=销售合同]').click());
+if(await p.evaluate(()=>document.querySelector('[role=dialog]').textContent.includes('服务等级')))throw Error('PC field still rendered');
+await p.evaluate(()=>{const set=(sel,v)=>{const n=document.querySelector(sel);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(n,v);n.dispatchEvent(new Event('input',{bubbles:true}));};set('input[aria-label="服务地址"]','广东省佛山市禅城区祖庙街道隔离地址');set('input[name="values.parkingContact"]','隔离联系人');set('input[name="values.parkingContactPhone"]','00000000000');});await p.waitForFunction(()=>document.body.textContent.includes('隔离负责人'));
+await p.evaluate(()=>document.querySelector('form').requestSubmit());await p.waitForFunction(async()=>{const e=await fetch('/__evidence').then(r=>r.json());return e.requests.some(r=>r.method==='POST'&&r.url.endsWith('/tickets/delivery'));});
+const pc=await p.evaluate(async()=>{const e=await fetch('/__evidence').then(r=>r.json());return e.requests.filter(x=>x.method==='POST'&&x.url.endsWith('/tickets/delivery')).at(-1);});if(pc.status!==200||pc.data.source.serviceLevel!=='SLA-B')throw Error('PC source/submit changed '+JSON.stringify(pc));
+await fs.writeFile('C:/Users/AZP-G0568/.codex/worktrees/ais-create-no-service-level/aiservice-src/.scratch/create-no-service-level/pc.json',JSON.stringify({fieldHidden:true,submitted:true,sourceLevel:pc.data.source.serviceLevel},null,2));
+await p.goto('http://127.0.0.1:5289/mobile');console.log(await p.snapshot({scope:'full_page'}));
