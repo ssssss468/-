@@ -278,7 +278,7 @@ function DeliveryFieldsForm({
       ? ACCEPTANCE_REQUIREMENT_LABELS[document.source.acceptanceRequirement]
       : '—',
   ];
-  if (!editing) return <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo}/>;
+  if (!editing) return <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo} hideKeys={['ticketNo', 'title', 'createdAt', 'status', 'currentNode', 'constructionStaffName', 'debugStaffName', 'assistDebugStaffName']}/>;
   return (
     <>
       <Form {...form}>

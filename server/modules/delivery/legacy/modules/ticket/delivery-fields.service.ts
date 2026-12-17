@@ -1,4 +1,6 @@
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
+import { buildDeliveryReadonlyDetails } from '@shared/delivery-source/readonly-details';
+import { DebugReadinessService } from '../../../debug-readiness.service';
 import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
 import { gridAddressCondition } from './grid-manager';
 import { DebugTaskNotificationService } from '../../../debug-task-notification.service';
@@ -14,7 +16,7 @@ import {
   ForbiddenException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { AuthNPaasService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, eq, sql, inArray } from 'drizzle-orm';
 import {
   contractDeliverySourceSchema,
@@ -56,6 +58,8 @@ export class DeliveryFieldsService {
     @Optional() private readonly directory?: DeliveryDirectoryService,
     @Optional() private readonly debugNotifications?: DebugTaskNotificationService,
     @Optional() private readonly subsystemReader?: DeliverySubsystemReader,
+    @Optional() private readonly accounts?: AuthNPaasService,
+    @Optional() private readonly readiness?: DebugReadinessService,
   ) {}
 
   async context(id: string) {
@@ -109,6 +113,8 @@ export class DeliveryFieldsService {
         : readDeliveryFieldValues(row.deliveryFields);
     if (!values.parkingContactPhone && row.contactPhone)
       values.parkingContactPhone = row.contactPhone;
+    if (!values.parkingContact && row.contactName) values.parkingContact = row.contactName;
+    if (!values.serviceAddress && row.serviceAddress) values.serviceAddress = row.serviceAddress;
     const source: ContractDeliverySource = {
       ...(values.manualSource ?? readContractDeliverySource(sourceContract?.deliverySource)),
       ...(values.serviceLevel ? { serviceLevel: values.serviceLevel } : {}),
@@ -192,6 +198,29 @@ export class DeliveryFieldsService {
       missingFields: [],
     };
     doc.missingFields = this.missing(doc);
+    // Resolve an explicitly associated platform account, never a guessed name.
+    const salesRows = !source.salesName && source.salesUserId
+      ? await this.db.select({ name: staff.name }).from(staff)
+          .where(eq(staff.platformUserId, source.salesUserId)).limit(2)
+      : [];
+    let salesName = source.salesName || (salesRows.length === 1 ? salesRows[0].name : null);
+    if (!salesName && /^\d{1,30}$/.test(source.salesUserId) && this.accounts) {
+      try {
+        const [person] = await this.accounts.listUsersByIds([source.salesUserId]);
+        if (person?.miaodaUserID === source.salesUserId)
+          salesName = person.name?.zh_cn || person.name?.en_us || null;
+      } catch {
+        salesName = '姓名暂不可用';
+      }
+    }
+    const readiness = this.readiness && row.currentNode === 'debugging'
+      ? await this.readiness.inspect(row) : null;
+    doc.readonlyDetails = buildDeliveryReadonlyDetails(doc, {
+      ticketNo: row.ticketNo, title: row.title, createdAt: row.createdAt,
+      status: readiness && !readiness.protected ? readiness.status : row.status, currentNode: row.currentNode,
+      contractName: sourceContract?.title,
+      salesName,
+    });
     return doc;
   }
 

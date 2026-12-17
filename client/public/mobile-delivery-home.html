@@ -113,7 +113,11 @@ body{
 .detail-sheet .dt-row{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #f7f8fa;font-size:14px;line-height:20px;}
 .detail-sheet .dt-row:last-child{border-bottom:none;}
 .detail-sheet .dt-k{color:var(--text-muted);flex-shrink:0;width:96px;}
-.detail-sheet .dt-v{flex:1;min-width:0;color:var(--text-title);word-break:break-all;}
+.detail-sheet .dt-v{flex:1;min-width:0;color:var(--text-title);word-break:break-all;white-space:pre-wrap;overflow-wrap:anywhere;}
+.detail-sheet .dt-section-title{font-size:15px;margin:18px 0 4px;}
+.detail-sheet .dt-item{display:block;}
+.detail-sheet a.dt-item{color:var(--primary);}
+.detail-sheet .dt-material{border-bottom:1px solid #e5e7eb;padding:4px 0;}
 .detail-sheet .dt-empty{padding:36px 0;text-align:center;color:var(--text-muted);font-size:14px;}
 .detail-sheet .dt-foot{flex-shrink:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #f0f2f5;font-size:12px;color:var(--text-label);}
 .t-card .hint-sync{font-size:12px;color:#dc8a00;margin-top:4px;}
@@ -940,52 +944,95 @@ async function openTicketDetail(t){
     $('dtSource').textContent='本次读取未成功，未展示旧资料';
   }
 }
+/* Labels, order, values and empty states belong to the authorized server projection. */
+function validateReadonlyDetails(details){
+  function record(v){return v && typeof v==='object' && !Array.isArray(v);}
+  function text(v){return typeof v==='string';}
+  function named(v){return text(v) && v.trim().length>0;}
+  var keys=new Set(), fieldKeys=new Set();
+  function invalid(){throw new Error('工单详情返回格式异常，请重试');}
+  if(!record(details) || details.version!==1 || !Array.isArray(details.sections) || !details.sections.length || !Array.isArray(details.materialRows)) invalid();
+  details.sections.forEach(function(section){
+    if(!record(section) || !named(section.key) || !named(section.title) || keys.has(section.key) || !Array.isArray(section.fields) || !section.fields.length) invalid();
+    keys.add(section.key);
+    section.fields.forEach(function(field){
+      if(!record(field) || !named(field.key) || !named(field.label) || !text(field.value) || fieldKeys.has(field.key) ||
+        (field.items!==undefined && (!Array.isArray(field.items) || field.items.some(function(item){
+          return !record(item) || !text(item.text) || (item.url!==undefined && !text(item.url)) || (item.route!==undefined && !text(item.route));
+        })))) invalid();
+      fieldKeys.add(field.key);
+    });
+  });
+  if(details.materialRows.some(function(row){return !record(row) || !text(row.serviceMaterialCode) || !text(row.materialList);})) invalid();
+  return details;
+}
+function detailWebLink(value){
+  if(typeof value!=='string' || !/^https?:\/\//i.test(value)) return null;
+  try {var url=new URL(value);return url.protocol==='http:' || url.protocol==='https:' ? url.href : null;}
+  catch(error){return null;}
+}
+/* srcDoc inherits the embedding document base; preserve its deployed app prefix. */
+function detailProjectRoute(value){
+  if(typeof value!=='string' || /[\r\n]/.test(value) || !/^\/delivery\/projects\/[A-Za-z0-9:-]+$/.test(value)) return null;
+  var base=MIAODA_APP_BASE;
+  try {
+    var match=new URL(document.baseURI).pathname.match(/^\/app\/app_[A-Za-z0-9_-]+(?=\/|$)/);
+    if(match) base=match[0];
+  } catch(error) { /* about:srcdoc/local preview uses the canonical application base. */ }
+  return base+value;
+}
 function renderTicketDetail(t,doc){
-  var v=doc.values, s=doc.source, label=statusLabel(t);
-  $('dtNo').textContent=t.ticketNo;
+  var details=validateReadonlyDetails(doc.readonlyDetails);
+  var fragment=document.createDocumentFragment();
+  function element(tag,className,text){
+    var el=document.createElement(tag);
+    if(className) el.className=className;
+    if(text!==undefined) el.textContent=text;
+    return el;
+  }
+  function row(label,value){
+    var el=element('div','dt-row');
+    el.append(element('div','dt-k',label),value);
+    return el;
+  }
+  details.sections.forEach(function(section){
+    var block=element('section','dt-section');
+    block.setAttribute('data-detail-section',section.key);
+    block.append(element('h3','dt-section-title',section.title));
+    section.fields.forEach(function(field){
+      var value=element('div','dt-v');
+      if(field.items && field.items.length){
+        field.items.forEach(function(item){
+          var href=detailProjectRoute(item.route) || detailWebLink(item.url), itemEl=element(href?'a':'span','dt-item',item.text);
+          if(href){itemEl.href=href;itemEl.target='_blank';itemEl.rel='noopener noreferrer';}
+          value.append(itemEl);
+        });
+      } else value.textContent=field.value || '—';
+      var fieldRow=row(field.label,value);
+      fieldRow.setAttribute('data-detail-field',field.label);
+      block.append(fieldRow);
+    });
+    fragment.append(block);
+  });
+  var materials=element('section','dt-section');
+  materials.setAttribute('data-detail-section','materials');
+  materials.append(element('h3','dt-section-title','物料清单'));
+  if(!details.materialRows.length) materials.append(element('p','dt-v','—'));
+  details.materialRows.forEach(function(material){
+    var item=element('div','dt-material');
+    item.append(row('服务物料编码',element('div','dt-v',material.serviceMaterialCode || '—')),
+      row('物料清单',element('div','dt-v',material.materialList || '—')));
+    materials.append(item);
+  });
+  fragment.append(materials);
+  var summaryFields=details.sections.flatMap(function(section){return section.fields;});
+  var statusField=summaryFields.find(function(field){return field.key==='status';});
+  var ticketNoField=summaryFields.find(function(field){return field.key==='ticketNo';});
+  var label=statusField ? statusField.value : '—';
+  $('dtNo').textContent=ticketNoField ? ticketNoField.value : '—';
   $('dtBadge').textContent=label; $('dtBadge').className='badge '+badgeClass(label);
-  var acceptance={online:'线上验收',offline_customer:'线下验收-客户模板',offline_ours:'线下验收-我方模板',none:'无需验收'};
-  var providers=doc.providerStaffNames || {};
-  var rows = [
-    ['项目名称', doc.projectName || '尚未关联项目'],
-    ['销售合同', doc.contractNo],
-    ['销售员', s.salesName || s.salesUserId],
-    ['服务等级', v.serviceLevel || s.serviceLevel],
-    ['施工要求', doc.needConstruction===null?'—':doc.needConstruction?'需施工':'无需施工'],
-    ['调试要求', normalizeDebugRequirement(doc.debugMode)==='onsite'?'需调试':doc.debugMode==='none'?'无需调试':'—'],
-    ['验收要求', acceptance[s.acceptanceRequirement]],
-    ['预期施工开始时间', formatDate(v.plannedConstructionStart)],
-    ['预期施工结束时间', formatDate(v.plannedConstructionEnd)],
-    ['施工清单', v.constructionChecklistUrl],
-    ['施工交底资料', v.constructionProjectListUrl || v.constructionProjectList],
-    ['调试交底资料', v.debugProjectListUrl || v.debugProjectList],
-    ['服务地址', v.serviceAddress || t.serviceAddress],
-    ['经纬度', v.longitude!==null && v.longitude!==undefined && v.latitude!==null && v.latitude!==undefined ? v.longitude+'，'+v.latitude : ''],
-    ['项目负责人', doc.projectManagerName],
-    ['现场联系人', v.parkingContact || t.contactName],
-    ['现场联系人联系方式', v.parkingContactPhone || t.contactPhone],
-    ['运营方/管理方', v.operatorInfo],
-    ['施工服务商', providers.constructionStaffName],
-    ['调试服务商', providers.debugStaffName],
-    ['协助调试服务商', providers.assistDebugStaffName],
-    ['工单状态', label],
-    ['创建时间', formatDate(t.createdAt)]
-  ];
-  var html = rows.map(function(r){
-    return '<div class="dt-row"><div class="dt-k">' + escapeHtml(r[0]) + '</div><div class="dt-v">' + escapeHtml(r[1]===null || r[1]===undefined || r[1]===''?'—':String(r[1])) + '</div></div>';
-  }).join('');
-  var associated = Array.isArray(doc.subsystems) ? doc.subsystems : [];
-  var subsystemHtml = associated.map(function(item){
-    var number = item.number || ('编号待补（'+String(item.id || '').replace(/^base:/,'').slice(-6)+'）');
-    var software = [item.softwareSystem, item.systemSoftware].filter(Boolean).join(' · ');
-    return '<div style="margin-bottom:10px"><strong>'+escapeHtml(number)+'</strong>'+
-      (software?'<div>'+escapeHtml(software)+'</div>':'')+
-      '<div>正式ParkCode　'+escapeHtml(item.parkcode || '未取得')+'</div>'+
-      (item.name && item.name!==item.number?'<div>历史记录名称　'+escapeHtml(item.name)+'</div>':'')+'</div>';
-  }).join('');
-  html += '<div class="dt-row"><div class="dt-k">关联子系统</div><div class="dt-v">'+(subsystemHtml || '尚未关联子系统')+'</div></div>';
-  $('dtBody').innerHTML = html;
-  $('dtSource').textContent = '更新于 '+formatDate(new Date());
+  $('dtBody').replaceChildren(fragment);
+  $('dtSource').textContent = '已从服务端读取最新详情 · '+formatDate(new Date());
 }
 function closeTicketDetail(){
   ++detailSequence;

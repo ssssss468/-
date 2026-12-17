@@ -386,7 +386,10 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       return s?.name ?? '';
     };
     const status = row.status as TicketStatus;
+    // Authorization above remains task-specific; never call the management API.
+    const document = await this.deliveryFields.get(id);
     return {
+      readonlyDetails: document.readonlyDetails,
       ticketNo: row.ticketNo,
       title: row.title,
       status: row.status,

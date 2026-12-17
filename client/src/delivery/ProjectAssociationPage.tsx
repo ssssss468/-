@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import DeliveryReadonlyDetails from './DeliveryReadonlyDetails';
+import type { DeliveryReadonlyDetails as ReadonlyDetails } from '@shared/delivery-source/readonly-details';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -25,21 +27,6 @@ import SubsystemAssociationPanel from './legacy/components/SubsystemAssociationP
 import { GridAssociationCreate } from './GridAssociationCreate';
 type ProjectChoice = { id: string; name: string; address?: string };
 const api = '/api/delivery-migrated/project-association';
-/** 工单信息卡字段项：标签弱化、值突出，两列网格内纵向排布 */
-const InfoField = ({
-  label,
-  className,
-  children,
-}: {
-  label: string;
-  className?: string;
-  children: ReactNode;
-}) => (
-  <div className={className ? 'space-y-0.5 ' + className : 'space-y-0.5'}>
-    <dt className="text-xs text-muted-foreground">{label}</dt>
-    <dd className="text-sm">{children}</dd>
-  </div>
-);
 type AssociationConfig =
   | { target?: 'user'; userId: string; name: string; email: string }
   | { target: 'group'; chatId: string; name: string };
@@ -234,6 +221,7 @@ export default function ProjectAssociationPage() {
         await http.get<{
           ticketNo: string;
           title: string;
+          readonlyDetails: ReadonlyDetails;
           statusLabel: string;
           currentNode: string;
           contractNo: string;
@@ -255,11 +243,6 @@ export default function ProjectAssociationPage() {
       ).data,
     retry: false,
   });
-  const nodeLabels: Record<string, string> = {
-    construction: '施工',
-    debugging: '调试',
-    acceptance: '验收',
-  };
   return (
     <main className="mx-auto max-w-3xl space-y-4 p-6">
       <Link className="text-primary text-sm" to="/delivery/tickets/delivery">
@@ -442,50 +425,14 @@ export default function ProjectAssociationPage() {
                   void cache.invalidateQueries({ queryKey: ['association-projects', id] });
                 }} />
             )}
-            <div className="grid grid-cols-1 gap-3 rounded-md border border-card-border bg-muted/40 p-4 sm:grid-cols-2">
-              <InfoField label="销售合同" className="sm:col-span-2">
-                {q.data.contractNo} · {q.data.contractName}
-              </InfoField>
-              {detail.isError ? (
-                <div role="alert" className="space-y-2 text-sm sm:col-span-2">
-                  <p>工单详情加载失败：{getApiErrorMessage(detail.error)}</p>
-                  <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>重试读取整单信息</Button>
-                </div>
-              ) : detail.data ? (
-                <dl aria-label="工单整单信息" className="contents">
-                  <InfoField label="工单号">{detail.data.ticketNo}</InfoField>
-                  <InfoField label="工单标题">{detail.data.title}</InfoField>
-                  <InfoField label="工单状态">{detail.data.statusLabel}</InfoField>
-                  <InfoField label="当前节点">
-                    {detail.data.currentNode
-                      ? (nodeLabels[detail.data.currentNode] ?? detail.data.currentNode)
-                      : '—'}
-                  </InfoField>
-                  <InfoField label="销售员">{detail.data.salesName || '—'}</InfoField>
-                  <InfoField label="服务等级">{detail.data.serviceLevel || '—'}</InfoField>
-                  <InfoField label="施工要求">{detail.data.constructionText}</InfoField>
-                  <InfoField label="调试要求">{detail.data.debugText}</InfoField>
-                  <InfoField label="验收要求">{detail.data.acceptanceText || '—'}</InfoField>
-                  {detail.data.plannedConstructionStart || detail.data.plannedConstructionEnd ? (
-                    <InfoField label="预期施工" className="sm:col-span-2">
-                      {detail.data.plannedConstructionStart || '—'} ~{' '}
-                      {detail.data.plannedConstructionEnd || '—'}
-                    </InfoField>
-                  ) : null}
-                  <InfoField label="服务地址" className="sm:col-span-2">
-                    {detail.data.serviceAddress || '—'}
-                  </InfoField>
-                  <InfoField label="项目负责人" className="sm:col-span-2">
-                    {detail.data.projectManager || '—'}
-                  </InfoField>
-                  <InfoField label="现场联系人">
-                    {detail.data.parkingContact || '—'}
-                    {detail.data.parkingContactPhone ? ' · ' + detail.data.parkingContactPhone : ''}
-                  </InfoField>
-                  <InfoField label="运营方/管理方">{detail.data.operatorInfo || '—'}</InfoField>
-                </dl>
-              ) : null}
-            </div>
+            {detail.isFetching ? <Skeleton className="h-64 w-full" /> : detail.isError ? (
+              <div role="alert" className="space-y-2 rounded border p-4 text-sm">
+                <p>工单详情加载失败：{getApiErrorMessage(detail.error)}</p>
+                <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>重试读取整单信息</Button>
+              </div>
+            ) : detail.data?.readonlyDetails ? (
+              <section aria-label="工单整单信息"><DeliveryReadonlyDetails details={detail.data.readonlyDetails}/></section>
+            ) : <p role="alert">工单详情格式不完整，请刷新后重试。</p>}
             {q.data.gridAssociation && q.data.projectRecordId && (
               <section aria-label="已关联项目" className="space-y-2 rounded-lg border p-4 text-sm">
                 <h2 className="font-medium">已关联项目</h2>

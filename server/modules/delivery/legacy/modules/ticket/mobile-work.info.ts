@@ -65,6 +65,7 @@ export function mobileWorkInfo(
   }
 
   return {
+    readonlyDetails: doc.readonlyDetails,
     operatorInfo: values.operatorInfo || null,
     parkingContact: values.parkingContact || row.contactName || null,
     parkingContactPhone: values.parkingContactPhone || row.contactPhone || null,

@@ -3,8 +3,9 @@ import { briefingFile } from '../../../../BriefingFile';
 import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source/api.interface';
 import type { MobileWorkInfo } from '@shared/delivery-source/mobile-work-info';
 import { TicketAttachment } from '../../ticket-detail/TicketAttachment';
-import { formatDateTime } from '../utils';
+import { detailDate as formatDateTime } from '@shared/delivery-source/readonly-details';
 import SubsystemParkCodeList from '../../../../SubsystemParkCodeList';
+import DeliveryReadonlyDetails from '../../../../DeliveryReadonlyDetails';
 
 interface WorkDetails {
   ticketNo: string;
@@ -23,7 +24,7 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
     ['工单标题', context.title],
     ['工单状态', getTicketStatusLabel(context.status, 'delivery', context.currentNode)],
     ['当前节点', context.currentNode ? DELIVERY_NODE_LABELS[context.currentNode] : null],
-    ['项目名称', work.projectName],
+    ['项目名称', work.projectName || '尚未关联项目'],
     ['服务地址', work.serviceAddress],
     ['项目负责人', info?.projectManagerName],
     ['运营方/管理方', info?.operatorInfo],
@@ -57,22 +58,26 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
     !(optionalFields.has(label) && (value === null || value === undefined || value === '')),
   );
   return (
-    <section className={compact ? 'work-details space-y-4' : 'work-details space-y-4 rounded-xl border bg-background p-4'}>
+    <section className={compact ? 'work-details min-w-0 space-y-4' : 'work-details min-w-0 space-y-4 rounded-xl border bg-background p-4'}>
       {!compact && <h2 className="font-semibold">工单详情</h2>}
-      <dl className="divide-y">
+      {info?.readonlyDetails ? (
+        <DeliveryReadonlyDetails details={info.readonlyDetails} hideKeys={compact ? ['ticketNo', 'projectName', 'serviceAddress', 'plannedConstructionStart'] : []}
+          hideEmptyKeys={['operatorInfo', 'serviceLevel', 'createdAt', 'plannedConstructionStart', 'plannedConstructionEnd', 'constructionStaffName', 'debugStaffName', 'assistDebugStaffName', 'constructionChecklist', 'constructionBriefing', 'debugBriefing', 'subsystems']} />
+      ) : <dl className="divide-y">
         {displayedRows.map(([label, value]) => (
           <div key={label} className="grid gap-1 py-3 text-sm min-[360px]:grid-cols-[120px_minmax(0,1fr)]">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="break-words">{value || '未填写'}</dd>
+            <dd className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{value || '—'}</dd>
+
           </div>
         ))}
-      </dl>
+      </dl>}
       <section className="space-y-3 border-t pt-4">
         <h3 className="font-medium">已提交记录</h3>
         {info?.records?.length ? (
           <ul className="space-y-3">
             {info.records.map(({ label, submittedAt, files }) => (
-              <li key={label} className="space-y-2 text-sm">
+              <li key={label} className="min-w-0 space-y-2 break-words text-sm [overflow-wrap:anywhere]">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                   <span>{label}</span>
                   {submittedAt && <time className="text-xs text-muted-foreground" dateTime={submittedAt}>{formatDateTime(submittedAt)}</time>}
