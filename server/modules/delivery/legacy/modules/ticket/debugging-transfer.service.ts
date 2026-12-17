@@ -95,7 +95,7 @@ export class DebuggingTransferService {
       ticketId: id, ticketNo: allowed ? row.ticketNo : '', title: allowed ? row.title : '',
       revision: row.deliveryRevision ?? 0, canTransfer: allowed,
       reason,
-      internalOptions: allowed ? (await this.targetOptions(internalTypes, true)).filter(person => person.id !== currentStaff) : [],
+      internalOptions: allowed ? await this.targetOptions(internalTypes, true) : [],
       externalState: job && job.state !== 'completed' && job.state !== 'cancelled' ? job.state : null,
     };
   }
@@ -129,7 +129,6 @@ export class DebuggingTransferService {
     briefing?: DebugTransferBriefing,
   ) {
     const fields = readDeliveryFieldValues(row.deliveryFields);
-    if (fields.debugStaffId === person.id) throw new BadRequestException('请选择新的调试服务商');
     const sourceStaffId = fields.debugStaffId;
     await this.updateTicket(tx, row, operator, {
       deliveryFields: {

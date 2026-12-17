@@ -177,7 +177,7 @@ test('内部主调试人原单改派，兼任施工仍保留，按新人员发�
   const { data, service, messages, notifications } = fixture({ construction: true });
   const info = await service.get(id, 'source', false);
   assert.equal(info.canTransfer, true);
-  assert.deepEqual(info.internalOptions.map(person => person.id), [replacement]);
+  assert.deepEqual(info.internalOptions.map(person => person.id), [source, replacement]);
   await assert.rejects(service.internal(id, { revision: 0, staffId: replacement }, 'outsider', false), { status: 403 });
   await assert.rejects(service.internal(id, { revision: 0, staffId: external }, 'source', false), { status: 400 });
   await service.internal(id, { revision: 0, staffId: replacement }, 'source', false);
@@ -234,6 +234,21 @@ test('外部转派群卡待办、成员授权、成功回填和重放拦截', as
   assert.equal(messages[1].receiver, 'lark-' + externalUser);
   await assert.rejects(service.completeExternal(id, result.requestId, completeInput(), 'construction-group'), { status: 409 });
   assert.equal(messages.length, 2);
+});
+
+test('内部及外部转派允许继续派给当前人员，并按所选人员重新推送', async () => {
+  const { data, service, messages } = fixture({ construction: true });
+  await service.internal(id, { revision: 0, staffId: source }, 'source', false);
+  assert.equal(data.dly_ticket[0].deliveryFields.debugStaffId, source);
+  assert.deepEqual(messages.map(message => message.receiver), ['lark-source']);
+  const externalCase = fixture({ construction: true });
+  externalCase.data.dly_ticket[0].deliveryFields.debugStaffId = external;
+  const { requestId } = await externalCase.service.requestExternal(id, { revision: 0 }, 'source', false);
+  const info = await externalCase.service.externalInfo(id, requestId, 'construction-group');
+  assert.ok(info.options.some(person => person.id === external));
+  await externalCase.service.completeExternal(id, requestId, completeInput(), 'construction-group');
+  assert.equal(externalCase.data.dly_ticket[0].deliveryFields.debugStaffId, external);
+  assert.equal(externalCase.messages.at(-1).receiver, 'lark-' + externalUser);
 });
 
 test('调试人已变更但版本号相同，原群卡隐藏待办资料且不能改派', async () => {
