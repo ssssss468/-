@@ -1,4 +1,4 @@
-import { ArrowRight, ClipboardList, FilePlus2, LogIn, LogOut } from 'lucide-react';
+import { ArrowRight, ClipboardList, FilePlus2, LogOut } from 'lucide-react';
 import { useEmployeeAccount } from '@/employee-auth/EmployeeAccountContext';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
@@ -20,9 +20,6 @@ export default function MobileClientEntryPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">工单服务</h1>
           {account && <div className="flex flex-wrap gap-2" aria-label="账号操作">
-            <Button type="button" variant="outline" className="min-h-11" disabled={account.busy} onClick={account.login}>
-              <LogIn className="size-4" aria-hidden="true" />账号登录
-            </Button>
             <Button type="button" variant="ghost" className="min-h-11" disabled={account.busy} onClick={() => void account.logout()}>
               <LogOut className="size-4" aria-hidden="true" />{account.busy ? '正在退出…' : '退出账号'}
             </Button>

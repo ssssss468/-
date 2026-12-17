@@ -1,0 +1,154 @@
+[
+  {
+    "width": 320,
+    "overflow": false,
+    "brand": false,
+    "buttons": [
+      {
+        "text": "账号登录",
+        "height": 44
+      },
+      {
+        "text": "退出账号",
+        "height": 44
+      }
+    ]
+  },
+  {
+    "width": 390,
+    "overflow": false,
+    "brand": false,
+    "buttons": [
+      {
+        "text": "账号登录",
+        "height": 44
+      },
+      {
+        "text": "退出账号",
+        "height": 44
+      }
+    ]
+  },
+  {
+    "width": 768,
+    "overflow": false,
+    "brand": false,
+    "buttons": [
+      {
+        "text": "账号登录",
+        "height": 44
+      },
+      {
+        "text": "退出账号",
+        "height": 44
+      }
+    ]
+  },
+  {
+    "width": 1440,
+    "overflow": false,
+    "brand": false,
+    "buttons": [
+      {
+        "text": "账号登录",
+        "height": 44
+      },
+      {
+        "text": "退出账号",
+        "height": 44
+      }
+    ]
+  },
+  {
+    "switchCancel": true
+  },
+  {
+    "logoutFailureKeepsAccount": true
+  },
+  {
+    "logoutPersists": true
+  },
+  {
+    "send": true,
+    "invalidCodeHandled": true,
+    "loginAndReload": true
+  },
+  {
+    "sessionPersists": true,
+    "traffic": [
+      {
+        "path": "/api/employee-auth/session",
+        "method": "GET",
+        "body": null
+      },
+      {
+        "path": "/api/delivery-migrated/mobile-work/context",
+        "method": "GET",
+        "body": null
+      },
+      {
+        "path": "/api/delivery-migrated/mobile-work/context",
+        "method": "GET",
+        "body": null
+      },
+      {
+        "path": "/api/employee-auth/logout",
+        "method": "POST",
+        "body": {}
+      },
+      {
+        "path": "/api/employee-auth/logout",
+        "method": "POST",
+        "body": {}
+      },
+      {
+        "path": "/api/employee-auth/send",
+        "method": "POST",
+        "body": {
+          "phone": "13800000001"
+        }
+      },
+      {
+        "path": "/api/employee-auth/login",
+        "method": "POST",
+        "body": {
+          "phone": "13800000001",
+          "code": "9999"
+        }
+      },
+      {
+        "path": "/api/employee-auth/login",
+        "method": "POST",
+        "body": {
+          "phone": "13800000001",
+          "code": "0123"
+        }
+      },
+      {
+        "path": "/api/employee-auth/session",
+        "method": "GET",
+        "body": null
+      },
+      {
+        "path": "/api/employee-auth/session",
+        "method": "GET",
+        "body": null
+      },
+      {
+        "path": "/api/delivery-migrated/mobile-work/context",
+        "method": "GET",
+        "body": null
+      },
+      {
+        "path": "/api/employee-auth/session",
+        "method": "GET",
+        "body": null
+      },
+      {
+        "path": "/api/delivery-migrated/mobile-work/context",
+        "method": "GET",
+        "body": null
+      }
+    ]
+  }
+]
