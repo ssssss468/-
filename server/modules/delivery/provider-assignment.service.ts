@@ -699,7 +699,10 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
               {
                 tag: 'button',
                 text: { tag: 'plain_text', content: '查看工单' },
-                url: baseUrl + '/delivery/tickets/' + id,
+                // This card is sent to the provider-confirmation group. Group
+                // members can read the assignment page, while the admin ticket
+                // detail route is intentionally restricted to backend managers.
+                url: baseUrl + '/delivery/provider-assignment/' + id,
               },
             ],
           },

@@ -39,3 +39,8 @@ release 7719523744788155397 finished，commit 7907f44，error_logs=[]。双端�
 ## 2026-12-16 调试交底六项真实链接补齐
 
 直接读取交底资料原文档YkYyd6HPGofCe3xeFc2c3YzrnCd第32版，施工4项、调试6项按章节分别配置与服务端校验，6项调试PDF名称及链接生产逐项匹配。此前“无法取得调试链接”是未实际读取原文档造成的核查遗漏，空列表限制已解除。 release7719810613510573054 finished @cd940a5，error_logs=[]。生产只读来源匹配通过，无业务提交或发卡，各执行人文件阅读权限未逐人验收。证据见 `.scratch/briefing-source-and-provider-search-20261216/results/debug-source-production.json`。
+
+
+## 2026-12-17 群完成卡查看权限修复
+
+完成卡查看链接改为服务商确认页，目标群成员可读，后台管理员详情仍按角色保护。原卡历史链接不会自动更新。生产SC-064只读接口200，未写业务。证据见 .scratch/my-work-header/provider-group-permission-fix.md。
