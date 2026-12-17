@@ -211,12 +211,12 @@ function ConstructionTransferDialog({ document, refresh }: {
   );
 }
 
-function DebugTransferDialog({ document, refresh }: {
+export function DebugTransferDialog({ document, refresh }: {
   document: DeliveryFieldDocument;
   refresh: () => Promise<void>;
 }) {
   const [staffId, setStaffId] = useState('');
-  const [externalOpen, setExternalOpen] = useState(false);
+  const [direction, setDirection] = useState<'internal' | 'external' | ''>('');
   const cache = useQueryClient();
   const url = '/api/delivery-migrated/debugging/tickets/' + document.ticketId + '/transfer';
   const queryKey = ['delivery-field-debug-transfer', document.ticketId];
@@ -236,7 +236,7 @@ function DebugTransferDialog({ document, refresh }: {
     },
     onSuccess: async direction => {
       setStaffId('');
-      setExternalOpen(false);
+      setDirection('');
       toast.success(direction === 'internal' ? '调试服务商已变更，任务通知已提交' : '外部转派申请已提交');
       await Promise.all([refresh(), cache.invalidateQueries({ queryKey })]);
     },
@@ -256,28 +256,28 @@ function DebugTransferDialog({ document, refresh }: {
           : info?.reason || '未获取到转派原因，请关闭后重试'}</p>
       ) : (
         <>
-          <label className="block space-y-2">
+          <fieldset className="space-y-2" disabled={command.isPending}>
+            <legend className="text-sm font-medium">是否转派给内部调试服务商</legend>
+            <div className="flex flex-wrap gap-4">
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="debug-transfer-direction" checked={direction === 'internal'} onChange={() => { setDirection('internal'); setStaffId(''); }} />是</label>
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="debug-transfer-direction" checked={direction === 'external'} onChange={() => { setDirection('external'); setStaffId(''); }} />否，外部转派</label>
+            </div>
+          </fieldset>
+          {direction === 'internal' && <label className="block space-y-2">
             <span className="text-sm font-medium">新的内部调试服务商</span>
             <OptionSelect
               value={staffId}
+              disabled={command.isPending}
               placeholder="请选择"
               ariaLabel="新的内部调试服务商"
               options={info.internalOptions}
               onChange={setStaffId}
               emptyHint="暂无可选内部调试人员"
             />
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" disabled={command.isPending} aria-expanded={externalOpen} onClick={() => setExternalOpen(value => !value)}>
-              外部转派
-            </Button>
-          </div>
-          {externalOpen && (
+          </label>}
+          {direction === 'external' && (
             <div className="space-y-2 rounded-md border p-3">
               <p className="text-sm">将待办发送到施工组飞书群，由施工组填写新的外部调试服务商。</p>
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" disabled={command.isPending} onClick={() => setExternalOpen(false)}>返回内部转派</Button>
-              </div>
             </div>
           )}
           {info.externalState === 'failed' && <p className="text-sm text-destructive">外部转派通知发送失败，可重试。</p>}
@@ -289,8 +289,8 @@ function DebugTransferDialog({ document, refresh }: {
       </div>
       <div className={footerClass}>
         <CancelButton disabled={command.isPending} />
-        {info?.canTransfer && !transfer.isError && <Button type="button" disabled={(!externalOpen && !staffId) || command.isPending} onClick={() => command.mutate(externalOpen ? 'external' : 'internal')}>
-          {command.isPending ? '正在提交…' : externalOpen ? '确认发送施工组' : '确认内部转派并推送'}
+        {info?.canTransfer && !transfer.isError && <Button type="button" disabled={!direction || (direction === 'internal' && !staffId) || command.isPending} onClick={() => { if (direction) command.mutate(direction); }}>
+          {command.isPending ? '正在提交…' : '确认并推送'}
         </Button>}
       </div>
       <input type="hidden" value={document.revision} readOnly />
