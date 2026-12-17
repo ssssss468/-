@@ -57,6 +57,14 @@ test('接单先保存工单，卡片按钮随后从待接单变为已接单并�
   assert.equal(before.body.elements.at(-1).text.content, '待接单');
   assert.equal(after.body.elements.at(-1).text.content, '已接单');
   assert.deepEqual(before.body.elements.at(-1).behaviors, after.body.elements.at(-1).behaviors);
+  const [links] = before.body.elements.at(-1).behaviors;
+  const desktop = new URL(links.pc_url);
+  assert.equal(desktop.origin, 'https://applink.feishu.cn');
+  assert.equal(desktop.pathname, '/client/web_url/open');
+  assert.equal(desktop.searchParams.get('mode'), 'window');
+  assert.equal(desktop.searchParams.get('url'), links.default_url);
+  assert.equal(new URL(links.ios_url).searchParams.get('url'), links.default_url);
+  assert.equal(links.android_url, links.ios_url);
 });
 
 test('转派先保存新待办和留言，再尝试通知接单人', async () => {
