@@ -1,0 +1,42 @@
+[
+  {
+    "app": "app_17jva2s4uvj",
+    "status": 200,
+    "assets": [
+      {
+        "path": "/app_17jva2s4uvj/b08eb198d8467581f4c2bd327579182506ff4d5a/client/assets/polyfills.js",
+        "status": 200,
+        "hasMobileForm": false,
+        "removedSla": true,
+        "updatedPrompt": false
+      },
+      {
+        "path": "/app_17jva2s4uvj/b08eb198d8467581f4c2bd327579182506ff4d5a/client/assets/index-Gkt9XWV1.js",
+        "status": 200,
+        "hasMobileForm": true,
+        "removedSla": true,
+        "updatedPrompt": true
+      }
+    ]
+  },
+  {
+    "app": "app_17m3k7g91jy",
+    "status": 200,
+    "assets": [
+      {
+        "path": "/app/app_17m3k7g91jy/employee-ui/9ea717a48c615752f650/polyfills.js",
+        "status": 200,
+        "hasMobileForm": false,
+        "removedSla": true,
+        "updatedPrompt": false
+      },
+      {
+        "path": "/app/app_17m3k7g91jy/employee-ui/9ea717a48c615752f650/index-Gkt9XWV1.js",
+        "status": 200,
+        "hasMobileForm": true,
+        "removedSla": true,
+        "updatedPrompt": true
+      }
+    ]
+  }
+]
