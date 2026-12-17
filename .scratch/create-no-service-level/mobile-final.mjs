@@ -1,0 +1,12 @@
+import fs from 'node:fs/promises';
+const t=await useTaskSpace('create-no-service-level-20261217');const p=t.page('p1');
+await p.evaluate(()=>{const w=document.querySelector('#mobile').contentWindow;w.document.querySelector('#cardCreate').click();w.document.querySelector('#fContract').click();});
+await p.waitForFunction(()=>document.querySelector('#mobile').contentDocument.querySelector('#sheetList').innerText.includes('隔离合同'));
+await p.evaluate(()=>{const w=document.querySelector('#mobile').contentWindow;w.document.querySelector('#sheetList .opt').click();const a=w.document.querySelector('#fAddress');a.value='广东省佛山市禅城区祖庙街道隔离地址';a.dispatchEvent(new w.Event('input',{bubbles:true}));});
+await p.waitForFunction(()=>document.querySelector('#mobile').contentDocument.querySelector('#fManager').innerText.includes('隔离负责人'));
+const result=await p.evaluate(()=>{const w=document.querySelector('#mobile').contentWindow,d=w.document;for(const [id,value] of [['fContact','隔离联系人'],['fContactPhone','00000000000']]){const n=d.getElementById(id);n.value=value;n.dispatchEvent(new w.Event('input',{bubbles:true}));}const r={fieldHidden:!d.querySelector('#fSla'),autoLevel:w.buildTicketPayload().source.serviceLevel};d.querySelector('#btnSubmit').click();return r;});
+await p.waitForFunction(()=>document.querySelector('#mobile').contentDocument.querySelector('#successOverlay').classList.contains('show'));
+const last=await p.evaluate(async()=>{const e=await fetch('/__evidence').then(r=>r.json());return e.requests.filter(x=>x.method==='POST'&&x.url.endsWith('/tickets/delivery')).at(-1);});
+if(!result.fieldHidden||last.status!==200||last.data.source.serviceLevel!=='SLA-B')throw Error(JSON.stringify({result,last}));
+const reset=await p.evaluate(()=>{const w=document.querySelector('#mobile').contentWindow;w.resetForm();return {noField:!w.document.querySelector('#fSla'),level:w.buildTicketPayload().source.serviceLevel};});
+await fs.writeFile('C:/Users/AZP-G0568/.codex/worktrees/ais-create-no-service-level/aiservice-src/.scratch/create-no-service-level/mobile.json',JSON.stringify({result,submitted:true,sourceLevel:last.data.source.serviceLevel,reset},null,2));console.log({result,submitted:true,reset});

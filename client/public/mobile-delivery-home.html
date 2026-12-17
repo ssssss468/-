@@ -384,13 +384,6 @@ body[data-client-create="true"] #createEntryGate:not([hidden]){display:block;}
       </div>
 
       <div class="field">
-        <div class="lab">服务等级</div>
-        <button type="button" class="trigger" id="fSla">
-          <span class="val placeholder">请选择服务等级</span><span class="arrow"></span>
-        </button>
-      </div>
-
-      <div class="field">
         <div class="lab">施工要求</div>
         <div class="control readonly-ctx"><input type="text" id="fBuildReq" readonly aria-label="施工要求" /></div>
       </div>
@@ -646,7 +639,6 @@ function loadContractContext(c){
       if (state.contract === c) {
         if (!state.sla && SLA_OPTIONS.indexOf(c.serviceLevel) !== -1) {
           state.sla = c.serviceLevel;
-          setTriggerVal($('fSla'), state.sla);
         }
         $('constructionDates').hidden = !c.needConstruction;
         $('fBuildReq').value = c.needConstruction ? '需施工' : '无需施工';
@@ -1246,8 +1238,6 @@ function pickErpContract(c){
 function applyContract(c){
   state.contract = c;
   state.sla = SLA_OPTIONS.indexOf(c.serviceLevel) !== -1 ? c.serviceLevel : null;
-  if (state.sla) setTriggerVal($('fSla'), state.sla);
-  else clearTrigger($('fSla'), '请选择服务等级');
   setTriggerVal($('fContract'), c.id + ' · ' + c.name);
   $('fContract').classList.remove('invalid');
   // 自动带出：验收要求（其余由 create-context 异步回填；ERP 合同的销售员以姓名展示）
@@ -1261,22 +1251,10 @@ function applyContract(c){
   /* 施工/调试要求只读：合同上下文返回前留空（与 PC 端一致，取空则展示空） */
   $('fBuildReq').value = ''; $('fDebugReq').value = '';
   $('constructionDates').hidden = true;
-  showToast('已选择合同，请补充服务等级');
+  showToast('已选择合同，请补充现场信息');
   /* 实时合同：异步拉 create-context 补全 source（提交真实接口必需） */
   loadContractContext(c);
 }
-
-// 服务等级
-$('fSla').addEventListener('click', function(){
-  sheet.open({
-    title:'选择服务等级',
-    items: SLA_OPTIONS.map(function(s){ return {text:s, selected: state.sla===s}; }),
-    onSelect:function(it){
-      state.sla = it.text;
-      setTriggerVal($('fSla'), it.text);
-    }
-  });
-});
 
 // 服务地址单字段识别（与 PC 端 DeliveryCreateDialog 同口径）：
 // 停止输入 600ms 后自动调 maps/geocode；成功写 state 并显示识别结果，失败显示错误可重试；
@@ -1780,7 +1758,6 @@ function resetForm(){
   $('ticketForm').reset();
   setTriggerVal($('fContract'), ''); clearTrigger($('fContract'), '请选择销售合同');
   clearTrigger($('fSalesman'), '待选择合同');
-  clearTrigger($('fSla'), ''); clearTrigger($('fSla'), '请选择服务等级');
   var ar = $('fAcceptReq');
   ar.value = '';
   $('fAcceptReqHint').textContent = '选合同后自动带出';
