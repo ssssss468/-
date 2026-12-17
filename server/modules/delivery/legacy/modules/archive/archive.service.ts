@@ -286,6 +286,7 @@ const mapStaffRow = (
   commonLocation: row.commonLocation ?? null,
   score: numberOrNull(row.score),
   busyStatus: pickEnum(BUSY_STATUSES, row.busyStatus),
+  platformUserId: row.platformUserId ?? null,
   status: pickRequiredEnum<ActiveStatus>(
     ACTIVE_STATUSES, row.status === 'inactive' ? 'disabled' : row.status, 'active',
   ),
