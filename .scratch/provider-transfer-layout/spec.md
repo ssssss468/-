@@ -1,6 +1,8 @@
 # 服务商转派填写样式与施工入口
 
-Status: in-progress
+Status: done
+
+已开发验证并正式发布，release7720090945144900808 finished @4e0f70c；生产回读及边界见publication.md和production-readback.json。
 
 用户2026-12-17截图：三个转派填写弹窗统一样式，施工服务商也提供转派按钮。
 
