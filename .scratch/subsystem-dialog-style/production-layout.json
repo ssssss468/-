@@ -1,0 +1,126 @@
+{
+  "rows": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "dialog": {
+        "left": 360,
+        "right": 1080,
+        "top": 90.66667175292969,
+        "bottom": 809.3333587646484,
+        "width": 720
+      },
+      "footerBottom": 808.6666717529297,
+      "fields": [
+        {
+          "text": "请选择所属项目",
+          "width": 329.3333435058594,
+          "parentWidth": 329.3333435058594,
+          "height": 44
+        },
+        {
+          "text": "停车收费系统",
+          "width": 325.3333435058594,
+          "parentWidth": 325.3333435058594,
+          "height": 44
+        },
+        {
+          "text": "请选择软件类型",
+          "width": 325.3333435058594,
+          "parentWidth": 325.3333435058594,
+          "height": 44
+        },
+        {
+          "text": "不填写",
+          "width": 325.3333435058594,
+          "parentWidth": 325.3333435058594,
+          "height": 44
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "dialog": {
+        "left": 16,
+        "right": 374,
+        "top": 16,
+        "bottom": 828,
+        "width": 358
+      },
+      "footerBottom": 827.3333587646484,
+      "fields": [
+        {
+          "text": "请选择所属项目",
+          "width": 316.66668701171875,
+          "parentWidth": 316.66668701171875,
+          "height": 44
+        },
+        {
+          "text": "停车收费系统",
+          "width": 316.66668701171875,
+          "parentWidth": 316.66668701171875,
+          "height": 44
+        },
+        {
+          "text": "请选择软件类型",
+          "width": 316.66668701171875,
+          "parentWidth": 316.66668701171875,
+          "height": 44
+        },
+        {
+          "text": "不填写",
+          "width": 316.66668701171875,
+          "parentWidth": 316.66668701171875,
+          "height": 44
+        }
+      ]
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 640
+      },
+      "dialog": {
+        "left": 16,
+        "right": 304,
+        "top": 16,
+        "bottom": 624,
+        "width": 288
+      },
+      "footerBottom": 623.3333587646484,
+      "fields": [
+        {
+          "text": "请选择所属项目",
+          "width": 246.6666717529297,
+          "parentWidth": 246.6666717529297,
+          "height": 44
+        },
+        {
+          "text": "停车收费系统",
+          "width": 246.6666717529297,
+          "parentWidth": 246.6666717529297,
+          "height": 44
+        },
+        {
+          "text": "请选择软件类型",
+          "width": 246.6666717529297,
+          "parentWidth": 246.6666717529297,
+          "height": 44
+        },
+        {
+          "text": "不填写",
+          "width": 246.6666717529297,
+          "parentWidth": 246.6666717529297,
+          "height": 44
+        }
+      ]
+    }
+  ],
+  "businessWrites": 0,
+  "productionCreateSubmitted": false
+}

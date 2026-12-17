@@ -1,0 +1,54 @@
+{
+  "at": "2026-12-17T02:54:07.247Z",
+  "release": "7720100272559508457",
+  "commit": "181ee730f9ef23b96ec532adf549bf3e80b39586",
+  "pageStatus": 200,
+  "assets": [
+    {
+      "path": "/app_17jva2s4uvj/181ee730f9ef23b96ec532adf549bf3e80b39586/client/assets/polyfills.js",
+      "status": 200,
+      "kind": "js",
+      "projectPlaceholder": false,
+      "typePlaceholder": false,
+      "scrollBody": false,
+      "dialogWidth": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/181ee730f9ef23b96ec532adf549bf3e80b39586/client/assets/index-BB7Je0Cq.js",
+      "status": 200,
+      "kind": "js",
+      "projectPlaceholder": true,
+      "typePlaceholder": true,
+      "scrollBody": true,
+      "dialogWidth": true
+    },
+    {
+      "path": "/app_17jva2s4uvj/181ee730f9ef23b96ec532adf549bf3e80b39586/client/assets/rolldown-runtime-Dd_uD5pT.js",
+      "status": 200,
+      "kind": "js",
+      "projectPlaceholder": false,
+      "typePlaceholder": false,
+      "scrollBody": false,
+      "dialogWidth": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/181ee730f9ef23b96ec532adf549bf3e80b39586/client/assets/radix-DmYeULQ6.js",
+      "status": 200,
+      "kind": "js",
+      "projectPlaceholder": false,
+      "typePlaceholder": false,
+      "scrollBody": false,
+      "dialogWidth": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/181ee730f9ef23b96ec532adf549bf3e80b39586/client/assets/index-CHLN7vmr.css",
+      "status": 200,
+      "kind": "css",
+      "projectPlaceholder": false,
+      "typePlaceholder": false,
+      "scrollBody": false,
+      "dialogWidth": false
+    }
+  ],
+  "productionWrites": 0
+}
