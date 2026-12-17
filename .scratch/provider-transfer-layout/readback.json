@@ -1,0 +1,22 @@
+{
+  "release": "7720287355425590208",
+  "commit": "01a97015c61c63443abec82500e0a617b9d726b4",
+  "pageStatus": 200,
+  "assets": [
+    {
+      "path": "/app_17jva2s4uvj/01a97015c61c63443abec82500e0a617b9d726b4/client/assets/polyfills.js",
+      "status": 200,
+      "allowsSameInternal": true,
+      "noSameGuard": true,
+      "constructionNoSameGuard": true
+    },
+    {
+      "path": "/app_17jva2s4uvj/01a97015c61c63443abec82500e0a617b9d726b4/client/assets/index-D-cpPiNo.js",
+      "status": 200,
+      "allowsSameInternal": true,
+      "noSameGuard": true,
+      "constructionNoSameGuard": true
+    }
+  ],
+  "businessWrites": false
+}
