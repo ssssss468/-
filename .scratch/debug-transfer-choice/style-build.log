@@ -1,0 +1,32 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+vite v8.4.3 building client environment for production...
+transforming...
+(node:23492) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/AZP-G0568/.codex/worktrees/ais-debug-transfer-choice/aiservice-src/tailwind.config.ts?id=1797509220147 is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to \\?\C:\Users\AZP-G0568\.codex\worktrees\ais-debug-transfer-choice\aiservice-src\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✓ 6465 modules transformed.
+rendering chunks...
+
+ WARN  inlineDynamicImports option is ignored because codeSplitting: false is set.
+
+[miaoda-polyfill] generated assets/polyfills.js (53KB)
+computing gzip size...
+dist/client/routes.json                              1.97 kB │ gzip:     0.36 kB
+dist/client/client/index.html                        5.59 kB │ gzip:     2.08 kB
+dist/client/assets/polyfills.js                     54.40 kB
+dist/client/assets/index-D-bCLlVo.css              303.16 kB │ gzip:    48.14 kB
+dist/client/assets/rolldown-runtime-9C0vUP4u.js      1.16 kB │ gzip:     0.64 kB
+dist/client/assets/radix-DO4M3vPE.js               168.37 kB │ gzip:    51.60 kB │ map:    840.90 kB
+dist/client/assets/index-OIPRXvfX.js             3,441.31 kB │ gzip: 1,049.80 kB │ map: 15,096.58 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+[INEFFECTIVE_DYNAMIC_IMPORT] D:/workbuddy数据/艾服务开发/aiservice-src/node_modules/.pnpm/@lark-apaas+client-toolkit@_ebe5694ecc3cf254be222f83fa63d654/node_modules/@lark-apaas/client-toolkit/lib/apis/utils/getAxiosForBackend.js is dynamically imported by client/src/delivery/legacy/pages/m/MTicketPage.tsx but also statically imported by client/src/api/service-center.ts, client/src/api/work-orders.ts, client/src/delivery/ConstructionReviewPage.tsx, client/src/delivery/DebuggingAssistAssignmentPage.tsx, client/src/delivery/DebuggingAssistTriggerPage.tsx, ..., dynamic import will not move module into another chunk.
+
+✓ built in 9.03s

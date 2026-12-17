@@ -1,0 +1,134 @@
+[
+  {
+    "width": 320,
+    "dialogWidth": 288,
+    "left": 16,
+    "right": 304,
+    "font": "20px",
+    "choices": [
+      {
+        "height": 77.72917175292969,
+        "width": 246.6666717529297,
+        "selected": true
+      },
+      {
+        "height": 77.72917175292969,
+        "width": 246.6666717529297,
+        "selected": false
+      }
+    ],
+    "overflow": false,
+    "hasSelect": true,
+    "selected": 0
+  },
+  {
+    "width": 320,
+    "dialogWidth": 288,
+    "left": 16,
+    "right": 304,
+    "font": "20px",
+    "choices": [
+      {
+        "height": 77.72917175292969,
+        "width": 246.6666717529297,
+        "selected": false
+      },
+      {
+        "height": 77.72917175292969,
+        "width": 246.6666717529297,
+        "selected": true
+      }
+    ],
+    "overflow": false,
+    "hasSelect": false,
+    "selected": 1
+  },
+  {
+    "width": 390,
+    "dialogWidth": 358,
+    "left": 16,
+    "right": 374,
+    "font": "20px",
+    "choices": [
+      {
+        "height": 77.72917175292969,
+        "width": 316.66668701171875,
+        "selected": true
+      },
+      {
+        "height": 77.72917175292969,
+        "width": 316.66668701171875,
+        "selected": false
+      }
+    ],
+    "overflow": false,
+    "hasSelect": true,
+    "selected": 0
+  },
+  {
+    "width": 390,
+    "dialogWidth": 358,
+    "left": 16,
+    "right": 374,
+    "font": "20px",
+    "choices": [
+      {
+        "height": 77.72917175292969,
+        "width": 316.66668701171875,
+        "selected": false
+      },
+      {
+        "height": 77.72917175292969,
+        "width": 316.66668701171875,
+        "selected": true
+      }
+    ],
+    "overflow": false,
+    "hasSelect": false,
+    "selected": 1
+  },
+  {
+    "width": 1440,
+    "dialogWidth": 560,
+    "left": 440,
+    "right": 1000,
+    "font": "20px",
+    "choices": [
+      {
+        "height": 77.72917175292969,
+        "width": 249.33334350585938,
+        "selected": true
+      },
+      {
+        "height": 77.72917175292969,
+        "width": 249.33334350585938,
+        "selected": false
+      }
+    ],
+    "overflow": false,
+    "hasSelect": true,
+    "selected": 0
+  },
+  {
+    "width": 1440,
+    "dialogWidth": 560,
+    "left": 440,
+    "right": 1000,
+    "font": "20px",
+    "choices": [
+      {
+        "height": 77.72917175292969,
+        "width": 249.33334350585938,
+        "selected": false
+      },
+      {
+        "height": 77.72917175292969,
+        "width": 249.33334350585938,
+        "selected": true
+      }
+    ],
+    "overflow": false,
+    "hasSelect": false,
+    "selected": 1
+  }
+]

@@ -12,6 +12,7 @@ const info = {revision: 7, canTransfer: true, internalOptions: [{id:'new-person'
 function load(relative) {
  const file=path.join(root,relative), m=new Module(file,module);m.paths=module.paths;
  m.require=name=>{
+  if(name.endsWith('.css'))return {};
   if(name==='react')return {...React,useState:()=>[values[stateIndex++],()=>{}]};
   if(name==='@tanstack/react-query')return {useQuery:()=>({data:info}),useMutation:options=>{mutation=options;return {mutate:value=>requests.push(value),isPending:false};},useQueryClient:()=>({})};
   if(name.includes('getAxiosForBackend'))return {axiosForBackend:{post:async(...args)=>requests.push(args)}};
