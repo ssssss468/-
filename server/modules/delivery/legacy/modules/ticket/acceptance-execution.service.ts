@@ -12,8 +12,9 @@ import { gridManagerId } from './grid-manager';
 const ONLINE_ASSIGNEE='1879439246345450';
 const prefix='delivery-acceptance-task:',key=(id:string)=>prefix+id;
 const draftKey=(id:string)=>'delivery-acceptance-draft:'+id;
+const amendmentKey=(id:string)=>'delivery-acceptance-amendment:'+id;
 type Plan={requirement:'online'|'offline_customer';userId:string;staffId:string|null;name:string};
-type Job=Plan & {state:'pending'|'complete';card:'pending'|'sending'|'sent'|'failed';attempts:number;nextAttemptAt?:string;messageId?:string;error?:string;note:string;submittedAt?:string;submittedFiles?:AcceptanceDocument['files']};
+type Job=Plan & {state:'pending'|'complete';card:'pending'|'sending'|'sent'|'failed';attempts:number;nextAttemptAt?:string;messageId?:string;error?:string;note:string;submittedAt?:string;submittedFiles?:AcceptanceDocument['files'];submissionHistory?:AcceptanceDocument['submissionHistory']};
 @Injectable()
 export class AcceptanceExecutionService {
   private timer?: ReturnType<typeof setInterval>;
@@ -82,13 +83,20 @@ export class AcceptanceExecutionService {
     const [row]=await this.db.select().from(ticket).where(eq(ticket.id,id));
     if(!row||row.ticketType!=='delivery')throw new BadRequestException('工单不存在');
     const fields=await this.fields.get(id);
-    const canSubmit=!!saved&&isAssignedEmployee(job,user)&&job.state==='pending'&&row.currentNode==='acceptance'&&row.status==='pending_acceptance';
+    const canAmend=!!saved&&isAssignedEmployee(job,user)&&job.state==='complete'&&row.currentNode==='acceptance'&&row.status==='completed';
+    const canSubmit=canAmend||!!saved&&isAssignedEmployee(job,user)&&job.state==='pending'&&row.currentNode==='acceptance'&&row.status==='pending_acceptance';
     const canPrepare=isAssignedEmployee(job,user)&&job.state==='pending'&&row.currentNode==='debugging'&&['pending_subsystem','pending_debugging','pending_accept','accepted','appointed','in_progress','pending_customer_acceptance','pending_internal_acceptance'].includes(row.status);
     const [draft]=!saved?await this.db.select().from(sysParam).where(eq(sysParam.paramKey,draftKey(id))):[];
+    const [amendment]=saved&&job.state==='complete'?await this.db.select().from(sysParam).where(eq(sysParam.paramKey,amendmentKey(id))):[];
+    const amendmentValue=amendment?JSON.parse(amendment.paramValue) as {files?:AcceptanceDocument['files'];note?:string}:{};
+    const hasDraft=!manager&&Array.isArray(amendmentValue.files);
     return {ticketId:id,ticketNo:row.ticketNo,projectName:fields.projectName,requirement:job.requirement,
       assigneeName:job.name,revision:row.deliveryRevision,state:job.state,started:!!saved,
       canEdit:canSubmit||canPrepare,canSubmit,
-      submittedAt:job.submittedAt,files:readDeliveryFieldValues(row.deliveryFields).acceptanceFiles,note:draft?JSON.parse(draft.paramValue).note??'':job.note};
+      submittedAt:job.submittedAt,
+      files:hasDraft?amendmentValue.files!:readDeliveryFieldValues(row.deliveryFields).acceptanceFiles,
+      note:hasDraft?amendmentValue.note??'':draft?JSON.parse(draft.paramValue).note??'':job.note,
+      hasDraft,submissionHistory:job.submissionHistory??[]};
   }
   async command(id:string,input:unknown,user:string){
     const parsed=acceptanceCommand.safeParse(input);
@@ -112,27 +120,42 @@ export class AcceptanceExecutionService {
       return this.get(id,user);
     }
     const initial=await this.job(id);
-    if(initial.job.state==='complete'){
-      if(body.action==='submit'&&JSON.stringify(initial.job.submittedFiles)===JSON.stringify(body.files)&&initial.job.note===body.note)return doc;
-      throw new ConflictException('验收已完成，不能更改已提交资料');
-    }
     if(!doc.canEdit)throw new BadRequestException('当前验收节点不可办理');
+    const amending=initial.job.state==='complete';
+    if(amending&&!doc.hasDraft&&body.action==='submit'&&JSON.stringify(initial.job.submittedFiles)===JSON.stringify(body.files)&&initial.job.note===body.note)return doc;
     if(body.action==='submit'&&!doc.canSubmit)throw new BadRequestException('尚未进入验收阶段，仅可上传和暂存附件');
     if(body.revision!==doc.revision)throw new ConflictException('工单已更新，请刷新后再提交');
     if(body.action==='submit'&&!body.files.length)throw new BadRequestException('请上传验收附件后提交');
     for(const file of body.files)if(!file.filePath.startsWith('delivery-acceptance/'+id+'/')&&!file.filePath.startsWith('delivery/'+id+'/'))throw new BadRequestException('附件必须上传到本工单验收目录');
     await this.db.transaction(async tx=>{
       const [row]=await tx.select().from(ticket).where(eq(ticket.id,id)).for('update');
+      if(!row)throw new ConflictException('工单已流转或资料已更新，请刷新');
       const {job}=initial;
       const now=new Date();
-      const updated=await tx.update(ticket).set({deliveryFields:{...readDeliveryFieldValues(row.deliveryFields),acceptanceFiles:body.files},deliveryRevision:doc.revision+1,updatedBy:user,updatedAt:now,
-        ...(body.action==='submit'?{status:'completed',acceptAt:now,closedAt:now}:{})})
-        .where(and(eq(ticket.id,id),eq(ticket.currentNode,'acceptance'),eq(ticket.status,'pending_acceptance'),eq(ticket.deliveryRevision,body.revision))).returning({id:ticket.id});
+      const updated=await tx.update(ticket).set({
+        ...(!(amending&&body.action==='save')?{deliveryFields:{...readDeliveryFieldValues(row.deliveryFields),acceptanceFiles:body.files}}:{}),
+        deliveryRevision:doc.revision+1,updatedBy:user,updatedAt:now,
+        ...(body.action==='submit'&&!amending?{status:'completed',acceptAt:now,closedAt:now}:{})})
+        .where(and(eq(ticket.id,id),eq(ticket.currentNode,'acceptance'),eq(ticket.status,amending?'completed':'pending_acceptance'),eq(ticket.deliveryRevision,body.revision))).returning({id:ticket.id});
       if(!updated.length)throw new ConflictException('工单已流转或资料已更新，请刷新');
-      const saved=await tx.update(sysParam).set({paramValue:JSON.stringify({...job,note:body.note,...(body.action==='submit'?{state:'complete',submittedAt:now.toISOString(),submittedFiles:body.files}:{})}),updatedAt:now,updatedBy:user})
+      const history=amending&&body.action==='submit'&&job.submittedAt
+        ?[...(job.submissionHistory??[]),{submittedAt:job.submittedAt,files:job.submittedFiles??readDeliveryFieldValues(row.deliveryFields).acceptanceFiles,note:job.note}]
+        :job.submissionHistory;
+      const saved=await tx.update(sysParam).set({paramValue:JSON.stringify({...job,
+        ...(!(amending&&body.action==='save')?{note:body.note}:{}),
+        ...(body.action==='submit'?{state:'complete',submittedAt:now.toISOString(),submittedFiles:body.files,submissionHistory:history}:{})}),updatedAt:now,updatedBy:user})
         .where(and(eq(sysParam.paramKey,key(id)),eq(sysParam.paramValue,initial.row.paramValue))).returning({id:sysParam.id});
       if(!saved.length)throw new ConflictException('验收任务已更新，请刷新');
-      await tx.insert(ticketLog).values({ticketId:id,operator:user,action:'delivery_acceptance_'+body.action,content:body.action==='submit'?'验收资料提交成功，验收节点已完成':'保存验收资料（未提交，不推进节点）'});
+      if(amending&&body.action==='save'){
+        const draftValue=JSON.stringify({files:body.files,note:body.note});
+        await tx.insert(sysParam).values({paramKey:amendmentKey(id),paramValue:draftValue,createdBy:user}).onConflictDoNothing();
+        await tx.update(sysParam).set({paramValue:draftValue,updatedAt:now,updatedBy:user}).where(eq(sysParam.paramKey,amendmentKey(id)));
+      }else if(amending){
+        await tx.update(sysParam).set({paramValue:'{}',updatedAt:now,updatedBy:user}).where(eq(sysParam.paramKey,amendmentKey(id)));
+      }
+      await tx.insert(ticketLog).values({ticketId:id,operator:user,action:'delivery_acceptance_'+body.action,
+        content:amending?(body.action==='submit'?'验收资料再次提交成功，历史提交已保留，工单保持已完成':'暂存验收修改（未再次提交，原提交资料保留）'):
+          body.action==='submit'?'验收资料提交成功，验收节点已完成':'保存验收资料（未提交，不推进节点）'});
     });
     return this.get(id,user);
   }
