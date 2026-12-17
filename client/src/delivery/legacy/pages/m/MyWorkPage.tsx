@@ -9,6 +9,7 @@ import {deliveryRequirementVisibility} from '@shared/delivery-source/requirement
 import {mobileTaskProgress} from '@shared/delivery-source/mobile-task-progress';
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@client/src/delivery/legacy/components/ui/dialog';
 import AcceptanceExecutionPanel from './components/AcceptanceExecutionPanel';
+import MobileAdminWorkPage from './MobileAdminWorkPage';
 import {useEffect,useRef,useState} from 'react';import {Link,useNavigate,useParams,useSearchParams} from 'react-router-dom';import {useQuery,useQueryClient} from '@tanstack/react-query';import {axiosForBackend as http} from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';import type {TicketDetail} from '@shared/delivery-source/api.interface';import {Button} from '@client/src/delivery/legacy/components/ui/button';import {Input} from '@client/src/delivery/legacy/components/ui/input';import BriefingPanel from './components/BriefingPanel';import ConstructionExecutionPanel from '../ticket-detail/ConstructionExecutionPanel';import DebuggingExecutionPanel from './components/DebuggingExecutionPanel';import {getErrorMessage} from '@client/src/delivery/legacy/utils/api-error';
 interface Work{ sceneLabel?:string;sceneId?:string;id:string;ticketNo:string;projectName:string|null;serviceAddress:string|null;createdAt:string;tasks:{id:string;label:string;complete?:boolean;progress?:string;skipped?:boolean}[];context:TicketDetail;info?:MobileWorkInfo; }
 interface MobileIdentity {userId:string;staffId:string|null;staffName:string|null;canManage:boolean;}
@@ -57,6 +58,8 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
  });
  // A new mount verifies the platform identity before displaying cached task data.
  const identityReady=!!review||(identity.isSuccess&&identity.isFetchedAfterMount&&!identity.isFetching);
+ const executionLink=!!task||!!category;
+ const adminView=!review&&!!identity.data?.canManage&&!executionLink;
  const query=useQuery({
    queryKey:['my-work',review?'review':identity.data?.userId,id,review?.sceneId,review?.role],
    queryFn:async()=>{
@@ -67,8 +70,9 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
      }
      return (await http.get<Work|Work[]>('/api/delivery-migrated/mobile-work'+(id?'/'+id:''))).data;
    },
-   enabled:identityReady,retry:false,refetchOnWindowFocus:guard?false:'always',refetchOnMount:'always',refetchInterval:id&&!guard?10000:false,
+   enabled:identityReady && !adminView,retry:false,refetchOnWindowFocus:guard?false:'always',refetchOnMount:'always',refetchInterval:id&&!guard?10000:false,
  });
+ const adminFallback=!review&&!!identity.data?.canManage&&executionLink&&identityReady&&query.isError;
  async function refreshList(){
    if(id)return;
    if(review){await query.refetch();return;}
@@ -91,8 +95,8 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
  },[id,keyword,project,address,filterType,progress,params,setParams]);
  const info=params.get('view')==='info';
  useEffect(()=>{scrollPage.current?.scrollTo({top:0});},[id,info]);
- const list=identityReady&&!query.isError&&Array.isArray(query.data)?query.data.map(visibleWork).filter(w=>w.tasks.length):[];
- const work=identityReady&&!query.isError&&query.data&&!Array.isArray(query.data)?visibleWork(query.data):null;
+ const list=identityReady&&!adminView&&!query.isError&&Array.isArray(query.data)?query.data.map(visibleWork).filter(w=>w.tasks.length):[];
+ const work=identityReady&&!adminView&&!query.isError&&query.data&&!Array.isArray(query.data)?visibleWork(query.data):null;
  const selected=work?preferredTask(work.tasks,task,category):undefined;
  const unavailableTask=!!work&&(task?!work.tasks.some(item=>item.id===task):!!category&&!work.tasks.some(item=>belongs(item.id,category)));
  function setTask(nextTask:string) {
@@ -139,11 +143,13 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    <p className="flex items-start gap-1 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden/>{w.serviceAddress||'未填写地址'}</p>
    {deliveryRequirementVisibility(w.info??{}).construction&&w.info?.plannedConstructionStart&&<p className="flex items-start gap-1 text-sm text-muted-foreground"><Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden/>计划施工 {new Date(w.info.plannedConstructionStart).toLocaleString('zh-CN',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}</p>}
  </>;
+ if (identityReady && (adminView||adminFallback)) return <MobileAdminWorkPage userId={identity.data!.userId}/>;
  return <main ref={scrollPage} className={'delivery-mobile work-page mx-auto min-h-screen w-full min-w-0 space-y-3 '+(id?'max-w-4xl':'max-w-xl')}>
    <header className="flex flex-wrap items-center justify-between gap-2">
      {!id&&!review&&<Link to="/delivery/m/start" aria-label="返回客户端首页" className="inline-flex min-h-11 min-w-11 items-center justify-center text-primary"><ChevronLeft size={20}/></Link>}
      {id&&<Link onClick={e=>{if(guard){e.preventDefault();requestLeave(()=>navigate(workLink()));}}} to={workLink()} className="inline-flex min-h-11 items-center text-sm text-primary"><ChevronLeft size={18}/>返回我的工单</Link>}
      <h1 className={id?'text-base font-semibold':'flex-1 text-xl font-semibold'}>{id?(info?'工单详情':'我的任务'):'我的工单'}</h1>
+     {id&&!review&&identity.data?.canManage&&<Link onClick={e=>{if(guard){e.preventDefault();requestLeave(()=>navigate('/delivery/m/work/'+encodeURIComponent(id)));}}} to={'/delivery/m/work/'+encodeURIComponent(id)} className="inline-flex min-h-11 items-center text-sm text-primary">管理工单</Link>}
      {!id&&identityReady&&!query.isLoading&&!query.isError&&<span role="status" className="text-sm text-muted-foreground">共 {filtered.length} 条</span>}
      {!id&&<Button variant="ghost" aria-label="刷新工单" title="刷新工单" className="min-h-11 min-w-11 shrink-0" disabled={query.isFetching||!review&&identity.isFetching} onClick={()=>void refreshList()}><RefreshCw size={18}/></Button>}
    </header>
