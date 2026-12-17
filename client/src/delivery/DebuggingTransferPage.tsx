@@ -16,6 +16,7 @@ export default function DebuggingTransferPage() {
 
 function DebuggingTransferContent({ id, requestId }: { id?: string; requestId?: string }) {
   const [staffId, setStaffId] = useState('');
+  const [staffKeyword, setStaffKeyword] = useState('');
   const [projectListId, setProjectListId] = useState<string | null>(null);
   const cache = useQueryClient();
   const queryKey = ['external-debugging-transfer', id, requestId];
@@ -40,6 +41,7 @@ function DebuggingTransferContent({ id, requestId }: { id?: string; requestId?: 
   const doc = info.data;
   const selectedProjectListId = projectListId ?? doc?.selectedDebugProjectListId ?? '';
   const selectedFile = doc?.projectListOptions.find(file => file.id === selectedProjectListId);
+  const staffOptions = (doc?.options ?? []).filter(person => !staffKeyword.trim() || person.name.toLocaleLowerCase().includes(staffKeyword.trim().toLocaleLowerCase()));
   const busy = info.isFetching || submit.isPending;
   const canSubmit = !!doc?.options.some(person => person.id === staffId) && !!selectedFile && !busy;
   return <main className="mx-auto min-w-0 max-w-2xl space-y-4 p-4 [overflow-wrap:anywhere]">
@@ -82,13 +84,14 @@ function DebuggingTransferContent({ id, requestId }: { id?: string; requestId?: 
       }}>
         <label className="block space-y-1 text-sm">
           <span>新的外部调试服务商</span>
+          <Input aria-label="搜索外部调试服务商" placeholder="输入姓名搜索" value={staffKeyword} onChange={event => setStaffKeyword(event.target.value)} disabled={busy} />
           <Select value={staffId} onValueChange={setStaffId} disabled={busy}>
             <SelectTrigger className="h-auto min-h-11 w-full min-w-0 whitespace-normal text-left sm:min-h-9 [&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:break-words" aria-label="新的外部调试服务商">
               <SelectValue placeholder="请选择" />
             </SelectTrigger>
             <SelectContent className="w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)]">
               <SelectItem value="">请选择</SelectItem>
-              {doc.options.map(person => <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" key={person.id} value={person.id}>{person.name}</SelectItem>)}
+              {staffOptions.map(person => <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" key={person.id} value={person.id}>{person.name}</SelectItem>)}
             </SelectContent>
           </Select>
         </label>
