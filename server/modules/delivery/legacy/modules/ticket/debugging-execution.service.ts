@@ -209,7 +209,9 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   }
   if(!doc.canEdit)throw new ForbiddenException('仅本工单调试执行人员可填写');
   if(normalizeDebugMode(doc.fields.debugMode)!=='onsite')throw new BadRequestException('当前工单无需调试或调试要求不正确');
-  if(!['pending_debugging','pending_debug_approval','pending_subsystem','pending_accept','accepted','appointed','in_progress'].includes(row.status)||state.receiptAt)throw new BadRequestException('调试资料已提交，当前只可查看');
+  if(['completed','closed','cancelled'].includes(row.status))throw new BadRequestException('工单已结束，调试资料仅可查看');
+  const resubmissionAllowed=!state.receiptAt||['save','task','receipt'].includes(cmd.action);
+  if(!['pending_debugging','pending_debug_approval','pending_subsystem','pending_accept','accepted','appointed','in_progress','pending_internal_acceptance','pending_customer_acceptance'].includes(row.status)||!resubmissionAllowed)throw new BadRequestException('调试资料已提交，当前只可查看');
   if(!preparationSave&&['depart','sign','save','temporary','task','receipt'].includes(cmd.action)){
    await this.readinessService?.requireReady(row);
    if(!doc.fields.values.subsystemIds.length)throw new BadRequestException('请先在当前调试任务中关联子系统，再开始调试执行');
@@ -243,6 +245,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
    if(!state.appointmentAt)throw new BadRequestException('请先填写预约上门时间');
    if(cmd.file)this.file(id,cmd.file.filePath);const address=await resolveCheckinAddress(cmd.longitude,cmd.latitude);state.visits.push({arrivalSource:'location',id:state.pendingDeparture?.visitId??randomUUID(),departure:state.pendingDeparture?.point,departedAt:state.departedAt,at:now,longitude:cmd.longitude,latitude:cmd.latitude,address,staffId:actor!.id,userId,outAt:null,outFile:null,signFile:cmd.file??null});delete state.pendingDeparture;
   }  else if(cmd.action==='receipt'){
+   if(state.submittedVisitCount!==undefined&&state.submittedVisitCount>state.visits.length)throw new BadRequestException('已提交到访记录不可修改，请刷新后重试');
    if(!active||active.outAt)throw new BadRequestException('请先调试签到');
    if(doc.templateChanges?.length)throw new BadRequestException('设备调试资料模板已更新，请核对后重新提交设备调试');
    // 客户评价（acceptance）不再人工提交，由客户扫码提交后自动完成；回单校验只看前三项任务。
@@ -274,7 +277,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
    this.normalizeInspectionNotes(cmd.draft.values,doc.inspectionContext?.checklistStatus!=='not_applicable');
    // 任何资料修改均清除阶段完成标记，防止旧的“完成”标记覆盖新内容。
    state.done=state.done.filter(t=>debugTaskData(t,state.draft,doc.fields.source.acceptanceRequirement)===debugTaskData(t,cmd.draft,doc.fields.source.acceptanceRequirement));state.draft=cmd.draft;
-   if(cmd.action==='task'){if(cmd.task==='acceptance')throw new BadRequestException('客户评价由客户扫码提交后自动完成，无需人工提交');const errors=debuggingTaskErrors(cmd.task,state.draft,doc.fields.values.subsystemIds,doc.fields.source.acceptanceRequirement,doc.inspectionContext);if(errors.length)throw new BadRequestException('请补齐：'+errors.join('、'));if(cmd.task==='devices'){this.photoErrors(doc,state);state.deviceTemplates=captureDeviceTemplates(doc.fields.subsystems);}state.done=[...new Set([...state.done,cmd.task])];}
+   if(cmd.action==='task'){if(cmd.task==='acceptance')throw new BadRequestException('客户评价由客户扫码提交后自动完成，无需人工提交');const errors=debuggingTaskErrors(cmd.task,state.draft,doc.fields.values.subsystemIds,doc.fields.source.acceptanceRequirement,doc.inspectionContext);if(errors.length)throw new BadRequestException('请补齐：'+errors.join('、'));if(cmd.task==='devices'){this.photoErrors(doc,state);state.deviceTemplates=captureDeviceTemplates(doc.fields.subsystems);}state.done=[...new Set([...state.done,cmd.task])];if(state.submittedVisitCount!==undefined)state.submittedVisitCount=Math.min(state.submittedVisitCount,state.visits.length);}
   }
   if(cmd.action==='save'){
    if(cmd.requestId&&!cmd.summary)throw new BadRequestException('请填写本次完成情况');

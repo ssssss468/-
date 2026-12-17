@@ -70,7 +70,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  if(query.isLoading)return <p>正在读取调试资料…</p>;
  if(!doc||!state)return <div className="rounded-xl border p-4"><p>{getErrorMessage(query.error,'调试资料读取失败')}</p><Button onClick={()=>void query.refetch()}>重试</Button></div>;
  if(!requiresDebugging)return <section className="space-y-3 rounded-xl border bg-background p-4"><h3 className="font-semibold">调试执行情况</h3><p>{normalizeDebugMode(doc.fields.debugMode)==='none'?'本工单无需调试，调试任务已跳过。':'调试要求未确认，当前不可办理。'}</p></section>;
- const editable=!readOnly&&doc.canEdit&&!state.receiptAt&&['pending_debugging','pending_subsystem','pending_debug_approval','pending_accept','accepted','appointed','in_progress'].includes(doc.status);
+ const editable=!readOnly&&doc.canEdit&&!['completed','closed','cancelled'].includes(doc.status)&&['pending_debugging','pending_subsystem','pending_debug_approval','pending_accept','accepted','appointed','in_progress','pending_internal_acceptance','pending_customer_acceptance'].includes(doc.status);
  const readinessBlocked = debuggingReadinessBlocked(doc);
  const constructionApplicable = doc.inspectionContext?.checklistStatus !== 'not_applicable';
  const needsCheckin = requiresDebugging&&(!active||!!active.outAt);
@@ -114,7 +114,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const submitReceipt = () => {
   if (!editable || mutation.isPending || busy || operatorSaving) return;
   const issues = receiptIssues();
-  if (issues.length) { setSubmitMissing(issues); return; }
+  setSubmitMissing(issues);
   command({action:'receipt'});
  };
  const completeTask = () => {
@@ -230,11 +230,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    <p className="text-xs text-muted-foreground">这些附件已保留在原记录中，可继续查看。当前设备调试按软件系统对应的资料要求核对。</p>
    {preservedTemplateFiles.map(file=><div key={file.filePath} className="py-1"><TicketAttachment name={file.name} url={file.url}/></div>)}
   </details>}
-  <Button variant="outline" className="min-h-11 w-full justify-between" disabled={processing}
-    onClick={()=>goToTask('acceptance')}>
-    <span>查看调试客户评价</span>
-    <span>{state.customerAt?'已提交':state.receiptAt?'待客户扫码':'待提交回单'}</span>
-  </Button>
   {dirty&&<p role="status" className="text-sm text-amber-700">当前修改尚未保存。</p>}
   <nav ref={stepNav} aria-label="服务进度，可左右滑动" className="work-steps debugging-steps grid grid-cols-4 gap-1 pb-1">
    {progressNodes.map((node,index)=>{
