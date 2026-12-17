@@ -163,7 +163,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    {query.isError&&<div role="alert">{getErrorMessage(query.error,'读取失败')} <Button variant="outline" disabled={query.isFetching} onClick={()=>void query.refetch()}>重新加载</Button></div>}
    {unavailableTask&&!info&&<p role="alert" className="rounded border p-3 text-sm">链接指定的任务已失效或不属于本人，当前显示本人可查看的任务。请选择需要办理的任务。</p>}
    {!id&&<>
-     <div className="work-filters grid grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+     <div className="delivery-work-filters">
        <label className="block min-w-0 space-y-1">
          <span className="block text-xs text-muted-foreground">任务类型</span>
          <select aria-label="任务类型" className="h-9 w-full rounded-lg border bg-background px-2 text-sm" value={filterType} onChange={e=>{const type=e.target.value as TaskType|'';setFilterType(type);setProgress('');}}>
@@ -178,7 +178,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
            {filterType&&mobileTaskProgress(filterType).map(v=><option key={v}>{v}</option>)}
          </select>
        </label>
-       <Button variant="outline" className="col-span-2 h-9 bg-background sm:col-span-1" onClick={()=>{setDraft({keyword,project,address});setExpanded(true);}}><SlidersHorizontal/>筛选</Button>
+       <Button variant="outline" className="bg-background" onClick={()=>{setDraft({keyword,project,address});setExpanded(true);}}><SlidersHorizontal/>筛选</Button>
      </div>
      {activeFilters.length>0&&<div className="flex items-center justify-between gap-2 text-sm">
        <span>{[keyword&&'编号 '+keyword,project&&'项目 '+project,address&&'地址 '+address,filterType&&`任务类型 ${taskTypeLabel}`,progress].filter(Boolean).join(' · ')}</span>
