@@ -6,6 +6,7 @@ import { DeliveryBotService } from './delivery-bot.service';
 import { providerAssignmentGroup } from './provider-assignment-group';
 import { staff, sysParam, ticket, ticketLog } from './legacy/database/schema';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
+import { assistBlockedReason } from '@shared/delivery-source/assist-eligibility';
 
 const prefix = 'delivery-debug-notification:';
 const key = (id: string, staffId: string) => prefix + id + ':' + (staffId || 'unassigned');
@@ -243,14 +244,17 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
           : current.debugStaffId;
       const staffChanged = job.kind !== 'assist-dispatch' && expectedStaffId !== job.staffId;
       // 协助调试任务只认工单当前的协助调试服务商；改派后旧任务取消。
-      if (!row || row.ticketType !== 'delivery' || !row.projectId ||
+      const isAssist = job.kind === 'assist' || job.kind === 'assist-dispatch';
+      const invalid = isAssist
+        ? (!row || !!assistBlockedReason(row))
+        : (!row || row.ticketType !== 'delivery' || !row.projectId ||
           (isConstructionTransfer
             ? (row.currentNode !== 'construction' ||
               !['pending_dispatch','pending_construction','pending_accept','accepted','appointed','in_progress'].includes(row.status))
             : (row.dispatchMode === 'none' || !['construction','debugging'].includes(row.currentNode ?? ''))) ||
           row.dispatchMode === 'none' || !['construction','debugging'].includes(row.currentNode ?? '') ||
-          ['pending_dispatch','pending_project','completed', 'closed', 'cancelled'].includes(row.status) ||
-          staffChanged) {
+          ['pending_dispatch','pending_project','completed', 'closed', 'cancelled'].includes(row.status));
+      if (invalid || staffChanged || !row) {
         job.state = 'cancelled';
       } else if (job.kind === 'assist-dispatch') {
         const chatId = await providerAssignmentGroup(this.db);

@@ -21,6 +21,7 @@ type AssistInfo = {
   ticketId: string;
   revision: number;
   canAssist: boolean;
+  assistBlockedReason?: string;
   debugStaffName: string | null;
   assistDebugStaffName: string | null;
   options: Option[];
@@ -250,7 +251,7 @@ function AssistTransferDialog({ document, refresh }: {
       </DialogHeader>
       {info.isLoading ? <p className="text-sm text-muted-foreground">正在读取协助派单信息…</p> : null}
       {info.isError || !info.data?.canAssist ? (
-        <p className="text-sm text-destructive">{getErrorMessage(info.error, '当前状态不可指派协助调试服务商')}</p>
+          <p role="alert" className="text-sm text-destructive">{getErrorMessage(info.error, info.data?.assistBlockedReason || '无法确认协助调试指派条件，请刷新后重试')}</p>
       ) : (
         <>
           <label className="block space-y-2">
