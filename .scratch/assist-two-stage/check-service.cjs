@@ -136,7 +136,7 @@ function fixture(){
   stale.data.staff[1].status='inactive';
   await assert.rejects(stale.assign(request1),/启用中的实际执行人员/);checks++;
   stale.data.ticket[0].status='completed';
-  await assert.rejects(stale.trigger(request2),/不可发起/);checks++;
+  await assert.rejects(stale.trigger(request2),/工单已完成，不能指派协助调试服务商/);checks++;
   const groupFallback=fixture();
   groupFallback.data.staff[0].platformUserId=null;
   await groupFallback.notifications.queueCurrent('order','operator');
