@@ -1,0 +1,2 @@
+import fs from 'node:fs/promises';const task=await useTaskSpace('施工调试客户评价二维码-20261217'),page=task.page('p1');
+await fs.writeFile('C:/Users/AZP-G0568/.codex/worktrees/ais-customer-rating-qr/aiservice-src/.scratch/customer-evaluation-qr/online-baseline.json',JSON.stringify(await page.evaluate(()=>({url:location.href,loginRequired:document.body.textContent.includes('微信扫码登录'),synced:false})),null,2));
