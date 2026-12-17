@@ -12,7 +12,7 @@ import { NodeCompletionStatus } from '../../ticket-detail/NodeCompletionStatus';
 import {debuggingSubmitErrors,debuggingNodeComplete} from '@shared/delivery-source/task-submit-validation';
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
-import { useEffect,useRef,useState } from 'react';
+import { useEffect,useRef,useState, type ReactNode } from 'react';
 import { useQuery,useMutation,useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { customerPageUrl as resolveAppUrl } from '@client/src/employee-auth/employee-links';
@@ -30,7 +30,7 @@ import { CheckinAction } from '../../ticket-detail/CheckinAction';
 import DebuggingOperatorInfo from './DebuggingOperatorInfo';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 const templateLabels:Record<string,string>={'0':'出入口','1':'车位引导','2':'路边停车','3':'人行门禁'};
-export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewSceneId,reviewAccess=false,onGuardChange}:{onGuardChange?:(value:ExecutionGuard)=>void;ticketId:string;readOnly?:boolean;reviewSceneId?:string;reviewAccess?:boolean}){
+export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewSceneId,reviewAccess=false,onGuardChange,beforeHistory}:{onGuardChange?:(value:ExecutionGuard)=>void;ticketId:string;readOnly?:boolean;reviewSceneId?:string;reviewAccess?:boolean;beforeHistory?:ReactNode}){
  // reviewAccess：审核群成员经调试审核页进入，数据与审核均走群成员校验的 review 接口，不再使用管理人员接口。
  const endpoint=reviewAccess?'/api/delivery-migrated/debugging/tickets/'+ticketId+'/review-execution':reviewSceneId?'/api/delivery-migrated/review-scenes/'+reviewSceneId+'/task/debugging?role=trainer':null;
  const cache=useQueryClient(),key=['debugging-execution',ticketId,readOnly?'manager':'worker',reviewSceneId,reviewAccess];
@@ -342,7 +342,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     </footer>
    )}
   </>:managerReview}
-  <DebuggingVisitHistory doc={doc} arrival={arrival} onSaved={!readOnly&&!reviewSceneId&&!reviewAccess?updated=>cache.setQueryData(key,updated):undefined}/>
   {locationError&&<p role="alert">{locationError}</p>}
   {editable&&(!needsCheckin||preparation)&&<label className="block text-sm">本次完成情况<Textarea value={summary} maxLength={4000} disabled={processing||operatorDirty} onChange={e=>{editRevision.current??=doc.revision;setSummary(e.target.value);setCheckoutError('');}}/></label>}
   {checkoutError&&!checkoutOpen&&<p role="alert">{checkoutError}</p>}
@@ -367,5 +366,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     </div>
    </DialogContent>
   </Dialog>
+  {beforeHistory}
+  <DebuggingVisitHistory doc={doc} arrival={arrival} onSaved={!readOnly&&!reviewSceneId&&!reviewAccess?updated=>cache.setQueryData(key,updated):undefined}/>
  </section>;
 }
