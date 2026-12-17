@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-17",
+  "releases": [
+    {"id": "7720206667674488064", "commit": "82e5f8e1408f2963ca6d9bcf39000dc49757f7f4", "status": "finished", "error_logs": [], "scope": "服务商转派选项全量加载并标注不可通知人员"},
+    {"id": "7720208318622829813", "commit": "f09234379dc284378b5d40c56ad478fc780700d9", "status": "finished", "error_logs": [], "scope": "售后/PC转派选项前置校验飞书通知绑定"}
+  ],
+  "production": {
+    "html_commit": "f09234379dc284378b5d40c56ad478fc780700d9",
+    "asset": "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/f09234379dc284378b5d40c56ad478fc780700d9/client/assets/index-Dpd6_sPN.js",
+    "checks": {"provider_all_pages": true, "auto_page": true, "binding_hint": true, "platform_user_id": true}
+  },
+  "sc063": {
+    "ticket": "SC-202612-063",
+    "debugStaff": {"id": "7de5fd46-6ec9-4bd2-87cd-642a8056a1cc", "name": "苏柳方", "bound": true},
+    "assistStaff": {"id": "03a56706-ec50-4b0d-89ff-895a2f5977f2", "name": "苏柳方", "bound": false},
+    "internalOptions": 40,
+    "assistOptions": 49,
+    "log": "协助调试服务商飞书账号未绑定，个人通知待重试"
+  }
+}

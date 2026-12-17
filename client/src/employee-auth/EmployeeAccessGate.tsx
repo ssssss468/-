@@ -9,6 +9,7 @@ import { EmployeeAccountContext } from './EmployeeAccountContext';
 import './employee-login.css';
 
 const inFeishu = () => /(?:Lark|Feishu)\//i.test(navigator.userAgent);
+const isDesktop = () => !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) && window.innerWidth >= 768;
 
 function LoginShell({ children }: { children: ReactNode }) {
   return <main className="employee-login">
@@ -42,7 +43,7 @@ export default function EmployeeAccessGate({ children }: { children: ReactNode }
   const [accountBusy, setAccountBusy] = useState(false);
   const [switching, setSwitching] = useState(false);
   const preferenceKey = 'aiservice-account:' + employeeApiBase();
-  const smsMode = () => sessionStorage.getItem(preferenceKey) !== null || !inFeishu();
+  const smsMode = () => !isDesktop() && (sessionStorage.getItem(preferenceKey) !== null || !inFeishu());
 
   useEffect(() => {
     if (!remaining) return;
@@ -57,7 +58,7 @@ export default function EmployeeAccessGate({ children }: { children: ReactNode }
     let mode: 'sms' | 'feishu';
     try {
       mode = smsMode() ? 'sms' : 'feishu';
-      if (sessionStorage.getItem(preferenceKey) === 'signed-out') {
+      if (!isDesktop() && sessionStorage.getItem(preferenceKey) === 'signed-out') {
         setEmployeeAuthMode(null); setEnabled(true); setState('sms'); return;
       }
     } catch {
@@ -81,7 +82,7 @@ export default function EmployeeAccessGate({ children }: { children: ReactNode }
         setEmployeeAuthMode(null); setState('sms');
       } else {
         const target = new URL(window.location.href);
-        if (target.searchParams.has('_ais_feishu_attempt')) throw new Error('暂未取得飞书身份，请稍后重试或联系管理员');
+        if (target.searchParams.has('_ais_feishu_attempt')) throw new Error('未取得飞书身份，请点击浏览器中的飞书登录后重试');
         target.searchParams.set('_ais_feishu_attempt', '1');
         authClient.session.redirectToLogin({ returnUrl: target.toString() });
       }

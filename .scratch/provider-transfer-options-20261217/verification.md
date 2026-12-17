@@ -12,3 +12,10 @@
 
 - listStaffOptions返回platformUserId；手机工单转派和PC转派对未绑定人员禁用并提示无法接收通知。
 - 32项转派/通知相关回归通过；双端类型、全仓Oxlint、Nest221与Vite通过。
+
+## 发布与生产回读
+
+- release7720206667674488064 @82e5f8e finished、error_logs=[]。
+- release7720208318622829813 @f092343 finished、error_logs=[]。
+- 正式HTML指向f092343，bundle含服务商分页、自动取页、platformUserId和未绑定提示。
+- SC-202612-063只读确认：调试本人已绑定，协助同名档案未绑定；通知日志为绑定缺失待重试，非通知链路丢失。
