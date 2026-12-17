@@ -12,8 +12,6 @@ import { toast } from 'sonner';
 import { TicketAttachment } from '../../ticket-detail/TicketAttachment';
 import { useExecutionGuard, type ExecutionGuard } from '../../ticket-detail/useExecutionGuard';
 import { getErrorMessage } from '../../../utils/api-error';
-import { FileText, Upload } from 'lucide-react';
-import './acceptance-execution.css';
 
 interface AcceptancePanelProps {
   ticketId: string;
@@ -64,11 +62,11 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
     mutationFn: async (action: 'save' | 'submit') => (await http.post<AcceptanceDocument>(api + 'tickets/' + ticketId, {
       action, revision: baseline!.revision, files, note,
     })).data,
-    onSuccess: async (data, action) => {
+    onSuccess: async data => {
       loadDocument(data);
       cache.setQueryData(key, data);
       await Promise.all(['ticket', 'delivery-fields', 'my-work', 'm-ticket', 'tickets', 'delivery-acceptance'].map(name => cache.invalidateQueries({ queryKey: [name] })));
-      toast.success(action === 'save' ? '暂存成功' : '提交成功');
+      toast.success(data.state === 'complete' ? '提交成功' : '暂存成功');
     },
     onError: error => {
       toast.error(getErrorMessage(error, '验收资料提交失败'));
@@ -84,7 +82,7 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
   const stale = !!baseline && baseline.revision !== doc.revision;
   const editable = doc.canEdit && !readOnly && !query.isError;
   const disabled = !editable || uploading || mutation.isPending || !baseline;
-  return <section className="acceptance-editor space-y-5 rounded-xl border bg-background p-4">
+  return <section className="space-y-4 rounded-xl border bg-background p-4">
     {query.isError && <div role="alert" className="space-y-2 rounded border p-3 text-sm">
       <p>{getErrorMessage(query.error, '验收任务读取失败')}，当前资料尚未重新核验。本次填写已保留，请重新读取后继续办理。</p>
       <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>重新读取验收任务</Button>
@@ -104,19 +102,12 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
     {doc.started === false && <p className="rounded border p-3 text-sm text-muted-foreground">
       {editable ? '调试期间可提前上传、暂存验收附件；进入验收阶段后才能正式提交。' : '验收任务尚未启动，调试期间指定验收人可提前上传、暂存附件。'}
     </p>}
-    {doc.state === 'complete' && editable && <p className="rounded border p-3 text-sm text-muted-foreground">
-      已提交，可修改附件和备注后再次提交。暂存时保留上次正式提交的资料。
-      {doc.hasDraft && '当前显示的是已暂存的修改。'}
-    </p>}
-    <div className="acceptance-files space-y-3"><h4 className="acceptance-label">验收附件 <span className="text-destructive">*</span></h4>
-      {files.map((file, index) => <div className="acceptance-file" key={file.filePath}>
-        <span className="acceptance-file-icon"><FileText size={20} aria-hidden/></span>
-        <div className="acceptance-file-content"><TicketAttachment url={file.url} name={file.name}/></div>
-        {editable && <Button type="button" variant="ghost" className="acceptance-remove" aria-label={'移除附件 ' + file.name} disabled={disabled} onClick={() => setFiles(old => old.filter((_, position) => position !== index))}>移除</Button>}
+    <div className="space-y-2"><h4 className="text-sm font-medium">验收附件 *</h4>
+      {files.map((file, index) => <div className="flex items-center justify-between gap-3" key={file.filePath}>
+        <TicketAttachment url={file.url} name={file.name}/>
+        {editable && <Button type="button" variant="ghost" disabled={disabled} onClick={() => setFiles(old => old.filter((_, position) => position !== index))}>移除</Button>}
       </div>)}
-      {editable && <label className="acceptance-upload">
-      <Upload size={20} aria-hidden/><span>{uploading ? '正在上传…' : '上传验收附件'}</span><span className="acceptance-upload-hint">支持多选，最多30份</span>
-      <Input aria-label="上传验收附件" type="file" multiple disabled={disabled} onChange={async event => {
+      {editable && <Input aria-label="上传验收附件" type="file" multiple disabled={disabled} onChange={async event => {
         const input = event.currentTarget;
         const selected = Array.from(input.files ?? []);
         if (!selected.length) return;
@@ -141,26 +132,15 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
           setUploading(false);
           input.value = '';
         }
-      }}/></label>}
+      }}/>}
     </div>
-    <label className="acceptance-note block space-y-3"><span className="acceptance-label">备注</span>
-      {editable ? <Textarea aria-label="验收备注" placeholder="填写需要补充的验收说明（选填）" maxLength={4000} value={note} onChange={event => setNote(event.target.value)} disabled={disabled}/> : <p className="whitespace-pre-wrap">{note || '—'}</p>}
+    <label className="block space-y-2 text-sm"><span>备注</span>
+      {editable ? <Textarea aria-label="验收备注" maxLength={4000} value={note} onChange={event => setNote(event.target.value)} disabled={disabled}/> : <p className="whitespace-pre-wrap">{note || '—'}</p>}
     </label>
-    {!readOnly && <div className="acceptance-actions">
+    {!readOnly && <div className="flex gap-3">
       <Button type="button" variant="outline" disabled={disabled || stale} onClick={() => mutation.mutate('save')}>暂存</Button>
-      <Button type="button" disabled={disabled || stale || doc.canSubmit === false} onClick={() => {
-        if (!files.length) { toast.error('请上传验收附件后提交'); return; }
-        mutation.mutate('submit');
-      }}>{doc.state === 'complete' ? '再次提交' : '提交'}</Button>
+      <Button type="button" disabled={disabled || stale || doc.canSubmit === false || !files.length} onClick={() => mutation.mutate('submit')}>提交</Button>
     </div>}
-    {!!doc.submissionHistory?.length && <details className="rounded border p-3 text-sm">
-      <summary className="min-h-11 cursor-pointer">历史提交（{doc.submissionHistory.length}次）</summary>
-      <div className="space-y-4">{doc.submissionHistory.map((entry, index) => <div key={index} className="space-y-2 border-t pt-3">
-        <p>{new Date(entry.submittedAt).toLocaleString('zh-CN')}</p>
-        {entry.files.map(file => <div key={file.filePath} className="acceptance-file"><TicketAttachment url={file.url} name={file.name}/></div>)}
-        {entry.note && <p className="whitespace-pre-wrap">{entry.note}</p>}
-      </div>)}</div>
-    </details>}
     <Dialog open={confirmReload} onOpenChange={setConfirmReload}>
       <DialogContent className="delivery-dialog">
         <DialogHeader><DialogTitle>重新载入服务器资料？</DialogTitle></DialogHeader>

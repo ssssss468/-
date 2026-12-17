@@ -1,6 +1,0 @@
-{
-  "url": "https://www.workbuddy.cn/login/?platform=website&state=0&redirect_uri=https%3A%2F%2Fwww.workbuddy.cn%2Fspace%2Fd%2FXIXaudNpRokHd7sZFkA2Gs",
-  "loginRequired": true,
-  "synced": false,
-  "text": "\n    \n    \n    \n    微信扫码登录上次登录其他登录方式企业微信手机号SSOQQ邮箱登录即表示已阅读并同意用户服务协议和隐私政策Copyright © 1998 - 2026 Tencent. All Rights Reserved. 腾讯公司 版权所有服务协议丨隐私政策丨粤B2-20090059丨粤公网安备 44030502008569号\n    \n    \n      (function () {\n        try {\n          var ua = navigator.userAgent.toLowerCase();\n          var isWecom = ua.indexOf('wxwork') !== -1;\n          // 微信内自动公众号授权：与企微同款，仅按 UA 盖遮罩；platform / force_login_type "
-}

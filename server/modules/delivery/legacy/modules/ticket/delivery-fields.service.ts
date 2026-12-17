@@ -1,6 +1,4 @@
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
-import { buildDeliveryReadonlyDetails } from '@shared/delivery-source/readonly-details';
-import { DebugReadinessService } from '../../../debug-readiness.service';
 import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
 import { gridAddressCondition } from './grid-manager';
 import { DebugTaskNotificationService } from '../../../debug-task-notification.service';
@@ -58,8 +56,7 @@ export class DeliveryFieldsService {
     @Optional() private readonly directory?: DeliveryDirectoryService,
     @Optional() private readonly debugNotifications?: DebugTaskNotificationService,
     @Optional() private readonly subsystemReader?: DeliverySubsystemReader,
-    @Optional() private readonly accounts?: AuthNPaasService,
-    @Optional() private readonly readiness?: DebugReadinessService,
+    @Optional() private readonly userDirectory?: AuthNPaasService,
   ) {}
 
   async context(id: string) {
@@ -113,8 +110,6 @@ export class DeliveryFieldsService {
         : readDeliveryFieldValues(row.deliveryFields);
     if (!values.parkingContactPhone && row.contactPhone)
       values.parkingContactPhone = row.contactPhone;
-    if (!values.parkingContact && row.contactName) values.parkingContact = row.contactName;
-    if (!values.serviceAddress && row.serviceAddress) values.serviceAddress = row.serviceAddress;
     const source: ContractDeliverySource = {
       ...(values.manualSource ?? readContractDeliverySource(sourceContract?.deliverySource)),
       ...(values.serviceLevel ? { serviceLevel: values.serviceLevel } : {}),
@@ -155,6 +150,16 @@ export class DeliveryFieldsService {
       : [];
     const providerName = (staffId: string) =>
       providerRows.find(person => person.id === staffId)?.name ?? null;
+    const salesRows = !source.salesName && source.salesUserId
+      ? await this.db.select({ name: staff.name }).from(staff)
+          .where(eq(staff.platformUserId, source.salesUserId)).limit(1)
+      : [];
+    const salesProfiles = !source.salesName && !salesRows[0]?.name && source.salesUserId && this.userDirectory
+      ? await this.userDirectory.listUsersByIds([source.salesUserId]).catch(() => [])
+      : [];
+    const platformName = salesProfiles[0]?.name;
+    const platformSalesName = typeof platformName === 'string'
+      ? platformName : platformName?.zh_cn || platformName?.en_us || null;
     const selected: DeliverySubsystem[] = this.subsystemReader
       ? await this.subsystemReader.selected(values.subsystemIds, projectId ?? '', project?.address ?? null, this.subsystemReader.projectReference(project, false))
       : legacyIds.length ? (await this.db.select().from(serviceSubsystem).where(inArray(serviceSubsystem.id, legacyIds)))
@@ -171,7 +176,7 @@ export class DeliveryFieldsService {
       projectName: project?.name ?? null,
       projectAddress: project?.address ?? null,
       projectManagerName: managerRows[0]?.name ?? null,
-      salesDisplayName: source.salesName || null,
+      salesDisplayName: source.salesName || salesRows[0]?.name || platformSalesName || null,
       erpOrderNo: values.orderNo || sourceContract?.orderNo || null,
       needConstruction: row.needConstruction ?? sourceContract?.needConstruction ?? null,
       debugMode: normalizeDebugMode(row.dispatchMode) ?? normalizeDebugMode(sourceContract?.debugMode),
@@ -200,30 +205,6 @@ export class DeliveryFieldsService {
       missingFields: [],
     };
     doc.missingFields = this.missing(doc);
-    // Resolve an explicitly associated platform account, never a guessed name.
-    const salesRows = !source.salesName && source.salesUserId
-      ? await this.db.select({ name: staff.name }).from(staff)
-          .where(eq(staff.platformUserId, source.salesUserId)).limit(2)
-      : [];
-    let salesName = source.salesName || (salesRows.length === 1 ? salesRows[0].name : null);
-    if (!salesName && /^\d{1,30}$/.test(source.salesUserId) && this.accounts) {
-      try {
-        const [person] = await this.accounts.listUsersByIds([source.salesUserId]);
-        if (person?.miaodaUserID === source.salesUserId)
-          salesName = person.name?.zh_cn || person.name?.en_us || null;
-      } catch {
-        salesName = '姓名暂不可用';
-      }
-    }
-    doc.salesDisplayName = salesName || null;
-    const readiness = this.readiness && row.currentNode === 'debugging'
-      ? await this.readiness.inspect(row) : null;
-    doc.readonlyDetails = buildDeliveryReadonlyDetails(doc, {
-      ticketNo: row.ticketNo, title: row.title, createdAt: row.createdAt,
-      status: readiness && !readiness.protected ? readiness.status : row.status, currentNode: row.currentNode,
-      contractName: sourceContract?.title,
-      salesName,
-    });
     return doc;
   }
 

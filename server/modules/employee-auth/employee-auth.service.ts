@@ -46,7 +46,7 @@ export class EmployeeAuthService {
   async authenticate(value: unknown, code: unknown) {
     const secret = this.secret();
     const phone = normalizeEmployeePhone(value);
-    if (!phone || typeof code !== 'string' || !/^\d{4}$/.test(code)) throw new BadRequestException('请输入有效手机号和4位验证码');
+    if (!phone || typeof code !== 'string' || !/^\d{6}$/.test(code)) throw new BadRequestException('请输入有效手机号和6位验证码');
     const person = await employeeCredentialSql(async () => {
       const found = await this.directory.loginStaff(phone);
       if (!found || !await this.sms.verify(phone, code, 'employee'))

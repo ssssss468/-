@@ -113,11 +113,7 @@ body{
 .detail-sheet .dt-row{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #f7f8fa;font-size:14px;line-height:20px;}
 .detail-sheet .dt-row:last-child{border-bottom:none;}
 .detail-sheet .dt-k{color:var(--text-muted);flex-shrink:0;width:96px;}
-.detail-sheet .dt-v{flex:1;min-width:0;color:var(--text-title);word-break:break-all;white-space:pre-wrap;overflow-wrap:anywhere;}
-.detail-sheet .dt-section-title{font-size:15px;margin:18px 0 4px;}
-.detail-sheet .dt-item{display:block;}
-.detail-sheet a.dt-item{color:var(--primary);}
-.detail-sheet .dt-material{border-bottom:1px solid #e5e7eb;padding:4px 0;}
+.detail-sheet .dt-v{flex:1;min-width:0;color:var(--text-title);word-break:break-all;}
 .detail-sheet .dt-empty{padding:36px 0;text-align:center;color:var(--text-muted);font-size:14px;}
 .detail-sheet .dt-foot{flex-shrink:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #f0f2f5;font-size:12px;color:var(--text-label);}
 .t-card .hint-sync{font-size:12px;color:#dc8a00;margin-top:4px;}
@@ -304,26 +300,9 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
 .field,.trigger{scroll-margin-block:72px;}
 .submit-bar .btn{border-radius:8px;font-weight:500;}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;}}
-#createEntryGate{display:none;}
-body[data-client-create="true"] #viewList{display:none!important;}
-body[data-client-create="true"] #createEntryGate:not([hidden]){display:block;}
-.create-entry-status{padding:24px 16px;line-height:1.7;}
 </style>
 </head>
 <body>
-
-<div id="createEntryGate">
-  <header class="topbar">
-    <button class="back" id="btnCreateGateBack" aria-label="返回首页" type="button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-    </button>
-    <h1>新建交付工单</h1>
-  </header>
-  <div class="create-entry-status">
-    <p id="createEntryStatus" role="status" aria-live="polite">正在确认建单权限…</p>
-    <button type="button" class="list-refresh" id="btnRetryCreateEntry" hidden>重新加载</button>
-  </div>
-</div>
 
 <!-- ========== 视图一：工单列表（首页） ========== -->
 <div id="viewList">
@@ -380,6 +359,13 @@ body[data-client-create="true"] #createEntryGate:not([hidden]){display:block;}
         <div class="lab"><span class="req">*</span> 销售员 <span class="hint">随合同自动填写</span></div>
         <button type="button" class="trigger" id="fSalesman" readonly-ctx="1">
           <span class="val placeholder">待选择合同</span>
+        </button>
+      </div>
+
+      <div class="field">
+        <div class="lab">服务等级</div>
+        <button type="button" class="trigger" id="fSla">
+          <span class="val placeholder">请选择服务等级</span><span class="arrow"></span>
         </button>
       </div>
 
@@ -639,6 +625,7 @@ function loadContractContext(c){
       if (state.contract === c) {
         if (!state.sla && SLA_OPTIONS.indexOf(c.serviceLevel) !== -1) {
           state.sla = c.serviceLevel;
+          setTriggerVal($('fSla'), state.sla);
         }
         $('constructionDates').hidden = !c.needConstruction;
         $('fBuildReq').value = c.needConstruction ? '需施工' : '无需施工';
@@ -706,6 +693,7 @@ var CURRENT_USER = {id:'', name:''};
 var sessionTickets = [];
 var submittedList = {loading:false, error:'', total:0, updatedAt:null, canManage:false};
 var clientCreateEntry = document.body.dataset.clientCreate === 'true';
+var clientCreateOpened = false;
 var listSequence = 0, listRequest = null, detailSequence = 0, detailRequest = null;
 
 var state = {
@@ -813,17 +801,12 @@ function statusLabel(t){
   }
   return labels[t.status] || t.status || '—';
 }
-async function requestSubmittedJson(path, signal){
-  var controller=new AbortController(), timedOut=false;
-  var cancel=function(){controller.abort();};
-  if(signal){if(signal.aborted) controller.abort();else signal.addEventListener('abort',cancel,{once:true});}
-  var timer=setTimeout(function(){timedOut=true;controller.abort();},15000);
-  try {
-  var response=await fetch(MIAODA_APP_BASE+'/api/delivery-migrated/'+path, {
-    credentials:'include', cache:'no-store', signal:controller.signal,
+function requestSubmittedJson(path, signal){
+  return fetch(MIAODA_APP_BASE+'/api/delivery-migrated/'+path, {
+    credentials:'include', cache:'no-store', signal:signal,
     headers:{accept:'application/json','x-suda-csrf-token':miaodaCsrfToken()}
-  });
-  var raw=await response.text();
+  }).then(function(response){
+    return response.text().then(function(raw){
       var data;
       try { data = JSON.parse(raw); } catch(e) {
         var invalid = new Error(response.status===401 || /<html|<!doctype/i.test(raw) ? '登录状态已失效，请重新登录后刷新' : '服务器返回格式异常，请重试');
@@ -831,23 +814,16 @@ async function requestSubmittedJson(path, signal){
         throw invalid;
       }
       if(!response.ok || data && data.error){
-        if(response.status===401 && window.parent!==window){
-          try { window.parent.postMessage({type:'employee:session-expired'},window.parent.location.origin); }
-          catch(e) { /* Preserve the login error even when the parent cannot receive messages. */ }
-        }
+        if(response.status===401 && window.parent!==window)
+          window.parent.postMessage({type:'employee:session-expired'},window.location.origin);
         var message = data && data.error && data.error.message || data && data.message;
         var failure = new Error(response.status===401 ? '登录状态已失效，请重新登录后刷新' : Array.isArray(message) ? message.join('、') : message || '读取失败，请重试');
         failure.status=response.status;
         throw failure;
       }
       return data;
-  } catch(error) {
-    if(timedOut) throw new Error('读取超时，请重新加载');
-    throw error;
-  } finally {
-    clearTimeout(timer);
-    if(signal) signal.removeEventListener('abort',cancel);
-  }
+    });
+  });
 }
 async function loadSubmittedTickets(){
   var seq=++listSequence;
@@ -866,12 +842,12 @@ async function loadSubmittedTickets(){
     if(!context || typeof context.canManage!=='boolean') throw new Error('登录身份返回格式异常，请重试');
     CURRENT_USER={id:context.userId || context.staffId || '',name:context.staffName || '已登录账号（尚未绑定执行档案）'};
     if(!context.canManage){
-      var forbidden=new Error(clientCreateEntry ? '当前账号没有创建工单权限，请返回首页查看我的工单' : '此列表仅管理员或交付经理可查看，请进入本人执行任务');
+      var forbidden=new Error('此列表仅管理员或交付经理可查看，请进入本人执行任务');
       forbidden.status=403; throw forbidden;
     }
     submittedList.canManage=true;
-    if(clientCreateEntry){
-      $('createEntryGate').hidden=true;
+    if(clientCreateEntry && !clientCreateOpened){
+      clientCreateOpened=true;
       showView('form');
       return;
     }
@@ -910,16 +886,6 @@ function showView(name){
   if(name==='list') void loadSubmittedTickets();
 }
 function renderTickets(){
-  if(clientCreateEntry){
-    if(submittedList.loading || submittedList.error || !submittedList.canManage){
-      $('createEntryGate').hidden=false;
-      $('viewForm').style.display='none';
-      $('createEntryStatus').textContent=submittedList.loading?'正在确认建单权限…':submittedList.error || '暂时无法确认建单权限，请重新加载';
-      $('createEntryStatus').setAttribute('role',submittedList.error?'alert':'status');
-      $('btnRetryCreateEntry').hidden=submittedList.loading || !submittedList.error;
-    }
-    return;
-  }
   var box = $('ticketList');
   box.setAttribute('aria-busy',String(submittedList.loading));
   $('cardCreate').disabled=!submittedList.canManage || submittedList.loading;
@@ -995,104 +961,72 @@ async function openTicketDetail(t){
     $('dtSource').textContent='本次读取未成功，未展示旧资料';
   }
 }
-/* Labels, order, values and empty states belong to the authorized server projection. */
-function validateReadonlyDetails(details){
-  function record(v){return v && typeof v==='object' && !Array.isArray(v);}
-  function text(v){return typeof v==='string';}
-  function named(v){return text(v) && v.trim().length>0;}
-  var keys=new Set(), fieldKeys=new Set();
-  function invalid(){throw new Error('工单详情返回格式异常，请重试');}
-  if(!record(details) || details.version!==1 || !Array.isArray(details.sections) || !details.sections.length || !Array.isArray(details.materialRows)) invalid();
-  details.sections.forEach(function(section){
-    if(!record(section) || !named(section.key) || !named(section.title) || keys.has(section.key) || !Array.isArray(section.fields) || !section.fields.length) invalid();
-    keys.add(section.key);
-    section.fields.forEach(function(field){
-      if(!record(field) || !named(field.key) || !named(field.label) || !text(field.value) || fieldKeys.has(field.key) ||
-        (field.items!==undefined && (!Array.isArray(field.items) || field.items.some(function(item){
-          return !record(item) || !text(item.text) || (item.url!==undefined && !text(item.url)) || (item.route!==undefined && !text(item.route));
-        })))) invalid();
-      fieldKeys.add(field.key);
-    });
-  });
-  if(details.materialRows.some(function(row){return !record(row) || !text(row.serviceMaterialCode) || !text(row.materialList);})) invalid();
-  return details;
-}
-function detailWebLink(value){
-  if(typeof value!=='string' || !/^https?:\/\//i.test(value)) return null;
-  try {var url=new URL(value);return url.protocol==='http:' || url.protocol==='https:' ? url.href : null;}
-  catch(error){return null;}
-}
-/* srcDoc inherits the embedding document base; preserve its deployed app prefix. */
-function detailProjectRoute(value){
-  if(typeof value!=='string' || /[\r\n]/.test(value) || !/^\/delivery\/projects\/[A-Za-z0-9:-]+$/.test(value)) return null;
-  var base=MIAODA_APP_BASE;
-  try {
-    var match=new URL(document.baseURI).pathname.match(/^\/app\/app_[A-Za-z0-9_-]+(?=\/|$)/);
-    if(match) base=match[0];
-  } catch(error) { /* about:srcdoc/local preview uses the canonical application base. */ }
-  return base+value;
-}
-/* Standalone equivalent of requirement-visibility; missing requirements remain visible. */
+/* This standalone page has no module imports. Keep these explicit no-service
+   branches aligned with shared/delivery-source/requirement-visibility. */
 function isDetailRequirementFieldVisible(label,doc){
   var construction=['施工服务商','施工服务人员','施工人员','预期施工开始时间','预期施工结束时间','预期施工时间','施工清单','施工清单链接','施工交底资料','施工检查清单','施工结果','施工异常说明'];
   var debugging=['调试服务商','调试服务人员','调试人员','协助调试服务商','协助调试人员','调试交底资料'];
+  var source=doc.source||{};
   if(construction.indexOf(label)!==-1)return doc.needConstruction!==false;
   if(debugging.indexOf(label)!==-1)return normalizeDebugRequirement(doc.debugMode)!=='none';
-  if(['验收附件','验收资料'].indexOf(label)!==-1)return (doc.source||{}).acceptanceRequirement!=='none';
+  if(['验收附件','验收资料'].indexOf(label)!==-1)return source.acceptanceRequirement!=='none';
   return true;
 }
 function renderTicketDetail(t,doc){
-  var details=validateReadonlyDetails(doc.readonlyDetails);
-  var fragment=document.createDocumentFragment();
-  function element(tag,className,text){
-    var el=document.createElement(tag);
-    if(className) el.className=className;
-    if(text!==undefined) el.textContent=text;
-    return el;
-  }
-  function row(label,value){
-    var el=element('div','dt-row');
-    el.append(element('div','dt-k',label),value);
-    return el;
-  }
-  details.sections.forEach(function(section){
-    var block=element('section','dt-section');
-    block.setAttribute('data-detail-section',section.key);
-    block.append(element('h3','dt-section-title',section.title));
-    section.fields.filter(function(field){return isDetailRequirementFieldVisible(field.label,doc);}).forEach(function(field){
-      var value=element('div','dt-v');
-      if(field.items && field.items.length){
-        field.items.forEach(function(item){
-          var href=detailWebLink(item.url), itemEl=element(href?'a':'span','dt-item',item.text);
-          if(href){itemEl.href=href;itemEl.target='_blank';itemEl.rel='noopener noreferrer';}
-          value.append(itemEl);
-        });
-      } else value.textContent=field.value || '—';
-      var fieldRow=row(field.label,value);
-      fieldRow.setAttribute('data-detail-field',field.label);
-      block.append(fieldRow);
-    });
-    fragment.append(block);
-  });
-  var materials=element('section','dt-section');
-  materials.setAttribute('data-detail-section','materials');
-  materials.append(element('h3','dt-section-title','物料清单'));
-  if(!details.materialRows.length) materials.append(element('p','dt-v','—'));
-  details.materialRows.forEach(function(material){
-    var item=element('div','dt-material');
-    item.append(row('服务物料编码',element('div','dt-v',material.serviceMaterialCode || '—')),
-      row('物料清单',element('div','dt-v',material.materialList || '—')));
-    materials.append(item);
-  });
-  fragment.append(materials);
-  var summaryFields=details.sections.flatMap(function(section){return section.fields;});
-  var statusField=summaryFields.find(function(field){return field.key==='status';});
-  var ticketNoField=summaryFields.find(function(field){return field.key==='ticketNo';});
-  var label=statusField ? statusField.value : '—';
-  $('dtNo').textContent=ticketNoField ? ticketNoField.value : '—';
+  var v=doc.values, s=doc.source, label=statusLabel(t);
+  $('dtNo').textContent=t.ticketNo;
   $('dtBadge').textContent=label; $('dtBadge').className='badge '+badgeClass(label);
-  $('dtBody').replaceChildren(fragment);
-  $('dtSource').textContent = '已从服务端读取最新详情 · '+formatDate(new Date());
+  var acceptance={online:'线上验收',offline_customer:'线下验收-客户模板',offline_ours:'线下验收-我方模板',none:'无需验收'};
+  var providers=doc.providerStaffNames || {};
+  var rows = [
+    ['工单标题', t.title],
+    ['当前节点', ({construction:'施工',debugging:'调试',acceptance:'验收'})[t.currentNode]],
+    ['项目名称', doc.projectName || '尚未关联项目'],
+    ['销售合同', doc.contractNo],
+    ['合同名称', doc.contractName],
+    ['销售员', doc.salesDisplayName || s.salesName || (s.salesUserId ? '人员姓名暂不可用' : '')],
+    ['服务等级', v.serviceLevel || s.serviceLevel],
+    ['施工要求', typeof doc.needConstruction!=='boolean'?'—':doc.needConstruction?'需施工':'无需施工'],
+    ['调试要求', normalizeDebugRequirement(doc.debugMode)==='onsite'?'需调试':doc.debugMode==='none'?'无需调试':'—'],
+    ['验收要求', acceptance[s.acceptanceRequirement]],
+    ['预期施工开始时间', formatDate(v.plannedConstructionStart)],
+    ['预期施工结束时间', formatDate(v.plannedConstructionEnd)],
+    ['施工清单', v.constructionChecklistUrl ? '点击查看文档' : '—', v.constructionChecklistUrl],
+    ['施工交底资料', v.constructionProjectList || (/^https?:\/\//i.test(v.constructionProjectListUrl || '') ? '点击查看文档' : doc.needConstruction === false ? '无需施工' : '—'), v.constructionProjectListUrl],
+    ['调试交底资料', v.debugProjectList || (/^https?:\/\//i.test(v.debugProjectListUrl || '') ? '点击查看文档' : doc.debugMode === 'none' ? '无需调试' : '—'), v.debugProjectListUrl],
+    ['服务地址', v.serviceAddress || t.serviceAddress],
+    ['项目负责人', doc.projectManagerName],
+    ['运营方/管理方', v.operatorInfo],
+    ['现场联系人', v.parkingContact || t.contactName],
+    ['现场联系人联系方式', v.parkingContactPhone || t.contactPhone],
+    ['施工服务商', providers.constructionStaffName],
+    ['调试服务商', providers.debugStaffName],
+    ['协助调试服务商', providers.assistDebugStaffName],
+    ['工单状态', label],
+    ['创建时间', formatDate(t.createdAt)]
+  ];
+  var html = rows.filter(function(r){return isDetailRequirementFieldVisible(r[0],doc);}).map(function(r){
+    var text = escapeHtml(r[1]===null || r[1]===undefined || r[1]===''?'—':String(r[1]));
+    if (r[2] && /^https?:\/\//i.test(r[2])) text = '<a href="'+escapeHtml(r[2])+'" target="_blank" rel="noopener noreferrer">'+text+'</a>';
+    return '<div class="dt-row" data-detail-field="'+escapeHtml(r[0])+'"><div class="dt-k">' + escapeHtml(r[0]) + '</div><div class="dt-v">' + text + '</div></div>';
+  }).join('');
+  var associated = Array.isArray(doc.subsystems) ? doc.subsystems : [];
+  var subsystemHtml = associated.map(function(item){
+    var number = String(item.number || '').trim() || ('编号待补（'+String(item.id || '').replace(/^base:/,'').slice(-6)+'）');
+    var software = [item.softwareSystem, item.systemSoftware].filter(Boolean).join(' · ');
+    return '<div style="margin-bottom:10px"><strong>'+escapeHtml(number)+'</strong>'+
+      (software?'<div>'+escapeHtml(software)+'</div>':'')+
+      (item.name && item.name!==item.number?'<div>历史记录名称　'+escapeHtml(item.name)+'</div>':'')+
+      '<div>正式ParkCode　'+escapeHtml(item.parkcode || '未取得')+'</div>'+
+      (item.sourceParkcode?'<div>来源ParkCode（待核实）　'+escapeHtml(item.sourceParkcode)+'</div>':'')+'</div>';
+  }).join('');
+  html += '<div class="dt-row" data-detail-field="关联子系统"><div class="dt-k">关联子系统</div><div class="dt-v">'+(subsystemHtml || '尚未关联子系统')+'</div></div>';
+  var materials = doc.materialRows || [];
+  html += '<section aria-label="物料清单"><h3>物料清单</h3>'+(materials.length ? '<table style="width:100%;table-layout:fixed;overflow-wrap:anywhere"><thead><tr><th>服务物料编码</th><th>物料清单</th></tr></thead><tbody>'+materials.map(function(row){
+    return '<tr><td>'+escapeHtml(row.serviceMaterialCode || '—')+'</td><td style="white-space:pre-wrap">'+escapeHtml(row.materialList)+'</td></tr>';
+  }).join('')+'</tbody></table>' : '<p>暂未同步物料明细</p>')+'</section>';
+  $('dtBody').innerHTML = html;
+  $('dtSource').textContent = '更新于 '+formatDate(new Date());
 }
 function closeTicketDetail(){
   ++detailSequence;
@@ -1238,6 +1172,8 @@ function pickErpContract(c){
 function applyContract(c){
   state.contract = c;
   state.sla = SLA_OPTIONS.indexOf(c.serviceLevel) !== -1 ? c.serviceLevel : null;
+  if (state.sla) setTriggerVal($('fSla'), state.sla);
+  else clearTrigger($('fSla'), '请选择服务等级');
   setTriggerVal($('fContract'), c.id + ' · ' + c.name);
   $('fContract').classList.remove('invalid');
   // 自动带出：验收要求（其余由 create-context 异步回填；ERP 合同的销售员以姓名展示）
@@ -1251,10 +1187,22 @@ function applyContract(c){
   /* 施工/调试要求只读：合同上下文返回前留空（与 PC 端一致，取空则展示空） */
   $('fBuildReq').value = ''; $('fDebugReq').value = '';
   $('constructionDates').hidden = true;
-  showToast('已选择合同，请补充现场信息');
+  showToast('已选择合同，请补充服务等级');
   /* 实时合同：异步拉 create-context 补全 source（提交真实接口必需） */
   loadContractContext(c);
 }
+
+// 服务等级
+$('fSla').addEventListener('click', function(){
+  sheet.open({
+    title:'选择服务等级',
+    items: SLA_OPTIONS.map(function(s){ return {text:s, selected: state.sla===s}; }),
+    onSelect:function(it){
+      state.sla = it.text;
+      setTriggerVal($('fSla'), it.text);
+    }
+  });
+});
 
 // 服务地址单字段识别（与 PC 端 DeliveryCreateDialog 同口径）：
 // 停止输入 600ms 后自动调 maps/geocode；成功写 state 并显示识别结果，失败显示错误可重试；
@@ -1731,7 +1679,6 @@ $('btnHomeBack').addEventListener('click', function(){
 });
 // 成功浮层返回列表后重新查询服务端，不将提交快照当成权威列表。
 $('btnGoList').addEventListener('click', function(){
-  if(clientCreateEntry){window.parent.location.assign(MIAODA_APP_BASE+'/delivery/m/home');return;}
   $('successOverlay').classList.remove('show');
   resetForm();
   showView('list');
@@ -1741,13 +1688,11 @@ $('btnGoPc').addEventListener('click', function(){
   window.parent.location.assign(MIAODA_APP_BASE+'/delivery/tickets/delivery');
 });
 $('btnRetryTickets').addEventListener('click',function(){void loadSubmittedTickets();});
-$('btnRetryCreateEntry').addEventListener('click',function(){void loadSubmittedTickets();});
-$('btnCreateGateBack').addEventListener('click',function(){window.parent.location.assign(MIAODA_APP_BASE+'/delivery/m/start');});
 document.addEventListener('visibilitychange',function(){
-  if(!clientCreateEntry && document.visibilityState==='visible' && $('viewList').style.display!=='none') void loadSubmittedTickets();
+  if(document.visibilityState==='visible' && $('viewList').style.display!=='none') void loadSubmittedTickets();
 });
 window.addEventListener('pageshow',function(event){
-  if(!clientCreateEntry && event.persisted && $('viewList').style.display!=='none') void loadSubmittedTickets();
+  if(event.persisted && $('viewList').style.display!=='none') void loadSubmittedTickets();
 });
 
 function resetForm(){
@@ -1758,6 +1703,7 @@ function resetForm(){
   $('ticketForm').reset();
   setTriggerVal($('fContract'), ''); clearTrigger($('fContract'), '请选择销售合同');
   clearTrigger($('fSalesman'), '待选择合同');
+  clearTrigger($('fSla'), ''); clearTrigger($('fSla'), '请选择服务等级');
   var ar = $('fAcceptReq');
   ar.value = '';
   $('fAcceptReqHint').textContent = '选合同后自动带出';

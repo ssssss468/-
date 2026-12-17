@@ -27,7 +27,7 @@ const MobileDeliveryHomePage = ({ initialCreate = false }: { initialCreate?: boo
       ref={frame}
       srcDoc={initialCreate ? rawHtml.replace('<body>', '<body data-client-create="true">') : rawHtml}
       title="交付工单移动端"
-      style={{ width: '100%', height: '100dvh', border: 'none', display: 'block' }}
+      style={{ width: '100%', height: '100vh', border: 'none', display: 'block' }}
     />
     {point !== null && <DeliveryLocationPicker {...point} onClose={() => setPoint(null)} onSelect={selected}/>}
     </>

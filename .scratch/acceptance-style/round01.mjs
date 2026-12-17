@@ -1,1 +1,0 @@
-const task=await createTaskSpace('acceptance-style'),page=task.page('p1');await page.cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await page.goto('http://127.0.0.1:5386/');await page.waitForFunction(()=>document.querySelector('.acceptance-editor textarea'));console.log(await page.snapshot());
