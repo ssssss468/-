@@ -41,7 +41,7 @@
   min-width: 0;
 }
 
-.acceptance-file-content > a {
+.acceptance-file-content a {
   max-width: 100%;
   font-size: 14px;
   line-height: 22px;
@@ -50,7 +50,7 @@
   word-break: normal;
 }
 
-.acceptance-file-content > a:hover {
+.acceptance-file-content a:hover {
   text-decoration: underline;
 }
 
