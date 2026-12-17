@@ -2,6 +2,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/delivery/l
 import { ArrowLeft } from 'lucide-react';
 import { DELIVERY_NODE_LABELS } from '@shared/delivery-source/api.interface';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
 import { readTicketError } from '@client/src/delivery/legacy/api/ticket';
 import {
   TicketPriorityBadge,
@@ -54,6 +55,7 @@ const DetailSkeleton = () => (
 const TicketDetailPage = ({ mobileBackTo }: { mobileBackTo?: string } = {}) => {
   const { id } = useParams();
   const [, setSearchParams] = useSearchParams();
+  const [tab, setTab] = useState('info');
   const { data: ticket, isLoading, isError, error, refetch } = useTicketDetail(id);
 
   return (
@@ -125,13 +127,13 @@ const TicketDetailPage = ({ mobileBackTo }: { mobileBackTo?: string } = {}) => {
               </dl>
             </div>
             <div className="flex flex-wrap gap-2">
-              {ticket.ticketType === 'delivery' && <Button variant="outline" onClick={() => setSearchParams(previous => { const next = new URLSearchParams(previous); next.set('edit', '1'); return next; })}>编辑工单</Button>}
+              {ticket.ticketType === 'delivery' && <Button variant="outline" onClick={() => { setTab('info'); setSearchParams(previous => { const next = new URLSearchParams(previous); next.set('edit', '1'); return next; }); }}>编辑工单</Button>}
               <TicketActionBar ticket={ticket} />
             </div>
           </header>
 
           {ticket.status==='pending_project'&&<div className="mb-4 rounded border p-4"><p>待指定人员关联合同与项目，完成后自动回填工单并启动执行节点。</p><Link className="text-primary" to={'/delivery/associate/'+ticket.id}>查看项目关联任务</Link></div>}
-          <Tabs defaultValue="info" className="gap-5">
+          <Tabs value={tab} onValueChange={setTab} className="gap-5">
             <TabsList
               aria-label="工单详情"
               className="h-auto w-full justify-start gap-5 overflow-x-auto rounded-none border-b bg-transparent p-0"

@@ -93,8 +93,8 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
  },[id,keyword,project,address,filterType,progress,params,setParams]);
  const info=params.get('view')==='info';
  useEffect(()=>{scrollPage.current?.scrollTo({top:0});},[id,info]);
- const list=identityReady&&!query.isError&&Array.isArray(query.data)?query.data.map(visibleWork).filter(w=>w.tasks.length):[];
- const work=identityReady&&!query.isError&&query.data&&!Array.isArray(query.data)?visibleWork(query.data):null;
+ const list=identityReady&&!adminView&&!query.isError&&Array.isArray(query.data)?query.data.map(visibleWork).filter(w=>w.tasks.length):[];
+ const work=identityReady&&!adminView&&!query.isError&&query.data&&!Array.isArray(query.data)?visibleWork(query.data):null;
  const selected=work?preferredTask(work.tasks,task,category):undefined;
  const unavailableTask=!!work&&(task?!work.tasks.some(item=>item.id===task):!!category&&!work.tasks.some(item=>belongs(item.id,category)));
  function setTask(nextTask:string) {
