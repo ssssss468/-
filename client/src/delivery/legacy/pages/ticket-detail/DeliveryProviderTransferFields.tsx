@@ -194,7 +194,9 @@ function DebugTransferDialog({ document, refresh }: {
       </DialogHeader>
       <div className={bodyClass}>
       {transfer.isLoading ? <p role="status" className="text-sm text-muted-foreground">正在读取转派权限…</p> : transfer.isError || !info?.canTransfer ? (
-        <p className="text-sm text-destructive">{getErrorMessage(transfer.error, '当前状态或权限不可转派')}</p>
+        <p role="alert" className="text-sm text-destructive">{transfer.isError
+          ? getErrorMessage(transfer.error, '转派权限读取失败，请关闭后重试')
+          : info?.reason || '未获取到转派原因，请关闭后重试'}</p>
       ) : (
         <>
           <label className="block space-y-2">

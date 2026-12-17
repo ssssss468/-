@@ -40,7 +40,14 @@ export default function DebuggingTransferActions({ ticketId, refresh, blocked = 
     },
   });
   const info = transfer.data;
-  if (transfer.isError || !info?.canTransfer) return null;
+  if (transfer.isLoading) return <p role="status" className="text-sm text-muted-foreground">正在读取转派权限…</p>;
+  if (transfer.isError || !info?.canTransfer) return <div className="space-y-2 border-t pt-3">
+    <h4 className="text-sm font-semibold">调试转派</h4>
+    <p role="alert" className="text-sm text-destructive">{transfer.isError
+      ? getErrorMessage(transfer.error, '转派权限读取失败，请重试')
+      : info?.reason || '未获取到转派原因，请重试'}</p>
+    <Button variant="outline" onClick={() => transfer.refetch()}>重新读取</Button>
+  </div>;
   const externalStatus = info.externalState;
   const externalText = externalStatus === 'sent' ? '已发送到施工组飞书群，等待施工组回填' :
     externalStatus === 'failed' ? '发送失败。请核对施工组群配置后重试。' :

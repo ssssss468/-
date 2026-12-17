@@ -4,6 +4,7 @@ import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
+import { getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source/api.interface';
 import type { DebugTransferDocument, DebugTransferBriefing, ExternalDebugTransferDocument, ExternalDebugTransferResult } from '@shared/delivery-source/debugging-transfer';
 import { briefingFilesFor } from '../../../briefing-files.config';
 import { DebugTaskNotificationService, debugExecutionUrl } from '../../../debug-task-notification.service';
@@ -41,9 +42,20 @@ export class DebuggingTransferService {
     private readonly providers: ProviderAssignmentService,
   ) {}
 
+  private blockedReason(row: TicketRow) {
+    if (row.ticketType !== 'delivery') return '仅交付工单支持调试转派';
+    if (row.dispatchMode === 'none') return '本工单无需调试，不能转派调试服务商';
+    if (row.status === 'pending_project') return '';
+    if (!transferableStatuses.includes(row.status))
+      return `当前工单为“${getTicketStatusLabel(row.status, 'delivery', row.currentNode as DeliveryNode | null)}”，该阶段不能转派调试服务商`;
+    if (!row.projectId) return '当前阶段缺少关联项目，请先关联项目后再转派';
+    if (!['construction', 'debugging'].includes(row.currentNode ?? ''))
+      return '当前不在施工或调试节点，不能转派调试服务商';
+    return '';
+  }
+
   private isTransferable(row: TicketRow) {
-    return row.ticketType === 'delivery' && !!row.projectId && row.dispatchMode !== 'none' &&
-      ['construction', 'debugging'].includes(row.currentNode ?? '') && transferableStatuses.includes(row.status);
+    return !this.blockedReason(row);
   }
 
   private async permission(row: TicketRow, user: string, manager: boolean) {
@@ -73,13 +85,16 @@ export class DebuggingTransferService {
 
   async get(id: string, user: string, manager: boolean): Promise<DebugTransferDocument> {
     const row = await this.support.getTicketOrThrow(id);
-    const allowed = this.isTransferable(row) && await this.permission(row, user, manager);
+    const authorized = await this.permission(row, user, manager);
+    const reason = authorized ? this.blockedReason(row) : '仅本单内部主调试人员、施工服务商或管理人员可发起转派';
+    const allowed = !reason;
     const currentStaff = readDeliveryFieldValues(row.deliveryFields).debugStaffId;
     const external = allowed ? await this.notifications.getExternalTransfer(id) : null;
     const job = external?.transfer.revision === (row.deliveryRevision ?? 0) ? external?.job : null;
     return {
       ticketId: id, ticketNo: allowed ? row.ticketNo : '', title: allowed ? row.title : '',
       revision: row.deliveryRevision ?? 0, canTransfer: allowed,
+      reason,
       internalOptions: allowed ? (await this.targetOptions(internalTypes, true)).filter(person => person.id !== currentStaff) : [],
       externalState: job && job.state !== 'completed' && job.state !== 'cancelled' ? job.state : null,
     };
@@ -88,7 +103,8 @@ export class DebuggingTransferService {
   private async requireInitiator(id: string, user: string, manager: boolean) {
     const row = await this.support.getTicketOrThrow(id);
     if (!await this.permission(row, user, manager)) throw new ForbiddenException('仅本单内部主调试人员、施工服务商或管理人员可发起转派');
-    if (!this.isTransferable(row)) throw new BadRequestException('当前工单状态不可转派');
+    const reason = this.blockedReason(row);
+    if (reason) throw new BadRequestException(reason);
     return row;
   }
 
