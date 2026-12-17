@@ -75,9 +75,8 @@ export class DebuggingTransferService {
       .orderBy(staff.name);
   }
   private async externalTargetOptions() {
-    return (await this.providers.eligibleExternalStaff())
-      .filter(person => !person.unavailableReason)
-      .map(({ id, name }) => ({ id, name }));
+    // 与施工服务商转派使用同一批服务商联系人选项；不因飞书账号绑定状态隐藏联系人。
+    return (await this.providers.eligibleExternalStaff()).map(({ id, name }) => ({ id, name }));
   }
   private async requireExternalAssignee(id: string, tx: PostgresJsDatabase) {
     const current = await this.providers.resolveExternalStaff(id);
