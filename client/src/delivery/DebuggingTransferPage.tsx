@@ -71,18 +71,18 @@ function DebuggingTransferContent({ id, requestId }: { id?: string; requestId?: 
       </div>}
       {doc.state === 'pending' && <dl className="grid grid-cols-1 gap-x-6 gap-y-3 border-y py-5 text-sm sm:grid-cols-[9rem_minmax(0,1fr)]">
         <dt className="font-medium text-muted-foreground">服务地址</dt>
-        <dd className="min-w-0 break-words text-foreground">{doc.serviceAddress || '未填写'}</dd>
+        <dd className="min-w-0 break-all text-foreground">{doc.serviceAddress || '未填写'}</dd>
         <dt className="font-medium text-muted-foreground">调试要求</dt>
         <dd className="min-w-0 whitespace-pre-wrap text-foreground">{doc.debugRequirement || '未填写'}</dd>
         <dt className="font-medium text-muted-foreground">当前调试交底资料</dt>
-        <dd className="min-w-0 whitespace-pre-wrap break-words text-foreground">{briefingFile(doc.debugProjectList, doc.debugProjectListUrl) || '暂无资料'}</dd>
+        <dd className="min-w-0 whitespace-pre-wrap break-all text-foreground">{briefingFile(doc.debugProjectList, doc.debugProjectListUrl) || '暂无资料'}</dd>
       </dl>}
       {doc.state === 'pending' && <form className="space-y-5" onSubmit={event => {
         event.preventDefault();
         if (canSubmit) submit.mutate({ staffId, revision: doc.revision, debugProjectListId: selectedProjectListId });
       }}>
         <label className="block space-y-2 text-sm">
-          <span className="font-medium">新的外部调试服务商</span>
+          <span className="font-medium">新的外部调试服务商 <em className="ml-1 not-italic font-normal text-red-600">（必填）</em></span>
           <Select value={staffId} onValueChange={setStaffId} disabled={busy}>
             <SelectTrigger className="h-auto min-h-11 w-full min-w-0 whitespace-normal text-left sm:min-h-9 [&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:break-words" aria-label="新的外部调试服务商">
               <SelectValue placeholder="请选择" />
