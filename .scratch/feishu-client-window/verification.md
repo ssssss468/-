@@ -1,5 +1,7 @@
 # 飞书客户端群卡内嵌打开
 
+正式发布7720243150115785946 finished，commit=30b8b94a1d4b3c2d82402cde4b233aaf12ee9363，error_logs=[]。正式HTML与bundle回读一致。
+
 2026-12-17。修复群卡普通HTTPS链接在电脑端跳出客户端的问题。
 
 所有通过DeliveryBotService发送或更新的主应用按钮统一生成multi_url。电脑链接为AppLink web_url/open，mode=window，内层保留主应用URL、工单参数和锚点。默认链接继续走现有员工入口转换。电脑或飞书容器进入员工门户后，前端回到主应用取得原生平台会话。窄电脑窗口仍按电脑识别，iPad桌面UA按触摸设备识别。
