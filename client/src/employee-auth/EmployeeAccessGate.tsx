@@ -1,12 +1,29 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { authClient } from '@lark-apaas/client-toolkit/auth';
+import { ArrowRight, CircleAlert, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { employeeRequest, isEmployeePage, setEmployeeAuthMode } from './employee-http';
 import './employee-login.css';
 
 const inFeishu = () => /(?:Lark|Feishu)\//i.test(navigator.userAgent);
+
+function LoginShell({ children }: { children: ReactNode }) {
+  return <main className="employee-login">
+    <div className="employee-login-content">
+      <header className="employee-login-header">
+        <div className="employee-login-brand" aria-hidden="true">艾</div>
+        <span className="employee-login-name">艾服务</span>
+      </header>
+      {children}
+      <footer className="employee-login-footer">
+        <ShieldCheck size={16} aria-hidden="true" />
+        <span>仅限已登记人员使用</span>
+      </footer>
+    </div>
+  </main>;
+}
 
 export default function EmployeeAccessGate({ children }: { children: ReactNode }) {
   const location = useLocation();
@@ -124,37 +141,59 @@ export default function EmployeeAccessGate({ children }: { children: ReactNode }
       } catch (reason) { setError(reason instanceof Error ? reason.message : '退出失败，请重试'); setState('error'); }
     }}>退出登录</button>}
   </>;
-  if (state === 'loading') return <main className="employee-login"><p role="status">正在确认登录状态…</p></main>;
-  if (state === 'error') return <main className="employee-login">
-    <h1>艾服务</h1><p role="alert">{error}</p>
-    <Button onClick={() => {
+  if (state === 'loading') return <LoginShell>
+    <section className="employee-login-state" role="status">
+      <LoaderCircle className="employee-login-spinner" size={28} aria-hidden="true" />
+      <h1>正在为你连接</h1><p>正在确认登录状态，请稍候</p>
+    </section>
+  </LoginShell>;
+  if (state === 'error') return <LoginShell>
+    <section className="employee-login-state">
+      <CircleAlert size={28} aria-hidden="true" />
+      <h1>暂时无法登录</h1><p role="alert">{error}</p>
+    <Button className="employee-login-submit" onClick={() => {
       const current = new URL(window.location.href); current.searchParams.delete('_ais_feishu_attempt');
       window.history.replaceState(window.history.state, '', current.toString());
       setRetry(value => value + 1);
     }}>重新尝试</Button>
-  </main>;
-  return <main className="employee-login">
-    <div className="employee-login-brand" aria-hidden="true">艾</div>
-    <h1>登录艾服务</h1><p className="employee-login-description">使用已登记的手机号登录，继续办理当前工单</p>
-    <form onSubmit={login}>
+    </section>
+  </LoginShell>;
+  return <LoginShell>
+    <div className="employee-login-intro">
+      <h1>欢迎使用艾服务</h1>
+      <p className="employee-login-description">登录后，继续办理工单</p>
+    </div>
+    <section className="employee-login-panel" aria-labelledby="employee-login-title">
+    <h2 id="employee-login-title">手机号登录</h2>
+    <p className="employee-login-panel-note">使用人员资料中登记的手机号</p>
+    <form onSubmit={login} aria-busy={!!busy}>
+      <div className="employee-login-field">
       <label htmlFor="employee-phone">手机号</label>
       <Input id="employee-phone" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={11}
         value={phone} disabled={!!busy} onChange={event => {
-          setPhone(event.target.value.replace(/\D/g, '')); setCode(''); setMessage('');
-        }} placeholder="请输入手机号" required />
+          setPhone(event.target.value.replace(/\D/g, '')); setCode(''); setMessage(''); setError('');
+        }} placeholder="请输入11位手机号" required />
+      </div>
+      <div className="employee-login-field">
       <label htmlFor="employee-code">短信验证码</label>
       <div className="employee-code-row">
         <Input id="employee-code" inputMode="numeric" autoComplete="one-time-code" maxLength={4}
-          value={code} disabled={!!busy} onChange={event => setCode(event.target.value.replace(/\D/g, ''))}
+          value={code} disabled={!!busy} onChange={event => { setCode(event.target.value.replace(/\D/g, '')); setError(''); }}
           placeholder="4位验证码" required />
-        <Button type="button" variant="outline" disabled={!!busy || remaining > 0} onClick={send}>
+        <Button className="employee-login-send" type="button" variant="ghost" disabled={!!busy || remaining > 0} onClick={send}>
           {remaining ? `${remaining}秒后重发` : busy === 'send' ? '发送中…' : '获取验证码'}
         </Button>
       </div>
-      {message && <p role="status">{message}</p>}
-      {error && <p className="employee-login-error" role="alert">{error}</p>}
-      <Button className="employee-login-submit" type="submit" disabled={!!busy}>{busy === 'login' ? '登录中…' : '登录并继续'}</Button>
+      </div>
+      {message && <p className="employee-login-message" role="status">{message}</p>}
+      {error && <p className="employee-login-error" role="alert"><CircleAlert size={16} aria-hidden="true" />{error}</p>}
+      <Button className="employee-login-submit" type="submit" disabled={!!busy}>
+        {busy === 'login' ? <LoaderCircle className="employee-login-spinner" aria-hidden="true" /> : null}
+        {busy === 'login' ? '登录中…' : '登录并继续'}
+        {!busy && <ArrowRight aria-hidden="true" />}
+      </Button>
     </form>
-    <p className="employee-login-help">手机号未登记或无法收码，请联系管理员核对人员资料。</p>
-  </main>;
+    <p className="employee-login-help">手机号未登记或收不到验证码？<br />请联系管理员核对人员资料</p>
+    </section>
+  </LoginShell>;
 }
