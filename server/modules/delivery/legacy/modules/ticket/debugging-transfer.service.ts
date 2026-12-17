@@ -228,7 +228,8 @@ export class DebuggingTransferService {
       briefingReselectRequired: pending && !!(values.debugProjectList || values.debugProjectListUrl) && !selected,
       state: complete ? 'completed' : pending ? 'pending' : 'expired',
       options: pending ? await this.externalTargetOptions() : [],
-      ...(complete ? { assigneeName: current.transfer.assigneeName, executionUrl: debugExecutionUrl(id) } : {}),
+      ...(complete ? { assigneeName: current.transfer.assigneeName, preparationRequired: !isDebugPreparationComplete(row) } : {}),
+      ...(complete && isDebugPreparationComplete(row) ? { executionUrl: debugExecutionUrl(id) } : {}),
     };
   }
 
@@ -251,6 +252,10 @@ export class DebuggingTransferService {
       return person;
     });
     await this.notifications.deliver(id);
-    return { staffId: person.id, assigneeName: person.name, executionUrl: debugExecutionUrl(id), ...resultBriefing };
+    const preparationRequired = !isDebugPreparationComplete(row);
+    return {
+      staffId: person.id, assigneeName: person.name, preparationRequired,
+      ...(preparationRequired ? {} : { executionUrl: debugExecutionUrl(id) }), ...resultBriefing,
+    };
   }
 }

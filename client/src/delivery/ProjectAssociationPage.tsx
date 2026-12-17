@@ -189,6 +189,7 @@ export default function ProjectAssociationPage() {
           canAssociateSubsystems?: boolean;
           canCreateProject?: boolean;
           canCreateSubsystem?: boolean;
+          missingFields?: string[];
           operatorRequired?: boolean;
           operatorInfo?: string | null;
           canEditOperator?: boolean;
@@ -267,6 +268,10 @@ export default function ProjectAssociationPage() {
   const externalDebugProviderMode = q.data?.externalDebugProviderMode === true;
   const operatorRequired = q.data?.operatorRequired === true;
   const operatorEditable = (q.data?.canComplete === true && operatorRequired) || canEditOperator;
+  const missingFields = operatorRequired
+    ? q.data?.missingFields ?? []
+    : (q.data?.missingFields ?? []).filter(field => field === '关联项目');
+  const missingGuide = [...new Set(missingFields)];
   const saveOperator = async () => {
     if (!q.data || !canEditOperator || operatorSaving || sending.current) return;
     sending.current = true;
@@ -327,13 +332,23 @@ export default function ProjectAssociationPage() {
             )}
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle className="min-w-0 text-lg leading-snug">
-                {q.data.gridAssociation ? '关联项目和子系统' : '关联合同与项目'}
+                {q.data.gridAssociation
+                  ? operatorRequired ? '关联项目和调试准备' : '关联项目和子系统'
+                  : '关联合同与项目'}
               </CardTitle>
               {q.data.job.state === 'voided' ? (
                 <Badge className="border-transparent bg-red-100 text-red-700">已作废</Badge>
+              ) : q.data.job.state === 'complete' && missingGuide.length ? (
+                <Badge className="border-transparent bg-amber-100 text-amber-700">
+                  已关联项目，待补齐：{missingGuide.join('、')}
+                </Badge>
               ) : q.data.job.state === 'complete' ? (
                 <Badge className="border-transparent bg-emerald-100 text-emerald-700">
                   {q.data.gridAssociation ? '项目已关联' : '已完成'}
+                </Badge>
+              ) : operatorRequired && missingGuide.length ? (
+                <Badge className="border-transparent bg-amber-100 text-amber-700">
+                  待补齐：{missingGuide.join('、')}
                 </Badge>
               ) : (
                 <Badge className="border-transparent bg-amber-100 text-amber-700">待关联项目</Badge>
@@ -342,6 +357,29 @@ export default function ProjectAssociationPage() {
             <CardDescription>
               {q.data.ticketNo} · 办理人：{q.data.job.name}
             </CardDescription>
+            {q.data.job.state !== 'voided' && !!missingGuide.length && (
+              <section
+                aria-label={operatorRequired ? '调试资料待补项' : '关联资料待补项'}
+                className="rounded-lg border bg-muted/40 p-3 text-sm"
+              >
+                <h2 className="font-medium">
+                  {operatorRequired ? '调试资料待补项' : '关联资料待补项'}
+                </h2>
+                <ul className="mt-2 space-y-1" data-testid="association-missing-fields">
+                  {missingGuide.map(field => (
+                    <li key={field} className="flex items-center gap-2">
+                      <span aria-hidden="true">•</span>
+                      <span>{field}</span>
+                    </li>
+                  ))}
+                </ul>
+                {operatorRequired && (
+                  <p className="mt-2 text-muted-foreground">
+                    三项齐备后调试执行才会推送；子系统可先在下方关联并保存。
+                  </p>
+                )}
+              </section>
+            )}
           </CardHeader>
           <CardContent className="space-y-5 p-4 pt-0 sm:p-6 sm:pt-0">
             {q.data.canComplete && (
@@ -624,6 +662,11 @@ export default function ProjectAssociationPage() {
                       });
                       setMessage('关联成功，项目已自动回填工单');
                       await refreshAssociation();
+                      const latest = await http.get<{ missingFields?: string[]; operatorRequired?: boolean; }>(api + '/' + id);
+                      if ((latest.data.operatorRequired === true) &&
+                        (latest.data.missingFields ?? []).includes('关联子系统')) {
+                        setMessage('项目已回填，请继续关联子系统。');
+                      }
                     } catch (e) {
                       const status = (e as { response?: { status?: number } }).response?.status;
                       if (status === 409) {

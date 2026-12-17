@@ -91,11 +91,16 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const executionLocked = !editable || needsCheckin || !preparationComplete || readinessBlocked || processing;
  const locked = !editable || processing || (!preparation && (needsCheckin || readinessBlocked));
  const associationPath='/delivery/associate/'+ticketId;
+ const requirePreparation=()=>{
+  if(preparationComplete)return true;
+  toast.error('请在 '+associationPath+' 补齐'+missingPreparation.join('、')+'。');
+  return false;
+ };
  const markDirty=()=>{editRevision.current??=doc.revision;setDirty(true);};
  const stale=editRevision.current!==null&&editRevision.current!==doc.revision;
  const command=(body:Record<string,unknown>)=>{
   const preparationAction=['depart','sign','task','receipt','temporary'].includes(String(body.action));
-  if(preparationAction&&!preparationComplete){toast.error('请先在关联页补齐项目、子系统和运营方/管理方。');return;}
+  if(preparationAction&&!preparationComplete){toast.error('请在 '+associationPath+' 补齐'+missingPreparation.join('、')+'。');return;}
   if(!(preparation&&body.action==='save')&&readinessBlocked&&['depart','sign','save','task','receipt','temporary'].includes(String(body.action))){toast.error(doc.readiness?.reasons.join('；')||'请等待审批通过及正式ParkCode回填成功。');return;}
   if(sending.current || mutation.isPending)return;
   sending.current=true;
@@ -135,6 +140,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const files=(name:string,label:string,min=0,max=30,hint='')=><section key={name} className="space-y-2 rounded-lg border p-3"><div className="flex justify-between text-sm"><span>{label}</span><span>已上传 {draft.files[name]?.length??0} 份</span></div>{min>0&&<p className="text-xs text-muted-foreground">需上传 {min}–{max} 份</p>}{hint&&<p className="text-xs text-muted-foreground">{hint}</p>}{(draft.files[name]??[]).map((f,i)=><div className="flex min-w-0 flex-wrap items-center justify-between" key={f.filePath}><TicketAttachment name={f.name} url={f.url}/>{editable&&<Button variant="ghost" disabled={locked} onClick={()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));markDirty();}}>移除</Button>}</div>)}{editable&&<Input aria-label={label} type="file" multiple disabled={locked} onChange={async e=>{const selected=Array.from(e.target.files??[]);e.target.value='';if(!selected.length)return;if(selected.length+(draft.files[name]?.length??0)>max){toast.error('超出附件数量上限');return;}setBusy(true);try{const added=await Promise.all(selected.map(upload));setDraft(d=>({...d,files:{...d.files,[name]:[...(d.files[name]??[]),...added]}}));markDirty();}catch(err){toast.error(getErrorMessage(err,'上传失败'));}finally{setBusy(false);}}}/>}</section>;
  const saveVisit=async(checkout=false)=>{
   if(locked||sending.current)return;
+  if(checkout&&!requirePreparation())return;
   const lastSave=doc.saves?.at(-1);
   if(checkout&&!dirty&&!summary.trim()&&lastSave?.visitId===visitIdAt(state,state.visits.length-1)&&lastSave.requestRevision===doc.revision-1){
    checkoutRevision.current=doc.revision;setCheckoutError('');setCheckoutFile(null);setCheckoutOpen(true);return;
@@ -151,6 +157,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  };
  const confirmCheckout=async()=>{
   if(!checkoutFile||processing||sending.current)return;
+  if(!requirePreparation())return;
   sending.current=true;
   setCheckoutError('');setBusy(true);
   try{
@@ -166,6 +173,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  };
  const punch=async(action:'depart'|'return')=>{
   if(processing||sending.current||(action==='depart'&&readinessBlocked))return;
+  if(action==='depart'&&!requirePreparation())return;
   setLocationError('');setBusy(true);sending.current=true;
   try{
    const {longitude,latitude}=await locateForCheckin();
