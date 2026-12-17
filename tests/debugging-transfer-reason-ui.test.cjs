@@ -13,6 +13,7 @@ function load(file) {
   mod.paths = Module._nodeModulePaths(root);
   const element = tag => ({ children }) => React.createElement(tag, null, children);
   mod.require = name => {
+    if (name.endsWith('.css')) return {};
     if (name === 'react') return { ...React, useState: initial => [initial === null ? 'debug' : initial, () => {}] };
     if (name === '@tanstack/react-query') return {
       useQuery: () => query, useMutation: () => ({ isPending: false }), useQueryClient: () => ({}),

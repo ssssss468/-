@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import './debug-transfer-dialog.css';
 import { deliveryRequirementVisibility } from '@shared/delivery-source/requirement-visibility';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -244,10 +245,10 @@ export function DebugTransferDialog({ document, refresh }: {
   });
   const info = transfer.data;
   return (
-    <DialogContent className={dialogClass}>
+    <DialogContent className={dialogClass + ' debug-transfer-dialog'}>
       <DialogHeader className={headerClass}>
         <DialogTitle>转派调试服务商</DialogTitle>
-        <DialogDescription>内部转派直接回写并推送；外部转派先推送施工组待办。</DialogDescription>
+        <DialogDescription>选择转派方式，确认后推送对应办理人。</DialogDescription>
       </DialogHeader>
       <div className={bodyClass}>
       {transfer.isLoading ? <p role="status" className="text-sm text-muted-foreground">正在读取转派权限…</p> : transfer.isError || !info?.canTransfer ? (
@@ -256,11 +257,11 @@ export function DebugTransferDialog({ document, refresh }: {
           : info?.reason || '未获取到转派原因，请关闭后重试'}</p>
       ) : (
         <>
-          <fieldset className="space-y-2" disabled={command.isPending}>
+          <fieldset className="debug-transfer-method" disabled={command.isPending}>
             <legend className="text-sm font-medium">是否转派给内部调试服务商</legend>
-            <div className="flex flex-wrap gap-4">
-              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="debug-transfer-direction" checked={direction === 'internal'} onChange={() => { setDirection('internal'); setStaffId(''); }} />是</label>
-              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="debug-transfer-direction" checked={direction === 'external'} onChange={() => { setDirection('external'); setStaffId(''); }} />否，外部转派</label>
+            <div className="debug-transfer-choices">
+              <label className={direction === 'internal' ? 'debug-transfer-choice is-selected' : 'debug-transfer-choice'}><input type="radio" name="debug-transfer-direction" checked={direction === 'internal'} onChange={() => { setDirection('internal'); setStaffId(''); }} /><span><strong>是，内部转派</strong><small>选择内部人员接手调试</small></span></label>
+              <label className={direction === 'external' ? 'debug-transfer-choice is-selected' : 'debug-transfer-choice'}><input type="radio" name="debug-transfer-direction" checked={direction === 'external'} onChange={() => { setDirection('external'); setStaffId(''); }} /><span><strong>否，外部转派</strong><small>交由施工组安排服务商</small></span></label>
             </div>
           </fieldset>
           {direction === 'internal' && <label className="block space-y-2">
@@ -276,8 +277,8 @@ export function DebugTransferDialog({ document, refresh }: {
             />
           </label>}
           {direction === 'external' && (
-            <div className="space-y-2 rounded-md border p-3">
-              <p className="text-sm">将待办发送到施工组飞书群，由施工组填写新的外部调试服务商。</p>
+            <div className="debug-transfer-notice">
+              <p>提交后，施工组飞书群将收到转派待办，由施工组填写新的外部调试服务商。</p>
             </div>
           )}
           {info.externalState === 'failed' && <p className="text-sm text-destructive">外部转派通知发送失败，可重试。</p>}
