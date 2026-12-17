@@ -1,0 +1,52 @@
+{
+  "at": "2026-12-17T02:44:52.177Z",
+  "release": "7720097979475151885",
+  "commit": "cc41a06f1e0d76c1cdf5724f4e209f103c210a66",
+  "pageStatus": 200,
+  "assets": [
+    {
+      "path": "/app_17jva2s4uvj/cc41a06f1e0d76c1cdf5724f4e209f103c210a66/client/assets/polyfills.js",
+      "status": 200,
+      "type": "js",
+      "acceptanceStyles": false,
+      "chineseFont": false,
+      "uploadCopy": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/cc41a06f1e0d76c1cdf5724f4e209f103c210a66/client/assets/index-C5xdmVsc.js",
+      "status": 200,
+      "type": "js",
+      "acceptanceStyles": false,
+      "chineseFont": true,
+      "uploadCopy": true
+    },
+    {
+      "path": "/app_17jva2s4uvj/cc41a06f1e0d76c1cdf5724f4e209f103c210a66/client/assets/rolldown-runtime-Dd_uD5pT.js",
+      "status": 200,
+      "type": "js",
+      "acceptanceStyles": false,
+      "chineseFont": false,
+      "uploadCopy": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/cc41a06f1e0d76c1cdf5724f4e209f103c210a66/client/assets/radix-DmYeULQ6.js",
+      "status": 200,
+      "type": "js",
+      "acceptanceStyles": false,
+      "chineseFont": false,
+      "uploadCopy": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/cc41a06f1e0d76c1cdf5724f4e209f103c210a66/client/assets/index-D03T-z0i.css",
+      "status": 200,
+      "type": "css",
+      "acceptanceStyles": true,
+      "chineseFont": true,
+      "uploadCopy": false
+    }
+  ],
+  "acceptanceRevision": 2,
+  "dataUnchanged": true,
+  "productionWrites": 0,
+  "browserLoginRequired": true
+}
