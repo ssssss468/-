@@ -1,0 +1,319 @@
+TAP version 13
+# Subtest: unassociated preparation saves fields and files, reloads history and retries idempotently without execution
+ok 1 - unassociated preparation saves fields and files, reloads history and retries idempotently without execution
+  ---
+  duration_ms: 74.9425
+  type: 'test'
+  ...
+# Subtest: formal actions, foreign files, readonly actors and stale versions remain rejected
+ok 2 - formal actions, foreign files, readonly actors and stale versions remain rejected
+  ---
+  duration_ms: 34.4219
+  type: 'test'
+  ...
+# Subtest: 普通短信人员仅开放有本人权限检查的任务接口
+ok 3 - 普通短信人员仅开放有本人权限检查的任务接口
+  ---
+  duration_ms: 3.0626
+  type: 'test'
+  ...
+# Subtest: 员工会话签名拒绝篡改、跨用途、过期和非法载荷
+ok 4 - 员工会话签名拒绝篡改、跨用途、过期和非法载荷
+  ---
+  duration_ms: 6.2235
+  type: 'test'
+  ...
+# Subtest: 手机号规范化与独立人员身份不依赖飞书账号
+ok 5 - 手机号规范化与独立人员身份不依赖飞书账号
+  ---
+  duration_ms: 1.0216
+  type: 'test'
+  ...
+# Subtest: 真实Nest守卫顺序与短信会话的完整HTTP路径
+    # Subtest: 匿名业务接口拒绝，飞书实际上下文继续可用
+    ok 1 - 匿名业务接口拒绝，飞书实际上下文继续可用
+      ---
+      duration_ms: 103.2358
+      type: 'test'
+      ...
+    # Subtest: 发送、限流、错码、正确登录、真实守卫前置、权限继承
+    ok 2 - 发送、限流、错码、正确登录、真实守卫前置、权限继承
+      ---
+      duration_ms: 72.4257
+      type: 'test'
+      ...
+    # Subtest: 篡改、资料变化、停用、权限读取失败都拒绝
+    ok 3 - 篡改、资料变化、停用、权限读取失败都拒绝
+      ---
+      duration_ms: 16.9929
+      type: 'test'
+      ...
+    # Subtest: 未绑定飞书的正式人员可用独立身份，不能办理他人任务
+    ok 4 - 未绑定飞书的正式人员可用独立身份，不能办理他人任务
+      ---
+      duration_ms: 27.0548
+      type: 'test'
+      ...
+    # Subtest: 错误Origin拒绝，退出清除独立cookie
+    ok 5 - 错误Origin拒绝，退出清除独立cookie
+      ---
+      duration_ms: 13.8044
+      type: 'test'
+      ...
+    # Subtest: 附件授权与越权路径拒绝
+    ok 6 - 附件授权与越权路径拒绝
+      ---
+      duration_ms: 4.2083
+      type: 'test'
+      ...
+    1..6
+ok 6 - 真实Nest守卫顺序与短信会话的完整HTTP路径
+  ---
+  duration_ms: 328.4754
+  type: 'test'
+  ...
+# Subtest: 按实际方法和模板选择受限key，拒绝无范围和其他OpenAPI
+ok 7 - 按实际方法和模板选择受限key，拒绝无范围和其他OpenAPI
+  ---
+  duration_ms: 245.0874
+  type: 'test'
+  ...
+# Subtest: 生产布局只有HTML时按当前正式CDN构建读取资源并拒绝源码映射
+ok 8 - 生产布局只有HTML时按当前正式CDN构建读取资源并拒绝源码映射
+  ---
+  duration_ms: 220.3916
+  type: 'test'
+  ...
+# Subtest: 手机入口真实HTTP验证会话、Origin、路径、链接和构建更新
+    # Subtest: 无会话业务请求拒绝且不调用主应用
+    ok 1 - 无会话业务请求拒绝且不调用主应用
+      ---
+      duration_ms: 109.2424
+      type: 'test'
+      ...
+    # Subtest: 文件缓冲前拒绝未登录、伪造会话和登录接口的multipart
+    ok 2 - 文件缓冲前拒绝未登录、伪造会话和登录接口的multipart
+      ---
+      duration_ms: 38.0606
+      type: 'test'
+      ...
+    # Subtest: 登录token仅写入安全cookie，原工单参数原样转发
+    ok 3 - 登录token仅写入安全cookie，原工单参数原样转发
+      ---
+      duration_ms: 23.6727
+      type: 'test'
+      ...
+    # Subtest: 飞书链接保留原任务且首页直接进入手机首页
+    ok 4 - 飞书链接保留原任务且首页直接进入手机首页
+      ---
+      duration_ms: 14.5094
+      type: 'test'
+      ...
+    # Subtest: 刷新检查主应用构建更新并限制资源范围
+    ok 5 - 刷新检查主应用构建更新并限制资源范围
+      ---
+      duration_ms: 11.7197
+      type: 'test'
+      ...
+    # Subtest: 退出清cookie，客户和PC链接不被员工入口替换
+    ok 6 - 退出清cookie，客户和PC链接不被员工入口替换
+      ---
+      duration_ms: 21.8412
+      type: 'test'
+      ...
+    1..6
+ok 9 - 手机入口真实HTTP验证会话、Origin、路径、链接和构建更新
+  ---
+  duration_ms: 2504.3064
+  type: 'test'
+  ...
+# Subtest: zby-04真实回环网关协议与员工验证码生命周期
+    # Subtest: 只读诊断使用GET，不触发发码请求或数据库写入
+    ok 1 - 只读诊断使用GET，不触发发码请求或数据库写入
+      ---
+      duration_ms: 41.4974
+      type: 'test'
+      ...
+    # Subtest: 四位前导零原样发送，模板变量和网关返回严格匹配
+    ok 2 - 四位前导零原样发送，模板变量和网关返回严格匹配
+      ---
+      duration_ms: 19.7241
+      type: 'test'
+      ...
+    # Subtest: 网关失败不激活验证码，不回退到其他发送商
+    ok 3 - 网关失败不激活验证码，不回退到其他发送商
+      ---
+      duration_ms: 28.255
+      type: 'test'
+      ...
+    # Subtest: 限流不发送，过期、错误次数耗尽及跨用途均拒绝
+    ok 4 - 限流不发送，过期、错误次数耗尽及跨用途均拒绝
+      ---
+      duration_ms: 24.3835
+      type: 'test'
+      ...
+    # Subtest: 缺配置、非法地址、HTTP异常不报告受理
+    ok 5 - 缺配置、非法地址、HTTP异常不报告受理
+      ---
+      duration_ms: 2.2116
+      type: 'test'
+      ...
+    1..5
+ok 10 - zby-04真实回环网关协议与员工验证码生命周期
+  ---
+  duration_ms: 135.3565
+  type: 'test'
+  ...
+# Subtest: 管理列表直接返回本单服务地址，历史或异常字段回退已有地址且不阻塞读取
+ok 11 - 管理列表直接返回本单服务地址，历史或异常字段回退已有地址且不阻塞读取
+  ---
+  duration_ms: 4.7118
+  type: 'test'
+  ...
+# Subtest: 本人上下文使用真实绑定人员并保留管理权限边界，未绑定不返回演示身份
+ok 12 - 本人上下文使用真实绑定人员并保留管理权限边界，未绑定不返回演示身份
+  ---
+  duration_ms: 2.6351
+  type: 'test'
+  ...
+# Subtest: 本人任务列表给手机卡片提供实际施工时间和联系人，旧单保留联系人且不查询整单来源
+ok 13 - 本人任务列表给手机卡片提供实际施工时间和联系人，旧单保留联系人且不查询整单来源
+  ---
+  duration_ms: 12.7519
+  type: 'test'
+  ...
+# Subtest: 验收候选工单使用逐个 UUID 参数，空候选不扩大列表范围
+ok 14 - 验收候选工单使用逐个 UUID 参数，空候选不扩大列表范围
+  ---
+  duration_ms: 3.8811
+  type: 'test'
+  ...
+# Subtest: authenticated controller GET uses canonical catalog filters, search and cursor; PUT roundtrip advances once and logs readable audit
+ok 15 - authenticated controller GET uses canonical catalog filters, search and cursor; PUT roundtrip advances once and logs readable audit
+  ---
+  duration_ms: 49.3258
+  type: 'test'
+  ...
+# Subtest: grid task owner can prepare formal subsystems before construction dispatch without advancing construction or replacing its worker
+ok 16 - grid task owner can prepare formal subsystems before construction dispatch without advancing construction or replacing its worker
+  ---
+  duration_ms: 6.4131
+  type: 'test'
+  ...
+# Subtest: early grid preparation does not authorize unrelated users, transferred debug owner, stale grid identity or terminal tickets
+ok 17 - early grid preparation does not authorize unrelated users, transferred debug owner, stale grid identity or terminal tickets
+  ---
+  duration_ms: 6.0791
+  type: 'test'
+  ...
+# Subtest: construction early preparation requires a genuine new grid task marker; legacy, voided, unknown and malformed jobs remain locked
+ok 18 - construction early preparation requires a genuine new grid task marker; legacy, voided, unknown and malformed jobs remain locked
+  ---
+  duration_ms: 17.8474
+  type: 'test'
+  ...
+# Subtest: permission projection agrees with association GET across early construction, approval waiting, actual work and terminal states
+ok 19 - permission projection agrees with association GET across early construction, approval waiting, actual work and terminal states
+  ---
+  duration_ms: 16.0681
+  type: 'test'
+  ...
+# Subtest: preparation snapshots allow later association and preserve drafts, actual visits still lock
+ok 20 - preparation snapshots allow later association and preserve drafts, actual visits still lock
+  ---
+  duration_ms: 8.7041
+  type: 'test'
+  ...
+# Subtest: merged grid construction preparation snapshot preserves draft, files and history through association; a real visit still freezes edits despite preparation marker
+ok 21 - merged grid construction preparation snapshot preserves draft, files and history through association; a real visit still freezes edits despite preparation marker
+  ---
+  duration_ms: 12.592
+  type: 'test'
+  ...
+# Subtest: owner, assistant, unrelated and managers are authorized on server; transfer and disabled identity revoke writes
+ok 22 - owner, assistant, unrelated and managers are authorized on server; transfer and disabled identity revoke writes
+  ---
+  duration_ms: 6.1979
+  type: 'test'
+  ...
+# Subtest: cross-project, multi-project, demo, unknown software system, deleted formal and forged references cannot be newly associated
+ok 23 - cross-project, multi-project, demo, unknown software system, deleted formal and forged references cannot be newly associated
+  ---
+  duration_ms: 15.607
+  type: 'test'
+  ...
+# Subtest: solution tags do not control current templates when software type gives a definite software system
+ok 24 - solution tags do not control current templates when software type gives a definite software system
+  ---
+  duration_ms: 7.3778
+  type: 'test'
+  ...
+# Subtest: construction, terminal, receipt, actual draft, completion, checkin and historical execution freeze associations; appointment/departure remain preparation
+ok 25 - construction, terminal, receipt, actual draft, completion, checkin and historical execution freeze associations; appointment/departure remain preparation
+  ---
+  duration_ms: 7.0619
+  type: 'test'
+  ...
+# Subtest: stale revision, phase race, owner transfer race, Base mapping race and conditional update conflict never overwrite
+ok 26 - stale revision, phase race, owner transfer race, Base mapping race and conditional update conflict never overwrite
+  ---
+  duration_ms: 8.4154
+  type: 'test'
+  ...
+# Subtest: audit failure rolls back association, status and revision; commit response performs no external read
+ok 27 - audit failure rolls back association, status and revision; commit response performs no external read
+  ---
+  duration_ms: 3.4323
+  type: 'test'
+  ...
+# Subtest: history preserves UUIDs and drafts, never sends base IDs to UUID lookup; missing/moved/demo formal references stay visible and block completion
+ok 28 - history preserves UUIDs and drafts, never sends base IDs to UUID lookup; missing/moved/demo formal references stay visible and block completion
+  ---
+  duration_ms: 4.5878
+  type: 'test'
+  ...
+# Subtest: ordinary save blocks association/count and operator overwrites but permits unrelated edits; SQL creation is closed
+ok 29 - ordinary save blocks association/count and operator overwrites but permits unrelated edits; SQL creation is closed
+  ---
+  duration_ms: 8.6958
+  type: 'test'
+  ...
+# Subtest: legacy remote preparation permits drafts before association and checkin while formal actions require association
+ok 30 - legacy remote preparation permits drafts before association and checkin while formal actions require association
+  ---
+  duration_ms: 28.7494
+  type: 'test'
+  ...
+# Subtest: historical debugging handler is owner only when debugStaffId is empty, explicit reassignment wins; construction handler stays read-only
+ok 31 - historical debugging handler is owner only when debugStaffId is empty, explicit reassignment wins; construction handler stays read-only
+  ---
+  duration_ms: 4.012
+  type: 'test'
+  ...
+# Subtest: unauthorized reads do not reach Base; archive outage leaves selected references visible, readonly avoids candidate requests
+ok 32 - unauthorized reads do not reach Base; archive outage leaves selected references visible, readonly avoids candidate requests
+  ---
+  duration_ms: 2.7431
+  type: 'test'
+  ...
+# Subtest: review fixture requires explicit official selection and preserves existing association as an idempotent view
+ok 33 - review fixture requires explicit official selection and preserves existing association as an idempotent view
+  ---
+  duration_ms: 153.3372
+  type: 'test'
+  ...
+# Subtest: Nest injects canonical reader into fields and association services; real TicketModule explicitly imports its exported Base dependencies
+ok 34 - Nest injects canonical reader into fields and association services; real TicketModule explicitly imports its exported Base dependencies
+  ---
+  duration_ms: 493.334
+  type: 'test'
+  ...
+1..34
+# tests 51
+# suites 0
+# pass 51
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6545.6588

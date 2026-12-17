@@ -1,3 +1,5 @@
+import type { DeliveryReadonlyDetails } from './readonly-details';
+
 export interface MobileWorkAttachment {
   name: string;
   url: string;
@@ -21,6 +23,8 @@ export interface MobileWorkSubsystem {
 
 /** Read-only operational information for staff assigned to this work order. */
 export interface MobileWorkInfo {
+  /** Complete current details from the caller's existing authorized fields read. */
+  readonlyDetails?: DeliveryReadonlyDetails;
   contractNo?: string | null;
   contractName?: string | null;
   salesName?: string | null;

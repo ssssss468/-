@@ -8,10 +8,12 @@ import {getTicket, listTickets} from './legacy/api/ticket';
 import {getErrorMessage} from './legacy/utils/api-error';
 import {DELIVERY_NODE_LABELS, TICKET_STATUS_LABELS, type TicketItem} from '@shared/delivery-source/api.interface';
 import {deliveryRequirementVisibility} from '@shared/delivery-source/requirement-visibility';
+import {assistBlockedReason} from '@shared/delivery-source/assist-eligibility';
 
 interface AssistInfo {
   revision:number;
   canAssist:boolean;
+  assistBlockedReason?:string;
   debugStaffId:string;
   debugStaffName:string|null;
   assistDebugStaffId:string;
@@ -26,7 +28,7 @@ function Assignment({ticket}:{ticket:TicketItem}) {
   const info=useQuery({queryKey:['assist-trigger',ticket.id],queryFn:async()=>{
     const [response,detail]=await Promise.all([http.get<AssistInfo>(url),getTicket(ticket.id)]);
     if(!detail)throw new Error('工单不存在');
-    return {...response.data,debugMode:detail.dispatchMode,canAssist:response.data.canAssist&&!!detail.projectId&&detail.dispatchMode!=='none'&&['construction','debugging'].includes(detail.currentNode||'')&&!['pending_dispatch','pending_project','completed','closed','cancelled'].includes(detail.status)};
+    return {...response.data,debugMode:detail.dispatchMode};
   },retry:false});
   const submit=useMutation({
     mutationFn:async()=>(await http.post<{state:string}>(base+'/assist-dispatch',{revision:info.data!.revision,requestId})).data,
@@ -47,7 +49,7 @@ function Assignment({ticket}:{ticket:TicketItem}) {
     {doc&&!info.error&&deliveryRequirementVisibility({debugMode:doc.debugMode}).debugging&&<>
       <p>调试服务商　{doc.debugStaffName||'未指定'}</p>
       <p>当前协助人　{doc.assistDebugStaffName||'未指定'}</p>
-      {!doc.canAssist&&<p role="status">当前工单无需调试或已离开可指派阶段。</p>}
+      {!doc.canAssist&&<p role="status">{doc.assistBlockedReason||'无法确认协助调试指派条件，请刷新后重试'}</p>}
       <form className="space-y-4" onSubmit={event=>{
         event.preventDefault();
         if(doc.canAssist&&!submit.isPending&&!submit.isSuccess&&!info.isFetching) {
@@ -93,9 +95,9 @@ export default function DebuggingAssistTriggerPage() {
       {!tickets.data.items.length&&<p>未找到工单，请核对工单号。</p>}
       <ul className="divide-y rounded-xl border">
         {tickets.data.items.map(ticket=>{
-          const eligible=!!ticket.projectId&&['construction','debugging'].includes(ticket.currentNode||'')&&!['pending_dispatch','pending_project','completed','closed','cancelled'].includes(ticket.status);
+          const reason=assistBlockedReason(ticket),eligible=!reason;
           return <li key={ticket.id} className="flex items-center justify-between gap-3 p-3">
-            <div className="min-w-0 text-sm"><p className="break-words">{ticket.ticketNo} · {ticket.title}</p><p className="text-muted-foreground">{eligible?'选择后查看协助调试信息':'当前工单不可指派协助调试'}</p></div>
+            <div className="min-w-0 text-sm"><p className="break-words">{ticket.ticketNo} · {ticket.title}</p><p className="text-muted-foreground">{eligible?'选择后查看协助调试信息':reason}</p></div>
             <Button variant="outline" disabled={!eligible} onClick={()=>setSelected(ticket)}>选择</Button>
           </li>;
         })}

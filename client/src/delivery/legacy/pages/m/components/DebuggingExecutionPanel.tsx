@@ -12,7 +12,7 @@ import { NodeCompletionStatus } from '../../ticket-detail/NodeCompletionStatus';
 import {debuggingSubmitErrors,debuggingNodeComplete} from '@shared/delivery-source/task-submit-validation';
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
-import { useEffect,useRef,useState } from 'react';
+import { useEffect,useRef,useState, type ReactNode } from 'react';
 import { useQuery,useMutation,useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { customerPageUrl as resolveAppUrl } from '@client/src/employee-auth/employee-links';
@@ -22,14 +22,15 @@ import SubsystemAssociationPanel from '../../../components/SubsystemAssociationP
 import { subsystemPhotoRules } from '@shared/delivery-source/subsystem-association';
 import { getTicketStatusLabel } from '@shared/delivery-source/api.interface';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';import { Input } from '@client/src/delivery/legacy/components/ui/input';
-import { Textarea } from '@client/src/delivery/legacy/components/ui/textarea';import { Image } from '@client/src/delivery/legacy/components/ui/image';
+import { Textarea } from '@client/src/delivery/legacy/components/ui/textarea';
+import { CustomerEvaluationQr } from '../../ticket-detail/CustomerEvaluationQr';
 import { TicketAttachment } from '../../ticket-detail/TicketAttachment';import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { ArrivalRecord } from '../../ticket-detail/ArrivalRecord';
 import { CheckinAction } from '../../ticket-detail/CheckinAction';
 import DebuggingOperatorInfo from './DebuggingOperatorInfo';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 const templateLabels:Record<string,string>={'0':'出入口','1':'车位引导','2':'路边停车','3':'人行门禁'};
-export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewSceneId,reviewAccess=false,onGuardChange}:{onGuardChange?:(value:ExecutionGuard)=>void;ticketId:string;readOnly?:boolean;reviewSceneId?:string;reviewAccess?:boolean}){
+export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewSceneId,reviewAccess=false,onGuardChange,beforeHistory}:{onGuardChange?:(value:ExecutionGuard)=>void;ticketId:string;readOnly?:boolean;reviewSceneId?:string;reviewAccess?:boolean;beforeHistory?:ReactNode}){
  // reviewAccess：审核群成员经调试审核页进入，数据与审核均走群成员校验的 review 接口，不再使用管理人员接口。
  const endpoint=reviewAccess?'/api/delivery-migrated/debugging/tickets/'+ticketId+'/review-execution':reviewSceneId?'/api/delivery-migrated/review-scenes/'+reviewSceneId+'/task/debugging?role=trainer':null;
  const cache=useQueryClient(),key=['debugging-execution',ticketId,readOnly?'manager':'worker',reviewSceneId,reviewAccess];
@@ -322,7 +323,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    </div>}
    {task==='devices'&&<div className="space-y-3"><p className="text-sm">关联子系统：关联几个就调试几个</p>{!doc.fields.subsystems.length&&<p className="text-sm">可先上传调试检查清单并保存进度，关联子系统后补充各系统调试资料。</p>}<p className="text-xs text-muted-foreground">设备查询、扫码绑定和业务系统通道同步接口尚未接通。</p>{files('debugInspection','调试检查清单',1)}{doc.fields.subsystems.map(s=>{const description=debuggingSubsystemDescription(s.productType),photoRules=subsystemPhotoRules(s);return <section key={s.id} className="space-y-3 rounded-lg border p-3"><strong>{subsystemIdentity(s)}</strong>{s.name&&s.name!==s.number&&<p className="text-xs text-muted-foreground">历史记录名称　{s.name}</p>}<p className="text-sm">正式 parkcode：{s.parkcode||'未取得'} · {s.systemSoftware}</p><p className="text-xs text-muted-foreground">来源 parkcode（待核实）：{s.sourceParkcode||'未提供'}</p>{photoRules.errors.map(error=><p key={error} className="text-sm text-amber-700">资料缺失：{error}，请联系档案维护人员。</p>)}{field('subsystem:'+s.id,description.label,description.placeholder)}{photoRules.rules.map(r=>files('sub:'+s.id+':'+r.key,r.name,r.required?r.min:0,r.max,r.requirement??r.description??''))}</section>;})}</div>}
    {task==='training'&&<div className="space-y-3">{field('trainingStart')}{field('trainingEnd')}<p className="text-sm">培训时长：{Date.parse(value('trainingEnd'))>Date.parse(value('trainingStart'))?((Date.parse(value('trainingEnd'))-Date.parse(value('trainingStart')))/60000)+' 分钟':'待填写时间'}</p>{files('training','客户签字培训记录',1,1)}</div>}
-   {task==='acceptance'&&<div className="space-y-3">{state.receiptAt&&!state.customerAt&&<p className="text-sm">回单已提交，请出示二维码并等待客户扫码评价。</p>}{state.customerAt?null:qr?<div className="space-y-2"><Image src={qr} width={220} alt="客户评价二维码"/><p className="text-xs text-muted-foreground">客户填写入口目前要求飞书平台登录与应用访问权限。</p></div>:<p className="text-sm text-muted-foreground">{state.receiptAt?'正在准备客户评价二维码，若长时间未显示，请刷新页面。':'完成现场核查、设备调试、客户培训并提交回单后，生成客户评价二维码。'}</p>}<p className="text-sm">客户评价：{state.customerAt?'已提交':'尚未提交'}</p>{receiptContent}{state.receiptAt&&requiresDebugging&&state.visits.length>0&&doc.canEdit&&!readOnly&&!returnedAt&&doc.status!=='cancelled'&&<Button variant="outline" disabled={processing} onClick={()=>setStep('return')}>前往回程打卡</Button>}</div>}
+   {task==='acceptance'&&<div className="space-y-3">{state.receiptAt&&!state.customerAt&&<p className="text-sm">回单已提交，请出示二维码并等待客户扫码评价。</p>}{qr?<div className="space-y-2"><CustomerEvaluationQr key={qr} src={qr} label="调试客户评价二维码"/><p className="text-xs text-muted-foreground">客户填写入口目前要求飞书平台登录与应用访问权限。</p></div>:<p className="text-sm text-muted-foreground">{state.receiptAt?'正在准备客户评价二维码，若长时间未显示，请刷新页面。':'完成现场核查、设备调试、客户培训并提交回单后，生成客户评价二维码。'}</p>}<p className="text-sm">客户评价：{state.customerAt?'已提交':'尚未提交'}</p>{receiptContent}{state.receiptAt&&requiresDebugging&&state.visits.length>0&&doc.canEdit&&!readOnly&&!returnedAt&&doc.status!=='cancelled'&&<Button variant="outline" disabled={processing} onClick={()=>setStep('return')}>前往回程打卡</Button>}</div>}
    {editable && task!=='acceptance' && (
     <footer className="space-y-3 border-t pt-4">
      {needsCheckin&&!preparation ? <Button className="w-full" variant="outline" disabled={processing} onClick={()=>setStep('checkin')}>前往签到后填写资料</Button> : <>
@@ -341,7 +342,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     </footer>
    )}
   </>:managerReview}
-  <DebuggingVisitHistory doc={doc} arrival={arrival} onSaved={!readOnly&&!reviewSceneId&&!reviewAccess?updated=>cache.setQueryData(key,updated):undefined}/>
   {locationError&&<p role="alert">{locationError}</p>}
   {editable&&(!needsCheckin||preparation)&&<label className="block text-sm">本次完成情况<Textarea value={summary} maxLength={4000} disabled={processing||operatorDirty} onChange={e=>{editRevision.current??=doc.revision;setSummary(e.target.value);setCheckoutError('');}}/></label>}
   {checkoutError&&!checkoutOpen&&<p role="alert">{checkoutError}</p>}
@@ -366,5 +366,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     </div>
    </DialogContent>
   </Dialog>
+  {beforeHistory}
+  <DebuggingVisitHistory doc={doc} arrival={arrival} onSaved={!readOnly&&!reviewSceneId&&!reviewAccess?updated=>cache.setQueryData(key,updated):undefined}/>
  </section>;
 }

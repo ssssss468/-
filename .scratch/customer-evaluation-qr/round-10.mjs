@@ -1,0 +1,1 @@
+const task=await useTaskSpace('施工调试客户评价二维码-20261217'),page=task.page('p1');console.log(await page.evaluate(()=>({navs:[...document.querySelectorAll('nav')].map(n=>n.getAttribute('aria-label')),buttons:[...document.querySelectorAll('button')].map(n=>n.textContent).filter(t=>/施工|调试|执行|评价|查看/.test(t)),text:document.querySelector('[role="tabpanel"]')?.textContent.slice(0,1300)})));

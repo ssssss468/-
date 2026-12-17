@@ -1,0 +1,90 @@
+[p1 "127.0.0.1:5408/delivery/m/work/11111111-1111-4111-8111-000000000001"]
+root
+  container
+    container [ref=165]
+      anchor [ref=166, loc=href:/delivery/m, url=http://127.0.0.1:5408/delivery/m]
+        svg_root
+        text "返回全部工单"
+      container
+        container
+          container
+            text "交付工单"
+            text "待关联项目"
+          heading
+            text "隔离工单 1"
+          unordered_list
+            container
+              list_item
+                text "工单号"
+              list_item
+                text "SC-TEST-1"
+            container
+              list_item
+                text "当前节点"
+              list_item
+                text "施工"
+            container
+              list_item
+                text "创建时间"
+              list_item
+                text "2026-12-17 08:00"
+        button [ref=167, loc=role:button[name="编辑工单"]]
+          text "编辑工单"
+      container
+        paragraph
+          text "待指定人员关联合同与项目，完成后自动回填工单并启动执行节点。"
+        anchor [ref=168, loc=href:/delivery/associate/11111111-1111-4111-8111-000000000001, url=http://127.0.0.1:5408/delivery/associate/11111111-1111-4111-8111-000000000001]
+          text "查看项目关联任务"
+      container
+        tablist "工单详情" [ref=169]
+          tab [ref=170, loc=role:tab[name="工单信息"]]
+            text "工单信息"
+          tab [ref=171, loc=role:tab[name="工单轨迹与进度"]]
+            text "工单轨迹与进度"
+          tab [ref=172, loc=role:tab[name="操作日志"]]
+            text "操作日志"
+        tabpanel "工单信息" [ref=173]
+          container
+            heading
+              text "基础信息"
+            unordered_list
+              container
+                list_item
+                  text "项目名称"
+                list_item
+                  text "尚未关联项目"
+              container
+                list_item
+                  text "销售合同"
+                list_item
+                  text "TEST"
+              container
+                list_item
+                  text "合同名称"
+                list_item
+                  text "—"
+              container
+                list_item
+                  text "销售员"
+                list_item
+                  text "—"
+              container
+                list_item
+                  text "服务等级"
+                list_item
+                  text "—"
+              container
+                list_item
+                  text "施工要求"
+                list_item
+                  text "无需施工"
+    container
+      image
+      text "1"
+  container
+    container [ref=174]
+      svg_root
+    container [ref=175]
+
+[185 "admin-mobile-access" ready: p1 "127.0.0.1:5408/delivery/m/work/11111111-1111-4111-8111-000000000001"]
+

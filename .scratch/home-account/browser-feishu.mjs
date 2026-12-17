@@ -1,0 +1,10 @@
+import fs from 'node:fs/promises';import assert from 'node:assert/strict';
+const dir='C:/Users/AZP-G0568/.codex/worktrees/ais-home-account/aiservice-src/.scratch/home-account';
+const task=await useTaskSpace('首页账号登录退出-20261217'),page=task.page('p1');
+await page.cdp('Network.setUserAgentOverride',{userAgent:'Mozilla/5.0 Feishu/7.0'});
+await page.evaluate(()=>[...document.querySelectorAll('button')].find(n=>n.textContent==='退出账号').click());
+await page.waitForFunction(()=>!!document.querySelector('#employee-phone'));
+await page.fetch('/qa/reset');await page.reload();await page.waitForFunction(()=>!!document.querySelector('#employee-phone'));
+assert(!await page.evaluate(()=>!!document.querySelector('[aria-label="客户端入口"]')));
+await fs.writeFile(dir+'/feishu-logout.json',JSON.stringify({simulatedFeishu:true,platformSessionStillAuthenticated:true,explicitLogoutSurvivesReload:true,smsEntryAvailable:true,realFeishuContainer:false},null,2));
+console.log('PASS signed out stays at login with simulated Feishu UA despite existing native identity');

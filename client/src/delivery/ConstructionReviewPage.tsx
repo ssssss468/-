@@ -99,7 +99,7 @@ export default function ConstructionReviewPage() {
   return <main className="delivery-mobile delivery-review mx-auto max-w-4xl space-y-5 p-4">
     <h1 className="text-xl font-semibold">施工执行工单审核</h1>
     <p>{document.ticket.ticketNo} · {document.ticket.title}</p>
-    <ConstructionExecutionPanel ticket={document.ticket} readOnly reviewAccess />
-    <ReviewForm key={`${id}:${document.revision}`} document={document} url={url} />
+    <ConstructionExecutionPanel ticket={document.ticket} readOnly reviewAccess
+      beforeHistory={<ReviewForm key={`${id}:${document.revision}`} document={document} url={url} />} />
   </main>;
 }

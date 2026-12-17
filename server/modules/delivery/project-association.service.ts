@@ -368,6 +368,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       : [];
     const source = document.source;
     return {
+      readonlyDetails: document.readonlyDetails,
       document: {
         ...document,
         source: { ...source, erpSource: undefined },

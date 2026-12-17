@@ -1,0 +1,17 @@
+{
+  "at": "2026-12-17T03:28:44.591Z",
+  "canManage": true,
+  "allTotal": 66,
+  "allPage": 25,
+  "ownTotal": 28,
+  "unassignedSample": true,
+  "sample": {
+    "id": "6117f95c-c060-455b-aca4-4c71a29240d1",
+    "ticketNo": "SC-202612-066",
+    "status": "pending_dispatch",
+    "type": "delivery",
+    "revision": 1,
+    "hash": "a359d385db8b260f4f94a6ab2dd211dbf692b60324c8464c4275cf637e14cadf"
+  },
+  "productionWrites": 0
+}
