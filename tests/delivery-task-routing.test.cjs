@@ -197,7 +197,77 @@ test('验收：草稿不推进、必填附件、版本及目录校验、指定�
  await assert.rejects(s.command(id,{action:'submit',revision:1,files:[{...file,filePath:'other-order/file'}],note:''},plan.userId),/本工单/);
  const body={action:'submit',revision:1,files:[file],note:'完成'};await s.command(id,body,plan.userId);assert.equal(f.row.status,'completed');assert(f.row.closedAt);assert.equal(f.row.deliveryFields.acceptanceFiles.length,1);
  await s.command(id,body,plan.userId);assert.equal(f.row.deliveryRevision,2);
- await assert.rejects(s.command(id,{...body,note:'修改'},plan.userId),/已完成/);
+ await assert.rejects(s.command(id,{...body,note:'修改'},plan.userId),/已更新/);
+});
+test('验收提交后本人可暂存修改再提交，原正式附件与完成时间保留，历史可追溯',async()=>{
+ for(const requirement of ['online','offline_customer']){
+  const f=fixture({requirement,node:'acceptance',status:'pending_acceptance'}),s=f.acceptance,plan=await s.plan(id);
+  await s.enqueue(f.db,id,plan,'operator');
+  const original={name:'首次.pdf',url:'https://example.test/first.pdf',filePath:'delivery-acceptance/'+id+'/first.pdf'};
+  const replacement={name:'补传.pdf',url:'https://example.test/second.pdf',filePath:'delivery-acceptance/'+id+'/second.pdf'};
+  const first=await s.command(id,{action:'submit',revision:0,files:[original],note:'首次提交'},plan.userId);
+  assert.equal(first.canEdit,true);assert.equal(first.canSubmit,true);
+  const closed=f.row.closedAt.getTime(),accepted=f.row.acceptAt.getTime();
+  const saved=await s.command(id,{action:'save',revision:1,files:[replacement],note:'修订草稿'},plan.userId);
+  assert.equal(saved.state,'complete');assert.equal(saved.hasDraft,true);
+  assert.deepEqual(saved.files,[replacement]);
+  assert.deepEqual(f.row.deliveryFields.acceptanceFiles,[original],'暂存不替换正式附件');
+  const managerView=await s.get(id,'other',true);
+  assert.deepEqual(managerView.files,[original]);assert.equal(managerView.note,'首次提交');assert.equal(managerView.hasDraft,false);
+  assert.equal(f.row.closedAt.getTime(),closed);assert.equal(f.row.acceptAt.getTime(),accepted);
+  const reopened=await s.get(id,plan.userId);
+  assert.equal(reopened.note,'修订草稿');assert.equal(reopened.revision,2);
+  const second=await s.command(id,{action:'submit',revision:2,files:[replacement],note:'补充后再次提交'},plan.userId);
+  assert.equal(second.hasDraft,false);assert.equal(second.state,'complete');assert.equal(second.revision,3);
+  assert.deepEqual(f.row.deliveryFields.acceptanceFiles,[replacement]);
+  assert.equal(f.row.status,'completed');assert.equal(f.row.closedAt.getTime(),closed);assert.equal(f.row.acceptAt.getTime(),accepted);
+  assert.equal(second.submissionHistory.length,1);assert.deepEqual(second.submissionHistory[0].files,[original]);
+  assert.equal(second.submissionHistory[0].note,'首次提交');
+  assert.equal(second.submissionHistory[0].submittedAt,first.submittedAt);
+  await s.command(id,{action:'submit',revision:2,files:[replacement],note:'补充后再次提交'},plan.userId);
+  assert.equal(f.row.deliveryRevision,3);assert.equal((await s.get(id,plan.userId)).submissionHistory.length,1);
+  assert.equal(f.calls.length,0);
+ }
+});
+test('已完成验收保留本人权限、并发版本、必填附件与本单目录校验',async()=>{
+ const f=fixture({node:'acceptance',status:'pending_acceptance'}),s=f.acceptance,plan=await s.plan(id);
+ await s.enqueue(f.db,id,plan,'operator');
+ const file={name:'原件.pdf',url:'https://example.test/first.pdf',filePath:'delivery-acceptance/'+id+'/first.pdf'};
+ await s.command(id,{action:'submit',revision:0,files:[file],note:'首次'},plan.userId);
+ await assert.rejects(s.command(id,{action:'save',revision:1,files:[file],note:'越权'},'other'),/指定验收人员/);
+ const manager=await s.get(id,'other',true);assert.equal(manager.canEdit,false);assert.equal(manager.canSubmit,false);
+ await assert.rejects(s.command(id,{action:'submit',revision:1,files:[],note:''},plan.userId),/上传验收附件/);
+ await assert.rejects(s.command(id,{action:'save',revision:1,files:[{...file,filePath:'delivery-acceptance/other/file'}],note:''},plan.userId),/本工单/);
+ await assert.rejects(s.command(id,{action:'save',revision:0,files:[file],note:'旧版本'},plan.userId),/已更新/);
+ assert.equal(f.row.deliveryRevision,1);assert.deepEqual(f.row.deliveryFields.acceptanceFiles,[file]);
+ for(const [node,status]of [['acceptance','cancelled'],['acceptance','closed'],['debugging','completed']]){
+  f.row.currentNode=node;f.row.status=status;
+  assert.equal((await s.get(id,plan.userId)).canEdit,false);
+  await assert.rejects(s.command(id,{action:'save',revision:1,files:[file],note:'禁止'},plan.userId),/不可办理/);
+ }
+});
+test('验收再次提交时工单取消或任务改派，事务回滚且不覆盖历史和正式附件',async()=>{
+ for(const race of ['cancel','reassign']){
+  const f=fixture({node:'acceptance',status:'pending_acceptance'}),s=f.acceptance,plan=await s.plan(id);
+  await s.enqueue(f.db,id,plan,'operator');
+  const file={name:'正式.pdf',url:'https://example.test/first.pdf',filePath:'delivery-acceptance/'+id+'/first.pdf'};
+  await s.command(id,{action:'submit',revision:0,files:[file],note:'正式'},plan.userId);
+  const transaction=f.db.transaction;
+  f.db.transaction=async fn=>{
+   if(race==='cancel')f.db.data.dly_ticket[0].status='cancelled';
+   else{
+    const job=f.db.data.dly_sys_param.find(row=>row.paramKey==='delivery-acceptance-task:'+id);
+    job.paramValue=JSON.stringify({...JSON.parse(job.paramValue),userId:'new-assignee'});
+   }
+   return transaction(fn);
+  };
+  await assert.rejects(s.command(id,{action:'submit',revision:1,files:[{...file,name:'不应覆盖.pdf'}],note:'不应覆盖'},plan.userId),/已流转|已更新/);
+  assert.deepEqual(f.db.data.dly_ticket[0].deliveryFields.acceptanceFiles,[file]);
+  assert.equal(f.db.data.dly_ticket[0].deliveryRevision,1);
+  assert.equal(f.db.data.dly_ticket_log.filter(row=>row.action==='delivery_acceptance_submit').length,1);
+  const job=JSON.parse(f.db.data.dly_sys_param.find(row=>row.paramKey==='delivery-acceptance-task:'+id).paramValue);
+  assert.equal(job.note,'正式');assert.equal(job.submissionHistory?.length??0,0);
+ }
 });
 test('调试期间指定验收人提前暂存，阶段流转保留附件备注且只有验收阶段可提交',async()=>{
  for(const requirement of ['online','offline_customer']){
