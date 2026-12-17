@@ -290,8 +290,6 @@ export class DeliveryFieldsService {
       .where(eq(staff.id, staffId)).limit(1);
     if (!person || person.status !== 'active')
       throw new BadRequestException('请选择启用中的施工服务商');
-    if (person.id === currentValues.constructionStaffId)
-      throw new BadRequestException('请选择新的施工服务商');
     await this.db.transaction(async tx => {
       const updated = await tx
         .update(ticket)
