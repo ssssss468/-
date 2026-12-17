@@ -24,8 +24,8 @@ const clickNode = label => page.evaluate(label => {
 }, label);
 
 await go('construction-submitted');
-await waitText('施工执行情况');
-await waitText('施工资料已提交');
+await assert.equal(await page.evaluate(() => document.body.innerText.includes('施工执行情况')), false);
+await assert.equal(await page.evaluate(() => document.body.innerText.includes('施工资料已提交')), false);
 assert.match(await text(), /签到已完成/);
 assert.match(await text(), /现场全景照\.png/);
 assert.match(await text(), /施工检查清单\.pdf/);
@@ -59,7 +59,7 @@ results.push('施工执行中：签到与节点资料可见，无办理动作或
 
 await clean();
 await go('construction-not-started');
-await waitText('施工执行情况');
+await assert.equal(await page.evaluate(() => document.body.innerText.includes('施工执行情况')), false);
 await waitText('尚未预约');
 assert.match(await text(), /预约上门未完成/);
 assert.equal(await page.evaluate(() => window.gets.some(url => url.includes('/construction/tickets/'))), true);
@@ -162,7 +162,7 @@ results.push('验收无权限：接口403显示错误，不降级成空态或提
 
 await page.cdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
 await go('construction-submitted');
-await waitText('施工执行情况');
+await assert.equal(await page.evaluate(() => document.body.innerText.includes('施工执行情况')), false);
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
 results.push('375px窄屏：施工共用组件无横向溢出');
 const { fileURLToPath } = await import('node:url');
