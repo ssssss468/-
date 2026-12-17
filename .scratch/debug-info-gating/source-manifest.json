@@ -1,0 +1,14 @@
+[
+  {
+    "file": "client/src/delivery/ProjectAssociationPage.tsx",
+    "sha256": "49ccbacf32a8468c96108d70087d6c166754fb05a910bade772f124d427d1a89"
+  },
+  {
+    "file": "client/src/delivery/legacy/components/SubsystemAssociationPanel.tsx",
+    "sha256": "5f3663dd586e2426b32dc2db388e0c4576f69b648b151cb6603a7c7de21d119b"
+  },
+  {
+    "file": "client/src/delivery/legacy/pages/m/components/DebuggingExecutionPanel.tsx",
+    "sha256": "0931d3adcf387b5b6f118d235259ff74036b82cc4354612ce88c8a0733620c27"
+  }
+]

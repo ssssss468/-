@@ -348,6 +348,7 @@ export class DeliveryFieldsService {
       throw new BadRequestException('请通过专用子系统关联操作维护关联；数量维护尚未开放');
 
     let matchedGridId: string | null | undefined;
+    let addressManager: { staffId: string | null; gridId: string | null } | undefined;
     if (values.projectManagerStaffId !== current.values.projectManagerStaffId)
       throw new BadRequestException('项目负责人按服务地址匹配网格，不可手动修改');
     const addressChanged = serviceAddressChanged(current.values, values);
@@ -358,6 +359,7 @@ export class DeliveryFieldsService {
         throw new BadRequestException('服务地址未匹配到启用的网格负责人，请先维护服务网格');
       values.projectManagerStaffId = manager.staffId;
       matchedGridId = manager.gridId;
+      addressManager = manager;
     }
     if (
       JSON.stringify(values.manualSource) !== JSON.stringify(current.values.manualSource) ||
@@ -429,6 +431,8 @@ export class DeliveryFieldsService {
     );
     if (!addressChanged && ['construction','debugging'].includes(row.currentNode ?? ''))
       await this.debugNotifications?.queueCurrent(id, operatorId);
+    if (addressChanged && row.status === 'pending_project')
+      await this.debugNotifications?.resendAssociationAddress(id, operatorId, addressManager);
     return this.get(id);
   }
 

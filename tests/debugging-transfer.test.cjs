@@ -61,6 +61,7 @@ function fixture({ fail = false, construction = false, externalBound = true } = 
       deliveryFields: {
         debugStaffId: source, constructionStaffId: construction ? source : '',
         projectManagerStaffId: replacement, debugProjectList: '资料',
+        operatorInfo: '运营方/管理方', subsystemIds: ['base:recFixture'],
       },
     }],
     dly_staff: [
