@@ -10,4 +10,6 @@ export interface AcceptanceDocument {
   requirement: AcceptanceRequirement; assigneeName: string; revision: number;
   started?: boolean; state: 'pending' | 'complete'; canEdit: boolean; canSubmit?: boolean; submittedAt?: string;
   files: z.infer<typeof acceptanceCommand>['files']; note: string;
+  hasDraft?: boolean;
+  submissionHistory?: { submittedAt: string; files: z.infer<typeof acceptanceCommand>['files']; note: string }[];
 }
