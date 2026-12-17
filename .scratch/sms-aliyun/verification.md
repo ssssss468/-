@@ -1,0 +1,15 @@
+# 员工短信阿里云直连接入
+
+Status: needs-info
+
+2026-12-17用户提供阿里云凭证并要求打通真实发码。已配置主应用online服务端的AccessKey、签名“一点停”、模板SMS_109370005及aliyun提供方。完整配置存在时，员工验证码直接调用阿里云SendSms，保留四位数字前导零、name变量、HMAC、十分钟有效、限流、错码上限及一次消费。缺完整直连配置时才使用既有zby-04。发送失败不自动切换或重发。
+
+代码改动限定customer-sms.ts、employee-sms-gateway.ts及新增回归与说明。客户验证码保持六位，现有客户通道继续使用相同配置。短信登录、飞书内身份、本人任务和手机页面保持现有规则。
+
+21项短信、HTTP登录守卫及权限相关回归通过。服务端类型、全仓Oxlint、Nest219通过。真实阿里云QuerySmsTemplate及QuerySmsSign均返回HTTP403/NoPermission，仅证明本机获得阿里云响应，未证明生产发送权限、发送受理或实收。没有向测试占位号码或其他员工发送短信。苏柳方正式手机号上一轮核实为空，仍需本人提供接收手机号才能通过正式登录链路发码。
+
+管理员诊断返回provider=aliyun、configured=true和transportReachable=null，不将配置完成称作短信受理。原zby-04私网不可达记录保留历史，新直连不依赖该私网。
+
+release7720089396326222819已finished，commit29f27651392ba221743e8564b0e62c427727217c，error_logs=[]。上线前获取origin/main及sprint/default并正常合并，相对生产a4dba3d仅本批两个服务文件、测试与说明共五个文件。手机入口真实页面及管理员诊断HTTP200，provider=aliyun、configured=true、transportReachable=null、templateId=SMS_109370005，输入仍为四位。正式SQL再次只读核验苏柳方active且has_phone=false。未写人员资料或发送任何短信。
+
+未把本批标记为短信全部打通，原全量05票保持未完成。在线副本仍有历史登录阻塞。接收手机号是后续真实SendSms、实收及登录的必要信息。
