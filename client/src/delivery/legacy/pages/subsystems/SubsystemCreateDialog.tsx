@@ -118,10 +118,13 @@ export default function SubsystemCreateDialog({
   };
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader><DialogTitle>创建子系统</DialogTitle></DialogHeader>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[720px]">
+        <DialogHeader className="shrink-0 border-b px-5 py-5 text-left sm:px-6">
+          <DialogTitle className="text-xl leading-7">创建子系统</DialogTitle>
+        </DialogHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6" data-subsystem-create-body>
         {created ? (
-          <div className="space-y-3" role="status">
+          <div className="space-y-3 [overflow-wrap:anywhere]" role="status">
             <p>子系统已创建</p>
             <p className="font-semibold">子系统编号：{created.number}</p>
             <p>所属项目：{selectedProjectName}</p>
@@ -129,63 +132,70 @@ export default function SubsystemCreateDialog({
             <p className="text-sm text-muted-foreground">已新增正式档案，软件授权可另行申请。</p>
           </div>
         ) : (
-          <form id="subsystem-create-form" className="space-y-4" onSubmit={event => { event.preventDefault(); submit(); }}>
-            {taskContext ? <div className="space-y-2">
+          <form id="subsystem-create-form" className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); submit(); }}>
+            {taskContext ? <div className="min-w-0 space-y-2 [overflow-wrap:anywhere] sm:col-span-2">
               <Label>所属项目</Label>
               <p>{selectedProjectName || '正在读取本单正式项目…'}</p>
               <p className="text-sm text-muted-foreground">创建后选中正式档案，仍需明确保存本单子系统关联。</p>
               {options.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(options.error)} <Button type="button" variant="ghost" onClick={() => void options.refetch()}>重试项目读取</Button></p>}
-            </div> : <div className="space-y-2">
-              <Label htmlFor="subsystem-project-search">搜索所属项目</Label>
-              <Input id="subsystem-project-search" value={search} disabled={locked} onChange={event => setSearch(event.target.value)} placeholder="输入项目名称" />
-              <Label>所属项目 *</Label>
+            </div> : <div className="grid min-w-0 grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2">
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor="subsystem-project-search">搜索所属项目</Label>
+                <Input className="h-11" id="subsystem-project-search" value={search} disabled={locked} onChange={event => setSearch(event.target.value)} placeholder="输入项目名称" />
+              </div>
+              <div className="min-w-0 space-y-2">
+              <Label htmlFor="subsystem-project">所属项目 *</Label>
               <Select value={draft.projectId} disabled={locked} onValueChange={projectId => {
                 setDraft({ ...draft, projectId });
                 setProjectName(projects.find(project => project.id === projectId)?.name ?? '');
               }}>
-                <SelectTrigger aria-label="所属项目"><SelectValue placeholder="请选择所属项目" /></SelectTrigger>
-                <SelectContent>
+                <SelectTrigger id="subsystem-project" className="h-auto min-h-11 w-full min-w-0 whitespace-normal text-left [&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:break-words" aria-label="所属项目"><SelectValue placeholder="请选择所属项目" /></SelectTrigger>
+                <SelectContent className="max-w-[calc(100vw-2rem)]">
+                  <SelectItem value="" disabled>请选择所属项目</SelectItem>
                   {draft.projectId && !projects.some(project => project.id === draft.projectId) && <SelectItem value={draft.projectId}>{projectName}</SelectItem>}
-                  {projects.map(project => <SelectItem key={project.id} value={project.id}>{project.name}{project.number ? ' · ' + project.number : ''}</SelectItem>)}
+                  {projects.map(project => <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" key={project.id} value={project.id}>{project.name}{project.number ? ' · ' + project.number : ''}</SelectItem>)}
                 </SelectContent>
               </Select>
+              </div>
+              <div className="min-w-0 space-y-2 sm:col-span-2">
               {options.isLoading && <p className="text-sm">正在读取项目…</p>}
               {options.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(options.error)} <Button type="button" variant="ghost" onClick={() => void options.refetch()}>重试项目读取</Button></p>}
-              {options.hasNextPage && <Button type="button" variant="outline" size="sm" disabled={locked || options.isFetchingNextPage} onClick={() => void options.fetchNextPage()}>加载更多项目</Button>}
+              {options.hasNextPage && <Button className="min-h-11" type="button" variant="outline" size="sm" disabled={locked || options.isFetchingNextPage} onClick={() => void options.fetchNextPage()}>加载更多项目</Button>}
               {!options.isLoading && !options.isError && !projects.length && <p className="text-sm">没有匹配的正式项目，请调整搜索。</p>}
+              </div>
             </div>}
-            <div className="space-y-2">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md bg-muted/60 px-3 py-2 sm:col-span-2">
               <Label>子系统编号</Label>
               <p className="text-sm text-muted-foreground">创建成功后自动生成，格式如 SYS-202612-000001</p>
             </div>
-            <div className="space-y-2">
-              <Label>软件系统 *</Label>
+            <div className="min-w-0 space-y-2">
+              <Label htmlFor="subsystem-software-system">软件系统 *</Label>
               <Select value={draft.softwareSystem} disabled={locked} onValueChange={value => setDraft({ ...draft, softwareSystem: value as SoftwareSystem, softwareType: '' })}>
-                <SelectTrigger aria-label="软件系统"><SelectValue /></SelectTrigger>
+                <SelectTrigger id="subsystem-software-system" className="min-h-11 w-full" aria-label="软件系统"><SelectValue /></SelectTrigger>
                 <SelectContent>{SOFTWARE_SYSTEM_OPTIONS.map(system => <SelectItem key={system} value={system}>{system}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label>软件类型 *</Label>
+            <div className="min-w-0 space-y-2">
+              <Label htmlFor="subsystem-software-type">软件类型 *</Label>
               <Select value={draft.softwareType} disabled={locked} onValueChange={softwareType => setDraft({ ...draft, softwareType })}>
-                <SelectTrigger aria-label="软件类型"><SelectValue placeholder="请选择软件类型" /></SelectTrigger>
-                <SelectContent>{SOFTWARE_TYPES_BY_SYSTEM[draft.softwareSystem].map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}</SelectContent>
+                <SelectTrigger id="subsystem-software-type" className="min-h-11 w-full" aria-label="软件类型"><SelectValue placeholder="请选择软件类型" /></SelectTrigger>
+                <SelectContent><SelectItem value="" disabled>请选择软件类型</SelectItem>{SOFTWARE_TYPES_BY_SYSTEM[draft.softwareSystem].map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label>解决方案</Label>
+            <div className="min-w-0 space-y-2">
+              <Label htmlFor="subsystem-solution">解决方案</Label>
               <Select value={draft.solution || 'none'} disabled={locked} onValueChange={solution => setDraft({ ...draft, solution: solution === 'none' ? '' : solution as CreateSubsystemRequest['solution'] })}>
-                <SelectTrigger aria-label="解决方案"><SelectValue placeholder="请选择解决方案" /></SelectTrigger>
+                <SelectTrigger id="subsystem-solution" className="min-h-11 w-full" aria-label="解决方案"><SelectValue placeholder="请选择解决方案" /></SelectTrigger>
                 <SelectContent><SelectItem value="none">不填写</SelectItem>{SOLUTION_OPTIONS.map(solution => <SelectItem key={solution} value={solution}>{solution}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
+            <div className="min-w-0 space-y-2 sm:col-span-2">
               <Label htmlFor="subsystem-note">备注</Label>
-              <Textarea id="subsystem-note" maxLength={2000} value={draft.note} disabled={locked} onChange={event => setDraft({ ...draft, note: event.target.value })} />
+              <Textarea className="min-h-24" id="subsystem-note" maxLength={2000} value={draft.note} disabled={locked} onChange={event => setDraft({ ...draft, note: event.target.value })} />
             </div>
-            <p className="text-sm text-muted-foreground">新档案为待核实。ParkCode和授权有效期在后续授权流程维护。</p>
-            {validation && <p role="alert" className="text-sm text-destructive">{validation}</p>}
-            {create.isError && <div role="alert" className="space-y-1 text-sm text-destructive">
+            <p className="text-sm leading-6 text-muted-foreground sm:col-span-2">新档案为待核实。ParkCode和授权有效期在后续授权流程维护。</p>
+            {validation && <p role="alert" className="text-sm text-destructive sm:col-span-2">{validation}</p>}
+            {create.isError && <div role="alert" className="space-y-1 text-sm text-destructive sm:col-span-2">
               <p>{getApiErrorMessage(create.error)}</p>
               <p>{attempted
                 ? '已保留本次内容。请重试核对创建结果，避免另建重复档案。'
@@ -193,7 +203,8 @@ export default function SubsystemCreateDialog({
             </div>}
           </form>
         )}
-        <DialogFooter>
+        </div>
+        <DialogFooter className="shrink-0 border-t bg-muted/20 px-5 py-4 sm:px-6 [&_button]:min-h-11">
           {created ? <>
             <Button variant="outline" onClick={reset}>继续创建</Button>
             <Button onClick={() => { reset(); onOpenChange(false); }}>完成</Button>
