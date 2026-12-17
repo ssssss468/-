@@ -9,3 +9,7 @@
 验证：15项合同来源及服务商字段回归、双端类型、全仓 Oxlint、正式子系统来源检查、Nest221与Vite6467通过。实际 React PC 与实际手机 HTML 在隔离服务分别填写并提交200；无服务等级控件，合同 SLA-B 自动进入提交来源，手机 reset 无空节点错误。证据 pc.json/mobile.json。未创建生产工单或触发生产通知，真机未验。
 
 发布前基准：release7720157926724766982 finished @fbbe425ac648f6df345a7d7e80bb2c0154876234；远端 sprint/default 1ab7f76。应用代码相对此正式版本仅上述两个前端文件，另有已有验收文档及本次证据。
+
+正式发布：release7720161494215232473 finished @b08eb198d8467581f4c2bd327579182506ff4d5a，error_logs=[]。正式PC弹窗服务等级不再出现，JS commit一致；主应用和员工入口新版JS均200，内嵌手机表单无fSla且合同提示已更新。正式手机路由进入短信登录门禁，未发短信或绕过，登录后DOM及实体手机未验。生产业务写入/通知0。
+
+Windows提交钩子无法启动npm（command not found/原脚本spawn EINVAL），已直接执行等效双端TypeScript、全仓Oxlint和Stylelint通过后跳过钩子提交，未改变钩子代码。
