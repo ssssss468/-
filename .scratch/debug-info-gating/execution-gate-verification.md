@@ -14,12 +14,13 @@
 ## 通过
 
 - `scripts/check-debugging-inspection-service.cjs`：213 项真实服务隔离断言通过。
-- 三字段/执行/转派/通知/关联相关专项 Node tests：136 项通过，包含新增三字段缺失 15 组动作、历史保护缺字段、旧运营方执行锁、通知准备分流、身份卡拦截和外部回填无执行链接。
+- 三字段/执行/转派/通知/关联相关专项 Node tests：141 项通过，包含新增三字段缺失 15 组动作、历史保护缺字段、旧运营方执行锁、通知准备分流、身份卡拦截和外部回填无执行链接。
 - `client/ui-tests/debug-required.test.cjs` 未纳入通过数：3 项失败来自当前工作区中另一代理的页面改动/既有建单表单脚本边界，与本轮门禁文件无关，未还原或修改对方文件。
-- 服务端 TypeScript、客户端 TypeScript、Oxlint、`git diff --check`、Nest build 通过。
+- 服务端 TypeScript、客户端 TypeScript、Oxlint、`git diff --check`、Nest build 222 files 通过。
 - `npm run lint` 因环境 `spawn EINVAL` 未执行；直接执行仓库 Oxlint 通过。
 
 ## 边界
 
 - `scripts/check-provider-identity.cjs` 在当前工作区因既有“施工派单不再填写调试人员或调试交底资料”业务校验失败，未计入本轮通过数。
 - 本地仅隔离测试和构建，无推送、发布、生产写入或用户鼠标控制。\n
+- 合并远端首页账号和建单改动后，客户端 Vite 6466 modules 构建通过。
