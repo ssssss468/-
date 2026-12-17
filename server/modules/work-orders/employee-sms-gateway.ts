@@ -25,6 +25,13 @@ export async function sendEmployeeSms(phone: string, code: string, gateway = emp
 }
 
 export async function employeeSmsGatewayStatus() {
+  if (process.env.AISERVICE_SMS_ACCESS_KEY_ID && process.env.AISERVICE_SMS_ACCESS_KEY_SECRET
+    && process.env.AISERVICE_SMS_SIGN && process.env.AISERVICE_SMS_TEMPLATE) {
+    return {
+      configured: true, provider: 'aliyun', transportReachable: null,
+      templateId: process.env.AISERVICE_SMS_TEMPLATE,
+    };
+  }
   const gateway = employeeSmsGateway();
   try {
     const response = await fetch(gateway.url, {

@@ -1,5 +1,9 @@
 # 员工手机登录短信网关
 
+2026-12-17后续覆盖。用户提供阿里云凭证、短信签名“一点停”和模板`SMS_109370005`，要求打通真实验证码发送。服务端完整配置`AISERVICE_SMS_ACCESS_KEY_ID`、`AISERVICE_SMS_ACCESS_KEY_SECRET`、`AISERVICE_SMS_SIGN`与`AISERVICE_SMS_TEMPLATE`时，员工短信直接调用阿里云`SendSms`，使用`name`变量和四位码。仅`body.code === 'OK'`后激活数据库验证码。阿里云报错或超时不会降级重发，避免重复短信。没有完整阿里云配置时沿用下述zby-04网关配置。凭证只保存在服务端环境，不进入代码或证据文件。
+
+管理员诊断在阿里云模式返回`provider=aliyun`、`configured=true`、`transportReachable=null`。这代表配置完整，没有执行短信发送或证明手机实收。真实阿里云只读查询模板与签名均返回HTTP403/NoPermission，尚不能据此判断`SendSms`权限。由于没有本人确认的接收号码，本批真实短信受理、实收与登录仍待验证。
+
 2026-12-17按用户提供的sms-sender-zby-04.zip接入现有艾服务手机登录。用户要求直接点击手机链接，飞书内使用原生身份，外部浏览器通过手机号验证码登录。
 
 员工短信由主应用后端生成四位数字字符串，调用zby-04的`POST /sms/sendText`。请求体包含`phone`、`templateId`以及`params.name`。模板默认`SMS_109370005`，验证码保留前导零。仅HTTP成功且响应JSON的`success`严格等于布尔值`true`时激活验证码。失败、超时、格式错误或重定向均报错。
