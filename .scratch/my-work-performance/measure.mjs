@@ -1,0 +1,6 @@
+import fs from 'node:fs/promises';
+const saved=JSON.parse(await fs.readFile('C:/Users/AZP-G0568/.pw-browser/aiservice-session.json','utf8'));const cookies=Array.isArray(saved)?saved:saved.cookies;
+const headers={cookie:cookies.map(c=>c.name+'='+c.value).join('; '),'x-suda-csrf-token':cookies.find(c=>c.name==='suda-csrf-token')?.value??''};
+const base='https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/api/delivery-migrated/mobile-work';
+const results=await Promise.all(['context',''].map(async suffix=>{const start=performance.now();try{const r=await fetch(base+(suffix?'/'+suffix:''),{headers,signal:AbortSignal.timeout(120000)});const body=await r.json();return {endpoint:suffix||'list',ms:Math.round(performance.now()-start),status:r.status,count:Array.isArray(body)?body.length:undefined,staffBound:suffix==='context'?!!body.staffId:undefined,items:Array.isArray(body)?body.map(x=>({id:x.id,ticketNo:x.ticketNo,tasks:x.tasks.map(t=>({id:t.id,progress:t.progress,complete:t.complete}))})):undefined};}catch(e){return {endpoint:suffix||'list',ms:Math.round(performance.now()-start),error:e.message};}}));
+await fs.writeFile(new URL('./'+(process.argv[2]||'before')+'.json',import.meta.url),JSON.stringify({at:new Date().toISOString(),results},null,2));console.log(results.map(({items,...x})=>x));

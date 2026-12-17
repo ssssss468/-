@@ -62,7 +62,7 @@ test('本人任务列表给手机卡片提供实际施工时间和联系人，�
     { actor: async () => actor },
     { mapTicketItems: async () => [{ projectName: '测试项目' }] },
     { get: async () => { throw Error('List should not fetch full project/Base document'); } },
-    { candidateIds: async () => [], plannedTask: async () => null },
+    { candidateIds: async () => [], plannedTasks: async () => new Map() },
     {},
   );
   const request = { userContext: { userId: 'test-user' } };
@@ -98,4 +98,25 @@ test('验收候选工单使用逐个 UUID 参数，空候选不扩大列表范�
   candidates = [];
   await controller.list({userContext: {userId: 'owner'}});
   assert.match(query.sql, /\bfalse\b/i);
+});
+
+test('本人列表批量投影名称和验收任务，不逐单读取完整工单',async()=>{
+ const actor='22222222-2222-4222-8222-222222222222';
+ const rows=Array.from({length:12},(_,i)=>({id:'ticket-'+i,ticketType:'delivery',ticketNo:'SC-'+i,projectId:'project',currentNode:'construction',status:'pending_construction',needConstruction:true,dispatchMode:'onsite',handlerStaffId:actor,deliveryFields:{constructionStaffId:actor,debugStaffId:actor},createdAt:new Date('2026-12-16T00:00:00Z')}));
+ let nameBatches=0,taskBatches=0;
+ const db={select:()=>({from:()=>({where:()=>({orderBy:async()=>rows})})})};
+ const support={mapTicketItems:async input=>{nameBatches++;return input.map(row=>({id:row.id,projectName:'项目'+row.id}));}};
+ const acceptance={candidateIds:async()=>rows.map(r=>r.id),plannedTask:async()=>{throw Error('逐单验收读取导致列表变慢');},plannedTasks:async input=>{taskBatches++;return new Map(input.map(r=>[r.id,{id:'acceptance',label:'验收任务',complete:false,progress:'待验收'}]));}};
+ const controller=new MobileWorkController(db,{actor:async()=>actor},support,{},acceptance,{});
+ const result=await controller.list({userContext:{userId:'user'}});
+ assert.equal(result.length,12);assert.equal(nameBatches,1);assert.equal(taskBatches,1);
+ assert.deepEqual(result.map(r=>r.id),rows.map(r=>r.id));assert(result.every(r=>r.tasks.length===3));
+});
+
+test('列表并发投影限制同时读取数量并保留输入顺序',async()=>{
+ const {mapConcurrent}=require('../dist/server/modules/delivery/map-concurrent.js');let active=0,peak=0;
+ const input=Array.from({length:19},(_,i)=>i);
+ const result=await mapConcurrent(input,4,async i=>{active++;peak=Math.max(peak,active);await new Promise(resolve=>setTimeout(resolve,(i%3)*2));active--;return i;});
+ assert.deepEqual(result,input);assert.equal(peak,4);
+ assert.deepEqual(await mapConcurrent([],4,async()=>{throw Error('empty callback')}),[]);
 });
