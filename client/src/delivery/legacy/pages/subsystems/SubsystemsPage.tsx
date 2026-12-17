@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -95,7 +96,7 @@ export default function SubsystemsPage() {
           {data.data?.total !== undefined && (
             <span>共 {data.data.total.toLocaleString()} 条</span>
           )}
-          <Button onClick={() => setCreating(true)}>创建子系统</Button>
+          <Button className="min-h-11 gap-2" onClick={() => setCreating(true)}><Plus className="size-4" aria-hidden />创建子系统</Button>
         </div>
       </div>
       <section className="directory-panel p-5">

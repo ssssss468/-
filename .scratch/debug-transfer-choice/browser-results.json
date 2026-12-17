@@ -1,0 +1,90 @@
+{
+  "results": [
+    {
+      "route": "/",
+      "width": 320,
+      "overflow": false,
+      "radios": [
+        false,
+        false
+      ],
+      "disabled": true
+    },
+    {
+      "route": "/",
+      "width": 390,
+      "overflow": false,
+      "radios": [
+        false,
+        false
+      ],
+      "disabled": true
+    },
+    {
+      "route": "/",
+      "width": 1440,
+      "overflow": false,
+      "radios": [
+        false,
+        false
+      ],
+      "disabled": true
+    },
+    {
+      "route": "/",
+      "internalRequiresPerson": true,
+      "externalHidesPerson": true,
+      "submitted": true
+    },
+    {
+      "route": "/mobile",
+      "width": 320,
+      "overflow": false,
+      "radios": [
+        false,
+        false
+      ],
+      "disabled": true
+    },
+    {
+      "route": "/mobile",
+      "width": 390,
+      "overflow": false,
+      "radios": [
+        false,
+        false
+      ],
+      "disabled": true
+    },
+    {
+      "route": "/mobile",
+      "width": 1440,
+      "overflow": false,
+      "radios": [
+        false,
+        false
+      ],
+      "disabled": true
+    },
+    {
+      "route": "/mobile",
+      "internalRequiresPerson": true,
+      "externalHidesPerson": true,
+      "submitted": true
+    }
+  ],
+  "requests": [
+    {
+      "path": "/api/delivery-migrated/debugging/tickets/fixture/transfer/external",
+      "body": {
+        "revision": 7
+      }
+    },
+    {
+      "path": "/api/delivery-migrated/debugging/tickets/fixture/transfer/external",
+      "body": {
+        "revision": 7
+      }
+    }
+  ]
+}

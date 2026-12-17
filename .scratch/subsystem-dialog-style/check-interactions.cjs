@@ -1,0 +1,10 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const dir=__dirname;
+const saved=JSON.parse(fs.readFileSync(dir+'/interactions.json','utf8'));
+const first=JSON.parse(saved.state),final=JSON.parse(saved.final);
+assert.equal(first.writes.length,1);assert.equal(final.writes.length,2);
+const posts=final.requests.filter(r=>r.method==='POST');
+assert.equal(posts[0].body.requestId,posts[1].body.requestId);
+assert.equal(posts[0].body.note,'手机样式隔离验证');
+assert.equal(posts[2].body.revision,7);assert.equal(posts[2].body.projectId,'recProject');
+console.log('PASS mobile create, retry deduplication, reset, options recovery and fixed task context');

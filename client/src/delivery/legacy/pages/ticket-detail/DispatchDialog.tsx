@@ -211,8 +211,21 @@ const DispatchDialog = ({
                       </FormControl>
                       <SelectContent>
                         {activeStaffs.map((staff: Staff) => (
-                          <SelectItem key={staff.id} value={staff.id}>
-                            {staff.name}（{STAFF_TYPE_LABELS[staff.staffType]}）
+                          <SelectItem
+                            key={staff.id}
+                            value={staff.id}
+                            disabled={isTransfer && !staff.platformUserId}
+                          >
+                            <span className="block min-w-0">
+                              <span className="block whitespace-normal break-words">
+                                {staff.name}（{STAFF_TYPE_LABELS[staff.staffType]}）
+                              </span>
+                              {isTransfer && !staff.platformUserId && (
+                                <span className="block text-xs text-muted-foreground">
+                                  该人员尚未绑定飞书账号，转派后无法接收通知
+                                </span>
+                              )}
+                            </span>
                           </SelectItem>
                         ))}
                       </SelectContent>

@@ -71,6 +71,9 @@ function render(task, draft, context = external, options = {}) {
   m.paths = Module._nodeModulePaths(root);
   const req = m.require.bind(m);
   m.require = id => {
+    if (id.endsWith('/employee-upload')) return { uploadEmployeeAwareFile: async () => ({}) };
+    if (id.endsWith('/employee-links')) return { customerPageUrl: value => value };
+    if (id.endsWith('/CustomerEvaluationQr')) return { CustomerEvaluationQr: () => null };
     if (id.endsWith('/DebuggingVisitHistory')) return {DebuggingVisitHistory:()=>null};
     if (id.endsWith('/DebuggingReadinessNotice')) return {DebuggingReadinessNotice:()=>null};
     if (id.endsWith('/DebuggingOperatorInfo')) return {__esModule:true,default:()=>null};
@@ -146,7 +149,7 @@ assert(rules.debuggingSubmitErrors('inspection', normal, { values: { subsystemId
 for (const acceptanceRequirement of ['online','offline_ours','offline_customer','none']) {
   for (const readOnly of [false,true]) {
     const view=render('acceptance',normal,external,{acceptanceRequirement,readOnly});
-    assert(view.includes('查看调试客户评价'));
+    assert(!view.includes('查看调试客户评价'));
     assert(view.includes('客户评价：'));
     assert(view.includes('完成现场核查、设备调试、客户培训并提交回单后'));
     const waiting=render('acceptance',normal,external,{acceptanceRequirement,readOnly,state:{receiptAt:'2026-12-16T01:00:00Z'}});

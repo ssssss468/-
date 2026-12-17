@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-17",
+  "isolation": "实际组件 + 本地 axios 边界 + Vite构建",
+  "checks": [
+    {"name": "施工服务商选项", "count": 72, "first": "请选择", "last": "选项人员 71", "disabledReasonShown": true, "pages": 3},
+    {"name": "施工执行人员选项", "count": 72, "first": "请选择", "last": "选项人员 71", "disabledReasonShown": true, "pages": 3},
+    {"name": "调试内部选项", "count": 72, "first": "请选择", "last": "选项人员 71", "disabledReasonShown": true},
+    {"name": "协助选项", "count": 72, "first": "请选择", "last": "选项人员 71", "disabledReasonShown": true}
+  ],
+  "selected": {"provider": "选项人员 71", "constructionStaff": "选项人员 71", "debugStaff": "选项人员 07", "assistStaff": "选项人员 07"},
+  "providerStaffRequests": [
+    "?providerId=option-71",
+    "?providerId=option-71&page=2",
+    "?providerId=option-71&page=3"
+  ],
+  "notes": "施工服务商与人员选项自动串行取页至 hasMore=false；无账号/不可通知人员禁用并显示原因；调试内部与协助列表全量渲染；三类选中值可见。"
+}

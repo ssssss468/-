@@ -1,6 +1,7 @@
 import { employeeStaffId, staffForEmployee } from '../../../../employee-auth/employee-actor';
 import { subsystemIdentity } from '@shared/subsystem-display';
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
+import { assistBlockedReason } from '@shared/delivery-source/assist-eligibility';
 import { appendArrival } from '@shared/delivery-source/arrival-time';
 import {AcceptanceExecutionService} from './acceptance-execution.service';
 import {DebuggingReviewNotificationsService} from './debugging-review-notifications.service';
@@ -45,7 +46,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
     summary:payload.save?.summary??'',draft:snapshot.draft,done:snapshot.done,requestId:payload.save?.requestId,requestRevision:payload.save?.requestRevision}];
   });
  }
- async get(id:string,userId:string,manager=false):Promise<DebuggingDocument>{const row=await this.support.getTicketOrThrow(id);if(row.ticketType!=='delivery')throw new BadRequestException('仅交付工单支持调试执行');const fields=await this.fields.get(id);fields.debugMode=normalizeDebugMode(fields.debugMode);const actor=await this.actor(userId),assigned=fields.values.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null);const assignedActor=!!actor&&actor.id===assigned,canEdit=assignedActor&&row.currentNode!=='construction';
+ async get(id:string,userId:string,manager=false):Promise<DebuggingDocument>{const row=await this.support.getTicketOrThrow(id);if(row.ticketType!=='delivery')throw new BadRequestException('仅交付工单支持调试执行');const fields=await this.fields.get(id);fields.debugMode=normalizeDebugMode(fields.debugMode);const actor=await this.actor(userId),assigned=fields.values.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null);const assignedActor=!!actor&&actor.id===assigned,canEdit=assignedActor&&row.currentNode!=='construction'&&!!row.projectId&&!['pending_project','pending_dispatch'].includes(row.status);
  // 协助调试服务商仅可查看执行工单（canEdit 仍只属于调试服务商本人）。
  const assistant=!!actor&&!!fields.values.assistDebugStaffId&&actor.id===fields.values.assistDebugStaffId;
  if(!manager&&!assignedActor&&!assistant)throw new ForbiddenException('仅本工单调试人员可查看和办理调试任务');
@@ -208,7 +209,9 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   }
   if(!doc.canEdit)throw new ForbiddenException('仅本工单调试执行人员可填写');
   if(normalizeDebugMode(doc.fields.debugMode)!=='onsite')throw new BadRequestException('当前工单无需调试或调试要求不正确');
-  if(!['pending_debugging','pending_debug_approval','pending_subsystem','pending_accept','accepted','appointed','in_progress'].includes(row.status)||state.receiptAt)throw new BadRequestException('调试资料已提交，当前只可查看');
+  if(['completed','closed','cancelled'].includes(row.status))throw new BadRequestException('工单已结束，调试资料仅可查看');
+  const resubmissionAllowed=!state.receiptAt||['save','task','receipt'].includes(cmd.action);
+  if(!['pending_debugging','pending_debug_approval','pending_subsystem','pending_accept','accepted','appointed','in_progress','pending_internal_acceptance','pending_customer_acceptance'].includes(row.status)||!resubmissionAllowed)throw new BadRequestException('调试资料已提交，当前只可查看');
   if(!preparationSave&&['depart','sign','save','temporary','task','receipt'].includes(cmd.action)){
    await this.readinessService?.requireReady(row);
    if(!doc.fields.values.subsystemIds.length)throw new BadRequestException('请先在当前调试任务中关联子系统，再开始调试执行');
@@ -242,6 +245,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
    if(!state.appointmentAt)throw new BadRequestException('请先填写预约上门时间');
    if(cmd.file)this.file(id,cmd.file.filePath);const address=await resolveCheckinAddress(cmd.longitude,cmd.latitude);state.visits.push({arrivalSource:'location',id:state.pendingDeparture?.visitId??randomUUID(),departure:state.pendingDeparture?.point,departedAt:state.departedAt,at:now,longitude:cmd.longitude,latitude:cmd.latitude,address,staffId:actor!.id,userId,outAt:null,outFile:null,signFile:cmd.file??null});delete state.pendingDeparture;
   }  else if(cmd.action==='receipt'){
+   if(state.submittedVisitCount!==undefined&&state.submittedVisitCount>state.visits.length)throw new BadRequestException('已提交到访记录不可修改，请刷新后重试');
    if(!active||active.outAt)throw new BadRequestException('请先调试签到');
    if(doc.templateChanges?.length)throw new BadRequestException('设备调试资料模板已更新，请核对后重新提交设备调试');
    // 客户评价（acceptance）不再人工提交，由客户扫码提交后自动完成；回单校验只看前三项任务。
@@ -273,7 +277,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
    this.normalizeInspectionNotes(cmd.draft.values,doc.inspectionContext?.checklistStatus!=='not_applicable');
    // 任何资料修改均清除阶段完成标记，防止旧的“完成”标记覆盖新内容。
    state.done=state.done.filter(t=>debugTaskData(t,state.draft,doc.fields.source.acceptanceRequirement)===debugTaskData(t,cmd.draft,doc.fields.source.acceptanceRequirement));state.draft=cmd.draft;
-   if(cmd.action==='task'){if(cmd.task==='acceptance')throw new BadRequestException('客户评价由客户扫码提交后自动完成，无需人工提交');const errors=debuggingTaskErrors(cmd.task,state.draft,doc.fields.values.subsystemIds,doc.fields.source.acceptanceRequirement,doc.inspectionContext);if(errors.length)throw new BadRequestException('请补齐：'+errors.join('、'));if(cmd.task==='devices'){this.photoErrors(doc,state);state.deviceTemplates=captureDeviceTemplates(doc.fields.subsystems);}state.done=[...new Set([...state.done,cmd.task])];}
+   if(cmd.action==='task'){if(cmd.task==='acceptance')throw new BadRequestException('客户评价由客户扫码提交后自动完成，无需人工提交');const errors=debuggingTaskErrors(cmd.task,state.draft,doc.fields.values.subsystemIds,doc.fields.source.acceptanceRequirement,doc.inspectionContext);if(errors.length)throw new BadRequestException('请补齐：'+errors.join('、'));if(cmd.task==='devices'){this.photoErrors(doc,state);state.deviceTemplates=captureDeviceTemplates(doc.fields.subsystems);}state.done=[...new Set([...state.done,cmd.task])];if(state.submittedVisitCount!==undefined)state.submittedVisitCount=Math.min(state.submittedVisitCount,state.visits.length);}
   }
   if(cmd.action==='save'){
    if(cmd.requestId&&!cmd.summary)throw new BadRequestException('请填写本次完成情况');
@@ -330,24 +334,24 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   const values=readDeliveryFieldValues(row.deliveryFields??{}),actor=await this.actor(user);
   const constructionStaffId=values.constructionStaffId||(row.currentNode==='construction'?row.handlerStaffId:null);
   // 用户 2026-12-14 决定：协助派单不做权限管控，能打开本工单调试执行页面的人即可指派（查看限制仍在 get() 中）。
-  const canAssist=true;
+  const blockedReason=assistBlockedReason(row),canAssist=!blockedReason;
   // 转派通知未放开：与 reassignNotify() 的拒绝条件（!manager&&(!actor||!constructionStaffId||actor.id!==constructionStaffId)）保持一致。
   const canReassignNotify=!!manager||!!(actor&&constructionStaffId&&actor.id===constructionStaffId);
   const ids=[values.debugStaffId,values.assistDebugStaffId,constructionStaffId??''].filter(Boolean);
   const people=ids.length?await this.db.select({id:staff.id,name:staff.name}).from(staff).where(inArray(staff.id,ids)):[];
   const name=(staffId:string)=>people.find(p=>p.id===staffId)?.name??null;
   const options=await this.db.select({id:staff.id,name:staff.name}).from(staff).where(eq(staff.status,'active')).orderBy(staff.name);
-  return {ticketId:id,revision:row.deliveryRevision??0,canAssist,canReassignNotify,debugStaffId:values.debugStaffId,debugStaffName:name(values.debugStaffId),assistDebugStaffId:values.assistDebugStaffId,assistDebugStaffName:name(values.assistDebugStaffId),options};
+  return {ticketId:id,revision:row.deliveryRevision??0,canAssist,assistBlockedReason:blockedReason,canReassignNotify,debugStaffId:values.debugStaffId,debugStaffName:name(values.debugStaffId),assistDebugStaffId:values.assistDebugStaffId,assistDebugStaffName:name(values.assistDebugStaffId),options};
  }
  private assistEligible(row:TicketRow){
-  return row.ticketType==='delivery'&&!!row.projectId&&row.dispatchMode!=='none'&&['construction','debugging'].includes(row.currentNode??'')&&!['pending_dispatch','pending_project','completed','closed','cancelled'].includes(row.status);
+  return !assistBlockedReason(row);
  }
  async triggerAssistDispatch(id:string,input:unknown,user:string,manager=false){
   const body=z.object({revision:z.number().int().nonnegative(),requestId:z.string().uuid()}).strict().safeParse(input);
   if(!body.success)throw new BadRequestException('协助调试派单参数不正确');
   await this.assistInfo(id,user,manager);
   const row=await this.support.getTicketOrThrow(id);
-  if(!this.assistEligible(row))throw new BadRequestException('当前工单不可发起协助调试派单');
+  const reason=assistBlockedReason(row);if(reason)throw new BadRequestException(reason);
   if(!this.debugNotifications)throw new BadRequestException('协助调试通知未配置');
   const current=await this.debugNotifications.getAssistDispatch(id);
   if(current?.dispatch.requestId!==body.data.requestId){
@@ -369,7 +373,8 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   const state=!current||current.dispatch.requestId!==requestId?'expired':current.job.state==='completed'?'completed':!this.assistEligible(row)||current.job.state==='cancelled'?'expired':'pending';
   const doc=await this.fields.get(id),ids=mobileWorkStaffIds(row,doc.values);
   const names=await this.support.loadStaffNames([...new Set(Object.values(ids).filter((value):value is string=>!!value))]);
-  return {...info,state,assigneeName:state==='completed'?current?.dispatch.assigneeName:null,work:{ticketNo:row.ticketNo,createdAt:row.createdAt.toISOString(),projectName:doc.projectName,serviceAddress:doc.values.serviceAddress||row.serviceAddress||doc.projectAddress,context:{title:row.title,status:row.status,currentNode:row.currentNode},info:mobileWorkInfo(row,doc,names,{debugging:await this.state(id),canViewAcceptanceFiles:true})}};
+  const expiredReason=state==='expired'?(info.assistBlockedReason||'此派单已失效，请从最新群卡进入办理。'):'';
+  return {...info,state,expiredReason,assigneeName:state==='completed'?current?.dispatch.assigneeName:null,work:{ticketNo:row.ticketNo,createdAt:row.createdAt.toISOString(),projectName:doc.projectName,serviceAddress:doc.values.serviceAddress||row.serviceAddress||doc.projectAddress,context:{title:row.title,status:row.status,currentNode:row.currentNode},info:mobileWorkInfo(row,doc,names,{debugging:await this.state(id),canViewAcceptanceFiles:true})}};
  }
  async assist(id:string,input:unknown,user:string,manager=false){
   const parsed=z.object({revision:z.number().int().nonnegative(),staffId:z.string().trim().min(1,'请选择协助调试服务商').max(64),requestId:z.string().uuid().optional()}).strict().safeParse(input);
@@ -377,7 +382,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   await this.assistInfo(id,user,manager);
   const row=await this.support.getTicketOrThrow(id),revision=row.deliveryRevision??0;
   if(parsed.data.revision!==revision)throw new ConflictException('工单已更新，请刷新后重试');
-  if(!row.projectId||row.dispatchMode==='none'||!['construction','debugging'].includes(row.currentNode??'')||['pending_dispatch','pending_project','completed','closed','cancelled'].includes(row.status))throw new BadRequestException('当前工单节点不可指派协助调试服务商');
+  const reason=assistBlockedReason(row);if(reason)throw new BadRequestException(reason);
   const [person]=await this.db.select().from(staff).where(eq(staff.id,parsed.data.staffId));if(!person||person.status!=='active')throw new BadRequestException('请选择启用中的实际执行人员');
   if(!this.debugNotifications)throw new BadRequestException('协助调试通知未配置');
   const dispatch=parsed.data.requestId?await this.debugNotifications.getAssistDispatch(id):null;

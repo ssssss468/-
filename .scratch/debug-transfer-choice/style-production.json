@@ -1,0 +1,60 @@
+{
+  "release": "7720243701977664750",
+  "commit": "996177d5a5547440faff5aa7ee0a283fc773b8ca",
+  "results": [
+    {
+      "id": "app_17jva2s4uvj",
+      "status": 200,
+      "assets": [
+        {
+          "path": "/app_17jva2s4uvj/996177d5a5547440faff5aa7ee0a283fc773b8ca/client/assets/polyfills.js",
+          "status": 200,
+          "matched": false
+        },
+        {
+          "path": "/app_17jva2s4uvj/996177d5a5547440faff5aa7ee0a283fc773b8ca/client/assets/index-B3EjC6h0.js",
+          "status": 200,
+          "matched": true
+        },
+        {
+          "path": "/app_17jva2s4uvj/996177d5a5547440faff5aa7ee0a283fc773b8ca/client/assets/rolldown-runtime-Dd_uD5pT.js",
+          "status": 200,
+          "matched": false
+        },
+        {
+          "path": "/app_17jva2s4uvj/996177d5a5547440faff5aa7ee0a283fc773b8ca/client/assets/radix-DmYeULQ6.js",
+          "status": 200,
+          "matched": false
+        }
+      ]
+    },
+    {
+      "id": "app_17m3k7g91jy",
+      "status": 200,
+      "assets": [
+        {
+          "path": "/app/app_17m3k7g91jy/employee-ui/979d03c4d32845977825/polyfills.js",
+          "status": 200,
+          "matched": false
+        },
+        {
+          "path": "/app/app_17m3k7g91jy/employee-ui/979d03c4d32845977825/index-B3EjC6h0.js",
+          "status": 200,
+          "matched": true
+        },
+        {
+          "path": "/app/app_17m3k7g91jy/employee-ui/979d03c4d32845977825/rolldown-runtime-Dd_uD5pT.js",
+          "status": 200,
+          "matched": false
+        },
+        {
+          "path": "/app/app_17m3k7g91jy/employee-ui/979d03c4d32845977825/radix-DmYeULQ6.js",
+          "status": 200,
+          "matched": false
+        }
+      ]
+    }
+  ],
+  "productionBusinessWrites": 0,
+  "productionNotifications": 0
+}

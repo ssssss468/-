@@ -1,0 +1,362 @@
+{
+  "at": "2026-12-17T03:19:04.743Z",
+  "results": [
+    {
+      "endpoint": "context",
+      "ms": 2357,
+      "status": 200,
+      "staffBound": true
+    },
+    {
+      "endpoint": "list",
+      "ms": 13656,
+      "status": 200,
+      "count": 28,
+      "items": [
+        {
+          "id": "4b59ef05-5e3b-4c48-82b8-931bd421d125",
+          "ticketNo": "SC-202612-067",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "已完成",
+              "complete": true
+            }
+          ]
+        },
+        {
+          "id": "9f31c945-27e0-4de1-830e-d783c2b7fd72",
+          "ticketNo": "SC-202612-064",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "施工中",
+              "complete": false
+            },
+            {
+              "id": "debugging",
+              "progress": "待施工完成后办理",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "0e25751b-0f74-4dee-ab37-b9ce727b37b9",
+          "ticketNo": "SC-202612-063",
+          "tasks": [
+            {
+              "id": "debugging",
+              "progress": "待施工完成后办理",
+              "complete": false
+            },
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "80f88235-e78d-422a-a084-08236c87c2bc",
+          "ticketNo": "SC-202612-059",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "88de5e08-5e27-4576-83a2-360beed46142",
+          "ticketNo": "SC-202612-057",
+          "tasks": [
+            {
+              "id": "debugging",
+              "progress": "待调试",
+              "complete": false
+            },
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "10b4f59e-f213-4cff-8f70-914b6e1c5db0",
+          "ticketNo": "SC-202612-056",
+          "tasks": [
+            {
+              "id": "debugging",
+              "progress": "已完成",
+              "complete": true
+            },
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "f773f7e9-6434-4441-9dfc-3c60d6202a41",
+          "ticketNo": "SC-202612-052",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "f7bb499d-1094-4ea2-abab-9bc34abac775",
+          "ticketNo": "SC-202612-048",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "fca85115-7b14-4375-9a3f-5b234910b772",
+          "ticketNo": "SC-202612-049",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "4e5b4a5d-0a69-42b4-9a5d-3e2b2826cb46",
+          "ticketNo": "SC-202612-047",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "704aa7ac-10f0-4155-ad72-cf17b99a311a",
+          "ticketNo": "SC-202612-045",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "b571e60e-fa48-496f-aa25-409aab855ed5",
+          "ticketNo": "SC-202612-046",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "967ce377-e460-4c7f-b356-c4859e82a763",
+          "ticketNo": "SC-202612-044",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "58b25226-de6a-4e61-9425-2967bb1b619b",
+          "ticketNo": "SC-202612-043",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "9b8bf754-7fb4-4c4c-9c87-5c19008db84a",
+          "ticketNo": "SC-202612-042",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "ef8df859-2c47-4ce5-8707-316b785b5611",
+          "ticketNo": "SC-202612-032",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "83be48da-c60f-4b79-aa69-41dd41cb8793",
+          "ticketNo": "SC-202612-031",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "c7708111-b248-4a94-bcc6-1d9ffab53b71",
+          "ticketNo": "SC-202612-030",
+          "tasks": [
+            {
+              "id": "construction",
+              "progress": "待施工",
+              "complete": false
+            },
+            {
+              "id": "debugging",
+              "progress": "待施工完成后办理",
+              "complete": false
+            },
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "72263140-e64d-4473-b530-6e07653d96ca",
+          "ticketNo": "SC-202612-020",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "b0c21cf9-8a66-4133-b46b-cf8f16e9a9d4",
+          "ticketNo": "SC-202612-019",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "17dccdd2-e396-4dd0-bcec-2a260524ce95",
+          "ticketNo": "SC-202612-018",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "05fd95f5-12ea-45e5-965f-a38fcb970075",
+          "ticketNo": "SC-202612-007",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "c31e983e-d5f1-412a-b37d-0a8e416eb133",
+          "ticketNo": "SC-202612-006",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "33fdf2bf-b26c-49d6-b0bf-2f470aa9965f",
+          "ticketNo": "SC-202612-005",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "1d86234b-c554-4d0f-a588-89bd8098fc9b",
+          "ticketNo": "SC-202612-004",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "f80eec3c-acf6-4c23-8059-63bb69a0a8c8",
+          "ticketNo": "SC-202612-003",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "788c444a-1114-4be4-9b20-6a732b281435",
+          "ticketNo": "SC-202612-002",
+          "tasks": [
+            {
+              "id": "debugging",
+              "progress": "待关联子系统",
+              "complete": false
+            },
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        },
+        {
+          "id": "6f6781ba-4467-42fb-a46c-7b7a182d7cbc",
+          "ticketNo": "SC-202612-001",
+          "tasks": [
+            {
+              "id": "acceptance",
+              "progress": "待验收",
+              "complete": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
