@@ -404,6 +404,7 @@ export default function ConstructionExecutionPanel({
         </div>
       </footer>}
       <SubmissionFeedback title="施工任务" issues={submitMissing} close={() => setSubmitMissing([])} />
+      {stage === 'customer' ? qrBlock : null}
       <Dialog open={qrOpen} onOpenChange={setQrOpen}>
         <DialogContent>
           <DialogHeader>
