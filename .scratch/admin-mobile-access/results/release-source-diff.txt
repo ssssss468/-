@@ -1,0 +1,236 @@
+diff --git a/server/modules/employee-auth/employee-identity.guard.ts b/server/modules/employee-auth/employee-identity.guard.ts
+index ca958cd..9a9cd4d 100644
+--- a/server/modules/employee-auth/employee-identity.guard.ts
++++ b/server/modules/employee-auth/employee-identity.guard.ts
+@@ -16,6 +16,17 @@ export function employeeTaskApi(path: string, method: string) {
+   ].includes(path);
+ }
+
++function needsTicketManagementRoles(path: string, method: string) {
++  if (method === 'GET' && [
++    '/api/delivery-migrated/mobile-work/context',
++    '/api/delivery-migrated/tickets',
++  ].includes(path)) return true;
++  if (method === 'GET' && /^\/api\/delivery-migrated\/tickets\/[^/]+$/.test(path)) return true;
++  if (method === 'POST' && /^\/api\/delivery-migrated\/tickets\/[^/]+\/info$/.test(path)) return true;
++  return ['GET', 'PUT'].includes(method) &&
++    /^\/api\/delivery-migrated\/delivery\/tickets\/[^/]+\/fields$/.test(path);
++}
++
+ @Injectable()
+ export class EmployeeIdentityGuard implements CanActivate {
+   constructor(
+@@ -24,6 +35,29 @@ export class EmployeeIdentityGuard implements CanActivate {
+     private readonly http: PlatformHttpClientService,
+   ) {}
+
++  private async loadPlatformRoles(userId: string, appId: string) {
++    const response = await this.http.instance.post(`/app/${appId}/inner/api/v1/permissions/roles`, {
++      userID: userId,
++    }, { signal: AbortSignal.timeout(8000) });
++    if (!response.ok) throw new ServiceUnavailableException('账号权限暂时无法读取，请重试');
++    const payload = await response.json() as { data?: { roleList?: unknown } };
++    const roles = payload.data?.roleList;
++    if (!Array.isArray(roles) || roles.some(role => typeof role !== 'string'))
++      throw new ServiceUnavailableException('账号权限返回异常，请重试');
++    return roles;
++  }
++
++  private async hydrateNativeTicketRoles(req: Request, rawPath: string) {
++    if (rawPath.startsWith('/openapi/employee/') || !needsTicketManagementRoles(rawPath, req.method)) return;
++    req.userContext ??= {};
++    // Existing roles, including an explicit empty list, are authoritative for this request.
++    if (req.userContext.isSystemAccount || !req.userContext.userId || Array.isArray(req.userContext.roles)) return;
++    req.userContext.roles = await this.loadPlatformRoles(
++      req.userContext.userId,
++      req.userContext.appId || 'app_17jva2s4uvj',
++    );
++  }
++
+   async canActivate(execution: ExecutionContext) {
+     const req = execution.switchToHttp().getRequest<Request>();
+     const rawPath = req.path.replace(/^\/app\/app_[^/]+/, '');
+@@ -32,6 +66,7 @@ export class EmployeeIdentityGuard implements CanActivate {
+     if (rawPath === '/openapi/employee/ui' || rawPath.startsWith('/openapi/employee/ui/assets/')) return true;
+     if (!employeeLoginEnabled()) {
+       if (bridge) throw new ServiceUnavailableException('员工手机号登录尚未开通');
++      await this.hydrateNativeTicketRoles(req, rawPath);
+       return true;
+     }
+     const path = bridge ? '/api/' + rawPath.slice('/openapi/employee/'.length) : rawPath;
+@@ -55,15 +90,7 @@ export class EmployeeIdentityGuard implements CanActivate {
+       };
+       this.context.setContext({ userId: person.platformUserId || undefined, appId, internalToken: undefined, isSystemAccount: false });
+       if (person.platformUserId) {
+-        const response = await this.http.instance.post(`/app/${appId}/inner/api/v1/permissions/roles`, {
+-          userID: person.platformUserId,
+-        }, { signal: AbortSignal.timeout(8000) });
+-        if (!response.ok) throw new ServiceUnavailableException('账号权限暂时无法读取，请重试');
+-        const payload = await response.json() as { data?: { roleList?: unknown } };
+-        const roles = payload.data?.roleList;
+-        if (!Array.isArray(roles) || roles.some(role => typeof role !== 'string'))
+-          throw new ServiceUnavailableException('账号权限返回异常，请重试');
+-        req.userContext.roles = roles;
++        req.userContext.roles = await this.loadPlatformRoles(person.platformUserId, appId);
+       }
+       const privileged = req.userContext.roles.some(role =>
+         ['aiservice_admin', 'delivery_manager'].includes(role) || !!customRolePermissions(role));
+@@ -72,6 +99,7 @@ export class EmployeeIdentityGuard implements CanActivate {
+       return true;
+     }
+     if (!req.userContext.userId) throw new UnauthorizedException('请先完成手机验证码登录');
++    await this.hydrateNativeTicketRoles(req, rawPath);
+     // Tenant access and the existing controller/service guards continue to govern native platform sessions.
+     // Review-group members and customers need not be employee-directory records.
+     return true;
+diff --git a/tests/employee-link-auth.test.cjs b/tests/employee-link-auth.test.cjs
+index d9b4bd8..63446cd 100644
+--- a/tests/employee-link-auth.test.cjs
++++ b/tests/employee-link-auth.test.cjs
+@@ -8,6 +8,7 @@ const ts=require('typescript');
+ const common=require('@nestjs/common');
+ const {NestFactory,APP_GUARD,Reflector}=require('@nestjs/core');
+ const core=require('@lark-apaas/fullstack-nestjs-core');
++const {PermissionService,AuthZPaasGuard}=require('@lark-apaas/nestjs-authzpaas');
+ const {PgDialect}=require('drizzle-orm/pg-core');
+ const root=path.resolve(__dirname,'..');
+ const cache=new Map();
+@@ -81,14 +82,23 @@ test('真实Nest守卫顺序与短信会话的完整HTTP路径',async t=>{
+       const key=field.replace(/_([a-z])/g,(_,c)=>c.toUpperCase());return p[key]===q.params[Number(position)-1];
+     });
+   });return {limit:async n=>rows.slice(0,n)};}};}};}};
+-  let unavailable=false,cooling=false,codeActive=false,roleFailure=false;
++  let unavailable=false,cooling=false,codeActive=false,roleFailure=false,nativeRole='aiservice_admin';
++  const roleCalls=[];
+   const directory={async loginStaff(phone){if(unavailable)throw new common.ServiceUnavailableException('目录不可用');return people.find(p=>p.status==='active'&&p.phone===phone)||null;}};
+   const sms={async send(){if(cooling)return false;cooling=true;codeActive=true;return true;},async verify(phone,code,aud){
+     if(aud!=='employee'||code!=='0123'||!codeActive)return false;codeActive=false;return true;
+   }};
+   const access=new EmployeeAuthService(db,directory,sms);
+-  const context={history:[],setContext(value){this.history.push(value);}};
+-  const http={instance:{post:async()=>({ok:!roleFailure,json:async()=>({data:{roleList:['delivery_manager']}})})}};
++  const context={history:[],current:{appId:'app_17jva2s4uvj'},setContext(value){this.current=value;this.history.push(value);},getContext(){return this.current;}};
++  const roleResponse=async userID=>{
++    roleCalls.push({userID,roleFailure});
++    const payload={data:{roleList:userID==='platform-native'?[nativeRole]:['delivery_manager']}};
++    return {ok:!roleFailure,status:roleFailure?500:200,json:async()=>payload,text:async()=>JSON.stringify(payload)};
++  };
++  const http={instance:{post:async(url,body)=>roleResponse(body.userID)}};
++  const permissionService=new PermissionService({}, {createForUser:data=>({can:role=>data.roles.includes(role)})},
++    {post:async(url,body)=>roleResponse(body.userID)},context);
++  const authz=new AuthZPaasGuard(new Reflector(),permissionService,{trace:async(name,fn)=>fn({setAttributes(){},setAttribute(){}})});
+   const guard=new EmployeeIdentityGuard(access,context,http,db);
+   const fixtureFiles=[];
+   const files={upload:async(buffer,options)=>{fixtureFiles.push(options.filePath);return {id:'file',filePath:options.filePath,bucketID:'isolated'};},
+@@ -99,16 +109,42 @@ test('真实Nest守卫顺序与短信会话的完整HTTP路径',async t=>{
+   class TaskController{
+     get(req){return {userId:req.userContext.userId,roles:req.userContext.roles};}
+     other(req){if(req.userContext.userId!=='platform-one')throw new common.ForbiddenException('仅本人');return {ok:true};}
++    context(req){return {canManage:!!req.userContext.roles?.some(role=>['aiservice_admin','delivery_manager'].includes(role))};}
+   }
+   common.Controller(['api/delivery-migrated/mobile-work','openapi/employee/delivery-migrated/mobile-work'])(TaskController);core.NeedLogin()(TaskController);
+   for(const [name,route] of [['get',''],['other','other']]){
+     common.Get(route)(TaskController.prototype,name,Object.getOwnPropertyDescriptor(TaskController.prototype,name));
+     common.Req()(TaskController.prototype,name,0);
+   }
++  common.Get('context')(TaskController.prototype,'context',Object.getOwnPropertyDescriptor(TaskController.prototype,'context'));
++  common.Req()(TaskController.prototype,'context',0);
++  class ManageController{
++    list(req){if(!req.userContext.roles?.some(role=>['aiservice_admin','delivery_manager'].includes(role)))throw new common.ForbiddenException('请通过我的工单查询本人任务');return {roles:req.userContext.roles};}
++    detail(req){if(!req.userContext.roles?.some(role=>['aiservice_admin','delivery_manager'].includes(role)))throw new common.ForbiddenException('请通过我的工单查看本人任务');return {roles:req.userContext.roles};}
++    save(){return {saved:true};}
++  }
++  common.Controller(['api/delivery-migrated/tickets','openapi/employee/delivery-migrated/tickets'])(ManageController);
++  core.NeedLogin()(ManageController);
++  common.Get()(ManageController.prototype,'list',Object.getOwnPropertyDescriptor(ManageController.prototype,'list'));
++  common.Req()(ManageController.prototype,'list',0);
++  common.Get(':id')(ManageController.prototype,'detail',Object.getOwnPropertyDescriptor(ManageController.prototype,'detail'));
++  common.Req()(ManageController.prototype,'detail',0);
++  common.Post(':id/info')(ManageController.prototype,'save',Object.getOwnPropertyDescriptor(ManageController.prototype,'save'));
++  core.CanRole(['aiservice_admin','delivery_manager'])(ManageController.prototype,'save',Object.getOwnPropertyDescriptor(ManageController.prototype,'save'));
++  class FieldsController{
++    read(){return {fields:true};}
++    save(){return {saved:true};}
++  }
++  common.Controller(['api/delivery-migrated/delivery','openapi/employee/delivery-migrated/delivery'])(FieldsController);
++  core.NeedLogin()(FieldsController);
++  for(const [name,method] of [['read',common.Get],['save',common.Put]]){
++    method('tickets/:id/fields')(FieldsController.prototype,name,Object.getOwnPropertyDescriptor(FieldsController.prototype,name));
++    core.CanRole(['aiservice_admin','delivery_manager'])(FieldsController.prototype,name,Object.getOwnPropertyDescriptor(FieldsController.prototype,name));
++  }
+   class Child{}
+-  common.Module({providers:[{provide:APP_GUARD,useValue:new core.AuthNPaasGuard(new Reflector())}]})(Child);
++  common.Module({providers:[{provide:APP_GUARD,useValue:new core.AuthNPaasGuard(new Reflector())},{provide:APP_GUARD,useValue:authz}]})(Child);
+   class Root{}
+-  common.Module({imports:[Child],controllers:[EmployeeAuthController,EmployeeFilesController,TaskController],providers:[
++  common.Module({imports:[Child],controllers:[EmployeeAuthController,EmployeeFilesController,TaskController,ManageController,FieldsController],providers:[
+     {provide:EmployeeAuthService,useValue:access},{provide:EmployeeFileAccess,useValue:fileAccess},
+     {provide:APP_GUARD,useValue:guard}
+   ]})(Root);
+@@ -118,6 +154,7 @@ test('真实Nest守卫顺序与短信会话的完整HTTP路径',async t=>{
+       const i=part.indexOf('=');return [part.slice(0,i).trim(),part.slice(i+1)];
+     }));
+     req.userContext=req.headers['x-isolated-system']==='yes'?{userId:'api-owner',roles:['aiservice_admin'],isSystemAccount:true,appId:'app_17jva2s4uvj'}:
++      req.headers['x-isolated-native']?{userId:'platform-native',appId:'app_17jva2s4uvj'}:
+       req.headers['x-isolated-feishu']==='one'?{userId:'platform-one',roles:['delivery_manager'],appId:'app_17jva2s4uvj'}:
+       req.headers['x-isolated-feishu']==='guest'?{userId:'platform-guest',roles:[],appId:'app_17jva2s4uvj'}:{appId:'app_17jva2s4uvj'};
+     next();
+@@ -125,8 +162,9 @@ test('真实Nest守卫顺序与短信会话的完整HTTP路径',async t=>{
+   await app.listen(0,'127.0.0.1');const base=await app.getUrl();
+   const origin='https://m9odojouw5.feishuapp.com';
+   const request=async(route,body,cookie,extra={})=>{
+-    const r=await fetch(base+route,{method:body===undefined?'GET':'POST',headers:{
+-      ...body===undefined?{}:{'content-type':'application/json',origin},...cookie?{cookie}:{},...extra
++    const {method=body===undefined?'GET':'POST',...headers}=extra;
++    const r=await fetch(base+route,{method,headers:{
++      ...body===undefined?{}:{'content-type':'application/json',origin},...cookie?{cookie}:{},...headers
+     },...body===undefined?{}:{body:JSON.stringify(body)}});
+     return {status:r.status,body:await r.json(),cookie:r.headers.get('set-cookie')};
+   };
+@@ -140,6 +178,46 @@ test('真实Nest守卫顺序与短信会话的完整HTTP路径',async t=>{
+         '原生平台会话继续由原控制器检查客户凭据、审核群和本人权限');
+       assert.equal((await request('/openapi/employee/delivery-migrated/mobile-work',undefined,null,{'x-isolated-feishu':'guest'})).status,401);
+     });
++    await t.test('原生管理员角色缺失时按平台补查，已有角色不重复，普通成员与查询失败关闭',async()=>{
++      const native={'x-isolated-native':'yes','user-agent':'Lark/7.0'};
++      nativeRole='aiservice_admin';
++      let start=roleCalls.length;
++      const contextResult=await request('/api/delivery-migrated/mobile-work/context',undefined,null,native);
++      assert.equal(contextResult.status,200);assert.equal(contextResult.body.canManage,true,'未分配旧链接依赖该上下文进入管理详情');
++      assert.equal((await request('/api/delivery-migrated/tickets',undefined,null,native)).status,200);
++      assert.equal((await request('/api/delivery-migrated/tickets/unassigned',undefined,null,native)).status,200);
++      const savedInfo=await request('/api/delivery-migrated/tickets/unassigned/info',{},null,native);
++      assert.equal(savedInfo.status,201,JSON.stringify(savedInfo.body));
++      assert.equal((await request('/api/delivery-migrated/delivery/tickets/unassigned/fields',undefined,null,native)).status,200);
++      const savedFields=await request('/api/delivery-migrated/delivery/tickets/unassigned/fields',{},null,{...native,method:'PUT'});
++      assert.equal(savedFields.status,200,JSON.stringify(savedFields.body));
++      assert.equal(roleCalls.length-start,6,'上下文、列表、详情、两类保存及字段读取分别只查询一次');
++      assert(roleCalls.slice(start).every(call=>call.userID==='platform-native'));
++      start=roleCalls.length;
++      const existing={'x-isolated-feishu':'one','user-agent':'Lark/7.0'};
++      assert.equal((await request('/api/delivery-migrated/mobile-work/context',undefined,null,existing)).body.canManage,true);
++      assert.equal((await request('/api/delivery-migrated/tickets',undefined,null,existing)).status,200);
++      assert.equal((await request('/api/delivery-migrated/tickets/unassigned',undefined,null,existing)).status,200);
++      assert.equal((await request('/api/delivery-migrated/tickets/unassigned/info',{},null,existing)).status,201);
++      assert.equal((await request('/api/delivery-migrated/delivery/tickets/unassigned/fields',undefined,null,existing)).status,200);
++      assert.equal((await request('/api/delivery-migrated/delivery/tickets/unassigned/fields',{},null,{...existing,method:'PUT'})).status,200);
++      assert.equal(roleCalls.length,start,'请求已有 roles 时不再查询平台');
++      nativeRole='viewer';
++      assert.equal((await request('/api/delivery-migrated/mobile-work/context',undefined,null,native)).body.canManage,false);
++      assert.equal((await request('/api/delivery-migrated/tickets',undefined,null,native)).status,403);
++      assert.equal((await request('/api/delivery-migrated/tickets/unassigned',undefined,null,native)).status,403);
++      assert.equal((await request('/api/delivery-migrated/tickets/unassigned/info',{},null,native)).status,403);
++      assert.equal((await request('/api/delivery-migrated/delivery/tickets/unassigned/fields',undefined,null,native)).status,403);
++      assert.equal((await request('/api/delivery-migrated/delivery/tickets/unassigned/fields',{},null,{...native,method:'PUT'})).status,403);
++      nativeRole='aiservice_admin';roleFailure=true;
++      assert.equal((await request('/api/delivery-migrated/mobile-work/context',undefined,null,native)).status,503);
++      assert.equal((await request('/api/delivery-migrated/tickets',undefined,null,native)).status,503);
++      assert.equal((await request('/api/delivery-migrated/tickets/unassigned',undefined,null,native)).status,503);
++      assert.equal((await request('/api/delivery-migrated/tickets/unassigned/info',{},null,native)).status,503);
++      assert.equal((await request('/api/delivery-migrated/delivery/tickets/unassigned/fields',undefined,null,native)).status,503);
++      assert.equal((await request('/api/delivery-migrated/delivery/tickets/unassigned/fields',{},null,{...native,method:'PUT'})).status,503);
++      roleFailure=false;
++    });
+     let cookie;
+     await t.test('发送、限流、错码、正确登录、真实守卫前置、权限继承',async()=>{
+       assert.equal((await request('/api/employee-auth/send',{phone:'13800138000'})).status,201);

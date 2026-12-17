@@ -1,0 +1,17 @@
+{
+  "at": "2026-12-17T04:51:29.277Z",
+  "canManage": true,
+  "allTotal": 67,
+  "allPage": 25,
+  "ownTotal": 28,
+  "unassignedSample": true,
+  "sample": {
+    "id": "ee99550c-709a-4bbb-9dc8-0adeeda024cb",
+    "ticketNo": "SC-202612-068",
+    "status": "pending_project",
+    "type": "delivery",
+    "revision": 1,
+    "hash": "7125290b9e570cc2f40b1464f29e7ef978ce675f6cc21076eb20b7b48b196a87"
+  },
+  "productionWrites": 0
+}
