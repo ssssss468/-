@@ -1,0 +1,13 @@
+# 手机创建工单直达修复
+
+Status: in-progress
+
+用户截图显示从手机客户端首页点击创建工单后出现旧列表和第二个创建卡片。实际React组件及正式内嵌HTML隔离复现，在身份请求保持pending时listVisible=true、cardVisible=true，和截图一致。复现脚本reproduce.mjs修改前报错，修改后listVisible=false、cardVisible=false。
+
+根因是直达入口先渲染默认列表，再等待mobile-work/context确认权限后切换表单。没有专用等待视图或请求超时，慢请求期间显示重复创建入口。
+
+本批只修改MobileDeliveryHomePage.tsx与mobile-delivery-home.html。为直达创建路径增加首次渲染即生效的列表隐藏和专用建单权限加载视图，仍以正式canManage决定是否显示表单。补齐无权限、错误、15秒超时和重试、返回首页。旧管理列表保留原功能，提交成功返回列表明确进入原管理列表路径。iframe改为100dvh。
+
+相关401分支原来向srcDoc自身location.origin即null发送postMessage会抛错，现使用同源父页origin，异常不覆盖原登录错误。当前隔离环境验证父页可收到限定来源和frame的失效通知。没有放宽身份或建单权限，没有创建生产工单或发通知。
+
+15项实际组件与HTML浏览器检查覆盖pending、权限成功、无权限、503、15秒超时及恢复、返回、整页刷新、旧列表、401和320/390/430宽度。H5合同来源5项通过。正式发布与检查结果稍后追加。真实手机尚未复验，隔离浏览器宽度不作为真机验收。
