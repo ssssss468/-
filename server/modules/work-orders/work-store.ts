@@ -354,6 +354,7 @@ export class WorkStore {
     const visit = task.stage === 'visit' && task === activeTask(ticket) && booked;
     const visitTime = visit ? new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(visit.start)) : '';
     const mobile = localPilot ? url : 'https://applink.feishu.cn/client/web_url/open?url=' + encodeURIComponent(url);
+    const desktop = localPilot ? url : mobile + '&mode=window';
     const handoff = task === activeTask(ticket) ? transferMessage(ticket) : task.transferMessage;
     const action = accepted ? '已接单' : '待接单';
     return JSON.stringify({
@@ -365,7 +366,7 @@ export class WorkStore {
         ...(task.stage === 'coordination' ? [{ tag: 'div', text: { tag: 'plain_text', content: '外派协调' } }] : []),
         ...(handoff ? [{ tag: 'div', text: { tag: 'plain_text', content: handoff.from + ' 的转派说明\n' + handoff.note } }] : []),
         { tag: 'button', text: { tag: 'plain_text', content: action }, type: accepted ? 'default' : 'primary_filled', width: 'fill',
-          behaviors: [{ type: 'open_url', default_url: url, pc_url: url, ios_url: mobile, android_url: mobile }] },
+          behaviors: [{ type: 'open_url', default_url: url, pc_url: desktop, ios_url: mobile, android_url: mobile }] },
       ] },
     });
   }

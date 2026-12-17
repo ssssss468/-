@@ -1,6 +1,5 @@
 import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-upload';
 import { subsystemIdentity } from '@shared/subsystem-display';
-import { DebuggingVisitHistory } from './DebuggingVisitHistory';
 import { DebuggingReadinessNotice } from './DebuggingReadinessNotice';
 import { debuggingReadinessBlocked } from '@shared/delivery-source/debugging-readiness';
 import { pointTime, visitIdAt, debuggingDraftPreparation } from '@shared/delivery-source/debugging-execution';
@@ -367,6 +366,5 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    </DialogContent>
   </Dialog>
   {beforeHistory}
-  <DebuggingVisitHistory doc={doc} arrival={arrival} onSaved={!readOnly&&!reviewSceneId&&!reviewAccess?updated=>cache.setQueryData(key,updated):undefined}/>
  </section>;
 }

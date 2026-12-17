@@ -68,10 +68,12 @@ export class MobileWorkController {
       sql`${ticket.deliveryFields}->>'debugStaffId'=${actor}`,
       sql`${ticket.deliveryFields}->>'assistDebugStaffId'=${actor}`,
     ] : [];
+    // 管理员与非管理员共用同一页面：管理员看到全部交付工单（上限200条按创建时间倒序），普通用户仅本人关联工单。
+    const manages = !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
+    const scope = manages ? undefined : (or(...assigned, ...(acceptanceIds.length ? [inArray(ticket.id, acceptanceIds)] : [])) ?? sql`false`);
     const rows = await this.db.select().from(ticket).where(
-      and(eq(ticket.ticketType, 'delivery'),
-        or(...assigned, ...(acceptanceIds.length ? [inArray(ticket.id, acceptanceIds)] : [])) ?? sql`false`),
-    ).orderBy(desc(ticket.createdAt));
+      and(eq(ticket.ticketType, 'delivery'), scope),
+    ).orderBy(desc(ticket.createdAt)).limit(200);
     if(!rows.length)return [];
     const acceptanceTasks=await this.acceptance.plannedTasks(rows,user);
     const projected=await mapConcurrent(rows,4,async row=>{
@@ -81,7 +83,7 @@ export class MobileWorkController {
       if(acceptance)tasks.push(acceptance);
       return {row,tasks};
     });
-    const visible=projected.filter(item=>item.tasks.length);
+    const visible=projected.filter(item=>manages||item.tasks.length);
     if(!visible.length)return [];
     const items=await this.support.mapTicketItems(visible.map(item=>item.row),{includeReadiness:false});
     return visible.map(({row,tasks},index)=>{
@@ -108,8 +110,10 @@ export class MobileWorkController {
     const user = req.userContext.userId;
     const actor = await this.briefing.actor(user) ?? '';
     const row = await this.support.getTicketOrThrow(id);
+    const manages = !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
     const tasks = await this.tasks(row, actor, user);
-    if (!tasks.length) throw new ForbiddenException('未获分配本工单任务');
+    // 统一页面：管理员可只读查看非本人工单（任务列表为空时前端只展示工单概览与详情）。
+    if (!tasks.length && !manages) throw new ForbiddenException('未获分配本工单任务');
 
     const doc = await this.fields.get(id);
     const readiness = this.readiness && row.currentNode === 'debugging' ? await this.readiness.inspect(row) : null;

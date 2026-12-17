@@ -435,7 +435,6 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                     form.watch('source.salesName')
                   ) : null,
                 )}
-                <FormField control={form.control} name="source.serviceLevel" render={({field})=>(<FormItem><FormLabel>服务等级</FormLabel><Select value={field.value||undefined} onValueChange={field.onChange}><FormControl><SelectTrigger aria-label="服务等级"><SelectValue placeholder="请选择服务等级"/></SelectTrigger></FormControl><SelectContent>{SERVICE_LEVELS.map(level=><SelectItem key={level} value={level}>{level}</SelectItem>)}</SelectContent></Select><FormMessage/></FormItem>)}/>
                 {read('施工要求', context.data ? (needConstruction ? '需施工' : '无需施工') : null, '')}
                 {read(
                   '调试要求',
