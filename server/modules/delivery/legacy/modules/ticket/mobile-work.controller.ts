@@ -12,6 +12,7 @@ import { mobileWorkInfo, mobileWorkStaffIds } from './mobile-work.info';
 import { mobileTasks } from './mobile-work.tasks';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { DebugReadinessService } from '../../../debug-readiness.service';
+import { mapConcurrent } from '../../../map-concurrent';
 
 export { mobileTasks } from './mobile-work.tasks';
 
@@ -71,13 +72,22 @@ export class MobileWorkController {
       and(eq(ticket.ticketType, 'delivery'),
         or(...assigned, ...(acceptanceIds.length ? [inArray(ticket.id, acceptanceIds)] : [])) ?? sql`false`),
     ).orderBy(desc(ticket.createdAt));
-    const result = [];
-    for (const row of rows) {
-      const tasks = await this.tasks(row, actor, user);
-      if (!tasks.length) continue;
-      const [item] = await this.support.mapTicketItems([row]);
+    if(!rows.length)return [];
+    const acceptanceTasks=await this.acceptance.plannedTasks(rows,user);
+    const projected=await mapConcurrent(rows,4,async row=>{
+      const readiness=this.readiness&&row.currentNode==='debugging'?await this.readiness.inspect(row):null;
+      const tasks=mobileTasks(readiness&&!readiness.protected?{...row,status:readiness.status}:row,actor);
+      const acceptance=acceptanceTasks.get(row.id);
+      if(acceptance)tasks.push(acceptance);
+      return {row,tasks};
+    });
+    const visible=projected.filter(item=>item.tasks.length);
+    if(!visible.length)return [];
+    const items=await this.support.mapTicketItems(visible.map(item=>item.row),{includeReadiness:false});
+    return visible.map(({row,tasks},index)=>{
+      const item=items[index];
       const values = readDeliveryFieldValues(row.deliveryFields);
-      result.push({
+      return {
         id: row.id,
         ticketNo: row.ticketNo,
         projectName: item.projectName,
@@ -88,9 +98,8 @@ export class MobileWorkController {
           plannedConstructionStart: values.plannedConstructionStart || null,
         },
         tasks,
-      });
-    }
-    return result;
+      };
+    });
   }
 
   @Get(':id')

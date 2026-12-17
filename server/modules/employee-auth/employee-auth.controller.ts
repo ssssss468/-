@@ -2,10 +2,18 @@ import { Body, Controller, Get, Header, Post, Query, Req, Res } from '@nestjs/co
 import type { Request, Response } from 'express';
 import { EmployeeAuthService, employeeLoginEnabled } from './employee-auth.service';
 import { employeeSubject } from './employee-actor';
+import { CanRole, NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
+import { employeeSmsGatewayStatus } from '../work-orders/employee-sms-gateway';
 
 @Controller('api/employee-auth')
 export class EmployeeAuthController {
   constructor(private readonly access: EmployeeAuthService) {}
+
+  @Get('sms-gateway-status')
+  @NeedLogin()
+  @CanRole(['aiservice_admin'])
+  @Header('Cache-Control', 'private, no-store')
+  gatewayStatus() { return employeeSmsGatewayStatus(); }
 
   @Get('session')
   @Header('Cache-Control', 'private, no-store')

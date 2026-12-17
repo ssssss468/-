@@ -1,0 +1,7 @@
+{
+  "simulatedFeishu": true,
+  "platformSessionStillAuthenticated": true,
+  "explicitLogoutSurvivesReload": true,
+  "smsEntryAvailable": true,
+  "realFeishuContainer": false
+}

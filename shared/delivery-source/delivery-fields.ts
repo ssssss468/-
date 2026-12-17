@@ -306,6 +306,8 @@ export const createDeliverySubsystemSchema = z
 export type CreateDeliverySubsystemRequest = z.infer<typeof createDeliverySubsystemSchema>;
 
 export interface DeliveryFieldDocument {
+  /** Shared read-only projection; existing clients remain compatible. */
+  readonlyDetails?: import('./readonly-details').DeliveryReadonlyDetails;
   ticketId: string;
   revision: number;
   contractId: string | null;

@@ -1,0 +1,38 @@
+[
+  {
+    "status": "completed",
+    "reason": "工单已完成",
+    "passed": true,
+    "writes": 0
+  },
+  {
+    "status": "closed",
+    "reason": "工单已关闭",
+    "passed": true,
+    "writes": 0
+  },
+  {
+    "status": "cancelled",
+    "reason": "工单已取消",
+    "passed": true,
+    "writes": 0
+  },
+  {
+    "status": "pending_acceptance",
+    "reason": "当前处于验收节点",
+    "passed": true,
+    "writes": 0
+  },
+  {
+    "status": "pending_project",
+    "reason": "",
+    "passed": true,
+    "writes": 1
+  },
+  {
+    "status": "pending_dispatch",
+    "reason": "",
+    "passed": true,
+    "writes": 1
+  }
+]

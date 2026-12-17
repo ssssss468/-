@@ -5,7 +5,7 @@ import { CheckinAction } from './CheckinAction';
 import { ArrivalRecord } from './ArrivalRecord';
 import { useExecutionGuard, type ExecutionGuard } from './useExecutionGuard';
 import {constructionMissingItems,constructionSubmitErrors,constructionNodeComplete} from '@shared/delivery-source/task-submit-validation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { customerPageUrl } from '@client/src/employee-auth/employee-links';
@@ -22,7 +22,7 @@ import {
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { Input } from '@client/src/delivery/legacy/components/ui/input';
 import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
-import { Image } from '@client/src/delivery/legacy/components/ui/image';
+import { CustomerEvaluationQr } from './CustomerEvaluationQr';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@client/src/delivery/legacy/components/ui/dialog';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { TicketAttachment } from './TicketAttachment';
@@ -45,10 +45,12 @@ export default function ConstructionExecutionPanel({
   onGuardChange,
   readOnly = false,
   reviewSceneId,reviewGps,reviewAccess=false,
+  beforeHistory,
 }: {
   ticket: TicketDetail;
   onGuardChange?: (value: ExecutionGuard) => void;
   readOnly?: boolean;reviewAccess?:boolean;reviewSceneId?:string;reviewGps?:string;
+  beforeHistory?: ReactNode;
 }) {
   const endpoint=reviewAccess?'/api/delivery-migrated/construction/tickets/'+ticket.id+'/review-execution':reviewSceneId?'/api/delivery-migrated/review-scenes/'+reviewSceneId+'/task/construction?role=worker':`/api/delivery-migrated/construction/tickets/${ticket.id}`;
   const cache = useQueryClient(),
@@ -248,10 +250,11 @@ export default function ConstructionExecutionPanel({
       </>:<>
         <p>请客户扫码提交施工客户评价。</p>
         {doc.customerIncludesAcceptance && <p>本单无需调试，客户评价中包含我方模板的验收结果和移交内容说明。</p>}
-        {qr?<Image src={qr} width={240} alt="施工客户评价二维码"/>:<p>{token?'二维码生成中…':mutation.isPending?'二维码生成中…':ticket.currentNode !== 'construction' || doc.state.completedAt ? '历史施工任务未记录客户评价。' : '客户评价二维码暂未取得，请重试生成。'}</p>}
+        {!qr && <p>{token?'二维码生成中…':mutation.isPending?'二维码生成中…':ticket.currentNode !== 'construction' || doc.state.completedAt ? '历史施工任务未记录客户评价。' : '客户评价二维码暂未取得，请重试生成。'}</p>}
         {!doc.state.completedAt && <p className="text-muted-foreground">{doc.state.review?.result === 'approved' && doc.state.submittedAt ? '施工审核已通过，等待客户扫码提交。' : '施工资料提交并审核通过后，客户方可提交评价。'}</p>}
         <p>客户评价结果：尚未提交</p>
       </>}
+      {qr && <CustomerEvaluationQr key={qr} src={qr} label="施工客户评价二维码" />}
       {!token&&!readOnly&&!reviewAccess&&ticket.currentNode==='construction'&&!doc.state.completedAt&&!['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)?<Button variant="outline" disabled={mutation.isPending} onClick={()=>mutation.mutate({action:'qr',revision:doc.revision})}>生成客户评价二维码</Button>:<Button variant="outline" onClick={()=>void query.refetch()}>刷新结果</Button>}
     </div>
   );
@@ -379,9 +382,41 @@ export default function ConstructionExecutionPanel({
             ))}
         </div>
       ) : null}
+      {!locked && mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') && (
+        <div role="alert" aria-label="施工保存异常" className="space-y-2 rounded-lg border p-3">
+          <p className="text-sm text-destructive">{materialsFailureMessage(mutation.error)}</p>
+          <Button variant="outline" disabled={busy || query.isFetching} onClick={() => void query.refetch()}>
+            {query.isFetching ? '正在读取…' : '读取最新保存记录'}
+          </Button>
+          {query.isError && <p className="text-sm text-destructive">最新记录读取失败，本地草稿仍保留，请重试读取。</p>}
+        </div>
+      )}
+      {!locked && <footer aria-label="施工全局操作" className="sticky bottom-0 z-10 space-y-3 border-t bg-background py-3">
+        <p role="status" className="text-sm text-muted-foreground">
+            {mutation.isPending ? (mutation.variables?.action === 'submit' ? '正在提交…' : '正在保存…')
+              : mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') ? materialsFailureMessage(mutation.error)
+              : dirty ? '资料有变更，尚未暂存' : mutation.isSuccess && mutation.variables.action === 'save' ? '资料已暂存，可次日继续填写；完成后仍需正式提交' : '暂存后可次日继续填写，完成后仍需正式提交'}
+        </p>
+        <div className="grid grid-cols-2 gap-3">
+          <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} onClick={() => saveMaterials('save')}>暂存</Button>
+          <Button type="button" aria-label="提交施工资料" className="min-h-11 w-full" disabled={busy} onClick={() => saveMaterials('submit')}>
+            {mutation.isPending && mutation.variables?.action === 'submit' ? '正在提交…' : '提交'}
+          </Button>
+        </div>
+      </footer>}
+      <SubmissionFeedback title="施工任务" issues={submitMissing} close={() => setSubmitMissing([])} />
+      <Dialog open={qrOpen} onOpenChange={setQrOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>验收二维码</DialogTitle>
+          </DialogHeader>
+          {qrBlock}
+        </DialogContent>
+      </Dialog>
+      {beforeHistory}
       <ConstructionSaveHistory document={doc} />
-      {materials && (doc.state.submissions?.length ?? 0) > 0 && (
-        <section className="space-y-3 border-t pt-4">
+      {(doc.state.submissions?.length ?? 0) > 0 && (
+        <section aria-label="施工提交记录" className="space-y-3 border-t pt-4">
           <h3 className="font-medium">施工提交记录</h3>
           {doc.state.submissions.map((submission, index) => (
             <details key={index} className="space-y-2 rounded-lg border p-3 text-sm">
@@ -410,38 +445,6 @@ export default function ConstructionExecutionPanel({
           ))}
         </section>
       )}
-      {!locked && mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') && (
-        <div role="alert" aria-label="施工保存异常" className="space-y-2 rounded-lg border p-3">
-          <p className="text-sm text-destructive">{materialsFailureMessage(mutation.error)}</p>
-          <Button variant="outline" disabled={busy || query.isFetching} onClick={() => void query.refetch()}>
-            {query.isFetching ? '正在读取…' : '读取最新保存记录'}
-          </Button>
-          {query.isError && <p className="text-sm text-destructive">最新记录读取失败，本地草稿仍保留，请重试读取。</p>}
-        </div>
-      )}
-      {!locked && <footer aria-label="施工全局操作" className="sticky bottom-0 z-10 space-y-3 border-t bg-background py-3">
-        <p role="status" className="text-sm text-muted-foreground">
-            {mutation.isPending ? (mutation.variables?.action === 'submit' ? '正在提交…' : '正在保存…')
-              : mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') ? materialsFailureMessage(mutation.error)
-              : dirty ? '资料有变更，尚未暂存' : mutation.isSuccess && mutation.variables.action === 'save' ? '资料已暂存，可次日继续填写；完成后仍需正式提交' : '暂存后可次日继续填写，完成后仍需正式提交'}
-        </p>
-        <div className="grid grid-cols-2 gap-3">
-          <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} onClick={() => saveMaterials('save')}>暂存</Button>
-          <Button type="button" aria-label="提交施工资料" className="min-h-11 w-full" disabled={busy} onClick={() => saveMaterials('submit')}>
-            {mutation.isPending && mutation.variables?.action === 'submit' ? '正在提交…' : '提交'}
-          </Button>
-        </div>
-      </footer>}
-      <SubmissionFeedback title="施工任务" issues={submitMissing} close={() => setSubmitMissing([])} />
-      {stage === 'customer' ? qrBlock : null}
-      <Dialog open={qrOpen} onOpenChange={setQrOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>验收二维码</DialogTitle>
-          </DialogHeader>
-          {qrBlock}
-        </DialogContent>
-      </Dialog>
     </section>
   );
 }

@@ -1,0 +1,27 @@
+[
+  {
+    "width": 320,
+    "buttons": [
+      "退出账号"
+    ],
+    "overflow": false
+  },
+  {
+    "width": 390,
+    "buttons": [
+      "退出账号"
+    ],
+    "overflow": false
+  },
+  {
+    "width": 1440,
+    "buttons": [
+      "退出账号"
+    ],
+    "overflow": false
+  },
+  {
+    "logoutShowsLogin": true,
+    "reloadStaysAtLogin": true
+  }
+]

@@ -6,7 +6,7 @@ Execution: published-requester-phone-missing
 
 员工正式入口为 https://m9odojouw5.feishuapp.com/app/app_17m3k7g91jy/delivery/m/start 。直接点击使用。飞书内按原任务路径进入主应用身份链路，普通浏览器只展示手机短信登录。客户评价、验收和交底的业务二维码继续保留。
 
-主应用最终release7719915721534737646 finished，commit 53dc58031bce2c227b7707ae02af8a81a7d84a9a，error_logs=[]。手机入口release7719915085963971886 finished，commit 7c55288562c7907713a8040d961eee8f07c1562e，error_logs=[]。主应用Tenant与require_login=true保留，手机入口scope=All与require_login=false已回读。短信登录开关已启用，正常新卡及员工工单链接使用新入口，未群发、重发或批量修改旧卡。
+主应用最终release7719919163310263590 finished，commit d29f4b0b5c4284c1a4711460dd26d132cfb42d22，error_logs=[]。手机入口release7719919146888514854 finished，commit 9048babe1dc2626bc64ca255fec23c6fb736b5a7，error_logs=[]。主应用Tenant与require_login=true保留，手机入口scope=All与require_login=false已回读。短信登录开关已启用，正常新卡及员工工单链接使用新入口，未群发、重发或批量修改旧卡。
 
 ## 已完成
 
@@ -19,14 +19,24 @@ Execution: published-requester-phone-missing
 
 ## 验证证据
 
-44项相关服务及认证/入口HTTP回归通过，双端类型、Oxlint、登录CSS、来源检查、Nest217与Vite6457通过。手机入口服务端类型、静态检查和Nest18构建通过，主应用业务模块实际Nest DI通过。
+45项相关服务及认证/入口HTTP回归通过，双端类型、Oxlint、登录CSS、来源检查、Nest217与Vite6457通过。手机入口服务端类型、静态检查和Nest18构建通过，主应用业务模块实际Nest DI通过。
 
 隔离真实页面验证手机号输入、验证码请求、倒计时、错误码反馈及原工单任务参数保留。正式匿名页面200且不跳平台登录，session接口200返回enabled=true/authenticated=false，未登录工单接口401，错误Origin403，无效手机号400。直接持网关key却没有员工会话访问主应用本人任务仍401。飞书UA的正式链接302保留原任务和参数。该项是服务端分流测试，未使用真实飞书容器冒充验收。
 
-正式页面320/390/430三宽度均无横向溢出，验证码与登录按钮48px，仅显示手机验证码入口，没有豆包或飞书登录选项。正式UI版本66fb34de441fdcad522c与53dc580资源一致。详见production-checks.json、bridge-no-session.json、ui-production-manifest.json、ui-production-results.json和final-tests.tap。
+正式页面320/390/430三宽度均无横向溢出，验证码与登录按钮48px，仅显示手机验证码入口，没有豆包或飞书登录选项。最终UI版本d09da9f3c1c8ccce8b1f与d29f4b0资源一致，手机入口已自动读取新发布的主应用构建。详见production-checks.json、bridge-no-session.json、ui-production-manifest.json、ui-production-results.json和final-tests.tap。
 
 ## 尚未验收
 
 苏柳方正式人员档案reczz28ixB2X0ZSo的电话为空，生产SQL缓存及实际受权人员详情接口均已核对。未猜填手机号、未向其他人员发短信。本轮没有真实短信发送或手机实收，登录后生产本人办理、实际附件和实体手机及真实飞书容器接力尚未完成。需要本人提供可用手机号，登记到正式人员源后再按真实验证码验证，不能用隔离验证码或签造会话替代。
 
 本地总基线、共享入口、系统链接和外部流转HTML已同步。WorkBuddy在线副本实际跳到登录页，未取得编辑会话，未同步。沿用全量data-flow-closure第05票，尚未将整票标记完成。
+
+## 最终补充
+
+保留原生平台客户、审核群及管理会话的既有控制器授权，不强制这些身份拥有员工档案。新入口的短信会话仍逐请求验证正式员工和本人权限。短信上传在缓冲multipart之前向主应用验证真实会话，匿名、伪造和登录接口multipart拒绝。退出按钮只在手机首页显示，避免覆盖任务操作。
+
+按用户既有推送授权向苏柳方发送手机入口。首张2.0卡片的读取接口返回客户端升级占位，另发纯文本正式链接并成功回读，消息om_x100b7d1ee7de946cc48bbbc83da1326，code0且链接匹配。未群发或改旧卡，用户实际点开和手机登录待本人操作。详见link-push-receipt.json。
+
+## 2026-12-17短信实现最新覆盖
+
+用户提供zby-04包后员工短信改用该网关及四位验证码、十分钟有效，发布7720082127484210456 finished @4894a32。51项相关回归和正式四位页面通过，生产网关不可达，真实受理/实收和手机号补齐仍未完成。原本文六位码实现为历史阶段，最终以../sms-zby04/verification.md为准。
