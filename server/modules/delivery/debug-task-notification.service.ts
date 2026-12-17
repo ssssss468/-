@@ -243,17 +243,19 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
           ? current.constructionStaffId
           : current.debugStaffId;
       const staffChanged = job.kind !== 'assist-dispatch' && expectedStaffId !== job.staffId;
+      const pendingProjectTransfer = row?.ticketType === 'delivery' && row.status === 'pending_project' &&
+        row.dispatchMode !== 'none' && (job.kind === 'reassign' || job.kind === 'external-transfer');
       // 协助调试任务只认工单当前的协助调试服务商；改派后旧任务取消。
       const isAssist = job.kind === 'assist' || job.kind === 'assist-dispatch';
       const invalid = isAssist
         ? (!row || !!assistBlockedReason(row))
-        : (!row || row.ticketType !== 'delivery' || !row.projectId ||
+        : (!row || (!pendingProjectTransfer && (row.ticketType !== 'delivery' || !row.projectId ||
           (isConstructionTransfer
             ? (row.currentNode !== 'construction' ||
               !['pending_dispatch','pending_construction','pending_accept','accepted','appointed','in_progress'].includes(row.status))
             : (row.dispatchMode === 'none' || !['construction','debugging'].includes(row.currentNode ?? ''))) ||
           row.dispatchMode === 'none' || !['construction','debugging'].includes(row.currentNode ?? '') ||
-          ['pending_dispatch','pending_project','completed', 'closed', 'cancelled'].includes(row.status));
+          ['pending_dispatch','pending_project','completed', 'closed', 'cancelled'].includes(row.status))));
       if (invalid || staffChanged || !row) {
         job.state = 'cancelled';
       } else if (job.kind === 'assist-dispatch') {

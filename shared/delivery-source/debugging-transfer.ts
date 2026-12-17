@@ -21,6 +21,7 @@ export type DebugTransferDocument = {
   title: string;
   revision: number;
   canTransfer: boolean;
+  reason?: string;
   internalOptions: DebugTransferPerson[];
   externalState: 'pending' | 'sending' | 'sent' | 'failed' | null;
 };
