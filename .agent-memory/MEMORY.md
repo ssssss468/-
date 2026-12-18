@@ -11,3 +11,9 @@
 - 应用凭证走应用环境变量：LARK_APP_ID / LARK_APP_SECRET（dev 已配置）；改完必须跑 `.agent/skills/lark-apps-ops/scripts/env-apply.sh KEY` 让预览进程重启生效，只写 +env-set 不生效
 - 目标 Base：艾服务｜项目与服务基础档案，token `BmOzb7BCTaqLOosyCTecMi2Enkh`（飞书域名 akeparking.feishu.cn）；同名 Base 有多份，以 token 为准不要凭标题猜
 - 线上（online）环境变量未配置，需要时单独 +env-set --environment online --yes
+
+## 内部调试人员被误判为外部服务商，调试准备补齐通知被取消
+
+- 现象：转派调试服务商后 queueResend/转派链路入队的 debug-info 补齐提醒直接 state=cancelled，调试服务商和项目负责人都收不到飞书推送
+- 根因：`isExternalDebugStaff` 用 `!!providerId` 判外部，但内部员工档案（142 名在岗 internal_engineer）全部挂内部公司主体「艾科智泊」d186c797 的 provider_id，一律被误判为外部
+- 修复：外部判定只认 `staffType === 'provider_engineer'`（server/modules/delivery/debug-preparation.ts）；provider_engineer 档案才是外部服务商联系人。判定同时影响转派后补齐通知目标人（外部→项目负责人代填）与项目/子系统关联授权路径
