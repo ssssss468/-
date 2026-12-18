@@ -32,7 +32,7 @@ function database(seed={}){
  return db;
 }
 function fixture({need=false,mode='remote',requirement='online',status='pending_subsystem',node='debugging'}={}){
- const row={id,ticketNo:'SC-UNIT',title:'通知单元夹具（非业务）',ticketType:'delivery',needConstruction:need,dispatchMode:mode,currentNode:node,status,projectId:'project',deliveryRevision:0,deliveryFields:readDeliveryFieldValues({debugStaffId:person,constructionStaffId:need?person:''}),createdBy:'operator',updatedAt:now()};
+ const row={id,ticketNo:'SC-UNIT',title:'通知单元夹具（非业务）',ticketType:'delivery',needConstruction:need,dispatchMode:mode,currentNode:node,status,projectId:'project',deliveryRevision:0,deliveryFields:readDeliveryFieldValues({debugStaffId:person,constructionStaffId:need?person:'',subsystemIds:['base:recFixture'],operatorInfo:'运营方/管理方'}),createdBy:'operator',updatedAt:now()};
  const db=database({dly_ticket:[row],dly_staff:[{id:person,name:'夹具执行人',status:'active',platformUserId:'1879439246345450'}]});
  const fields={get:async()=>({values:readDeliveryFieldValues(db.data.dly_ticket[0].deliveryFields),source:readContractDeliverySource({acceptanceRequirement:requirement}),projectName:'夹具项目'}),resolveManager:async()=>({staffId:person})};
  const calls=[],bot={associationCard:async(...args)=>{calls.push(args);return{message_id:'om_fixture'};}};
@@ -459,7 +459,7 @@ for (const node of ['construction', 'debugging']) {
  });
 }
 
-test('协助指派放开未关联项目和待派单，个人及群通知均发送，原工单阶段保持',async()=>{
+test('协助指派放开未关联项目和待派单，未齐先发准备卡再群派单，原工单阶段保持',async()=>{
  for(const status of ['pending_project','pending_dispatch']){
   const f=fixture({need:true,node:status==='pending_project'?null:'construction',status});f.row.projectId=null;
   const notifications=new DebugTaskNotificationService(f.db,f.bot,f.auth);
@@ -468,7 +468,8 @@ test('协助指派放开未关联项目和待派单，个人及群通知均发�
   await service.assist(id,{revision:0,staffId:person},'1879439246345450');
   assert.equal(f.row.status,status);assert.equal(f.row.projectId,null);assert.equal(f.row.deliveryFields.assistDebugStaffId,person);
   assert.deepEqual(mobileTasks(f.row,person).map(t=>t.id),['debugging']);assert.match(mobileTasks(f.row,person)[0].progress,/可查看工单/);assert.equal(mobileTasks(f.row,'unrelated').length,0);
-  assert.equal(JSON.parse(f.db.data.dly_sys_param[0].paramValue).state,'sent');assert.equal(f.calls.length,1);
+  assert.equal(JSON.parse(f.db.data.dly_sys_param[0].paramValue).state,'cancelled');assert.equal(f.calls.length,1);
+  assert.equal(f.calls[0][1].header.title.content,'交付工单：请补齐调试准备信息');
   const requestId='33333333-3333-4333-8333-333333333333';
   await service.triggerAssistDispatch(id,{revision:1,requestId},'1879439246345450');
   assert.equal(f.calls.length,2);assert.equal(f.calls[1][3],'chat_id');
