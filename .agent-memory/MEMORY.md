@@ -18,6 +18,13 @@
 - 销售员电话链路：合同 CRM_Contract.FSalerId → BD_Saler.FEmpNumber（员工编码）→ DB_Person.FNumber=编码 取 FMobile。99994 可读 DB_Person（有移动/固定电话字段）；BD_Empinfo、SEC_User 无权限不要再走这条路
 - salesPhone 落库在工单 source.salesPhone 与合同行 dly_contract.deliverySource.salesPhone（ensureLocal/ensure 接口回写）；只读详情 buildDeliveryReadonlyDetails 对工单快照缺值用 summary 兜底读合同行快照
 
+## 服务人员/服务网格数据源已切到妙搭 PG（2026-12-18）
+
+- 决策：staff/grids 两个资料实体的唯一数据源是 PG 的 dly_staff / dly_service_grid（即"后台数据库"）；原艾服务 Base 的 staff(tblJXWZCI0P0VaWE)/grids(tblCYMNvjCMYCSG7) 表已废弃，不再作为读取或维护来源
+- 实现：server/modules/service-center/pg-directory.service.ts 接管 list/get/save；directory.service.sync() 不再把 Base staff/grids upsert 覆盖进 PG；metadata 里 staff/grids 写权限不再依赖 AISERVICE_WRITES_ENABLED 环境开关（其他实体仍依赖）
+- 遗留：projects/contacts/providers/relations 仍在 Base（未切）；项目页 staff/grid link 标签、project-setup 网格搜索仍读 Base，后续要切时注意
+- staff 新增必须先绑飞书用户（StaffAccountPicker），姓名取自飞书账号；PG platform_user_id 唯一，重复绑定靠 23505 冲突兜底
+
 ## 内部调试人员被误判为外部服务商，调试准备补齐通知被取消
 
 - 现象：转派调试服务商后 queueResend/转派链路入队的 debug-info 补齐提醒直接 state=cancelled，调试服务商和项目负责人都收不到飞书推送
@@ -37,7 +44,7 @@
 - 飞书应用缺少 `base:record:delete` 权限：物理删除报 scope_missing，deleteOfficialSubsystem 降级写 删除标记=true 隐藏；开通权限后自动物理删除
 - 开发库子系统编号流水与正式 Base 历史编号（最大 SYS-202612-020367）会冲突：已把 dev dly_sys_param 的 subsystem-number-sequence:v1 对齐到 20367，create 服务另有编号占用检查与顺延
 
-- 调试准备未齐（关联项目/关联子系统/运营方管理方）时补齐提醒只发工单项目负责人 projectManagerStaffId，不发调试服务商或施工群；项目负责人可办理项目关联、子系统关联、运营方管理方填写；准备齐备后向调试服务商发「您有新的调试任务」执行工单卡（notifyExecutionReady，支持施工待派单阶段）
+- 调试准备未齐（关联项目/关联子系统/运营使用方）时补齐提醒只发工单项目负责人 projectManagerStaffId，不发调试服务商或施工群；项目负责人可办理项目关联、子系统关联、运营方管理方填写；准备齐备后向调试服务商发「您有新的调试任务」执行工单卡（notifyExecutionReady，支持施工待派单阶段）
 
 ## 调试执行审核链路（外部调试服务商）
 
@@ -71,9 +78,9 @@
 - 根因：project-association.service.get() 先读 delivery-project-association 待办 job，不存在即 400；且子系统关联权限仅在 grid-preparation 待办时开放，非待办直达者办不了子系统
 - 修复：get() 改为先载工单、job 可空；待办缺失时按工单授权（管理员/项目负责人/当前调试人员）；子系统权限始终按工单状态计算并把 lockedReason 返回前端展示。前端 ProjectAssociationPage 子系统面板按 canAssociateSubsystems/subsystemLockedReason 渲染，不再仅限 gridAssociation
 
-## 运营方/管理方与现场联系人从档案下拉选择并可新增
+## 运营/使用方与现场联系人从档案下拉选择并可新增
 
-- 编辑入口：ProjectAssociationPage 的运营方/管理方走 parties 档案；DeliveryFieldsPanel（工单信息编辑）、DeliveryCreateDialog（新建工单）及 H5 mobile-delivery-home.html 的现场联系人/联系方式走 contacts 档案（选联系人自动带出电话）
+- 编辑入口：ProjectAssociationPage 的运营/使用方走 parties 档案；DeliveryFieldsPanel（工单信息编辑）、DeliveryCreateDialog（新建工单）及 H5 mobile-delivery-home.html 的现场联系人/联系方式走 contacts 档案（选联系人自动带出电话）
 - 共用组件 client/src/delivery/DeliveryArchivePicker.tsx（搜索下拉 + 新增弹窗），接口 /api/delivery-migrated/delivery-archives/{parties|contacts} GET/POST，服务 server/modules/delivery/delivery-archive.service.ts
 - 写入约束：AISERVICE_WRITES_ENABLED=false 且 DEMO_WRITES_ONLY=true，不能走 BaseRepository.write；新增直接 callLarkJson 写艾服务 Base 的 parties/contacts 表（client_token 由名称哈希生成，前置同名或同名+电话去重），状态固定写「有效」、演示数据=false
 - 自测遗留：[API_TEST]运营方档案测试 / [API_TEST]联系人测试（13800000000）两条档案记录，应用无 Base 删除权限无法清理
