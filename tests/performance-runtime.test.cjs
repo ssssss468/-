@@ -77,6 +77,17 @@ test('employee detail uses the same private repository as creation while enforci
     await assert.rejects(orders.detail(order.id, { id: 'employee-b' }), { status: 404 });
     await assert.rejects(orders.customerDetail(order.id, { id: 'other-customer' }), { status: 404 });
     assert.equal(order.tasks[0].status, 'waiting');
+    order.status = 'closed';
+    order.tasks[0].status = 'completed';
+    assert.equal((await orders.detail(order.id, actor)).rating, undefined);
+    const previous = { id: 'previous-handler', name: 'B' };
+    order.tasks.unshift({ id: 'previous-task', assignee: previous, status: 'transferred', acceptedAt: '2026-12-18T02:00:00Z' });
+    order.rating = { score: 4, comment: '客户反馈', resolved: false, scores: { attitude: 5, technical: 4, timeliness: 3, clarity: 4 } };
+    assert.deepEqual((await orders.detail(order.id, actor)).rating, order.rating);
+    assert.deepEqual((await orders.detail(order.id, previous)).rating, order.rating);
+    await assert.rejects(orders.detail(order.id, { id: 'unrelated-employee' }), { status: 404 });
+    order.rating = { score: 5, comment: '旧版评价' };
+    assert.deepEqual((await orders.detail(order.id, actor)).rating, order.rating);
   });
 });
 
