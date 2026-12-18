@@ -183,7 +183,7 @@ export const ENTITIES: EntityDefinition[] = [
     label: '项目联系人关系',
     nameField: '关系名称',
     description: '记录联系人在本项目的职责和有效期',
-    columns: ['联系人', '联系电话', '项目职责', '主要联系人'],
+    columns: ['联系人', '联系电话', '项目职责', '客户项目管理员'],
     fields: [
       link('所属项目', 'projects'),
       { ...link('联系人', 'contacts'), required: true },
@@ -200,7 +200,6 @@ export const ENTITIES: EntityDefinition[] = [
           '其他',
         ],
       }),
-      field('主要联系人', 'checkbox'),
       field('允许提单', 'checkbox'),
       field('客户项目管理员', 'checkbox'),
       field('客户提单联系人称呼'),
