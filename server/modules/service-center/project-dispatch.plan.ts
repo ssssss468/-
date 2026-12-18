@@ -73,18 +73,32 @@ export function resolveDispatch(
   return { personIds: defaultPersonIds, defaultPersonIds, source: dealer ? '跟随经销商' : '跟随网格' };
 }
 
-export async function loadProjectDispatch(base: BaseRepository, projects: BaseRow[]) {
-  const [grids, providers] = await Promise.all([
+export async function loadProjectDispatch(
+  base: BaseRepository,
+  projects: BaseRow[],
+  extraProviderIds: string[] = [],
+) {
+  const [grids, providers, designatedStaff] = await Promise.all([
     base.batchGet('grids', projects.flatMap(project => ids(project.fields['所属服务网格']))),
-    base.batchGet('providers', projects.flatMap(project => ids(project.fields['售后负责经销商']))),
+    base.batchGet('providers', [
+      ...new Set([
+        ...projects.flatMap(project => ids(project.fields['售后负责经销商'])),
+        ...extraProviderIds,
+      ]),
+    ]),
+    base.batchGet('staff', projects.flatMap(project => ids(project.fields['项目指定接单负责人']))),
   ]);
-  const staff = await base.batchGet('staff', [
-    ...projects.flatMap(project => ids(project.fields['项目指定接单负责人'])),
+  const dependentStaffIds = [
     ...grids.flatMap(grid => ids(grid.fields['网格负责人'])),
     ...providers.flatMap(provider => ids(provider.fields['默认接单负责人'])),
-  ]);
+  ];
+  const dependentStaff: BaseRow[] = dependentStaffIds.length
+    ? await base.batchGet('staff', [...new Set(dependentStaffIds)])
+    : [];
   const gridById = new Map(grids.map(row => [row.record_id, row]));
-  const staffById = new Map(staff.map(row => [row.record_id, row]));
+  const staffById = new Map(
+    [...designatedStaff, ...dependentStaff].map(row => [row.record_id, row]),
+  );
   const providerById = new Map(providers.map(row => [row.record_id, row]));
   return {
     grids: gridById, staff: staffById, providers: providerById,

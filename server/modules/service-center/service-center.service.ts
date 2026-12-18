@@ -268,10 +268,19 @@ export class ServiceCenterService {
       projectRow(row, def),
     );
     const targets: Map<EntityKey, Set<string>> = new Map();
+    const extraProviderIds: string[] = [];
     for (const f of def.fields.filter(
       (item: FieldDefinition) => item.type === 'link',
     )) {
       if (key === 'projects' && (f.target === 'staff' || f.target === 'grids')) continue;
+      if (key === 'projects' && f.target === 'providers') {
+        rows.forEach((r: BaseRow) =>
+          ids(r.fields[f.key]).forEach((id: string) =>
+            extraProviderIds.push(id),
+          ),
+        );
+        continue;
+      }
       const set: Set<string> = targets.get(f.target) ?? new Set();
       rows.forEach((r: BaseRow) =>
         ids(r.fields[f.key]).forEach((id: string) => set.add(id)),
@@ -280,7 +289,9 @@ export class ServiceCenterService {
     }
     const resolved: Map<EntityKey, Map<string, BaseRow>> = new Map();
     const [dispatch, , states] = await Promise.all([
-      key === 'projects' && rows.length ? loadProjectDispatch(this.base, rows) : undefined,
+      key === 'projects' && rows.length
+        ? loadProjectDispatch(this.base, rows, extraProviderIds)
+        : undefined,
       key === 'projects' && rows.length ? this.projectParties(rows, records) : undefined,
       key === 'projects' && rows.length ? this.responsibilityIndex.projectStates(rows) : undefined,
       ...[...targets].map(
@@ -298,6 +309,7 @@ export class ServiceCenterService {
     if (dispatch) {
       resolved.set('staff', dispatch.staff);
       resolved.set('grids', dispatch.grids);
+      resolved.set('providers', dispatch.providers);
     }
     records.forEach((r: BusinessRecord, index: number) => {
       if (states) {
