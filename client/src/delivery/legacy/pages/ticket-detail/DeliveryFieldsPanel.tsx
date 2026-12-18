@@ -54,6 +54,7 @@ import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBac
 import { UserDisplay } from '@client/src/delivery/legacy/components/business-ui/user-display';
 import DeliveryLocationPicker, { type PickedLocation } from './DeliveryLocationPicker';
 import DeliveryProviderTransferFields from './DeliveryProviderTransferFields';
+import DeliveryArchivePicker from '../../../DeliveryArchivePicker';
 
 interface ResolvedAddress {
   province: string;
@@ -527,7 +528,36 @@ function DeliveryFieldsForm({
                   </>
                 )
               )} />
-              {input('parkingContact', '现场联系人')}
+              {editing ? (
+                <FormField
+                  control={form.control}
+                  name="parkingContact"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>现场联系人 *</FormLabel>
+                      <DeliveryArchivePicker
+                        kind="contacts"
+                        ariaLabel="现场联系人"
+                        placeholder="请选择现场联系人"
+                        value={field.value ?? ''}
+                        disabled={save.isPending}
+                        onSelect={(item) => {
+                          field.onChange(item.name);
+                          if (item.phone) {
+                            form.setValue('parkingContactPhone', item.phone, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            });
+                          }
+                        }}
+                      />
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : (
+                <ReadField label="现场联系人" value={document.values.parkingContact} />
+              )}
               {input('parkingContactPhone', '现场联系人联系方式')}
             </CardContent>
           </Card>

@@ -26,6 +26,7 @@ import { ChevronDown, RefreshCw } from 'lucide-react';
 import { getApiErrorMessage } from '@/lib/api-error';
 import SubsystemAssociationPanel from './legacy/components/SubsystemAssociationPanel';
 import { GridAssociationCreate } from './GridAssociationCreate';
+import DeliveryArchivePicker from './DeliveryArchivePicker';
 import { type DeliveryNode } from '@shared/delivery-source/api.interface';
 type ProjectChoice = { id: string; name: string; address?: string };
 const api = '/api/delivery-migrated/project-association';
@@ -383,24 +384,21 @@ export default function ProjectAssociationPage() {
             {operatorEditable && (
               <section aria-label="运营方/管理方" className="space-y-3 rounded-lg border p-4 text-sm">
                 <>
-                  <Label htmlFor="association-operator-info">
+                  <Label>
                     {q.data.canComplete && operatorRequired ? '运营方/管理方（必填）' : '运营方/管理方'}
                   </Label>
-                    <Input
-                      id="association-operator-info"
-                      aria-invalid={q.data.canComplete && operatorRequired && !operatorValid ? true : undefined}
-                      aria-describedby={operatorError ? 'association-operator-error' : undefined}
-                      className="min-h-11"
-                      maxLength={2000}
-                      placeholder="请填写运营方/管理方"
-                      value={operatorInput}
-                      disabled={operatorSaving || busy || creating !== null}
-                      onChange={(event) => {
-                        setOperatorInput(event.target.value);
-                        setOperatorTouched(true);
-                        setOperatorError('');
-                      }}
-                    />
+                  <DeliveryArchivePicker
+                    kind="parties"
+                    ariaLabel="运营方/管理方"
+                    placeholder="请选择运营方/管理方"
+                    value={operatorInput}
+                    disabled={operatorSaving || busy || creating !== null}
+                    onSelect={(item) => {
+                      setOperatorInput(item.name);
+                      setOperatorTouched(true);
+                      setOperatorError('');
+                    }}
+                  />
                     {q.data.canComplete && operatorRequired && !operatorValid && (
                       <p className="text-destructive">请填写运营方/管理方。</p>
                     )}
