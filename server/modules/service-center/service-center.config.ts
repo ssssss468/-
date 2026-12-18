@@ -202,6 +202,8 @@ export const ENTITIES: EntityDefinition[] = [
       }),
       field('主要联系人', 'checkbox'),
       field('允许提单', 'checkbox'),
+      field('客户项目管理员', 'checkbox'),
+      field('客户提单联系人称呼'),
       ...relationship,
     ],
   },

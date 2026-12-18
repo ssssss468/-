@@ -119,7 +119,7 @@ test('targeted H5 report authorization reads live relation and dispatch data on 
       },
     };
     const directory = new WorkDirectory(base);
-    const access = new CustomerAccess(directory, {});
+    const access = new CustomerAccess(directory, {}, { list: async () => [] }, { projects: async () => [] });
     const resolve = () => access.fromSession(signed, 'bridge', project.record_id);
     let identity = await resolve();
     assert.equal(await directory.canReport(identity, project.record_id), true);

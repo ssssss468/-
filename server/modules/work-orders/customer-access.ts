@@ -7,6 +7,8 @@ import type { Request, Response } from 'express';
 import { configuredPilotProject, demoMode, onlineWorkPilot, pilotProject, productionWork, type CustomerIdentity } from './work-order.model';
 import { WorkDirectory } from './work-directory';
 import { CustomerSms } from './customer-sms';
+import { CustomerProjectContacts } from './customer-project-contacts';
+import { WorkStore } from './work-store';
 
 const cookieName = 'aiservice_customer';
 const sessionHours = 8;
@@ -24,7 +26,15 @@ function signature(data: string) { return createHmac('sha256', key()).update(dat
 
 @Injectable()
 export class CustomerAccess {
-  constructor(private readonly directory: WorkDirectory, private readonly customerSms: CustomerSms) {}
+  constructor(private readonly directory: WorkDirectory, private readonly customerSms: CustomerSms,
+    private readonly store: WorkStore, private readonly projectContacts: CustomerProjectContacts) {}
+
+  private async hasOtherAccess(customer: CustomerIdentity) {
+    if (!productionWork() || customer.projectScope || demoMode()) return false;
+    const orders = await this.store.list('客户ID', customer.id, 1);
+    if (orders.some((order) => order.customerId === customer.id)) return true;
+    return (await this.projectContacts.projects(customer)).length > 0;
+  }
 
   mutationOrigin(req: Request) {
     if (onlineWorkPilot()) throw new ForbiddenException('客户 H5 未加入本次员工试点。');
@@ -77,13 +87,13 @@ export class CustomerAccess {
       if (!current || current.id !== signedId) return undefined;
       // Preserve session and retry behavior for unavailable targets.
       const allowed = typeof access === 'boolean' ? access || (await this.directory.projects(identity)).length > 0 : access.length > 0;
-      if (!allowed) return undefined;
+      if (!allowed && !await this.hasOtherAccess(identity)) return undefined;
       return Object.assign(identity, current);
     }
     const customer = await this.directory.customer(phone, formal);
     if (!customer) return undefined;
     const identity = projectScope ? { ...customer, projectScope } : customer;
-    if (audience === 'bridge' && !(await this.directory.projects(identity)).length) return undefined;
+    if (audience === 'bridge' && !(await this.directory.projects(identity)).length && !await this.hasOtherAccess(identity)) return undefined;
     return identity;
   }
 
