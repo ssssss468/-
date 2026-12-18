@@ -102,7 +102,7 @@ export function buildDeliveryReadonlyDetails(d: DeliveryFieldDocument, summary: 
       { key: 'service', title: '服务信息', fields: [
         field('serviceAddress', '服务地址', v.serviceAddress),
         field('projectManagerName', '项目负责人', d.projectManagerName),
-        field('operatorInfo', '运营方/管理方', v.operatorInfo),
+        field('operatorInfo', '运营/使用方', v.operatorInfo),
         field('parkingContact', '现场联系人', v.parkingContact),
         field('parkingContactPhone', '现场联系人联系方式', v.parkingContactPhone),
       ] },

@@ -182,7 +182,7 @@ export default function ProjectAssociationPage() {
         revision: q.data.revision,
         operatorInfo: trimmedOperator,
       });
-      setMessage('运营方/管理方已保存');
+      setMessage('运营/使用方已保存');
       await refreshAssociation();
     } catch (error) {
       const status = (error as { response?: { status?: number } }).response?.status;
@@ -190,7 +190,7 @@ export default function ProjectAssociationPage() {
         await refreshAssociation();
         setOperatorError('工单已更新，本次未保存。已保留你的修改，请核对最新资料后再保存。');
       } else {
-        setOperatorError(getApiErrorMessage(error, '运营方/管理方保存失败，请重试'));
+        setOperatorError(getApiErrorMessage(error, '运营/使用方保存失败，请重试'));
       }
     } finally {
       sending.current = false;
@@ -382,15 +382,15 @@ export default function ProjectAssociationPage() {
                 }} />
             )}
             {operatorEditable && (
-              <section aria-label="运营方/管理方" className="space-y-3 rounded-lg border p-4 text-sm">
+              <section aria-label="运营/使用方" className="space-y-3 rounded-lg border p-4 text-sm">
                 <>
                   <Label>
-                    {q.data.canComplete && operatorRequired ? '运营方/管理方（必填）' : '运营方/管理方'}
+                    {q.data.canComplete && operatorRequired ? '运营/使用方（必填）' : '运营/使用方'}
                   </Label>
                   <DeliveryArchivePicker
                     kind="parties"
-                    ariaLabel="运营方/管理方"
-                    placeholder="请选择运营方/管理方"
+                    ariaLabel="运营/使用方"
+                    placeholder="请选择运营/使用方"
                     value={operatorInput}
                     disabled={operatorSaving || busy || creating !== null}
                     onSelect={(item) => {
@@ -400,7 +400,7 @@ export default function ProjectAssociationPage() {
                     }}
                   />
                     {q.data.canComplete && operatorRequired && !operatorValid && (
-                      <p className="text-destructive">请填写运营方/管理方。</p>
+                      <p className="text-destructive">请填写运营/使用方。</p>
                     )}
                     {canEditOperator && (
                       <Button
@@ -410,13 +410,13 @@ export default function ProjectAssociationPage() {
                         disabled={!operatorDirty || !operatorValid || operatorSaving || busy || creating !== null}
                         onClick={() => void saveOperator()}
                       >
-                        {operatorSaving ? '正在保存…' : '保存运营方/管理方'}
+                        {operatorSaving ? '正在保存…' : '保存运营/使用方'}
                       </Button>
                     )}
                 </>
                 {externalDebugProviderMode && (
                   <p className="text-muted-foreground">
-                    当前调试服务商来自外部施工管理系统，由项目经理代为填写运营方/管理方。
+                    当前调试服务商来自外部施工管理系统，由项目经理代为填写运营/使用方。
                   </p>
                 )}
                 {operatorError && (

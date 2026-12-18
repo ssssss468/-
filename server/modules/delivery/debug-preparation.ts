@@ -8,7 +8,7 @@ export type DebugPreparationSource = {
 export const DEBUG_PREPARATION_LABELS = {
   project: '关联项目',
   subsystems: '关联子系统',
-  operatorInfo: '运营方/管理方',
+  operatorInfo: '运营/使用方',
 } as const;
 
 export function debugPreparationMissing(source: DebugPreparationSource): string[] {

@@ -515,7 +515,7 @@ function DeliveryFieldsForm({
                   />
                 )}
               </div>
-              <ReadField label="运营方/管理方" value={document.values.operatorInfo || (
+              <ReadField label="运营/使用方" value={document.values.operatorInfo || (
                 ticket.dispatchMode === 'none' ? '无需填写' : (
                   <>
                     待调试服务商填写
