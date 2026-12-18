@@ -497,7 +497,12 @@ export class TicketSupportService {
         row.executionPayload &&
         typeof row.executionPayload === 'object' &&
         !Array.isArray(row.executionPayload)
-          ? Object.fromEntries(Object.entries(row.executionPayload).filter(([key]) => key !== 'assistHours'))
+          ? Object.fromEntries(Object.entries(row.executionPayload).map(([key, value]) => [
+              key,
+              key === 'assistHours' && value && typeof value === 'object' && !Array.isArray(value)
+                ? { ...value, note: '' }
+                : value,
+            ]))
           : null,
       ticketId: row.ticketId,
       staffId: row.staffId,
