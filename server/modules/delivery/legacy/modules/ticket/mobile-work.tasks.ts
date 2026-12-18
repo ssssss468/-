@@ -4,7 +4,7 @@ import {readDeliveryFieldValues} from '@shared/delivery-source/delivery-fields';
 import type {TicketRow} from './ticket-support.service';
 import { assistBlockedReason } from '@shared/delivery-source/assist-eligibility';
 export function mobileTasks(row:TicketRow,actor:string,assistComplete=false){const v=readDeliveryFieldValues(row.deliveryFields??{}),tasks:{id:string;label:string;complete?:boolean;progress?:string;skipped?:boolean}[]=[];if(!actor||row.ticketType!=='delivery')return tasks;
- if(['pending_project','pending_dispatch'].includes(row.status)||!row.projectId){
+ if(row.status==='pending_project'){
   if(v.assistDebugStaffId===actor&&!assistBlockedReason(row))tasks.push({id:'debugging',label:'协助调试任务',complete:assistComplete,progress:assistComplete?'已完成':'待完成'});
   return tasks;
  }

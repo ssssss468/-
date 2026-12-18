@@ -279,7 +279,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
 
   async queueCurrent(id: string, operator: string) {
     const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
-    if (!row || row.ticketType !== 'delivery' || !row.projectId || row.dispatchMode === 'none' ||
+    if (!row || row.ticketType !== 'delivery' || row.dispatchMode === 'none' ||
         !['construction','debugging'].includes(row.currentNode ?? '') || ['pending_dispatch','pending_project','completed', 'closed', 'cancelled'].includes(row.status)) return;
     await this.enqueue(this.db, id, readDeliveryFieldValues(row.deliveryFields).debugStaffId, operator);
     await this.deliver(id);
@@ -289,7 +289,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
    * pending / sending / failed 交给原有重试机制，不重复排队。 */
   async queueResend(id: string, operator: string): Promise<'queued' | 'preparation' | 'resent' | 'skipped' | 'ineligible'> {
     const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
-    if (!row || row.ticketType !== 'delivery' || !row.projectId || row.dispatchMode === 'none' ||
+    if (!row || row.ticketType !== 'delivery' || row.dispatchMode === 'none' ||
         !['construction','debugging'].includes(row.currentNode ?? '') || ['pending_dispatch','pending_project','completed', 'closed', 'cancelled'].includes(row.status)) return 'ineligible';
     const staffId = readDeliveryFieldValues(row.deliveryFields).debugStaffId, paramKey = key(id, staffId);
     if (!isDebugPreparationComplete(row)) {
@@ -389,7 +389,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
       const isAssist = job.kind === 'assist' || job.kind === 'assist-dispatch';
       const invalid = isAssist
         ? (!row || !!assistBlockedReason(row))
-        : (!row || (!(pendingProjectTransfer || pendingPreparationCard) && (row.ticketType !== 'delivery' || !row.projectId ||
+          : (!row || (!(pendingProjectTransfer || pendingPreparationCard) && (row.ticketType !== 'delivery' ||
           (isConstructionTransfer
             ? (row.currentNode !== 'construction' ||
               !['pending_dispatch','pending_construction','pending_accept','accepted','appointed','in_progress'].includes(row.status))

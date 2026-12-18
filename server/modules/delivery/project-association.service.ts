@@ -183,12 +183,15 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
   async queue(id: string, operator: string) {
     const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
     const gridPreparation = row?.needConstruction && row.dispatchMode !== 'none';
-    const config = gridPreparation ? undefined : await this.config();
     const values = readDeliveryFieldValues(row?.deliveryFields);
-    const job: Job = gridPreparation
-      ? { mode: 'grid-preparation', gridStaffId: values.projectManagerStaffId, gridId: row.gridId ?? undefined,
-          name: '本单网格员', state: 'pending', card: 'pending' }
-      : { ...config!, state: 'pending', card: 'pending' };
+    const job: Job = {
+      ...(gridPreparation ? { mode: 'grid-preparation' as const } : {}),
+      gridStaffId: values.projectManagerStaffId,
+      gridId: row?.gridId ?? undefined,
+      name: gridPreparation ? '本单网格员' : '本单项目负责人',
+      state: 'pending',
+      card: 'pending',
+    };
     await this.db
       .insert(sysParam)
       .values({ paramKey: key(id), paramValue: JSON.stringify(job), createdBy: operator })
@@ -262,7 +265,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     return marked;
   }
   private async member(job: Job, user: string) {
-    if (job.mode === 'grid-preparation') {
+    if (job.mode === 'grid-preparation' || job.gridStaffId) {
       if (!job.gridStaffId) return false;
       const [person] = await this.db.select().from(staff).where(eq(staff.id, job.gridStaffId));
       return person?.status === 'active' && person.platformUserId === user;
@@ -332,7 +335,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     if (!row || row.ticketType !== 'delivery' || !row.needConstruction || row.dispatchMode === 'none' ||
       ['cancelled', 'completed', 'closed'].includes(row.status))
       throw new ConflictException('工单当前不可办理网格关联');
-    if ((job.state === 'pending' && (row.status !== 'pending_project' || row.projectId)) ||
+    if ((job.state === 'pending' && (row.projectId ||
+        !['pending_project', 'pending_dispatch'].includes(row.status))) ||
       (job.state === 'complete' && (!row.projectId || !job.projectRecordId)))
       throw new ConflictException('网格关联待办与工单进度不一致，请核实后重试');
     if (job.state === 'complete') {
@@ -403,7 +407,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       serviceAddress: values.serviceAddress || r?.serviceAddress || '',
       canAssociateSubsystems: associationPermission.canEdit,
       subsystemLockedReason: associationPermission.lockedReason,
-      canCreateProject: liveGridTask && job.state === 'pending' && r?.status === 'pending_project',
+      canCreateProject: liveGridTask && job.state === 'pending' &&
+        (r?.status === 'pending_project' || (job.mode === 'grid-preparation' && r?.status === 'pending_dispatch')),
       canCreateSubsystem: associationPermission.canEdit,
       canRetry: roles.includes('aiservice_admin'),
       missingFields,
@@ -412,7 +417,9 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       externalDebugProviderMode: isExternalDebugStaff(assignedPerson),
       canEditOperator: !!r && await this.canEditOperator(r, user,
         roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role))),
-      canComplete: job.state === 'pending' && r?.status === 'pending_project' && ((await this.member(job, user)) ||
+      canComplete: job.state === 'pending' &&
+        (r?.status === 'pending_project' || (job.mode === 'grid-preparation' && r?.status === 'pending_dispatch')) &&
+        ((await this.member(job, user)) ||
         (job.mode === 'grid-preparation' && roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)))),
     };
   }
@@ -634,11 +641,11 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       throw new BadRequestException('当前没有待关联项目任务');
     try {
       let gridReceiver: string | undefined;
-      if (job.mode === 'grid-preparation') {
+      if (job.mode === 'grid-preparation' || job.gridStaffId) {
         const manager = await this.resolveDebuggingGrid(row, operator);
         const [person] = await this.db.select().from(staff).where(eq(staff.id, manager.staffId));
         const [receiver] = await this.auth.getBatchLarkUserIds([person!.platformUserId!]);
-        if (!receiver) throw new BadRequestException('本单网格员尚未绑定可接收飞书通知的账号');
+        if (!receiver) throw new BadRequestException('本单项目负责人尚未绑定可接收飞书通知的账号');
         Object.assign(job, { gridStaffId: manager.staffId, gridId: manager.gridId,
           userId: person!.platformUserId, name: person!.name });
         gridReceiver = receiver;
@@ -739,7 +746,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     if (job.state === 'voided') throw new ConflictException(job.voidReason ?? '关联任务已作废');
     if (!(await this.member(job, user)) &&
       !(job.mode === 'grid-preparation' && roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role))))
-      throw new ForbiddenException('仅本任务目标群成员可关联项目');
+      throw new ForbiddenException('仅本任务办理人可关联项目');
     if (job.state === 'complete') {
       if (job.projectRecordId !== p.data.projectRecordId)
         throw new ConflictException('该任务已关联其他项目');
@@ -816,14 +823,19 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           target: serviceProject.id,
           set: { name: text(f['项目名称']), address: text(f['详细地址']), updatedAt: new Date() },
         });
+      // 需施工工单建单即进入施工派单：补关联时只回填项目与字段，不重置节点状态、施工服务商与施工进度。
+      const alreadyInNode = r.currentNode === node && r.status !== 'pending_project';
       await tx
         .update(ticket)
         .set({
           projectId,
           title: text(f['项目名称']) + ' 交付服务',
-          currentNode: node,
-          status,
-          handlerStaffId: debugGrid?.staffId ?? acceptancePlan?.staffId ?? null,
+          ...(alreadyInNode ? {} : {
+            currentNode: node,
+            status,
+            handlerStaffId: debugGrid?.staffId ?? acceptancePlan?.staffId ?? null,
+            ...(skipped ? { closedAt: new Date() } : {}),
+          }),
           deliveryFields: {
             ...values,
             ...(r.deliveryFields as Record<string, unknown> | null),
@@ -839,7 +851,6 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           deliveryRevision: p.data.revision + 1,
           updatedBy: user,
           updatedAt: new Date(),
-          ...(skipped ? { closedAt: new Date() } : {}),
         })
         .where(eq(ticket.id, id));
       await tx

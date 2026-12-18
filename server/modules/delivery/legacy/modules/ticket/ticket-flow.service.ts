@@ -1,5 +1,6 @@
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import {ProjectAssociationService} from '../../../project-association.service';
+import {ProviderAssignmentService} from '../../../provider-assignment.service';
 import { erpContractRequirementIssues } from '@shared/delivery-source/erp-contract-source';
 import {
   BadRequestException,
@@ -111,6 +112,7 @@ export class TicketFlowService {
     private readonly support: TicketSupportService,
     private readonly deliveryFields: DeliveryFieldsService,
     private readonly association: ProjectAssociationService,
+    private readonly providers: ProviderAssignmentService,
   ) {}
 
   async updateInfo(
@@ -280,6 +282,8 @@ export class TicketFlowService {
         : currentNode === 'debugging'
           ? 'pending_subsystem'
           : 'pending_acceptance';
+    // 需施工工单建单后直接进入施工派单，不再等待项目关联；无需施工工单保持原待关联项目链路。
+    const skipPendingProject = output !== 'record' && value.needConstruction;
     const row = await this.support.runWithTicketNo('delivery', async (ticketNo) => {
       try {
         return await this.insertTicket({
@@ -287,7 +291,7 @@ export class TicketFlowService {
           title: (project?.name || contractRow.title) + ' 交付服务',
           ticketType: 'delivery',
           source: 'manual',
-          status: output==='record'?status:'pending_project',
+          status: output === 'record' || skipPendingProject ? status : 'pending_project',
           projectId: project?.id ?? null,
           contractId: contractRow.id,
           customerId: contractRow.customerId ?? project?.customerId ?? null,
@@ -298,7 +302,7 @@ export class TicketFlowService {
           district: values.district,
           serviceAddress: values.serviceAddress,
           needConstruction: value.needConstruction,
-          currentNode: output==='record'?currentNode:null,
+          currentNode: output === 'record' || skipPendingProject ? currentNode : null,
           dispatchMode: value.debugMode,
           handlerStaffId: output==='record'&&currentNode === 'debugging' ? values.debugStaffId || null : null,
           gridId: manager.gridId,
@@ -336,7 +340,12 @@ export class TicketFlowService {
       `销售在艾服务手动创建交付工单；销售合同：${contractRow.docNo}${orderNo ? '；关联订单：' + orderNo : ''}；物料明细按关联订单读取`,
       operatorId,
     );
-    if(output!=='record')await this.association.queue(row.id,operatorId);
+    if(output!=='record'){
+      await this.association.queue(row.id,operatorId);
+      if(value.needConstruction){
+        try{await this.providers.queue(row.id,operatorId);}catch{/* 群卡发送失败由服务商确认巡检补发 */}
+      }
+    }
     return output==='record'?row:this.support.getTicketDetail(row.id);
   }
 

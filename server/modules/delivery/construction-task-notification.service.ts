@@ -42,7 +42,7 @@ export class ConstructionTaskNotificationService implements OnModuleInit, OnModu
   }
   async queueCurrent(id: string, operator: string) {
     const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
-    if (!row || row.ticketType !== 'delivery' || !row.projectId || row.dispatchMode === 'none' ||
+    if (!row || row.ticketType !== 'delivery' || row.dispatchMode === 'none' ||
         !['construction'].includes(row.currentNode ?? '') ||
         ['pending_dispatch','pending_project','completed', 'closed', 'cancelled'].includes(row.status)) return;
     await this.enqueue(this.db, id, readDeliveryFieldValues(row.deliveryFields).constructionStaffId, operator);
@@ -81,7 +81,7 @@ export class ConstructionTaskNotificationService implements OnModuleInit, OnModu
     let logContent = '';
     try {
       const [row] = await this.db.select().from(ticket).where(eq(ticket.id, job.ticketId));
-      if (!row || row.ticketType !== 'delivery' || !row.projectId ||
+      if (!row || row.ticketType !== 'delivery' ||
           row.dispatchMode === 'none' || row.currentNode !== 'construction' ||
           ['pending_dispatch','pending_project','completed', 'closed', 'cancelled'].includes(row.status) ||
           readDeliveryFieldValues(row.deliveryFields).constructionStaffId !== job.staffId) {

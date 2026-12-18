@@ -115,7 +115,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         .select()
         .from(ticket)
         .where(
-          sql`${ticket.status}='pending_dispatch' AND ${ticket.needConstruction}=true AND ${ticket.projectId} IS NOT NULL AND EXISTS(SELECT 1 FROM ${sysParam} association WHERE association.param_key=${'delivery-project-association:'} || ${ticket.id}::text AND association.param_value::jsonb->>'state'='complete') AND NOT EXISTS(SELECT 1 FROM ${sysParam} WHERE ${sysParam.paramKey}=${'delivery-provider-assignment:'} || ${ticket.id}::text)`,
+          sql`${ticket.status}='pending_dispatch' AND ${ticket.needConstruction}=true AND NOT EXISTS(SELECT 1 FROM ${sysParam} WHERE ${sysParam.paramKey}=${'delivery-provider-assignment:'} || ${ticket.id}::text)`,
         )
         .limit(10);
       for (const row of missing) if (row.createdBy) await this.queue(row.id, row.createdBy);
@@ -179,7 +179,6 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     if (
       !row ||
       !row.needConstruction ||
-      !row.projectId ||
       row.currentNode !== 'construction' ||
       row.status !== 'pending_dispatch'
     )
@@ -577,7 +576,6 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         !row ||
         row.ticketType !== 'delivery' ||
         !row.needConstruction ||
-        !row.projectId ||
         row.currentNode !== 'construction' ||
         row.status !== 'pending_dispatch' ||
         row.deliveryRevision !== body.revision

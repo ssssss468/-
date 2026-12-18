@@ -266,8 +266,6 @@ export class DeliveryFieldsService {
       return { canTransfer: false, reason: '无需施工' };
     if (row.currentNode !== 'construction')
       return { canTransfer: false, reason: '当前不在施工节点' };
-    if (row.status === 'pending_dispatch' && !staffId)
-      return { canTransfer: false, reason: '待首次服务商确认后回填' };
     if (!['pending_dispatch', 'pending_construction', 'pending_accept', 'accepted', 'appointed', 'in_progress'].includes(row.status))
       return { canTransfer: false, reason: '当前施工阶段不可转派' };
     return { canTransfer: true, reason: '' };
