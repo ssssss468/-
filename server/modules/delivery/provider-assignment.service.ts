@@ -657,6 +657,13 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           updatedAt: new Date(),
         })
         .where(eq(sysParam.paramKey, key(id)));
+      await this.debugNotifications.enqueueConstructionTransfer(
+        tx,
+        id,
+        constructionStaffId,
+        user,
+        body.revision + 1,
+      );
       await tx
         .insert(ticketLog)
         .values({
