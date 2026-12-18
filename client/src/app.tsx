@@ -21,6 +21,7 @@ import DeliveryDebugAcceptance from './delivery/legacy/pages/m/DebuggingAcceptan
 import DeliveryArchives from './delivery/legacy/pages/archives/ArchivesPage';
 import DeliverySubsystems from './delivery/legacy/pages/subsystems/SubsystemsPage';
 import DeliveryLicenses from './delivery/legacy/pages/licenses/LicensePage';
+import { lazy, Suspense, type ReactElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import NotFound from './pages/NotFound/NotFound';
 import ServiceCenterApp from './pages/service-center/ServiceCenterApp';
@@ -29,13 +30,28 @@ import ProjectDetailPage from './pages/service-center/ProjectDetailPage';
 import ResponsibilityLedgerPage from './pages/service-center/ResponsibilityLedgerPage';
 import GridDirectoryPage from './pages/service-center/GridDirectoryPage';
 import PermissionsPage from './pages/service-center/PermissionsPage';
-import DeliveryRolesPage from './pages/service-center/DeliveryRolesPage';
-import DeliveryPermissionsPage from './pages/service-center/DeliveryPermissionsPage';
 import WorkArchivePage from './pages/service-center/WorkArchivePage';
 import WorkOrdersPage from './pages/service-center/WorkOrdersPage';
 import DirectoryDetailPage from './pages/service-center/DirectoryDetailPage';
 import ProviderDetailPage from './pages/service-center/ProviderDetailPage';
 import { Navigate } from 'react-router-dom';
+import { Skeleton } from './components/ui/skeleton';
+
+const PermissionAdminPage = lazy(() => import('@client/src/pages/service-center/PermissionAdminPage'));
+
+function PageFallback() {
+  return (
+    <div className="grid gap-4 p-4 md:p-6" aria-busy="true">
+      <Skeleton className="h-7 w-40" />
+      <Skeleton className="h-5 w-80" />
+      <Skeleton className="h-72 w-full" />
+    </div>
+  );
+}
+
+function page(element: ReactElement) {
+  return <Suspense fallback={<PageFallback />}>{element}</Suspense>;
+}
 
 const RoutesComponent = () => {
   return (
@@ -74,8 +90,7 @@ const RoutesComponent = () => {
         <Route path="work-archive" element={<WorkArchivePage />} />
         <Route path="work-archive/:id" element={<WorkArchivePage />} />
         <Route path="permissions" element={<PermissionsPage />} />
-        <Route path="delivery/roles" element={<DeliveryRolesPage />} />
-        <Route path="delivery/permissions" element={<DeliveryPermissionsPage />} />
+        <Route path="delivery/permission-admin" element={page(<PermissionAdminPage />)} />
         <Route path="projects" element={<RecordsPage projects />} />
         <Route path="projects/:id" element={<ProjectDetailPage />} />
         <Route path="responsibilities" element={<ResponsibilityLedgerPage />} />

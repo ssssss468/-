@@ -18,7 +18,6 @@ import {
   MapPinned,
   Menu,
   PanelLeftClose,
-  UserCog,
   UsersRound,
   Wrench,
   ShieldCheck,
@@ -68,7 +67,7 @@ export default function ServiceCenterApp() {
     return undefined;
   };
   const current = sectionByPath(location.pathname);
-  const canOpenPage = location.pathname === '/delivery/licenses' ? delivery.data?.canManageLicenses === true : location.pathname === '/delivery/subsystems' ? delivery.data?.canManage === true : ['/delivery/roles', '/delivery/permissions'].includes(location.pathname) ? managePermissions : location.pathname.startsWith('/delivery') || (location.pathname === '/permissions' ? managePermissions : current && allowed.includes(current));
+  const canOpenPage = location.pathname === '/delivery/licenses' ? delivery.data?.canManageLicenses === true : location.pathname === '/delivery/subsystems' ? delivery.data?.canManage === true : location.pathname === '/delivery/permission-admin' ? managePermissions : location.pathname.startsWith('/delivery') || (location.pathname === '/permissions' ? managePermissions : current && allowed.includes(current));
   const home = [
     '/projects', '/work-archive', '/responsibilities', ...navigation.map((item) => item.to),
   ].find((path) => allowed.includes(sectionByPath(path)!));
@@ -109,11 +108,8 @@ export default function ServiceCenterApp() {
             <NavLink to="/permissions" className="service-nav" aria-label="权限配置" title="权限配置">
               <Settings2 size={18} /><span>权限配置</span>
             </NavLink>
-            <NavLink to="/delivery/roles" className="service-nav" aria-label="角色管理" title="角色管理">
-              <UserCog size={18} /><span>角色管理</span>
-            </NavLink>
-            <NavLink to="/delivery/permissions" className="service-nav" aria-label="权限管理（交付）" title="权限管理（交付）">
-              <ShieldCheck size={18} /><span>权限管理（交付）</span>
+            <NavLink to="/delivery/permission-admin" className="service-nav" aria-label="权限管理" title="权限管理">
+              <ShieldCheck size={18} /><span>权限管理</span>
             </NavLink>
           </>}
           <div className="sidebar-bottom">
