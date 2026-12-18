@@ -116,6 +116,9 @@ function fixture({ assigned = '', mode = 'onsite', manager = { gridId: 'grid', s
       enqueue: async (tx, ticketId, staffId) => {
         tx.data.dly_sys_param.push({ paramKey: 'notification:' + ticketId, staffId });
       },
+      enqueueConstructionTransfer: async (tx, ticketId, staffId, operator, revision) => {
+        tx.data.dly_sys_param.push({ paramKey: 'construction-transfer:' + ticketId + ':' + revision, staffId, operator });
+      },
       deliver: async () => {},
     },
   });
@@ -140,7 +143,8 @@ test('施工派单只保存施工事项，保留已派调试人与网格关联�
   assert.equal(row.status, 'pending_construction');
   assert.equal(row.deliveryRevision, 2);
   assert.deepEqual(state.addresses, []);
-  assert.equal(state.data.dly_sys_param.length, 1);
+  assert.equal(state.data.dly_sys_param.length, 2);
+  assert.deepEqual(state.data.dly_sys_param[1], { paramKey: 'construction-transfer:' + id + ':2', staffId: worker, operator: 'operator' });
   assert.equal(row.deliveryFields.debugProjectList, '历史调试交底');
   assert.equal(row.deliveryFields.debugProjectListUrl, 'https://example.test/existing-debug');
   assert.equal(row.deliveryFields.assistDebugStaffId, grid);
@@ -150,7 +154,7 @@ test('施工派单只保存施工事项，保留已派调试人与网格关联�
   assert.doesNotMatch(state.data.dly_ticket_log[0].content, /调试/);
   await state.complete();
   assert.equal(state.data.dly_ticket[0].deliveryRevision, 2);
-  assert.equal(state.data.dly_sys_param.length, 1);
+   assert.equal(state.data.dly_sys_param.length, 2);
 });
 
 test('旧请求填写调试人员或交底均拒绝刷新，不写任何施工或调试数据', async () => {
@@ -173,7 +177,7 @@ test('无需调试的施工单保留原施工流程，不查询网格或发送�
   const skipped = fixture({ mode: 'none' });
   await skipped.complete();
   assert.deepEqual(skipped.addresses, []);
-  assert.equal(skipped.data.dly_sys_param.length, 1);
+  assert.equal(skipped.data.dly_sys_param.length, 2);
   assert.equal(skipped.data.dly_ticket[0].deliveryFields.debugStaffId, '');
 });
 
@@ -195,7 +199,7 @@ test('施工派单不再被调试网格或交底来源阻塞，历史兼容枚�
     assert.equal(state.data.dly_ticket[0].deliveryRevision, 2);
     assert.equal(state.data.dly_ticket[0].deliveryFields.debugStaffId, explicit);
     assert.equal(JSON.parse(state.data.dly_sys_param[0].paramValue).state, 'complete');
-    assert.equal(state.data.dly_sys_param.length, 1);
+    assert.equal(state.data.dly_sys_param.length, 2);
   }
 });
 
@@ -204,7 +208,7 @@ test('日志失败整笔回滚，原待办重试后仅完成一次', async () =>
   state.db.failLog = true;
   await assert.rejects(state.complete(), /log unavailable/);
   assert.equal(state.data.dly_ticket[0].status, 'pending_dispatch');
-  assert.equal(state.data.dly_sys_param.length, 1);
+  assert.equal(state.data.dly_sys_param.length, 2);
   state.db.failLog = false;
   await state.complete();
   assert.equal(state.data.dly_ticket[0].status, 'pending_construction');

@@ -47,7 +47,7 @@ results.push('施工已提交：共用H5组件、资料/提交记录/两次审�
 
 await clean();
 await go('construction-in-progress');
-await waitText('当前施工资料仅可查看');
+await assert.equal(await page.evaluate(() => document.body.innerText.includes('当前施工资料仅可查看')), false);
 assert.match(await text(), /签到已完成/);
 assert.match(await text(), /施工前现场现状图/);
 assert.equal(await page.evaluate(() => window.checkinMounts), 0);
