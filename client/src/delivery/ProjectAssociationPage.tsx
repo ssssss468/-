@@ -515,11 +515,6 @@ export default function ProjectAssociationPage() {
             {((q.data.canComplete && operatorRequired) || q.data.job.state === 'complete') && (
               <section aria-label="运营方/管理方" className="space-y-3 rounded-lg border p-4 text-sm">
                 <h2 className="font-medium">运营方/管理方</h2>
-                {externalDebugProviderMode && (
-                  <p className="text-muted-foreground">
-                    当前调试服务商来自外部施工管理系统，由项目经理代为填写运营方/管理方。
-                  </p>
-                )}
                 {q.data.job.state === 'complete' && (
                   <p>
                     已保存：<span className="[overflow-wrap:anywhere]">{savedOperator || '未填写'}</span>
@@ -563,6 +558,11 @@ export default function ProjectAssociationPage() {
                 ) : (
                   <p className="min-h-11 whitespace-pre-wrap [overflow-wrap:anywhere]">
                     {savedOperator || '未填写'}
+                  </p>
+                )}
+                {externalDebugProviderMode && (
+                  <p className="text-muted-foreground">
+                    当前调试服务商来自外部施工管理系统，由项目经理代为填写运营方/管理方。
                   </p>
                 )}
                 {operatorError && (
