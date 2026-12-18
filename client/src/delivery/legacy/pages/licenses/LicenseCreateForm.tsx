@@ -204,7 +204,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
       .catch(failure => {
         if (cancelled) return;
         const fallback = (failure as { response?: { data?: { message?: string } } })?.response?.data?.message;
-        setApprovalFieldsError(getErrorMessage(failure, fallback || '审批补充资料读取失败，请重试'));
+        setApprovalFieldsError(getErrorMessage(failure, fallback || '审批资料读取失败，请重试'));
       })
       .finally(() => { if (!cancelled) setApprovalFieldsLoading(false); });
     return () => { cancelled = true; };
@@ -419,7 +419,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
 
   async function submit() {
     if (!approvalDefinition || approvalFieldsLoading || approvalFieldsError) {
-      setError(approvalFieldsError || '请先读取当前审批所需资料后再提交');
+      setError(approvalFieldsError || '请先读取当前审批资料后再提交');
       return;
     }
     let v: Record<string, unknown>;

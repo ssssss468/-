@@ -6,6 +6,7 @@ const { LicenseController } = require('../server/modules/delivery/legacy/modules
 const { LicenseApprovalService } = require('../server/modules/delivery/legacy/modules/subsystem/license-approval.service.ts');
 const { LicenseCloudChannelService } = require('../server/modules/delivery/legacy/modules/subsystem/license-cloud-channel.service.ts');
 const { LicenseSubsystemSourceService } = require('../server/modules/delivery/legacy/modules/subsystem/license-subsystem-source.service.ts');
+const { LicenseApplicantDirectoryService } = require('../server/modules/delivery/legacy/modules/subsystem/license-applicant-directory.service.ts');
 const { buildLicenseApprovalForm, parseApprovalWidgets, approvalFieldDescriptors } = require('../server/modules/delivery/legacy/modules/subsystem/license-approval-form.ts');
 const { VERIFIED_PLATFORM_START_POLICY, VERIFIED_OPEN_PLATFORM_START_POLICY } = require('../server/modules/delivery/legacy/modules/subsystem/license-approval-start-policy.ts');
 const lark = require('../server/common/lark-openapi.ts');
@@ -38,7 +39,9 @@ function controller(options = {}) {
   }, {
     preflight: async (_type, payload) => { state.preflights.push(payload); return options.preflight || { missing: [], errors: [], fields: [] }; },
     createInstance: async () => { state.launches++; },
-  }, canonical.source, { verify: async files => files }, { resolveServiceCompany: async name => name }, cloud);
+  }, canonical.source, { verify: async files => files }, { resolveServiceCompany: async name => name },
+    options.applicantDirectory || { searchCurrent: async () => ({ phone: '13800000000', departmentName: '产品部', departments: ['od-fixture'] }) },
+    cloud);
   return { api, state, ...canonical };
 }
 const cloudInput = () => ({
@@ -206,6 +209,51 @@ test('历史UUID重发仍可读取原单，但云通道必须按原单真实编�
   await assert.rejects(api.checkedSources({
     ...cloudInput(), subsystem_id: legacy, subsystem_ref: undefined, cloud_channel_ids: ['forged'],
   }, row), /已移除/);
+});
+
+test('申请人联系方式和部门读取当前飞书身份，并拒绝手填身份注入', async () => {
+  const savedAppId = process.env.LARK_APP_ID;
+  process.env.LARK_APP_ID = 'cli_fixture';
+  const calls = [];
+  const service = new LicenseApplicantDirectoryService({
+    search: { search: async input => {
+      calls.push(['search', input]);
+      return { result: { userResult: { items: [
+        { userID: 'fixture-other', department: { name: { zh_cn: '错误部门' } } },
+        { miaodaUserID: 'fixture-user', department: { name: { zh_cn: '产品部' } } },
+      ] } } };
+    } },
+  }, { getBatchOpenIds: async ids => {
+    calls.push(['convert', ids]);
+    return ['ou_fixture_app_user'];
+  } });
+  const original = lark.callLarkJson;
+  try {
+    lark.callLarkJson = async () => { throw Error('controlled contact scope denied'); };
+    await assert.rejects(service.searchCurrent('fixture-user', '隔离申请人'), /contact scope denied/);
+    assert.deepEqual(calls.at(-1), ['convert', ['fixture-user']]);
+    lark.callLarkJson = async (context, run) => {
+      assert.equal(context.operation, 'contact.user.get');
+      return run({ contact: { v3: { user: { get: async request => {
+        assert.equal(request.path.user_id, 'ou_fixture_app_user');
+        assert.equal(request.params.user_id_type, 'open_id');
+        return { code: 0, data: { user: { mobile: '13400000000', department_ids: ['od-product'] } } };
+      } } } } });
+    };
+    const applicant = await service.searchCurrent('fixture-user', '隔离申请人');
+    assert.deepEqual(applicant, { phone: '13400000000', departmentName: '产品部', departments: ['od-product'] });
+    const { api, state } = controller();
+    api.applicantDirectory = { searchCurrent: async () => applicant };
+    await api.approvalPreflight(baseInput(), req);
+    const payload = state.preflights.at(-1);
+    assert.equal(payload.applicant_phone, '13400000000');
+    assert.equal(payload.applicant_department_name, '产品部');
+    assert.deepEqual(payload.applicant_department_ids, ['od-product']);
+  } finally {
+    if (savedAppId === undefined) delete process.env.LARK_APP_ID;
+    else process.env.LARK_APP_ID = savedAppId;
+    lark.callLarkJson = original;
+  }
 });
 
 test('云目录优先新配置兼容旧配置，业务失败与重复目录明确失败', async () => {

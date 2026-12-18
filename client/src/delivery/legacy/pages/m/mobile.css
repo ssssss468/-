@@ -259,17 +259,23 @@
 
 .delivery-mobile .construction-node-grid,
 .delivery-mobile .construction-node-grid:has(> :nth-child(5):last-child) {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: nowrap;
   gap: 8px;
-  overflow: visible;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scroll-snap-type: x proximity;
 }
 
 .delivery-mobile .construction-node-grid button {
-  width: 100%;
+  flex: 0 0 120px;
+  width: 120px;
+  min-width: 120px;
   border: 1px solid var(--border);
   border-radius: 8px;
   padding-inline: 4px;
+  scroll-snap-align: center;
 }
 
 .delivery-mobile .construction-node-grid .node-label {

@@ -24,6 +24,7 @@ import { ListQueryDto } from '../../../../service-center/service-center.dto';
 import { LicenseFilesService } from './license-files.service';
 import { LicenseInputSourceService } from './license-input-source.service';
 import { LicenseCloudChannelService } from './license-cloud-channel.service';
+import { LicenseApplicantDirectoryService } from './license-applicant-directory.service';
 import {
   licenseAuthorizationError,
   type LicenseAuthorizationChannel,
@@ -87,6 +88,7 @@ export class LicenseController {
     private readonly subsystemSource: LicenseSubsystemSourceService,
     private readonly files: LicenseFilesService,
     private readonly inputSource: LicenseInputSourceService,
+    private readonly applicantDirectory: LicenseApplicantDirectoryService,
     @Optional() private readonly cloudChannels?: LicenseCloudChannelService,
     @Optional() private readonly parkCodes?: LicenseParkCodeBackfillService,
   ) {}
@@ -188,7 +190,8 @@ export class LicenseController {
     if (attachmentError) throw new BadRequestException(attachmentError);
     const verifiedFiles = await this.files.verify(payload.file_list, req.userContext.userId);
     const source = await this.checkedSources({ ...payload, ...(verifiedFiles ? { file_list: verifiedFiles } : {}) });
-    return this.approval.preflight(applyType, source.payload, {
+    const enriched = await this.withApplicantDirectory(source.payload, req.userContext.userId, req.userContext.userName || '');
+    return this.approval.preflight(applyType, enriched, {
       applyUserName: req.userContext.userName || '',
       applicantUserId: req.userContext.userId,
       softwareTypeName: this.softwareTypeName(Number(body.software_type)),
@@ -389,7 +392,7 @@ export class LicenseController {
     if (verifiedFiles) body = { ...body, file_list: verifiedFiles };
     const userName = req.userContext.userName || '';
     const source = await this.checkedSources(body);
-    body = source.payload;
+    body = await this.withApplicantDirectory(source.payload, userId, userName);
     body = { ...body, service_company: await this.inputSource.resolveServiceCompany(body.service_company) };
     const applyType = Number(body.apply_type);
     if (!Number.isInteger(applyType) || applyType < 0 || applyType > 2)
@@ -502,15 +505,16 @@ export class LicenseController {
     const attachmentError = licenseAttachmentsError(payload.file_list, licenseUploadPrefix(userId));
     if (attachmentError) throw new BadRequestException(attachmentError);
     const verifiedFiles = await this.files.verify(payload.file_list, userId);
-    const source = await this.checkedSources({
+    const checked = await this.checkedSources({
       ...payload, ...(verifiedFiles ? { file_list: verifiedFiles } : {}),
       apply_type: row.applyTypeCode, software_type: row.softwareTypeCode,
       subsystem_id: payload.subsystem_id ?? row.subsystemId,
     }, row);
-    await this.assertApprovalPreflight(row.applyTypeCode, source.payload, userName, userId, row.licenseCode, row.createdAt);
+    const source = await this.withApplicantDirectory(checked.payload, userId, userName);
+    await this.assertApprovalPreflight(row.applyTypeCode, source, userName, userId, row.licenseCode, row.createdAt);
     const updated = await this.db.update(licenseApply).set({
-      applyPayload: source.payload, parkCode: String(source.payload.park_code ?? ''),
-      proName: String(source.payload.pro_name), updatedAt: new Date(), updatedBy: userId,
+      applyPayload: source, parkCode: String(source.park_code ?? ''),
+      proName: String(source.pro_name), updatedAt: new Date(), updatedBy: userId,
     }).where(and(
       eq(licenseApply.id, row.id), eq(licenseApply.applyStatus, row.applyStatus),
       sql`${licenseApply.feishuInstanceCode} IS NOT DISTINCT FROM ${row.feishuInstanceCode}`,
@@ -528,7 +532,7 @@ export class LicenseController {
         parkCode: row.parkCode ?? '',
         applyUserName: userName,
         remark: row.remark ?? '',
-        payload: source.payload,
+        payload: source,
       },
       userId,
       userName,
@@ -788,6 +792,13 @@ export class LicenseController {
       payload = { ...payload, cloud_channel_ids: [], channel_rows: [], approval_channel_rows: [] };
     }
     return { ...source, payload };
+  }
+
+  private async withApplicantDirectory(
+    payload: Record<string, unknown>, userId: string, userName: string,
+  ): Promise<Record<string, unknown>> {
+    const applicant = await this.applicantDirectory.searchCurrent(userId, userName);
+    return { ...payload, applicant_phone: applicant.phone, applicant_department_name: applicant.departmentName, applicant_department_ids: applicant.departments };
   }
 
   private applicationPayload(value: Record<string, unknown>): Record<string, unknown> {

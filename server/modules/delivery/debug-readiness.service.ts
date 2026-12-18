@@ -3,6 +3,7 @@ import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack
 import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
+import { DEBUG_PREPARATION_LABELS } from './debug-preparation';
 import { LICENSE_PARK_CODE_WIDGET, LICENSE_EXTENSION_PARK_CODE_WIDGET } from '@shared/delivery-source/license-parkcode-backfill';
 import { BaseRepository } from '../service-center/base.repository';
 import { ids, text } from '../service-center/base-value';
@@ -83,6 +84,7 @@ export class DebugReadinessService implements OnModuleInit, OnModuleDestroy {
     if (!row.projectId) return result(false, 'pending_subsystem', '请先关联项目');
     const selected = [...new Set(values.subsystemIds)];
     if (!selected.length) return result(false, 'pending_subsystem', '请先关联子系统');
+    if (!values.operatorInfo.trim()) return result(false, 'pending_subsystem', '请填写' + DEBUG_PREPARATION_LABELS.operatorInfo);
     if (row.needConstruction && !object(row.constructionExecution).completedAt)
       return result(false, 'pending_debug_approval', '待施工完成后办理');
     const applications = await store.select().from(licenseApply).where(sql`

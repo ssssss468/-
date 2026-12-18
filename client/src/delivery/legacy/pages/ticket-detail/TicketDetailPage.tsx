@@ -132,7 +132,12 @@ const TicketDetailPage = ({ mobileBackTo }: { mobileBackTo?: string } = {}) => {
             </div>
           </header>
 
-          {ticket.status==='pending_project'&&<div className="mb-4 rounded border p-4"><p>待指定人员关联合同与项目，完成后自动回填工单并启动执行节点。</p><Link className="text-primary" to={'/delivery/associate/'+ticket.id}>查看项目关联任务</Link></div>}
+          {ticket.status==='pending_project'&&<div className="mb-4 rounded border p-4">
+            <p>{ticket.dispatchMode === 'none'
+              ? '待指定人员关联合同与项目，完成后自动回填工单并启动执行节点。'
+              : '需调试工单待关联项目、运营方/管理方及调试前关联正式子系统。'}</p>
+            <Link className="text-primary" to={'/delivery/associate/'+ticket.id}>去关联</Link>
+          </div>}
           <Tabs value={tab} onValueChange={setTab} className="gap-5">
             <TabsList
               aria-label="工单详情"
@@ -158,7 +163,7 @@ const TicketDetailPage = ({ mobileBackTo }: { mobileBackTo?: string } = {}) => {
               {ticket.ticketType === 'delivery' ? (
                 <div className="space-y-4">
                   <DeliveryFieldsPanel ticket={ticket} />
-                  <SubsystemAssociationPanel ticketId={ticket.id} />
+                  <SubsystemAssociationPanel ticketId={ticket.id} readOnly />
                 </div>
               ) : (
                 <div className="space-y-4">

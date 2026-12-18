@@ -22,7 +22,7 @@ function database(seed={}){
   return true;
  };
  const db={data,transaction:async work=>work(db)};
- db.select=projection=>({from:table=>{let predicate;const b={where:p=>(predicate=p,b),for:()=>b,then:(ok,no)=>Promise.resolve(data[getTableName(table)].filter(r=>matches(r,predicate)).map(r=>projection?Object.fromEntries(Object.entries(projection).map(([k,c])=>[k,r[c.name.replace(/_([a-z])/g,(_,x)=>x.toUpperCase())]])):structuredClone(r))).then(ok,no)};return b;}});
+ db.select=projection=>({from:table=>{let predicate;let rowCount;const run=()=>Promise.resolve(data[getTableName(table)].filter(r=>matches(r,predicate)).slice(0,rowCount).map(r=>projection?Object.fromEntries(Object.entries(projection).map(([k,c])=>[k,r[c.name.replace(/_([a-z])/g,(_,x)=>x.toUpperCase())]])):structuredClone(r)));const b={where:p=>(predicate=p,b),for:()=>b,limit:n=>(rowCount=n,b),then:(ok,no)=>run().then(ok,no)};return b;}});
  db.insert=table=>({values:values=>{let upsert;const run=()=>{const name=getTableName(table);for(const r of (Array.isArray(values)?values:[values])){const i=r.paramKey?data[name].findIndex(x=>x.paramKey===r.paramKey):-1;if(i<0)data[name].push({...structuredClone(r),id:r.id||'fixture-'+(++sequence)});else if(upsert)Object.assign(data[name][i],structuredClone(upsert));}return [];};
   const api={onConflictDoNothing:async()=>run(),onConflictDoUpdate:o=>(upsert=o.set,api),then:(ok,no)=>Promise.resolve().then(run).then(ok,no)};return api;}});
  db.update=table=>({set:patch=>({where:predicate=>{const run=()=>{const rows=data[getTableName(table)].filter(r=>matches(r,predicate));for(const row of rows)Object.assign(row,structuredClone(patch));return rows.map(r=>({id:r.id}));};return{returning:async()=>run(),then:(ok,no)=>Promise.resolve().then(run).then(ok,no)};}})});
@@ -81,7 +81,7 @@ test('群待办仅群成员可办理：非成员、未关联飞书账号、成�
  assert.equal((await f.service.get(id,'member-user',[])).canComplete,true);
  await assert.rejects(f.service.get(id,'outsider',[]),ForbiddenException);
  await assert.rejects(f.service.get(id,'no-lark-account',[]),ForbiddenException);
- await assert.rejects(f.service.complete(id,{projectRecordId:'recabc',revision:0},'outsider'),ForbiddenException);
+  await assert.rejects(f.service.complete(id,{...associationInput,projectRecordId:'recabc'},'outsider'),ForbiddenException);
  f.bot.groupMember=async()=>{throw new Error('飞书群成员查询失败');};
  await assert.rejects(f.service.get(id,'member-user',[]),/飞书群成员查询失败/);
 });
@@ -99,7 +99,7 @@ test('历史无群ID的群待办：群配置下补齐群ID后发卡，否则失�
 const gridStaff='22222222-2222-4222-8222-222222222222';
 const otherStaff='33333333-3333-4333-8333-333333333333';
 const manager={gridId:'grid-a',staffId:gridStaff,staffName:'网格员'};
-const associationInput={projectRecordId:'recproject',revision:0};
+const associationInput={projectRecordId:'recproject',revision:0,operatorInfo:'运营方/管理方'};
 const gridAddress=['广东省','佛山市','禅城区','祖庙街道'];
 
 async function pendingAssociation({previousStaff='',needConstruction=false,dispatchMode='onsite',match=manager,personStatus='active',bound=true}={}){
@@ -143,14 +143,11 @@ test('无需施工需调试：按工单四级服务地址网格覆盖首次预�
   assert.equal(f.order.handlerStaffId,gridStaff);
   assert.equal(f.order.deliveryFields.debugStaffId,gridStaff);
   assert.equal(f.order.deliveryFields.projectManagerStaffId,gridStaff);
+  assert.equal(f.order.deliveryFields.operatorInfo,'运营方/管理方');
   assert.deepEqual(mobileTasks(f.order,gridStaff).map(task=>task.id),['debugging']);
   assert.deepEqual(mobileTasks(f.order,otherStaff),[]);
-  assert.equal(f.calls.length,1);
-  assert.equal(f.calls[0][0],'lark-grid');
-  assert.equal(f.calls[0][3],'user_id');
-  assert.match(f.calls[0][1].elements[1].actions[0].url,new RegExp('/'+id+'\\?category=debugging&task=debugging$'));
-  const notification=f.db.data.dly_sys_param.find(row=>row.paramKey==='delivery-debug-notification:'+id+':'+gridStaff);
-  assert.equal(JSON.parse(notification.paramValue).messageId,'om_fixture');
+  assert.equal(f.calls.length,0);
+  assert(!f.db.data.dly_sys_param.some(row=>row.paramKey==='delivery-debug-notification:'+id+':'+gridStaff));
  }
 });
 
@@ -172,7 +169,7 @@ test('网格员不存在、匹配不唯一、停用或未绑飞书时保留待�
   Object.assign(f.db.data.dly_staff[0],{status:'active',platformUserId:'apass-grid'});
   await f.complete();
   assert.equal(f.order.handlerStaffId,gridStaff);
-  assert.equal(f.calls.length,1);
+  assert.equal(f.calls.length,0);
  }
 });
 
@@ -187,7 +184,7 @@ test('已完成关联可以重复提交且不覆盖改派结果，也不重复�
  assert.equal(f.order.deliveryFields.debugStaffId,otherStaff);
  assert.equal(f.order.handlerStaffId,otherStaff);
  assert.equal(f.order.deliveryRevision,2);
- assert.equal(f.calls.length,1);
+  assert.equal(f.calls.length,0);
  assert.equal(f.args.length,1);
 });
 

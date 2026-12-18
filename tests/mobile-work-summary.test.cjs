@@ -58,7 +58,10 @@ test('本人任务列表给手机卡片提供实际施工时间和联系人，�
   };
   let actor = staffId;
   const controller = new MobileWorkController(
-    { select: () => ({ from: () => ({ where: () => ({ orderBy: async () => [row] }) }) }) },
+    { select: () => ({ from: () => ({ where: (condition) => {
+      const query = { orderBy: () => ({limit: async () => [row]}) };
+      return Array.isArray(condition) ? Object.assign(async () => [row], query) : query;
+    } }) }) },
     { actor: async () => actor },
     { mapTicketItems: async () => [{ projectName: '测试项目' }] },
     { get: async () => { throw Error('List should not fetch full project/Base document'); } },
@@ -83,9 +86,10 @@ test('验收候选工单使用逐个 UUID 参数，空候选不扩大列表范�
   ];
   let candidates = ids;
   let query;
-  const db = {select: () => ({from: () => ({where: condition => {
+  const db = {select: selection => ({from: () => ({where: condition => {
     query = new PgDialect().sqlToQuery(condition);
-    return {orderBy: async () => []};
+    if (selection?.payload) return Object.assign(async () => [], {orderBy: () => ({limit: async () => []})});
+    return {orderBy: () => ({limit: async () => []})};
   }})})};
   const controller = new MobileWorkController(
     db, {actor: async () => null}, {}, {},
@@ -104,7 +108,10 @@ test('本人列表批量投影名称和验收任务，不逐单读取完整工�
  const actor='22222222-2222-4222-8222-222222222222';
  const rows=Array.from({length:12},(_,i)=>({id:'ticket-'+i,ticketType:'delivery',ticketNo:'SC-'+i,projectId:'project',currentNode:'construction',status:'pending_construction',needConstruction:true,dispatchMode:'onsite',handlerStaffId:actor,deliveryFields:{constructionStaffId:actor,debugStaffId:actor},createdAt:new Date('2026-12-16T00:00:00Z')}));
  let nameBatches=0,taskBatches=0;
- const db={select:()=>({from:()=>({where:()=>({orderBy:async()=>rows})})})};
+ const db={select: selection => ({from:()=>({where:condition=> {
+  const query={orderBy:()=>({limit:async()=>rows})};
+  return selection?.payload ? Object.assign(async()=>[], query) : query;
+ }})})};
  const support={mapTicketItems:async input=>{nameBatches++;return input.map(row=>({id:row.id,projectName:'项目'+row.id}));}};
  const acceptance={candidateIds:async()=>rows.map(r=>r.id),plannedTask:async()=>{throw Error('逐单验收读取导致列表变慢');},plannedTasks:async input=>{taskBatches++;return new Map(input.map(r=>[r.id,{id:'acceptance',label:'验收任务',complete:false,progress:'待验收'}]));}};
  const controller=new MobileWorkController(db,{actor:async()=>actor},support,{},acceptance,{});

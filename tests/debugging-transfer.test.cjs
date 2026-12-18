@@ -61,6 +61,7 @@ function fixture({ fail = false, construction = false, externalBound = true } = 
       deliveryFields: {
         debugStaffId: source, constructionStaffId: construction ? source : '',
         projectManagerStaffId: replacement, debugProjectList: '资料',
+        operatorInfo: '运营方/管理方', subsystemIds: ['base:recFixture'],
       },
     }],
     dly_staff: [
@@ -312,13 +313,12 @@ test('外派选项和派单联系人共用A1准入/A5启用及服务商归属规
   assert.deepEqual((await state.service.externalInfo(id, requestId, 'construction-group')).options, []);
 });
 
-test('选项展示后准入撤销、联系人停用/移除或正式账号停用，提交实时复查并保持原工单和待办', async () => {
+test('选项展示后准入撤销、联系人停用/移除实时复查；正式账号停用按启用联系人可用', async () => {
   const changes = [
     state => { state.directory.providers[0].fields['准入状态'] = '待审批'; },
     state => { state.directory.providers = []; },
     state => { state.directory.contacts[0].fields['角色状态'] = '停用'; },
     state => { state.directory.contacts = []; },
-    state => { state.directory.staff[0].fields['状态'] = '离岗'; },
   ];
   for (const change of changes) {
     const state = fixture();
@@ -331,6 +331,14 @@ test('选项展示后准入撤销、联系人停用/移除或正式账号停用�
     assert.equal(state.messages.length, 1);
     assert.deepEqual((await state.service.externalInfo(id, requestId, 'construction-group')).options, []);
   }
+
+  const inactiveAccount = fixture();
+  const inactiveRequest = await inactiveAccount.service.requestExternal(id, { revision: 0 }, 'source', false);
+  inactiveAccount.directory.staff[0].fields['状态'] = '离岗';
+  await inactiveAccount.service.completeExternal(id, inactiveRequest.requestId, completeInput(), 'construction-group');
+  assert.equal(inactiveAccount.data.dly_ticket[0].deliveryFields.debugStaffId, external);
+  assert.equal(inactiveAccount.data.dly_ticket[0].handlerStaffId, external);
+  assert.equal(inactiveAccount.data.dly_staff.find(person => person.id === external).status, 'active');
 });
 
 test('外部资料读取失败必须报错，不回退本地active缓存或部分提交', async () => {
@@ -516,6 +524,50 @@ test('旧完成待办无资料快照时不从当前工单猜填', async () => {
   assert.equal(doc.state, 'completed');
   assert.equal(doc.debugProjectList, null);
   assert.equal(doc.debugProjectListUrl, null);
+});
+
+test('三字段未齐时补发和旧执行卡都改为准备提醒且不暴露执行链接', async () => {
+  const state = fixture();
+  state.data.dly_ticket[0].deliveryFields.operatorInfo = '';
+  assert.equal(await state.notifications.queueResend(id, 'manager'), 'preparation');
+  assert.equal(state.messages.length, 1);
+  assert.match(state.messages[0].card.elements[0].text.content, /缺少：运营方\/管理方/);
+  assertCardEntry(state.messages[0], '继续关联', 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/associate/' + id);
+  await state.notifications.queueResend(id, 'manager');
+  assert.equal(state.messages.length, 1);
+
+  const identity = fixture();
+  identity.data.dly_ticket[0].deliveryFields.operatorInfo = '';
+  identity.data.dly_staff.find(person => person.id === source).platformUserId = null;
+  await identity.notifications.enqueue(identity.db, id, source, 'manager');
+  await identity.notifications.deliver(id);
+  assert.equal(identity.messages.length, 1);
+  assert.equal(identity.messages[0].type, 'chat_id');
+  assert.equal(identity.messages[0].receiver, chatId);
+  assert.match(identity.messages[0].card.elements[0].text.content, /缺少：运营方\/管理方/);
+  assert.equal(JSON.stringify(identity.messages).includes(executionUrl), false);
+  const jobs = identity.data.dly_sys_param.filter(item => item.paramKey.includes(id)).map(item => JSON.parse(item.paramValue));
+  assert.equal(jobs.find(job => job.kind === 'debug-info').state, 'sent');
+});
+
+test('三字段未齐的外部回填成功但不返回执行链接，齐备路径仍返回', async () => {
+  const incomplete = fixture();
+  incomplete.data.dly_ticket[0].deliveryFields.operatorInfo = '';
+  const request = await incomplete.service.requestExternal(id, { revision:0 }, 'source', false);
+  const result = await incomplete.service.completeExternal(id, request.requestId, completeInput(), 'construction-group');
+  assert.equal(result.preparationRequired, true);
+  assert.equal(result.executionUrl, undefined);
+  const completed = await incomplete.service.externalInfo(id, request.requestId, 'construction-group');
+  assert.equal(completed.executionUrl, undefined);
+  assert.equal(completed.preparationRequired, true);
+  assert.equal(JSON.stringify(incomplete.messages).includes(executionUrl), false);
+  assertCardEntry(incomplete.messages.at(-1), '继续关联', 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/associate/' + id);
+
+  const complete = fixture();
+  const completeRequest = await complete.service.requestExternal(id, { revision:0 }, 'source', false);
+  const completeResult = await complete.service.completeExternal(id, completeRequest.requestId, completeInput(), 'construction-group');
+  assert.equal(completeResult.executionUrl, executionUrl);
+  assertCardEntry(complete.messages.at(-1), '查看执行工单', executionUrl);
 });
 
 }

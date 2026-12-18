@@ -149,6 +149,10 @@ export default function ProjectAssociationPage() {
     [pickerOpen, setPickerOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState('');
+  const [operatorInput, setOperatorInput] = useState('');
+  const [operatorTouched, setOperatorTouched] = useState(false);
+  const [operatorSaving, setOperatorSaving] = useState(false);
+  const [operatorError, setOperatorError] = useState('');
   const sending = useRef(false);
   const chosen = useRef(false);
   const [creating, setCreating] = useState<'project' | 'subsystem' | null>(null);
@@ -162,6 +166,9 @@ export default function ProjectAssociationPage() {
     setCreating(null);
     setCreatedSubsystemId(undefined);
     setCreatedSubsystemName(undefined);
+    setOperatorInput('');
+    setOperatorTouched(false);
+    setOperatorError('');
     chosen.current = false;
   }, [id]);
   const q = useQuery({
@@ -182,6 +189,11 @@ export default function ProjectAssociationPage() {
           canAssociateSubsystems?: boolean;
           canCreateProject?: boolean;
           canCreateSubsystem?: boolean;
+          missingFields?: string[];
+          operatorRequired?: boolean;
+          operatorInfo?: string | null;
+          canEditOperator?: boolean;
+          externalDebugProviderMode?: boolean;
         }>(api + '/' + id)
       ).data,
     retry: false,
@@ -213,6 +225,10 @@ export default function ProjectAssociationPage() {
       cache.invalidateQueries({ queryKey: ['association-projects', id] }),
       cache.invalidateQueries({ queryKey: ['tickets'] }),
       cache.invalidateQueries({ queryKey: ['ticket', id] }),
+      cache.invalidateQueries({ queryKey: ['debugging-execution', id] }),
+      cache.invalidateQueries({ queryKey: ['delivery-fields', id] }),
+      cache.invalidateQueries({ queryKey: ['m-ticket', id] }),
+      cache.invalidateQueries({ queryKey: ['mobile-work', id] }),
     ]);
   };
   const detail = useQuery({
@@ -244,6 +260,47 @@ export default function ProjectAssociationPage() {
       ).data,
     retry: false,
   });
+  const savedOperator = (q.data?.operatorInfo ?? detail.data?.operatorInfo ?? '').trim();
+  const trimmedOperator = operatorInput.trim();
+  const operatorValid = trimmedOperator.length >= 1 && trimmedOperator.length <= 2000;
+  const operatorDirty = operatorTouched && trimmedOperator !== savedOperator;
+  const canEditOperator = q.data?.canEditOperator === true;
+  const externalDebugProviderMode = q.data?.externalDebugProviderMode === true;
+  const operatorRequired = q.data?.operatorRequired === true;
+  const operatorEditable = (q.data?.canComplete === true && operatorRequired) || canEditOperator;
+  const missingFields = operatorRequired
+    ? q.data?.missingFields ?? []
+    : (q.data?.missingFields ?? []).filter(field => field === '关联项目');
+  const missingGuide = [...new Set(missingFields)];
+  const saveOperator = async () => {
+    if (!q.data || !canEditOperator || operatorSaving || sending.current) return;
+    sending.current = true;
+    setOperatorSaving(true);
+    setOperatorError('');
+    setMessage('');
+    try {
+      await http.put(`${api}/${id}/operator-info`, {
+        revision: q.data.revision,
+        operatorInfo: trimmedOperator,
+      });
+      setMessage('运营方/管理方已保存');
+      await refreshAssociation();
+    } catch (error) {
+      const status = (error as { response?: { status?: number } }).response?.status;
+      if (status === 409) {
+        await refreshAssociation();
+        setOperatorError('工单已更新，本次未保存。已保留你的修改，请核对最新资料后再保存。');
+      } else {
+        setOperatorError(getApiErrorMessage(error, '运营方/管理方保存失败，请重试'));
+      }
+    } finally {
+      sending.current = false;
+      setOperatorSaving(false);
+    }
+  };
+  useEffect(() => {
+    if (!operatorTouched) setOperatorInput(savedOperator);
+  }, [operatorTouched, savedOperator]);
   return (
     <main className="mx-auto min-w-0 max-w-3xl space-y-4 p-3 [overflow-wrap:anywhere] sm:p-6">
       <Link className="text-primary text-sm" to="/delivery/tickets/delivery">
@@ -275,13 +332,23 @@ export default function ProjectAssociationPage() {
             )}
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle className="min-w-0 text-lg leading-snug">
-                {q.data.gridAssociation ? '关联项目和子系统' : '关联合同与项目'}
+                {q.data.gridAssociation
+                  ? operatorRequired ? '关联项目和调试准备' : '关联项目和子系统'
+                  : '关联合同与项目'}
               </CardTitle>
               {q.data.job.state === 'voided' ? (
                 <Badge className="border-transparent bg-red-100 text-red-700">已作废</Badge>
+              ) : q.data.job.state === 'complete' && missingGuide.length ? (
+                <Badge className="border-transparent bg-amber-100 text-amber-700">
+                  已关联项目，待补齐：{missingGuide.join('、')}
+                </Badge>
               ) : q.data.job.state === 'complete' ? (
                 <Badge className="border-transparent bg-emerald-100 text-emerald-700">
                   {q.data.gridAssociation ? '项目已关联' : '已完成'}
+                </Badge>
+              ) : operatorRequired && missingGuide.length ? (
+                <Badge className="border-transparent bg-amber-100 text-amber-700">
+                  待补齐：{missingGuide.join('、')}
                 </Badge>
               ) : (
                 <Badge className="border-transparent bg-amber-100 text-amber-700">待关联项目</Badge>
@@ -290,6 +357,29 @@ export default function ProjectAssociationPage() {
             <CardDescription>
               {q.data.ticketNo} · 办理人：{q.data.job.name}
             </CardDescription>
+            {q.data.job.state !== 'voided' && !!missingGuide.length && (
+              <section
+                aria-label={operatorRequired ? '调试资料待补项' : '关联资料待补项'}
+                className="rounded-lg border bg-muted/40 p-3 text-sm"
+              >
+                <h2 className="font-medium">
+                  {operatorRequired ? '调试资料待补项' : '关联资料待补项'}
+                </h2>
+                <ul className="mt-2 space-y-1" data-testid="association-missing-fields">
+                  {missingGuide.map(field => (
+                    <li key={field} className="flex items-center gap-2">
+                      <span aria-hidden="true">•</span>
+                      <span>{field}</span>
+                    </li>
+                  ))}
+                </ul>
+                {operatorRequired && (
+                  <p className="mt-2 text-muted-foreground">
+                    三项齐备后调试执行才会推送；子系统可先在下方关联并保存。
+                  </p>
+                )}
+              </section>
+            )}
           </CardHeader>
           <CardContent className="space-y-5 p-4 pt-0 sm:p-6 sm:pt-0">
             {q.data.canComplete && (
@@ -460,6 +550,66 @@ export default function ProjectAssociationPage() {
                   prepareMode createdReference={createdSubsystemId} createdName={createdSubsystemName} />
               </>
             )}
+            {((q.data.canComplete && operatorRequired) || q.data.job.state === 'complete') && (
+              <section aria-label="运营方/管理方" className="space-y-3 rounded-lg border p-4 text-sm">
+                <h2 className="font-medium">运营方/管理方</h2>
+                {externalDebugProviderMode && (
+                  <p className="text-muted-foreground">
+                    当前调试服务商来自外部施工管理系统，由项目经理代为填写运营方/管理方。
+                  </p>
+                )}
+                {q.data.job.state === 'complete' && (
+                  <p>
+                    已保存：<span className="[overflow-wrap:anywhere]">{savedOperator || '未填写'}</span>
+                  </p>
+                )}
+                {operatorEditable ? (
+                  <>
+                    <Label htmlFor="association-operator-info">
+                {q.data.canComplete && operatorRequired ? '运营方/管理方（必填）' : '运营方/管理方'}
+                    </Label>
+                    <Input
+                      id="association-operator-info"
+                      aria-invalid={q.data.canComplete && operatorRequired && !operatorValid ? true : undefined}
+                      aria-describedby={operatorError ? 'association-operator-error' : undefined}
+                      className="min-h-11"
+                      maxLength={2000}
+                      placeholder="请填写运营方/管理方"
+                      value={operatorInput}
+                      disabled={operatorSaving || busy || creating !== null}
+                      onChange={(event) => {
+                        setOperatorInput(event.target.value);
+                        setOperatorTouched(true);
+                        setOperatorError('');
+                      }}
+                    />
+                    {q.data.canComplete && operatorRequired && !operatorValid && (
+                      <p className="text-destructive">请填写运营方/管理方，去除首尾空格后不超过2000字。</p>
+                    )}
+                    {canEditOperator && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="min-h-11"
+                        disabled={!operatorDirty || !operatorValid || operatorSaving || busy || creating !== null}
+                        onClick={() => void saveOperator()}
+                      >
+                        {operatorSaving ? '正在保存…' : '保存运营方/管理方'}
+                      </Button>
+                    )}
+                  </>
+                ) : (
+                  <p className="min-h-11 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                    {savedOperator || '未填写'}
+                  </p>
+                )}
+                {operatorError && (
+                  <p id="association-operator-error" role="alert" className="text-destructive">
+                    {operatorError}
+                  </p>
+                )}
+              </section>
+            )}
             {q.data.job.state === 'voided' ? (
               <div
                 role="alert"
@@ -499,18 +649,24 @@ export default function ProjectAssociationPage() {
             ) : q.data.job.state === 'voided' ? null : q.data.canComplete ? (
               <>
                 <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
-                  <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9" disabled={!choice || busy || creating !== null} onClick={async () => {
-                    if (!choice || sending.current) return;
+                  <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9" disabled={!choice || (operatorRequired && !operatorValid) || busy || creating !== null} onClick={async () => {
+                    if (!choice || sending.current || (operatorRequired && !operatorValid)) return;
                     sending.current = true;
                     setBusy(true);
                     setMessage('');
                     try {
                       await http.post(api + '/' + id + '/complete', {
                         projectRecordId: choice.id,
+                        operatorInfo: operatorRequired ? trimmedOperator : '',
                         revision: q.data.revision,
                       });
                       setMessage('关联成功，项目已自动回填工单');
                       await refreshAssociation();
+                      const latest = await http.get<{ missingFields?: string[]; operatorRequired?: boolean; }>(api + '/' + id);
+                      if ((latest.data.operatorRequired === true) &&
+                        (latest.data.missingFields ?? []).includes('关联子系统')) {
+                        setMessage('项目已回填，请继续关联子系统。');
+                      }
                     } catch (e) {
                       const status = (e as { response?: { status?: number } }).response?.status;
                       if (status === 409) {

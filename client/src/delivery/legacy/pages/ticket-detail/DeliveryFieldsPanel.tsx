@@ -504,7 +504,19 @@ function DeliveryFieldsForm({
                   />
                 )}
               </div>
-              <ReadField label="运营方/管理方" value={document.values.operatorInfo || '待调试服务商填写'} />
+              <ReadField label="运营方/管理方" value={document.values.operatorInfo || (
+                ticket.dispatchMode === 'none' ? '无需填写' : (
+                  <>
+                    待调试服务商填写
+                    <Link
+                      className="ml-2 text-primary hover:underline"
+                      to={'/delivery/associate/' + ticket.id}
+                    >
+                      去关联
+                    </Link>
+                  </>
+                )
+              )} />
               {input('parkingContact', '现场联系人')}
               {input('parkingContactPhone', '现场联系人联系方式')}
             </CardContent>

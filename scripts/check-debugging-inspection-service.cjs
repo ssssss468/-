@@ -63,16 +63,16 @@ async function rejects(promise, pattern) { await assert.rejects(promise, pattern
 
 function fixture(options = {}) {
   const row = {
-    id:'order-1',ticketType:'delivery',currentNode:'debugging',status:'pending_debugging',
+    id:'order-1',ticketType:'delivery',currentNode:'debugging',status:'pending_debugging',projectId:options.projectId ?? 'project-1',
     handlerStaffId:'11111111-1111-4111-8111-111111111111',deliveryRevision:0,updatedAt:new Date(now),
     constructionExecution:options.constructionExecution ?? construction.constructionStateSchema.parse({}),
   };
   const fieldDoc = {
-    ticketId:row.id,revision:0,contractId:null,contractNo:null,projectId:'project-1',projectName:'隔离验收项目',
+    ticketId:row.id,revision:0,contractId:null,contractNo:null,projectId:options.projectId ?? 'project-1',projectName:'隔离验收项目',
     projectAddress:'测试地址',projectManagerName:null,erpOrderNo:null,needConstruction:options.needConstruction ?? true,
     debugMode:options.debugMode ?? 'onsite',surveyTicketNo:null,materialRows:[],surveyAttachments:[],
     source:delivery.contractDeliverySourceSchema.parse({acceptanceRequirement:'online'}),
-    values:delivery.deliveryFieldValuesSchema.parse({debugStaffId:'11111111-1111-4111-8111-111111111111',constructionStaffId:'22222222-2222-4222-8222-222222222222',subsystemIds:[subsystemId]}),
+    values:delivery.deliveryFieldValuesSchema.parse({debugStaffId:'11111111-1111-4111-8111-111111111111',constructionStaffId:'22222222-2222-4222-8222-222222222222',subsystemIds:options.subsystemIds ?? [subsystemId],operatorInfo:options.operatorInfo ?? '历史运营方'}),
     subsystems:options.subsystems ?? [subsystem],missingFields:[],
   };
   const activeVisit = {departedAt:null,at:now,longitude:113,latitude:23,address:'隔离测试地址',staffId:'11111111-1111-4111-8111-111111111111',userId:'worker',outAt:null,outFile:null,signFile:null};
