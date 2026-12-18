@@ -65,7 +65,7 @@ const TicketDetailPage = ({ mobileBackTo }: { mobileBackTo?: string } = {}) => {
         className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-primary"
       >
         <ArrowLeft className="h-4 w-4" />
-        {mobileBackTo ? '返回全部工单' : '返回工单列表'}
+        {mobileBackTo ? '返回我的工单' : '返回工单列表'}
       </Link>
 
       {!id ? (

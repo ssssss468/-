@@ -26,7 +26,7 @@ export default function MobileClientEntryPage() {
           </div>}
         </div>
         {account?.error && <p role="alert" className="mt-3 text-sm text-destructive">{account.error}</p>}
-        <p className="mt-3 text-base text-muted-foreground">{manages ? '创建服务工单，查看全部工单。' : '创建服务工单，查看和办理我的工单。'}</p>
+        <p className="mt-3 text-base text-muted-foreground">{manages ? '创建服务工单，查看我的工单。' : '创建服务工单，查看和办理我的工单。'}</p>
       </header>
       <nav aria-label="客户端入口" className="space-y-4">
         <Link to="/delivery/m/create" className="flex min-h-28 items-center gap-4 rounded-2xl border border-border bg-background p-5 text-foreground shadow-sm transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
@@ -36,7 +36,7 @@ export default function MobileClientEntryPage() {
         </Link>
         <Link to="/delivery/m" className="flex min-h-28 items-center gap-4 rounded-2xl border border-border bg-background p-5 text-foreground shadow-sm transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-primary"><ClipboardList className="size-6" aria-hidden /></span>
-          <span className="min-w-0 flex-1"><span className="block text-lg font-semibold">{manages ? '全部工单' : '我的工单'}</span><span className="mt-1 block text-sm text-muted-foreground">{manages ? '查看全部工单与本人任务' : '查看本人任务，继续办理工单'}</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-lg font-semibold">我的工单</span><span className="mt-1 block text-sm text-muted-foreground">{manages ? '查看我的工单与本人任务' : '查看本人任务，继续办理工单'}</span></span>
           <ArrowRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
         </Link>
       </nav>
