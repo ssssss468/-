@@ -102,7 +102,7 @@ function mappedValues(payload: Record<string, unknown>, identity: ApprovalIdenti
     '艾服务订单编号': identity.licenseCode,
     '艾服务申请人': identity.applyUserName,
     '艾服务单据创建时间日期': identity.createdAt?.toISOString(),
-    '艾服务申请人所属部门/单位信息': payload.applicant_department_name ?? payload.applicant_organization ?? payload.applicant_unit_name,
+    '艾服务申请人所属部门/单位信息': payload.applicant_organization ?? payload.applicant_unit_name ?? '内部人员',
     '部门': payload.applicant_department_ids ?? payload.applicant_department_id,
     '经销商名称': payload.applicant_dealer_name ?? payload.dealer_name,
     '艾服务申请人联系方式': payload.applicant_phone ?? payload.apply_user_phone ?? payload.applicant_contact,
