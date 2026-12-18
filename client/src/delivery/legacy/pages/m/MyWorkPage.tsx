@@ -11,7 +11,7 @@ import {mobileTaskProgress} from '@shared/delivery-source/mobile-task-progress';
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@client/src/delivery/legacy/components/ui/dialog';
 import AcceptanceExecutionPanel from './components/AcceptanceExecutionPanel';
 import {useEffect,useRef,useState} from 'react';import {Link,useNavigate,useParams,useSearchParams} from 'react-router-dom';import {useQuery,useQueryClient} from '@tanstack/react-query';import {axiosForBackend as http} from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';import type {TicketDetail} from '@shared/delivery-source/api.interface';import {Button} from '@client/src/delivery/legacy/components/ui/button';import {Input} from '@client/src/delivery/legacy/components/ui/input';import BriefingPanel from './components/BriefingPanel';import ConstructionExecutionPanel from '../ticket-detail/ConstructionExecutionPanel';import DebuggingExecutionPanel from './components/DebuggingExecutionPanel';import {getErrorMessage} from '@client/src/delivery/legacy/utils/api-error';
-interface Work{ sceneLabel?:string;sceneId?:string;id:string;ticketNo:string;projectName:string|null;serviceAddress:string|null;createdAt:string;tasks:{id:string;label:string;complete?:boolean;progress?:string;skipped?:boolean}[];context:TicketDetail;info?:MobileWorkInfo; }
+interface Work{ sceneLabel?:string;sceneId?:string;id:string;ticketNo:string;projectName:string|null;serviceAddress:string|null;createdAt:string;tasks:{id:string;label:string;complete?:boolean;progress?:string;skipped?:boolean}[];context:TicketDetail;info?:MobileWorkInfo;viewOnly?:boolean;availableActions?:string[]; }
 interface MobileIdentity {userId:string;staffId:string|null;staffName:string|null;canManage:boolean;}
 const LIST_PAGE_SIZE=30;
 const visibleWork=(work:Work):Work=>({...work,tasks:work.tasks.filter(task=>!task.skipped)});
@@ -96,7 +96,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
  },[id,keyword,project,address,filterType,progress,params,setParams]);
  const info=params.get('view')==='info';
  useEffect(()=>{scrollPage.current?.scrollTo({top:0});},[id,info]);
- const list=identityReady&&!query.isError&&Array.isArray(query.data)?query.data.map(visibleWork).filter(w=>w.tasks.length):[];
+ const list=identityReady&&!query.isError&&Array.isArray(query.data)?query.data.map(visibleWork).filter(w=>w.tasks.length||w.viewOnly):[];
  const work=identityReady&&!query.isError&&query.data&&!Array.isArray(query.data)?visibleWork(query.data):null;
  const selected=work?preferredTask(work.tasks,task,category):undefined;
  const unavailableTask=!!work&&(task?!work.tasks.some(item=>item.id===task):!!category&&!work.tasks.some(item=>belongs(item.id,category)));
@@ -139,6 +139,11 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
  const activeFilters=[keyword,project,address,filterType?`任务类型 ${taskTypeLabel}`:'',progress].filter(Boolean);
  function reset(){setKeyword('');setProject('');setAddress('');setFilterType('');setProgress('');setExpanded(false);}
  const roles=groups.filter(([group])=>work?.tasks.some(t=>belongs(t.id,group)));
+ const availableActions:string[]=work?.availableActions??[];
+ const canReviewConstruction=availableActions.includes('construction:review');
+ const canTransfer=availableActions.includes('construction:transfer')||availableActions.includes('debugging:transfer');
+ const canExecuteDebugging=availableActions.includes('debugging:execute');
+ const debuggingPanelShown=!info&&selected?.id==='debugging'&&!selected.label.startsWith('协助调试');
  const summary=(w:Work)=><>
    <h2 className="text-base font-semibold">{w.projectName||'未关联项目'}</h2>
    <p className="text-xs text-muted-foreground">{w.ticketNo}{review&&w.sceneLabel&&` · ${w.sceneLabel}`}</p>
@@ -212,10 +217,11 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
        {w.tasks.length>0&&<ul className="space-y-2 border-y py-3 text-sm">{w.tasks.map(t=><li key={t.id} className="flex items-center justify-between gap-2">
          <span>{t.label}</span><span className={t.complete?'text-emerald-700':'text-primary'}>{t.progress||(t.complete?'已完成':'—')}</span>
        </li>)}</ul>}
-       {w.tasks.length===0&&manages&&<p className="text-sm text-muted-foreground">非本人工单，可查看工单信息。</p>}
-       <div className="relative z-20 grid grid-cols-2 gap-3 pt-1">
+       {w.tasks.length===0&&w.viewOnly&&<p className="text-sm text-muted-foreground">组内可见：仅可查看工单信息，办理面板仅对任务经办人开放</p>}
+       {w.tasks.length===0&&!w.viewOnly&&manages&&<p className="text-sm text-muted-foreground">非本人工单，可查看工单信息。</p>}
+       <div className={'relative z-20 grid gap-3 pt-1 '+(w.viewOnly?'grid-cols-1':'grid-cols-2')}>
          <Button variant="outline" asChild><Link to={workLink(w.id,true)}>查看详情</Link></Button>
-         <Button asChild><Link to={workLink(w.id)}>查看任务</Link></Button>
+         {!w.viewOnly&&<Button asChild><Link to={workLink(w.id)}>查看任务</Link></Button>}
        </div>
      </article>)}
      {filtered.length>visibleList.length&&<Button variant="outline" className="w-full" disabled={query.isFetching} onClick={()=>setListLimit(n=>n+LIST_PAGE_SIZE)}>加载更多（已显示 {visibleList.length} / {filtered.length}）</Button>}
@@ -223,11 +229,20 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    {work&&<>{!info&&selected?.label.startsWith('协助调试')?<AssistWorkHoursPanel ticketId={work.id}/>:<>{info?<><WorkInfoDetails work={work} showRecords={false}/><Button asChild className="w-full"><Link to={workLink(work.id)}>查看任务</Link></Button></>:<>
      <section className="work-summary space-y-1">
        {summary(work)}
-       {work.tasks.length===0&&manages&&<p className="text-sm text-muted-foreground">非本人工单：仅可查看工单信息，执行面板仅对任务经办人开放。</p>}
+       {work.tasks.length===0&&work.viewOnly&&<p className="text-sm text-muted-foreground">组内可见：仅可查看工单信息，办理面板仅对任务经办人开放</p>}
+       {work.tasks.length===0&&!work.viewOnly&&manages&&<p className="text-sm text-muted-foreground">非本人工单：仅可查看工单信息，执行面板仅对任务经办人开放。</p>}
        {work.tasks.length>0&&<details key={work.id}><summary className="flex cursor-pointer items-center justify-between border-t text-sm text-primary">查看详情与交底资料<ChevronDown size={16}/></summary>
          <WorkInfoDetails work={work} compact showRecords={false}/>
        </details>}
      </section>
+     {(canReviewConstruction||canTransfer)&&<nav aria-label="可办理操作" className="flex flex-wrap items-start gap-2">
+       {canReviewConstruction&&<Button variant="outline" asChild><Link to={'/delivery/construction-review/'+work.id}>施工审核</Link></Button>}
+       {canTransfer&&<div className="space-y-1">
+         <Button variant="outline" onClick={()=>toast.info('请联系管理员在 PC 端转派')}>转派</Button>
+         <p className="text-xs text-muted-foreground">请联系管理员在 PC 端转派</p>
+       </div>}
+     </nav>}
+     {canExecuteDebugging&&!debuggingPanelShown&&<DebuggingExecutionPanel key={work.id} onGuardChange={setGuard} ticketId={work.id} readOnly={!!work.viewOnly} reviewSceneId={work.sceneId??review?.sceneId}/>}
      {roles.length>1&&<Tabs value={groups.find(([group])=>belongs(selected?.id??'',group))?.[0]||''} onValueChange={group=>requestLeave(()=>setTask((work.tasks.find(t=>belongs(t.id,group)&&!t.complete)??work.tasks.find(t=>belongs(t.id,group)))?.id||''))}><TabsList aria-label="本工单本人负责的任务" className="flex h-auto flex-wrap gap-1">{roles.map(([group,label])=><TabsTrigger key={group} value={group}>{label}</TabsTrigger>)}</TabsList></Tabs>}{belongs(selected?.id??'','construction')&&work.tasks.filter(t=>belongs(t.id,'construction')).length>1&&<nav className="flex flex-wrap gap-2" aria-label="本人施工环节">{work.tasks.filter(t=>belongs(t.id,'construction')).map(t=><Button key={t.id} size="sm" variant={selected?.id===t.id?'default':'outline'} onClick={()=>t.id!==selected?.id&&requestLeave(()=>setTask(t.id))}>{t.label}</Button>)}</nav>}{['briefing','signature'].includes(selected?.id??'')&&<BriefingPanel key={selected?.id} purpose={selected?.id==='signature'?'signature':'briefing'} ticketId={work.id} reviewSceneId={work.sceneId??review?.sceneId} reviewRole={review?.role}/>} {selected?.id==='construction'&&<ConstructionExecutionPanel key={work.id} onGuardChange={setGuard} ticket={work.context} reviewSceneId={work.sceneId??review?.sceneId} reviewGps={review?.gps}/>} {selected?.id==='acceptance'&&<AcceptanceExecutionPanel key={work.id} onGuardChange={setGuard} ticketId={work.id} managerView={!!review} readOnly={!!review}/>} {selected?.id==='debugging'&&selected.label.startsWith('协助调试')?<AssistWorkHoursPanel ticketId={work.id}/>:selected?.id==='debugging'&&<DebuggingExecutionPanel key={work.id} onGuardChange={setGuard} ticketId={work.id} reviewSceneId={work.sceneId??review?.sceneId}/>}</>}<WorkSubmissionRecords info={work.info}/></>}</>}</main>;}
 
 

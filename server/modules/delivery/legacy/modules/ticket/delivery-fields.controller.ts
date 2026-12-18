@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Param, Post, Put, Req, Query } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Header, Param, Post, Put, Req, Query } from '@nestjs/common';
 import { CanRole, NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import type { DeliveryFieldDocument, DeliverySubsystem } from '@shared/delivery-source/api.interface';
@@ -7,11 +7,12 @@ import { DeliverySurveyApprovalService } from '../../../survey-approval.service'
 import { ErpContractService } from '../../../erp-contract.service';
 import { SaveContractDeliverySourceDto, SaveDeliveryFieldsDto } from './delivery-fields.dto';
 import { SubsystemAssociationService } from './subsystem-association.service';
+import { DeliveryPermissionService } from '../settings/delivery-permission.service';
 
 @Controller(['api/delivery-migrated/delivery', 'openapi/employee/delivery-migrated/delivery'])
 @NeedLogin()
 export class DeliveryFieldsController {
-  constructor(private readonly fields: DeliveryFieldsService, private readonly surveyApprovals: DeliverySurveyApprovalService, private readonly erpContracts: ErpContractService, private readonly associations: SubsystemAssociationService) {}
+  constructor(private readonly fields: DeliveryFieldsService, private readonly surveyApprovals: DeliverySurveyApprovalService, private readonly erpContracts: ErpContractService, private readonly associations: SubsystemAssociationService, private readonly permission: DeliveryPermissionService) {}
 
   @Get('tickets/:id/subsystem-association')
   association(@Param('id') id: string, @Req() req: Request, @Query() query: { search?: string; cursor?: string; pageSize?: string }) {
@@ -97,13 +98,20 @@ export class DeliveryFieldsController {
   }
 
   @Put('tickets/:id/construction-provider')
-  @CanRole(['aiservice_admin','delivery_manager'])
-  transferConstruction(
+  async transferConstruction(
     @Param('id') id: string,
     @Body('staffId') staffId: string,
     @Body('revision') revision: number,
     @Req() req: Request,
   ) {
+    const manages = !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
+    if (!manages) {
+      const actorStaffId = await this.permission.resolveStaffIdByUserId(req.userContext.userId);
+      const perms = await this.permission.permissionsForStaff(actorStaffId, req.userContext.roles);
+      if (!perms.has('delivery_construction:transfer')) {
+        throw new ForbiddenException('仅管理员或具备施工工单转派权限的人员可转派');
+      }
+    }
     return this.fields.transferConstruction(id, String(staffId ?? ''), Number(revision), req.userContext.userId);
   }
 

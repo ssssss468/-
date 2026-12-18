@@ -117,6 +117,62 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const dlyDeliveryRolePermission = pgTable("dly_delivery_role_permission", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  roleId: uuid("role_id").notNull(),
+  permissionCode: varchar("permission_code", { length: 64 }).notNull(),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  uniqueIndex("dly_delivery_role_permission_role_id_permission_code_key").on(table.roleId, table.permissionCode),
+]);
+
+export const dlyDeliveryRoleMember = pgTable("dly_delivery_role_member", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  roleId: uuid("role_id").notNull(),
+  staffId: uuid("staff_id").notNull(),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  uniqueIndex("dly_delivery_role_member_role_id_staff_id_key").on(table.roleId, table.staffId),
+]);
+
+export const dlyDeliveryRole = pgTable("dly_delivery_role", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  code: varchar("code", { length: 64 }).notNull().unique(),
+  name: varchar("name", { length: 100 }).notNull(),
+  builtin: boolean("builtin").notNull().default(false),
+  remark: varchar("remark", { length: 200 }).notNull(),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  uniqueIndex("dly_delivery_role_code_key").on(table.code),
+]);
+
 export const serviceReadCache = pgTable("service_read_cache", {
   id: uuid("id").primaryKey().defaultRandom(),
   cacheKey: text("cache_key").notNull().unique(),
@@ -715,6 +771,9 @@ export const aiserviceCustomerSmsTable = aiserviceCustomerSms;
 export const dlyContactTable = dlyContact;
 export const dlyContractTable = dlyContract;
 export const dlyCustomerTable = dlyCustomer;
+export const dlyDeliveryRoleTable = dlyDeliveryRole;
+export const dlyDeliveryRoleMemberTable = dlyDeliveryRoleMember;
+export const dlyDeliveryRolePermissionTable = dlyDeliveryRolePermission;
 export const dlyDeviceTable = dlyDevice;
 export const dlyDictItemTable = dlyDictItem;
 export const dlyDirectoryMapTable = dlyDirectoryMap;

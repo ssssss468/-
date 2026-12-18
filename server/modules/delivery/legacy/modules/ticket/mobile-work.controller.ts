@@ -1,6 +1,6 @@
 import { Controller, ForbiddenException, Get, Header, Inject, Param, Req, Optional } from '@nestjs/common';
 import { DRIZZLE_DATABASE, NeedLogin, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { Request } from 'express';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { staff, ticket } from '../../database/schema';
@@ -14,6 +14,9 @@ import { completedAssistTickets } from './mobile-work.assist';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { DebugReadinessService } from '../../../debug-readiness.service';
 import { mapConcurrent } from '../../../map-concurrent';
+import { DeliveryPermissionService } from '../settings/delivery-permission.service';
+
+const MANAGER_ROLES = ['aiservice_admin', 'delivery_manager'];
 
 export { mobileTasks } from './mobile-work.tasks';
 
@@ -27,8 +30,44 @@ export class MobileWorkController {
     private readonly fields: DeliveryFieldsService,
     private readonly acceptance: AcceptanceExecutionService,
     private readonly debugging: DebuggingExecutionService,
+    private readonly permission: DeliveryPermissionService,
     @Optional() private readonly readiness?: DebugReadinessService,
   ) {}
+
+  private viewScopeFor(row: TicketRow, perms: Set<string>): boolean {
+    if (row.ticketType !== 'delivery') return false;
+    if (row.needConstruction && perms.has('delivery_construction:view_all')) {
+      return true;
+    }
+    return perms.has('delivery_debugging:view_all');
+  }
+
+  private availableActions(row: TicketRow, perms: Set<string>): string[] {
+    if (row.ticketType !== 'delivery') return [];
+    const actions: string[] = [];
+    if (
+      row.currentNode === 'construction' &&
+      perms.has('delivery_construction:review')
+    ) {
+      actions.push('construction:review');
+    }
+    if (
+      row.needConstruction &&
+      perms.has('delivery_construction:transfer')
+    ) {
+      actions.push('construction:transfer');
+    }
+    if (
+      row.currentNode === 'debugging' &&
+      perms.has('delivery_debugging:execute_any')
+    ) {
+      actions.push('debugging:execute');
+    }
+    if (perms.has('delivery_debugging:transfer')) {
+      actions.push('debugging:transfer');
+    }
+    return actions;
+  }
 
   private async tasks(row: TicketRow, actor: string, user: string) {
     if (row.ticketType !== 'delivery') return [];
@@ -63,6 +102,10 @@ export class MobileWorkController {
   async list(@Req() req: Request) {
     const user = req.userContext.userId;
     const actor = await this.briefing.actor(user) ?? '';
+    const perms = await this.permission.permissionsForStaff(
+      actor || null,
+      req.userContext.roles,
+    );
     const acceptanceIds = await this.acceptance.candidateIds(user, actor);
     const assigned = actor ? [
       eq(ticket.handlerStaffId, actor),
@@ -70,9 +113,20 @@ export class MobileWorkController {
       sql`${ticket.deliveryFields}->>'debugStaffId'=${actor}`,
       sql`${ticket.deliveryFields}->>'assistDebugStaffId'=${actor}`,
     ] : [];
-    // 管理员与非管理员共用同一页面：管理员看到全部交付工单（上限200条按创建时间倒序），普通用户仅本人关联工单。
-    const manages = !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
-    const scope = manages ? undefined : (or(...assigned, ...(acceptanceIds.length ? [inArray(ticket.id, acceptanceIds)] : [])) ?? sql`false`);
+    // 管理员与非管理员共用同一页面：管理员看到全部交付工单（上限200条按创建时间倒序），普通用户仅本人关联工单或有权限的工单域。
+    const manages = !!req.userContext.roles?.some(role => MANAGER_ROLES.includes(role));
+    const viewAllDebugging = perms.has('delivery_debugging:view_all');
+    const viewAllConstruction = perms.has('delivery_construction:view_all');
+    const conditions: SQL[] = [...assigned];
+    if (acceptanceIds.length) {
+      conditions.push(inArray(ticket.id, acceptanceIds));
+    }
+    if (!manages && viewAllConstruction) {
+      conditions.push(sql`${ticket.needConstruction} = true`);
+    }
+    const scope = manages || viewAllDebugging
+      ? undefined
+      : (conditions.length ? or(...conditions) : sql`false`);
     const rows = await this.db.select().from(ticket).where(
       and(eq(ticket.ticketType, 'delivery'), scope),
     ).orderBy(desc(ticket.createdAt)).limit(200);
@@ -86,7 +140,7 @@ export class MobileWorkController {
       if(acceptance)tasks.push(acceptance);
       return {row,tasks};
     });
-    const visible=projected.filter(item=>manages||item.tasks.length);
+    const visible=projected.filter(item=>manages||item.tasks.length||this.viewScopeFor(item.row, perms));
     if(!visible.length)return [];
     const items=await this.support.mapTicketItems(visible.map(item=>item.row),{includeReadiness:false});
     return visible.map(({row,tasks},index)=>{
@@ -113,10 +167,17 @@ export class MobileWorkController {
     const user = req.userContext.userId;
     const actor = await this.briefing.actor(user) ?? '';
     const row = await this.support.getTicketOrThrow(id);
-    const manages = !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
+    const perms = await this.permission.permissionsForStaff(
+      actor || null,
+      req.userContext.roles,
+    );
+    const manages = !!req.userContext.roles?.some(role => MANAGER_ROLES.includes(role));
     const tasks = await this.tasks(row, actor, user);
-    // 统一页面：管理员可只读查看非本人工单（任务列表为空时前端只展示工单概览与详情）。
-    if (!tasks.length && !manages) throw new ForbiddenException('未获分配本工单任务');
+    const viewScope = this.viewScopeFor(row, perms);
+    // 统一页面：管理员与有查看权限的人员可只读查看非本人工单（任务列表为空时前端只展示工单概览与详情）。
+    if (!tasks.length && !manages && !viewScope) throw new ForbiddenException('未获分配本工单任务');
+    const viewOnly = !tasks.length && !manages && viewScope;
+    const availableActions = this.availableActions(row, perms);
 
     const doc = await this.fields.get(id);
     const readiness = this.readiness && row.currentNode === 'debugging' ? await this.readiness.inspect(row) : null;
@@ -132,6 +193,8 @@ export class MobileWorkController {
       serviceAddress: doc.values.serviceAddress || row.serviceAddress,
       createdAt: row.createdAt.toISOString(),
       tasks,
+      viewOnly,
+      availableActions,
       info: mobileWorkInfo(row, doc, staffNames, {
         debugging,
         canViewAcceptanceFiles: tasks.some(({ id }) => id === 'acceptance'),
