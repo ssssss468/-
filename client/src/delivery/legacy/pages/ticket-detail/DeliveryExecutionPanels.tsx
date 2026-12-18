@@ -13,14 +13,14 @@ function ExecutionStatusNotice({
   description,
   retry,
 }: {
-  title: string;
+  title?: string;
   status: 'pending' | 'error' | 'skipped';
   description: string;
   retry?: () => void;
 }) {
   return (
     <section className="min-w-0 space-y-2 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
-      <h3 className="font-semibold">{title}</h3>
+      {title ? <h3 className="font-semibold">{title}</h3> : null}
       <p className={status === 'error' ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>
         {status === 'skipped' ? `无需办理 · ${statusText(status)}` : statusText(status)}
       </p>
@@ -56,7 +56,6 @@ export function DeliveryExecutionPanels({
     if (ticket.needConstruction === false) {
       return (
         <ExecutionStatusNotice
-          title="施工执行情况"
           status="skipped"
           description="本工单无需施工，施工执行区不承载资料。"
         />
@@ -65,7 +64,6 @@ export function DeliveryExecutionPanels({
     if (ticket.needConstruction !== true) {
       return (
         <ExecutionStatusNotice
-          title="施工执行情况"
           status="pending"
           description="施工要求尚未确认，工单关联项目后更新执行状态。"
         />
