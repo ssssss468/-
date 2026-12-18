@@ -381,6 +381,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
   async materializeExternalStaff(person: ProviderContactCandidate, database: PostgresJsDatabase = this.db) {
     if (person.staffRecord) {
       await this.directory.syncStaffRecords([person.staffRecord], database);
+      await database.update(staff).set({ name: person.name, providerId: person.providerId, status: 'active', platformUserId: person.userId ?? null, updatedAt: new Date() })
+        .where(eq(staff.id, person.id));
     } else {
       await database.insert(serviceProvider).values({
         id: person.providerId, providerNo: 'BASE-' + person.providerKey,

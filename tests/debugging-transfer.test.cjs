@@ -313,13 +313,12 @@ test('外派选项和派单联系人共用A1准入/A5启用及服务商归属规
   assert.deepEqual((await state.service.externalInfo(id, requestId, 'construction-group')).options, []);
 });
 
-test('选项展示后准入撤销、联系人停用/移除或正式账号停用，提交实时复查并保持原工单和待办', async () => {
+test('选项展示后准入撤销、联系人停用/移除实时复查；正式账号停用按启用联系人可用', async () => {
   const changes = [
     state => { state.directory.providers[0].fields['准入状态'] = '待审批'; },
     state => { state.directory.providers = []; },
     state => { state.directory.contacts[0].fields['角色状态'] = '停用'; },
     state => { state.directory.contacts = []; },
-    state => { state.directory.staff[0].fields['状态'] = '离岗'; },
   ];
   for (const change of changes) {
     const state = fixture();
@@ -332,6 +331,14 @@ test('选项展示后准入撤销、联系人停用/移除或正式账号停用�
     assert.equal(state.messages.length, 1);
     assert.deepEqual((await state.service.externalInfo(id, requestId, 'construction-group')).options, []);
   }
+
+  const inactiveAccount = fixture();
+  const inactiveRequest = await inactiveAccount.service.requestExternal(id, { revision: 0 }, 'source', false);
+  inactiveAccount.directory.staff[0].fields['状态'] = '离岗';
+  await inactiveAccount.service.completeExternal(id, inactiveRequest.requestId, completeInput(), 'construction-group');
+  assert.equal(inactiveAccount.data.dly_ticket[0].deliveryFields.debugStaffId, external);
+  assert.equal(inactiveAccount.data.dly_ticket[0].handlerStaffId, external);
+  assert.equal(inactiveAccount.data.dly_staff.find(person => person.id === external).status, 'active');
 });
 
 test('外部资料读取失败必须报错，不回退本地active缓存或部分提交', async () => {
