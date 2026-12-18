@@ -39,8 +39,6 @@ export type ExternalDebugTransfer = {
 };
 type Job = {
   ticketId: string; staffId: string; operator: string;
-  /** Explicit reassignment always notifies the selected person, even while preparation fields remain incomplete. */
-  forcePersonal?: boolean;
   /** 缺省为调试服务商任务通知；assist = 协助调试服务商通知（同一张卡片通道，仅文案不同）。 */
   kind?: 'assist' | 'reassign' | 'external-transfer' | 'assist-dispatch' | 'construction-transfer' | 'debug-info';
   dispatch?: { requestId: string; assigneeName?: string };
@@ -113,7 +111,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     const [existing] = await tx.select().from(sysParam).where(eq(sysParam.paramKey, paramKey));
     const previous = existing ? JSON.parse(existing.paramValue) as Job : null;
     const job: Job = {
-      ticketId, staffId, operator, kind: 'reassign', forcePersonal: true, state: 'pending', attempts: 0,
+      ticketId, staffId, operator, kind: 'reassign', state: 'pending', attempts: 0,
       ...(previous ? { seq: (previous.seq ?? 0) + 1 } : {}),
     };
     const paramValue = JSON.stringify(job);
@@ -465,7 +463,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
           // 人员已停用/不存在：任务已失效，取消通知。
           job.state = 'cancelled';
         } else if (!person.platformUserId) {
-          if (!isConstructionTransfer && !isDebugPreparationComplete(row) && !job.forcePersonal) {
+          if (!isConstructionTransfer && !isDebugPreparationComplete(row)) {
             const chatId = await providerAssignmentGroup(this.db);
             if (!chatId) throw new Error('服务商确认群未配置，调试准备通知待重试');
             const result = await this.bot.associationCard(chatId, {
@@ -509,7 +507,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
         } else {
           const [receiver] = await this.auth.getBatchLarkUserIds([person.platformUserId]);
           if (!receiver) throw new Error('调试服务商飞书身份未匹配，通知待重试');
-          if (!isConstructionTransfer && !isDebugPreparationComplete(row) && !job.forcePersonal) {
+          if (!isConstructionTransfer && !isDebugPreparationComplete(row)) {
             await this.redirectToPreparation(row, current, job, paramKey, leased);
             return;
           }
