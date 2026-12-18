@@ -16,6 +16,7 @@ import {
   BadRequestException,
   ForbiddenException,
   ConflictException,
+  NotFoundException,
   Optional,
 } from '@nestjs/common';
 import {
@@ -372,9 +373,24 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     return context;
   }
   async get(id: string, user: string, roles: string[]) {
-    const job = await this.job(id);
     const [r] = await this.db.select().from(ticket).where(eq(ticket.id, id));
-    await this.allow(job, user, roles, r);
+    if (!r) throw new NotFoundException('工单不存在或已删除');
+    const [jobRecord] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, key(id)));
+    const job = jobRecord ? (JSON.parse(jobRecord.paramValue) as Job) : null;
+    const isManager = roles.some((role) => ['aiservice_admin', 'delivery_manager'].includes(role));
+    if (job) {
+      await this.allow(job, user, roles, r);
+    } else {
+      // 待办任务缺失（如补齐调试准备卡片直达）时按工单本身授权：管理员、当前调试人员或本单项目负责人。
+      const fallbackValues = readDeliveryFieldValues(r.deliveryFields);
+      let authorized = isManager || await this.debugAssociationAccess(r, user);
+      if (!authorized) {
+        const [actor] = await this.db.select().from(staff)
+          .where(and(staffForEmployee(user), eq(staff.status, 'active'))).limit(1);
+        authorized = !!actor && actor.id === fallbackValues.projectManagerStaffId;
+      }
+      if (!authorized) throw new ForbiddenException('仅本任务办理人或管理人员可办理关联');
+    }
     const [c] = r?.contractId
       ? await this.db
           .select({ docNo: contract.docNo, title: contract.title })
@@ -384,12 +400,18 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const [project] = r?.projectId
       ? await this.db.select().from(serviceProject).where(eq(serviceProject.id, r.projectId))
       : [];
-    const liveGridTask = job.mode === 'grid-preparation' && ['pending', 'complete'].includes(job.state) &&
+    const liveGridTask = job?.mode === 'grid-preparation' && ['pending', 'complete'].includes(job.state ?? '') &&
       !!r && !['cancelled', 'completed', 'closed'].includes(r.status);
-    const associationPermission = liveGridTask && r?.projectId && this.subsystems
-      ? await this.subsystems.preparationPermission(id, user,
-          roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)))
-      : { canEdit: false, lockedReason: '' };
+    // 子系统关联权限始终按工单状态计算：网格准备期、待办缺失或待办完成后，项目负责人都能在本页办理子系统。
+    let associationPermission = { canEdit: false, lockedReason: '' };
+    if (this.subsystems && r.ticketType === 'delivery' &&
+        !['cancelled', 'completed', 'closed'].includes(r.status)) {
+      try {
+        associationPermission = await this.subsystems.preparationPermission(id, user, isManager);
+      } catch {
+        associationPermission = { canEdit: false, lockedReason: '' };
+      }
+    }
     const values = readDeliveryFieldValues(r?.deliveryFields);
     const missingFields = r ? debugPreparationMissing(r) : [];
     const assigned = values.debugStaffId || (r?.currentNode === 'debugging' ? r.handlerStaffId : '');
@@ -404,15 +426,15 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       revision: r?.deliveryRevision,
       projectId: r?.projectId,
       projectName: project?.name ?? null,
-      projectRecordId: job.projectRecordId ?? null,
-      gridPreparation: job.mode === 'grid-preparation',
-      gridAssociation: job.mode === 'grid-preparation',
-      gridStaffId: job.gridStaffId ?? null,
+      projectRecordId: job?.projectRecordId ?? null,
+      gridPreparation: job?.mode === 'grid-preparation',
+      gridAssociation: job?.mode === 'grid-preparation',
+      gridStaffId: job?.gridStaffId ?? null,
       serviceAddress: values.serviceAddress || r?.serviceAddress || '',
       canAssociateSubsystems: associationPermission.canEdit,
       subsystemLockedReason: associationPermission.lockedReason,
-      canCreateProject: liveGridTask && job.state === 'pending' &&
-        (r?.status === 'pending_project' || (job.mode === 'grid-preparation' && r?.status === 'pending_dispatch')),
+      canCreateProject: liveGridTask && job?.state === 'pending' &&
+        (r?.status === 'pending_project' || (job?.mode === 'grid-preparation' && r?.status === 'pending_dispatch')),
       canCreateSubsystem: associationPermission.canEdit,
       canRetry: roles.includes('aiservice_admin'),
       missingFields,
@@ -421,7 +443,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       externalDebugProviderMode: isExternalDebugStaff(assignedPerson),
       canEditOperator: !!r && await this.canEditOperator(r, user,
         roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role))),
-      canComplete: job.state === 'pending' &&
+      canComplete: !!job && job.state === 'pending' &&
         (r?.status === 'pending_project' || (job.mode === 'grid-preparation' && r?.status === 'pending_dispatch')) &&
         ((await this.member(job, user)) ||
         (job.mode === 'grid-preparation' && roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)))),

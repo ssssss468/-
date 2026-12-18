@@ -77,7 +77,7 @@ export default function ProjectAssociationPage() {
     queryFn: async () =>
       (
         await http.get<{
-          job: { state: string; name: string; card: string; cardError?: string; voidReason?: string };
+          job: { state: string; name: string; card: string; cardError?: string; voidReason?: string } | null;
           contractNo?: string;
           contractName?: string;
           ticketNo: string;
@@ -88,6 +88,7 @@ export default function ProjectAssociationPage() {
           projectRecordId?: string;
           projectName?: string;
           canAssociateSubsystems?: boolean;
+          subsystemLockedReason?: string;
           canCreateProject?: boolean;
           canCreateSubsystem?: boolean;
           missingFields?: string[];
@@ -233,7 +234,9 @@ export default function ProjectAssociationPage() {
                   ? operatorRequired ? '关联项目和调试准备' : '关联项目和子系统'
                   : '关联合同与项目'}
               </CardTitle>
-              {q.data.job.state === 'voided' ? (
+              {!q.data.job ? (
+                <Badge className="border-transparent bg-muted text-muted-foreground">待补齐调试准备</Badge>
+              ) : q.data.job.state === 'voided' ? (
                 <Badge className="border-transparent bg-red-100 text-red-700">已作废</Badge>
               ) : q.data.job.state === 'complete' ? (
                 <Badge className="border-transparent bg-emerald-100 text-emerald-700">
@@ -455,12 +458,16 @@ export default function ProjectAssociationPage() {
                 <p>{q.data.projectName || q.data.projectRecordId}</p>
               </section>
             )}
-            {q.data.gridAssociation && q.data.projectRecordId && (
-              <>
-                {q.data.canAssociateSubsystems && (
+            {(q.data.job == null || q.data.gridAssociation || q.data.canAssociateSubsystems || q.data.subsystemLockedReason) && (
+              <section aria-label="关联子系统" className="space-y-3 rounded-lg border p-4 text-sm">
+                <h2 className="font-medium">关联子系统</h2>
+                {!q.data.canAssociateSubsystems && q.data.subsystemLockedReason && (
+                  <p className="text-muted-foreground">{q.data.subsystemLockedReason}</p>
+                )}
+                {q.data.gridAssociation && q.data.projectRecordId && q.data.canAssociateSubsystems && (
                   <Button variant="outline" disabled={creating !== null} onClick={() => setCreating('subsystem')}>新建子系统</Button>
                 )}
-                {creating === 'subsystem' && (
+                {creating === 'subsystem' && q.data.gridAssociation && q.data.projectRecordId && (
                   <GridAssociationCreate key={`subsystem-${id}`} ticketId={id!} revision={q.data.revision}
                     kind="subsystem" projectRecordId={q.data.projectRecordId}
                     onCancel={() => setCreating(null)} onCreated={record => {
@@ -472,9 +479,9 @@ export default function ProjectAssociationPage() {
                 )}
                 <SubsystemAssociationPanel ticketId={id!} readOnly={!q.data.canAssociateSubsystems}
                   prepareMode createdReference={createdSubsystemId} createdName={createdSubsystemName} />
-              </>
+              </section>
             )}
-            {q.data.job.state === 'voided' ? (
+            {q.data.job?.state === 'voided' ? (
               <div
                 role="alert"
                 className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700"
@@ -485,7 +492,7 @@ export default function ProjectAssociationPage() {
                     '该工单已删除或已离开待关联项目状态，此任务不再办理。'}
                 </p>
               </div>
-            ) : q.data.job.card === 'failed' && q.data.job.state === 'pending' && q.data.canRetry ? (
+            ) : q.data.job?.card === 'failed' && q.data.job.state === 'pending' && q.data.canRetry ? (
               <div
                 role="alert"
                 className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700"
@@ -506,11 +513,11 @@ export default function ProjectAssociationPage() {
                 </Button>
               </div>
             ) : null}
-            {q.data.job.state === 'complete' ? (
+            {q.data.job?.state === 'complete' ? (
               <p className="text-sm text-muted-foreground">
                 {q.data.gridAssociation ? '项目已自动回填工单，请继续核对并保存子系统关联。' : '已关联并自动回填工单。'}
               </p>
-            ) : q.data.job.state === 'voided' ? null : q.data.canComplete ? (
+            ) : q.data.job?.state === 'voided' ? null : q.data.job == null ? null : q.data.canComplete ? (
               <>
                 <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
                   <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9" disabled={!choice || (operatorRequired && !operatorValid) || busy || creating !== null} onClick={async () => {
