@@ -334,11 +334,16 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     } catch { /* Persistent pending jobs remain available for the next retry. */ }
     finally { this.running = false; }
   }
-  private async preparationTargetId(current: ReturnType<typeof readDeliveryFieldValues>) {
+  private async preparationTargetId(current: ReturnType<typeof readDeliveryFieldValues>, staffId?: string) {
     const assignedStaffId = current.debugStaffId;
     if (!assignedStaffId) return '';
     const [assigned] = await this.db.select().from(staff).where(eq(staff.id, assignedStaffId));
-    return isExternalDebugStaff(assigned) ? (current.projectManagerStaffId || assignedStaffId) : assignedStaffId;
+    if (isExternalDebugStaff(assigned)) return current.projectManagerStaffId || assignedStaffId;
+    if (staffId && staffId !== assignedStaffId) {
+      const [person] = await this.db.select().from(staff).where(eq(staff.id, staffId));
+      if (isExternalDebugStaff(person)) return current.projectManagerStaffId || assignedStaffId;
+    }
+    return assignedStaffId;
   }
   private async redirectToPreparation(
     row: typeof ticket.$inferSelect,
@@ -347,7 +352,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     paramKey: string,
     leased: string,
   ) {
-    const target = await this.preparationTargetId(current);
+    const target = await this.preparationTargetId(current, job.staffId);
     const cancelled: Job = { ...job, state: 'cancelled' };
     await this.db.update(sysParam).set({ paramValue: JSON.stringify(cancelled), updatedAt: new Date() })
       .where(and(eq(sysParam.paramKey, paramKey), eq(sysParam.paramValue, leased)));
@@ -399,11 +404,14 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
         } else {
           const assignedStaffId = current.debugStaffId ||
             (row.currentNode === 'debugging' ? row.handlerStaffId ?? '' : '');
+          const assistStaffId = current.assistDebugStaffId;
           const people = assignedStaffId ? await this.db.select().from(staff)
-            .where(inArray(staff.id, [...new Set([assignedStaffId, job.staffId])])) : [];
+            .where(inArray(staff.id, [...new Set([assignedStaffId, assistStaffId, job.staffId]
+              .filter((value): value is string => !!value))])) : [];
           const assigned = people.find(person => person.id === assignedStaffId);
+          const assistant = people.find(item => item.id === assistStaffId);
           const person = people.find(item => item.id === job.staffId);
-          const expectedStaffId = isExternalDebugStaff(assigned)
+          const expectedStaffId = isExternalDebugStaff(assigned) || isExternalDebugStaff(assistant)
             ? current.projectManagerStaffId
             : assignedStaffId;
           if (!assigned || !person || person.status !== 'active' || job.staffId !== expectedStaffId ||
@@ -464,6 +472,10 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
           job.state = 'cancelled';
         } else if (!person.platformUserId) {
           if (!isConstructionTransfer && !isDebugPreparationComplete(row)) {
+            if (isExternalDebugStaff(person)) {
+              await this.redirectToPreparation(row, current, job, paramKey, leased);
+              return;
+            }
             const chatId = await providerAssignmentGroup(this.db);
             if (!chatId) throw new Error('服务商确认群未配置，调试准备通知待重试');
             const result = await this.bot.associationCard(chatId, {

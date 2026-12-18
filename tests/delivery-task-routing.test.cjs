@@ -476,6 +476,26 @@ test('协助指派放开未关联项目和待派单，未齐先发准备卡再�
   assert.equal(f.row.status,status);assert.equal((await service.assistInfo(id,'1879439246345450')).canAssist,true);
  }
 });
+test('外部协助调试服务商未绑定飞书且准备未齐时，补齐通知推送项目负责人而非施工群',async()=>{
+ const helper='44444444-4444-4444-8444-444444444444';
+ const f=fixture({need:true,node:'construction',status:'pending_project'});f.row.projectId=null;
+ f.db.data.dly_staff.push({id:helper,name:'外部协助调试人',status:'active',staffType:'provider_engineer',platformUserId:null});
+ f.row.deliveryFields={...f.row.deliveryFields,projectManagerStaffId:person};
+ const support={getTicketOrThrow:async()=>f.row,writeLog:async()=>{},nextExecRecordNo:async()=>'EXR-FIXTURE'};
+ const notifications=new DebugTaskNotificationService(f.db,f.bot,f.auth);
+ const service=new DebuggingExecutionService(f.db,support,f.fields,undefined,f.acceptance,undefined,notifications);
+ await service.assist(id,{revision:0,staffId:helper},'1879439246345450');
+ assert.equal(f.calls.length,1);
+ assert.equal(f.calls[0][0],'lark-fixture');
+ assert.equal(f.calls[0][3],'user_id');
+ assert.equal(f.calls[0][1].header.title.content,'交付工单：请补齐调试准备信息');
+ assert(f.calls[0][1].elements[0].text.content.includes('请在关联页补齐后继续调试'));
+ const jobs=f.db.data.dly_sys_param.map(row=>({key:row.paramKey,...JSON.parse(row.paramValue)}));
+ assert.equal(jobs.find(job=>job.key.includes(':assist:')).state,'cancelled');
+ const preparation=jobs.find(job=>job.key.includes(':debug-info:'));
+ assert.equal(preparation.kind,'debug-info');assert.equal(preparation.staffId,person);
+ assert.equal(preparation.state,'sent');assert.equal(preparation.target,'personal');
+});
 test('协助不可办理时读取与提交返回相同具体原因，且无写入和通知',async()=>{
  for(const [status,node,mode,reason] of [
   ['completed','debugging','onsite','工单已完成'],['closed','construction','onsite','工单已关闭'],

@@ -17,3 +17,9 @@
 - 现象：转派调试服务商后 queueResend/转派链路入队的 debug-info 补齐提醒直接 state=cancelled，调试服务商和项目负责人都收不到飞书推送
 - 根因：`isExternalDebugStaff` 用 `!!providerId` 判外部，但内部员工档案（142 名在岗 internal_engineer）全部挂内部公司主体「艾科智泊」d186c797 的 provider_id，一律被误判为外部
 - 修复：外部判定只认 `staffType === 'provider_engineer'`（server/modules/delivery/debug-preparation.ts）；provider_engineer 档案才是外部服务商联系人。判定同时影响转派后补齐通知目标人（外部→项目负责人代填）与项目/子系统关联授权路径
+
+## 外部调试服务商（含协助调试）准备未齐时补齐卡片误发施工群
+
+- 现象：协助调试选了未绑定飞书的外部服务商（provider_engineer、platformUserId 为空），「请补齐调试准备信息」卡片发到施工派单群而非项目负责人
+- 根因：debug-task-notification.service.ts send() 的 `!person.platformUserId` 分支未区分外部人员，直接走 providerAssignmentGroup 群卡
+- 修复：该分支外部人员改走 redirectToPreparation；preparationTargetId 增加 job staffId 判定（外部含协助→projectManagerStaffId），debug-info 校验同时识别 assistDebugStaffId 为外部时目标为项目负责人
