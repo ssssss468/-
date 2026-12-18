@@ -39,7 +39,6 @@ function LegacyDraftContent({ draft }: { draft: ConstructionDraft }) {
 /** Read-only projection shared by worker, reviewer and legacy PC views. */
 export function ConstructionSaveHistory({ document: doc }: { document: ConstructionDocument }) {
   const saves = doc.state.draftSaves ?? [];
-  const latest = saves.at(-1);
   const categoryLabel = (category: string) =>
     doc.requirements.find(rule => rule.key === category)?.label
     ?? CONSTRUCTION_BASE_REQUIREMENTS.find(rule => rule.key === category)?.label
@@ -50,7 +49,6 @@ export function ConstructionSaveHistory({ document: doc }: { document: Construct
   return (
     <section aria-label="施工暂存历史" className="min-w-0 space-y-3 border-t pt-4 text-sm">
       <h3 className="font-medium">施工暂存历史</h3>
-      {latest?.savedAt&&<p>最后保存时间：{formatDateTime(latest.savedAt)}</p>}
       {saves.length === 0 && <p className="text-muted-foreground">暂无逐次暂存记录。之前保存的资料可在当前资料区和执行记录中查看。</p>}
       {saves.map((save, index) => {
         const groups = Object.entries(save.draft.files).filter(([, files]) => files.length > 0);
