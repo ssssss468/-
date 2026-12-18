@@ -138,7 +138,7 @@ export const dlyDeliveryRolePermission = pgTable("dly_delivery_role_permission",
 export const dlyDeliveryRoleMember = pgTable("dly_delivery_role_member", {
   id: uuid("id").primaryKey().defaultRandom(),
   roleId: uuid("role_id").notNull(),
-  staffId: varchar("staff_id", { length: 64 }).notNull(),
+  staffId: uuid("staff_id").notNull(),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

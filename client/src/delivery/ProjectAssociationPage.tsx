@@ -243,9 +243,7 @@ export default function ProjectAssociationPage() {
                 <Badge className="border-transparent bg-amber-100 text-amber-700">待关联项目</Badge>
               )}
             </div>
-            <CardDescription>
-              {q.data.ticketNo} · 办理人：{q.data.job.name}
-            </CardDescription>
+            <CardDescription>{q.data.ticketNo}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-5 p-4 pt-0 sm:p-6 sm:pt-0">
             {q.data.canComplete && (
@@ -381,7 +379,6 @@ export default function ProjectAssociationPage() {
             )}
             {((q.data.canComplete && operatorRequired) || q.data.job.state === 'complete') && (
               <section aria-label="运营方/管理方" className="space-y-3 rounded-lg border p-4 text-sm">
-                <h2 className="font-medium">运营方/管理方</h2>
                 {q.data.job.state === 'complete' && (
                   <p>
                     已保存：<span className="[overflow-wrap:anywhere]">{savedOperator || '未填写'}</span>
@@ -408,7 +405,7 @@ export default function ProjectAssociationPage() {
                       }}
                     />
                     {q.data.canComplete && operatorRequired && !operatorValid && (
-                      <p className="text-destructive">请填写运营方/管理方，去除首尾空格后不超过2000字。</p>
+                      <p className="text-destructive">请填写运营方/管理方。</p>
                     )}
                     {canEditOperator && (
                       <Button
