@@ -142,7 +142,7 @@ function fixture({ notifications = false } = {}) {
     async writeLog(id, action, content, operator) { await db.insert(schema.ticketLog).values({ ticketId: id, action, content, operator }); },
   };
   const reader = new DeliverySubsystemReader(db, base, new SubsystemCatalogService(base));
-  const fields = new DeliveryFieldsService(db, support, undefined, undefined, reader);
+  const fields = new DeliveryFieldsService(db, support, undefined, undefined, undefined, reader);
   const readiness = notifications ? { preparationStatus: async() => 'pending_debugging' } : undefined;
   const service = new SubsystemAssociationService(db, fields, reader, undefined, readiness, debugNotifications);
   const controller = new DeliveryFieldsController(fields, {}, {}, service);
@@ -158,7 +158,7 @@ test('authenticated controller GET uses canonical catalog filters, search and cu
   const f = fixture(), req = { userContext: { userId: 'owner', roles: [] } };
   const doc = await f.controller.association(ID, req, { search: 'ACMS', cursor: 'current', pageSize: '12' });
   assert.equal(doc.canEdit, true); assert.equal(doc.items[0].id, 'base:recS'); assert.equal(doc.nextCursor, 'next');
-  const query = f.calls.find(call => call[0] === 'search');
+  const query = f.calls.find(call => call[0] === 'search' && call[1] === 'subsystems');
   assert.equal(query[4], 'current'); assert.equal(query[5], 12);
   assert.ok(query[3].conditions.some(c => c.field_name === '所属项目' && c.value[0] === 'recP'));
   assert.ok(query[3].children[0].conditions.some(c => c.value[0] === 'ACMS'));
@@ -188,13 +188,23 @@ test('grid task owner can prepare formal subsystems before construction dispatch
   assert.equal(f.row().deliveryFields.debugStaffId, ASSIST);
   assert.deepEqual(f.row().deliveryFields.subsystemIds, ['base:recS']);
 });
+test('project manager can prepare subsystems even when debug provider is internal', async () => {
+  const f = fixture();
+  f.row().deliveryFields.projectManagerStaffId = ASSIST;
+  f.row().deliveryFields.debugStaffId = OWNER;
+  const doc = await f.service.get(ID, 'assist', false);
+  assert.equal(doc.canEdit, true);
+  const saved = await f.save('assist');
+  assert.equal(saved.selected[0].id, 'base:recS');
+});
 test('subsystem completion enqueues a personal execution notification only after preparation is ready', async () => {
   const f = fixture({ notifications: true });
   f.row().deliveryFields.operatorInfo = '运营方/管理方';
   await f.save();
   assert.equal(f.row().status, 'pending_debugging');
   const job = f.db.state[getTableName(schema.sysParam)]?.find(item =>
-    item.paramKey === 'delivery-debug-notification:' + ID + ':' + OWNER);
+    item.paramKey.includes(':execution:') && item.paramKey.endsWith(':' + OWNER));
+  assert.ok(job);
   assert.equal(JSON.parse(job.paramValue).state, 'sent');
   assert.equal(f.messages.length, 1);
   assert.equal(f.messages[0][0], 'lark-owner');

@@ -29,6 +29,8 @@ Use the app_17jva2s4uvj application canonical components in client/src/component
 The application code is app_17jva2s4uvj. Publish only after checking changed code and verify release commit/status. Use CLI; do not occupy the user's mouse. Update D:/chatgpt数据/outputs/艾服务-页面字段与流转说明.html when interactions change. Do not change workflow fields or statuses as part of visual cleanup.
 2026-12-09新增流程覆盖：项目关联成功且需施工时，服务商改由施工调试服务商确认群填写后回填。卡片仅跳转真实表单，提交成功才变为已确认。详见docs/delivery/provider-assignment.md；项目关联原私聊链路保留。
 
+2026-12-18：调试服务商转派/指定后若关联项目、关联子系统、运营方/管理方未齐，补齐准备提醒只推送给工单项目负责人（projectManagerStaffId），不发给调试服务商或施工群；项目负责人可办理项目关联、子系统关联及运营方/管理方填写。项目负责人补齐全部准备字段后，向当前调试服务商推送调试执行工单卡片（查看执行工单），施工待派单阶段准备齐备也推送。
+
 2026-12-18：创建交付工单后的「请关联项目」飞书卡片收件人固定为本单项目负责人（服务地址匹配的网格员），不再使用后台配置的群/私聊办理人；/delivery/association-settings 页仅作说明。config 接口只兼容历史群待办。
 
 2026-12-10覆盖：施工和调试可指定同一人员，兼任时H5按双方任务并集授权。无需施工需调试在关联项目后、需施工需调试在进入待施工后，向实际调试服务商个人推送具体工单。调试完成后的线上验收由苏柳方上传资料，客户模板由四级服务地址匹配的项目负责人办理；提交成功才变更已完成。PC/H5复用验收任务及权限，保存不推进，普通编辑不得覆盖任务附件。详见docs/delivery/acceptance-execution.md及最新HTML。

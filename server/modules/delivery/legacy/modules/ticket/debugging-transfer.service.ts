@@ -8,7 +8,7 @@ import { getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source
 import type { DebugTransferDocument, DebugTransferBriefing, ExternalDebugTransferDocument, ExternalDebugTransferResult } from '@shared/delivery-source/debugging-transfer';
 import { briefingFilesFor } from '../../../briefing-files.config';
 import { DebugTaskNotificationService, debugExecutionUrl } from '../../../debug-task-notification.service';
-import { isDebugPreparationComplete, isExternalDebugStaff } from '../../../debug-preparation';
+import { isDebugPreparationComplete } from '../../../debug-preparation';
 import { DeliveryBotService } from '../../../delivery-bot.service';
 import { ProviderAssignmentService } from '../../../provider-assignment.service';
 import { staff, ticket, ticketLog } from '../../database/schema';
@@ -139,9 +139,7 @@ export class DebuggingTransferService {
       },
       ...(row.currentNode === 'debugging' ? { handlerStaffId: person.id } : {}),
     });
-    const preparationTargetId = isExternalDebugStaff(person)
-      ? fields.projectManagerStaffId
-      : person.id;
+    const preparationTargetId = fields.projectManagerStaffId;
     if (isDebugPreparationComplete(row) && person.platformUserId) {
       await this.notifications.enqueueTransfer(tx, row.id, person.id, operator);
     } else if (!isDebugPreparationComplete(row) && preparationTargetId) {
@@ -153,7 +151,7 @@ export class DebuggingTransferService {
         (briefing ? '，调试交底资料：' + briefing.name + '（' + briefing.url + '）' : '') +
         (isDebugPreparationComplete(row)
           ? person.platformUserId ? '，任务通知已排队' : '，由施工组转交执行工单链接'
-          : preparationTargetId ? '，调试准备补齐通知已排队' : '，缺少可通知的调试准备填写目标'),
+          : preparationTargetId ? '，调试准备补齐通知已排队（项目负责人）' : '，缺少可通知的调试准备填写目标'),
     });
   }
 

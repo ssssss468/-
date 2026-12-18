@@ -81,7 +81,10 @@ const operatorInfoInput = z.object({
   revision: z.number().int().nonnegative(),
   operatorInfo: z.string().trim().min(1, '请填写运营方/管理方').max(2000, '运营方/管理方最多2000字'),
 }).strict();
-const operatorEditableStatuses = ['pending_project', 'pending_subsystem', 'pending_debug_approval', 'pending_debugging', 'pending_accept', 'accepted', 'appointed'];
+const operatorEditableStatuses = [
+  'pending_project', 'pending_dispatch', 'pending_construction', 'pending_subsystem',
+  'pending_debug_approval', 'pending_debugging', 'pending_accept', 'accepted', 'appointed', 'in_progress',
+];
 @Injectable()
 export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy {
   private timer?: ReturnType<typeof setInterval>;
@@ -294,8 +297,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const [actor] = await this.db.select().from(staff)
       .where(and(staffForEmployee(user), eq(staff.status, 'active'))).limit(1);
     if (!assignedPerson || !actor) return false;
-    if (actor.id === assigned && !isExternalDebugStaff(assignedPerson)) return true;
-    return isExternalDebugStaff(assignedPerson) && actor.id === values.projectManagerStaffId;
+    if (actor.id === values.projectManagerStaffId) return true;
+    return actor.id === assigned && !isExternalDebugStaff(assignedPerson);
   }
   private async hasDebugExecutionRecord(id: string) {
     const records = await this.db.select({ payload: ticketExecRecord.executionPayload, recordType: ticketExecRecord.recordType })
@@ -319,12 +322,12 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const [actor] = await this.db.select().from(staff)
       .where(and(staffForEmployee(user), eq(staff.status, 'active'))).limit(1);
     if (!actor) return false;
+    if (actor.id === values.projectManagerStaffId) return true;
     const assigned = values.debugStaffId || row.handlerStaffId || '';
     if (!assigned) return false;
     const [assignedPerson] = await this.db.select().from(staff)
       .where(eq(staff.id, assigned)).limit(1);
-    return (!!assignedPerson && actor.id === assigned && !isExternalDebugStaff(assignedPerson)) ||
-      (!!assignedPerson && isExternalDebugStaff(assignedPerson) && actor.id === values.projectManagerStaffId);
+    return !!assignedPerson && actor.id === assigned && !isExternalDebugStaff(assignedPerson);
   }
   async authorizeGridTask(id: string, user: string, roles: string[] = []) {
     const job = await this.job(id);
@@ -436,12 +439,12 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       .where(eq(staff.id, assigned)).limit(1) : [];
     const [actor] = manager ? [] : await this.db.select().from(staff)
       .where(and(staffForEmployee(user), eq(staff.status, 'active'))).limit(1);
-    const canWrite = manager || (!!actor && !!assignedPerson && (
-      (actor.id === assigned && !isExternalDebugStaff(assignedPerson)) ||
-      (isExternalDebugStaff(assignedPerson) && actor.id === previousValues.projectManagerStaffId)
+    const canWrite = manager || (!!actor && (
+      actor.id === previousValues.projectManagerStaffId ||
+      (!!assignedPerson && actor.id === assigned && !isExternalDebugStaff(assignedPerson))
     ));
     if (!canWrite)
-      throw new ForbiddenException('仅本单内部调试人员、项目负责人或管理人员可填写运营方/管理方');
+      throw new ForbiddenException('仅项目负责人、本单内部调试人员或管理人员可填写运营方/管理方');
     await this.db.transaction(async tx => {
       const [row] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
       if (!row || row.deliveryRevision !== command.revision || row.ticketType !== 'delivery' ||
@@ -477,13 +480,10 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     });
     const [saved] = await this.db.select()
       .from(ticket).where(eq(ticket.id, id)).limit(1);
-    if (saved && saved.currentNode === 'debugging' &&
-      ['pending_subsystem', 'pending_debugging'].includes(saved.status) &&
+    if (saved && ['construction', 'debugging'].includes(saved.currentNode ?? '') &&
+      !['pending_project', 'completed', 'closed', 'cancelled'].includes(saved.status) &&
       isDebugPreparationComplete(saved)) {
-      const values = readDeliveryFieldValues(saved.deliveryFields);
-      const staffId = values.debugStaffId || saved.handlerStaffId || '';
-      await this.debugNotifications.enqueueExecution(this.db, id, staffId, user, saved.deliveryRevision ?? 0);
-      await this.debugNotifications.deliver(id);
+      await this.debugNotifications.notifyExecutionReady(id, user);
     }
     return {
       success: true,
@@ -744,8 +744,11 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     if (!p.success) throw new BadRequestException('请选择项目档案中的项目');
     const job = await this.voidIfDoomed(id, await this.job(id), user);
     if (job.state === 'voided') throw new ConflictException(job.voidReason ?? '关联任务已作废');
-    if (!(await this.member(job, user)) &&
-      !(job.mode === 'grid-preparation' && roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role))))
+    const [permissionRow] = await this.db.select().from(ticket).where(eq(ticket.id, id)).limit(1);
+    const permitted = await this.member(job, user) ||
+      (job.mode === 'grid-preparation' && roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role))) ||
+      await this.debugAssociationAccess(permissionRow, user);
+    if (!permitted)
       throw new ForbiddenException('仅本任务办理人可关联项目');
     if (job.state === 'complete') {
       if (job.projectRecordId !== p.data.projectRecordId)
@@ -895,6 +898,11 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       await this.providers.queue(id, user);
     } catch {
       /* Persisted association permits background recovery. */
+    }
+    try {
+      await this.debugNotifications.notifyExecutionReady(id, user);
+    } catch {
+      /* 通知留在 outbox，由重试机制补偿 */
     }
     return { success: true, projectId, revision: p.data.revision + 1 };
   }
