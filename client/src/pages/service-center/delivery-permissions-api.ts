@@ -96,7 +96,7 @@ export function changeDeliveryRoleMember(body: DeliveryMemberPayload): Promise<v
 
 export async function searchInternalStaff(query: string): Promise<DeliveryStaffOption[]> {
   const response = await axiosForBackend<DeliveryStaffOption[]>(
-    '/api/delivery-migrated/internal-staff',
+    '/api/delivery-migrated/settings/delivery-permissions/internal-staff',
     { params: { query } },
   );
   if (response.status >= 400) {

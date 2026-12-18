@@ -90,3 +90,10 @@
 - 共用组件 client/src/delivery/DeliveryArchivePicker.tsx（搜索下拉 + 新增弹窗），接口 /api/delivery-migrated/delivery-archives/{parties|contacts} GET/POST，服务 server/modules/delivery/delivery-archive.service.ts
 - 写入约束：AISERVICE_WRITES_ENABLED=false 且 DEMO_WRITES_ONLY=true，不能走 BaseRepository.write；新增直接 callLarkJson 写艾服务 Base 的 parties/contacts 表（client_token 由名称哈希生成，前置同名或同名+电话去重），状态固定写「有效」、演示数据=false
 - 自测遗留：[API_TEST]运营方档案测试 / [API_TEST]联系人测试（13800000000）两条档案记录，应用无 Base 删除权限无法清理
+
+## 交付角色权限四角色模型（2026-12-18）
+
+- 模型：内置角色仅 4 个（dly_delivery_role builtin）：管理员=平台 aiservice_admin 直通；施工组=施工 view_all/execute_any/review/transfer + 外部调试 external_view/external_execute/external_review/external_transfer；调试主管=调试 view_all/execute_any/transfer；调试人员=无权限点，仅本人工单（转派本人工单已放行）
+- 外部调试工单判定：ticket deliveryFields 的 debugStaffId/assistDebugStaffId 对应 staff.staffType='provider_engineer'（见 ticket/external-debug-ticket.ts）
+- 施工审核/调试审核的「审核群成员兜底」已删除，只认角色权限点；权限管理统一入口 /delivery/permission-admin（合并了旧 /delivery/roles 与 /delivery/permissions，旧文件保留但无引用）
+- 坑：前端 searchInternalStaff 调的是 /api/delivery-migrated/internal-staff，实际后端挂在 api/delivery-migrated/settings/delivery-permissions/internal-staff，路径不一致会 404
