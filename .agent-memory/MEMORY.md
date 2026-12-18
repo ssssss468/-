@@ -30,3 +30,9 @@
 - 2026-12-18 新增字段：子系统名称、服务地址、经度、纬度、创建时间、创建人、删除标记；列表过滤 演示数据=false 且 删除标记=false
 - 飞书应用缺少 `base:record:delete` 权限：物理删除报 scope_missing，deleteOfficialSubsystem 降级写 删除标记=true 隐藏；开通权限后自动物理删除
 - 开发库子系统编号流水与正式 Base 历史编号（最大 SYS-202612-020367）会冲突：已把 dev dly_sys_param 的 subsystem-number-sequence:v1 对齐到 20367，create 服务另有编号占用检查与顺延
+
+## 调试执行审核链路（外部调试服务商）
+
+- 触发时机：外部人员（provider_engineer/provider_dispatcher/dealer_service）提交回单→客户扫码评价→status=pending_internal_acceptance→推「调试工单待审核」群卡到调试审核群；内部调试 reviewRequired=false 直接进验收
+- 审核页 /delivery/debugging-review/:id 与施工审核页同构：state.reviewAt+reviewHistory 记录审核时间与变更；审核不通过→回 pending_debugging 并私发「整改」卡片给调试服务商（enqueue reject，含 reviewNote）
+- 审核通知队列前缀 debugging-review-notice:（sysParam），群配置走 ReviewChatConfigService.resolve().debugging
