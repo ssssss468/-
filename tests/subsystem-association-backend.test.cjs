@@ -8,6 +8,7 @@ const { DeliveryFieldsService } = require(root + 'delivery-fields.service.js');
 const { DeliverySubsystemReader } = require(root + 'delivery-subsystem-reader.service.js');
 const { SubsystemAssociationService } = require(root + 'subsystem-association.service.js');
 const { DeliveryFieldsController } = require(root + 'delivery-fields.controller.js');
+const { DebugTaskNotificationService } = require('../dist/server/modules/delivery/debug-task-notification.service.js');
 const { DebuggingExecutionService } = require(root + 'debugging-execution.service.js');
 const { SubsystemCatalogService } = require('../dist/server/modules/service-center/subsystem-catalog.service.js');
 const schema = require('../dist/server/modules/delivery/legacy/database/schema.js');
@@ -73,10 +74,20 @@ function database(initial) {
       };
     },
     insert(table) {
-      return { values: async value => {
+      let pending;
+      const insert = value => {
         if (table === schema.ticketLog && db.failLog) throw new Error('isolated audit failure');
         (state[name(table)] ??= []).push(copy(value));
-      } };
+      };
+      return {
+        values: value => {
+          pending = value;
+          return {
+            onConflictDoNothing: async() => insert(value),
+            then: async(resolve, reject) => { try { insert(value); resolve(); } catch (error) { reject(error); } },
+          };
+        },
+      };
     },
     async transaction(run) {
       if (db.beforeTransaction) { const hook = db.beforeTransaction; db.beforeTransaction = null; hook(); }
@@ -90,7 +101,7 @@ function database(initial) {
   };
   return db;
 }
-function fixture() {
+function fixture({ notifications = false } = {}) {
   const row = {
     id: ID, ticketType: 'delivery', projectId: PROJECT, contractId: null, currentNode: 'debugging',
     status: 'pending_subsystem', dispatchMode: 'onsite', needConstruction: false,
@@ -111,6 +122,11 @@ function fixture() {
   });
   const records = [{ record_id: 'recS', fields: { '业务系统名称': '正式子系统', '软件类型': 'ACMS', '所属项目': ['recP'], '解决方案标签': ['出入口'], '演示数据': false } }];
   const calls = [];
+  const messages = [];
+  const bot = { associationCard: async(...args) => { messages.push(args); return { message_id: 'om-subsystem' }; } };
+  const auth = { getBatchLarkUserIds: async ids => ids.map(id => 'lark-' + id) };
+  const debugNotifications = notifications
+    ? new DebugTaskNotificationService(db, bot, auth) : undefined;
   const base = {
     unavailable: false,
     async batchGet(table, ids) {
@@ -127,10 +143,11 @@ function fixture() {
   };
   const reader = new DeliverySubsystemReader(db, base, new SubsystemCatalogService(base));
   const fields = new DeliveryFieldsService(db, support, undefined, undefined, reader);
-  const service = new SubsystemAssociationService(db, fields, reader);
+  const readiness = notifications ? { preparationStatus: async() => 'pending_debugging' } : undefined;
+  const service = new SubsystemAssociationService(db, fields, reader, undefined, readiness, debugNotifications);
   const controller = new DeliveryFieldsController(fields, {}, {}, service);
   return {
-    db, base, reader, fields, service, controller, records, calls, support,
+    db, base, reader, fields, service, controller, records, calls, messages, support,
     row: () => db.state[getTableName(schema.ticket)][0], project: () => db.state[getTableName(schema.serviceProject)][0],
     people: () => db.state[getTableName(schema.staff)], logs: () => db.state[getTableName(schema.ticketLog)],
     exec: () => db.state[getTableName(schema.ticketExecRecord)],
@@ -170,6 +187,18 @@ test('grid task owner can prepare formal subsystems before construction dispatch
   assert.equal(f.row().handlerStaffId, 'construction-worker');
   assert.equal(f.row().deliveryFields.debugStaffId, ASSIST);
   assert.deepEqual(f.row().deliveryFields.subsystemIds, ['base:recS']);
+});
+test('subsystem completion enqueues a personal execution notification only after preparation is ready', async () => {
+  const f = fixture({ notifications: true });
+  f.row().deliveryFields.operatorInfo = '运营方/管理方';
+  await f.save();
+  assert.equal(f.row().status, 'pending_debugging');
+  const job = f.db.state[getTableName(schema.sysParam)]?.find(item =>
+    item.paramKey === 'delivery-debug-notification:' + ID + ':' + OWNER);
+  assert.equal(JSON.parse(job.paramValue).state, 'sent');
+  assert.equal(f.messages.length, 1);
+  assert.equal(f.messages[0][0], 'lark-owner');
+  assert.match(f.messages[0][1].header.title.content, /新的调试任务/);
 });
 test('early grid preparation does not authorize unrelated users, transferred debug owner, stale grid identity or terminal tickets', async () => {
   const f = fixture();

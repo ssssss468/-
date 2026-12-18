@@ -6,7 +6,7 @@ const { fixture, now } = require('../scripts/check-debugging-inspection-service.
 const { readDeliveryFieldValues } = require('../shared/delivery-source/delivery-fields.ts');
 
 function setup(options = {}) {
-  const current = fixture({ state: options.state });
+  const current = fixture({ state: options.state ?? {} });
   current.row.ticketType = 'delivery';
   current.row.status = options.status ?? 'pending_subsystem';
   current.row.deliveryFields = {
