@@ -5,6 +5,7 @@ import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxi
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@client/src/components/ui/select';
+import { SearchableOptionSelect } from '@client/src/delivery/SearchableOptionSelect';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import type { ExternalDebugTransferDocument, ExternalDebugTransferInput, ExternalDebugTransferResult } from '@shared/delivery-source/debugging-transfer';
 import { briefingFile } from './BriefingFile';
@@ -83,15 +84,14 @@ function DebuggingTransferContent({ id, requestId }: { id?: string; requestId?: 
       }}>
         <label className="block space-y-2 text-sm">
           <span className="font-medium">新的外部调试服务商 <em className="ml-1 not-italic font-normal text-red-600">（必填）</em></span>
-          <Select value={staffId} onValueChange={setStaffId} disabled={busy}>
-            <SelectTrigger className="h-auto min-h-11 w-full min-w-0 whitespace-normal text-left sm:min-h-9 [&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:break-words" aria-label="新的外部调试服务商">
-              <SelectValue placeholder="请选择" />
-            </SelectTrigger>
-            <SelectContent className="w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)]">
-              <SelectItem value="">请选择</SelectItem>
-              {doc.options.map(person => <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" key={person.id} value={person.id}>{person.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <SearchableOptionSelect
+            ariaLabel="新的外部调试服务商"
+            placeholder="请选择"
+            value={staffId}
+            onChange={setStaffId}
+            options={doc.options}
+            disabled={busy}
+          />
         </label>
         <label className="block space-y-2 text-sm">
           <span className="font-medium">调试交底资料（必填）</span>
