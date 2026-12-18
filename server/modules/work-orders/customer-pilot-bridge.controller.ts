@@ -6,13 +6,15 @@ import { photoLimits, sendWorkPhoto } from './work-orders.controller';
 import { configuredPilotProject, onlineWorkPilot, productionWork, type CustomerIdentity, type UploadedPhoto } from './work-order.model';
 import { CustomerAccess } from './customer-access';
 import { WorkOrdersService } from './work-orders.service';
+import { CustomerProjectContacts } from './customer-project-contacts';
 
 // The platform OpenAPI gateway grants the customer runtime this single endpoint.
 @Controller('openapi/customer-pilot')
 export class CustomerPilotBridge {
   private readonly logger = new Logger(CustomerPilotBridge.name);
 
-  constructor(private readonly orders: WorkOrdersService, private readonly access: CustomerAccess) {}
+  constructor(private readonly orders: WorkOrdersService, private readonly access: CustomerAccess,
+    private readonly projectContacts: CustomerProjectContacts) {}
 
   private async initialTickets(customer: CustomerIdentity, requested: unknown) {
     if (requested !== true) return {};
@@ -60,6 +62,14 @@ export class CustomerPilotBridge {
         return { ...this.access.profile(identity), ...await this.initialTickets(identity, body.includeTickets) };
       case 'projects':
         return this.orders.directory.projects(identity);
+      case 'managedProjects':
+        return this.projectContacts.projects(identity);
+      case 'projectContacts':
+        return this.projectContacts.contacts(identity, body.projectId);
+      case 'addProjectContact':
+        return this.projectContacts.add(identity, body.projectId, body.name, body.phone);
+      case 'updateProjectContact':
+        return this.projectContacts.update(identity, body.projectId, body.relationId, body.name, body.enabled);
       case 'list':
         return this.orders.customerList(identity);
       case 'detail':
