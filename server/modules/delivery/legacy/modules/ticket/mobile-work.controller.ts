@@ -10,6 +10,7 @@ import { DebuggingExecutionService } from './debugging-execution.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { mobileWorkInfo, mobileWorkStaffIds } from './mobile-work.info';
 import { mobileTasks } from './mobile-work.tasks';
+import { completedAssistTickets } from './mobile-work.assist';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { DebugReadinessService } from '../../../debug-readiness.service';
 import { mapConcurrent } from '../../../map-concurrent';
@@ -32,7 +33,8 @@ export class MobileWorkController {
   private async tasks(row: TicketRow, actor: string, user: string) {
     if (row.ticketType !== 'delivery') return [];
     const readiness = this.readiness && row.currentNode === 'debugging' ? await this.readiness.inspect(row) : null;
-    const tasks = mobileTasks(readiness && !readiness.protected ? { ...row, status: readiness.status } : row, actor);
+    const completed = await completedAssistTickets(this.db, [row], actor);
+    const tasks = mobileTasks(readiness && !readiness.protected ? { ...row, status: readiness.status } : row, actor, completed.has(row.id));
     if (row.projectId && !['pending_project', 'pending_dispatch'].includes(row.status)) {
       const item = await this.acceptance.plannedTask(row.id, user);
       if (item) tasks.push(item);
@@ -76,9 +78,10 @@ export class MobileWorkController {
     ).orderBy(desc(ticket.createdAt)).limit(200);
     if(!rows.length)return [];
     const acceptanceTasks=await this.acceptance.plannedTasks(rows,user);
+    const completed = await completedAssistTickets(this.db, rows, actor);
     const projected=await mapConcurrent(rows,4,async row=>{
       const readiness=this.readiness&&row.currentNode==='debugging'?await this.readiness.inspect(row):null;
-      const tasks=mobileTasks(readiness&&!readiness.protected?{...row,status:readiness.status}:row,actor);
+      const tasks=mobileTasks(readiness&&!readiness.protected?{...row,status:readiness.status}:row,actor,completed.has(row.id));
       const acceptance=acceptanceTasks.get(row.id);
       if(acceptance)tasks.push(acceptance);
       return {row,tasks};

@@ -1,0 +1,54 @@
+import { ConflictException, Injectable } from '@nestjs/common';
+import { AuthNPaasService, AuthorizationSDK } from '@lark-apaas/fullstack-nestjs-core';
+import { callLarkJson } from '../../../../../common/lark-openapi';
+
+export interface LicenseApplicantDirectoryInfo {
+  phone: string;
+  departmentName: string;
+  departments?: string[];
+}
+
+/** 飞书详情读取手机号和部门ID；平台目录只提供当前身份的部门名。 */
+@Injectable()
+export class LicenseApplicantDirectoryService {
+  constructor(
+    private readonly directory: AuthorizationSDK,
+    private readonly auth: AuthNPaasService,
+  ) {}
+
+  async searchCurrent(userId: string, userName: string): Promise<LicenseApplicantDirectoryInfo> {
+    const query = userName.trim();
+    if (!query || query.length > 80) throw new ConflictException('申请人姓名无效，请核对当前登录身份');
+    const response = await this.directory.search.search({
+      query,
+      includeExternalUser: false,
+      pageSize: 20,
+      userID: userId,
+      filters: { userParam: { commonParam: { searchable: true, pageSize: 20 } } },
+    });
+    const miaodaId = userId.trim();
+    const matches = (response.result.userResult?.items ?? []).filter(item =>
+      (item.miaodaUserID || item.userID) === miaodaId);
+    const profile = matches[0];
+    const departmentName = profile?.department?.name?.zh_cn || profile?.department?.name?.en_us || '';
+    if (!profile || !departmentName) throw new ConflictException('飞书通讯录暂无申请人部门，请管理员核对目录可见范围');
+    const appOpenId = process.env.LARK_APP_ID;
+    const [openId] = appOpenId ? await this.auth.getBatchOpenIds([miaodaId], { feishuClientId: appOpenId }) : [];
+    if (!openId) throw new ConflictException('申请人账号无法关联飞书用户，请核对当前登录身份');
+    const result = await callLarkJson<{
+      code?: number;
+      msg?: string;
+      data?: { user?: { mobile?: string; department_ids?: string[] } };
+    }>(
+      { operation: 'contact.user.get', requiredScopes: ['contact:user.base:readonly', 'contact:user.employee:readonly'] },
+      client => client.contact.v3.user.get({
+        path: { user_id: openId },
+        params: { user_id_type: 'open_id', department_id_type: 'open_department_id' },
+      }),
+    );
+    const mobile = result.data?.user?.mobile?.trim();
+    const departments = result.data?.user?.department_ids ?? [];
+    if (!mobile) throw new ConflictException('飞书通讯录未返回申请人手机号，请管理员核对手机号可见性');
+    return { phone: mobile, departmentName, departments };
+  }
+}

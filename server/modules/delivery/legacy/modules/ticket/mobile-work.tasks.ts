@@ -3,9 +3,9 @@ import {getTicketStatusLabel} from '@shared/delivery-source/api.interface';
 import {readDeliveryFieldValues} from '@shared/delivery-source/delivery-fields';
 import type {TicketRow} from './ticket-support.service';
 import { assistBlockedReason } from '@shared/delivery-source/assist-eligibility';
-export function mobileTasks(row:TicketRow,actor:string){const v=readDeliveryFieldValues(row.deliveryFields??{}),tasks:{id:string;label:string;complete?:boolean;progress?:string;skipped?:boolean}[]=[];if(!actor||row.ticketType!=='delivery')return tasks;
+export function mobileTasks(row:TicketRow,actor:string,assistComplete=false){const v=readDeliveryFieldValues(row.deliveryFields??{}),tasks:{id:string;label:string;complete?:boolean;progress?:string;skipped?:boolean}[]=[];if(!actor||row.ticketType!=='delivery')return tasks;
  if(['pending_project','pending_dispatch'].includes(row.status)||!row.projectId){
-  if(v.assistDebugStaffId===actor&&!assistBlockedReason(row))tasks.push({id:'debugging',label:'协助调试任务',complete:false,progress:'已指派协助，可查看工单，待调试阶段办理'});
+  if(v.assistDebugStaffId===actor&&!assistBlockedReason(row))tasks.push({id:'debugging',label:'协助调试任务',complete:assistComplete,progress:assistComplete?'已完成':'待完成'});
   return tasks;
  }
  const trainer=v.debugStaffId===actor,worker=(v.constructionStaffId||(row.currentNode==='construction'?row.handlerStaffId:null))===actor;
@@ -17,5 +17,5 @@ export function mobileTasks(row:TicketRow,actor:string){const v=readDeliveryFiel
  // 协助人从同一任务入口登记本人到访工时。
  if(normalizeDebugMode(row.dispatchMode)==='onsite'&&!debugTask&&v.assistDebugStaffId===actor)tasks.push({id:'debugging',label:'协助调试任务（本人工时）'});
 
- const execution=row.constructionExecution as {briefing?:{signature?:unknown};completedAt?:string;submittedAt?:string;signIn?:unknown}|null;for(const t of tasks)t.complete=t.skipped?true:t.id==='briefing'||t.id==='signature'?!!execution?.briefing?.signature:t.id==='construction'?!!execution?.completedAt:t.id==='debugging'?row.currentNode==='acceptance'||['completed','closed'].includes(row.status):['completed','closed'].includes(row.status);const constructionProgress=row.currentNode==='construction'?getTicketStatusLabel(row.status,'delivery','construction'):execution?.completedAt?'已完成':execution?.submittedAt?'待客户验收':execution?.signIn?'施工中':'';for(const t of tasks)t.progress=t.id==='acceptance'?getTicketStatusLabel(row.status,'delivery','acceptance'):t.id==='debugging'?row.currentNode==='construction'?'待施工完成后办理':getTicketStatusLabel(t.skipped||row.currentNode==='acceptance'?'completed':row.status,'delivery','debugging'):constructionProgress;return tasks;
+ const execution=row.constructionExecution as {briefing?:{signature?:unknown};completedAt?:string;submittedAt?:string;signIn?:unknown}|null;for(const t of tasks)t.complete=t.skipped?true:t.id==='briefing'||t.id==='signature'?!!execution?.briefing?.signature:t.id==='construction'?!!execution?.completedAt:t.id==='debugging'?row.currentNode==='acceptance'||['completed','closed'].includes(row.status):['completed','closed'].includes(row.status);const constructionProgress=row.currentNode==='construction'?getTicketStatusLabel(row.status,'delivery','construction'):execution?.completedAt?'已完成':execution?.submittedAt?'待客户验收':execution?.signIn?'施工中':'';for(const t of tasks)t.progress=t.id==='acceptance'?getTicketStatusLabel(row.status,'delivery','acceptance'):t.id==='debugging'?row.currentNode==='construction'?'待施工完成后办理':getTicketStatusLabel(t.skipped||row.currentNode==='acceptance'?'completed':row.status,'delivery','debugging'):constructionProgress;for(const task of tasks)if(task.label.startsWith('协助调试')){task.complete=assistComplete;task.progress=assistComplete?'已完成':'待完成';}return tasks;
 }
