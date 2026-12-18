@@ -70,6 +70,9 @@ function fixture({ fail = false, construction = false, externalBound = true } = 
       { id: external, name: '外部承接人', status: 'active', staffType: 'provider_engineer', providerId: externalProvider, platformUserId: externalBound ? externalUser : null },
     ],
     dly_service_provider: [],
+    dly_service_subsystem: [],
+    dly_service_project: [],
+    dly_contract: [],
     dly_sys_param: [{
       id: 'config', paramKey: 'delivery-provider-group',
       paramValue: JSON.stringify({ target: 'group', chatId }),
@@ -561,6 +564,7 @@ test('三字段未齐的外部回填成功但不返回执行链接，齐备路�
   assert.equal(completed.executionUrl, undefined);
   assert.equal(completed.preparationRequired, true);
   assert.equal(JSON.stringify(incomplete.messages).includes(executionUrl), false);
+  assert.equal(incomplete.messages.at(-1).receiver, 'lark-replacement');
   assertCardEntry(incomplete.messages.at(-1), '继续关联', 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/associate/' + id);
 
   const complete = fixture();
@@ -571,3 +575,4 @@ test('三字段未齐的外部回填成功但不返回执行链接，齐备路�
 });
 
 }
+

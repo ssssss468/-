@@ -15,6 +15,7 @@ import { staff, ticket, ticketLog } from '../../database/schema';
 import { DebuggingExecutionService } from './debugging-execution.service';
 import { debugRequirements } from './mobile-work.info';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
+import { DeliveryFieldsService } from './delivery-fields.service';
 
 const internalTypes = ['internal_engineer', 'internal_service', 'grid_staff', 'construction_manager', 'hq_dispatcher'];
 const transferableStatuses = ['pending_construction', 'pending_subsystem', 'pending_debug_approval', 'pending_debugging', 'pending_accept', 'accepted', 'appointed', 'in_progress'];
@@ -41,6 +42,7 @@ export class DebuggingTransferService {
     private readonly bot: DeliveryBotService,
     private readonly auth: AuthNPaasService,
     private readonly providers: ProviderAssignmentService,
+    private readonly fields: DeliveryFieldsService,
   ) {}
 
   private blockedReason(row: TicketRow) {
@@ -228,6 +230,20 @@ export class DebuggingTransferService {
       options: pending ? await this.externalTargetOptions() : [],
       ...(complete ? { assigneeName: current.transfer.assigneeName, preparationRequired: !isDebugPreparationComplete(row) } : {}),
       ...(complete && isDebugPreparationComplete(row) ? { executionUrl: debugExecutionUrl(id) } : {}),
+    };
+  }
+
+  async externalDetails(id: string, requestId: string, user: string) {
+    await this.externalAccess(id, requestId, user);
+    const [row, document] = await Promise.all([
+      this.support.getTicketOrThrow(id),
+      this.fields.get(id),
+    ]);
+    return {
+      document,
+      ticketNo: row.ticketNo,
+      title: row.title,
+      createdAt: row.createdAt.toISOString(),
     };
   }
 
