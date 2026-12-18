@@ -8,7 +8,7 @@ import { getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source
 import type { DebugTransferDocument, DebugTransferBriefing, ExternalDebugTransferDocument, ExternalDebugTransferResult } from '@shared/delivery-source/debugging-transfer';
 import { briefingFilesFor } from '../../../briefing-files.config';
 import { DebugTaskNotificationService, debugExecutionUrl } from '../../../debug-task-notification.service';
-import { isDebugPreparationComplete, isExternalDebugStaff } from '../../../debug-preparation';
+import { isDebugPreparationComplete } from '../../../debug-preparation';
 import { DeliveryBotService } from '../../../delivery-bot.service';
 import { ProviderAssignmentService } from '../../../provider-assignment.service';
 import { staff, ticket, ticketLog } from '../../database/schema';
@@ -130,9 +130,6 @@ export class DebuggingTransferService {
   ) {
     const fields = readDeliveryFieldValues(row.deliveryFields);
     const sourceStaffId = fields.debugStaffId;
-    const preparationTargetId = isExternalDebugStaff(person)
-      ? fields.projectManagerStaffId
-      : person.id;
     await this.updateTicket(tx, row, operator, {
       deliveryFields: {
         ...fields, debugStaffId: person.id,
@@ -140,18 +137,14 @@ export class DebuggingTransferService {
       },
       ...(row.currentNode === 'debugging' ? { handlerStaffId: person.id } : {}),
     });
-    if (isDebugPreparationComplete(row) && person.platformUserId) {
+    if (person.platformUserId) {
       await this.notifications.enqueueTransfer(tx, row.id, person.id, operator);
-    } else if (!isDebugPreparationComplete(row) && preparationTargetId) {
-      await this.notifications.enqueuePreparation(tx, row.id, preparationTargetId, operator, (row.deliveryRevision ?? 0) + 1);
     }
     await tx.insert(ticketLog).values({
       ticketId: row.id, action, operator,
       content: '调试服务商由 ' + (sourceStaffId || '未指定') + ' 转派给 ' + person.name + '（' + person.id + '）' +
         (briefing ? '，调试交底资料：' + briefing.name + '（' + briefing.url + '）' : '') +
-        (isDebugPreparationComplete(row)
-          ? person.platformUserId ? '，任务通知已排队' : '，由施工组转交执行工单链接'
-          : preparationTargetId ? '，调试准备补齐通知已排队' : '，缺少可通知的调试准备填写目标'),
+        (person.platformUserId ? '，已按所选人员排队发送通知' : '，由施工组转交执行工单链接'),
     });
   }
 

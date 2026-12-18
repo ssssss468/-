@@ -560,8 +560,8 @@ test('三字段未齐的外部回填成功但不返回执行链接，齐备路�
   const completed = await incomplete.service.externalInfo(id, request.requestId, 'construction-group');
   assert.equal(completed.executionUrl, undefined);
   assert.equal(completed.preparationRequired, true);
-  assert.equal(JSON.stringify(incomplete.messages).includes(executionUrl), false);
-  assertCardEntry(incomplete.messages.at(-1), '继续关联', 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/associate/' + id);
+  assert.equal(incomplete.messages.at(-1).receiver, 'lark-' + externalUser);
+  assertCardEntry(incomplete.messages.at(-1), '查看执行工单', executionUrl);
 
   const complete = fixture();
   const completeRequest = await complete.service.requestExternal(id, { revision:0 }, 'source', false);
