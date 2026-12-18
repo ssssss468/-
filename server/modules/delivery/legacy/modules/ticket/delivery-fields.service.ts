@@ -2,6 +2,7 @@ import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { buildDeliveryReadonlyDetails } from '@shared/delivery-source/readonly-details';
 import { DebugReadinessService } from '../../../debug-readiness.service';
 import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
+import { DeliveryPermissionService } from '../settings/delivery-permission.service';
 import { gridAddressCondition } from './grid-manager';
 import { DebugTaskNotificationService } from '../../../debug-task-notification.service';
 import { ConstructionTaskNotificationService } from '../../../construction-task-notification.service';
@@ -62,6 +63,7 @@ export class DeliveryFieldsService {
     @Optional() private readonly subsystemReader?: DeliverySubsystemReader,
     @Optional() private readonly accounts?: AuthNPaasService,
     @Optional() private readonly readiness?: DebugReadinessService,
+    @Optional() private readonly deliveryPermissions?: DeliveryPermissionService,
   ) {}
 
   async context(id: string) {
@@ -71,10 +73,7 @@ export class DeliveryFieldsService {
       ? await this.db.select().from(contract).where(eq(contract.id, row.contractId)).limit(1)
       : [];
     const sourceContract = contracts[0] ?? null;
-    const projectId: string | null =
-      row.status === 'pending_project'
-        ? null
-        : (row.projectId ?? sourceContract?.projectId ?? null);
+    const projectId: string | null = row.status === 'pending_project' ? null : (row.projectId ?? null);
     const projects = projectId
       ? await this.db.select().from(serviceProject).where(eq(serviceProject.id, projectId)).limit(1)
       : [];
@@ -194,7 +193,7 @@ export class DeliveryFieldsService {
         debugStaffName: providerName(debugStaffId),
         assistDebugStaffName: providerName(values.assistDebugStaffId),
       },
-      constructionTransferState: this.constructionTransferState(
+      constructionTransferState: await this.constructionTransferState(
         row,
         values.constructionStaffId,
       ),
@@ -261,14 +260,28 @@ export class DeliveryFieldsService {
     return fields;
   }
 
-  private constructionTransferState(row: TicketRow, staffId: string): DeliveryFieldDocument['constructionTransferState'] {
+  private async constructionTransferState(
+    row: TicketRow,
+    staffId: string,
+  ): Promise<DeliveryFieldDocument['constructionTransferState']> {
     if (row.ticketType !== 'delivery' || !row.needConstruction)
       return { canTransfer: false, reason: '无需施工' };
     if (row.currentNode !== 'construction')
       return { canTransfer: false, reason: '当前不在施工节点' };
-    if (!['pending_dispatch', 'pending_construction', 'pending_accept', 'accepted', 'appointed', 'in_progress'].includes(row.status))
-      return { canTransfer: false, reason: '当前施工阶段不可转派' };
+    if (
+      !['pending_dispatch', 'pending_construction', 'pending_accept', 'accepted', 'appointed', 'in_progress'].includes(row.status)
+    ) {
+      const permitted = await this.hasConstructionTransferPermission(staffId);
+      if (!permitted)
+        return { canTransfer: false, reason: '当前施工阶段不可转派' };
+    }
     return { canTransfer: true, reason: '' };
+  }
+
+  private async hasConstructionTransferPermission(staffId: string): Promise<boolean> {
+    if (!this.deliveryPermissions || !staffId) return false;
+    const perms = await this.deliveryPermissions.permissionsForStaff(staffId);
+    return perms.has('delivery_construction:transfer');
   }
 
   async transferConstruction(
@@ -282,7 +295,11 @@ export class DeliveryFieldsService {
       throw new BadRequestException('施工服务商转派参数不正确');
     const { row } = await this.context(id);
     const currentValues = readDeliveryFieldValues(row.deliveryFields);
-    const state = this.constructionTransferState(row, currentValues.constructionStaffId);
+    const operatorStaffId = await this.deliveryPermissions?.resolveStaffIdByUserId(operatorId);
+    const state = await this.constructionTransferState(
+      row,
+      operatorStaffId || currentValues.constructionStaffId,
+    );
     if (!state.canTransfer) throw new BadRequestException(state.reason || '当前施工阶段不可转派');
     if ((row.deliveryRevision ?? 0) !== revision)
       throw new ConflictException('工单已被其他人修改，请刷新后重试');
@@ -599,7 +616,13 @@ export class DeliveryFieldsService {
     if (!province || !city || !district) return { gridId: null, staffId: null, staffName: null };
     await this.directory?.refreshGridReferences();
     const rows = await this.db
-      .select({ gridId: serviceGrid.id, staffId: staff.id, staffName: staff.name })
+      .select({
+        gridId: serviceGrid.id,
+        staffId: staff.id,
+        staffName: staff.name,
+        staffStatus: staff.status,
+        staffPlatformUserId: staff.platformUserId,
+      })
       .from(serviceGrid)
       .leftJoin(staff, eq(staff.id, serviceGrid.staffId))
       .where(
@@ -610,7 +633,22 @@ export class DeliveryFieldsService {
       .limit(2);
     if (rows.length > 1)
       throw new BadRequestException('同一省市区及镇街匹配到多个网格，请核查该镇街的网格配置');
-    return rows[0] ?? { gridId: null, staffId: null, staffName: null };
+    const matched = rows[0] ?? { gridId: null, staffId: null, staffName: null, staffStatus: null, staffPlatformUserId: null };
+    if (!matched.staffId) return { gridId: matched.gridId, staffId: null, staffName: null };
+    if (matched.staffStatus === 'active' && matched.staffPlatformUserId)
+      return { gridId: matched.gridId, staffId: matched.staffId, staffName: matched.staffName };
+    /* 网格负责人可能指向已停用的重复人员档案：同名唯一在岗且已绑定飞书账号的内部人员即同一人。 */
+    const sameName: (typeof staff.$inferSelect)[] = matched.staffName
+      ? await this.db.select().from(staff).where(and(
+          eq(staff.name, matched.staffName),
+          eq(staff.status, 'active'),
+          eq(staff.staffType, 'internal_engineer'),
+        )).limit(3)
+      : [];
+    const activePeople = sameName.filter((person) => Boolean(person.platformUserId));
+    if (activePeople.length === 1)
+      return { gridId: matched.gridId, staffId: activePeople[0].id, staffName: activePeople[0].name };
+    return { gridId: matched.gridId, staffId: matched.staffId, staffName: matched.staffName };
   }
 
   async createSubsystem(

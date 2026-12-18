@@ -217,7 +217,7 @@ export class TicketSupportService {
       .leftJoin(contract, eq(contract.id, ticket.contractId))
       .leftJoin(
         serviceProject,
-        sql`${serviceProject.id} = CASE WHEN ${ticket.status}='pending_project' THEN NULL ELSE COALESCE(${ticket.projectId}, ${contract.projectId}) END`,
+        sql`${serviceProject.id} = CASE WHEN ${ticket.status}='pending_project' THEN NULL ELSE ${ticket.projectId} END`,
       )
       .leftJoin(
         staff,
