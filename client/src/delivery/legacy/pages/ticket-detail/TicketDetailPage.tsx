@@ -65,7 +65,7 @@ const TicketDetailPage = ({ mobileBackTo }: { mobileBackTo?: string } = {}) => {
         className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-primary"
       >
         <ArrowLeft className="h-4 w-4" />
-        {mobileBackTo ? '返回全部工单' : '返回工单列表'}
+        {mobileBackTo ? '返回我的工单' : '返回工单列表'}
       </Link>
 
       {!id ? (
@@ -132,12 +132,6 @@ const TicketDetailPage = ({ mobileBackTo }: { mobileBackTo?: string } = {}) => {
             </div>
           </header>
 
-          {ticket.status==='pending_project'&&<div className="mb-4 rounded border p-4">
-            <p>{ticket.dispatchMode === 'none'
-              ? '待指定人员关联合同与项目，完成后自动回填工单并启动执行节点。'
-              : '需调试工单待关联项目、运营方/管理方及调试前关联正式子系统。'}</p>
-            <Link className="text-primary" to={'/delivery/associate/'+ticket.id}>去关联</Link>
-          </div>}
           <Tabs value={tab} onValueChange={setTab} className="gap-5">
             <TabsList
               aria-label="工单详情"
@@ -159,7 +153,7 @@ const TicketDetailPage = ({ mobileBackTo }: { mobileBackTo?: string } = {}) => {
                 </TabsTrigger>
               ))}
             </TabsList>
-            <TabsContent value="info" forceMount>
+            <TabsContent value="info" forceMount className="data-[state=inactive]:hidden">
               {ticket.ticketType === 'delivery' ? (
                 <div className="space-y-4">
                   <DeliveryFieldsPanel ticket={ticket} />

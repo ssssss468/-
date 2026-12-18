@@ -64,7 +64,9 @@ export class ErpContractService {
   /** 关键字搜索合同（合同号/项目名），透传分页。下拉展示 = docNo + title（合同号+工程项目）。 */
   async search(keyword: string, page: number, pageSize: number) {
     const data = await this.queryLedger(keyword, page, pageSize);
-    const items: ErpContractItem[] = data.items.map((row) => ({
+    const items: ErpContractItem[] = data.items
+      .filter((row) => Boolean(row.crmContractNo) && /^\d+$/.test(row.id))
+      .map((row) => ({
       recordId: row.id,
       docNo: row.crmContractNo,
       title: row.projectName || row.customerName || row.crmContractNo,
@@ -227,8 +229,14 @@ export class ErpContractService {
       `FDocumentStatus='${CONTRACT_K3CLOUD_SOURCE.approvedStatus}'`,
     ];
     if (keywordTrimmed) {
+      const escaped = keywordTrimmed.replace(/'/g, "''");
       if (/^ake/i.test(keywordTrimmed)) {
-        filters.push(`FBillNo like '${keywordTrimmed.replace(/'/g, "''")}%'`);
+        filters.push(`FBillNo like '${escaped}%'`);
+      } else if (/^[a-z0-9-]+$/i.test(keywordTrimmed) && /\d/.test(keywordTrimmed)) {
+        const projectIds = await this.lookupProjectIdsByName(keywordTrimmed);
+        const clauses = [`FBillNo like '%${escaped}%'`];
+        if (projectIds.length) clauses.push(`F_ora_Assistant3 in (${projectIds.map((id) => `'${id}'`).join(',')})`);
+        filters.push('(' + clauses.join(' or ') + ')');
       } else {
         const projectIds = await this.lookupProjectIdsByName(keywordTrimmed);
         if (!projectIds.length) return { items: [], total: 0 };

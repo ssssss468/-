@@ -4,8 +4,8 @@ import { buildDeliveryReadonlyDetails } from '@shared/delivery-source/readonly-d
 import DeliveryReadonlyDetails from './DeliveryReadonlyDetails';
 
 /** Presentation only; callers retain their authorized API and editable service-provider controls. */
-export default function DeliveryReadonlyFields({ document, hideKeys, afterBasicInfo, allowProjectNavigation = false }: {
-  document: DeliveryFieldDocument; hideKeys?: string[]; afterBasicInfo?: ReactNode; allowProjectNavigation?: boolean;
+export default function DeliveryReadonlyFields({ document, hideKeys, afterBasicInfo, allowProjectNavigation = false, projectAction }: {
+  document: DeliveryFieldDocument; hideKeys?: string[]; afterBasicInfo?: ReactNode; allowProjectNavigation?: boolean; projectAction?: ReactNode;
 }) {
-  return <DeliveryReadonlyDetails details={document.readonlyDetails ?? buildDeliveryReadonlyDetails(document)} hideKeys={hideKeys} afterBasicInfo={afterBasicInfo} allowProjectNavigation={allowProjectNavigation}/>;
+  return <DeliveryReadonlyDetails details={document.readonlyDetails ?? buildDeliveryReadonlyDetails(document)} hideKeys={hideKeys} afterBasicInfo={afterBasicInfo} allowProjectNavigation={allowProjectNavigation} projectAction={projectAction}/>;
 }

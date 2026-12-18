@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import {
@@ -9,13 +9,16 @@ import {
 import type { BusinessRecord } from '@shared/api.interface';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { canReplaceGridCreationRequest } from '@shared/grid-creation-error';
+import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useService } from '@/pages/service-center/service-context';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const api = '/api/delivery-migrated/subsystem-management';
+const RecordEditor = lazy(() => import('@/pages/service-center/RecordEditor'));
 interface TaskContext { ticketId: string; revision: number; projectId: string }
 interface Props {
   open: boolean;
@@ -68,10 +71,13 @@ export default function SubsystemCreateDialog({
 }: Props) {
   const editing = Boolean(record);
   const cache = useQueryClient();
+  const { metadata } = useService();
+  const projectDef = metadata?.entities.find(entity => entity.key === 'projects');
+  const canCreateProject = Boolean(projectDef && !projectDef.readOnly);
+  const [creatingProject, setCreatingProject] = useState(false);
   const [restored] = useState(() => editing ? null : restoredTask(taskContext));
   const [draft, setDraft] = useState<CreateSubsystemRequest>(() =>
     record ? editInitial(record) : restored || initial(taskContext?.projectId));
-  const [search, setSearch] = useState('');
   const [projectName, setProjectName] = useState(() =>
     record ? (record.labels['所属项目']?.[0] || '') : '');
   const [validation, setValidation] = useState('');
@@ -79,11 +85,11 @@ export default function SubsystemCreateDialog({
   const [created, setCreated] = useState<SubsystemCreateResult | null>(null);
   const autoFilled = useRef('');
   const options = useInfiniteQuery({
-    queryKey: ['subsystem-create-options', taskContext?.ticketId, taskContext?.projectId, search],
+    queryKey: ['subsystem-create-options', taskContext?.ticketId, taskContext?.projectId],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => (await http.get<SubsystemCreateOptions>(taskContext
       ? `/api/delivery-migrated/project-association/${taskContext.ticketId}/create-options` : api + '/options', {
-      params: taskContext ? { kind: 'subsystem' } : { search: search.trim() || undefined, cursor: pageParam },
+      params: taskContext ? { kind: 'subsystem' } : { cursor: pageParam },
     })).data,
     getNextPageParam: page => page.hasMore ? page.nextCursor : undefined,
     enabled: open, retry: false,
@@ -151,10 +157,14 @@ export default function SubsystemCreateDialog({
   });
   const locked = editing ? update.isPending : (attempted || create.isPending);
   const reset = () => {
-    setDraft(initial(taskContext?.projectId)); setSearch(''); setProjectName(''); setValidation('');
+    setDraft(initial(taskContext?.projectId)); setProjectName(''); setValidation('');
     setAttempted(false); setCreated(null); create.reset(); update.reset(); autoFilled.current = '';
   };
   const submit = () => {
+    if (!draft.address.trim()) {
+      setValidation('请填写服务地址');
+      return;
+    }
     if (editing) {
       const parsed = updateSubsystemSchema.safeParse({
         projectId: draft.projectId, name: draft.name, address: draft.address,
@@ -201,6 +211,21 @@ export default function SubsystemCreateDialog({
       latitude: project?.latitude ?? null,
     }));
   };
+  const projectCreated = (project?: BusinessRecord) => {
+    setCreatingProject(false);
+    if (!project) return;
+    autoFilled.current = project.id;
+    setProjectName(project.name);
+    setDraft(previous => ({
+      ...previous,
+      projectId: project.id,
+      address: String(project.values['详细地址'] ?? ''),
+      longitude: numberOrNull(project.values['签到经度']),
+      latitude: numberOrNull(project.values['签到纬度']),
+    }));
+    void cache.invalidateQueries({ queryKey: ['subsystem-create-options'] });
+    void cache.invalidateQueries({ queryKey: ['records'] });
+  };
   const failure = editing ? update.error : create.error;
   const pending = editing ? update.isPending : create.isPending;
   return (
@@ -234,12 +259,7 @@ export default function SubsystemCreateDialog({
               <p>{selectedProjectName || '正在读取本单正式项目…'}</p>
               <p className="text-sm text-muted-foreground">创建后选中正式档案，仍需明确保存本单子系统关联。</p>
               {options.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(options.error)} <Button type="button" variant="ghost" onClick={() => void options.refetch()}>重试项目读取</Button></p>}
-            </div> : <div className="grid min-w-0 grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2">
-              <div className="min-w-0 space-y-2">
-                <Label htmlFor="subsystem-project-search">搜索关联项目</Label>
-                <Input className="h-11" id="subsystem-project-search" value={search} disabled={locked} onChange={event => setSearch(event.target.value)} placeholder="输入项目名称" />
-              </div>
-              <div className="min-w-0 space-y-2">
+            </div> : <div className="min-w-0 space-y-2 sm:col-span-2">
               <Label htmlFor="subsystem-project">关联项目 *</Label>
               <Select value={draft.projectId} disabled={locked} onValueChange={selectProject}>
                 <SelectTrigger id="subsystem-project" className="h-auto min-h-11 w-full min-w-0 whitespace-normal text-left [&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:break-words" aria-label="关联项目"><SelectValue placeholder="请选择关联项目" /></SelectTrigger>
@@ -248,30 +268,18 @@ export default function SubsystemCreateDialog({
                   {projects.map(project => <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" key={project.id} value={project.id}>{project.name}{project.number ? ' · ' + project.number : ''}</SelectItem>)}
                 </SelectContent>
               </Select>
-              </div>
-              <div className="min-w-0 space-y-2 sm:col-span-2">
               {options.isLoading && <p className="text-sm">正在读取项目…</p>}
               {options.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(options.error)} <Button type="button" variant="ghost" onClick={() => void options.refetch()}>重试项目读取</Button></p>}
-              {options.hasNextPage && <Button className="min-h-11" type="button" variant="outline" size="sm" disabled={locked || options.isFetchingNextPage} onClick={() => void options.fetchNextPage()}>加载更多项目</Button>}
-              {!options.isLoading && !options.isError && !projects.length && <p className="text-sm">没有匹配的正式项目，请调整搜索。</p>}
-              </div>
+              {!options.isLoading && !options.isError && !projects.length && <p className="text-sm">没有可选的正式项目。</p>}
+              {!editing && canCreateProject && <Button type="button" variant="outline" className="min-h-11" disabled={locked} onClick={() => setCreatingProject(true)}>
+                <Plus size={15} />创建项目
+              </Button>}
             </div>}
             <div className="min-w-0 space-y-2 sm:col-span-2">
-              <Label htmlFor="subsystem-address">服务地址</Label>
+              <Label htmlFor="subsystem-address">服务地址 *</Label>
               <Input id="subsystem-address" className="h-11" maxLength={500} value={draft.address} disabled={locked}
                 onChange={event => setDraft({ ...draft, address: event.target.value })} placeholder="选择关联项目后自动带出，可修改" />
-            </div>
-            <div className="min-w-0 space-y-2">
-              <Label htmlFor="subsystem-longitude">经度</Label>
-              <Input id="subsystem-longitude" className="h-11" type="number" step="0.000001" min={-180} max={180}
-                value={draft.longitude === null ? '' : String(draft.longitude)} disabled={locked}
-                onChange={event => setDraft({ ...draft, longitude: numberOrNull(event.target.value) })} placeholder="选择关联项目后自动带出" />
-            </div>
-            <div className="min-w-0 space-y-2">
-              <Label htmlFor="subsystem-latitude">纬度</Label>
-              <Input id="subsystem-latitude" className="h-11" type="number" step="0.000001" min={-90} max={90}
-                value={draft.latitude === null ? '' : String(draft.latitude)} disabled={locked}
-                onChange={event => setDraft({ ...draft, latitude: numberOrNull(event.target.value) })} placeholder="选择关联项目后自动带出" />
+              <p className="text-sm text-muted-foreground">经纬度：经度 {draft.longitude ?? '—'} · 纬度 {draft.latitude ?? '—'}</p>
             </div>
             <div className="min-w-0 space-y-2">
               <Label htmlFor="subsystem-software-system">软件系统 *</Label>
@@ -310,6 +318,8 @@ export default function SubsystemCreateDialog({
           </>}
         </DialogFooter>
       </DialogContent>
+      {creatingProject && canCreateProject && <Suspense fallback={null}><RecordEditor entity="projects"
+        onClose={() => setCreatingProject(false)} onSaved={projectCreated} /></Suspense>}
     </Dialog>
   );
 }

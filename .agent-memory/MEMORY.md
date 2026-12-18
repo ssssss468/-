@@ -31,6 +31,8 @@
 - 飞书应用缺少 `base:record:delete` 权限：物理删除报 scope_missing，deleteOfficialSubsystem 降级写 删除标记=true 隐藏；开通权限后自动物理删除
 - 开发库子系统编号流水与正式 Base 历史编号（最大 SYS-202612-020367）会冲突：已把 dev dly_sys_param 的 subsystem-number-sequence:v1 对齐到 20367，create 服务另有编号占用检查与顺延
 
+- 调试准备未齐（关联项目/关联子系统/运营方管理方）时补齐提醒只发工单项目负责人 projectManagerStaffId，不发调试服务商或施工群；项目负责人可办理项目关联、子系统关联、运营方管理方填写；准备齐备后向调试服务商发「您有新的调试任务」执行工单卡（notifyExecutionReady，支持施工待派单阶段）
+
 ## 调试执行审核链路（外部调试服务商）
 
 - 触发时机：外部人员（provider_engineer/provider_dispatcher/dealer_service）提交回单→客户扫码评价→status=pending_internal_acceptance→推「调试工单待审核」群卡到调试审核群；内部调试 reviewRequired=false 直接进验收

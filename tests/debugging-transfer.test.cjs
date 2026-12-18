@@ -167,7 +167,7 @@ function fixture({ fail = false, construction = false, externalBound = true } = 
     if (key === directory.failKey) throw new ServiceUnavailableException('交付基础资料读取失败');
     return { items: structuredClone(key === 'providerArchive' ? directory.providers : key === 'staff' ? directory.staff : directory.contacts), has_more: false };
   } };
-  const providers = new ProviderAssignmentService(db, base, bot, auth, {}, notifications, {}, new DeliveryDirectoryService(base, db));
+  const providers = new ProviderAssignmentService(db, base, bot, auth, {}, notifications, {}, {}, new DeliveryDirectoryService(base, db));
   const service = new DebuggingTransferService(db, support, debugging, notifications, bot, auth, providers);
   return { data, db, bot, auth, support, debugging, service, messages, notifications, directory, reads, base, providers, restoreBot: () => { fail = false; } };
 }
@@ -534,6 +534,8 @@ test('三字段未齐时补发和旧执行卡都改为准备提醒且不暴露�
   state.data.dly_ticket[0].deliveryFields.operatorInfo = '';
   assert.equal(await state.notifications.queueResend(id, 'manager'), 'preparation');
   assert.equal(state.messages.length, 1);
+  assert.equal(state.messages[0].receiver, 'lark-replacement');
+  assert.equal(state.messages[0].type, 'user_id');
   assert.match(state.messages[0].card.elements[0].text.content, /缺少：运营方\/管理方/);
   assertCardEntry(state.messages[0], '继续关联', 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/associate/' + id);
   await state.notifications.queueResend(id, 'manager');
@@ -545,12 +547,37 @@ test('三字段未齐时补发和旧执行卡都改为准备提醒且不暴露�
   await identity.notifications.enqueue(identity.db, id, source, 'manager');
   await identity.notifications.deliver(id);
   assert.equal(identity.messages.length, 1);
-  assert.equal(identity.messages[0].type, 'chat_id');
-  assert.equal(identity.messages[0].receiver, chatId);
+  assert.equal(identity.messages[0].type, 'user_id');
+  assert.equal(identity.messages[0].receiver, 'lark-replacement');
   assert.match(identity.messages[0].card.elements[0].text.content, /缺少：运营方\/管理方/);
   assert.equal(JSON.stringify(identity.messages).includes(executionUrl), false);
   const jobs = identity.data.dly_sys_param.filter(item => item.paramKey.includes(id)).map(item => JSON.parse(item.paramValue));
-  assert.equal(jobs.find(job => job.kind === 'debug-info').state, 'sent');
+  const preparation = jobs.find(job => job.kind === 'debug-info' && job.state === 'sent');
+  assert.equal(preparation.staffId, replacement);
+});
+
+test('调试准备卡片只发给项目负责人，准备补齐后向调试服务商推送执行工单', async () => {
+  const state = fixture({ construction: true });
+  const row = state.data.dly_ticket[0];
+  row.deliveryFields.debugStaffId = source;
+  row.deliveryFields.operatorInfo = '';
+  row.deliveryFields.subsystemIds = [];
+  await state.service.internal(id, { revision: 0, staffId: source }, 'source', false);
+  assert.equal(state.messages.length, 1);
+  assert.equal(state.messages[0].receiver, 'lark-replacement');
+  assert.equal(state.messages[0].card.header.title.content, '交付工单：请补齐调试准备信息');
+  assertCardEntry(state.messages[0], '继续关联', 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/associate/' + id);
+
+  row.deliveryFields.operatorInfo = '运营方/管理方';
+  row.deliveryFields.subsystemIds = ['base:recFixture'];
+  row.deliveryRevision++;
+  assert.equal(await state.notifications.notifyExecutionReady(id, 'replacement'), true);
+  const execution = state.messages.at(-1);
+  assert.equal(execution.receiver, 'lark-source');
+  assert.equal(execution.type, 'user_id');
+  assert.equal(execution.card.header.title.content, '交付工单：您有新的调试任务');
+  assertCardEntry(execution, '查看执行工单', executionUrl);
+  assert.equal(state.messages.length, 2);
 });
 
 test('三字段未齐的外部回填成功但不返回执行链接，齐备路径仍返回', async () => {

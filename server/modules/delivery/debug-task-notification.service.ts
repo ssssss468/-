@@ -127,11 +127,25 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     revision: number,
   ) {
     if (!staffId) return;
-    const job: Job = { ticketId, staffId, operator, kind: 'reassign', state: 'pending', attempts: 0 };
+    const job: Job = { ticketId, staffId, operator, state: 'pending', attempts: 0 };
     await tx.insert(sysParam).values({
       paramKey: prefix + ticketId + ':execution:' + revision + ':' + staffId,
       paramValue: JSON.stringify(job), createdBy: operator,
     }).onConflictDoNothing();
+  }
+  /** 项目负责人补齐准备后，向调试服务商推送调试执行工单。 */
+  async notifyExecutionReady(id: string, operator: string): Promise<boolean> {
+    const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    if (!row || row.ticketType !== 'delivery' || row.dispatchMode === 'none' ||
+      !['construction', 'debugging'].includes(row.currentNode ?? '') ||
+      ['pending_project', 'completed', 'closed', 'cancelled'].includes(row.status) ||
+      !isDebugPreparationComplete(row)) return false;
+    const values = readDeliveryFieldValues(row.deliveryFields);
+    const staffId = values.debugStaffId || (row.currentNode === 'debugging' ? row.handlerStaffId ?? '' : '');
+    if (!staffId) return false;
+    await this.enqueueExecution(this.db, id, staffId, operator, row.deliveryRevision ?? 0);
+    await this.deliver(id);
+    return true;
   }
 
   async enqueueConstructionTransfer(
@@ -334,16 +348,8 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     } catch { /* Persistent pending jobs remain available for the next retry. */ }
     finally { this.running = false; }
   }
-  private async preparationTargetId(current: ReturnType<typeof readDeliveryFieldValues>, staffId?: string) {
-    const assignedStaffId = current.debugStaffId;
-    if (!assignedStaffId) return '';
-    const [assigned] = await this.db.select().from(staff).where(eq(staff.id, assignedStaffId));
-    if (isExternalDebugStaff(assigned)) return current.projectManagerStaffId || assignedStaffId;
-    if (staffId && staffId !== assignedStaffId) {
-      const [person] = await this.db.select().from(staff).where(eq(staff.id, staffId));
-      if (isExternalDebugStaff(person)) return current.projectManagerStaffId || assignedStaffId;
-    }
-    return assignedStaffId;
+  private preparationTargetId(current: ReturnType<typeof readDeliveryFieldValues>): string {
+    return current.projectManagerStaffId || '';
   }
   private async redirectToPreparation(
     row: typeof ticket.$inferSelect,
@@ -352,7 +358,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     paramKey: string,
     leased: string,
   ) {
-    const target = await this.preparationTargetId(current, job.staffId);
+    const target = await this.preparationTargetId(current);
     const cancelled: Job = { ...job, state: 'cancelled' };
     await this.db.update(sysParam).set({ paramValue: JSON.stringify(cancelled), updatedAt: new Date() })
       .where(and(eq(sysParam.paramKey, paramKey), eq(sysParam.paramValue, leased)));
@@ -395,7 +401,9 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
               !['pending_dispatch','pending_construction','pending_accept','accepted','appointed','in_progress'].includes(row.status))
             : (row.dispatchMode === 'none' || !['construction','debugging'].includes(row.currentNode ?? ''))) ||
           row.dispatchMode === 'none' || !['construction','debugging'].includes(row.currentNode ?? '') ||
-          ['pending_dispatch','pending_project','completed', 'closed', 'cancelled'].includes(row.status))));
+          (isConstructionTransfer
+            ? ['pending_dispatch','pending_project','completed', 'closed', 'cancelled'].includes(row.status)
+            : ['pending_project','completed', 'closed', 'cancelled'].includes(row.status)))));
       if (invalid || staffChanged || !row) {
         job.state = 'cancelled';
       } else if (job.kind === 'debug-info') {
@@ -404,16 +412,12 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
         } else {
           const assignedStaffId = current.debugStaffId ||
             (row.currentNode === 'debugging' ? row.handlerStaffId ?? '' : '');
-          const assistStaffId = current.assistDebugStaffId;
           const people = assignedStaffId ? await this.db.select().from(staff)
-            .where(inArray(staff.id, [...new Set([assignedStaffId, assistStaffId, job.staffId]
+            .where(inArray(staff.id, [...new Set([assignedStaffId, job.staffId]
               .filter((value): value is string => !!value))])) : [];
           const assigned = people.find(person => person.id === assignedStaffId);
-          const assistant = people.find(item => item.id === assistStaffId);
           const person = people.find(item => item.id === job.staffId);
-          const expectedStaffId = isExternalDebugStaff(assigned) || isExternalDebugStaff(assistant)
-            ? current.projectManagerStaffId
-            : assignedStaffId;
+          const expectedStaffId = current.projectManagerStaffId;
           if (!assigned || !person || person.status !== 'active' || job.staffId !== expectedStaffId ||
               isExternalDebugStaff(person)) {
             job.state = 'cancelled';
@@ -472,24 +476,9 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
           job.state = 'cancelled';
         } else if (!person.platformUserId) {
           if (!isConstructionTransfer && !isDebugPreparationComplete(row)) {
-            if (isExternalDebugStaff(person)) {
-              await this.redirectToPreparation(row, current, job, paramKey, leased);
-              return;
-            }
-            const chatId = await providerAssignmentGroup(this.db);
-            if (!chatId) throw new Error('服务商确认群未配置，调试准备通知待重试');
-            const result = await this.bot.associationCard(chatId, {
-              config: { wide_screen_mode: true },
-              header: { template: 'blue', title: { tag: 'plain_text', content: '交付工单：请补齐调试准备信息' } },
-              elements: [
-                { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title +
-                  '\n缺少：' + debugPreparationMissing(row).join('、') + '\n请在关联页补齐后再发送执行工单。' } },
-                cardEntry('继续关联', debugAssociationUrl(row.id)),
-              ],
-            }, this.uuid('debug-preparation-', job, paramKey), 'chat_id');
-            job.kind = 'debug-info';
-            job.state = 'sent'; job.target = 'group'; job.messageId = result.message_id; delete job.error;
-          } else {
+            await this.redirectToPreparation(row, current, job, paramKey, leased);
+            return;
+          }
           if (job.kind === 'assist') throw new Error('协助调试服务商飞书账号未绑定，个人通知待重试');
           if (job.kind === 'reassign') throw new Error('新调试服务商飞书账号未绑定，转派通知待重试');
           // 底表落库人员暂无飞书账号：跳过个人通知，改发服务商确认群留痕，避免空转重试。
@@ -515,7 +504,6 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
             'chat_id',
           );
           job.state = 'sent'; job.target = 'group'; job.messageId = result.message_id; delete job.error;
-          }
         } else {
           const [receiver] = await this.auth.getBatchLarkUserIds([person.platformUserId]);
           if (!receiver) throw new Error('调试服务商飞书身份未匹配，通知待重试');

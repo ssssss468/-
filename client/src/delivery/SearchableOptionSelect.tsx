@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
+import { pinyin } from 'pinyin-pro';
 import { Button } from '@client/src/components/ui/button';
 import {
   Command,
@@ -14,6 +15,34 @@ interface SearchableOptionSelectOption {
   id: string;
   name: string;
   unavailableReason?: string;
+}
+
+function searchTokens(name: string): string[] {
+  const lower: string = name.toLowerCase();
+  const syllables: string[] = pinyin(name, { toneType: 'none', type: 'array' });
+  const full: string = syllables.join('').toLowerCase();
+  const initials: string = pinyin(name, {
+    pattern: 'first',
+    toneType: 'none',
+    type: 'array',
+  }).join('').toLowerCase();
+  return [lower, full, initials];
+}
+
+function fuzzyFilter(
+  _value: string,
+  search: string,
+  keywords?: string[],
+): number {
+  const query: string = search.trim().toLowerCase();
+  if (!query) return 1;
+  const terms: string[] = query.split(/\s+/);
+  const tokens: string[] = keywords ?? [];
+  return terms.every((term: string) =>
+    tokens.some((token: string) => token.includes(term)),
+  )
+    ? 1
+    : 0;
 }
 
 interface SearchableOptionSelectProps {
@@ -37,6 +66,16 @@ export function SearchableOptionSelect({
 }: SearchableOptionSelectProps) {
   const [open, setOpen] = useState(false);
   const selected = options.find(option => option.id === value);
+  const keywordsById: Map<string, string[]> = useMemo(
+    () =>
+      new Map(
+        options.map((option: SearchableOptionSelectOption) => [
+          option.id,
+          searchTokens(option.name),
+        ]),
+      ),
+    [options],
+  );
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -54,8 +93,8 @@ export function SearchableOptionSelect({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] p-0">
-        <Command>
-          <CommandInput aria-label={'搜索' + ariaLabel} placeholder="输入姓名搜索" />
+        <Command filter={fuzzyFilter}>
+          <CommandInput aria-label={'搜索' + ariaLabel} placeholder="输入姓名或拼音搜索" />
           <CommandList>
             <CommandEmpty>{emptyText}</CommandEmpty>
             {options.map(option => (
@@ -63,6 +102,7 @@ export function SearchableOptionSelect({
                 key={option.id}
                 className="min-h-11 whitespace-normal sm:min-h-9"
                 value={option.id + ' ' + option.name}
+                keywords={keywordsById.get(option.id)}
                 disabled={!!option.unavailableReason}
                 onSelect={() => {
                   onChange(option.id);
