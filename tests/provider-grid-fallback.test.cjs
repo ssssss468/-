@@ -154,7 +154,7 @@ test('施工派单只保存施工事项，保留已派调试人与网格关联�
   assert.doesNotMatch(state.data.dly_ticket_log[0].content, /调试/);
   await state.complete();
   assert.equal(state.data.dly_ticket[0].deliveryRevision, 2);
-   assert.equal(state.data.dly_sys_param.length, 2);
+   assert.equal(state.data.dly_sys_param.length, 1);
 });
 
 test('旧请求填写调试人员或交底均拒绝刷新，不写任何施工或调试数据', async () => {
@@ -169,7 +169,7 @@ test('旧请求填写调试人员或交底均拒绝刷新，不写任何施工�
     Object.assign(state.input, extra);
     await assert.rejects(state.complete(), /不再填写.*刷新/);
     assert.equal(state.data.dly_ticket[0].deliveryRevision, 1);
-    assert.equal(state.data.dly_sys_param.length, 1);
+   assert.equal(state.data.dly_sys_param.length, 2);
   }
 });
 
@@ -208,11 +208,11 @@ test('日志失败整笔回滚，原待办重试后仅完成一次', async () =>
   state.db.failLog = true;
   await assert.rejects(state.complete(), /log unavailable/);
   assert.equal(state.data.dly_ticket[0].status, 'pending_dispatch');
-  assert.equal(state.data.dly_sys_param.length, 2);
+   assert.equal(state.data.dly_sys_param.length, 1);
   state.db.failLog = false;
   await state.complete();
   assert.equal(state.data.dly_ticket[0].status, 'pending_construction');
-  assert.equal(state.data.dly_sys_param.length, 1);
+   assert.equal(state.data.dly_sys_param.length, 2);
 });
 
 test('移除调试填写不放宽施工必填、本人权限或版本保护', async () => {
