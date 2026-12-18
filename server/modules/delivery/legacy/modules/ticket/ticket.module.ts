@@ -42,9 +42,10 @@ import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
 import { SubsystemAssociationService } from './subsystem-association.service';
 import { DebugReadinessModule } from '../../../debug-readiness.module';
 import { EmployeeFileAccess, EmployeeFilesController, EmployeeFileResponseInterceptor } from '../../../../employee-auth/employee-files';
+import { SettingsModule } from '../settings/settings.module';
 
 @Module({
-  imports:[ArchiveModule,ProjectModule,ServiceCenterModule,DebugReadinessModule],
+  imports:[ArchiveModule,ProjectModule,ServiceCenterModule,DebugReadinessModule,SettingsModule],
   controllers: [EmployeeFilesController,GridAssociationCreateController,AcceptanceExecutionController,DeliveryMapController,ProviderAssignmentController,ProjectAssociationController,ReviewScenesController,ReviewChatConfigController,MobileWorkController,DebuggingExecutionController,DebuggingTransferController,BriefingController,ConstructionExecutionController, ConstructionCustomerController, DeliveryDispatchOpenapiController, TicketController, TicketFlowController, DeliveryFieldsController],
   providers: [EmployeeFileAccess,EmployeeFileResponseInterceptor,GridAssociationCreateService,DeliverySubsystemReader,SubsystemAssociationService,ReviewChatConfigService,ConstructionReviewNotificationsService,DebuggingReviewNotificationsService,DeliverySurveyApprovalService,ErpContractService,AcceptanceExecutionService,ProviderAssignmentService,ProjectAssociationService,ReviewScenesService,DebuggingExecutionService,DebuggingTransferService,BriefingService,ConstructionBudgetService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
   exports: [TicketService,EmployeeFileResponseInterceptor],

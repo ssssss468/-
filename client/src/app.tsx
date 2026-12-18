@@ -29,6 +29,8 @@ import ProjectDetailPage from './pages/service-center/ProjectDetailPage';
 import ResponsibilityLedgerPage from './pages/service-center/ResponsibilityLedgerPage';
 import GridDirectoryPage from './pages/service-center/GridDirectoryPage';
 import PermissionsPage from './pages/service-center/PermissionsPage';
+import DeliveryRolesPage from './pages/service-center/DeliveryRolesPage';
+import DeliveryPermissionsPage from './pages/service-center/DeliveryPermissionsPage';
 import WorkArchivePage from './pages/service-center/WorkArchivePage';
 import WorkOrdersPage from './pages/service-center/WorkOrdersPage';
 import DirectoryDetailPage from './pages/service-center/DirectoryDetailPage';
@@ -72,6 +74,8 @@ const RoutesComponent = () => {
         <Route path="work-archive" element={<WorkArchivePage />} />
         <Route path="work-archive/:id" element={<WorkArchivePage />} />
         <Route path="permissions" element={<PermissionsPage />} />
+        <Route path="delivery/roles" element={<DeliveryRolesPage />} />
+        <Route path="delivery/permissions" element={<DeliveryPermissionsPage />} />
         <Route path="projects" element={<RecordsPage projects />} />
         <Route path="projects/:id" element={<ProjectDetailPage />} />
         <Route path="responsibilities" element={<ResponsibilityLedgerPage />} />
