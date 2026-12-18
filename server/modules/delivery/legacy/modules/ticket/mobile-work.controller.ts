@@ -15,6 +15,12 @@ import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { DebugReadinessService } from '../../../debug-readiness.service';
 import { mapConcurrent } from '../../../map-concurrent';
 import { DeliveryPermissionService } from '../settings/delivery-permission.service';
+import {
+  isExternalDebugTicket,
+  loadExternalDebugTicketFlag,
+  providerDebugStaffIds,
+  ticketDebugStaffIds,
+} from './external-debug-ticket';
 
 const MANAGER_ROLES = ['aiservice_admin', 'delivery_manager'];
 
@@ -34,15 +40,16 @@ export class MobileWorkController {
     @Optional() private readonly readiness?: DebugReadinessService,
   ) {}
 
-  private viewScopeFor(row: TicketRow, perms: Set<string>): boolean {
+  private viewScopeFor(row: TicketRow, perms: Set<string>, external = false): boolean {
     if (row.ticketType !== 'delivery') return false;
     if (row.needConstruction && perms.has('delivery_construction:view_all')) {
       return true;
     }
-    return perms.has('delivery_debugging:view_all');
+    if (perms.has('delivery_debugging:view_all')) return true;
+    return external && perms.has('delivery_debugging:external_view');
   }
 
-  private availableActions(row: TicketRow, perms: Set<string>): string[] {
+  private availableActions(row: TicketRow, perms: Set<string>, external: boolean): string[] {
     if (row.ticketType !== 'delivery') return [];
     const actions: string[] = [];
     if (
@@ -53,17 +60,34 @@ export class MobileWorkController {
     }
     if (
       row.needConstruction &&
+      perms.has('delivery_construction:execute_any')
+    ) {
+      actions.push('construction:execute');
+    }
+    if (
+      row.needConstruction &&
       perms.has('delivery_construction:transfer')
     ) {
       actions.push('construction:transfer');
     }
     if (
       row.currentNode === 'debugging' &&
-      perms.has('delivery_debugging:execute_any')
+      (perms.has('delivery_debugging:execute_any') ||
+        (external && perms.has('delivery_debugging:external_execute')))
     ) {
       actions.push('debugging:execute');
     }
-    if (perms.has('delivery_debugging:transfer')) {
+    if (
+      external &&
+      perms.has('delivery_debugging:external_review') &&
+      row.status === 'pending_internal_acceptance'
+    ) {
+      actions.push('debugging:review');
+    }
+    if (
+      perms.has('delivery_debugging:transfer') ||
+      (external && perms.has('delivery_debugging:external_transfer'))
+    ) {
       actions.push('debugging:transfer');
     }
     return actions;
@@ -117,12 +141,16 @@ export class MobileWorkController {
     const manages = !!req.userContext.roles?.some(role => MANAGER_ROLES.includes(role));
     const viewAllDebugging = perms.has('delivery_debugging:view_all');
     const viewAllConstruction = perms.has('delivery_construction:view_all');
+    const viewExternalDebugging = perms.has('delivery_debugging:external_view');
     const conditions: SQL[] = [...assigned];
     if (acceptanceIds.length) {
       conditions.push(inArray(ticket.id, acceptanceIds));
     }
     if (!manages && viewAllConstruction) {
       conditions.push(sql`${ticket.needConstruction} = true`);
+    }
+    if (!manages && viewExternalDebugging) {
+      conditions.push(sql`EXISTS (SELECT 1 FROM ${staff} s WHERE s.staff_type = 'provider_engineer' AND (s.id::text = ${ticket.deliveryFields}->>'debugStaffId' OR s.id::text = ${ticket.deliveryFields}->>'assistDebugStaffId'))`);
     }
     const scope = manages || viewAllDebugging
       ? undefined
@@ -140,7 +168,13 @@ export class MobileWorkController {
       if(acceptance)tasks.push(acceptance);
       return {row,tasks};
     });
-    const visible=projected.filter(item=>manages||item.tasks.length||this.viewScopeFor(item.row, perms));
+    const externalProviders = viewExternalDebugging
+      ? await providerDebugStaffIds(
+          this.db,
+          projected.flatMap(item => ticketDebugStaffIds(item.row.deliveryFields)),
+        )
+      : new Set<string>();
+    const visible=projected.filter(item=>manages||item.tasks.length||this.viewScopeFor(item.row, perms, isExternalDebugTicket(item.row.deliveryFields, externalProviders)));
     if(!visible.length)return [];
     const items=await this.support.mapTicketItems(visible.map(item=>item.row),{includeReadiness:false});
     return visible.map(({row,tasks},index)=>{
@@ -173,11 +207,12 @@ export class MobileWorkController {
     );
     const manages = !!req.userContext.roles?.some(role => MANAGER_ROLES.includes(role));
     const tasks = await this.tasks(row, actor, user);
-    const viewScope = this.viewScopeFor(row, perms);
+    const external = await loadExternalDebugTicketFlag(this.db, row.deliveryFields);
+    const viewScope = this.viewScopeFor(row, perms, external);
     // 统一页面：管理员与有查看权限的人员可只读查看非本人工单（任务列表为空时前端只展示工单概览与详情）。
     if (!tasks.length && !manages && !viewScope) throw new ForbiddenException('未获分配本工单任务');
     const viewOnly = !tasks.length && !manages && viewScope;
-    const availableActions = this.availableActions(row, perms);
+    const availableActions = this.availableActions(row, perms, external);
 
     const doc = await this.fields.get(id);
     const readiness = this.readiness && row.currentNode === 'debugging' ? await this.readiness.inspect(row) : null;
