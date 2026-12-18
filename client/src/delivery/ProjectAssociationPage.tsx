@@ -29,115 +29,14 @@ import { GridAssociationCreate } from './GridAssociationCreate';
 import { type DeliveryNode } from '@shared/delivery-source/api.interface';
 type ProjectChoice = { id: string; name: string; address?: string };
 const api = '/api/delivery-migrated/project-association';
-type AssociationConfig =
-  | { target?: 'user'; userId: string; name: string; email: string }
-  | { target: 'group'; chatId: string; name: string };
 export function AssociationSettings() {
-  const q = useQuery({
-      queryKey: ['association-config'],
-      queryFn: async () => (await http.get<AssociationConfig>(api + '/config')).data,
-    }),
-    [value, setValue] = useState<AssociationConfig | null>(null),
-    [message, setMessage] = useState('');
-  const c = value ?? q.data;
-  const isGroup = c?.target === 'group';
-  const save = () => {
-    if (!c) return;
-    const payload = isGroup
-      ? { target: 'group', chatId: c.chatId.trim(), name: c.name.trim() }
-      : { userId: c.userId.trim(), name: c.name.trim(), email: c.email.trim() };
-    void http
-      .post(api + '/config', payload)
-      .then(() => setMessage('配置已保存'))
-      .catch((e) => setMessage(getApiErrorMessage(e)));
-  };
-  const switchMode = (group: boolean) => {
-    if (!c) return;
-    if (group) {
-      const chatId = c.target === 'group' ? c.chatId : '';
-      const name = c.name;
-      setValue({ target: 'group', chatId, name });
-    } else {
-      const prev = c.target === 'group' ? { userId: '', email: '' } : c;
-      setValue({ userId: prev.userId, name: c.name, email: prev.email });
-    }
-    setMessage('');
-  };
   return (
     <main className="space-y-4 p-4 [overflow-wrap:anywhere] sm:p-8">
       <Link to="/delivery/tickets/delivery">返回交付工单</Link>
-      <h1>项目关联接收人设置</h1>
+      <h1>项目关联推送说明</h1>
       <p>
-        新建交付工单后推送「请关联合同和项目」卡片：私聊模式通知指定办理人，群模式推送到项目关联群；提交关联后自动回填原工单。
+        新建交付工单后，「请关联项目」飞书卡片固定推送给本单项目负责人（服务地址匹配的网格员）；提交关联后自动回填原工单。
       </p>
-      {q.isError && <p role="alert">{getApiErrorMessage(q.error)}</p>}
-      {c && (
-        <>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="推送模式">
-            <Button
-              type="button"
-              variant={isGroup ? 'outline' : 'default'}
-              onClick={() => switchMode(false)}
-            >
-              私聊办理人
-            </Button>
-            <Button
-              type="button"
-              variant={isGroup ? 'default' : 'outline'}
-              onClick={() => switchMode(true)}
-            >
-              项目关联群
-            </Button>
-          </div>
-          {isGroup ? (
-            <>
-              <p className="text-sm text-muted-foreground">
-                群模式需先把「艾服务助手」机器人拉进群，卡片发到群内，群成员均可办理关联。
-              </p>
-              <label className="block">
-                群名称
-                <Input
-                  value={c.name}
-                  aria-label="项目关联群名称"
-                  onChange={(e) => setValue({ ...c, name: e.target.value })}
-                />
-              </label>
-              <label className="block">
-                群ID（oc_ 开头）
-                <Input
-                  value={c.chatId}
-                  aria-label="项目关联群ID"
-                  placeholder="oc_xxxxxxxx"
-                  onChange={(e) => setValue({ ...c, chatId: e.target.value })}
-                />
-              </label>
-            </>
-          ) : (
-            <>
-              <label className="block">
-                办理人姓名
-                <Input value={c.name} onChange={(e) => setValue({ ...c, name: e.target.value })} />
-              </label>
-              <label className="block">
-                妙搭用户ID
-                <Input
-                  value={c.userId || ''}
-                  onChange={(e) => setValue({ ...c, userId: e.target.value })}
-                />
-              </label>
-              <label className="block">
-                飞书邮箱
-                <Input
-                  value={c.email || ''}
-                  onChange={(e) => setValue({ ...c, email: e.target.value })}
-                />
-              </label>
-            </>
-          )}
-          <Button onClick={save}>保存配置</Button>
-          <p role="status">{message}</p>
-        </>
-      )}
     </main>
   );
 }

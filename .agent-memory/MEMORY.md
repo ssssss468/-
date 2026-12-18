@@ -36,3 +36,16 @@
 - 触发时机：外部人员（provider_engineer/provider_dispatcher/dealer_service）提交回单→客户扫码评价→status=pending_internal_acceptance→推「调试工单待审核」群卡到调试审核群；内部调试 reviewRequired=false 直接进验收
 - 审核页 /delivery/debugging-review/:id 与施工审核页同构：state.reviewAt+reviewHistory 记录审核时间与变更；审核不通过→回 pending_debugging 并私发「整改」卡片给调试服务商（enqueue reject，含 reviewNote）
 - 审核通知队列前缀 debugging-review-notice:（sysParam），群配置走 ReviewChatConfigService.resolve().debugging
+
+## 项目关联「请关联项目」卡片固定发给本单项目负责人
+
+- 2026-12-18 起：创建交付工单后 project-association 卡片收件人固定为本单项目负责人（deliveryFields.projectManagerStaffId → staff.platformUserId → 飞书 user_id），不再用 delivery-project-associator 配置的群/私聊办理人；config 仅兼容历史群待办（target='group' 的旧 job）
+- 改动点：project-association.service.ts queue() 不读 config，统一写 gridStaffId；notify() 条件 `mode==='grid-preparation' || gridStaffId` 解析负责人发卡；member() 按 gridStaffId 判定；/delivery/association-settings 页改为固定说明
+
+## 需施工工单建单即派单（2026-12-18 与项目关联解耦）
+
+- 决策：需施工工单创建后直接落 construction/pending_dispatch，不再等项目关联（pending_project）；建单同时触发服务商确认群卡（ProviderAssignmentService.queue）
+- 转派门禁：constructionTransferState 删掉 pending_dispatch 且无 constructionStaffId 的「待首次服务商确认后回填」拦截，建单后即可在详情直接转派
+- projectId 不再是前置：provider-assignment queue/complete/retryPending、construction/debug task notification 的 queueCurrent/send、H5 mobileTasks 全部去掉 !projectId 判定；subsystem-association 的「请先关联项目」仍保留（调试准备依赖项目）
+- 关联待办保留但不阻塞：grid-preparation job 允许在 pending_dispatch 办理；关联完成事务 alreadyInNode 保护——工单已在目标节点时只回填 projectId/字段，不重置 currentNode/status/handlerStaffId（否则已确认的施工服务商会被打回）
+- 无需施工工单仍走 pending_project 老链路（调试准备依赖 projectId）
