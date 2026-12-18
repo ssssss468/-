@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import ProjectSearchSelect from './ProjectSearchSelect';
 
 const api = '/api/delivery-migrated/subsystem-management';
 const RecordEditor = lazy(() => import('@/pages/service-center/RecordEditor'));
@@ -80,6 +81,12 @@ export default function SubsystemCreateDialog({
     record ? editInitial(record) : restored || initial(taskContext?.projectId));
   const [projectName, setProjectName] = useState(() =>
     record ? (record.labels['所属项目']?.[0] || '') : '');
+  const [keywordInput, setKeywordInput] = useState('');
+  const [keyword, setKeyword] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setKeyword(keywordInput.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [keywordInput]);
   const [validation, setValidation] = useState('');
   const [attempted, setAttempted] = useState(Boolean(restored));
   const [created, setCreated] = useState<SubsystemCreateResult | null>(null);
@@ -87,11 +94,11 @@ export default function SubsystemCreateDialog({
   const addressTouched = useRef(false);
   const syncedTicketProject = useRef('');
   const options = useInfiniteQuery({
-    queryKey: ['subsystem-create-options', taskContext?.ticketId, taskContext?.projectId, taskContext?.revision],
+    queryKey: ['subsystem-create-options', taskContext?.ticketId, taskContext?.projectId, taskContext?.revision, keyword],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => (await http.get<SubsystemCreateOptions>(taskContext
       ? `/api/delivery-migrated/project-association/${taskContext.ticketId}/create-options` : api + '/options', {
-      params: taskContext ? { kind: 'subsystem' } : { cursor: pageParam },
+      params: taskContext ? { kind: 'subsystem' } : { cursor: pageParam, search: keyword || undefined },
     })).data,
     getNextPageParam: page => page.hasMore ? page.nextCursor : undefined,
     enabled: open, retry: false,
@@ -286,13 +293,17 @@ export default function SubsystemCreateDialog({
               {options.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(options.error)} <Button type="button" variant="ghost" onClick={() => void options.refetch()}>重试项目读取</Button></p>}
             </div> : <div className="min-w-0 space-y-2 sm:col-span-2">
               <Label htmlFor="subsystem-project">关联项目 *</Label>
-              <Select value={draft.projectId} disabled={locked} onValueChange={selectProject}>
-                <SelectTrigger id="subsystem-project" className="h-auto min-h-11 w-full min-w-0 whitespace-normal text-left [&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:break-words" aria-label="关联项目"><SelectValue placeholder="请选择关联项目" /></SelectTrigger>
-                <SelectContent className="max-w-[calc(100vw-2rem)]">
-                  {draft.projectId && !projects.some(project => project.id === draft.projectId) && <SelectItem value={draft.projectId}>{projectName || '当前关联项目'}</SelectItem>}
-                  {projects.map(project => <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" key={project.id} value={project.id}>{project.name}{project.number ? ' · ' + project.number : ''}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <ProjectSearchSelect
+                value={draft.projectId}
+                options={projects}
+                currentLabel={projectName || selectedProject?.name || ''}
+                disabled={locked}
+                loading={options.isLoading}
+                hasMore={Boolean(options.hasNextPage)}
+                onKeywordChange={setKeywordInput}
+                onSelect={(projectId) => { selectProject(projectId); }}
+                onLoadMore={() => void options.fetchNextPage()}
+              />
               {options.isLoading && <p className="text-sm">正在读取项目…</p>}
               {options.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(options.error)} <Button type="button" variant="ghost" onClick={() => void options.refetch()}>重试项目读取</Button></p>}
               {!options.isLoading && !options.isError && !projects.length && <p className="text-sm">没有可选的正式项目。</p>}

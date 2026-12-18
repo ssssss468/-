@@ -126,8 +126,8 @@ export class ConstructionExecutionService {
     if(acceptancePlan)await this.acceptance.notify(row.id);
     if(this.reviews && flushReviews)void this.reviews.flush().catch(()=>{});
   }
-  async command(id: string, input: unknown, operatorId: string): Promise<ConstructionDocument> {
-    await this.briefing.requireWorker(id, operatorId);
+  async command(id: string, input: unknown, operatorId: string, allowAnyWorker = false): Promise<ConstructionDocument> {
+    if (!allowAnyWorker) await this.briefing.requireWorker(id, operatorId);
     const parsed = constructionCommandSchema.safeParse(input);
     if (!parsed.success)
       throw new BadRequestException(parsed.error.issues[0]?.message ?? '施工字段格式不正确');
@@ -306,9 +306,9 @@ export class ConstructionExecutionService {
     if (reason) return { ...result, canChangeResult: false, reviewBlockReason: reason };
     return result;
   }
-  async reviewInfo(id: string, user: string) {
+  async reviewInfo(id: string, user: string, roles?: string[]) {
     if (!this.reviews) throw new ForbiddenException('施工审核未配置');
-    await this.reviews.requireReviewer(user);
+    await this.reviews.requireReviewer(user, roles);
     const row = await this.support.getTicketOrThrow(id), execution = await this.get(id);
     if ((row.deliveryRevision ?? 0) !== execution.revision)
       throw new ConflictException('工单已更新，请刷新后重新读取审核结果');
@@ -317,10 +317,10 @@ export class ConstructionExecutionService {
       execution, revision: execution.revision, ...await this.reviewCapability(row, execution.state),
     };
   }
-  async review(id: string, input: unknown, user: string) {
+  async review(id: string, input: unknown, user: string, roles?: string[]) {
     const parsed = z.object({ revision: z.number().int().nonnegative(), approve: z.boolean(), reason: z.string().trim().max(4000).default('') }).strict().safeParse(input);
     if (!parsed.success) throw new BadRequestException('审核结果格式不正确');
-    const body = parsed.data, info = await this.reviewInfo(id, user);
+    const body = parsed.data, info = await this.reviewInfo(id, user, roles);
     if (!info.canReview) throw new BadRequestException(info.reviewBlockReason);
     if (body.revision !== info.revision) throw new ConflictException('工单已更新，请刷新');
     if (!body.approve && !body.reason) throw new BadRequestException('请填写不通过原因');
@@ -360,7 +360,7 @@ export class ConstructionExecutionService {
     await this.persist(row, state, patch, body.revision);
     await this.support.writeLog(id, info.reviewMode === 'amend' ? 'construction_review_amend' : 'construction_review',
       (info.reviewMode === 'amend' ? '更正施工审核结果：' : '') + (body.approve ? '施工审核通过' : '施工审核不通过') + (body.reason ? '：' + body.reason : ''), user);
-    return this.reviewInfo(id, user);
+    return this.reviewInfo(id, user, roles);
   }
   private async nextNode(id: string): Promise<Partial<typeof ticket.$inferInsert>> {
     const fields = await this.fields.get(id);

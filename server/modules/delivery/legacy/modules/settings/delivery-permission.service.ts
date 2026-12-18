@@ -8,7 +8,7 @@ import {
   DRIZZLE_DATABASE,
   type PostgresJsDatabase,
 } from '@lark-apaas/fullstack-nestjs-core';
-import { and, asc, eq, like } from 'drizzle-orm';
+import { and, asc, eq, inArray, like } from 'drizzle-orm';
 import { pinyin } from 'pinyin-pro';
 import { randomUUID } from 'node:crypto';
 import {
@@ -341,6 +341,32 @@ export class DeliveryPermissionService {
       staffType: row.staffType,
       status: row.status,
     }));
+  }
+
+  /** 按人员 ID 批量返回所属角色名称列表（去重）。 */
+  async roleNamesForStaff(staffIds: string[]): Promise<Record<string, string[]>> {
+    const result: Record<string, string[]> = {};
+    const uniqueIds: string[] = [];
+    staffIds.forEach(id => {
+      const trimmed = id.trim();
+      if (!trimmed || result[trimmed]) return;
+      result[trimmed] = [];
+      uniqueIds.push(trimmed);
+    });
+    const queryIds = uniqueIds.filter(id =>
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id),
+    );
+    if (!queryIds.length) return result;
+    const rows = await this.db
+      .select({ staffId: dlyDeliveryRoleMember.staffId, name: dlyDeliveryRole.name })
+      .from(dlyDeliveryRoleMember)
+      .innerJoin(dlyDeliveryRole, eq(dlyDeliveryRoleMember.roleId, dlyDeliveryRole.id))
+      .where(inArray(dlyDeliveryRoleMember.staffId, queryIds));
+    rows.forEach(row => {
+      const names = result[row.staffId] ?? (result[row.staffId] = []);
+      if (!names.includes(row.name)) names.push(row.name);
+    });
+    return result;
   }
 
   private async getRoleOrThrow(

@@ -1,7 +1,11 @@
-import { Body, Controller, Get, Param, Post, Req } from '@nestjs/common';
-import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
+import { Body, Controller, Get, Inject, Param, Post, Req } from '@nestjs/common';
+import { DRIZZLE_DATABASE, NeedLogin, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
+import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
+import { ticket } from '../../database/schema';
 import { DebuggingTransferService } from './debugging-transfer.service';
+import { isExternalDebugTicketById } from './external-debug-ticket';
 import { DeliveryPermissionService } from '../settings/delivery-permission.service';
 
 const MANAGER_ROLES = ['aiservice_admin', 'delivery_manager'];
@@ -12,28 +16,46 @@ export class DebuggingTransferController {
   constructor(
     private readonly service: DebuggingTransferService,
     private readonly permission: DeliveryPermissionService,
+    @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
   ) {}
 
-  private async isManager(req: Request): Promise<boolean> {
+  private async isManager(id: string, req: Request): Promise<boolean> {
     if (req.userContext.roles?.some(role => MANAGER_ROLES.includes(role))) return true;
     const staffId = await this.permission.resolveStaffIdByUserId(req.userContext.userId);
+    if (!staffId) return false;
     const perms = await this.permission.permissionsForStaff(staffId, req.userContext.roles);
-    return perms.has('delivery_debugging:transfer');
+    if (perms.has('delivery_debugging:transfer')) return true;
+    const rows = await this.db
+      .select({ handlerStaffId: ticket.handlerStaffId, deliveryFields: ticket.deliveryFields })
+      .from(ticket)
+      .where(eq(ticket.id, id))
+      .limit(1);
+    const row = rows[0];
+    if (!row) return false;
+    if (perms.has('delivery_debugging:external_transfer')) {
+      if (await isExternalDebugTicketById(this.db, id)) return true;
+    }
+    const values = readDeliveryFieldValues(row.deliveryFields ?? {});
+    return (
+      row.handlerStaffId === staffId ||
+      values.debugStaffId === staffId ||
+      values.assistDebugStaffId === staffId
+    );
   }
 
   @Get('transfer')
   async get(@Param('id') id: string, @Req() req: Request) {
-    return this.service.get(id, req.userContext.userId, await this.isManager(req));
+    return this.service.get(id, req.userContext.userId, await this.isManager(id, req));
   }
 
   @Post('transfer/internal')
   async internal(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
-    return this.service.internal(id, body, req.userContext.userId, await this.isManager(req));
+    return this.service.internal(id, body, req.userContext.userId, await this.isManager(id, req));
   }
 
   @Post('transfer/external')
   async external(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
-    return this.service.requestExternal(id, body, req.userContext.userId, await this.isManager(req));
+    return this.service.requestExternal(id, body, req.userContext.userId, await this.isManager(id, req));
   }
 
   @Get('transfer/external/:requestId')

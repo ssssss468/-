@@ -3,26 +3,47 @@ import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import { BriefingService } from './briefing.service';
 import { ConstructionExecutionService } from './construction-execution.service';
+import { DeliveryPermissionService } from '../settings/delivery-permission.service';
 
 @Controller(['api/delivery-migrated/construction', 'openapi/employee/delivery-migrated/construction'])
 @NeedLogin()
 export class ConstructionExecutionController {
-  constructor(private readonly service: ConstructionExecutionService,private readonly briefing:BriefingService) {}
+  constructor(
+    private readonly service: ConstructionExecutionService,
+    private readonly briefing: BriefingService,
+    private readonly permission: DeliveryPermissionService,
+  ) {}
+
+  private async permissionsFor(req: Request): Promise<Set<string>> {
+    const staffId = await this.permission.resolveStaffIdByUserId(req.userContext.userId);
+    return this.permission.permissionsForStaff(staffId, req.userContext.roles);
+  }
+
   @Get('tickets/:id') async get(@Param('id') id: string,@Req()req:Request) {
-    if(!req.userContext.roles?.some(r=>['aiservice_admin','delivery_manager'].includes(r)))await this.briefing.requireWorker(id,req.userContext.userId);
+    const perms = await this.permissionsFor(req);
+    const canReadAny =
+      perms.has('delivery_construction:view_all') ||
+      perms.has('delivery_construction:execute_any') ||
+      perms.has('delivery_construction:review');
+    if (!canReadAny) await this.briefing.requireWorker(id, req.userContext.userId);
     const doc=await this.service.get(id);
-    if(!req.userContext.roles?.some(r=>['aiservice_admin','delivery_manager'].includes(r)))doc.state.briefing={appointmentAt:null,checkin:null,files:[],submittedAt:null,submittedBy:null,signature:null};
+    if (!perms.has('delivery_construction:execute_any')) {
+      doc.state.briefing={appointmentAt:null,checkin:null,files:[],submittedAt:null,submittedBy:null,signature:null};
+    }
     return doc;
   }
-  @Get('tickets/:id/review') reviewInfo(@Param('id')id:string,@Req()req:Request){return this.service.reviewInfo(id,req.userContext.userId);}
-  @Get('tickets/:id/review-execution') async reviewExecution(@Param('id')id:string,@Req()req:Request){return (await this.service.reviewInfo(id,req.userContext.userId)).execution;}
-  @Post('tickets/:id/review') review(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.review(id,body,req.userContext.userId);}
-  @Post('tickets/:id') command(
+  @Get('tickets/:id/review') reviewInfo(@Param('id')id:string,@Req()req:Request){return this.service.reviewInfo(id,req.userContext.userId,req.userContext.roles);}
+  @Get('tickets/:id/review-execution') async reviewExecution(@Param('id')id:string,@Req()req:Request){return (await this.service.reviewInfo(id,req.userContext.userId,req.userContext.roles)).execution;}
+  @Post('tickets/:id/review') review(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.review(id,body,req.userContext.userId,req.userContext.roles);}
+  @Post('tickets/:id') async command(
     @Param('id') id: string,
     @Body() body: unknown,
     @Req() req: Request,
   ) {
-    return this.service.command(id, body, req.userContext.userId);
+    const perms = await this.permissionsFor(req);
+    const canExecuteAny = perms.has('delivery_construction:execute_any');
+    if (!canExecuteAny) await this.briefing.requireWorker(id, req.userContext.userId);
+    return this.service.command(id, body, req.userContext.userId, canExecuteAny);
   }
 }
 

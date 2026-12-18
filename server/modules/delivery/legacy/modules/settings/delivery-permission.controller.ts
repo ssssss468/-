@@ -124,3 +124,22 @@ export class DeliveryPermissionController {
     }
   }
 }
+
+@Controller('api/delivery-migrated')
+@NeedLogin()
+export class InternalStaffRolesController {
+  constructor(
+    private readonly deliveryPermissionService: DeliveryPermissionService,
+  ) {}
+
+  @Get('internal-staff/roles')
+  roles(
+    @Query('staffIds') staffIds?: string,
+  ): Promise<Record<string, string[]>> {
+    const ids = (staffIds ?? '')
+      .split(',')
+      .map(id => id.trim())
+      .filter(id => !!id);
+    return this.deliveryPermissionService.roleNamesForStaff(ids);
+  }
+}

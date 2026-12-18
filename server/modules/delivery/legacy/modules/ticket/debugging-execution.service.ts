@@ -50,7 +50,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
     summary:payload.save?.summary??'',draft:snapshot.draft,done:snapshot.done,requestId:payload.save?.requestId,requestRevision:payload.save?.requestRevision}];
   });
  }
- async get(id:string,userId:string,manager=false):Promise<DebuggingDocument>{const row=await this.support.getTicketOrThrow(id);if(row.ticketType!=='delivery')throw new BadRequestException('仅交付工单支持调试执行');const fields=await this.fields.get(id);fields.debugMode=normalizeDebugMode(fields.debugMode);const actor=await this.actor(userId),assigned=fields.values.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null);const assignedActor=!!actor&&actor.id===assigned,canEdit=assignedActor&&row.currentNode!=='construction'&&!!row.projectId&&!['pending_project','pending_dispatch'].includes(row.status);
+ async get(id:string,userId:string,manager=false):Promise<DebuggingDocument>{const row=await this.support.getTicketOrThrow(id);if(row.ticketType!=='delivery')throw new BadRequestException('仅交付工单支持调试执行');const fields=await this.fields.get(id);fields.debugMode=normalizeDebugMode(fields.debugMode);const actor=await this.actor(userId),assigned=fields.values.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null);const assignedActor=!!actor&&actor.id===assigned,canEdit=(assignedActor||manager)&&row.currentNode!=='construction'&&!!row.projectId&&!['pending_project','pending_dispatch'].includes(row.status);
  // 协助调试服务商仅可查看执行工单（canEdit 仍只属于调试服务商本人）。
  const assistant=!!actor&&!!fields.values.assistDebugStaffId&&actor.id===fields.values.assistDebugStaffId;
  if(!manager&&!assignedActor&&!assistant)throw new ForbiddenException('仅本工单调试人员可查看和办理调试任务');
@@ -177,7 +177,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   if(acceptancePlan)await this.acceptance!.notify(row.id);
   if(this.reviews && !['correctArrival','makeup','assistHours'].includes(action))void this.reviews.flush().catch(()=>{});
  }
- async command(id:string,input:unknown,userId:string,manager=false){
+ async command(id:string,input:unknown,userId:string,manager=false,canReview=false){
   const parsed=debuggingCommand.safeParse(input);if(!parsed.success)throw new BadRequestException('调试资料格式不正确');const cmd=parsed.data,doc=await this.get(id,userId,manager),row=await this.support.getTicketOrThrow(id),actor=await this.actor(userId),state=debuggingState.parse(doc.state);
   const requestHash=cmd.action==='save'?createHash('sha256').update(JSON.stringify([cmd.summary,cmd.draft])).digest('hex'):'';
   const repeated=(result:DebuggingDocument)=>{
@@ -215,7 +215,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   }
   if(row.currentNode!=='debugging'||['completed','closed','cancelled'].includes(row.status))throw new BadRequestException('当前节点不可办理调试');
   if(cmd.action==='review'){
-   if(!manager)throw new ForbiddenException('仅管理人员可审核');if(row.status!=='pending_internal_acceptance'||!state.customerAt||!state.reviewRequired)throw new BadRequestException('当前没有待审核的外派调试');
+   if(!canReview)throw new ForbiddenException('仅具备调试审核权限的人员可审核本工单');if(row.status!=='pending_internal_acceptance'||!state.customerAt||!state.reviewRequired)throw new BadRequestException('当前没有待审核的外派调试');
    if(!cmd.approve&&!cmd.note)throw new BadRequestException('请填写退回原因');
    const previousResult=state.reviewResult;
    state.reviewResult=cmd.approve?'approved':'returned';state.reviewNote=cmd.note;
@@ -314,22 +314,22 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
  private file(id:string,path:string){if(!path.startsWith('debugging/'+id+'/'))throw new BadRequestException('附件必须上传到当前工单');}
  private photoErrors(doc:DebuggingDocument,state:DebuggingState){const missing=debuggingPhotoErrors(state.draft,doc.fields.subsystems);if(missing.length)throw new BadRequestException('影像数量不符合要求：'+missing.join('；'));}
  private next(doc:DebuggingDocument):Partial<typeof ticket.$inferInsert>{return {currentNode:'acceptance',status:['offline_ours','none'].includes(doc.fields.source.acceptanceRequirement??'')?'completed':'pending_acceptance',...(['offline_ours','none'].includes(doc.fields.source.acceptanceRequirement??'')?{closedAt:new Date()}:{} )};}
- async reviewInfo(id:string,user:string){
+ async reviewInfo(id:string,user:string,roles?:string[]){
   if(!this.reviews)throw new ForbiddenException('调试审核未配置');
-  await this.reviews.requireReviewer(user);
+  await this.reviews.requireReviewer(user,id,roles);
   const row=await this.support.getTicketOrThrow(id),execution=await this.get(id,user,true);
   // 退回后状态已离开待审核；再次进入待审核即代表新一轮客户确认，旧的 reviewResult 不阻断复审（与 command 的审核分支条件一致）。
   return {ticket:{id:row.id,ticketNo:row.ticketNo,title:row.title,currentNode:row.currentNode,status:row.status},execution,revision:execution.revision,canReview:row.currentNode==='debugging'&&row.status==='pending_internal_acceptance'&&!!execution.state.customerAt&&!!execution.state.reviewRequired};
  }
- async review(id:string,input:unknown,user:string){
+ async review(id:string,input:unknown,user:string,roles?:string[]){
   const parsed=z.object({revision:z.number().int().nonnegative(),approve:z.boolean(),reason:z.string().trim().max(4000).default('')}).strict().safeParse(input);
   if(!parsed.success)throw new BadRequestException('审核结果格式不正确');
-  const body=parsed.data,info=await this.reviewInfo(id,user);
+  const body=parsed.data,info=await this.reviewInfo(id,user,roles);
   if(!info.canReview)throw new BadRequestException('当前没有待审核的调试资料');
   if(body.revision!==info.revision)throw new ConflictException('工单已更新，请刷新');
   if(!body.approve&&!body.reason)throw new BadRequestException('请填写不通过原因');
-  await this.command(id,{action:'review',revision:body.revision,approve:body.approve,note:body.reason},user,true);
-  return this.reviewInfo(id,user);
+  await this.command(id,{action:'review',revision:body.revision,approve:body.approve,note:body.reason},user,true,true);
+  return this.reviewInfo(id,user,roles);
  }
  /** 节点1/2 调试转派通知：工单修改调试服务商后由施工组/管理人员显式触发；复用调试任务通知通道，已通知过（sent/cancelled）的调试服务商可重复补发，排队/重试中的不重复排队。 */
  async reassignNotify(id:string,user:string,manager=false){

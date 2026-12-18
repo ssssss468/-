@@ -35,7 +35,7 @@ import WorkOrdersPage from './pages/service-center/WorkOrdersPage';
 import DirectoryDetailPage from './pages/service-center/DirectoryDetailPage';
 import ProviderDetailPage from './pages/service-center/ProviderDetailPage';
 import { Navigate } from 'react-router-dom';
-import { Skeleton } from './components/ui/skeleton';
+import { Skeleton } from '@client/src/components/ui/skeleton';
 
 const PermissionAdminPage = lazy(() => import('@client/src/pages/service-center/PermissionAdminPage'));
 

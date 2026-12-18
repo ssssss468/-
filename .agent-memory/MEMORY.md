@@ -1,5 +1,11 @@
 # 项目记忆
 
+## 发布被拦「分支落后于主分支」：多 worktree 半成品 merge
+
+- 现象：+release-create 报 400002552「分支落后于主分支，请先 Rebase」；且线上某轮发布的 commit 在本地分支历史里查不到（git cat-file 不存在）
+- 根因：仓库多 worktree 并发，同事改动在 origin/main 上；另一会话已把 main 合入 sprint/default 并提前 push 了 merge commit，但工作区还遗留 5 个未提交文件（新页面未 add、合并结果未落树），origin/sprint/default 与本地 HEAD 引用可能未同步刷新
+- 修复：`git fetch origin main` → 查 `git status` 找遗留 M/?? 文件 → 确认无冲突标记（grep <<<<<<<）→ type:check → git add 补齐提交 push → 重新 +release-create；线上发布 commit 不在分支历史时先查 `git ls-remote --heads origin` 找它实际所在分支
+
 ## 飞书应用读 Base 报 91403 Forbidden
 
 - 现象：用应用 app_id/app_secret 换 tenant_access_token 成功（code=0），但调 bitable/v1/apps/{token} 返回 91403 Forbidden
@@ -84,3 +90,10 @@
 - 共用组件 client/src/delivery/DeliveryArchivePicker.tsx（搜索下拉 + 新增弹窗），接口 /api/delivery-migrated/delivery-archives/{parties|contacts} GET/POST，服务 server/modules/delivery/delivery-archive.service.ts
 - 写入约束：AISERVICE_WRITES_ENABLED=false 且 DEMO_WRITES_ONLY=true，不能走 BaseRepository.write；新增直接 callLarkJson 写艾服务 Base 的 parties/contacts 表（client_token 由名称哈希生成，前置同名或同名+电话去重），状态固定写「有效」、演示数据=false
 - 自测遗留：[API_TEST]运营方档案测试 / [API_TEST]联系人测试（13800000000）两条档案记录，应用无 Base 删除权限无法清理
+
+## 交付角色权限四角色模型（2026-12-18）
+
+- 模型：内置角色仅 4 个（dly_delivery_role builtin）：管理员=平台 aiservice_admin 直通；施工组=施工 view_all/execute_any/review/transfer + 外部调试 external_view/external_execute/external_review/external_transfer；调试主管=调试 view_all/execute_any/transfer；调试人员=无权限点，仅本人工单（转派本人工单已放行）
+- 外部调试工单判定：ticket deliveryFields 的 debugStaffId/assistDebugStaffId 对应 staff.staffType='provider_engineer'（见 ticket/external-debug-ticket.ts）
+- 施工审核/调试审核的「审核群成员兜底」已删除，只认角色权限点；权限管理统一入口 /delivery/permission-admin（合并了旧 /delivery/roles 与 /delivery/permissions，旧文件保留但无引用）
+- 坑：前端 searchInternalStaff 调的是 /api/delivery-migrated/internal-staff，实际后端挂在 api/delivery-migrated/settings/delivery-permissions/internal-staff，路径不一致会 404
