@@ -53,7 +53,7 @@ interface EditorProps {
   fixed?: Record<string, FieldValue>;
   newProjectContact?: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (record?: BusinessRecord) => void;
 }
 
 function StaffAccountPicker({
@@ -188,14 +188,14 @@ export default function RecordEditor({
         setError(newProjectContact ? '请填写姓名和有效的 11 位手机号。' : '请输入有效的 11 位手机号。');
         return;
       }
-      await serviceCenter.save(
+      const saved = await serviceCenter.save(
         entity,
         { values: allowed, requestId, feishuUserId: feishuUser?.id, projectContact },
         record?.id,
         demo,
       );
       changed();
-      onSaved();
+      onSaved(saved);
       onClose();
     } catch (e: unknown) {
       setError(getApiErrorMessage(e, '保存失败，请检查资料后重试'));

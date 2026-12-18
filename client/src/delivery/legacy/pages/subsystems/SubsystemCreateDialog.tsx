@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import {
@@ -9,13 +9,16 @@ import {
 import type { BusinessRecord } from '@shared/api.interface';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { canReplaceGridCreationRequest } from '@shared/grid-creation-error';
+import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useService } from '@/pages/service-center/service-context';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const api = '/api/delivery-migrated/subsystem-management';
+const RecordEditor = lazy(() => import('@/pages/service-center/RecordEditor'));
 interface TaskContext { ticketId: string; revision: number; projectId: string }
 interface Props {
   open: boolean;
@@ -68,6 +71,10 @@ export default function SubsystemCreateDialog({
 }: Props) {
   const editing = Boolean(record);
   const cache = useQueryClient();
+  const { metadata } = useService();
+  const projectDef = metadata?.entities.find(entity => entity.key === 'projects');
+  const canCreateProject = Boolean(projectDef && !projectDef.readOnly);
+  const [creatingProject, setCreatingProject] = useState(false);
   const [restored] = useState(() => editing ? null : restoredTask(taskContext));
   const [draft, setDraft] = useState<CreateSubsystemRequest>(() =>
     record ? editInitial(record) : restored || initial(taskContext?.projectId));
@@ -204,6 +211,21 @@ export default function SubsystemCreateDialog({
       latitude: project?.latitude ?? null,
     }));
   };
+  const projectCreated = (project?: BusinessRecord) => {
+    setCreatingProject(false);
+    if (!project) return;
+    autoFilled.current = project.id;
+    setProjectName(project.name);
+    setDraft(previous => ({
+      ...previous,
+      projectId: project.id,
+      address: String(project.values['详细地址'] ?? ''),
+      longitude: numberOrNull(project.values['签到经度']),
+      latitude: numberOrNull(project.values['签到纬度']),
+    }));
+    void cache.invalidateQueries({ queryKey: ['subsystem-create-options'] });
+    void cache.invalidateQueries({ queryKey: ['records'] });
+  };
   const failure = editing ? update.error : create.error;
   const pending = editing ? update.isPending : create.isPending;
   return (
@@ -249,11 +271,15 @@ export default function SubsystemCreateDialog({
               {options.isLoading && <p className="text-sm">正在读取项目…</p>}
               {options.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(options.error)} <Button type="button" variant="ghost" onClick={() => void options.refetch()}>重试项目读取</Button></p>}
               {!options.isLoading && !options.isError && !projects.length && <p className="text-sm">没有可选的正式项目。</p>}
+              {!editing && canCreateProject && <Button type="button" variant="outline" className="min-h-11" disabled={locked} onClick={() => setCreatingProject(true)}>
+                <Plus size={15} />创建项目
+              </Button>}
             </div>}
             <div className="min-w-0 space-y-2 sm:col-span-2">
               <Label htmlFor="subsystem-address">服务地址 *</Label>
               <Input id="subsystem-address" className="h-11" maxLength={500} value={draft.address} disabled={locked}
                 onChange={event => setDraft({ ...draft, address: event.target.value })} placeholder="选择关联项目后自动带出，可修改" />
+              <p className="text-sm text-muted-foreground">经纬度：经度 {draft.longitude ?? '—'} · 纬度 {draft.latitude ?? '—'}</p>
             </div>
             <div className="min-w-0 space-y-2">
               <Label htmlFor="subsystem-software-system">软件系统 *</Label>
@@ -292,6 +318,8 @@ export default function SubsystemCreateDialog({
           </>}
         </DialogFooter>
       </DialogContent>
+      {creatingProject && canCreateProject && <Suspense fallback={null}><RecordEditor entity="projects"
+        onClose={() => setCreatingProject(false)} onSaved={projectCreated} /></Suspense>}
     </Dialog>
   );
 }

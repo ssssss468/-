@@ -1,16 +1,18 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import { Plus } from 'lucide-react';
 import type { BusinessRecord } from '@shared/api.interface';
 import type { SubsystemCreateOptions } from '@shared/subsystem-management';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useService } from '@/pages/service-center/service-context';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const api = '/api/delivery-migrated/subsystem-management';
+const RecordEditor = lazy(() => import('@/pages/service-center/RecordEditor'));
 interface Props {
   record: BusinessRecord | null;
   open: boolean;
@@ -19,15 +21,18 @@ interface Props {
 }
 export default function ChangeSubsystemProjectDialog({ record, open, onOpenChange, onSaved }: Props) {
   const cache = useQueryClient();
+  const { metadata } = useService();
+  const projectDef = metadata?.entities.find(entity => entity.key === 'projects');
+  const canCreateProject = Boolean(projectDef && !projectDef.readOnly);
   const [projectId, setProjectId] = useState('');
   const [projectName, setProjectName] = useState('');
-  const [search, setSearch] = useState('');
+  const [creatingProject, setCreatingProject] = useState(false);
   const [validation, setValidation] = useState('');
   const options = useInfiniteQuery({
-    queryKey: ['subsystem-project-change-options', search],
+    queryKey: ['subsystem-project-change-options'],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => (await http.get<SubsystemCreateOptions>(api + '/options', {
-      params: { search: search.trim() || undefined, cursor: pageParam },
+      params: { cursor: pageParam },
     })).data,
     getNextPageParam: page => page.hasMore ? page.nextCursor : undefined,
     enabled: open, retry: false,
@@ -69,6 +74,14 @@ export default function ChangeSubsystemProjectDialog({ record, open, onOpenChang
     if (change.isPending) return;
     onOpenChange(value);
   };
+  const projectCreated = (project?: BusinessRecord) => {
+    setCreatingProject(false);
+    if (!project) return;
+    setProjectId(project.id);
+    setProjectName(project.name);
+    void cache.invalidateQueries({ queryKey: ['subsystem-project-change-options'] });
+    void cache.invalidateQueries({ queryKey: ['records'] });
+  };
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[640px]">
@@ -82,11 +95,6 @@ export default function ChangeSubsystemProjectDialog({ record, open, onOpenChang
               <p>当前关联项目：{record?.labels['所属项目']?.[0] || '—'}</p>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="change-project-search">搜索新项目</Label>
-              <Input id="change-project-search" className="h-11" value={search} disabled={change.isPending}
-                onChange={event => setSearch(event.target.value)} placeholder="输入项目名称" />
-            </div>
-            <div className="space-y-2">
               <Label htmlFor="change-project-select">关联项目 *</Label>
               <Select value={projectId} disabled={change.isPending} onValueChange={value => {
                 const project = projects.find(item => item.id === value);
@@ -95,12 +103,12 @@ export default function ChangeSubsystemProjectDialog({ record, open, onOpenChang
               }}>
                 <SelectTrigger id="change-project-select" className="min-h-11 w-full min-w-0 whitespace-normal text-left" aria-label="关联项目"><SelectValue placeholder="请选择新的关联项目" /></SelectTrigger>
                 <SelectContent className="max-w-[calc(100vw-2rem)]">
+                  {projectId && !projects.some(project => project.id === projectId) && <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" value={projectId}>{projectName || '当前选择项目'}</SelectItem>}
                   {projects.map(project => <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" key={project.id} value={project.id}>{project.name}{project.number ? ' · ' + project.number : ''}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             {options.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(options.error)} <Button type="button" variant="ghost" onClick={() => void options.refetch()}>重试项目读取</Button></p>}
-            {options.hasNextPage && <Button type="button" variant="outline" size="sm" disabled={change.isPending || options.isFetchingNextPage} onClick={() => void options.fetchNextPage()}>加载更多项目</Button>}
             {selected && (
               <div className="space-y-1 rounded-md border px-3 py-2 text-sm [overflow-wrap:anywhere]">
                 <p>新项目：{selectedName}</p>
@@ -114,10 +122,13 @@ export default function ChangeSubsystemProjectDialog({ record, open, onOpenChang
           </div>
         </div>
         <DialogFooter className="shrink-0 border-t bg-muted/20 px-5 py-4 sm:px-6 [&_button]:min-h-11">
+          {canCreateProject && <Button type="button" variant="outline" className="sm:mr-auto" disabled={change.isPending} onClick={() => setCreatingProject(true)}><Plus size={15} />创建项目</Button>}
           <Button variant="outline" disabled={change.isPending} onClick={() => changeOpen(false)}>取消</Button>
           <Button type="button" disabled={change.isPending || !projectId} onClick={submit}>{change.isPending ? '正在变更…' : '确认变更项目'}</Button>
         </DialogFooter>
       </DialogContent>
+      {creatingProject && canCreateProject && <Suspense fallback={null}><RecordEditor entity="projects"
+        onClose={() => setCreatingProject(false)} onSaved={projectCreated} /></Suspense>}
     </Dialog>
   );
 }
