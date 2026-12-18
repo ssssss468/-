@@ -21,10 +21,10 @@ export function deliveryRequirementVisibility(context: DeliveryRequirementContex
 }
 
 const CONSTRUCTION_FIELDS = new Set([
-  '施工服务商', '施工服务人员', '施工人员', '预期施工开始时间', '预期施工结束时间', '预期施工时间',
+  '施工服务商', '施工服务人员', '施工人员', '施工队', '施工服务商联系方式', '预期施工开始时间', '预期施工结束时间', '预期施工时间',
   '施工清单', '施工清单链接', '施工交底资料', '施工检查清单', '施工结果', '施工异常说明',
 ]);
-const DEBUGGING_FIELDS = new Set(['调试服务商', '调试服务人员', '调试人员', '协助调试服务商', '协助调试人员', '调试交底资料']);
+const DEBUGGING_FIELDS = new Set(['调试服务商', '调试服务人员', '调试人员', '调试队', '调试服务商联系方式', '协助调试服务商', '协助调试人员', '调试交底资料']);
 const ACCEPTANCE_FIELDS = new Set(['验收附件', '验收资料']);
 
 export function isDeliveryFieldVisible(label: string, context: DeliveryRequirementContext) {

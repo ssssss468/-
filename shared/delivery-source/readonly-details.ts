@@ -90,7 +90,13 @@ export function buildDeliveryReadonlyDetails(d: DeliveryFieldDocument, summary: 
       ] },
       { key: 'providers', title: '服务商信息', fields: [
         field('constructionStaffName', '施工服务商', providers?.constructionStaffName),
+        field('constructionTeamName', '施工队', providers?.constructionTeamName),
+        field('constructionContactPhone', '施工服务商联系方式', providers?.constructionContactPhone),
         field('debugStaffName', '调试服务商', providers?.debugStaffName),
+        ...(providers?.debugExternal ? [
+          field('debugTeamName', '调试队', providers?.debugTeamName),
+          field('debugContactPhone', '调试服务商联系方式', providers?.debugContactPhone),
+        ] : []),
         field('assistDebugStaffName', '协助调试服务商', providers?.assistDebugStaffName),
       ] },
       { key: 'service', title: '服务信息', fields: [

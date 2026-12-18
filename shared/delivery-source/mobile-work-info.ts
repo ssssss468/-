@@ -40,6 +40,11 @@ export interface MobileWorkInfo {
   constructionStaffName: string | null;
   debugStaffName: string | null;
   assistDebugStaffName: string | null;
+  constructionTeamName?: string | null;
+  constructionContactPhone?: string | null;
+  debugTeamName?: string | null;
+  debugContactPhone?: string | null;
+  debugExternal?: boolean;
   projectManagerName: string | null;
   serviceLevel: string | null;
   constructionRequirement: string | null;

@@ -92,6 +92,11 @@ export function mobileWorkInfo(
     assistDebugStaffName: doc.providerStaffNames
       ? doc.providerStaffNames.assistDebugStaffName
       : values.assistDebugStaffId ? staffNames.get(values.assistDebugStaffId) ?? null : null,
+    constructionTeamName: doc.providerStaffNames?.constructionTeamName ?? null,
+    constructionContactPhone: doc.providerStaffNames?.constructionContactPhone ?? null,
+    debugTeamName: doc.providerStaffNames?.debugExternal ? doc.providerStaffNames.debugTeamName : null,
+    debugContactPhone: doc.providerStaffNames?.debugExternal ? doc.providerStaffNames.debugContactPhone : null,
+    debugExternal: doc.providerStaffNames?.debugExternal ?? false,
     projectManagerName: doc.projectManagerName,
     serviceLevel: values.serviceLevel || doc.source.serviceLevel || null,
     constructionRequirement: doc.needConstruction === null ? null : doc.needConstruction ? '需施工' : '无需施工',

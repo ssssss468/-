@@ -55,7 +55,11 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
     ['预期施工开始时间', info?.plannedConstructionStart ? formatDateTime(info.plannedConstructionStart) : null],
     ['预期施工结束时间', info?.plannedConstructionEnd ? formatDateTime(info.plannedConstructionEnd) : null],
     ['施工服务商', info?.constructionStaffName],
+    ['施工队', info?.constructionTeamName],
+    ['施工服务商联系方式', info?.constructionContactPhone],
     ['调试服务商', info?.debugStaffName],
+    ['调试队', info?.debugExternal ? info.debugTeamName : null],
+    ['调试服务商联系方式', info?.debugExternal ? info.debugContactPhone : null],
     ['协助调试服务商', info?.assistDebugStaffName],
     ['施工清单', info?.constructionChecklistUrl
       ? <TicketAttachment url={info.constructionChecklistUrl} name="点击查看文档" /> : null],
@@ -78,7 +82,7 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
   const optionalFields = new Set([
     '运营方/管理方', '服务等级', '创建时间', '预期施工开始时间', '预期施工结束时间',
     '销售合同', '合同名称', '销售员',
-    '施工服务商', '调试服务商', '协助调试服务商', '施工清单', '施工交底资料', '调试交底资料', '关联子系统',
+    '施工服务商', '施工队', '施工服务商联系方式', '调试服务商', '调试队', '调试服务商联系方式', '协助调试服务商', '施工清单', '施工交底资料', '调试交底资料', '关联子系统',
   ]);
   const displayedRows = rows.filter(([label, value]) =>
     isDeliveryFieldVisible(label, info ?? {}) &&
@@ -90,7 +94,7 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
       {!compact && <h2 className="font-semibold">工单详情</h2>}
       {info?.readonlyDetails ? (
         <DeliveryReadonlyDetails details={info.readonlyDetails} hideKeys={compact ? ['ticketNo', 'projectName', 'serviceAddress', 'plannedConstructionStart'] : []}
-          hideEmptyKeys={['contractNo', 'contractName', 'salesName', 'operatorInfo', 'serviceLevel', 'createdAt', 'plannedConstructionStart', 'plannedConstructionEnd', 'constructionStaffName', 'debugStaffName', 'assistDebugStaffName', 'constructionChecklist', 'constructionBriefing', 'debugBriefing', 'subsystems']} />
+          hideEmptyKeys={['contractNo', 'contractName', 'salesName', 'operatorInfo', 'serviceLevel', 'createdAt', 'plannedConstructionStart', 'plannedConstructionEnd', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName', 'constructionChecklist', 'constructionBriefing', 'debugBriefing', 'subsystems']} />
       ) : <dl className="divide-y">
         {displayedRows.map(([label, value]) => (
           <div key={label} data-detail-field={label} className="grid gap-1 py-3 text-sm min-[360px]:grid-cols-[120px_minmax(0,1fr)]">

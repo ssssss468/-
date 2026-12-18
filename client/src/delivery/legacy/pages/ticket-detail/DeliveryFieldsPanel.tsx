@@ -283,7 +283,7 @@ function DeliveryFieldsForm({
   const visible = deliveryRequirementVisibility(document);
   const constructionBriefings = resolveConstructionBriefingFiles(document.values);
   const debugBriefings = resolveDebugBriefingFiles(document.values);
-  if (!editing) return <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo} allowProjectNavigation hideKeys={['ticketNo', 'title', 'createdAt', 'status', 'currentNode', 'constructionStaffName', 'debugStaffName', 'assistDebugStaffName']} projectAction={ticket.status === 'pending_project' ? (
+  if (!editing) return <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo} allowProjectNavigation hideKeys={['ticketNo', 'title', 'createdAt', 'status', 'currentNode', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName']} projectAction={ticket.status === 'pending_project' ? (
     <Button asChild size="sm" variant="outline"><Link to={'/delivery/associate/' + ticket.id}>关联项目</Link></Button>
   ) : undefined}/>;
   return (

@@ -14,11 +14,16 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   ForbiddenException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { AuthNPaasService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import {
+  AuthNPaasService,
+  DRIZZLE_DATABASE,
+  type PostgresJsDatabase,
+} from '@lark-apaas/fullstack-nestjs-core';
 import { and, eq, sql, inArray } from 'drizzle-orm';
 import {
   contractDeliverySourceSchema,
@@ -36,10 +41,14 @@ import {
   type DeliveryCreateContext,
   type DeliveryProjectManager,
 } from '@shared/delivery-source/api.interface';
+import { DeliveryBaseReader } from '../../../base-reader.service';
+import { isExternalDebugStaff } from '../../../debug-preparation';
+import { text as baseText } from '../../../../service-center/base-value';
 import {
   contract,
   serviceGrid,
   serviceProject,
+  serviceProvider,
   serviceSubsystem,
   staff,
   ticket,
@@ -54,6 +63,8 @@ type SubsystemRow = typeof serviceSubsystem.$inferSelect;
 
 @Injectable()
 export class DeliveryFieldsService {
+  private readonly logger = new Logger(DeliveryFieldsService.name);
+
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
     private readonly support: TicketSupportService,
@@ -64,6 +75,7 @@ export class DeliveryFieldsService {
     @Optional() private readonly accounts?: AuthNPaasService,
     @Optional() private readonly readiness?: DebugReadinessService,
     @Optional() private readonly deliveryPermissions?: DeliveryPermissionService,
+    @Optional() private readonly base?: DeliveryBaseReader,
   ) {}
 
   async context(id: string) {
@@ -150,12 +162,42 @@ export class DeliveryFieldsService {
     ].filter(Boolean))];
     const providerRows = providerIds.length
       ? await this.db
-          .select({ id: staff.id, name: staff.name })
+          .select({
+            id: staff.id,
+            name: staff.name,
+            phone: staff.phone,
+            staffNo: staff.staffNo,
+            staffType: staff.staffType,
+            providerId: staff.providerId,
+          })
           .from(staff)
           .where(inArray(staff.id, providerIds))
       : [];
-    const providerName = (staffId: string) =>
-      providerRows.find(person => person.id === staffId)?.name ?? null;
+    const contactPhones = await this.providerContactPhones(providerRows);
+    const teamIds = [...new Set(
+      providerRows.map(person => person.providerId).filter((id): id is string => !!id),
+    )];
+    const teamRows = teamIds.length
+      ? await this.db
+          .select({ id: serviceProvider.id, name: serviceProvider.name })
+          .from(serviceProvider)
+          .where(inArray(serviceProvider.id, teamIds))
+      : [];
+    const providerPerson = (staffId: string) =>
+      providerRows.find(person => person.id === staffId) ?? null;
+    const providerName = (staffId: string) => providerPerson(staffId)?.name ?? null;
+    const providerTeamName = (staffId: string) => {
+      const providerId = providerPerson(staffId)?.providerId;
+      return providerId ? teamRows.find(team => team.id === providerId)?.name ?? null : null;
+    };
+    const providerPhone = (staffId: string) => {
+      const person = providerPerson(staffId);
+      if (!person) return null;
+      const phone = person.phone?.trim() || '';
+      if (phone && phone !== '-') return phone;
+      return contactPhones.get(person.id) ?? null;
+    };
+    const debugExternal = isExternalDebugStaff(providerPerson(debugStaffId));
     const selected: DeliverySubsystem[] = this.subsystemReader
       ? await this.subsystemReader.selected(values.subsystemIds, projectId ?? '', project?.address ?? null, this.subsystemReader.projectReference(project, false))
       : legacyIds.length ? (await this.db.select().from(serviceSubsystem).where(inArray(serviceSubsystem.id, legacyIds)))
@@ -192,6 +234,11 @@ export class DeliveryFieldsService {
         constructionStaffName: providerName(constructionStaffId),
         debugStaffName: providerName(debugStaffId),
         assistDebugStaffName: providerName(values.assistDebugStaffId),
+        constructionTeamName: providerTeamName(constructionStaffId),
+        constructionContactPhone: providerPhone(constructionStaffId),
+        debugTeamName: debugExternal ? providerTeamName(debugStaffId) : null,
+        debugContactPhone: debugExternal ? providerPhone(debugStaffId) : null,
+        debugExternal,
       },
       constructionTransferState: await this.constructionTransferState(
         row,
@@ -229,6 +276,32 @@ export class DeliveryFieldsService {
         : null,
     });
     return doc;
+  }
+
+  private async providerContactPhones(
+    rows: { id: string; phone: string; staffNo: string; staffType: string }[],
+  ): Promise<Map<string, string>> {
+    const phones = new Map<string, string>();
+    if (!this.base) return phones;
+    const missing = rows.filter(person =>
+      person.staffType === 'provider_engineer' &&
+      ['', '-'].includes(person.phone.trim()) &&
+      person.staffNo.startsWith('BASE-'));
+    if (!missing.length) return phones;
+    try {
+      const records = await this.base.batchGet(
+        'providerContacts',
+        missing.map(person => person.staffNo.slice(5)),
+      );
+      const byRecord = new Map(records.map(record => [record.record_id ?? '', record]));
+      for (const person of missing) {
+        const phone = baseText(byRecord.get(person.staffNo.slice(5))?.fields['手机号']).trim();
+        if (phone) phones.set(person.id, phone);
+      }
+    } catch {
+      this.logger.warn('服务商联系人手机号读取失败，暂用人员档案中的联系方式');
+    }
+    return phones;
   }
 
   private missing(doc: DeliveryFieldDocument): string[] {
