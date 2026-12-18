@@ -472,7 +472,11 @@ export default function ProjectAssociationPage() {
                       setCreatedSubsystemId(record.id);
                       setCreatedSubsystemName(record.name);
                       setCreating(null);
-                      void cache.invalidateQueries({ queryKey: ['subsystem-association', id] });
+                      void Promise.all([
+                        cache.invalidateQueries({ queryKey: ['subsystem-association', id] }),
+                        cache.invalidateQueries({ queryKey: ['base-subsystem-catalog'] }),
+                        cache.invalidateQueries({ queryKey: ['project-resources'] }),
+                      ]);
                     }} />
                 )}
                 <SubsystemAssociationPanel ticketId={id!} readOnly={!q.data.canAssociateSubsystems}

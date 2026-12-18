@@ -266,7 +266,7 @@ export default function SubsystemCreateDialog({
             <p className="font-semibold">子系统编号：{created.number}</p>
             <p>关联项目：{selectedProjectName}</p>
             <p>{draft.softwareSystem} · {draft.softwareType}</p>
-            <p className="text-sm text-muted-foreground">已新增正式档案，软件授权可另行申请。</p>
+            <p className="text-sm text-muted-foreground">已同步到后台子系统管理，软件授权可另行申请。</p>
           </div>
         ) : (
           <form id="subsystem-create-form" className="grid min-w-0 grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); submit(); }}>

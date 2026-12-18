@@ -243,10 +243,10 @@ export class GridAssociationCreateService {
     return { id: row.record_id, recordId: row.record_id, name: text(row.fields['项目名称']), address: text(row.fields['详细地址']) };
   }
 
-  async createSubsystem(id: string, input: unknown, user: string, roles: string[]): Promise<GridCreatedRecord | GridSubsystemCreateResult> {
+  async createSubsystem(id: string, input: unknown, user: string, roles: string[], actorName?: string): Promise<GridCreatedRecord | GridSubsystemCreateResult> {
     const parsed = gridSubsystemCreateSchema.safeParse(input);
     if (parsed.success) return this.recoverableRequest('subsystems', id, parsed.data.requestId,
-      () => this.performSubsystem(id, parsed.data, user, roles));
+      () => this.performSubsystem(id, parsed.data, user, roles, actorName));
     const legacy = legacyGridSubsystemCreateSchema.safeParse(input);
     if (legacy.success) return this.recoverableRequest('subsystems', id, legacy.data.requestId,
       () => this.recoverLegacySubsystem(id, legacy.data, user, roles));
@@ -270,7 +270,7 @@ export class GridAssociationCreateService {
     return { ...context, project };
   }
 
-  private async performSubsystem(id: string, body: ValidCreateSubsystemRequest & { revision: number }, user: string, roles: string[]): Promise<GridSubsystemCreateResult> {
+  private async performSubsystem(id: string, body: ValidCreateSubsystemRequest & { revision: number }, user: string, roles: string[], actorName?: string): Promise<GridSubsystemCreateResult> {
     const { revision, ...values } = body;
     await this.subsystemContext(id, user, roles, revision, body.projectId);
     if (process.env.AISERVICE_GRID_ASSOCIATION_CREATE_MODE === 'disabled')
@@ -292,7 +292,8 @@ export class GridAssociationCreateService {
       .where(and(eq(sysParam.paramKey, key), eq(sysParam.paramValue, stored.paramValue))).returning({ id: sysParam.id });
     // Ownership may change during recovery. The durable creation identity belongs to the original request.
     const requestActor = stored.createdBy || user;
-    const result = await this.subsystemCreate.create(values, requestActor);
+    const result = await this.subsystemCreate.create(values, requestActor,
+      requestActor === user ? actorName : undefined);
     await this.db.transaction(async transaction => {
       const updated = await transaction.update(sysParam).set({
         paramValue: JSON.stringify({ ...state, writeAttempted: true, recordId: result.record.id }), updatedBy: user, updatedAt: new Date(),
