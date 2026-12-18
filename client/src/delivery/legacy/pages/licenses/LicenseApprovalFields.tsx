@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Alert, Button, DatePicker, Form, Input, InputNumber, Select, Space, type FormInstance } from 'antd';
+import { Alert, Button, DatePicker, Form, Input, InputNumber, Select, type FormInstance } from 'antd';
 import dayjs from 'dayjs';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
@@ -165,13 +165,10 @@ export default function LicenseApprovalFields({ form, definition, loading, error
   const fields = definition?.fields ?? [];
   const values = licenseApprovalMappedValues(fields, payload);
   const supplements = fields.filter(field => !LICENSE_APPROVAL_EXISTING_FIELDS.has(field.name) &&
-    !['项目信息及车场编码', '云车场通道明细'].includes(field.name));
+    !['项目信息及车场编码', '云车场通道明细',
+      '艾服务申请人联系方式', '艾服务申请人所属部门/单位信息', '部门'].includes(field.name));
   return <section className="mb-4">
     <Form.Item name="approval_field_labels" hidden><ApprovalLabelMetadata /></Form.Item>
-    <Space className="mb-3">
-      <span>审批补充资料</span>
-      <Button size="small" loading={loading} disabled={disabled} onClick={retry}>重新读取</Button>
-    </Space>
     {error && <Alert type="warning" message={error} className="mb-3" />}
     {loading && <p role="status">正在读取当前审批所需资料</p>}
     {definition && <p className="mb-3 text-sm text-muted-foreground">{definition.approvalName}</p>}

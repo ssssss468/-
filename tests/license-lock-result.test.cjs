@@ -24,7 +24,8 @@ test('授权新建及重提使用可序列化的事务锁结果，保留幂等�
     const service = new LicenseController(db,
       { preflight: async () => ({ missing: [], errors: [], fields: [] }) },
       undefined, { verify: async files => files },
-      { resolveServiceCompany: async name => name });
+      { resolveServiceCompany: async name => name },
+      { searchCurrent: async () => ({ phone: '13800000000', departmentName: '产品部', departments: ['od-fixture'] }) });
     service.checkedSources = async payload => ({payload, legacyId:'fixture-system'});
     service.nextLicenseCode = async () => { throw stop; };
     const payload = {
