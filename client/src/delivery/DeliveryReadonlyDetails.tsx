@@ -6,8 +6,8 @@ import { Fragment, type ReactNode } from 'react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 /** Rendering only. Each caller must keep its own authorized read endpoint. */
-export default function DeliveryReadonlyDetails({ details, hideKeys = [], hideEmptyKeys = [], afterBasicInfo, allowProjectNavigation = false }: {
-  details: Details; hideKeys?: string[]; hideEmptyKeys?: string[]; afterBasicInfo?: ReactNode; allowProjectNavigation?: boolean;
+export default function DeliveryReadonlyDetails({ details, hideKeys = [], hideEmptyKeys = [], afterBasicInfo, allowProjectNavigation = false, projectAction }: {
+  details: Details; hideKeys?: string[]; hideEmptyKeys?: string[]; afterBasicInfo?: ReactNode; allowProjectNavigation?: boolean; projectAction?: ReactNode;
 }) {
   const values = new Map(details.sections.flatMap(section => section.fields.map(field => [field.key, field.value] as const)));
   const requirements = {
@@ -33,6 +33,7 @@ export default function DeliveryReadonlyDetails({ details, hideKeys = [], hideEm
                 : detailLink(item.url)
                 ? <UniversalLink key={i} className="block text-primary hover:underline" to={detailLink(item.url)!} target="_blank" rel="noreferrer">{item.text}</UniversalLink>
                 : <span key={i} className="block">{item.text}</span>) : field.value || '—'}
+              {field.key === 'projectName' && projectAction ? <span className="ml-2 inline-flex align-middle">{projectAction}</span> : null}
             </dd>
           </div>)}
         </dl>
