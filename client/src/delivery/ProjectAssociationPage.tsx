@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
   Card,
   CardHeader,
@@ -153,6 +154,7 @@ export default function ProjectAssociationPage() {
   const [operatorTouched, setOperatorTouched] = useState(false);
   const [operatorSaving, setOperatorSaving] = useState(false);
   const [operatorError, setOperatorError] = useState('');
+  const [ticketInfoOpen, setTicketInfoOpen] = useState(false);
   const sending = useRef(false);
   const chosen = useRef(false);
   const [creating, setCreating] = useState<'project' | 'subsystem' | null>(null);
@@ -478,40 +480,6 @@ export default function ProjectAssociationPage() {
                   void cache.invalidateQueries({ queryKey: ['association-projects', id] });
                 }} />
             )}
-            {detail.isFetching ? <Skeleton className="h-64 w-full" /> : detail.isError ? (
-              <div role="alert" className="space-y-2 rounded border p-4 text-sm">
-                <p>工单详情加载失败：{getApiErrorMessage(detail.error)}</p>
-                <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>重试读取整单信息</Button>
-              </div>
-            ) : detail.data?.readonlyDetails ? (
-              <section aria-label="工单整单信息"><DeliveryReadonlyDetails details={detail.data.readonlyDetails}/></section>
-            ) : <p role="alert">工单详情格式不完整，请刷新后重试。</p>}
-            {q.data.gridAssociation && q.data.projectRecordId && (
-              <section aria-label="已关联项目" className="space-y-2 rounded-lg border p-4 text-sm">
-                <h2 className="font-medium">已关联项目</h2>
-                <p>{q.data.projectName || q.data.projectRecordId}</p>
-                <p className="text-muted-foreground">项目与子系统资料可提前准备。开始调试仍须满足施工及审批、编码回填条件。</p>
-              </section>
-            )}
-            {q.data.gridAssociation && q.data.projectRecordId && (
-              <>
-                {q.data.canAssociateSubsystems && (
-                  <Button variant="outline" disabled={creating !== null} onClick={() => setCreating('subsystem')}>新建子系统</Button>
-                )}
-                {creating === 'subsystem' && (
-                  <GridAssociationCreate key={`subsystem-${id}`} ticketId={id!} revision={q.data.revision}
-                    kind="subsystem" projectRecordId={q.data.projectRecordId}
-                    onCancel={() => setCreating(null)} onCreated={record => {
-                      setCreatedSubsystemId(record.id);
-                      setCreatedSubsystemName(record.name);
-                      setCreating(null);
-                      void cache.invalidateQueries({ queryKey: ['subsystem-association', id] });
-                    }} />
-                )}
-                <SubsystemAssociationPanel ticketId={id!} readOnly={!q.data.canAssociateSubsystems}
-                  prepareMode createdReference={createdSubsystemId} createdName={createdSubsystemName} />
-              </>
-            )}
             {((q.data.canComplete && operatorRequired) || q.data.job.state === 'complete') && (
               <section aria-label="运营方/管理方" className="space-y-3 rounded-lg border p-4 text-sm">
                 <h2 className="font-medium">运营方/管理方</h2>
@@ -523,7 +491,7 @@ export default function ProjectAssociationPage() {
                 {operatorEditable ? (
                   <>
                     <Label htmlFor="association-operator-info">
-                {q.data.canComplete && operatorRequired ? '运营方/管理方（必填）' : '运营方/管理方'}
+                      {q.data.canComplete && operatorRequired ? '运营方/管理方（必填）' : '运营方/管理方'}
                     </Label>
                     <Input
                       id="association-operator-info"
@@ -571,6 +539,56 @@ export default function ProjectAssociationPage() {
                   </p>
                 )}
               </section>
+            )}
+            <Collapsible open={ticketInfoOpen} onOpenChange={setTicketInfoOpen} className="rounded-lg border">
+              <CollapsibleTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="h-auto min-h-11 w-full justify-between whitespace-normal px-4 py-3 text-left"
+                >
+                  <span className="font-medium">工单信息</span>
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${ticketInfoOpen ? 'rotate-180' : ''}`}
+                  />
+                </Button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="space-y-3 border-t p-4">
+                {detail.isFetching ? <Skeleton className="h-64 w-full" /> : detail.isError ? (
+                  <div role="alert" className="space-y-2 rounded border p-4 text-sm">
+                    <p>工单详情加载失败：{getApiErrorMessage(detail.error)}</p>
+                    <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>重试读取整单信息</Button>
+                  </div>
+                ) : detail.data?.readonlyDetails ? (
+                  <section aria-label="工单整单信息"><DeliveryReadonlyDetails details={detail.data.readonlyDetails}/></section>
+                ) : <p role="alert">工单详情格式不完整，请刷新后重试。</p>}
+              </CollapsibleContent>
+            </Collapsible>
+            {q.data.gridAssociation && q.data.projectRecordId && (
+              <section aria-label="已关联项目" className="space-y-2 rounded-lg border p-4 text-sm">
+                <h2 className="font-medium">已关联项目</h2>
+                <p>{q.data.projectName || q.data.projectRecordId}</p>
+                <p className="text-muted-foreground">项目与子系统资料可提前准备。开始调试仍须满足施工及审批、编码回填条件。</p>
+              </section>
+            )}
+            {q.data.gridAssociation && q.data.projectRecordId && (
+              <>
+                {q.data.canAssociateSubsystems && (
+                  <Button variant="outline" disabled={creating !== null} onClick={() => setCreating('subsystem')}>新建子系统</Button>
+                )}
+                {creating === 'subsystem' && (
+                  <GridAssociationCreate key={`subsystem-${id}`} ticketId={id!} revision={q.data.revision}
+                    kind="subsystem" projectRecordId={q.data.projectRecordId}
+                    onCancel={() => setCreating(null)} onCreated={record => {
+                      setCreatedSubsystemId(record.id);
+                      setCreatedSubsystemName(record.name);
+                      setCreating(null);
+                      void cache.invalidateQueries({ queryKey: ['subsystem-association', id] });
+                    }} />
+                )}
+                <SubsystemAssociationPanel ticketId={id!} readOnly={!q.data.canAssociateSubsystems}
+                  prepareMode createdReference={createdSubsystemId} createdName={createdSubsystemName} />
+              </>
             )}
             {q.data.job.state === 'voided' ? (
               <div
