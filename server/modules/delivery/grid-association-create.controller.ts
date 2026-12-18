@@ -23,6 +23,7 @@ export class GridAssociationCreateController {
   @Post(':id/create-subsystem')
   @Header('Cache-Control', 'private, no-store')
   subsystem(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
-    return this.service.createSubsystem(id, body, req.userContext.userId, req.userContext.roles || []);
+    return this.service.createSubsystem(id, body, req.userContext.userId,
+      req.userContext.roles || [], req.userContext.userName);
   }
 }

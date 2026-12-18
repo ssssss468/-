@@ -29,7 +29,7 @@ import { DebugReadinessService } from '../../../debug-readiness.service';
 import { debuggingDraftPreparation,hasDebugExecutionState } from '@shared/delivery-source/debugging-execution';
 type SaveMetadata={summary:string;name?:string;requestId?:string;requestRevision:number;requestHash:string;inspectionFiles?:DebuggingState['draft']['files'][string]};
 const SNAPSHOT='调试执行快照';
-const operatorInfoInput=z.object({revision:z.number().int().nonnegative(),value:z.string().trim().max(2000,'运营方/管理方最多2000字')}).strict();
+const operatorInfoInput=z.object({revision:z.number().int().nonnegative(),value:z.string().trim().max(2000,'运营/使用方最多2000字')}).strict();
 const DEBUG_PREPARATION_ACTIONS=new Set(['depart','sign','task','receipt','temporary']);
 export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登记协助工时",correctArrival:'更正调试到场时间',appointment:'填写调试预约上门时间',depart:'调试出发打卡',sign:'调试到场打卡',return:'回程打卡（回到驻点）',save:'保存调试草稿',temporary:'暂存签退',task:'保存调试阶段结果',receipt:'提交验收回单',review:'调试内部审核',customer:'客户提交评价'};
 @Injectable() export class DebuggingExecutionService {
@@ -80,20 +80,20 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
  /** 当前调试服务商填写工单运营方；独立于调试草稿与正式执行门槛，普通整单编辑不得覆盖。 */
  async saveOperatorInfo(id:string,input:unknown,userId:string){
   const parsed=operatorInfoInput.safeParse(input);
-  if(!parsed.success)throw new BadRequestException(parsed.error.issues[0]?.message??'运营方/管理方格式不正确');
+  if(!parsed.success)throw new BadRequestException(parsed.error.issues[0]?.message??'运营/使用方格式不正确');
   const cmd=parsed.data,row=await this.support.getTicketOrThrow(id),actor=await this.actor(userId);
   if(row.ticketType!=='delivery'||row.currentNode!=='debugging')throw new BadRequestException('当前工单不在调试环节');
   const current=readDeliveryFieldValues(row.deliveryFields),assigned=current.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null);
-  if(!actor||!assigned||actor.id!==assigned)throw new ForbiddenException('仅本工单调试服务商可填写运营方/管理方');
+  if(!actor||!assigned||actor.id!==assigned)throw new ForbiddenException('仅本工单调试服务商可填写运营/使用方');
   if(!['pending_debugging','pending_subsystem','pending_debug_approval','pending_accept','accepted','appointed','in_progress'].includes(row.status))throw new BadRequestException('当前调试资料仅可查看');
   const executionState=await this.state(id);
-  if(hasDebugExecutionState(executionState))throw new BadRequestException('已有调试执行记录，运营方/管理方请在关联页维护');
-  if(executionState.receiptAt)throw new BadRequestException('调试资料已提交，运营方/管理方仅可查看');
+  if(hasDebugExecutionState(executionState))throw new BadRequestException('已有调试执行记录，运营/使用方请在关联页维护');
+  if(executionState.receiptAt)throw new BadRequestException('调试资料已提交，运营/使用方仅可查看');
   const value=cmd.value,previous=current.operatorInfo??'';
   await this.db.transaction(async tx=>{
    const updated=await tx.update(ticket).set({deliveryFields:{...current,operatorInfo:value},deliveryRevision:cmd.revision+1,updatedAt:new Date(),updatedBy:userId}).where(and(eq(ticket.id,id),eq(ticket.currentNode,'debugging'),sql`COALESCE(${ticket.deliveryRevision},0)=${cmd.revision}`)).returning({id:ticket.id});
    if(!updated.length)throw new ConflictException('工单已被其他人修改，请刷新后重试');
-   await tx.insert(ticketLog).values({ticketId:id,operator:userId,action:'debugging_operator_info',content:'运营方/管理方：'+(previous?previous.slice(0,1000):'未填写')+' → '+(value?value.slice(0,1000):'未填写')});
+   await tx.insert(ticketLog).values({ticketId:id,operator:userId,action:'debugging_operator_info',content:'运营/使用方：'+(previous?previous.slice(0,1000):'未填写')+' → '+(value?value.slice(0,1000):'未填写')});
   });
   return this.get(id,userId);
  }
@@ -159,7 +159,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
  }
  private requireDebugPreparation(id:string,fields:DebuggingDocument['fields'],action:string){
   if(!DEBUG_PREPARATION_ACTIONS.has(action))return;
-  const missing=[!fields.projectId?.trim()?'关联项目':'',!fields.values.subsystemIds.length?'关联子系统':'',!fields.values.operatorInfo?.trim()?'运营方/管理方':''].filter(Boolean);
+  const missing=[!fields.projectId?.trim()?'关联项目':'',!fields.values.subsystemIds.length?'关联子系统':'',!fields.values.operatorInfo?.trim()?'运营/使用方':''].filter(Boolean);
   if(missing.length)throw new BadRequestException('请先在 /delivery/associate/'+id+' 补齐'+missing.join('、')+'，再执行调试操作');
  }
  private async persist(row:TicketRow,state:DebuggingState,userId:string,staffId:string|null,action:keyof typeof DEBUG_ACTION_LABELS,patch:Partial<typeof ticket.$inferInsert>={},save?:SaveMetadata,hours?:AssistHours){

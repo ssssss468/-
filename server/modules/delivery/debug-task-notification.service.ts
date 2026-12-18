@@ -7,7 +7,7 @@ import { providerAssignmentGroup } from './provider-assignment-group';
 import { staff, sysParam, ticket, ticketLog } from './legacy/database/schema';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { assistBlockedReason } from '@shared/delivery-source/assist-eligibility';
-import { debugPreparationMissing, isDebugPreparationComplete, isExternalDebugStaff, DEBUG_PREPARATION_LABELS } from './debug-preparation';
+import { debugPreparationMissing, isDebugPreparationComplete, isExternalDebugStaff } from './debug-preparation';
 
 const prefix = 'delivery-debug-notification:';
 const key = (id: string, staffId: string) => prefix + id + ':' + (staffId || 'unassigned');
@@ -430,10 +430,9 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
           } else {
             const [receiver] = await this.auth.getBatchLarkUserIds([person.platformUserId]);
             if (!receiver) throw new Error('调试准备填写目标飞书身份未匹配，通知待重试');
-            // 关联项目已由转派后的调试人员负责，项目负责人只补齐子系统与运营方/管理方；
-            // 若只缺关联项目，这张补齐卡不再需要（关联项目卡片由项目关联通道推送）。
-            const missing = debugPreparationMissing(row)
-              .filter(item => item !== DEBUG_PREPARATION_LABELS.project).join('、');
+            // 缺失项完整列出（含关联项目），项目未关联时卡片明确提示先关联项目；
+            // 继续关联入口直达同一关联页，项目负责人可一次性补齐全部准备字段。
+            const missing = debugPreparationMissing(row).join('、');
             if (!missing) {
               job.state = 'cancelled';
             } else {

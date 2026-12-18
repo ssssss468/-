@@ -45,7 +45,7 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
       : null)],
     ['服务地址', work.serviceAddress],
     ['项目负责人', info?.projectManagerName],
-    ['运营方/管理方', info?.operatorInfo],
+    ['运营/使用方', info?.operatorInfo],
     ['现场联系人', info?.parkingContact],
     ['现场联系人联系方式', info?.parkingContactPhone],
     ['服务等级', info?.serviceLevel],
@@ -80,7 +80,7 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
 
   const summaryFields = new Set(['工单号', '项目名称', '服务地址', '预期施工开始时间']);
   const optionalFields = new Set([
-    '运营方/管理方', '服务等级', '创建时间', '预期施工开始时间', '预期施工结束时间',
+    '运营/使用方', '服务等级', '创建时间', '预期施工开始时间', '预期施工结束时间',
     '销售合同', '合同名称', '销售员',
     '施工服务商', '施工队', '施工服务商联系方式', '调试服务商', '调试队', '调试服务商联系方式', '协助调试服务商', '施工清单', '施工交底资料', '调试交底资料', '关联子系统',
   ]);

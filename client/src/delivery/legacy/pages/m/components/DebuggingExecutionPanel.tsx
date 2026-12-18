@@ -77,7 +77,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const missingPreparation=[
   !doc.fields.projectId?.trim()?'关联项目':'',
   !subsystemIds.length?'关联子系统':'',
-  !operatorInfo?'运营方/管理方':'',
+  !operatorInfo?'运营/使用方':'',
  ].filter(Boolean);
  const associationErrors = doc.fields.values.subsystemIds.flatMap(id => {
    const subsystem = doc.fields.subsystems.find(item => item.id === id);

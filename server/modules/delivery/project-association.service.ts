@@ -80,7 +80,7 @@ type Job = {
 const baseUrl = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj';
 const operatorInfoInput = z.object({
   revision: z.number().int().nonnegative(),
-  operatorInfo: z.string().trim().min(1, '请填写运营方/管理方').max(2000, '运营方/管理方最多2000字'),
+  operatorInfo: z.string().trim().min(1, '请填写运营/使用方').max(2000, '运营/使用方最多2000字'),
 }).strict();
 const operatorEditableStatuses = [
   'pending_project', 'pending_dispatch', 'pending_construction', 'pending_subsystem',
@@ -188,13 +188,17 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
     const gridPreparation = row?.needConstruction && row.dispatchMode !== 'none';
     const values = readDeliveryFieldValues(row?.deliveryFields);
-    // 关联项目由本单调试人员负责；建单时调试人员未指定时退回项目负责人（网格员）。
-    const assigneeStaffId = values.debugStaffId || values.projectManagerStaffId;
+    // 无需调试工单的关联项目仍由项目负责人（网格员）负责；需要调试时才由本单调试人员负责，
+    // 建单未指定调试人员时退回项目负责人。
+    const needsDebug = !!row && row.dispatchMode !== 'none';
+    const assigneeStaffId = needsDebug
+      ? (values.debugStaffId || values.projectManagerStaffId)
+      : values.projectManagerStaffId;
     const job: Job = {
       ...(gridPreparation ? { mode: 'grid-preparation' as const } : {}),
       gridStaffId: assigneeStaffId || undefined,
       gridId: row?.gridId ?? undefined,
-      name: values.debugStaffId ? '本单调试人员' : '本单项目负责人',
+      name: needsDebug && values.debugStaffId ? '本单调试人员' : '本单项目负责人',
       state: 'pending',
       card: 'pending',
     };
@@ -315,7 +319,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
   }
   private async canEditOperator(row: typeof ticket.$inferSelect, user: string, manager: boolean) {
     const values = readDeliveryFieldValues(row.deliveryFields);
-    if (!debugPreparationMissing(row).includes('运营方/管理方') ||
+    if (!debugPreparationMissing(row).includes('运营/使用方') ||
       row.ticketType !== 'delivery' || row.dispatchMode === 'none' ||
       !['project', 'construction', 'debugging'].includes(row.currentNode ?? '') ||
       !operatorEditableStatuses.includes(row.status) ||
@@ -452,7 +456,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
   async saveOperator(id: string, input: unknown, user: string, manager: boolean) {
     const parsed = operatorInfoInput.safeParse(input);
     if (!parsed.success)
-      throw new BadRequestException(parsed.error.issues[0]?.message ?? '运营方/管理方格式不正确');
+      throw new BadRequestException(parsed.error.issues[0]?.message ?? '运营/使用方格式不正确');
     const command = parsed.data;
     const [before] = await this.db.select().from(ticket).where(eq(ticket.id, id));
     if (!before) throw new BadRequestException('工单不存在');
@@ -467,15 +471,15 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       (!!assignedPerson && actor.id === assigned && !isExternalDebugStaff(assignedPerson))
     ));
     if (!canWrite)
-      throw new ForbiddenException('仅项目负责人、本单内部调试人员或管理人员可填写运营方/管理方');
+      throw new ForbiddenException('仅项目负责人、本单内部调试人员或管理人员可填写运营/使用方');
     await this.db.transaction(async tx => {
       const [row] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
       if (!row || row.deliveryRevision !== command.revision || row.ticketType !== 'delivery' ||
         row.dispatchMode === 'none' || !['project', 'construction', 'debugging'].includes(row.currentNode ?? '') ||
         !operatorEditableStatuses.includes(row.status))
-        throw new ConflictException('工单已更新或当前不能保存运营方/管理方');
+        throw new ConflictException('工单已更新或当前不能保存运营/使用方');
       if (await this.hasDebugExecutionRecord(id))
-        throw new ConflictException('已有调试执行记录，运营方/管理方仅可查看');
+        throw new ConflictException('已有调试执行记录，运营/使用方仅可查看');
       const current = readDeliveryFieldValues(row.deliveryFields);
       const lockedAssigned = current.debugStaffId || row.handlerStaffId || '';
       if (lockedAssigned !== assigned)
@@ -497,7 +501,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         ticketId: id,
         action: 'association_operator_info_saved',
         operator: user,
-        content: '运营方/管理方：' + (previousValues.operatorInfo ? previousValues.operatorInfo.slice(0, 1000) : '未填写') +
+        content: '运营/使用方：' + (previousValues.operatorInfo ? previousValues.operatorInfo.slice(0, 1000) : '未填写') +
           ' → ' + command.operatorInfo.slice(0, 1000),
       });
     });
@@ -768,7 +772,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       .object({
         projectRecordId: z.string().regex(/^rec[a-zA-Z0-9]+$/),
         revision: z.number().int().nonnegative(),
-        operatorInfo: z.string().trim().max(2000, '运营方/管理方最多2000字').optional(),
+        operatorInfo: z.string().trim().max(2000, '运营/使用方最多2000字').optional(),
       })
       .strict()
       .safeParse(input);
@@ -812,7 +816,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const needsDirectDebugging = !pending.needConstruction && pending.dispatchMode !== 'none';
     const operatorRequired = pending.dispatchMode !== 'none';
     if (operatorRequired && !p.data.operatorInfo?.trim())
-      throw new BadRequestException('请填写运营方/管理方');
+      throw new BadRequestException('请填写运营/使用方');
     const debugGrid = needsDirectDebugging ? await this.resolveDebuggingGrid(pending, user) : null;
     const acceptancePlan = !pending.needConstruction && pending.dispatchMode === 'none'
       ? await this.acceptance.plan(id)
@@ -920,7 +924,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       await tx.insert(ticketLog).values({
         ticketId: id,
         action: 'project_association_completed',
-        content: '办理人员完成合同与项目关联，已回填项目和运营方/管理方：' + text(f['项目名称']),
+        content: '办理人员完成合同与项目关联，已回填项目和运营/使用方：' + text(f['项目名称']),
         operator: user,
       });
     });
@@ -946,7 +950,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     row: typeof ticket.$inferSelect,
     person: typeof staff.$inferSelect,
   ): Promise<{ reassigned: boolean; oldMessageId?: string }> {
-    if (row.projectId || !person.platformUserId) return { reassigned: false };
+    // 无需调试工单不存在转派链路，且关联项目本就由项目负责人负责，不参与改派。
+    if (row.projectId || row.dispatchMode === 'none' || !person.platformUserId) return { reassigned: false };
     const [record] = await tx.select().from(sysParam).where(eq(sysParam.paramKey, key(row.id))).for('update');
     if (!record) return { reassigned: false };
     const job = JSON.parse(record.paramValue) as Job;
