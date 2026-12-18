@@ -1,5 +1,11 @@
 # 项目记忆
 
+## 发布被拦「分支落后于主分支」：多 worktree 半成品 merge
+
+- 现象：+release-create 报 400002552「分支落后于主分支，请先 Rebase」；且线上某轮发布的 commit 在本地分支历史里查不到（git cat-file 不存在）
+- 根因：仓库多 worktree 并发，同事改动在 origin/main 上；另一会话已把 main 合入 sprint/default 并提前 push 了 merge commit，但工作区还遗留 5 个未提交文件（新页面未 add、合并结果未落树），origin/sprint/default 与本地 HEAD 引用可能未同步刷新
+- 修复：`git fetch origin main` → 查 `git status` 找遗留 M/?? 文件 → 确认无冲突标记（grep <<<<<<<）→ type:check → git add 补齐提交 push → 重新 +release-create；线上发布 commit 不在分支历史时先查 `git ls-remote --heads origin` 找它实际所在分支
+
 ## 飞书应用读 Base 报 91403 Forbidden
 
 - 现象：用应用 app_id/app_secret 换 tenant_access_token 成功（code=0），但调 bitable/v1/apps/{token} 返回 91403 Forbidden
