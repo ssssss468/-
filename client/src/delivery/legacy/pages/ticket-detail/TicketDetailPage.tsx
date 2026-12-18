@@ -153,7 +153,7 @@ const TicketDetailPage = ({ mobileBackTo }: { mobileBackTo?: string } = {}) => {
                 </TabsTrigger>
               ))}
             </TabsList>
-            <TabsContent value="info" forceMount>
+            <TabsContent value="info" forceMount className="data-[state=inactive]:hidden">
               {ticket.ticketType === 'delivery' ? (
                 <div className="space-y-4">
                   <DeliveryFieldsPanel ticket={ticket} />
