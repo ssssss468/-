@@ -64,3 +64,9 @@
 - 根因：dev server 运行 dist/server 编译产物，不直接跑 ts 源码；改 server 代码后平台热重载不会自动重编 swc
 - 修复：改完跑 `npm run build:server`（只写 dist/server，不碰 dist/client 预览入口）；编译后 dev server 自动拾取重启，期间接口短暂 502 属正常
 - 另：swc 编译不允许 `||` 与 `??` 直接混用不加括号（如 `a || b ?? c`），必须 `(a || b) ?? c`
+
+## 补齐调试准备卡片点进关联页 400 空态
+
+- 现象：飞书「请补齐调试准备信息」卡片点继续关联，/delivery/associate/:id 报 400「本工单没有待关联项目任务」，页面只剩重试按钮
+- 根因：project-association.service.get() 先读 delivery-project-association 待办 job，不存在即 400；且子系统关联权限仅在 grid-preparation 待办时开放，非待办直达者办不了子系统
+- 修复：get() 改为先载工单、job 可空；待办缺失时按工单授权（管理员/项目负责人/当前调试人员）；子系统权限始终按工单状态计算并把 lockedReason 返回前端展示。前端 ProjectAssociationPage 子系统面板按 canAssociateSubsystems/subsystemLockedReason 渲染，不再仅限 gridAssociation
