@@ -8,7 +8,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { SearchableOptionSelect } from '@client/src/delivery/SearchableOptionSelect';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import type { ExternalDebugTransferDocument, ExternalDebugTransferInput, ExternalDebugTransferResult } from '@shared/delivery-source/debugging-transfer';
+import type { DeliveryFieldDocument } from '@shared/delivery-source/delivery-fields';
 import { briefingFile } from './BriefingFile';
+import ProviderAssignmentDetails from './ProviderAssignmentDetails';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@client/src/components/ui/dialog';
 
 export default function DebuggingTransferPage() {
   const { id, requestId } = useParams<{ id: string; requestId: string }>();
@@ -18,6 +21,7 @@ export default function DebuggingTransferPage() {
 function DebuggingTransferContent({ id, requestId }: { id?: string; requestId?: string }) {
   const [staffId, setStaffId] = useState('');
   const [projectListId, setProjectListId] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const cache = useQueryClient();
   const queryKey = ['external-debugging-transfer', id, requestId];
   const url = '/api/delivery-migrated/debugging/tickets/' + id + '/transfer/external/' + requestId;
@@ -39,6 +43,12 @@ function DebuggingTransferContent({ id, requestId }: { id?: string; requestId?: 
     },
   });
   const doc = info.data;
+  const details = useQuery({
+    queryKey: [...queryKey, 'details'],
+    enabled: detailsOpen && !!id && !!requestId && !!doc,
+    retry: false,
+    queryFn: async () => (await http.get<{ document: DeliveryFieldDocument; ticketNo: string; title: string; createdAt: string }>(url + '/details')).data,
+  });
   const selectedProjectListId = projectListId ?? doc?.selectedDebugProjectListId ?? '';
   const selectedFile = doc?.projectListOptions.find(file => file.id === selectedProjectListId);
   const busy = info.isFetching || submit.isPending;
@@ -59,6 +69,7 @@ function DebuggingTransferContent({ id, requestId }: { id?: string; requestId?: 
       <header>
         <h2 className="text-xl font-semibold leading-7 tracking-tight">{doc.title}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{doc.ticketNo}</p>
+        <Button type="button" variant="outline" className="mt-3" disabled={busy} onClick={() => setDetailsOpen(true)}>查看整个工单</Button>
       </header>
       {doc.state === 'expired' && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">工单已变更，请通过最新转派待办办理。</p>}
       {doc.state === 'completed' && <div className="space-y-2">
@@ -115,5 +126,11 @@ function DebuggingTransferContent({ id, requestId }: { id?: string; requestId?: 
       </form>}
     </section>}
     </div>
+    <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
+      <DialogContent className="max-h-[88dvh] overflow-y-auto sm:max-w-5xl">
+        <DialogHeader><DialogTitle>工单完整信息</DialogTitle></DialogHeader>
+        {details.isLoading ? <p>正在读取工单完整信息…</p> : details.isError ? <div className="space-y-2"><p role="alert">{getErrorMessage(details.error, '工单完整信息读取失败')}</p><Button type="button" variant="outline" onClick={() => void details.refetch()}>重试读取</Button></div> : details.data ? <ProviderAssignmentDetails data={{ document: details.data.document, ticketNo: details.data.ticketNo, title: details.data.title, createdAt: details.data.createdAt, contractName: null, salesName: null, people: [] }} /> : null}
+      </DialogContent>
+    </Dialog>
   </main>;
 }

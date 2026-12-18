@@ -30,6 +30,11 @@ export class DebuggingTransferController {
     return this.service.externalInfo(id, requestId, req.userContext.userId);
   }
 
+  @Get('transfer/external/:requestId/details')
+  externalDetails(@Param('id') id: string, @Param('requestId') requestId: string, @Req() req: Request) {
+    return this.service.externalDetails(id, requestId, req.userContext.userId);
+  }
+
   @Post('transfer/external/:requestId')
   externalComplete(@Param('id') id: string, @Param('requestId') requestId: string, @Body() body: unknown, @Req() req: Request) {
     return this.service.completeExternal(id, requestId, body, req.userContext.userId);

@@ -70,6 +70,9 @@ function fixture({ fail = false, construction = false, externalBound = true } = 
       { id: external, name: '外部承接人', status: 'active', staffType: 'provider_engineer', providerId: externalProvider, platformUserId: externalBound ? externalUser : null },
     ],
     dly_service_provider: [],
+    dly_service_subsystem: [],
+    dly_service_project: [],
+    dly_contract: [],
     dly_sys_param: [{
       id: 'config', paramKey: 'delivery-provider-group',
       paramValue: JSON.stringify({ target: 'group', chatId }),
