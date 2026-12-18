@@ -23,3 +23,10 @@
 - 现象：协助调试选了未绑定飞书的外部服务商（provider_engineer、platformUserId 为空），「请补齐调试准备信息」卡片发到施工派单群而非项目负责人
 - 根因：debug-task-notification.service.ts send() 的 `!person.platformUserId` 分支未区分外部人员，直接走 providerAssignmentGroup 群卡
 - 修复：该分支外部人员改走 redirectToPreparation；preparationTargetId 增加 job staffId 判定（外部含协助→projectManagerStaffId），debug-info 校验同时识别 assistDebugStaffId 为外部时目标为项目负责人
+
+## 子系统 Base 表与模块约定
+
+- 子系统管理唯一来源：艾服务 Base `BmOzb7BCTaqLOosyCTecMi2Enkh` / 子系统表 `tbloAMJfYOKuXrxI`；应用通过 LARK_APP_ID 凭证调用 callLarkJson 读写（lark-cli 用户身份对这份 Base 报 91403）
+- 2026-12-18 新增字段：子系统名称、服务地址、经度、纬度、创建时间、创建人、删除标记；列表过滤 演示数据=false 且 删除标记=false
+- 飞书应用缺少 `base:record:delete` 权限：物理删除报 scope_missing，deleteOfficialSubsystem 降级写 删除标记=true 隐藏；开通权限后自动物理删除
+- 开发库子系统编号流水与正式 Base 历史编号（最大 SYS-202612-020367）会冲突：已把 dev dly_sys_param 的 subsystem-number-sequence:v1 对齐到 20367，create 服务另有编号占用检查与顺延

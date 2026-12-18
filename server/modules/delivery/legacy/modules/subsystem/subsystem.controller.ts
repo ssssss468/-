@@ -3,8 +3,10 @@ import {
   Get,
   Post,
   Put,
+  Patch,
+  Delete,
+  Param,
   Query,
-  ForbiddenException,
   Body,
   Req,
 } from '@nestjs/common';
@@ -12,12 +14,17 @@ import { NeedLogin, CanRole } from '@lark-apaas/fullstack-nestjs-core';
 import { SubsystemCatalogService } from '../../../../service-center/subsystem-catalog.service';
 import { ListQueryDto } from '../../../../service-center/service-center.dto';
 import { SubsystemCreateService } from '../../../../service-center/subsystem-create.service';
+import { SubsystemManageService } from '../../../../service-center/subsystem-manage.service';
 import type { Request } from 'express';
 
 @Controller(['api/delivery-migrated/subsystem-management', 'openapi/employee/delivery-migrated/subsystem-management'])
 @NeedLogin()
 export class SubsystemController {
-  constructor(private readonly catalog: SubsystemCatalogService, private readonly creation: SubsystemCreateService) {}
+  constructor(
+    private readonly catalog: SubsystemCatalogService,
+    private readonly creation: SubsystemCreateService,
+    private readonly manage: SubsystemManageService,
+  ) {}
   @CanRole(['aiservice_admin', 'delivery_manager'])
   @Get()
   list(@Query() query: ListQueryDto) {
@@ -31,7 +38,7 @@ export class SubsystemController {
   @CanRole(['aiservice_admin', 'delivery_manager'])
   @Post()
   create(@Req() request: Request, @Body() body: unknown) {
-    return this.creation.create(body, request.userContext.userId);
+    return this.creation.create(body, request.userContext.userId, request.userContext.userName);
   }
   @CanRole(['aiservice_admin', 'delivery_manager'])
   @Post('history/reservations')
@@ -40,7 +47,17 @@ export class SubsystemController {
   }
   @CanRole(['aiservice_admin', 'delivery_manager'])
   @Put(':id')
-  update(): never {
-    throw new ForbiddenException('子系统档案目前仅支持只读查看');
+  update(@Param('id') id: string, @Body() body: unknown) {
+    return this.manage.update(id, body);
+  }
+  @CanRole(['aiservice_admin', 'delivery_manager'])
+  @Patch(':id/project')
+  changeProject(@Param('id') id: string, @Body() body: unknown) {
+    return this.manage.changeProject(id, body);
+  }
+  @CanRole(['aiservice_admin', 'delivery_manager'])
+  @Delete(':id')
+  remove(@Param('id') id: string) {
+    return this.manage.remove(id);
   }
 }

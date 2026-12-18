@@ -13,11 +13,11 @@ import type {
   FieldValue,
   ProjectResourceKey,
 } from '@shared/api.interface';
-import { callLarkJson } from '../../common/lark-openapi';
+import { callLarkJson, LarkOpenApiException } from '../../common/lark-openapi';
 import { BASE_TOKEN, TABLES, definition } from './service-center.config';
 import { ids, text, type BaseRow } from './base-value';
 import type { Client } from '@larksuiteoapi/node-sdk';
-import { createSubsystemSchema, SUBSYSTEM_NUMBER_PATTERN, SOFTWARE_SYSTEM_OPTIONS } from '@shared/subsystem-management';
+import { createSubsystemSchema, updateSubsystemSchema, SUBSYSTEM_NUMBER_PATTERN, SOFTWARE_SYSTEM_OPTIONS } from '@shared/subsystem-management';
 
 type SearchData = NonNullable<
   Parameters<Client['bitable']['appTableRecord']['search']>[0]
@@ -154,10 +154,15 @@ export class BaseRepository {
   }
   async assertSubsystemCreateSchema(): Promise<void> {
     const fields = await this.subsystemFields();
-    for (const name of ['子系统编号', '软件系统']) {
+    const expected: Array<[string, number]> = [
+      ['子系统编号', 1], ['子系统名称', 1], ['服务地址', 1], ['经度', 2], ['纬度', 2],
+      ['软件系统', 3], ['创建时间', 5], ['创建人', 1], ['删除标记', 7],
+    ];
+    for (const [name, type] of expected) {
       const matches = fields.filter(field => field.field_name === name);
-      const valid = name === '子系统编号' ? matches[0]?.type === 1
-        : matches[0]?.type === 3 && SOFTWARE_SYSTEM_OPTIONS.every(option => matches[0].property?.options?.some(item => item.name === option));
+      const valid = name === '软件系统'
+        ? matches[0]?.type === 3 && SOFTWARE_SYSTEM_OPTIONS.every(option => matches[0].property?.options?.some(item => item.name === option))
+        : matches[0]?.type === type;
       if (matches.length !== 1 || !valid)
         throw new BadGatewayException('正式子系统字段未就绪：' + name);
     }
@@ -188,19 +193,28 @@ export class BaseRepository {
   /** Only the approved create service may call this narrow INSERT capability. */
   async createOfficialSubsystem(values: Record<string, FieldValue>, requestId: string): Promise<BaseRow> {
     if (!this.configured()) throw new ServiceUnavailableException('正式子系统数据访问尚未连接');
-    const allowed = new Set(['子系统编号', '业务系统名称', '软件系统', '软件类型', '所属项目', '解决方案标签', '备注', '实例核实状态', '演示数据']);
+    const allowed = new Set([
+      '子系统编号', '业务系统名称', '子系统名称', '服务地址', '经度', '纬度',
+      '软件系统', '软件类型', '所属项目', '解决方案标签', '备注', '实例核实状态', '演示数据', '创建时间', '创建人', '删除标记',
+    ]);
     if (Object.keys(values).some(key => !allowed.has(key))) throw new BadRequestException('创建子系统包含不可写字段');
     const projectIds = ids(values['所属项目']), solution = values['解决方案标签'];
+    const longitude = values['经度'] === null || values['经度'] === undefined || values['经度'] === ''
+      ? null : Number(values['经度']);
+    const latitude = values['纬度'] === null || values['纬度'] === undefined || values['纬度'] === ''
+      ? null : Number(values['纬度']);
     const parsed = createSubsystemSchema.safeParse({
       requestId: '00000000-0000-4000-8000-000000000001', projectId: projectIds[0],
+      name: values['子系统名称'], address: values['服务地址'] ?? '', longitude, latitude,
       softwareSystem: values['软件系统'], softwareType: values['软件类型'],
       solution: Array.isArray(solution) && solution.length <= 1 ? solution[0] ?? '' : null,
       note: values['备注'],
     });
     if (!requestId || !parsed.success || projectIds.length !== 1 ||
       typeof values['子系统编号'] !== 'string' || !SUBSYSTEM_NUMBER_PATTERN.test(values['子系统编号']) ||
-      values['业务系统名称'] !== values['子系统编号'] ||
-      values['实例核实状态'] !== '待核实' || values['演示数据'] !== false)
+      typeof values['创建时间'] !== 'number' || !Number.isFinite(values['创建时间']) ||
+      typeof values['创建人'] !== 'string' || !values['创建人'].trim() ||
+      values['实例核实状态'] !== '待核实' || values['演示数据'] !== false || values['删除标记'] !== false)
       throw new BadRequestException('正式子系统创建参数无效');
     const hash = createHash('sha256').update('official-subsystem:' + requestId).digest('hex');
     const clientToken = `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
@@ -215,6 +229,80 @@ export class BaseRepository {
     if (!row?.record_id) throw new BadGatewayException('子系统保存结果待核对，请保留本次表单重试');
     await this.reads.invalidateArchives();
     return row;
+  }
+  async updateOfficialSubsystem(id: string, values: Record<string, FieldValue>): Promise<BaseRow> {
+    if (!this.configured()) throw new ServiceUnavailableException('正式子系统数据访问尚未连接');
+    if (!/^rec[a-zA-Z0-9]+$/.test(id)) throw new BadRequestException('子系统标识无效');
+    const allowed = new Set(['子系统名称', '软件系统', '软件类型', '所属项目', '服务地址', '经度', '纬度']);
+    if (!Object.keys(values).length || Object.keys(values).some(key => !allowed.has(key)))
+      throw new BadRequestException('编辑子系统包含不可写字段');
+    const before = await this.get('subsystems', id);
+    if (!before || before.record_id !== id || before.fields['演示数据'] === true)
+      throw new BadRequestException('正式子系统不存在或不可编辑');
+    const projectIds = ids(values['所属项目']);
+    const longitude = values['经度'] === null || values['经度'] === undefined || values['经度'] === ''
+      ? null : Number(values['经度']);
+    const latitude = values['纬度'] === null || values['纬度'] === undefined || values['纬度'] === ''
+      ? null : Number(values['纬度']);
+    const parsed = updateSubsystemSchema.safeParse({
+      projectId: projectIds[0], name: values['子系统名称'], address: values['服务地址'] ?? '',
+      longitude, latitude, softwareSystem: values['软件系统'], softwareType: values['软件类型'],
+    });
+    if (!parsed.success || projectIds.length !== 1)
+      throw new BadRequestException(parsed.success ? '请选择有效的关联项目' : parsed.error.issues[0]?.message ?? '子系统资料无效');
+    const result: NativeResult = await callLarkJson(
+      { operation: 'bitable.appTableRecord.update' },
+      (client: Client) => client.request<NativeResult>({
+        url: `/open-apis/bitable/v1/apps/${BASE_TOKEN}/tables/${READ_TABLES.subsystems}/records/${id}`,
+        method: 'PUT', data: { fields: values },
+      }),
+    );
+    if (result.data?.record?.record_id !== id)
+      throw new BadGatewayException('子系统保存结果待核对，请刷新重试');
+    await this.reads.invalidateArchives();
+    const after = await this.get('subsystems', id);
+    const readLongitude = after?.fields['经度'] === null || after?.fields['经度'] === undefined || after?.fields['经度'] === ''
+      ? null : Number(after?.fields['经度']);
+    const readLatitude = after?.fields['纬度'] === null || after?.fields['纬度'] === undefined || after?.fields['纬度'] === ''
+      ? null : Number(after?.fields['纬度']);
+    if (!after || text(after.fields['子系统名称']) !== parsed.data.name ||
+      text(after.fields['服务地址']) !== parsed.data.address ||
+      text(after.fields['软件系统']) !== parsed.data.softwareSystem ||
+      text(after.fields['软件类型']) !== parsed.data.softwareType ||
+      ids(after.fields['所属项目']).length !== 1 || ids(after.fields['所属项目'])[0] !== parsed.data.projectId ||
+      readLongitude !== parsed.data.longitude || readLatitude !== parsed.data.latitude)
+      throw new BadGatewayException('子系统保存后回读不一致，请刷新核对');
+    return after;
+  }
+  async deleteOfficialSubsystem(id: string): Promise<'deleted' | 'hidden'> {
+    if (!this.configured()) throw new ServiceUnavailableException('正式子系统数据访问尚未连接');
+    if (!/^rec[a-zA-Z0-9]+$/.test(id)) throw new BadRequestException('子系统标识无效');
+    const before = await this.get('subsystems', id);
+    if (!before || before.record_id !== id || before.fields['演示数据'] === true)
+      throw new BadRequestException('正式子系统不存在或不可删除');
+    try {
+      await callLarkJson({ operation: 'bitable.appTableRecord.delete' },
+        (client: Client) => client.request<NativeResult>({
+          url: `/open-apis/bitable/v1/apps/${BASE_TOKEN}/tables/${READ_TABLES.subsystems}/records/${id}`,
+          method: 'DELETE',
+        }));
+      await this.reads.invalidateArchives();
+      const after = await this.get('subsystems', id);
+      if (after?.record_id === id) throw new BadGatewayException('子系统删除结果待核对，请刷新重试');
+      return 'deleted';
+    } catch (error) {
+      if (!(error instanceof LarkOpenApiException) || error.kind !== 'scope_missing') throw error;
+      await callLarkJson({ operation: 'bitable.appTableRecord.update' },
+        (client: Client) => client.request<NativeResult>({
+          url: `/open-apis/bitable/v1/apps/${BASE_TOKEN}/tables/${READ_TABLES.subsystems}/records/${id}`,
+          method: 'PUT', data: { fields: { '删除标记': true } },
+        }));
+      await this.reads.invalidateArchives();
+      const after = await this.get('subsystems', id);
+      if (!after || after.fields['删除标记'] !== true)
+        throw new BadGatewayException('子系统删除标记写入后回读不一致，请刷新重试');
+      return 'hidden';
+    }
   }
   async batchGet(key: BaseTableKey, ids: string[]): Promise<BaseRow[]> {
     const unique: string[] = [...new Set(ids)];
@@ -321,11 +409,23 @@ export class BaseRepository {
     if (!before || before.record_id !== id || before.fields['演示数据'] === true)
       throw new BadRequestException('授权申请关联的正式子系统不存在或不可用');
     const projects = ids(before.fields['所属项目']);
+    const beforeName = text(before.fields['子系统名称']).trim() || text(before.fields['业务系统名称']).trim();
     if (!expected.projectId || projects.length !== 1 || projects[0] !== expected.projectId ||
-      text(before.fields['业务系统名称']).trim() !== expected.name)
+      beforeName !== expected.name)
       throw new BadRequestException('正式子系统所属项目或名称已改变，请核实原申请关联');
     const previous = text(before.fields['业务系统parkcode']).trim();
+    const previousBusinessName = text(before.fields['业务系统名称']).trim();
     if (previous) {
+      if (previous === parkCode && previousBusinessName !== expected.name) {
+        await callLarkJson({ operation: 'bitable.appTableRecord.update' },
+          (client: Client) => client.request<NativeResult>({
+            url: `/open-apis/bitable/v1/apps/${BASE_TOKEN}/tables/${READ_TABLES.subsystems}/records/${id}`,
+            method: 'PUT', data: { fields: { '业务系统名称': expected.name } },
+          }));
+        await this.reads.invalidateArchives();
+        const renamed = await this.get('subsystems', id);
+        return { result: 'already', row: renamed ?? before, previous };
+      }
       await this.reads.invalidateArchives();
       return { result: previous === parkCode ? 'already' : 'conflict', row: before, previous };
     }
@@ -334,14 +434,15 @@ export class BaseRepository {
       (client: Client) => client.request<NativeResult>({
         url: `/open-apis/bitable/v1/apps/${BASE_TOKEN}/tables/${READ_TABLES.subsystems}/records/${id}`,
         method: 'PUT',
-        data: { fields: { '业务系统parkcode': parkCode } },
+        data: { fields: { '业务系统parkcode': parkCode, '业务系统名称': expected.name } },
       }),
     );
     const row = result.data?.record;
     if (row?.record_id !== id) throw new BadGatewayException('正式子系统ParkCode写入结果待核对');
     await this.reads.invalidateArchives();
     const after = await this.get('subsystems', id);
-    if (!after || text(after.fields['业务系统parkcode']) !== parkCode)
+    if (!after || text(after.fields['业务系统parkcode']) !== parkCode ||
+      text(after.fields['业务系统名称']).trim() !== expected.name)
       throw new BadGatewayException('正式子系统ParkCode写入后回读不一致，请重试');
     return { result: 'written', row: after, previous };
   }

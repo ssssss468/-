@@ -77,6 +77,9 @@ export interface ListQuery {
   responsibility?: string;
   demo?: boolean;
   projectId?: string;
+  projectName?: string;
+  softwareSystem?: string;
+  softwareType?: string;
   partyId?: string;
   contactId?: string;
   providerId?: string;

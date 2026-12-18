@@ -35,7 +35,7 @@ export class DeliverySubsystemReader {
     if (!text(fields['软件类型'])) missingFields.push('软件类型');
     if (projects.length !== 1) missingFields.push('所属项目必须唯一');
     const result: DeliverySubsystem = {
-      id: 'base:' + row.record_id, name: text(fields['业务系统名称']) || '子系统名称待补',
+      id: 'base:' + row.record_id, name: text(fields['子系统名称']) || text(fields['业务系统名称']) || '子系统名称待补',
       number: text(fields['子系统编号']) || undefined,
       softwareSystem: classification.softwareSystem,
       solutionTags: tags,

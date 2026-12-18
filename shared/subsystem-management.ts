@@ -17,22 +17,61 @@ export const SOFTWARE_TYPES_BY_SYSTEM: Record<SoftwareSystem, readonly string[]>
 export const SOLUTION_OPTIONS = ['出入口', '车位引导', '人行门禁', '充电', '城市停车', '其他'] as const;
 export const SUBSYSTEM_NUMBER_PATTERN = /^SYS-\d{6}-\d{6,}$/;
 
-export const createSubsystemSchema = z.object({
-  requestId: z.string().uuid(),
-  projectId: z.string().regex(/^rec[a-zA-Z0-9]+$/, '请选择有效的所属项目'),
+const subsystemContent = {
+  projectId: z.string().regex(/^rec[a-zA-Z0-9]+$/, '请选择有效的关联项目'),
+  name: z.string().trim().min(1, '请填写子系统名称').max(100, '子系统名称最多100字'),
+  address: z.string().trim().max(500, '服务地址最多500字').optional().default(''),
+  longitude: z.number().finite().min(-180).max(180).nullable().optional().default(null),
+  latitude: z.number().finite().min(-90).max(90).nullable().optional().default(null),
   softwareSystem: z.enum(SOFTWARE_SYSTEM_OPTIONS),
   softwareType: z.string().trim().min(1, '请选择软件类型').max(100),
-  solution: z.union([z.enum(SOLUTION_OPTIONS), z.literal('')]).optional().default(''),
-  note: z.string().trim().max(2000, '备注最多2000字').optional().default(''),
-}).strict().superRefine((body, context) => {
+};
+
+function checkSubsystemContent(
+  body: {
+    longitude: number | null;
+    latitude: number | null;
+    softwareSystem: SoftwareSystem;
+    softwareType: string;
+  },
+  context: z.RefinementCtx,
+) {
   if (!SOFTWARE_TYPES_BY_SYSTEM[body.softwareSystem].includes(body.softwareType)) {
     context.addIssue({ code: 'custom', path: ['softwareType'], message: '软件类型不属于所选软件系统' });
   }
-});
+  if ((body.longitude === null) !== (body.latitude === null)) {
+    context.addIssue({ code: 'custom', path: ['longitude'], message: '经纬度需要同时填写' });
+  }
+}
+
+export const createSubsystemSchema = z.object({
+  requestId: z.string().uuid(),
+  ...subsystemContent,
+  solution: z.union([z.enum(SOLUTION_OPTIONS), z.literal('')]).optional().default(''),
+  note: z.string().trim().max(2000, '备注最多2000字').optional().default(''),
+}).strict().superRefine(checkSubsystemContent);
 export type CreateSubsystemRequest = z.input<typeof createSubsystemSchema>;
 export type ValidCreateSubsystemRequest = z.output<typeof createSubsystemSchema>;
+
+export const updateSubsystemSchema = z.object(subsystemContent).strict().superRefine(checkSubsystemContent);
+export type UpdateSubsystemRequest = z.input<typeof updateSubsystemSchema>;
+export type ValidUpdateSubsystemRequest = z.output<typeof updateSubsystemSchema>;
+
+export const changeSubsystemProjectSchema = z.object({
+  projectId: subsystemContent.projectId,
+}).strict();
+export type ChangeSubsystemProjectRequest = z.input<typeof changeSubsystemProjectSchema>;
+
+export interface SubsystemProjectOption {
+  id: string;
+  name: string;
+  number?: string;
+  address?: string;
+  longitude?: number | null;
+  latitude?: number | null;
+}
 export interface SubsystemCreateOptions {
-  projects: { id: string; name: string; number?: string }[];
+  projects: SubsystemProjectOption[];
   hasMore: boolean;
   nextCursor?: string;
   softwareSystems: typeof SOFTWARE_SYSTEM_OPTIONS;
@@ -45,4 +84,7 @@ export interface SubsystemCreateResult {
   number: string;
   record: BusinessRecord;
   reused: boolean;
+}
+export interface SubsystemMutationResult {
+  record: BusinessRecord;
 }

@@ -47,12 +47,14 @@ const render = () => renderToStaticMarkup(React.createElement(GridAssociationCre
   ticketId: 'ticket', revision: 2, kind: 'subsystem', projectRecordId: 'recProject', onCreated() {}, onCancel() {},
 }));
 
-test('工单实际创建组件展示固定项目、自动编号和软件系统字段，不提供旧名称输入', () => {
+test('工单实际创建组件展示固定项目、子系统名称、服务地址和软件系统字段', () => {
   storage.clear();
   const html = render();
   assert.match(html, /本单正式项目/);
-  assert.match(html, /子系统编号/);
-  assert.match(html, /SYS-202612-000001/);
+  assert.match(html, /子系统名称/);
+  assert.match(html, /服务地址/);
+  assert.match(html, /经度/);
+  assert.match(html, /纬度/);
   assert.match(html, /软件系统/);
   assert.doesNotMatch(html, /id="grid-create-name"|type="checkbox"/);
   assert.doesNotMatch(html, /解决方案标签 \*/);

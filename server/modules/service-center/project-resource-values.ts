@@ -6,6 +6,10 @@ const field = (
 ): FieldDefinition => ({ key, label: key, type });
 export const SUBSYSTEM_FIELDS: FieldDefinition[] = [
   field('子系统编号'),
+  field('子系统名称'),
+  field('服务地址'),
+  field('经度'),
+  field('纬度'),
   field('软件系统'),
   field('业务系统名称'),
   field('业务系统parkcode'),
@@ -14,6 +18,8 @@ export const SUBSYSTEM_FIELDS: FieldDefinition[] = [
   field('来源parkcode'),
   field('实例核实状态'),
   field('授权有效期', 'date'),
+  field('创建时间'),
+  field('创建人'),
   field('备注'),
 ];
 export const RESPONSIBILITY_FIELDS: FieldDefinition[] = [

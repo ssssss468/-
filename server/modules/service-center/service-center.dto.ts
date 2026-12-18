@@ -37,6 +37,9 @@ export class ListQueryDto implements ListQuery {
   @IsOptional() @IsString() @MaxLength(80) owner?: string;
   @IsOptional() @IsString() @IsIn(Object.keys(AFTER_SALES_OWNER_LABELS)) responsibility?: string;
   @IsOptional() @IsString() @MaxLength(80) projectId?: string;
+  @IsOptional() @IsString() @MaxLength(200) projectName?: string;
+  @IsOptional() @IsString() @MaxLength(80) softwareSystem?: string;
+  @IsOptional() @IsString() @MaxLength(100) softwareType?: string;
   @IsOptional() @IsString() @MaxLength(80) partyId?: string;
   @IsOptional() @IsString() @MaxLength(80) contactId?: string;
   @IsOptional() @IsString() @MaxLength(80) providerId?: string;
