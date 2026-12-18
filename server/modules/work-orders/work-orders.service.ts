@@ -485,7 +485,8 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
       visit: historical ? undefined : this.visitDetails(ticket),
       mode: ticket.mode, checkIn: !historical && ticket.checkIn?.taskId === task?.id && ticket.checkIn ?
         { at: ticket.checkIn.at, distance: ticket.checkIn.distance, accuracy: ticket.checkIn.accuracy, pilot: ticket.checkIn.pilot } : undefined,
-      resolution: ticket.resolution, photos: historical ? [] : this.photos(ticket, ticket.photos, 'staff'),
+      resolution: ticket.resolution, rating: ticket.status === 'closed' ? ticket.rating : undefined,
+      photos: historical ? [] : this.photos(ticket, ticket.photos, 'staff'),
       customerPhotos: historical ? [] : this.photos(ticket, ticket.customerPhotos, 'staff'),
       history: ticket.history.filter((entry) => entry.label !== '选择处理方式').map((entry) =>
         entry.label === '提交结果并办结' && !entry.resolution ? { ...entry, resolution: ticket.resolution } : entry),

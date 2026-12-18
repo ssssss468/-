@@ -65,7 +65,12 @@ export interface WorkListItem {
   updatedAt: string;
 }
 
+export type WorkRatingScores = Record<'attitude' | 'technical' | 'timeliness' | 'clarity', number>;
+export type WorkRating = { score: number; comment: string; ratedAt?: string } &
+  ({ resolved: boolean; scores: WorkRatingScores } | { resolved?: never; scores?: never });
+
 export interface WorkOrderDetail extends WorkListItem {
+  rating?: WorkRating;
   address: string;
   projectId: string;
   serviceResponsibility?: string;
