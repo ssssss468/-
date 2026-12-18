@@ -84,8 +84,10 @@ export default function SubsystemCreateDialog({
   const [attempted, setAttempted] = useState(Boolean(restored));
   const [created, setCreated] = useState<SubsystemCreateResult | null>(null);
   const autoFilled = useRef('');
+  const addressTouched = useRef(false);
+  const syncedTicketProject = useRef('');
   const options = useInfiniteQuery({
-    queryKey: ['subsystem-create-options', taskContext?.ticketId, taskContext?.projectId],
+    queryKey: ['subsystem-create-options', taskContext?.ticketId, taskContext?.projectId, taskContext?.revision],
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => (await http.get<SubsystemCreateOptions>(taskContext
       ? `/api/delivery-migrated/project-association/${taskContext.ticketId}/create-options` : api + '/options', {
@@ -93,8 +95,11 @@ export default function SubsystemCreateDialog({
     })).data,
     getNextPageParam: page => page.hasMore ? page.nextCursor : undefined,
     enabled: open, retry: false,
+    refetchOnWindowFocus: true,
+    refetchInterval: taskContext && open ? 15000 : false,
   });
   const projects = options.data?.pages.flatMap(page => page.projects) ?? [];
+  const ticketProject = taskContext ? projects[0] : undefined;
   const selectedProject = projects.find(project => project.id === draft.projectId);
   const selectedProjectName = projectName || selectedProject?.name || '';
   useEffect(() => {
@@ -107,6 +112,25 @@ export default function SubsystemCreateDialog({
       latitude: previous.latitude ?? selectedProject.latitude ?? null,
     }));
   }, [open, selectedProject]);
+  useEffect(() => {
+    if (!open || !ticketProject) return;
+    const signature = [ticketProject.id, ticketProject.address ?? '',
+      ticketProject.longitude ?? '', ticketProject.latitude ?? ''].join('|');
+    if (syncedTicketProject.current === signature) return;
+    syncedTicketProject.current = signature;
+    setProjectName(ticketProject.name || '');
+    setDraft(previous => {
+      const changedProject = previous.projectId !== ticketProject.id;
+      if (!changedProject && addressTouched.current) return previous;
+      return {
+        ...previous,
+        projectId: ticketProject.id,
+        address: ticketProject.address || '',
+        longitude: ticketProject.longitude ?? null,
+        latitude: ticketProject.latitude ?? null,
+      };
+    });
+  }, [open, ticketProject]);
   const create = useMutation({
     mutationFn: async (body: CreateSubsystemRequest) => {
       const url = taskContext ? `/api/delivery-migrated/project-association/${taskContext.ticketId}/create-subsystem` : api;
@@ -159,6 +183,7 @@ export default function SubsystemCreateDialog({
   const reset = () => {
     setDraft(initial(taskContext?.projectId)); setProjectName(''); setValidation('');
     setAttempted(false); setCreated(null); create.reset(); update.reset(); autoFilled.current = '';
+    addressTouched.current = false; syncedTicketProject.current = '';
   };
   const submit = () => {
     if (!draft.address.trim()) {
@@ -256,7 +281,7 @@ export default function SubsystemCreateDialog({
             </div>
             {taskContext ? <div className="min-w-0 space-y-2 [overflow-wrap:anywhere] sm:col-span-2">
               <Label>关联项目 *</Label>
-              <p>{selectedProjectName || '正在读取本单正式项目…'}</p>
+              <p>{selectedProjectName || (options.isError ? '关联项目读取失败' : options.isLoading ? '正在读取本单正式项目…' : '未读取到本单关联项目')}</p>
               <p className="text-sm text-muted-foreground">创建后选中正式档案，仍需明确保存本单子系统关联。</p>
               {options.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(options.error)} <Button type="button" variant="ghost" onClick={() => void options.refetch()}>重试项目读取</Button></p>}
             </div> : <div className="min-w-0 space-y-2 sm:col-span-2">
@@ -278,7 +303,7 @@ export default function SubsystemCreateDialog({
             <div className="min-w-0 space-y-2 sm:col-span-2">
               <Label htmlFor="subsystem-address">服务地址 *</Label>
               <Input id="subsystem-address" className="h-11" maxLength={500} value={draft.address} disabled={locked}
-                onChange={event => setDraft({ ...draft, address: event.target.value })} placeholder="选择关联项目后自动带出，可修改" />
+                onChange={event => { addressTouched.current = true; setDraft({ ...draft, address: event.target.value }); }} placeholder="选择关联项目后自动带出，可修改" />
               <p className="text-sm text-muted-foreground">经纬度：经度 {draft.longitude ?? '—'} · 纬度 {draft.latitude ?? '—'}</p>
             </div>
             <div className="min-w-0 space-y-2">

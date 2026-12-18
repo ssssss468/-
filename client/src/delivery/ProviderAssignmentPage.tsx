@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import type { ProviderAssignmentDetails as Details, ProviderAssignmentDocument } from '@shared/provider-assignment';
 import { briefingFile } from './BriefingFile';
+import { resolveConstructionBriefingFiles } from '@shared/delivery-source/delivery-fields';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import ProviderAssignmentDetails from './ProviderAssignmentDetails';
@@ -13,13 +14,6 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from '@/components/ui/select';
 import {
   BaseCombobox,
   BaseComboboxItem,
@@ -72,11 +66,20 @@ function renderDirectoryTag(
   );
 }
 
+function documentBriefingFiles(data: ProviderAssignmentDocument | undefined) {
+  if (!data) return [];
+  if (data.constructionProjectLists?.length) return data.constructionProjectLists;
+  return resolveConstructionBriefingFiles({
+    constructionProjectList: data.constructionProjectList,
+    constructionProjectListUrl: data.constructionProjectListUrl,
+  }).map((file) => ({ id: file.name, name: file.name, url: file.url }));
+}
+
 export default function ProviderAssignmentPage() {
   const { id } = useParams(), cache = useQueryClient();
   const [construction, setConstruction] = useState<DirectoryValue | null>(null),
     [checklist, setChecklist] = useState(''),
-    [constructionProject, setConstructionProject] = useState(''),
+    [constructionProjects, setConstructionProjects] = useState<DirectoryValue[]>([]),
     [detailsOpen, setDetailsOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -91,7 +94,7 @@ export default function ProviderAssignmentPage() {
       setConstruction(selected.get(q.data.constructionStaffId) ?? null);
       setConstructionProvider(null);
       setChecklist(q.data.constructionChecklistUrl ?? '');
-      setConstructionProject(q.data.constructionProjectList ?? '');
+      setConstructionProjects(documentBriefingFiles(q.data).map((file) => ({ id: file.id, name: file.name })));
     }
   }, [q.data]);
   const constructionProjectLists = useQuery({
@@ -102,39 +105,23 @@ export default function ProviderAssignmentPage() {
     enabled: !!q.data?.canComplete,
     retry: false,
   });
-  const fileUrl = (name: string, source: typeof constructionProjectLists) =>
-    source.data?.items.find(file => file.name === name)?.url;
+  const fileUrl = (id: string, name: string) =>
+    constructionProjectLists.data?.items.find(file => file.id === id || file.name === name)?.url;
   const briefingRetry = (source: typeof constructionProjectLists, label: string) => (
     <div className="flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center">
       <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(source.error)}</p>
       <Button type="button" size="sm" variant="outline" onClick={() => source.refetch()}>重试{label}</Button>
     </div>
   );
-  const fileSelect = (
-    label: string,
-    name: string,
-    onChange: (name: string) => void,
-    source: typeof constructionProjectLists,
-  ) => (
-    <div className="min-w-0 space-y-2">
-      <Label>{label} *</Label>
-      <Select value={name} onValueChange={onChange}>
-        <SelectTrigger className="h-auto min-h-11 w-full min-w-0 whitespace-normal text-left sm:min-h-9 [&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:break-words" aria-label={label}>
-          <SelectValue placeholder={source.isLoading ? '正在加载…' : '请选择' + label} />
-        </SelectTrigger>
-        <SelectContent className="max-h-60 w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-2rem)]">
-          {source.data?.items.map(file => (
-            <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" key={file.id} value={file.name}>{file.name}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {source.isError ? briefingRetry(source, label) : null}
-      {name && fileUrl(name, source) && <p className="text-sm">{briefingFile('查看文件', fileUrl(name, source))}</p>}
-      {!source.isLoading && !source.isError && source.data?.items.length === 0 && (
-        <p role="status" className="text-sm text-muted-foreground">暂无{label}，请联系管理员维护来源。</p>
-      )}
-    </div>
+  const constructionProjectFetcher = useCallback(
+    async (keyword: string) => {
+      const items = constructionProjectLists.data?.items ?? [];
+      const kw = keyword.trim().toLowerCase();
+      return { items: kw ? items.filter(file => file.name.toLowerCase().includes(kw)) : items };
+    },
+    [constructionProjectLists.data],
   );
+  const documentBriefings = documentBriefingFiles(q.data);
   const [constructionProvider, setConstructionProvider] = useState<DirectoryValue | null>(null);
   const details = useQuery({
     queryKey: ['provider-assignment-details', id, q.data?.revision],
@@ -245,8 +232,15 @@ export default function ProviderAssignmentPage() {
                   {q.data.constructionChecklistUrl ? (
                     <p>施工清单：<UniversalLink className="text-primary underline" to={q.data.constructionChecklistUrl} target="_blank" rel="noreferrer">点击查看文档</UniversalLink></p>
                   ) : null}
-                  {q.data.constructionProjectList ? (
-                    <p>施工交底资料：{briefingFile(q.data.constructionProjectList, q.data.constructionProjectListUrl)}</p>
+                  {documentBriefings.length ? (
+                    <div className="space-y-1">
+                      <p>施工交底资料：</p>
+                      <ul className="space-y-1">
+                        {documentBriefings.map((file, index) => (
+                          <li key={file.id || index}>{briefingFile(file.name, file.url)}</li>
+                        ))}
+                      </ul>
+                    </div>
                   ) : null}
                 </div>
               ) : q.data.canComplete ? (
@@ -255,7 +249,7 @@ export default function ProviderAssignmentPage() {
                   onSubmit={async (e) => {
                     e.preventDefault();
                     setError('');
-                    if (!constructionProvider || !construction || !checklist.trim() || !constructionProject) {
+                    if (!constructionProvider || !construction || !checklist.trim() || constructionProjects.length === 0) {
                       setError('请填写施工服务商、施工人员、施工清单和施工交底资料');
                       return;
                     }
@@ -270,8 +264,7 @@ export default function ProviderAssignmentPage() {
                         constructionProviderId: constructionProvider.id,
                         constructionStaffId: construction.id,
                         constructionChecklistUrl: checklist.trim(),
-                        constructionProjectList: constructionProject,
-                        constructionProjectListUrl: fileUrl(constructionProject, constructionProjectLists),
+                        constructionProjectListIds: constructionProjects.map(file => file.id),
                         revision: q.data.revision,
                       });
                       await Promise.all([
@@ -314,7 +307,41 @@ export default function ProviderAssignmentPage() {
                       </p>
                     )}
                   </div>
-                  {fileSelect('施工交底资料', constructionProject, setConstructionProject, constructionProjectLists)}
+                  <div className="min-w-0 space-y-2">
+                    <Label>施工交底资料 *</Label>
+                    <BaseCombobox
+                      triggerType="search"
+                      className="w-full min-w-0"
+                      classNames={{ trigger: 'min-h-11 sm:min-h-9', popover: 'w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)]', listItem: 'min-h-11 whitespace-normal [overflow-wrap:anywhere]' }}
+                      fetchFn={constructionProjectFetcher}
+                      fetchEmpty
+                      multiple
+                      value={constructionProjects}
+                      getItemValue={directoryValue}
+                      renderItem={renderDirectoryItem}
+                      renderTag={renderDirectoryTag}
+                      placeholder="请选择或输入名称搜索施工交底资料"
+                      searchPlaceholder="输入资料名称搜索"
+                      emptyText={constructionProjectLists.isLoading ? '正在加载…' : '暂无匹配资料'}
+                      onChange={(next) => {
+                        if (Array.isArray(next)) setConstructionProjects(next);
+                        else if (next) setConstructionProjects([next]);
+                        else setConstructionProjects([]);
+                      }}
+                    />
+                    {constructionProjectLists.isError ? briefingRetry(constructionProjectLists, '施工交底资料') : null}
+                    {constructionProjects.length > 0 && (
+                      <ul className="space-y-1 text-sm">
+                        {constructionProjects.map(file => {
+                          const url = fileUrl(file.id, file.name);
+                          return url ? <li key={file.id}>{briefingFile(file.name, url)}</li> : null;
+                        })}
+                      </ul>
+                    )}
+                    {!constructionProjectLists.isLoading && !constructionProjectLists.isError && constructionProjectLists.data?.items.length === 0 && (
+                      <p role="status" className="text-sm text-muted-foreground">暂无施工交底资料，请联系管理员维护来源。</p>
+                    )}
+                  </div>
                   {error && <p role="alert" className="text-destructive">{error}</p>}
                   <Button className="h-auto min-h-11 w-full whitespace-normal sm:min-h-9 sm:w-auto" type="submit" disabled={busy}>{busy ? '提交中…' : '提交并回填工单'}</Button>
                 </form>

@@ -210,7 +210,7 @@ test('subsystem completion enqueues a personal execution notification only after
   assert.equal(f.messages[0][0], 'lark-owner');
   assert.match(f.messages[0][1].header.title.content, /新的调试任务/);
 });
-test('early grid preparation does not authorize unrelated users, transferred debug owner, stale grid identity or terminal tickets', async () => {
+test('early grid preparation follows locked task assignee after grid manager changes and still rejects unrelated or terminal tickets', async () => {
   const f = fixture();
   f.row().needConstruction = true; f.row().currentNode = 'construction'; f.row().status = 'in_progress';
   f.row().deliveryFields.debugStaffId = ASSIST;
@@ -222,10 +222,10 @@ test('early grid preparation does not authorize unrelated users, transferred deb
   await assert.rejects(f.save('stranger'), /仅管理/);
   await assert.rejects(f.save('assist'), /只可查看/);
   f.fields.resolveManager = async () => ({ staffId: ASSIST, gridId: 'other-grid' });
-  await assert.rejects(f.save(), /网格员已变化/);
-  f.fields.resolveManager = async () => ({ staffId: OWNER, gridId: 'grid' });
+  const saved = await f.save();
+  assert.equal(saved.selected[0].id, 'base:recS');
   f.row().status = 'cancelled';
-  await assert.rejects(f.save(), /仅调试节点/);
+  await assert.rejects(f.save('owner', false, ['base:recS'], 1), /仅调试节点/);
 });
 test('construction early preparation requires a genuine new grid task marker; legacy, voided, unknown and malformed jobs remain locked', async () => {
   for (const job of [

@@ -52,11 +52,6 @@ export class SubsystemAssociationService {
     const assistant = !!actor && actor.id === values.assistDebugStaffId;
     const grid = await this.gridPreparation(db, row);
     const gridOwner = !!actor && actor.id === grid?.gridStaffId;
-    if (gridOwner) {
-      const matched = await this.fields.resolveManager(values.province || row.province || '',
-        values.city || row.city || '', values.district || row.district || '', values.town);
-      if (matched.staffId !== actor.id) throw new ForbiddenException('当前服务地址网格员已变化，请核实关联待办');
-    }
     if (!manager && !owner && !assistant && !gridOwner) throw new ForbiddenException('仅管理人员、本网格办理人或当前调试人员可查看子系统关联');
     return manager || (owner && row.currentNode === 'debugging') || gridOwner;
   }

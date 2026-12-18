@@ -1,6 +1,11 @@
 import { debugModeLabel } from '@shared/delivery-source/debug-mode';
 import { constructionStateSchema } from '@shared/delivery-source/construction-execution';
-import { ACCEPTANCE_REQUIREMENT_LABELS, type DeliveryFieldDocument } from '@shared/delivery-source/delivery-fields';
+import {
+  ACCEPTANCE_REQUIREMENT_LABELS,
+  resolveConstructionBriefingFiles,
+  resolveDebugBriefingFiles,
+  type DeliveryFieldDocument,
+} from '@shared/delivery-source/delivery-fields';
 import type { DebuggingState } from '@shared/delivery-source/debugging-execution';
 import type { MobileWorkInfo, MobileWorkRecord } from '@shared/delivery-source/mobile-work-info';
 import type { TicketRow } from './ticket-support.service';
@@ -97,8 +102,10 @@ export function mobileWorkInfo(
     constructionChecklistUrl: values.constructionChecklistUrl || null,
     constructionProjectListUrl: values.constructionProjectListUrl || null,
     constructionProjectList: values.constructionProjectList || null,
+    constructionProjectLists: resolveConstructionBriefingFiles(values),
     debugProjectListUrl: values.debugProjectListUrl || null,
     debugProjectList: values.debugProjectList || null,
+    debugProjectLists: resolveDebugBriefingFiles(values),
     subsystems: doc.subsystems.map(({ name }) => name),
     subsystemDetails: doc.subsystems.map(({ id, name, number, softwareSystem, parkcode, sourceParkcode, systemSoftware }) => ({
       id, name, number, softwareSystem, parkcode, sourceParkcode, systemSoftware,

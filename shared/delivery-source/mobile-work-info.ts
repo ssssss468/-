@@ -48,8 +48,10 @@ export interface MobileWorkInfo {
   constructionChecklistUrl: string | null;
   constructionProjectListUrl?: string | null;
   constructionProjectList: string | null;
+  constructionProjectLists?: { name: string; url: string }[];
   debugProjectListUrl?: string | null;
   debugProjectList: string | null;
+  debugProjectLists?: { name: string; url: string }[];
   /** Historical name list remains compatible with existing clients. */
   subsystems: string[];
   /** Current formal values, read from each associated subsystem. */

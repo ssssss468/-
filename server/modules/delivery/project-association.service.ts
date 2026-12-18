@@ -16,6 +16,7 @@ import {
   BadRequestException,
   ForbiddenException,
   ConflictException,
+  NotFoundException,
   Optional,
 } from '@nestjs/common';
 import {
@@ -187,11 +188,13 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
     const gridPreparation = row?.needConstruction && row.dispatchMode !== 'none';
     const values = readDeliveryFieldValues(row?.deliveryFields);
+    // 关联项目由本单调试人员负责；建单时调试人员未指定时退回项目负责人（网格员）。
+    const assigneeStaffId = values.debugStaffId || values.projectManagerStaffId;
     const job: Job = {
       ...(gridPreparation ? { mode: 'grid-preparation' as const } : {}),
-      gridStaffId: values.projectManagerStaffId,
+      gridStaffId: assigneeStaffId || undefined,
       gridId: row?.gridId ?? undefined,
-      name: gridPreparation ? '本单网格员' : '本单项目负责人',
+      name: values.debugStaffId ? '本单调试人员' : '本单项目负责人',
       state: 'pending',
       card: 'pending',
     };
@@ -347,19 +350,18 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       if (!project || project.source !== 'target_base:' + job.projectRecordId)
         throw new ConflictException('工单项目已变化，请核实网格关联待办');
     }
-    const values = readDeliveryFieldValues(row.deliveryFields);
-    const manager = await this.deliveryFields.resolveManager(values.province || row.province || '',
-      values.city || row.city || '', values.district || row.district || '', values.town);
-    if (!manager.staffId || manager.staffId !== job.gridStaffId || !manager.gridId)
-      throw new ConflictException('服务地址对应网格员已变化，请联系管理员核实关联待办');
-    return { row, job, gridStaffId: manager.staffId };
+    // 办理人由待办锁定的调试人员担任（转派后指向新调试人员），不再要求必须是服务地址网格员；
+    // 项目筛选仍限定在本单服务地址对应的网格内。
+    if (!job.gridId)
+      throw new ConflictException('服务地址未匹配到网格，请联系管理员核实关联待办');
+    return { row, job, gridId: job.gridId };
   }
   async gridReferences(id: string, user: string, roles: string[] = []) {
     const context = await this.authorizeGridTask(id, user, roles);
-    const grids = await this.db.select().from(serviceGrid)
-      .where(and(eq(serviceGrid.staffId, context.gridStaffId), eq(serviceGrid.status, 'active')));
-    return grids.map(grid => /^BASE-rec[a-zA-Z0-9]+$/.test(grid.gridNo) ? grid.gridNo.slice(5) : '')
-      .filter(Boolean);
+    if (!context.gridId) return [];
+    const [grid] = await this.db.select().from(serviceGrid)
+      .where(and(eq(serviceGrid.id, context.gridId), eq(serviceGrid.status, 'active')));
+    return grid && /^BASE-rec[a-zA-Z0-9]+$/.test(grid.gridNo) ? [grid.gridNo.slice(5)] : [];
   }
   async assertGridProject(id: string, user: string, roles: string[], project: BaseRow) {
     const context = await this.authorizeGridTask(id, user, roles);
@@ -367,13 +369,28 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const projectGrids = ids(project.fields['所属服务网格']);
     if (project.fields['演示数据'] === true || projectGrids.length !== 1 ||
       !references.includes(projectGrids[0]))
-      throw new ForbiddenException('只能关联本人网格内的正式项目');
+      throw new ForbiddenException('只能关联本单网格内的正式项目');
     return context;
   }
   async get(id: string, user: string, roles: string[]) {
-    const job = await this.job(id);
     const [r] = await this.db.select().from(ticket).where(eq(ticket.id, id));
-    await this.allow(job, user, roles, r);
+    if (!r) throw new NotFoundException('工单不存在或已删除');
+    const [jobRecord] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, key(id)));
+    const job = jobRecord ? (JSON.parse(jobRecord.paramValue) as Job) : null;
+    const isManager = roles.some((role) => ['aiservice_admin', 'delivery_manager'].includes(role));
+    if (job) {
+      await this.allow(job, user, roles, r);
+    } else {
+      // 待办任务缺失（如补齐调试准备卡片直达）时按工单本身授权：管理员、当前调试人员或本单项目负责人。
+      const fallbackValues = readDeliveryFieldValues(r.deliveryFields);
+      let authorized = isManager || await this.debugAssociationAccess(r, user);
+      if (!authorized) {
+        const [actor] = await this.db.select().from(staff)
+          .where(and(staffForEmployee(user), eq(staff.status, 'active'))).limit(1);
+        authorized = !!actor && actor.id === fallbackValues.projectManagerStaffId;
+      }
+      if (!authorized) throw new ForbiddenException('仅本任务办理人或管理人员可办理关联');
+    }
     const [c] = r?.contractId
       ? await this.db
           .select({ docNo: contract.docNo, title: contract.title })
@@ -383,12 +400,18 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const [project] = r?.projectId
       ? await this.db.select().from(serviceProject).where(eq(serviceProject.id, r.projectId))
       : [];
-    const liveGridTask = job.mode === 'grid-preparation' && ['pending', 'complete'].includes(job.state) &&
+    const liveGridTask = job?.mode === 'grid-preparation' && ['pending', 'complete'].includes(job.state ?? '') &&
       !!r && !['cancelled', 'completed', 'closed'].includes(r.status);
-    const associationPermission = liveGridTask && r?.projectId && this.subsystems
-      ? await this.subsystems.preparationPermission(id, user,
-          roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)))
-      : { canEdit: false, lockedReason: '' };
+    // 子系统关联权限始终按工单状态计算：网格准备期、待办缺失或待办完成后，项目负责人都能在本页办理子系统。
+    let associationPermission = { canEdit: false, lockedReason: '' };
+    if (this.subsystems && r.ticketType === 'delivery' &&
+        !['cancelled', 'completed', 'closed'].includes(r.status)) {
+      try {
+        associationPermission = await this.subsystems.preparationPermission(id, user, isManager);
+      } catch {
+        associationPermission = { canEdit: false, lockedReason: '' };
+      }
+    }
     const values = readDeliveryFieldValues(r?.deliveryFields);
     const missingFields = r ? debugPreparationMissing(r) : [];
     const assigned = values.debugStaffId || (r?.currentNode === 'debugging' ? r.handlerStaffId : '');
@@ -403,15 +426,15 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       revision: r?.deliveryRevision,
       projectId: r?.projectId,
       projectName: project?.name ?? null,
-      projectRecordId: job.projectRecordId ?? null,
-      gridPreparation: job.mode === 'grid-preparation',
-      gridAssociation: job.mode === 'grid-preparation',
-      gridStaffId: job.gridStaffId ?? null,
+      projectRecordId: job?.projectRecordId ?? null,
+      gridPreparation: job?.mode === 'grid-preparation',
+      gridAssociation: job?.mode === 'grid-preparation',
+      gridStaffId: job?.gridStaffId ?? null,
       serviceAddress: values.serviceAddress || r?.serviceAddress || '',
       canAssociateSubsystems: associationPermission.canEdit,
       subsystemLockedReason: associationPermission.lockedReason,
-      canCreateProject: liveGridTask && job.state === 'pending' &&
-        (r?.status === 'pending_project' || (job.mode === 'grid-preparation' && r?.status === 'pending_dispatch')),
+      canCreateProject: liveGridTask && job?.state === 'pending' &&
+        (r?.status === 'pending_project' || (job?.mode === 'grid-preparation' && r?.status === 'pending_dispatch')),
       canCreateSubsystem: associationPermission.canEdit,
       canRetry: roles.includes('aiservice_admin'),
       missingFields,
@@ -420,7 +443,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       externalDebugProviderMode: isExternalDebugStaff(assignedPerson),
       canEditOperator: !!r && await this.canEditOperator(r, user,
         roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role))),
-      canComplete: job.state === 'pending' &&
+      canComplete: !!job && job.state === 'pending' &&
         (r?.status === 'pending_project' || (job.mode === 'grid-preparation' && r?.status === 'pending_dispatch')) &&
         ((await this.member(job, user)) ||
         (job.mode === 'grid-preparation' && roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)))),
@@ -642,12 +665,20 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     try {
       let gridReceiver: string | undefined;
       if (job.mode === 'grid-preparation' || job.gridStaffId) {
-        const manager = await this.resolveDebuggingGrid(row, operator);
-        const [person] = await this.db.select().from(staff).where(eq(staff.id, manager.staffId));
-        const [receiver] = await this.auth.getBatchLarkUserIds([person!.platformUserId!]);
-        if (!receiver) throw new BadRequestException('本单项目负责人尚未绑定可接收飞书通知的账号');
-        Object.assign(job, { gridStaffId: manager.staffId, gridId: manager.gridId,
-          userId: person!.platformUserId, name: person!.name });
+        // 收件人优先取待办锁定的办理人（转派后指向新调试人员）；旧待办无办理人时退回服务地址网格员。
+        let staffId = job.gridStaffId;
+        if (!staffId) {
+          const manager = await this.resolveDebuggingGrid(row, operator);
+          staffId = manager.staffId;
+          job.gridId = manager.gridId ?? undefined;
+        }
+        const [person] = await this.db.select().from(staff).where(eq(staff.id, staffId));
+        if (person?.status !== 'active' || !person.platformUserId)
+          throw new BadRequestException('本单调试人员尚未绑定可接收飞书通知的账号');
+        const [receiver] = await this.auth.getBatchLarkUserIds([person.platformUserId]);
+        if (!receiver) throw new BadRequestException('本单调试人员尚未绑定可接收飞书通知的账号');
+        Object.assign(job, { gridStaffId: staffId,
+          userId: person.platformUserId, name: person.name });
         gridReceiver = receiver;
       }
       if (job.target === 'group' && !job.chatId)
@@ -673,7 +704,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
                   row.title +
                   (job.mode === 'grid-preparation'
                     ? '\n服务地址：' + (readDeliveryFieldValues(row.deliveryFields).serviceAddress || row.serviceAddress || '') +
-                      '\n请关联本人网格项目和该项目的子系统，无需等待施工派单。'
+                      '\n请关联本单服务地址网格内的项目和该项目的子系统，无需等待施工派单。'
                     : '\n请从项目档案选择项目，提交后自动回填工单并启动适用节点。'),
               },
             },
@@ -836,7 +867,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           ...(alreadyInNode ? {} : {
             currentNode: node,
             status,
-            handlerStaffId: debugGrid?.staffId ?? acceptancePlan?.staffId ?? null,
+            // 转派后调试人员已变更时保留新调试人员作为执行人，不再被地址网格员覆盖。
+            handlerStaffId: (values.debugStaffId || debugGrid?.staffId) ?? acceptancePlan?.staffId ?? null,
             ...(skipped ? { closedAt: new Date() } : {}),
           }),
           deliveryFields: {
@@ -844,8 +876,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
             ...(r.deliveryFields as Record<string, unknown> | null),
             ...(debugGrid ? {
               projectManagerStaffId: debugGrid.staffId,
-              debugStaffId: debugGrid.staffId,
             } : {}),
+            ...(debugGrid && !values.debugStaffId ? { debugStaffId: debugGrid.staffId } : {}),
             operatorInfo: operatorRequired ? p.data.operatorInfo!.trim() : '',
           },
           ...(debugGrid ? {
@@ -905,6 +937,38 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       /* 通知留在 outbox，由重试机制补偿 */
     }
     return { success: true, projectId, revision: p.data.revision + 1 };
+  }
+
+  /** 调试转派时若工单还未关联项目且待办仍由原办理人持有，把关联项目待办改派给新调试人员，
+   *  并递增地址序号使重发的卡片成为新消息；返回旧卡片消息ID用于作废。 */
+  async prepareTransferReassignment(
+    tx: PostgresJsDatabase,
+    row: typeof ticket.$inferSelect,
+    person: typeof staff.$inferSelect,
+  ): Promise<{ reassigned: boolean; oldMessageId?: string }> {
+    if (row.projectId || !person.platformUserId) return { reassigned: false };
+    const [record] = await tx.select().from(sysParam).where(eq(sysParam.paramKey, key(row.id))).for('update');
+    if (!record) return { reassigned: false };
+    const job = JSON.parse(record.paramValue) as Job;
+    if (job.state !== 'pending' || job.target === 'group' || job.gridStaffId === person.id)
+      return { reassigned: false };
+    const next: Job = {
+      ...job,
+      gridStaffId: person.id,
+      userId: person.platformUserId,
+      name: person.name,
+      card: 'pending',
+      attempts: 0,
+      addressSeq: (job.addressSeq ?? 0) + 1,
+    };
+    delete next.nextAttemptAt;
+    delete next.cardError;
+    const claimed = await tx.update(sysParam)
+      .set({ paramValue: JSON.stringify(next), updatedAt: new Date() })
+      .where(and(eq(sysParam.paramKey, key(row.id)), eq(sysParam.paramValue, record.paramValue)))
+      .returning({ id: sysParam.id });
+    if (!claimed.length) return { reassigned: false };
+    return { reassigned: true, oldMessageId: job.messageId };
   }
 
   private async resolveDebuggingGrid(row: typeof ticket.$inferSelect, user: string) {

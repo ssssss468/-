@@ -46,6 +46,7 @@ import {
 import {
   readDeliveryFieldValues,
   readContractDeliverySource,
+  resolveConstructionBriefingFiles,
 } from '@shared/delivery-source/delivery-fields';
 const CONFIG = PROVIDER_ASSIGNMENT_CONFIG,
   key = (id: string) => 'delivery-provider-assignment:' + id;
@@ -254,6 +255,10 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       constructionChecklistUrl: values.constructionChecklistUrl,
       constructionProjectListUrl: values.constructionProjectListUrl,
       constructionProjectList: values.constructionProjectList,
+      constructionProjectLists: resolveConstructionBriefingFiles(values).map((file) => {
+        const option = this.briefingFiles('construction').find((item) => item.name === file.name);
+        return { id: option?.id ?? file.name, name: file.name, url: file.url };
+      }),
       debugProjectListUrl: values.debugProjectListUrl,
       debugProjectList: values.debugProjectList,
       canRetry: roles.includes('aiservice_admin'),
@@ -581,13 +586,16 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         row.deliveryRevision !== body.revision
       )
         throw new ConflictException('工单已更新或开始执行，请刷新后重试');
-      const resolveFile = (purpose: BriefingPurpose, name: string, label: string) => {
-        if (!name) return '';
-        const file = this.briefingFiles(purpose).find(item => item.name === name);
-        if (!file) throw new BadRequestException(label + '交底资料选项无效，请重新选择');
-        return file.url;
-      };
-      const constructionProjectListUrl = resolveFile('construction', body.constructionProjectList, '施工');
+      const briefingKeys = body.constructionProjectListIds?.length
+        ? body.constructionProjectListIds
+        : [body.constructionProjectList ?? ''];
+      const constructionBriefings = Array.from(new Set(briefingKeys)).map((briefingKey) => {
+        const file = this.briefingFiles('construction').find(
+          (item) => item.id === briefingKey || item.name === briefingKey,
+        );
+        if (!file) throw new BadRequestException('施工交底资料选项无效，请重新选择');
+        return { name: file.name, url: file.url };
+      });
       const selected = [body.constructionStaffId];
       const candidates = await this.eligibleExternalStaff();
       const resolved = new Map<string, ProviderContactCandidate>();
@@ -606,8 +614,9 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         ...existingValues,
         constructionStaffId,
         constructionChecklistUrl: body.constructionChecklistUrl,
-        constructionProjectListUrl,
-        constructionProjectList: body.constructionProjectList,
+        constructionProjectLists: constructionBriefings,
+        constructionProjectList: constructionBriefings.map((file) => file.name).join('、').slice(0, 200),
+        constructionProjectListUrl: constructionBriefings.length === 1 ? constructionBriefings[0].url : '',
       };
       await tx
         .update(ticket)
@@ -657,7 +666,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
             '服务商确认已回填工单：施工服务商 ' +
             selectedNames[selected.indexOf(body.constructionStaffId)] +
             '；施工清单已登记' +
-            '；施工交底资料 ' + body.constructionProjectList +
+            '；施工交底资料 ' + constructionBriefings.map((file) => file.name).join('、') +
             '；施工节点进入待施工',
           operator: user,
         });
