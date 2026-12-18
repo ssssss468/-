@@ -29,6 +29,8 @@ type DebugStaff = {
   providerId?: string | null;
 };
 
+// 外部服务商人员以 staffType=provider_engineer 为准；内部员工档案也挂有内部公司 providerId，
+// 不能用 !!providerId 判定，否则内部调试人员会被误判为外部、调试准备补齐通知被取消。
 export function isExternalDebugStaff(person?: DebugStaff | null): boolean {
-  return !!person && (person.staffType === 'provider_engineer' || !!person.providerId);
+  return !!person && person.staffType === 'provider_engineer';
 }

@@ -41,26 +41,23 @@ const stored=f=>f.db.data.dly_sys_param.find(r=>r.paramKey===CONFIG);
 const jobOf=f=>JSON.parse(f.db.data.dly_sys_param.find(r=>r.paramKey==='delivery-project-association:'+id).paramValue);
 test('未配置时默认仍为私聊苏柳方（默认值未改动）',async()=>{
  const f=fixture();assert.deepEqual(await f.service.config(),privateConfig);
- await f.service.queue(id,'operator');assert.equal(jobOf(f).target,undefined);assert.equal(f.calls[0][0],privateConfig.email);assert.equal(f.calls[0][3],'email');
 });
-test('私聊模式：历史请求体与显式 target:user 均按原结构落库，发卡仍走邮箱',async()=>{
+test('私聊模式：历史请求体与显式 target:user 均按原结构落库',async()=>{
  for(const body of [privateConfig,{target:'user',...privateConfig}]){
   const f=fixture();assert.deepEqual(await f.service.setConfig(body,'admin-1'),privateConfig);
   assert.deepEqual(JSON.parse(stored(f).paramValue),privateConfig);assert.equal(stored(f).createdBy,'admin-1');
   assert.deepEqual(await f.service.config(),privateConfig);
-  await f.service.queue(id,'operator');const job=jobOf(f);assert.equal(job.target,undefined);assert.equal(job.email,privateConfig.email);
-  assert.equal(f.calls.length,1);assert.equal(f.calls[0][0],privateConfig.email);assert.equal(f.calls[0][3],'email');
-  assert.equal((await f.service.get(id,privateConfig.userId,[])).canComplete,true);
-  await assert.rejects(f.service.get(id,'other-user',[]),ForbiddenException);
  }
 });
-test('群模式：配置写入群ID并带审计，待办绑定群，以 chat_id 发卡',async()=>{
+test('群模式：配置写入群ID并带审计，但创建交付工单的卡片固定发给本单项目负责人',async()=>{
  const f=fixture();assert.deepEqual(await f.service.setConfig(groupConfig,'admin-1'),groupConfig);
  assert.deepEqual(JSON.parse(stored(f).paramValue),groupConfig);assert.equal(stored(f).createdBy,'admin-1');
  assert.deepEqual(await f.service.config(),groupConfig);
- await f.service.queue(id,'operator');const job=jobOf(f);assert.equal(job.target,'group');assert.equal(job.chatId,GROUP);assert.equal(job.userId,undefined);
- assert.equal(f.calls.length,1);assert.equal(f.calls[0][0],GROUP);assert.equal(f.calls[0][3],'chat_id');
- assert(f.calls[0][1].elements[1].actions[0].url.endsWith('/delivery/associate/'+id));
+ const g=await pendingAssociation({config:groupConfig});
+ const job=jobOf(g);assert.equal(job.target,undefined);assert.equal(job.chatId,undefined);
+ assert.equal(job.gridStaffId,gridStaff);assert.equal(job.userId,'apass-grid');assert.equal(job.card,'sent');
+ assert.equal(g.calls0[0][0],'lark-grid');assert.equal(g.calls0[0][3],'user_id');
+ assert(g.calls0[0][1].elements[1].actions[0].url.endsWith('/delivery/associate/'+id));
 });
 test('群模式可切回私聊：覆盖同一配置键，保留创建人并记录更新人',async()=>{
  const f=fixture();await f.service.setConfig(groupConfig,'admin-1');await f.service.setConfig(privateConfig,'admin-2');
@@ -75,15 +72,13 @@ test('非法配置一律拒绝且不落库：群ID格式、缺字段、多余字
  const g=fixture();await assert.rejects(g.service.setConfig({target:'group',chatId:'abc',name:'x'},'admin-1'),/群ID/);
  const p=fixture();await assert.rejects(p.service.setConfig({...privateConfig,email:'bad'},'admin-1'),/飞书邮箱/);
 });
-test('群待办仅群成员可办理：非成员、未关联飞书账号、成员查询失败均关闭（沿用现有校验）',async()=>{
- const f=fixture(groupConfig);await f.service.queue(id,'operator');
- f.lark['member-user']='lark-1';f.lark['outsider']='lark-2';f.members.add('lark-1');
- assert.equal((await f.service.get(id,'member-user',[])).canComplete,true);
+test('关联待办仅本单项目负责人可办理：无关人员不可查看或提交',async()=>{
+ const f=await pendingAssociation();
+ f.lark['outsider']='lark-2';
+ assert.equal((await f.service.get(id,'apass-grid',[])).canComplete,true);
  await assert.rejects(f.service.get(id,'outsider',[]),ForbiddenException);
- await assert.rejects(f.service.get(id,'no-lark-account',[]),ForbiddenException);
-  await assert.rejects(f.service.complete(id,{...associationInput,projectRecordId:'recabc'},'outsider'),ForbiddenException);
- f.bot.groupMember=async()=>{throw new Error('飞书群成员查询失败');};
- await assert.rejects(f.service.get(id,'member-user',[]),/飞书群成员查询失败/);
+ await assert.rejects(f.service.get(id,privateConfig.userId,[]),ForbiddenException);
+ await assert.rejects(f.service.complete(id,{...associationInput,projectRecordId:'recabc'},'outsider'),ForbiddenException);
 });
 test('历史无群ID的群待办：群配置下补齐群ID后发卡，否则失败关闭且不发送',async()=>{
  for(const [config,sent] of [[groupConfig,true],[privateConfig,false]]){
@@ -102,10 +97,10 @@ const manager={gridId:'grid-a',staffId:gridStaff,staffName:'网格员'};
 const associationInput={projectRecordId:'recproject',revision:0,operatorInfo:'运营方/管理方'};
 const gridAddress=['广东省','佛山市','禅城区','祖庙街道'];
 
-async function pendingAssociation({previousStaff='',needConstruction=false,dispatchMode='onsite',match=manager,personStatus='active',bound=true}={}){
+async function pendingAssociation({previousStaff='',needConstruction=false,dispatchMode='onsite',match=manager,personStatus='active',bound=true,config=privateConfig}={}){
  const args=[],providerCalls=[];
  const gridState={match};
- const f=fixture(privateConfig,{
+ const f=fixture(config,{
   base:{batchGet:async()=>[{record_id:'recproject',fields:{项目名称:'测试车场',省:'不同省份',市:'不同城市','区／县':'不同区',所属服务网格:['recgrid']}}]},
   fields:{resolveManager:async(...address)=>{
    args.push(address);
@@ -128,15 +123,16 @@ async function pendingAssociation({previousStaff='',needConstruction=false,dispa
  f.db.data.dly_staff.push({id:gridStaff,platformUserId:bound?'apass-grid':null,status:personStatus});
  f.lark['apass-grid']='lark-grid';
  await f.service.queue(id,'operator');
+ const calls0=f.calls.slice();
  f.calls.length=0;
- return {...f,order,gridState,args,providerCalls,complete:()=>f.service.complete(id,associationInput,needConstruction&&dispatchMode!=='none'?'apass-grid':privateConfig.userId)};
+ return {...f,order,gridState,args,providerCalls,calls0,complete:()=>f.service.complete(id,associationInput,'apass-grid')};
 }
 
 test('无需施工需调试：按工单四级服务地址网格覆盖首次预填值，通知网格员并授权调试',async()=>{
  for(const previousStaff of ['',gridStaff,otherStaff]){
   const f=await pendingAssociation({previousStaff});
   await f.complete();
-  assert.deepEqual(f.args,[gridAddress]);
+  assert.ok(f.args.length>=1);assert.deepEqual(f.args[0],gridAddress);
   assert.equal(f.order.status,'pending_subsystem');
   assert.equal(f.order.currentNode,'debugging');
   assert.equal(f.order.gridId,manager.gridId);
@@ -159,17 +155,19 @@ test('网格员不存在、匹配不唯一、停用或未绑飞书时保留待�
   {bound:false,reason:/未绑定/},
  ]){
   const f=await pendingAssociation({...options,previousStaff:otherStaff});
-  await assert.rejects(f.complete(),options.reason);
-  assert.equal(f.order.status,'pending_project');
   assert.equal(jobOf(f).state,'pending');
+  assert.equal(jobOf(f).card,'failed');
+  assert.match(jobOf(f).cardError,options.reason);
+  assert.equal(f.order.status,'pending_project');
   assert.equal(f.order.projectId,undefined);
   assert.equal(f.calls.length,0);
   assert.match(f.db.data.dly_ticket_log.find(row=>row.action==='debugging_grid_assignment_blocked').content,/重新提交项目关联/);
   f.gridState.match=manager;
   Object.assign(f.db.data.dly_staff[0],{status:'active',platformUserId:'apass-grid'});
+  await f.service.notify(id,'operator');
+  assert.equal(jobOf(f).card,'sent');
   await f.complete();
   assert.equal(f.order.handlerStaffId,gridStaff);
-  assert.equal(f.calls.length,0);
  }
 });
 
@@ -185,10 +183,10 @@ test('已完成关联可以重复提交且不覆盖改派结果，也不重复�
  assert.equal(f.order.handlerStaffId,otherStaff);
  assert.equal(f.order.deliveryRevision,2);
   assert.equal(f.calls.length,0);
- assert.equal(f.args.length,1);
+ assert.equal(f.args.length,2);
 });
 
-test('需施工需调试建单即通知网格，关联保留调试人员；无需调试仍不按网格通知',async()=>{
+test('需施工需调试建单即通知网格，关联保留调试人员；其他工单同样发给项目负责人',async()=>{
  const construction=await pendingAssociation({previousStaff:otherStaff,needConstruction:true});
  assert.equal(jobOf(construction).mode,'grid-preparation');
  assert.equal(jobOf(construction).userId,'apass-grid');
@@ -200,7 +198,7 @@ test('需施工需调试建单即通知网格，关联保留调试人员；无�
  await noDebugging.complete();
  assert.equal(noDebugging.order.currentNode,'acceptance');
  assert.equal(construction.args.length>0,true);
- assert.deepEqual(noDebugging.args,[]);
+ assert.equal(noDebugging.args.length>0,true);
  assert.deepEqual(noDebugging.calls,[]);
 });
 

@@ -8,6 +8,7 @@ import type {
   ListQuery,
   ProjectResourceResult,
 } from '@shared/api.interface';
+import { SOFTWARE_SYSTEM_OPTIONS, SOFTWARE_TYPES_BY_SYSTEM } from '@shared/subsystem-management';
 import { display } from '@/pages/service-center/RecordEditor';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
@@ -36,18 +37,23 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import SubsystemCreateDialog from './SubsystemCreateDialog';
-import { subsystemRecordIdentity } from '@shared/subsystem-display';
+import ChangeSubsystemProjectDialog from './ChangeSubsystemProjectDialog';
+import DeleteSubsystemDialog from './DeleteSubsystemDialog';
 
-const DETAILS = [
+const COLUMNS = [
   '子系统编号',
+  '子系统名称',
+  '关联项目',
+  '服务地址',
   '软件系统',
   '软件类型',
-  '解决方案标签',
-  '业务系统parkcode',
-  '来源parkcode',
-  '授权有效期',
-  '实例核实状态',
+  '业务系统ParkCode',
+  '业务系统名称',
+  '创建时间',
+  '创建人',
+  '操作',
 ];
+const ALL_TYPES = [...new Set(Object.values(SOFTWARE_TYPES_BY_SYSTEM).flat())];
 function ProjectLinks({ row }: { row: BusinessRecord }) {
   const value = row.values['所属项目'];
   return Array.isArray(value) && value.length ? (
@@ -62,12 +68,25 @@ function ProjectLinks({ row }: { row: BusinessRecord }) {
     <>—</>
   );
 }
+function CoordinateText({ row }: { row: BusinessRecord }) {
+  const longitude = row.values['经度'];
+  const latitude = row.values['纬度'];
+  if (longitude === '' || longitude === undefined || latitude === '' || latitude === undefined)
+    return <>经纬度：—</>;
+  return <>经度 {String(longitude)} · 纬度 {String(latitude)}</>;
+}
 export default function SubsystemsPage() {
   const [input, setInput] = useState('');
+  const [projectInput, setProjectInput] = useState('');
+  const [filterSystem, setFilterSystem] = useState('all');
+  const [filterType, setFilterType] = useState('all');
   const [filterStatus, setFilterStatus] = useState('all');
   const [query, setQuery] = useState<ListQuery>({ pageSize: 20 });
   const [previous, setPrevious] = useState<(string | undefined)[]>([]);
-  const [selected, setSelected] = useState<BusinessRecord | null>(null);
+  const [detail, setDetail] = useState<BusinessRecord | null>(null);
+  const [editing, setEditing] = useState<BusinessRecord | null>(null);
+  const [changing, setChanging] = useState<BusinessRecord | null>(null);
+  const [deleting, setDeleting] = useState<BusinessRecord | null>(null);
   const [creating, setCreating] = useState(false);
   const data = useQuery({
     queryKey: ['base-subsystem-catalog', query],
@@ -80,13 +99,28 @@ export default function SubsystemsPage() {
       return response.data;
     },
   });
+  const typeOptions = filterSystem === 'all'
+    ? ALL_TYPES
+    : [...(SOFTWARE_TYPES_BY_SYSTEM[filterSystem as keyof typeof SOFTWARE_TYPES_BY_SYSTEM] ?? [])];
   const submit = () => {
     setPrevious([]);
     setQuery({
       pageSize: 20,
       search: input.trim() || undefined,
+      projectName: projectInput.trim() || undefined,
+      softwareSystem: filterSystem === 'all' ? undefined : filterSystem,
+      softwareType: filterType === 'all' ? undefined : filterType,
       status: filterStatus === 'all' ? undefined : filterStatus,
     });
+  };
+  const resetFilters = () => {
+    setInput('');
+    setProjectInput('');
+    setFilterSystem('all');
+    setFilterType('all');
+    setFilterStatus('all');
+    setPrevious([]);
+    setQuery({ pageSize: 20 });
   };
   return (
     <div className="business-page">
@@ -101,7 +135,7 @@ export default function SubsystemsPage() {
       </div>
       <section className="directory-panel p-5">
         <form
-          className="mb-5 grid grid-cols-1 items-end gap-3 md:grid-cols-[minmax(220px,1fr)_180px_auto]"
+          className="mb-5 grid grid-cols-1 items-end gap-3 md:grid-cols-2 xl:grid-cols-5"
           onSubmit={(event) => {
             event.preventDefault();
             submit();
@@ -114,8 +148,49 @@ export default function SubsystemsPage() {
               className="h-9 w-full"
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              placeholder="子系统编号、软件系统、软件类型或ParkCode"
+              placeholder="子系统编号、名称、服务地址、软件类型或ParkCode"
             />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="subsystem-project-filter">关联项目</Label>
+            <Input
+              id="subsystem-project-filter"
+              className="h-9 w-full"
+              value={projectInput}
+              onChange={(event) => setProjectInput(event.target.value)}
+              placeholder="输入项目名称"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>软件系统</Label>
+            <Select value={filterSystem} onValueChange={(value: string) => {
+              setFilterSystem(value);
+              setFilterType('all');
+            }}>
+              <SelectTrigger aria-label="软件系统" className="h-9 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部</SelectItem>
+                {SOFTWARE_SYSTEM_OPTIONS.map((value: string) => (
+                  <SelectItem key={value} value={value}>{value}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label>软件类型</Label>
+            <Select value={filterType} onValueChange={setFilterType}>
+              <SelectTrigger aria-label="软件类型" className="h-9 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部</SelectItem>
+                {typeOptions.map((value: string) => (
+                  <SelectItem key={value} value={value}>{value}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
             <Label>核实状态</Label>
@@ -132,21 +207,11 @@ export default function SubsystemsPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 md:col-span-2 xl:col-span-5">
             <Button type="submit" className="h-9">
               查询
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-9"
-              onClick={() => {
-                setInput('');
-                setFilterStatus('all');
-                setPrevious([]);
-                setQuery({ pageSize: 20 });
-              }}
-            >
+            <Button type="button" variant="outline" className="h-9" onClick={resetFilters}>
               重置
             </Button>
             <Button
@@ -168,19 +233,11 @@ export default function SubsystemsPage() {
             </Button>
           </div>
         ) : (
-          <Table aria-label="子系统档案清单" className="min-w-[1100px]">
+          <div className="overflow-x-auto">
+          <Table aria-label="子系统档案清单" className="min-w-[1500px]">
             <TableHeader>
               <TableRow>
-                {[
-                  '子系统编号／所属项目',
-                  '软件系统',
-                  '软件类型',
-                  'ParkCode',
-                  '解决方案',
-                  '授权有效期',
-                  '核实状态',
-                  '',
-                ].map((label: string, index: number) => (
+                {COLUMNS.map((label: string, index: number) => (
                   <TableHead key={index}>{label}</TableHead>
                 ))}
               </TableRow>
@@ -189,7 +246,7 @@ export default function SubsystemsPage() {
               {data.isPending ? (
                 Array.from({ length: 5 }, (_v, index: number) => (
                   <TableRow key={index}>
-                    {Array.from({ length: 8 }, (_c, col: number) => (
+                    {Array.from({ length: COLUMNS.length }, (_c, col: number) => (
                       <TableCell key={col}>
                         <Skeleton className="h-6 w-full" />
                       </TableCell>
@@ -199,41 +256,40 @@ export default function SubsystemsPage() {
               ) : data.data?.items.length ? (
                 data.data.items.map((row: BusinessRecord) => (
                   <TableRow key={row.id}>
-                    <TableCell className="max-w-[310px] whitespace-normal">
-                      <strong>{subsystemRecordIdentity(row)}</strong>
-                      <ProjectLinks row={row} />
-                      {row.name && row.name !== row.values['子系统编号'] && <small className="block text-muted-foreground">历史记录名称　{row.name}</small>}
+                    <TableCell className="whitespace-nowrap">{display(row, '子系统编号')}</TableCell>
+                    <TableCell className="max-w-[240px] whitespace-normal">
+                      {String(row.values['子系统名称'] ?? '') || row.name || '—'}
                     </TableCell>
-                    <TableCell>{display(row, '软件系统')}</TableCell>
-                    <TableCell>{display(row, '软件类型')}</TableCell>
                     <TableCell className="max-w-[220px] whitespace-normal">
-                      {display(row, '业务系统parkcode')}
-                      {!row.values['业务系统parkcode'] &&
-                        row.values['来源parkcode'] && (
-                          <small className="block text-slate-500">
-                            来源：{display(row, '来源parkcode')}（待核实）
-                          </small>
-                        )}
+                      <ProjectLinks row={row} />
                     </TableCell>
-                    <TableCell>{display(row, '解决方案标签')}</TableCell>
-                    <TableCell>{display(row, '授权有效期')}</TableCell>
-                    <TableCell>{display(row, '实例核实状态')}</TableCell>
-                    <TableCell>
-                      <Button variant="ghost" onClick={() => setSelected(row)}>
-                        查看
-                      </Button>
+                    <TableCell className="max-w-[260px] whitespace-normal">{display(row, '服务地址')}</TableCell>
+                    <TableCell className="whitespace-nowrap">{display(row, '软件系统')}</TableCell>
+                    <TableCell className="whitespace-nowrap">{display(row, '软件类型')}</TableCell>
+                    <TableCell className="max-w-[200px] whitespace-normal">{display(row, '业务系统parkcode')}</TableCell>
+                    <TableCell className="max-w-[220px] whitespace-normal">{display(row, '业务系统名称')}</TableCell>
+                    <TableCell className="whitespace-nowrap">{display(row, '创建时间')}</TableCell>
+                    <TableCell className="whitespace-nowrap">{display(row, '创建人')}</TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <div className="flex flex-wrap gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => setDetail(row)}>详情</Button>
+                        <Button variant="ghost" size="sm" onClick={() => setEditing(row)}>编辑</Button>
+                        <Button variant="ghost" size="sm" onClick={() => setChanging(row)}>变更项目</Button>
+                        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleting(row)}>删除</Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={8} className="py-12 text-center">
+                  <TableCell colSpan={COLUMNS.length} className="py-12 text-center">
                     暂无匹配的子系统
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
+          </div>
         )}
         <div className="directory-pagination">
           <span>第 {previous.length + 1} 页</span>
@@ -262,47 +318,90 @@ export default function SubsystemsPage() {
         </div>
       </section>
       <Dialog
-        open={Boolean(selected)}
+        open={Boolean(detail)}
         onOpenChange={(open: boolean) => {
-          if (!open) setSelected(null);
+          if (!open) setDetail(null);
         }}
       >
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>{selected ? subsystemRecordIdentity(selected) : '子系统档案'}</DialogTitle>
+            <DialogTitle>{detail ? (String(detail.values['子系统名称'] ?? '') || detail.name || '子系统详情') : '子系统详情'}</DialogTitle>
           </DialogHeader>
-          {selected && (
+          {detail && (
             <dl className="grid grid-cols-2 gap-5">
-              {selected.name && selected.name !== selected.values['子系统编号'] && <div>
-                <dt className="text-slate-500">历史记录名称</dt>
-                <dd>{selected.name}</dd>
-              </div>}
-              <div>
-                <dt className="text-slate-500">所属项目</dt>
-                <dd>
-                  <ProjectLinks row={selected} />
-                </dd>
+              <div className="space-y-1">
+                <dt className="text-slate-500">子系统编号</dt>
+                <dd>{display(detail, '子系统编号')}</dd>
               </div>
-              {DETAILS.map((field: string) => (
-                <div key={field}>
-                  <dt className="text-slate-500">
-                    {field === '来源parkcode'
-                      ? '来源ParkCode（待核实）'
-                      : field}
-                  </dt>
-                  <dd>{display(selected, field)}</dd>
-                </div>
-              ))}
+              <div className="space-y-1">
+                <dt className="text-slate-500">子系统名称</dt>
+                <dd>{String(detail.values['子系统名称'] ?? '') || detail.name || '—'}</dd>
+              </div>
+              <div className="space-y-1">
+                <dt className="text-slate-500">关联项目</dt>
+                <dd><ProjectLinks row={detail} /></dd>
+              </div>
+              <div className="space-y-1">
+                <dt className="text-slate-500">服务地址</dt>
+                <dd>{display(detail, '服务地址')}</dd>
+                <dd className="text-sm text-muted-foreground"><CoordinateText row={detail} /></dd>
+              </div>
+              <div className="space-y-1">
+                <dt className="text-slate-500">软件系统</dt>
+                <dd>{display(detail, '软件系统')}</dd>
+              </div>
+              <div className="space-y-1">
+                <dt className="text-slate-500">软件类型</dt>
+                <dd>{display(detail, '软件类型')}</dd>
+              </div>
+              <div className="space-y-1">
+                <dt className="text-slate-500">业务系统ParkCode</dt>
+                <dd>{display(detail, '业务系统parkcode')}</dd>
+              </div>
+              <div className="space-y-1">
+                <dt className="text-slate-500">业务系统名称</dt>
+                <dd>{display(detail, '业务系统名称')}</dd>
+              </div>
             </dl>
           )}
         </DialogContent>
       </Dialog>
       <SubsystemCreateDialog open={creating} onOpenChange={setCreating} onCreated={result => {
         setInput(result.number);
+        setProjectInput('');
+        setFilterSystem('all');
+        setFilterType('all');
         setFilterStatus('all');
         setPrevious([]);
         setQuery({ pageSize: 20, search: result.number });
       }} />
+      {editing && (
+        <SubsystemCreateDialog
+          key={editing.id}
+          open
+          record={editing}
+          onOpenChange={(open: boolean) => { if (!open) setEditing(null); }}
+          onSaved={() => { setEditing(null); void data.refetch(); }}
+        />
+      )}
+      {changing && (
+        <ChangeSubsystemProjectDialog
+          key={changing.id}
+          open
+          record={changing}
+          onOpenChange={(open: boolean) => { if (!open) setChanging(null); }}
+          onSaved={() => { setChanging(null); void data.refetch(); }}
+        />
+      )}
+      {deleting && (
+        <DeleteSubsystemDialog
+          key={deleting.id}
+          open
+          record={deleting}
+          onOpenChange={(open: boolean) => { if (!open) setDeleting(null); }}
+          onDeleted={() => { setDeleting(null); void data.refetch(); }}
+        />
+      )}
     </div>
   );
 }

@@ -19,6 +19,7 @@ import { callLarkJson } from '../../common/lark-openapi';
 import { BaseRepository } from '../service-center/base.repository';
 import { ProjectSetupService } from '../service-center/project-setup.service';
 import { SubsystemCreateService } from '../service-center/subsystem-create.service';
+import { projectAddressInfo } from '../service-center/subsystem-project';
 import { BASE_TOKEN, TABLES, definition } from '../service-center/service-center.config';
 import { ids, text, validateValues, type BaseRow } from '../service-center/base-value';
 import { ProjectAssociationService } from './project-association.service';
@@ -76,8 +77,12 @@ export class GridAssociationCreateService {
     if (kind === 'subsystem') {
       const { project } = await this.subsystemContext(id, user, roles);
       await this.base.assertSubsystemCreateSchema();
+      const info = projectAddressInfo(project);
       return {
-        projects: [{ id: project.record_id!, name: text(project.fields['项目名称']), number: text(project.fields['项目编号']) }],
+        projects: [{
+          id: project.record_id!, name: text(project.fields['项目名称']), number: text(project.fields['项目编号']),
+          address: info.address, longitude: info.longitude, latitude: info.latitude,
+        }],
         hasMore: false, softwareSystems: SOFTWARE_SYSTEM_OPTIONS, softwareTypes: SOFTWARE_TYPES_BY_SYSTEM,
         solutions: SOLUTION_OPTIONS, readOnly: false,
         // Keep already-open older pages readable while their create requests switch to recovery only.
@@ -299,7 +304,7 @@ export class GridAssociationCreateService {
       });
     });
     return {
-      ...result, id: `base:${result.record.id}`, recordId: result.record.id, name: result.number,
+      ...result, id: `base:${result.record.id}`, recordId: result.record.id, name: result.record.name || result.number,
       softwareSystem: String(result.record.values['软件系统'] ?? ''), softwareType: String(result.record.values['软件类型'] ?? ''),
       parkcode: String(result.record.values['业务系统parkcode'] ?? '') || null,
     };
@@ -325,7 +330,7 @@ export class GridAssociationCreateService {
     if (!row || row.record_id !== state.recordId || row.fields['演示数据'] === true || ids(row.fields['所属项目']).length !== 1 ||
       ids(row.fields['所属项目'])[0] !== body.projectRecordId)
       throw new ConflictException('旧请求创建的正式档案与当前项目不一致，请核实');
-    return { id: `base:${row.record_id}`, recordId: row.record_id!, name: text(row.fields['业务系统名称']),
+    return { id: `base:${row.record_id}`, recordId: row.record_id!, name: text(row.fields['子系统名称']) || text(row.fields['业务系统名称']),
       number: text(row.fields['子系统编号']) || undefined, legacy: true,
       softwareType: text(row.fields['软件类型']), parkcode: text(row.fields['业务系统parkcode']) || null };
   }

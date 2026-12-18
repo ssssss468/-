@@ -21,6 +21,11 @@ export function text(value: unknown): string {
   }
   return '';
 }
+export function numberField(value: unknown): number | '' {
+  if (value === null || value === undefined || value === '') return '';
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : '';
+}
 export function ids(value: unknown): string[] {
   if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
     if ('link_record_ids' in value) return ids(value.link_record_ids);
@@ -52,6 +57,22 @@ export function date(value: unknown): string {
   }
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)
     ? value.slice(0, 10)
+    : '';
+}
+export function dateTime(value: unknown): string {
+  if (
+    typeof value === 'number' ||
+    (typeof value === 'string' && /^\d{13}$/.test(value))
+  ) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false,
+    }).formatToParts(new Date(Number(value)));
+    const pick = (type: string) => parts.find(part => part.type === type)?.value ?? '';
+    return `${pick('year')}-${pick('month')}-${pick('day')} ${pick('hour')}:${pick('minute')}`;
+  }
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value)
+    ? value.slice(0, 16).replace('T', ' ')
     : '';
 }
 export function effectiveStatus(

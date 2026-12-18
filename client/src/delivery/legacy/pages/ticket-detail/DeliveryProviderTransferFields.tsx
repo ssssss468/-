@@ -8,14 +8,8 @@ import type { DeliveryFieldDocument } from '@shared/delivery-source/api.interfac
 import type { DebugTransferDocument } from '@shared/delivery-source/debugging-transfer';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
+import { SearchableOptionSelect } from '@client/src/delivery/SearchableOptionSelect';
 
 type Option = { id: string; name: string; unavailableReason?: string };
 type ProviderOptionPage = { items: Option[]; hasMore?: boolean };
@@ -65,8 +59,6 @@ const dialogClass = 'grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p
 const headerClass = 'border-b px-5 py-5 text-left sm:px-6';
 const bodyClass = 'min-h-0 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6';
 const footerClass = 'flex flex-wrap justify-end gap-2 border-t bg-muted/20 px-5 py-4 sm:px-6 [&_button]:min-h-11 [&_button]:whitespace-normal';
-const selectClass = 'w-full min-w-0 [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:truncate';
-const optionsClass = 'max-w-[calc(100vw-3rem)] [&_[data-slot=select-item]]:whitespace-normal [&_[data-slot=select-item]]:break-words';
 
 function CancelButton({ disabled = false }: { disabled?: boolean }) {
   return <DialogClose asChild><Button type="button" variant="outline" disabled={disabled}>取消</Button></DialogClose>;
@@ -82,30 +74,15 @@ function OptionSelect({ value, disabled, placeholder, ariaLabel, options, onChan
   emptyHint: string;
 }) {
   return (
-    <Select value={value} onValueChange={onChange} disabled={disabled}>
-      <SelectTrigger className={selectClass} aria-label={ariaLabel}>
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent className={optionsClass}>
-        <SelectItem value="">请选择</SelectItem>
-        {options.map(option => (
-          <SelectItem
-            key={option.id}
-            value={option.id}
-            disabled={!!option.unavailableReason}
-            title={option.unavailableReason || option.name}
-          >
-            <span className="block min-w-0">
-              <span className="block whitespace-normal break-words">{option.name}</span>
-              {option.unavailableReason && (
-                <span className="block text-xs text-muted-foreground">{option.unavailableReason}</span>
-                )}
-            </span>
-          </SelectItem>
-        ))}
-        {!options.length && <div className="px-2 py-1.5 text-sm text-muted-foreground">{emptyHint}</div>}
-      </SelectContent>
-    </Select>
+    <SearchableOptionSelect
+      value={value}
+      disabled={disabled}
+      placeholder={placeholder}
+      ariaLabel={ariaLabel}
+      options={options}
+      onChange={onChange}
+      emptyText={emptyHint}
+    />
   );
 }
 

@@ -10,9 +10,15 @@ import {
 } from '@client/src/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@client/src/components/ui/popover';
 
+interface SearchableOptionSelectOption {
+  id: string;
+  name: string;
+  unavailableReason?: string;
+}
+
 interface SearchableOptionSelectProps {
   value: string;
-  options: { id: string; name: string }[];
+  options: SearchableOptionSelectOption[];
   onChange: (value: string) => void;
   ariaLabel: string;
   placeholder?: string;
@@ -57,13 +63,19 @@ export function SearchableOptionSelect({
                 key={option.id}
                 className="min-h-11 whitespace-normal sm:min-h-9"
                 value={option.id + ' ' + option.name}
+                disabled={!!option.unavailableReason}
                 onSelect={() => {
                   onChange(option.id);
                   setOpen(false);
                 }}
               >
-                <span className="min-w-0 [overflow-wrap:anywhere]">{option.name}</span>
-                <Check className={selected?.id === option.id ? 'ml-auto h-4 w-4 text-primary' : 'ml-auto h-4 w-4 opacity-0'} />
+                <span className="min-w-0">
+                  <span className="block [overflow-wrap:anywhere]">{option.name}</span>
+                  {option.unavailableReason && (
+                    <span className="block text-xs text-muted-foreground">{option.unavailableReason}</span>
+                  )}
+                </span>
+                <Check className={selected?.id === option.id ? 'ml-auto h-4 w-4 shrink-0 text-primary' : 'ml-auto h-4 w-4 shrink-0 opacity-0'} />
               </CommandItem>
             ))}
           </CommandList>

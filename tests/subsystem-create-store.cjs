@@ -63,7 +63,13 @@ function createDatabase() {
 }
 function createBase() {
   const rows = new Map(), calls = [];
-  rows.set('recProject', { record_id: 'recProject', fields: { 项目名称: '隔离项目', 演示数据: false } });
+  rows.set('recProject', {
+    record_id: 'recProject',
+    fields: {
+      项目名称: '隔离项目', 项目编号: 'PRJ-001', 演示数据: false,
+      详细地址: '隔离项目地址', 签到经度: 113.264, 签到纬度: 23.132,
+    },
+  });
   let failAfterWrite = false, serial = 0;
   const base = {
     rows, calls, reads: { invalidateArchives: async () => {} },
@@ -86,6 +92,17 @@ function createBase() {
       rows.set(row.record_id, row);
       if (failAfterWrite) { failAfterWrite = false; throw Error('external response lost'); }
       return clone(row);
+    },
+    updateOfficialSubsystem: async (id, values) => {
+      calls.push({ operation: 'update', id, values: clone(values) });
+      const row = rows.get(id);
+      if (!row) throw Error('missing subsystem');
+      Object.assign(row.fields, clone(values));
+      return clone(row);
+    },
+    deleteOfficialSubsystem: async id => {
+      calls.push({ operation: 'delete', id });
+      rows.delete(id);
     },
     loseNextResponse: () => { failAfterWrite = true; },
   };

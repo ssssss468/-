@@ -2,61 +2,90 @@ import { SOFTWARE_SYSTEM_OPTIONS } from '@shared/subsystem-management';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import type {
   BusinessRecord,
+  FieldValue,
   ListQuery,
   ProjectResourceResult,
 } from '@shared/api.interface';
 import { BaseRepository, type BaseFilter } from './base.repository';
-import { ids, projectRow, text, type BaseRow } from './base-value';
+import { dateTime, ids, numberField, projectRow, text, type BaseRow } from './base-value';
 import { SUBSYSTEM_FIELDS } from './project-resource-values';
+
+type Conditions = NonNullable<BaseFilter>['conditions'];
 
 @Injectable()
 export class SubsystemCatalogService {
   constructor(private readonly base: BaseRepository) {}
+  private async projectMatches(keyword: string, limit: number): Promise<string[]> {
+    const page = await this.base.search('projects', ['项目名称', '演示数据'], {
+      conjunction: 'and',
+      conditions: [
+        { field_name: '演示数据', operator: 'is', value: ['false'] },
+        { field_name: '项目名称', operator: 'contains', value: [keyword] },
+      ],
+    }, undefined, limit);
+    return (page.items ?? [])
+      .filter(row => row.record_id && row.fields['演示数据'] !== true)
+      .map(row => row.record_id as string);
+  }
   async list(query: ListQuery = {}): Promise<ProjectResourceResult> {
     if (query.projectId && !/^rec[a-zA-Z0-9]+$/.test(query.projectId))
       throw new BadRequestException('项目标识无效');
-    const conditions: NonNullable<BaseFilter>['conditions'] = [
-      {
-        field_name: '演示数据',
-        operator: 'is',
-        value: [query.demo ? 'true' : 'false'],
-      },
+    const softwareSystem = query.softwareSystem?.trim();
+    if (softwareSystem && !(SOFTWARE_SYSTEM_OPTIONS as readonly string[]).includes(softwareSystem))
+      throw new BadRequestException('软件系统无效');
+    const conditions: Conditions = [
+      { field_name: '演示数据', operator: 'is', value: [query.demo ? 'true' : 'false'] },
+      { field_name: '删除标记', operator: 'is', value: ['false'] },
     ];
     if (query.projectId)
-      conditions.push({
-        field_name: '所属项目',
-        operator: 'contains',
-        value: [query.projectId],
-      });
+      conditions.push({ field_name: '所属项目', operator: 'contains', value: [query.projectId] });
     if (query.status) {
       if (!['待核实', '已核实'].includes(query.status))
         throw new BadRequestException('实例核实状态无效');
-      conditions.push({
-        field_name: '实例核实状态',
-        operator: 'is',
-        value: [query.status],
+      conditions.push({ field_name: '实例核实状态', operator: 'is', value: [query.status] });
+    }
+    if (softwareSystem)
+      conditions.push({ field_name: '软件系统', operator: 'is', value: [softwareSystem] });
+    const softwareType = query.softwareType?.trim();
+    if (softwareType)
+      conditions.push({ field_name: '软件类型', operator: 'is', value: [softwareType] });
+    const filter: BaseFilter = { conjunction: 'and', conditions };
+    const children: NonNullable<BaseFilter>['children'] = [];
+    const projectKeyword = query.projectName?.trim();
+    if (projectKeyword) {
+      const matchedProjects = await this.projectMatches(projectKeyword, 50);
+      if (!matchedProjects.length)
+        return { items: [], total: 0, hasMore: false, nextCursor: undefined, warnings: [] };
+      children.push({
+        conjunction: 'or',
+        conditions: matchedProjects.map((id: string) => ({
+          field_name: '所属项目',
+          operator: 'contains' as const,
+          value: [id],
+        })),
       });
     }
-    const filter: BaseFilter = { conjunction: 'and', conditions };
     const search = query.search?.trim();
-    if (search)
-      filter.children = [
-        {
-          conjunction: 'or',
-          conditions: [...[
-            '子系统编号',
-            '业务系统名称',
-            '软件类型',
-            '业务系统parkcode',
-            '来源parkcode',
-          ].map((field_name: string) => ({
-            field_name,
-            operator: 'contains' as const,
-            value: [search],
-          })), ...SOFTWARE_SYSTEM_OPTIONS.filter(name => name.includes(search))
-            .map(name => ({field_name: '软件系统', operator: 'is' as const, value: [name]}))],
-        },
-      ];
+    if (search) {
+      const searchConditions: Conditions = [
+        '子系统编号', '子系统名称', '业务系统名称', '服务地址', '软件类型',
+        '业务系统parkcode', '来源parkcode',
+      ].map((field_name: string) => ({
+        field_name,
+        operator: 'contains' as const,
+        value: [search],
+      }));
+      searchConditions.push(...SOFTWARE_SYSTEM_OPTIONS.filter(name => name.includes(search))
+        .map(name => ({ field_name: '软件系统', operator: 'is' as const, value: [name] })));
+      const matchedProjects = await this.projectMatches(search, 20);
+      searchConditions.push(...matchedProjects.map((id: string) => ({
+        field_name: '所属项目',
+        operator: 'contains' as const,
+        value: [id],
+      })));
+      children.push({ conjunction: 'or', conditions: searchConditions });
+    }
+    if (children.length) filter.children = children;
     const fields = [
       ...SUBSYSTEM_FIELDS,
       {
@@ -90,7 +119,16 @@ export class SubsystemCatalogService {
       ]),
     );
     const items: BusinessRecord[] = rows.map((row: BaseRow) => {
-      const item = projectRow(row, { nameField: '业务系统名称', fields });
+      const item = projectRow(row, { nameField: '子系统名称', fields });
+      const number = text(row.fields['子系统编号']).trim();
+      const name = text(row.fields['子系统名称']).trim() ||
+        text(row.fields['业务系统名称']).trim() || number;
+      item.name = name;
+      item.values['子系统名称'] = name;
+      item.values['创建时间'] = dateTime(row.fields['创建时间']);
+      item.values['创建人'] = text(row.fields['创建人']).trim();
+      item.values['经度'] = numberField(row.fields['经度']) as FieldValue;
+      item.values['纬度'] = numberField(row.fields['纬度']) as FieldValue;
       item.labels['所属项目'] = ids(row.fields['所属项目']).map(
         (id: string) => names.get(id) || '项目名称待补充',
       );

@@ -1,8 +1,12 @@
+import { logger } from '@lark-apaas/client-toolkit/logger';
 // Isolated real React fixture. No production requests, accounts, notifications or writes.
-// node client/ui-tests/shared-execution-fixture.cjs
-const path = require('node:path');
-const http = require('node:http');
-const { build } = require('vite');
+// node client/ui-tests/shared-execution-fixture.mjs
+import path from 'node:path';
+import http from 'node:http';
+import { build } from 'vite';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const root = path.resolve(__dirname, '../..');
 const port = Number(process.env.SHARED_EXECUTION_PORT || 5200);
@@ -200,8 +204,8 @@ createRoot(document.getElementById('root')).render(
       response.end(`<!doctype html><html lang="zh-CN"><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><main id="root"></main><script>window.__errors=[];window.addEventListener('error',event=>window.__errors.push(event.message+(event.error&&event.error.stack?String.fromCharCode(10)+event.error.stack:'')));window.addEventListener('unhandledrejection',event=>window.__errors.push('rejection: '+event.reason));</script><script type="module" src="/app.js"></script></body></html>`);
     }
   });
-  server.listen(port, '127.0.0.1', () => console.log('PC/H5共用执行区隔离夹具 http://127.0.0.1:' + port));
+  server.listen(port, '127.0.0.1', () => logger.info('PC/H5共用执行区隔离夹具 http://127.0.0.1:' + port));
 })().catch(error => {
-  console.error(error);
+  logger.error(error);
   process.exitCode = 1;
 });

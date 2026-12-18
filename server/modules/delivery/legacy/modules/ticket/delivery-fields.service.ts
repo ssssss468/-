@@ -4,6 +4,7 @@ import { DebugReadinessService } from '../../../debug-readiness.service';
 import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
 import { gridAddressCondition } from './grid-manager';
 import { DebugTaskNotificationService } from '../../../debug-task-notification.service';
+import { ConstructionTaskNotificationService } from '../../../construction-task-notification.service';
 import { erpContractRequirementIssues } from '@shared/delivery-source/erp-contract-source';
 import { Optional } from '@nestjs/common';
 import { DeliveryDirectoryService } from '../../../directory.service';
@@ -57,6 +58,7 @@ export class DeliveryFieldsService {
     private readonly support: TicketSupportService,
     @Optional() private readonly directory?: DeliveryDirectoryService,
     @Optional() private readonly debugNotifications?: DebugTaskNotificationService,
+    @Optional() private readonly constructionNotifications?: ConstructionTaskNotificationService,
     @Optional() private readonly subsystemReader?: DeliverySubsystemReader,
     @Optional() private readonly accounts?: AuthNPaasService,
     @Optional() private readonly readiness?: DebugReadinessService,
@@ -264,8 +266,6 @@ export class DeliveryFieldsService {
       return { canTransfer: false, reason: '无需施工' };
     if (row.currentNode !== 'construction')
       return { canTransfer: false, reason: '当前不在施工节点' };
-    if (row.status === 'pending_dispatch' && !staffId)
-      return { canTransfer: false, reason: '待首次服务商确认后回填' };
     if (!['pending_dispatch', 'pending_construction', 'pending_accept', 'accepted', 'appointed', 'in_progress'].includes(row.status))
       return { canTransfer: false, reason: '当前施工阶段不可转派' };
     return { canTransfer: true, reason: '' };
@@ -316,6 +316,7 @@ export class DeliveryFieldsService {
         operatorId,
         revision + 1,
       );
+      await this.constructionNotifications?.enqueue(tx, id, person.id, operatorId);
       await tx.insert(ticketLog).values({
         ticketId: id,
         action: 'construction_provider_transfer',
@@ -325,6 +326,7 @@ export class DeliveryFieldsService {
       });
     });
     await this.debugNotifications?.deliver(id);
+    await this.constructionNotifications?.deliver(id);
     return this.get(id);
   }
 
@@ -427,8 +429,10 @@ export class DeliveryFieldsService {
       describeDeliveryChanges(current.values, values),
       operatorId,
     );
-    if (!addressChanged && ['construction','debugging'].includes(row.currentNode ?? ''))
+    if (!addressChanged && ['construction','debugging'].includes(row.currentNode ?? '')) {
       await this.debugNotifications?.queueCurrent(id, operatorId);
+      await this.constructionNotifications?.queueCurrent(id, operatorId);
+    }
     if (addressChanged && row.status === 'pending_project')
       await this.debugNotifications?.resendAssociationAddress(id, operatorId, addressManager);
     return this.get(id);
@@ -522,6 +526,7 @@ export class DeliveryFieldsService {
       }),
     });
     await this.debugNotifications?.queueCurrent(id, row.createdBy || '');
+    await this.constructionNotifications?.queueCurrent(id, row.createdBy || '');
     return response(true, 'pending_construction', nextRevision);
   }
 

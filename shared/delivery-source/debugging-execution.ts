@@ -62,6 +62,8 @@ export const debuggingState=z.object({
   receiptAt:z.string().nullable().default(null),customerToken:z.string().nullable().default(null),
   customerAt:z.string().nullable().default(null),reviewRequired:z.boolean().nullable().default(null),
   reviewResult:z.enum(['approved','returned']).nullable().default(null),reviewNote:z.string().default(''),
+  reviewAt:z.string().nullable().default(null),
+  reviewHistory:z.array(z.object({changedAt:z.string(),result:z.enum(['approved','returned']),reason:z.string(),previousResult:z.enum(['approved','returned']).nullable().default(null)})).default([]),
 }).strict();
 export type DebuggingState=z.infer<typeof debuggingState>;
 export function debuggingDraftPreparation(state:DebuggingState):boolean {

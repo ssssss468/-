@@ -3,6 +3,7 @@ import { providerAssignmentSchema } from '@shared/provider-assignment';
 import { associationGroupConfigSchema } from '@shared/delivery-association';
 import { DeliveryBotService } from './delivery-bot.service';
 import { DebugTaskNotificationService } from './debug-task-notification.service';
+import { ConstructionTaskNotificationService } from './construction-task-notification.service';
 import { DEFAULT_PROVIDER_ASSIGNMENT_GROUP, PROVIDER_ASSIGNMENT_CONFIG } from './provider-assignment-group';
 import {
   SEARCH_PAGE_SIZE,
@@ -114,7 +115,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         .select()
         .from(ticket)
         .where(
-          sql`${ticket.status}='pending_dispatch' AND ${ticket.needConstruction}=true AND ${ticket.projectId} IS NOT NULL AND EXISTS(SELECT 1 FROM ${sysParam} association WHERE association.param_key=${'delivery-project-association:'} || ${ticket.id}::text AND association.param_value::jsonb->>'state'='complete') AND NOT EXISTS(SELECT 1 FROM ${sysParam} WHERE ${sysParam.paramKey}=${'delivery-provider-assignment:'} || ${ticket.id}::text)`,
+          sql`${ticket.status}='pending_dispatch' AND ${ticket.needConstruction}=true AND NOT EXISTS(SELECT 1 FROM ${sysParam} WHERE ${sysParam.paramKey}=${'delivery-provider-assignment:'} || ${ticket.id}::text)`,
         )
         .limit(10);
       for (const row of missing) if (row.createdBy) await this.queue(row.id, row.createdBy);
@@ -151,6 +152,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     private readonly auth: AuthNPaasService,
     private readonly fields: DeliveryFieldsService,
     private readonly debugNotifications: DebugTaskNotificationService,
+    private readonly constructionNotifications: ConstructionTaskNotificationService,
     private readonly surveyApprovals: DeliverySurveyApprovalService,
     private readonly directory: DeliveryDirectoryService,
   ) {}
@@ -177,7 +179,6 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     if (
       !row ||
       !row.needConstruction ||
-      !row.projectId ||
       row.currentNode !== 'construction' ||
       row.status !== 'pending_dispatch'
     )
@@ -575,7 +576,6 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         !row ||
         row.ticketType !== 'delivery' ||
         !row.needConstruction ||
-        !row.projectId ||
         row.currentNode !== 'construction' ||
         row.status !== 'pending_dispatch' ||
         row.deliveryRevision !== body.revision
@@ -647,6 +647,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         user,
         body.revision + 1,
       );
+      await this.constructionNotifications.enqueue(tx, id, body.constructionStaffId, user);
       await tx
         .insert(ticketLog)
         .values({
@@ -662,6 +663,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         });
     });
     await this.debugNotifications.deliver(id);
+    await this.constructionNotifications.deliver(id);
     await this.refreshCard(id);
     return { success: true };
   }

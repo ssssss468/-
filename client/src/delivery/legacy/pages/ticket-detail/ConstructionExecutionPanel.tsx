@@ -30,6 +30,7 @@ import { formatDateTime } from '../tickets/format';
 import AppointmentStep from './AppointmentStep';
 import { NodeCompletionStatus } from './NodeCompletionStatus';
 import { ConstructionSaveHistory } from './ConstructionSaveHistory';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 function materialsFailureMessage(error: unknown) {
   const status = (error as { response?: { status?: number } } | null)?.response?.status;
@@ -425,7 +426,7 @@ export default function ConstructionExecutionPanel({
                 {submission.review.result === 'pending' ? '待审核' : submission.review.result === 'approved' ? '已通过' : '已退回'}
               </summary>
               {submission.review.reason && <p>审核说明：{submission.review.reason}</p>}
-              <a className="text-primary underline" href={submission.sourceUrl} target="_blank" rel="noreferrer">本次施工清单</a>
+              <UniversalLink className="text-primary underline" to={submission.sourceUrl} target="_blank" rel="noreferrer">本次施工清单</UniversalLink>
               {submission.budget.map(item => (
                 <p key={item.key}>第 {item.row} 行 · {item.name} · 合计 {item.quantity} · {item.photo || '无附加拍照要求'}</p>
               ))}

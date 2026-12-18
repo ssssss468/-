@@ -117,6 +117,70 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const serviceReadCache = pgTable("service_read_cache", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  cacheKey: text("cache_key").notNull().unique(),
+  payload: text("payload").notNull(),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by"),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by"),
+}, (table) => [
+  uniqueIndex("service_read_cache_cache_key_key").on(table.cacheKey),
+  index("archive_age").on(table.updatedAt),
+]);
+
+export const serviceWorkRuntime = pgTable("service_work_runtime", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  cacheKey: text("cache_key").notNull().unique(),
+  payload: jsonb("payload").notNull(),
+  revision: integer("revision").notNull().default(1),
+  ownerId: text("owner_id").notNull(),
+  state: text("state").notNull(),
+  pending: boolean("pending").notNull().default(false),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by"),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by"),
+}, (table) => [
+  uniqueIndex("service_work_runtime_cache_key_key").on(table.cacheKey),
+  // Complex index: CREATE INDEX work_customer ON service_work_runtime USING btree (((payload ->> 'customerId'::text))),
+  index("work_owner").on(table.ownerId),
+  // Complex index: CREATE INDEX work_project ON service_work_runtime USING btree (((payload ->> 'projectId'::text))),
+  index("work_pending").on(table.pending),
+]);
+
+export const responsibilitySyncState = pgTable("responsibility_sync_state", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  jobKey: text("job_key").notNull().unique(),
+  kind: text("kind").notNull(),
+  fingerprint: text("fingerprint").notNull(),
+  payload: text("payload").notNull(),
+  result: text("result").notNull(),
+  status: text("status").notNull().default('pending'),
+  attempts: integer("attempts").notNull().default(0),
+  leaseUntil: customTimestamptz("lease_until", { precision: 6 }),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by"),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by"),
+}, (table) => [
+  uniqueIndex("responsibility_sync_state_job_key_key").on(table.jobKey),
+  index("idx_responsibility_sync_pending").on(table.kind, table.status, table.updatedAt),
+]);
+
 export const dlyLicenseApprover = pgTable("dly_license_approver", {
   id: uuid("id").primaryKey().defaultRandom(),
   level: integer("level").notNull(),
@@ -370,6 +434,7 @@ export const dlyServiceGrid = pgTable("dly_service_grid", {
   isHq: boolean("is_hq").notNull().default(false),
   status: varchar("status").notNull().default('active'),
   town: varchar("town").notNull(),
+  country: varchar("country"),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -666,3 +731,6 @@ export const dlyTicketTable = dlyTicket;
 export const dlyTicketDispatchTable = dlyTicketDispatch;
 export const dlyTicketExecRecordTable = dlyTicketExecRecord;
 export const dlyTicketLogTable = dlyTicketLog;
+export const responsibilitySyncStateTable = responsibilitySyncState;
+export const serviceReadCacheTable = serviceReadCache;
+export const serviceWorkRuntimeTable = serviceWorkRuntime;

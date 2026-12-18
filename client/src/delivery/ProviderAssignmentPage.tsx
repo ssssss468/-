@@ -26,6 +26,7 @@ import {
   ItemPill,
 } from '@client/src/components/business-ui/entity-combobox';
 import { getApiErrorMessage } from '@/lib/api-error';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 const api = '/api/delivery-migrated/provider-assignment';
 type DirectoryOption = { id: string; name: string; unavailableReason?: string };
@@ -242,7 +243,7 @@ export default function ProviderAssignmentPage() {
                   <p className="text-green-700">服务商已确认并回填工单</p>
                   <p>施工服务商：{selectedPerson(q.data.constructionStaffId)?.name || '—'}</p>
                   {q.data.constructionChecklistUrl ? (
-                    <p>施工清单：<a className="text-primary underline" href={q.data.constructionChecklistUrl} target="_blank" rel="noreferrer">点击查看文档</a></p>
+                    <p>施工清单：<UniversalLink className="text-primary underline" to={q.data.constructionChecklistUrl} target="_blank" rel="noreferrer">点击查看文档</UniversalLink></p>
                   ) : null}
                   {q.data.constructionProjectList ? (
                     <p>施工交底资料：{briefingFile(q.data.constructionProjectList, q.data.constructionProjectListUrl)}</p>
@@ -309,7 +310,7 @@ export default function ProviderAssignmentPage() {
                     {checklist && /^https?:\/\//i.test(checklist.trim()) && (
                       <p className="text-sm text-muted-foreground">
                         提交后将回填工单，点击可{' '}
-                        <a className="text-primary underline" href={checklist.trim()} target="_blank" rel="noreferrer">查看文档</a>
+                        <UniversalLink className="text-primary underline" to={checklist.trim()} target="_blank" rel="noreferrer">查看文档</UniversalLink>
                       </p>
                     )}
                   </div>

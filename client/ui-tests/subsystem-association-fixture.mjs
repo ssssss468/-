@@ -1,8 +1,12 @@
+import { logger } from '@lark-apaas/client-toolkit/logger';
 // Isolated real React page fixture. No production requests, accounts or messages.
-// node client/ui-tests/subsystem-association-fixture.cjs
-const path = require('node:path');
-const http = require('node:http');
-const { build } = require('vite');
+// node client/ui-tests/subsystem-association-fixture.mjs
+import path from 'node:path';
+import http from 'node:http';
+import { build } from 'vite';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '../..');
 const entry = `
 import { createRoot } from 'react-dom/client';
@@ -95,5 +99,5 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
     else if(req.url==='/styles.css'){res.setHeader('content-type','text/css');res.end(css);}
     else{res.setHeader('content-type','text/html; charset=utf-8');res.end('<!doctype html><html lang="zh-CN"><head><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/styles.css"></head><body><main id="root"></main><script type="module" src="/app.js"></script></body></html>');}
   });
-  server.listen(5197,'127.0.0.1',()=>console.log('子系统PC/H5隔离夹具 http://127.0.0.1:5197'));
-})().catch(error=>{console.error(error);process.exitCode=1;});
+  server.listen(5197,'127.0.0.1',()=>logger.info('子系统PC/H5隔离夹具 http://127.0.0.1:5197'));
+})().catch(error=>{logger.error(error);process.exitCode=1;});

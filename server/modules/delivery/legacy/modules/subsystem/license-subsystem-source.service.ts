@@ -22,7 +22,7 @@ export class LicenseSubsystemSourceService {
       const row = await this.base.get('subsystems', id);
       if (!row || row.record_id !== id || row.fields['演示数据'] === true) throw new BadRequestException('正式子系统不存在或不可用于申请');
       const projectIds = ids(row.fields['所属项目']);
-      const name = text(row.fields['业务系统名称']).trim();
+      const name = text(row.fields['子系统名称']).trim() || text(row.fields['业务系统名称']).trim();
       const software = text(row.fields['软件类型']).trim();
       if (projectIds.length !== 1 || !name || !software) throw new BadRequestException('正式子系统项目、名称或软件类型待补充');
       const project = await this.base.get('projects', projectIds[0]);

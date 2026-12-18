@@ -216,8 +216,12 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   if(row.currentNode!=='debugging'||['completed','closed','cancelled'].includes(row.status))throw new BadRequestException('当前节点不可办理调试');
   if(cmd.action==='review'){
    if(!manager)throw new ForbiddenException('仅管理人员可审核');if(row.status!=='pending_internal_acceptance'||!state.customerAt||!state.reviewRequired)throw new BadRequestException('当前没有待审核的外派调试');
-   if(!cmd.approve&&!cmd.note)throw new BadRequestException('请填写退回原因');state.reviewResult=cmd.approve?'approved':'returned';state.reviewNote=cmd.note;
-   if(!cmd.approve){state.receiptAt=null;state.customerAt=null;state.done=state.done.filter(task=>task!=='acceptance');}
+   if(!cmd.approve&&!cmd.note)throw new BadRequestException('请填写退回原因');
+   const previousResult=state.reviewResult;
+   state.reviewResult=cmd.approve?'approved':'returned';state.reviewNote=cmd.note;
+   state.reviewAt=new Date().toISOString();
+   state.reviewHistory=[...state.reviewHistory,{changedAt:state.reviewAt,result:state.reviewResult,reason:cmd.note,previousResult}];
+    if(!cmd.approve){state.receiptAt=null;state.customerAt=null;state.done=state.done.filter(task=>task!=='acceptance');}
    await this.persist(row,state,userId,actor?.id??null,'review',cmd.approve?this.next(doc):{status:'pending_debugging'});return this.get(id,userId,true);
   }
   if(!doc.canEdit)throw new ForbiddenException('仅本工单调试执行人员可填写');

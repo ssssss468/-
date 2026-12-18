@@ -70,7 +70,7 @@ function fixture() {
   return { service, base, database, commonDatabase, common, row, settings, restart };
 }
 const body = (requestId = '00000000-0000-4000-8000-000000000018') => ({
-  requestId, revision: 2, projectId: 'recProject', softwareSystem: '停车收费系统',
+  requestId, revision: 2, projectId: 'recProject', name: '本单子系统', softwareSystem: '停车收费系统',
   softwareType: 'ACMS', solution: '', note: '本单准备资料',
 });
 const creates = env => env.base.calls.filter(call => call.operation === 'create');
@@ -86,7 +86,8 @@ test('本人任务创建复用正式流水与软件系统，不需要管理员�
   assert.deepEqual(env.row, before);
   assert.equal(env.database.data.dly_ticket_log.length, 1);
   assert.equal(creates(env).length, 1);
-  assert.equal(creates(env)[0].fields['业务系统名称'], result.number);
+  assert.equal(creates(env)[0].fields['子系统名称'], '本单子系统');
+  assert(!Object.hasOwn(creates(env)[0].fields, '业务系统名称'));
   assert(!Object.hasOwn(creates(env)[0].fields, '业务系统parkcode'));
   assert(!Object.hasOwn(creates(env)[0].fields, '授权有效期'));
 });
@@ -143,7 +144,7 @@ test('软件组合、未知方案及额外名称编码拒绝，四类模板取�
   const env = fixture();
   for (const patch of [
     { softwareSystem: '车位引导系统' }, { solution: ['出入口', '充电'] }, { solution: '不存在' },
-    { name: '不应填写' }, { parkcode: '不应填写' },
+    { name: '' }, { parkcode: '不应填写' },
   ]) await assert.rejects(env.service.createSubsystem('ticket', { ...body(), ...patch }, 'owner', []));
   assert.equal(creates(env).length, 0);
   for (const [index, system] of SOFTWARE_SYSTEM_OPTIONS.entries()) {
