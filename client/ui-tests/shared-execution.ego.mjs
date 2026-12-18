@@ -1,3 +1,4 @@
+import { logger } from '@lark-apaas/client-toolkit/logger';
 // Run with ego-browser nodejs -e "await import('file:///ABSOLUTE_PATH/shared-execution.ego.mjs')".
 // DOM/protocol only: no native mouse, focus stealing or production requests.
 const assert = (await import('node:assert/strict')).default;
@@ -186,5 +187,5 @@ results.push('375px窄屏：施工共用组件无横向溢出');
 const { fileURLToPath } = await import('node:url');
 await page.screenshot({ path: fileURLToPath(new URL('./shared-execution-375.png', import.meta.url)) });
 
-console.log(JSON.stringify({ passed: results.length, results }, null, 2));
+logger.info(JSON.stringify({ passed: results.length, results }, null, 2));
 // Finish in a fresh round after inspecting the result.

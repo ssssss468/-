@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { lockedVisits, pointTime, visitPoints, type DebuggingDocument, type VisitPoint } from '@shared/delivery-source/debugging-execution';
-import { Button } from '../../../components/ui/button';
-import { Input } from '../../../components/ui/input';
-import { Textarea } from '../../../components/ui/textarea';
+import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { getErrorMessage } from '../../../utils/api-error';
 
 type Props = {doc:DebuggingDocument; index:number; visitId:string; onSaved?:(doc:DebuggingDocument)=>void};

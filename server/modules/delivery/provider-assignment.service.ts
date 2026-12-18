@@ -3,6 +3,7 @@ import { providerAssignmentSchema } from '@shared/provider-assignment';
 import { associationGroupConfigSchema } from '@shared/delivery-association';
 import { DeliveryBotService } from './delivery-bot.service';
 import { DebugTaskNotificationService } from './debug-task-notification.service';
+import { ConstructionTaskNotificationService } from './construction-task-notification.service';
 import { DEFAULT_PROVIDER_ASSIGNMENT_GROUP, PROVIDER_ASSIGNMENT_CONFIG } from './provider-assignment-group';
 import {
   SEARCH_PAGE_SIZE,
@@ -151,6 +152,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     private readonly auth: AuthNPaasService,
     private readonly fields: DeliveryFieldsService,
     private readonly debugNotifications: DebugTaskNotificationService,
+    private readonly constructionNotifications: ConstructionTaskNotificationService,
     private readonly surveyApprovals: DeliverySurveyApprovalService,
     private readonly directory: DeliveryDirectoryService,
   ) {}
@@ -647,6 +649,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         user,
         body.revision + 1,
       );
+      await this.constructionNotifications.enqueue(tx, id, body.constructionStaffId, user);
       await tx
         .insert(ticketLog)
         .values({
@@ -662,6 +665,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         });
     });
     await this.debugNotifications.deliver(id);
+    await this.constructionNotifications.deliver(id);
     await this.refreshCard(id);
     return { success: true };
   }

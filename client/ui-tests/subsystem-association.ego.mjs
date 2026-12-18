@@ -1,3 +1,4 @@
+import { logger } from '@lark-apaas/client-toolkit/logger';
 // Run with ego-browser nodejs -e "await import('file:///ABSOLUTE_PATH/subsystem-association.ego.mjs')".
 // DOM/protocol only: no native input, mouse, focus, keyboard or clipboard APIs.
 const assert = (await import('node:assert/strict')).default;
@@ -28,7 +29,7 @@ const go = async scene => {
 };
 const selectA = async () => { await click('选择出入口甲'); await waitText('待保存选择：1 项'); };
 await go('pc');
-console.log(await page.snapshot({scope:'full_page'}));
+logger.info(await page.snapshot({scope:'full_page'}));
 assert.equal(await enabled('保存关联'),false);
 assert.equal(await page.evaluate(() => document.querySelector('[aria-label="选择资料不全"]').disabled),true);
 await selectA();
@@ -65,7 +66,7 @@ assert.match(await text(),/正式 parkcode：正式-A/);
 assert.match(await text(),/来源 parkcode（待核实）：来源-A/);
 results.push('PC真实组件：409保留选择、显式刷新后重试、保存与页面刷新回显');
 await go('remote');
-console.log(await page.snapshot({scope:'full_page'}));
+logger.info(await page.snapshot({scope:'full_page'}));
 assert.equal(await enabled('保存进度'),false);
 assert.equal(await page.evaluate(() => [...document.querySelectorAll('select')].every(select=>select.disabled)),true);
 assert.match(await text(),/请先关联子系统并保存，再填写或提交调试资料/);
@@ -170,5 +171,5 @@ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=windo
 results.push('375px窄屏无横向溢出（协议模拟）');
 const {fileURLToPath}=await import('node:url');
 await page.screenshot({path:fileURLToPath(new URL('./subsystem-h5-375.png',import.meta.url))});
-console.log(JSON.stringify({passed:results.length,results},null,2));
+logger.info(JSON.stringify({passed:results.length,results},null,2));
 // Finish this space in a fresh round after inspecting the test result.

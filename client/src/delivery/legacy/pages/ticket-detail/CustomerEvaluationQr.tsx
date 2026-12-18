@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Copy } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+import { Image } from '@client/src/components/ui/image';
 
 export function CustomerEvaluationQr({ src, label }: { src: string; label: string }) {
   const [copying, setCopying] = useState(false);
@@ -29,7 +31,7 @@ export function CustomerEvaluationQr({ src, label }: { src: string; label: strin
 
   return (
     <div className="flex min-w-0 flex-col items-start gap-3">
-      <img src={src} alt={label} width={240} height={240}
+      <Image src={src} alt={label} width={240} height={240}
         className="h-auto max-w-full rounded-lg border bg-white" />
       <Button type="button" variant="outline" className="min-h-11"
         disabled={copying} onClick={() => void copy()}>
@@ -37,8 +39,8 @@ export function CustomerEvaluationQr({ src, label }: { src: string; label: strin
         {copying ? '正在复制…' : '复制二维码'}
       </Button>
       {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
-      {saveAvailable && <a href={src} download={`${label}.png`}
-        className="inline-flex min-h-11 items-center text-sm text-primary underline">保存二维码图片</a>}
+      {saveAvailable && <UniversalLink to={src} download={`${label}.png`}
+        className="inline-flex min-h-11 items-center text-sm text-primary underline">保存二维码图片</UniversalLink>}
     </div>
   );
 }
