@@ -16,6 +16,8 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -125,14 +127,35 @@ export default function RecordsPage({
       }),
     enabled: metadata.connected,
   });
+  const staffIdsKey = key === 'staff'
+    ? (data.data?.items ?? []).map((row: BusinessRecord) => row.id).join(',')
+    : '';
+  const staffRoles = useQuery({
+    queryKey: ['staff-role-names', staffIdsKey],
+    queryFn: async (): Promise<Record<string, string[]>> => {
+      const response = await axiosForBackend<Record<string, string[]>>({
+        url: '/api/delivery-migrated/internal-staff/roles',
+        method: 'GET',
+        params: { staffIds: staffIdsKey },
+      });
+      if (response.status >= 400) throw new Error('角色读取失败');
+      return response.data ?? {};
+    },
+    enabled: key === 'staff' && staffIdsKey.length > 0,
+    retry: false,
+  });
+  const staffRoleMap: Record<string, string[]> = staffRoles.data ?? {};
   const stateField: FieldDefinition | undefined = def.fields.find(
     (f: FieldDefinition) =>
       f.key ===
       (projects ? '项目状态' : key === 'providers' ? '准入状态' : '状态'),
   );
-  const columns: string[] = projects
+  const baseColumns: string[] = projects
     ? ['当前运营／使用方', '实际接单负责人', '默认接单负责人', '所属服务网格', '项目状态']
     : def.columns;
+  const columns: string[] = !projects && key === 'staff'
+    ? [...baseColumns, '角色']
+    : baseColumns;
   return (
     <div className="business-page">
       <div className="page-heading">
@@ -304,6 +327,7 @@ export default function RecordsPage({
             <span />
           </div>
           {data.data?.items.map((row: BusinessRecord) => {
+            const rowRoles: string[] = staffRoleMap[row.id] ?? [];
             const content = (
               <>
                 <div className="record-primary">
@@ -343,6 +367,16 @@ export default function RecordsPage({
                     ) : field === '当前运营／使用方' ? (
                       row.labels[field]?.join('、') || (
                         <span className="missing-value">待补充</span>
+                      )
+                    ) : key === 'staff' && field === '角色' ? (
+                      rowRoles.length ? (
+                        <span className="flex flex-wrap gap-1">
+                          {rowRoles.map((roleName: string) => (
+                            <Badge key={roleName} variant="secondary">{roleName}</Badge>
+                          ))}
+                        </span>
+                      ) : (
+                        '—'
                       )
                     ) : (
                       display(row, field)
