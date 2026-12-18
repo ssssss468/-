@@ -377,18 +377,12 @@ export default function ProjectAssociationPage() {
                   void cache.invalidateQueries({ queryKey: ['association-projects', id] });
                 }} />
             )}
-            {((q.data.canComplete && operatorRequired) || q.data.job.state === 'complete') && (
+            {operatorEditable && (
               <section aria-label="运营方/管理方" className="space-y-3 rounded-lg border p-4 text-sm">
-                {q.data.job.state === 'complete' && (
-                  <p>
-                    已保存：<span className="[overflow-wrap:anywhere]">{savedOperator || '未填写'}</span>
-                  </p>
-                )}
-                {operatorEditable ? (
-                  <>
-                    <Label htmlFor="association-operator-info">
-                      {q.data.canComplete && operatorRequired ? '运营方/管理方（必填）' : '运营方/管理方'}
-                    </Label>
+                <>
+                  <Label htmlFor="association-operator-info">
+                    {q.data.canComplete && operatorRequired ? '运营方/管理方（必填）' : '运营方/管理方'}
+                  </Label>
                     <Input
                       id="association-operator-info"
                       aria-invalid={q.data.canComplete && operatorRequired && !operatorValid ? true : undefined}
@@ -418,12 +412,7 @@ export default function ProjectAssociationPage() {
                         {operatorSaving ? '正在保存…' : '保存运营方/管理方'}
                       </Button>
                     )}
-                  </>
-                ) : (
-                  <p className="min-h-11 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                    {savedOperator || '未填写'}
-                  </p>
-                )}
+                </>
                 {externalDebugProviderMode && (
                   <p className="text-muted-foreground">
                     当前调试服务商来自外部施工管理系统，由项目经理代为填写运营方/管理方。
@@ -464,7 +453,6 @@ export default function ProjectAssociationPage() {
               <section aria-label="已关联项目" className="space-y-2 rounded-lg border p-4 text-sm">
                 <h2 className="font-medium">已关联项目</h2>
                 <p>{q.data.projectName || q.data.projectRecordId}</p>
-                <p className="text-muted-foreground">项目与子系统资料可提前准备。开始调试仍须满足施工及审批、编码回填条件。</p>
               </section>
             )}
             {q.data.gridAssociation && q.data.projectRecordId && (
