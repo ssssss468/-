@@ -22,7 +22,7 @@ import {
   type SyncChange,
 } from './grid-sync.plan';
 
-interface SyncResult {
+export interface SyncResult {
   sourceCount: number;
   staffCreated: number;
   staffUpdated: number;
