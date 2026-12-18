@@ -370,34 +370,39 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                           </p>
                         ) : (
                           <div className="max-h-52 overflow-y-auto">
-                            {contracts.data?.items.map((item) => (
+                            {contracts.data?.items.filter((item) => Boolean(item.docNo)).map((item) => (
                               <Button
                                 key={item.recordId}
                                 type="button"
                                 variant="ghost"
-                                className="h-auto w-full justify-start whitespace-normal text-left"
+                                className="h-auto w-full min-w-0 justify-start whitespace-normal break-words text-left"
                                 onClick={async () => {
                                   try {
                                     const ensured = (
-                                      await axiosForBackend<{ contractId: string | null; created: boolean }>({
+                                      await axiosForBackend<{ contractId: string | null; created: boolean; error?: string }>({
                                         url: '/api/delivery-migrated/delivery/erp-contracts/ensure',
                                         method: 'POST',
                                         data: item,
                                       })
                                     ).data;
-                                    if (!ensured.contractId) throw new Error('合同同步失败，请重试');
+                                    if (!ensured.contractId) throw new Error(ensured.error || '合同同步失败，请重试');
                                     setSelectedContract(item);
                                     contextApplied.current = '';
                                     form.setValue('contractId', ensured.contractId, { shouldValidate: true });
                                     form.setValue('values.serviceMaterialCode', '');
                                   } catch (error) {
-                                    form.setError('contractId', { message: getErrorMessage(error, '销售合同同步失败') });
+                                    form.setError('contractId', {
+                                      message: getErrorMessage(error, error instanceof Error && error.message ? error.message : '销售合同同步失败'),
+                                    });
                                   }
                                 }}
                               >
                                 {item.docNo} · {item.title}{item.customerName ? '（' + item.customerName + '）' : ''}
                               </Button>
                             ))}
+                            {contracts.data && !contracts.data.items.some((item) => Boolean(item.docNo)) && (
+                              <p className="px-2 py-1 text-sm text-muted-foreground">未找到匹配的销售合同</p>
+                            )}
                           </div>
                         )}
                         <div className="flex items-center justify-between gap-2">
