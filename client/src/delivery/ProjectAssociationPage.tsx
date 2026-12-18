@@ -268,10 +268,6 @@ export default function ProjectAssociationPage() {
   const externalDebugProviderMode = q.data?.externalDebugProviderMode === true;
   const operatorRequired = q.data?.operatorRequired === true;
   const operatorEditable = (q.data?.canComplete === true && operatorRequired) || canEditOperator;
-  const missingFields = operatorRequired
-    ? q.data?.missingFields ?? []
-    : (q.data?.missingFields ?? []).filter(field => field === '关联项目');
-  const missingGuide = [...new Set(missingFields)];
   const saveOperator = async () => {
     if (!q.data || !canEditOperator || operatorSaving || sending.current) return;
     sending.current = true;
@@ -338,17 +334,9 @@ export default function ProjectAssociationPage() {
               </CardTitle>
               {q.data.job.state === 'voided' ? (
                 <Badge className="border-transparent bg-red-100 text-red-700">已作废</Badge>
-              ) : q.data.job.state === 'complete' && missingGuide.length ? (
-                <Badge className="border-transparent bg-amber-100 text-amber-700">
-                  已关联项目，待补齐：{missingGuide.join('、')}
-                </Badge>
               ) : q.data.job.state === 'complete' ? (
                 <Badge className="border-transparent bg-emerald-100 text-emerald-700">
                   {q.data.gridAssociation ? '项目已关联' : '已完成'}
-                </Badge>
-              ) : operatorRequired && missingGuide.length ? (
-                <Badge className="border-transparent bg-amber-100 text-amber-700">
-                  待补齐：{missingGuide.join('、')}
                 </Badge>
               ) : (
                 <Badge className="border-transparent bg-amber-100 text-amber-700">待关联项目</Badge>
@@ -357,36 +345,10 @@ export default function ProjectAssociationPage() {
             <CardDescription>
               {q.data.ticketNo} · 办理人：{q.data.job.name}
             </CardDescription>
-            {q.data.job.state !== 'voided' && !!missingGuide.length && (
-              <section
-                aria-label={operatorRequired ? '调试资料待补项' : '关联资料待补项'}
-                className="rounded-lg border bg-muted/40 p-3 text-sm"
-              >
-                <h2 className="font-medium">
-                  {operatorRequired ? '调试资料待补项' : '关联资料待补项'}
-                </h2>
-                <ul className="mt-2 space-y-1" data-testid="association-missing-fields">
-                  {missingGuide.map(field => (
-                    <li key={field} className="flex items-center gap-2">
-                      <span aria-hidden="true">•</span>
-                      <span>{field}</span>
-                    </li>
-                  ))}
-                </ul>
-                {operatorRequired && (
-                  <p className="mt-2 text-muted-foreground">
-                    三项齐备后调试执行才会推送；子系统可先在下方关联并保存。
-                  </p>
-                )}
-              </section>
-            )}
           </CardHeader>
           <CardContent className="space-y-5 p-4 pt-0 sm:p-6 sm:pt-0">
             {q.data.canComplete && (
               <div className="space-y-2">
-                {q.data.gridAssociation && (
-                  <p className="text-sm text-muted-foreground">仅显示本人网格项目，确认提交后才会关联。</p>
-                )}
                 {!!list.data?.suggestions?.length && (
                   <div aria-label="关联项目建议" className="space-y-2 rounded-lg border p-3">
                     <p className="text-sm font-medium">
