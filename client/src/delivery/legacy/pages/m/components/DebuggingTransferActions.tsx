@@ -4,7 +4,7 @@ import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxi
 import { toast } from 'sonner';
 import type { DebugTransferDocument } from '@shared/delivery-source/debugging-transfer';
 import { Button } from '@client/src/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@client/src/components/ui/select';
+import { SearchableOptionSelect } from '@client/src/delivery/SearchableOptionSelect';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 
 export default function DebuggingTransferActions({ ticketId, refresh, blocked = false }: { ticketId: string; refresh: () => Promise<void>; blocked?: boolean }) {
@@ -63,15 +63,15 @@ export default function DebuggingTransferActions({ ticketId, refresh, blocked = 
     </fieldset>
     {direction === 'internal' && <label className="block space-y-1 text-sm">
       <span>新的内部调试服务商</span>
-      <Select value={staffId} onValueChange={setStaffId} disabled={command.isPending}>
-        <SelectTrigger className="w-full" aria-label="新的内部调试服务商">
-          <SelectValue placeholder="请选择" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="">请选择</SelectItem>
-          {info.internalOptions.map(person => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}
-        </SelectContent>
-      </Select>
+      <SearchableOptionSelect
+        value={staffId}
+        onChange={setStaffId}
+        disabled={command.isPending}
+        ariaLabel="新的内部调试服务商"
+        placeholder="请选择"
+        emptyText="暂无可选内部调试人员"
+        options={info.internalOptions}
+      />
     </label>}
     {direction === 'external' && <p className="text-sm">提交后推送到施工组飞书群，由施工组填写新的外部调试服务商。</p>}
     <Button disabled={blocked || !direction || (direction === 'internal' && !staffId) || command.isPending || (direction === 'external' && ['pending', 'sending', 'sent'].includes(externalStatus ?? ''))} onClick={() => { if (direction) command.mutate(direction); }}>{command.isPending ? '正在提交…' : '确认并推送'}</Button>
