@@ -48,6 +48,7 @@ export interface MobileWorkInfo {
   constructionChecklistUrl: string | null;
   constructionProjectListUrl?: string | null;
   constructionProjectList: string | null;
+  constructionProjectLists?: { name: string; url: string }[];
   debugProjectListUrl?: string | null;
   debugProjectList: string | null;
   /** Historical name list remains compatible with existing clients. */

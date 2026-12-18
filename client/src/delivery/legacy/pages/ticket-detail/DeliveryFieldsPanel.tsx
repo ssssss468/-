@@ -1,4 +1,5 @@
 import { briefingFile } from '../../../BriefingFile';
+import { resolveConstructionBriefingFiles } from '@shared/delivery-source/delivery-fields';
 import DeliveryReadonlyFields from '../../../DeliveryReadonlyFields';
 import { debugModeLabel } from '@shared/delivery-source/debug-mode';
 import { deliveryRequirementVisibility } from '@shared/delivery-source/requirement-visibility';
@@ -280,6 +281,7 @@ function DeliveryFieldsForm({
       : '—',
   ];
   const visible = deliveryRequirementVisibility(document);
+  const constructionBriefings = resolveConstructionBriefingFiles(document.values);
   if (!editing) return <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo} allowProjectNavigation hideKeys={['ticketNo', 'title', 'createdAt', 'status', 'currentNode', 'constructionStaffName', 'debugStaffName', 'assistDebugStaffName']} projectAction={ticket.status === 'pending_project' ? (
     <Button asChild size="sm" variant="outline"><Link to={'/delivery/associate/' + ticket.id}>关联项目</Link></Button>
   ) : undefined}/>;
@@ -371,7 +373,11 @@ function DeliveryFieldsForm({
               />}
               {visible.construction && <ReadField
                 label="施工交底资料"
-                value={briefingFile(document.values.constructionProjectList, document.values.constructionProjectListUrl) || '待服务商确认页填写后自动回填'}
+                value={constructionBriefings.length
+                  ? constructionBriefings.map((file, index) => (
+                      <span key={index} className="block">{briefingFile(file.name, file.url)}</span>
+                    ))
+                  : '待服务商确认页填写后自动回填'}
               />}
               {visible.debugging && <ReadField
                 label="调试交底资料"

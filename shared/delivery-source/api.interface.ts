@@ -11,6 +11,7 @@ export {
   createDeliverySubsystemSchema,
   readContractDeliverySource,
   readDeliveryFieldValues,
+  resolveConstructionBriefingFiles,
   manualDeliveryCreateSchema,
 } from './delivery-fields';
 export type {
@@ -23,6 +24,7 @@ export type {
   CreateDeliverySubsystemRequest,
   DeliveryCreateContext,
   DeliveryProjectManager,
+  BriefingFileRef,
 } from './delivery-fields';
 
 // ==================== 通用分页 ====================
