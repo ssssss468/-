@@ -1,0 +1,156 @@
+{
+  "passed": true,
+  "cases": [
+    {
+      "scene": "construction",
+      "width": 320,
+      "complete": false,
+      "layout": {
+        "columns": 3,
+        "rows": 2,
+        "overflow": false,
+        "clipped": false
+      },
+      "clicked": 6
+    },
+    {
+      "scene": "construction",
+      "width": 320,
+      "complete": true,
+      "layout": {
+        "columns": 3,
+        "rows": 2,
+        "overflow": false,
+        "clipped": false
+      },
+      "clicked": 6
+    },
+    {
+      "scene": "debugging",
+      "width": 320,
+      "remote": false,
+      "complete": true,
+      "clicked": 8
+    },
+    {
+      "scene": "debugging",
+      "width": 320,
+      "remote": true,
+      "complete": true,
+      "clicked": 5
+    },
+    {
+      "scene": "acceptance",
+      "width": 320,
+      "complete": false,
+      "draftDoesNotComplete": true
+    },
+    {
+      "scene": "acceptance",
+      "width": 320,
+      "complete": true,
+      "draftDoesNotComplete": false
+    },
+    {
+      "scene": "construction",
+      "width": 375,
+      "complete": false,
+      "layout": {
+        "columns": 3,
+        "rows": 2,
+        "overflow": false,
+        "clipped": false
+      },
+      "clicked": 6
+    },
+    {
+      "scene": "construction",
+      "width": 375,
+      "complete": true,
+      "layout": {
+        "columns": 3,
+        "rows": 2,
+        "overflow": false,
+        "clipped": false
+      },
+      "clicked": 6
+    },
+    {
+      "scene": "debugging",
+      "width": 375,
+      "remote": false,
+      "complete": true,
+      "clicked": 8
+    },
+    {
+      "scene": "debugging",
+      "width": 375,
+      "remote": true,
+      "complete": true,
+      "clicked": 5
+    },
+    {
+      "scene": "acceptance",
+      "width": 375,
+      "complete": false,
+      "draftDoesNotComplete": true
+    },
+    {
+      "scene": "acceptance",
+      "width": 375,
+      "complete": true,
+      "draftDoesNotComplete": false
+    },
+    {
+      "scene": "construction",
+      "width": 430,
+      "complete": false,
+      "layout": {
+        "columns": 3,
+        "rows": 2,
+        "overflow": false,
+        "clipped": false
+      },
+      "clicked": 6
+    },
+    {
+      "scene": "construction",
+      "width": 430,
+      "complete": true,
+      "layout": {
+        "columns": 3,
+        "rows": 2,
+        "overflow": false,
+        "clipped": false
+      },
+      "clicked": 6
+    },
+    {
+      "scene": "debugging",
+      "width": 430,
+      "remote": false,
+      "complete": true,
+      "clicked": 8
+    },
+    {
+      "scene": "debugging",
+      "width": 430,
+      "remote": true,
+      "complete": true,
+      "clicked": 5
+    },
+    {
+      "scene": "acceptance",
+      "width": 430,
+      "complete": false,
+      "draftDoesNotComplete": true
+    },
+    {
+      "scene": "acceptance",
+      "width": 430,
+      "complete": true,
+      "draftDoesNotComplete": false
+    }
+  ],
+  "readonly": true
+}

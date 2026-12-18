@@ -1,6 +1,8 @@
+import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import {Optional} from '@nestjs/common';
 import {DeliveryDirectoryService} from '../../../directory.service';
 import {gridManagerId} from './grid-manager';
+import { DebugReadinessService } from '../../../debug-readiness.service';
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { desc, eq, inArray, like, sql } from 'drizzle-orm';
@@ -73,6 +75,7 @@ export class TicketSupportService {
     @Inject(DRIZZLE_DATABASE)
     private readonly db: PostgresJsDatabase,
     @Optional()private readonly directory?:DeliveryDirectoryService,
+    @Optional()private readonly readiness?:DebugReadinessService,
   ) {}
 
   async getTicketOrThrow(id: string): Promise<TicketRow> {
@@ -184,13 +187,20 @@ export class TicketSupportService {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_RESPONSE_TIMEOUT_MINUTES;
   }
 
-  async mapTicketItems(rows: TicketRow[]): Promise<TicketItem[]> {
+  async mapTicketItems(rows: TicketRow[],options:{includeReadiness?:boolean}={}): Promise<TicketItem[]> {
     if (rows.length === 0) {
       return [];
     }
     if(rows.some(r=>r.ticketType==='delivery'))await this.directory?.refreshGridReferences();
     const maps = await this.loadNameMaps(rows);
-    const items = rows.map((row: TicketRow) => this.toTicketItem(row, maps));
+    const items = await Promise.all(rows.map(async (row: TicketRow) => {
+      const item = this.toTicketItem(row, maps);
+      if (options.includeReadiness!==false && this.readiness && row.ticketType === 'delivery' && row.currentNode === 'debugging') {
+        const readiness = await this.readiness.inspect(row);
+        if (!readiness.protected) item.status = readiness.status;
+      }
+      return item;
+    }));
     const deliveryIds = rows.map((row) => row.id);
     if (!deliveryIds.length) return items;
     const contextRows = await this.db
@@ -219,6 +229,9 @@ export class TicketSupportService {
       const context = contexts.get(item.id);
       if (!context) return item;
       const fields = context.deliveryFields;
+      const serviceAddress = fields && typeof fields === 'object' && 'serviceAddress' in fields
+        && typeof fields.serviceAddress === 'string' && fields.serviceAddress
+        ? fields.serviceAddress : item.serviceAddress;
       const manual =
         fields && typeof fields === 'object' && 'manualSource' in fields
           ? fields.manualSource
@@ -240,6 +253,7 @@ export class TicketSupportService {
           : null;
       return {
         ...item,
+        serviceAddress,
         projectId: context.projectId,
         projectName: context.projectName,
         projectManagerName: context.projectManagerName,
@@ -301,7 +315,7 @@ export class TicketSupportService {
       city: row.city,
       district: row.district,
       serviceAddress: row.serviceAddress,
-      dispatchMode: row.dispatchMode,
+      dispatchMode: row.ticketType === 'delivery' ? normalizeDebugMode(row.dispatchMode) : row.dispatchMode,
       gridId: row.gridId,
       needConstruction: row.needConstruction,
       firstResponseAt: toIsoString(row.firstResponseAt),
@@ -435,6 +449,7 @@ export class TicketSupportService {
       customerId: row.customerId,
       customerName: row.customerId ? (maps.customerName.get(row.customerId) ?? null) : null,
       contactName: row.contactName,
+      serviceAddress: row.serviceAddress,
       contactPhone: row.contactPhone,
       handlerStaffId: row.handlerStaffId,
       handlerStaffName: row.handlerStaffId
@@ -482,7 +497,12 @@ export class TicketSupportService {
         row.executionPayload &&
         typeof row.executionPayload === 'object' &&
         !Array.isArray(row.executionPayload)
-          ? Object.fromEntries(Object.entries(row.executionPayload))
+          ? Object.fromEntries(Object.entries(row.executionPayload).map(([key, value]) => [
+              key,
+              key === 'assistHours' && value && typeof value === 'object' && !Array.isArray(value)
+                ? { ...value, note: '' }
+                : value,
+            ]))
           : null,
       ticketId: row.ticketId,
       staffId: row.staffId,

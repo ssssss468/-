@@ -1,0 +1,21 @@
+{
+  "at": "2026-12-16T08:42:23.316Z",
+  "release": "7719818997366476030",
+  "commit": "fd413c818d8bc5ed4702e26e33d65dce85644fc1",
+  "pageStatus": 200,
+  "assets": [
+    {
+      "status": 200,
+      "path": "/app_17jva2s4uvj/fd413c818d8bc5ed4702e26e33d65dce85644fc1/client/assets/polyfills.js",
+      "earlyDraft": false,
+      "submitGate": false
+    },
+    {
+      "status": 200,
+      "path": "/app_17jva2s4uvj/fd413c818d8bc5ed4702e26e33d65dce85644fc1/client/assets/index-D_53nipC.js",
+      "earlyDraft": true,
+      "submitGate": true
+    }
+  ],
+  "businessWrites": false
+}

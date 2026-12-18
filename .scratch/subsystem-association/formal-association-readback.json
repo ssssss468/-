@@ -1,0 +1,12 @@
+{
+  "at": "2026-12-15T14:15:31.910Z",
+  "readOnly": true,
+  "formalCatalogTotal": 20413,
+  "projectReference": "reczz28eFeE2oBJg",
+  "candidates": 1,
+  "ready": 1,
+  "reference": "base:reczz28eecZl0cO9",
+  "formalSource": true,
+  "roundTripEqual": true,
+  "noSqlReadOrWrite": true
+}

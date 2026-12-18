@@ -1,0 +1,8 @@
+ M client/src/delivery/legacy/pages/m/components/AcceptanceExecutionPanel.tsx
+ M docs/delivery/acceptance-execution.md
+ M scripts/check-own-acceptance.cjs
+ M scripts/check-task-actions.cjs
+ M server/modules/delivery/legacy/modules/ticket/acceptance-execution.service.ts
+ M shared/delivery-source/acceptance-execution.ts
+ M tests/delivery-task-routing.test.cjs
+?? .scratch/acceptance-early-draft/

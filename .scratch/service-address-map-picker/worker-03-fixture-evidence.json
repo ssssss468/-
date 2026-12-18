@@ -1,0 +1,180 @@
+[
+  {
+    "type": "survey",
+    "row": {
+      "id": "survey",
+      "ticketType": "survey",
+      "title": "survey仅修改标题",
+      "contactName": "联系人甲",
+      "contactPhone": "123",
+      "serviceAddress": "地图现场114",
+      "province": "广东省",
+      "city": "佛山市",
+      "district": "顺德区",
+      "status": "in_progress",
+      "projectId": "project-keep",
+      "handlerStaffId": "handler-keep",
+      "checkinLongitude": 111,
+      "checkinLatitude": 22,
+      "deliveryRevision": 7,
+      "updatedAt": "2026-12-15T14:06:44.588Z",
+      "updatedBy": "fixture-operator"
+    },
+    "logs": [
+      [
+        "survey",
+        "edit",
+        "修改工单信息\n省：原省 → 广东省\n市：原市 → 佛山市\n区：原区 → 顺德区\n服务地址：原服务地址 → 地图现场114",
+        "fixture-operator"
+      ],
+      [
+        "survey",
+        "edit",
+        "修改工单信息\n标题：survey原始工单 → survey仅修改标题",
+        "fixture-operator"
+      ]
+    ],
+    "posts": [
+      {
+        "title": "survey原始工单",
+        "contactName": "联系人甲",
+        "contactPhone": "123",
+        "province": "广东省",
+        "city": "佛山市",
+        "district": "顺德区",
+        "serviceAddress": "地图现场114"
+      },
+      {
+        "title": "survey原始工单",
+        "contactName": "联系人甲",
+        "contactPhone": "123",
+        "province": "广东省",
+        "city": "佛山市",
+        "district": "顺德区",
+        "serviceAddress": "地图现场114"
+      },
+      {
+        "title": "survey仅修改标题",
+        "contactName": "联系人甲",
+        "contactPhone": "123",
+        "province": "广东省",
+        "city": "佛山市",
+        "district": "顺德区",
+        "serviceAddress": "地图现场114"
+      }
+    ],
+    "writes": [
+      {
+        "title": "survey原始工单",
+        "contactName": "联系人甲",
+        "contactPhone": "123",
+        "province": "广东省",
+        "city": "佛山市",
+        "district": "顺德区",
+        "serviceAddress": "地图现场114",
+        "updatedAt": "2026-12-15T14:06:44.129Z",
+        "updatedBy": "fixture-operator"
+      },
+      {
+        "title": "survey仅修改标题",
+        "contactName": "联系人甲",
+        "contactPhone": "123",
+        "province": "广东省",
+        "city": "佛山市",
+        "district": "顺德区",
+        "serviceAddress": "地图现场114",
+        "updatedAt": "2026-12-15T14:06:44.588Z",
+        "updatedBy": "fixture-operator"
+      }
+    ]
+  },
+  {
+    "type": "aftersales",
+    "row": {
+      "id": "aftersales",
+      "ticketType": "aftersales",
+      "title": "aftersales仅修改标题",
+      "contactName": "联系人甲",
+      "contactPhone": "123",
+      "serviceAddress": "地图现场114",
+      "province": "广东省",
+      "city": "佛山市",
+      "district": "顺德区",
+      "status": "in_progress",
+      "projectId": "project-keep",
+      "handlerStaffId": "handler-keep",
+      "checkinLongitude": 111,
+      "checkinLatitude": 22,
+      "deliveryRevision": 7,
+      "updatedAt": "2026-12-15T14:06:46.718Z",
+      "updatedBy": "fixture-operator"
+    },
+    "logs": [
+      [
+        "aftersales",
+        "edit",
+        "修改工单信息\n省：原省 → 广东省\n市：原市 → 佛山市\n区：原区 → 顺德区\n服务地址：原服务地址 → 地图现场114",
+        "fixture-operator"
+      ],
+      [
+        "aftersales",
+        "edit",
+        "修改工单信息\n标题：aftersales原始工单 → aftersales仅修改标题",
+        "fixture-operator"
+      ]
+    ],
+    "posts": [
+      {
+        "title": "aftersales原始工单",
+        "contactName": "联系人甲",
+        "contactPhone": "123",
+        "province": "广东省",
+        "city": "佛山市",
+        "district": "顺德区",
+        "serviceAddress": "地图现场114"
+      },
+      {
+        "title": "aftersales原始工单",
+        "contactName": "联系人甲",
+        "contactPhone": "123",
+        "province": "广东省",
+        "city": "佛山市",
+        "district": "顺德区",
+        "serviceAddress": "地图现场114"
+      },
+      {
+        "title": "aftersales仅修改标题",
+        "contactName": "联系人甲",
+        "contactPhone": "123",
+        "province": "广东省",
+        "city": "佛山市",
+        "district": "顺德区",
+        "serviceAddress": "地图现场114"
+      }
+    ],
+    "writes": [
+      {
+        "title": "aftersales原始工单",
+        "contactName": "联系人甲",
+        "contactPhone": "123",
+        "province": "广东省",
+        "city": "佛山市",
+        "district": "顺德区",
+        "serviceAddress": "地图现场114",
+        "updatedAt": "2026-12-15T14:06:46.246Z",
+        "updatedBy": "fixture-operator"
+      },
+      {
+        "title": "aftersales仅修改标题",
+        "contactName": "联系人甲",
+        "contactPhone": "123",
+        "province": "广东省",
+        "city": "佛山市",
+        "district": "顺德区",
+        "serviceAddress": "地图现场114",
+        "updatedAt": "2026-12-15T14:06:46.718Z",
+        "updatedBy": "fixture-operator"
+      }
+    ]
+  }
+]

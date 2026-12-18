@@ -1,0 +1,104 @@
+{
+  "at": "2026-12-17T06:22:13.207Z",
+  "release": "7720153798237801723",
+  "commit": "d7ba8ec897e9068a727e4a29ff4b21775dd2fb85",
+  "pages": [
+    {
+      "base": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+      "pageStatus": 200,
+      "assets": [
+        {
+          "path": "/app_17jva2s4uvj/d7ba8ec897e9068a727e4a29ff4b21775dd2fb85/client/assets/polyfills.js",
+          "status": 200,
+          "kind": "js",
+          "adminList": false,
+          "manageEntry": false
+        },
+        {
+          "path": "/app_17jva2s4uvj/d7ba8ec897e9068a727e4a29ff4b21775dd2fb85/client/assets/index-BRNzgmCg.js",
+          "status": 200,
+          "kind": "js",
+          "adminList": true,
+          "manageEntry": true
+        },
+        {
+          "path": "/app_17jva2s4uvj/d7ba8ec897e9068a727e4a29ff4b21775dd2fb85/client/assets/rolldown-runtime-Dd_uD5pT.js",
+          "status": 200,
+          "kind": "js",
+          "adminList": false,
+          "manageEntry": false
+        },
+        {
+          "path": "/app_17jva2s4uvj/d7ba8ec897e9068a727e4a29ff4b21775dd2fb85/client/assets/radix-DmYeULQ6.js",
+          "status": 200,
+          "kind": "js",
+          "adminList": false,
+          "manageEntry": false
+        },
+        {
+          "path": "/app_17jva2s4uvj/d7ba8ec897e9068a727e4a29ff4b21775dd2fb85/client/assets/index-CHLN7vmr.css",
+          "status": 200,
+          "kind": "css"
+        }
+      ]
+    },
+    {
+      "base": "https://m9odojouw5.feishuapp.com/app/app_17m3k7g91jy",
+      "pageStatus": 200,
+      "assets": [
+        {
+          "path": "/app/app_17m3k7g91jy/employee-ui/1123269a7456903ba0a5/polyfills.js",
+          "status": 200,
+          "kind": "js",
+          "adminList": false,
+          "manageEntry": false
+        },
+        {
+          "path": "/app/app_17m3k7g91jy/employee-ui/1123269a7456903ba0a5/index-BRNzgmCg.js",
+          "status": 200,
+          "kind": "js",
+          "adminList": true,
+          "manageEntry": true
+        },
+        {
+          "path": "/app/app_17m3k7g91jy/employee-ui/1123269a7456903ba0a5/rolldown-runtime-Dd_uD5pT.js",
+          "status": 200,
+          "kind": "js",
+          "adminList": false,
+          "manageEntry": false
+        },
+        {
+          "path": "/app/app_17m3k7g91jy/employee-ui/1123269a7456903ba0a5/radix-DmYeULQ6.js",
+          "status": 200,
+          "kind": "js",
+          "adminList": false,
+          "manageEntry": false
+        },
+        {
+          "path": "/app/app_17m3k7g91jy/employee-ui/1123269a7456903ba0a5/index-CHLN7vmr.css",
+          "status": 200,
+          "kind": "css"
+        }
+      ]
+    }
+  ],
+  "api": [
+    {
+      "route": "/api/delivery-migrated/mobile-work/context",
+      "status": 200
+    },
+    {
+      "route": "/api/delivery-migrated/tickets?page=1&pageSize=25",
+      "status": 200
+    },
+    {
+      "route": "/api/delivery-migrated/tickets/ee99550c-709a-4bbb-9dc8-0adeeda024cb",
+      "status": 200
+    },
+    {
+      "route": "/api/delivery-migrated/delivery/tickets/ee99550c-709a-4bbb-9dc8-0adeeda024cb/fields",
+      "status": 200
+    }
+  ],
+  "productionWrites": 0
+}

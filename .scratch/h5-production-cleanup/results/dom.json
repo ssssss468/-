@@ -1,0 +1,33 @@
+{
+  "boundary": "real React/HTML, isolated read-only API fixtures, no production writes",
+  "checks": [
+    {
+      "case": "task-320",
+      "passed": true
+    },
+    {
+      "case": "task-390",
+      "passed": true
+    },
+    {
+      "case": "compact-detail-essential-fields",
+      "passed": true
+    },
+    {
+      "case": "list-identity-and-admin-access",
+      "passed": true
+    },
+    {
+      "case": "full-detail-values-and-state-retained",
+      "passed": true
+    },
+    {
+      "case": "home-cleanup-and-permission-retained",
+      "passed": true
+    },
+    {
+      "case": "home-detail-opens-current-values",
+      "passed": true
+    }
+  ]
+}

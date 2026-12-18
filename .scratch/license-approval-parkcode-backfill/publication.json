@@ -1,0 +1,15 @@
+{
+  "at": "2026-12-16T08:29:04.688Z",
+  "version": "v3.86",
+  "tracker": "local-markdown",
+  "tickets": 4,
+  "developmentStarted": true,
+  "appPublished": true,
+  "release": "7719814838654241805",
+  "commit": "27dd42403d46aab9874c62a9c7131a7d9065edc8",
+  "productionApprovedWriteTested": false,
+  "localBaselineUpdated": true,
+  "externalHtmlPlanUpdated": true,
+  "onlineBaselineSynced": false,
+  "preservedRows": 100
+}

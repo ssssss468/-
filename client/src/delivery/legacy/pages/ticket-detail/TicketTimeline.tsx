@@ -1,8 +1,4 @@
-import DebuggingExecutionPanel from '../m/components/DebuggingExecutionPanel';
-import BriefingPanel from '../m/components/BriefingPanel';
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { getDeliveryFields } from '@client/src/delivery/legacy/api/delivery-fields';
 import dayjs from 'dayjs';
 import {
   ACTION_RESULT_LABELS,
@@ -22,10 +18,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/delivery/l
 import { UserDisplay } from '@client/src/delivery/legacy/components/business-ui/user-display';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { TicketAttachment } from './TicketAttachment';
-import { formatDateTime } from '@client/src/delivery/legacy/pages/tickets/format';
-import { DeliveryExecutionSnapshot } from './DeliveryExecutionSnapshot';
+import { DeliveryExecutionPanels } from './DeliveryExecutionPanels';
+import { isAssistWorkRecord, readAssistWorkRecord } from './DebugAssistWork';
 
 const ACTION_LABELS: Record<string, string> = {review_operation:'评审执行操作',review_scene_created:'PC评审建单',review_dispatch_fixture:'评审派单前置准备',review_fixture_repair:'评审前置字段校正',review_external_result:'PC模拟外部回传',
+  debugging_correctArrival:'更正调试到场时间',
   debugging_depart:'调试出发打卡',debugging_sign:'调试签到',debugging_save:'保存调试草稿',debugging_temporary:'暂存签退',debugging_task:'保存调试阶段结果',debugging_receipt:'提交验收回单',debugging_customer:'客户提交调试验收',debugging_review:'调试内部审核',
   construction_briefing_appointment:'预约项目交底',
   construction_briefing_checkin:'项目交底打卡',
@@ -63,6 +60,7 @@ const ACTION_LABELS: Record<string, string> = {review_operation:'评审执行操
   construction_customer_acceptance: '客户扫码验收',
   construction_dispatch_received: '施工派单结果回填',
   subsystem_create: '创建子系统',
+  subsystem_association: '关联子系统',
 };
 
 interface TimelineEvent {
@@ -127,11 +125,37 @@ const execEvent = (record: ExecRecord): TimelineEvent => ({
     执行时间: record.happenedAt,
     ...Object.fromEntries(
       Object.entries(record.executionPayload ?? {}).filter(
-        ([key]) => !['advanceNode', 'revision', 'staffId', 'ticketId'].includes(key),
-      ),
+        ([key]) => !['advanceNode', 'revision', 'staffId', 'ticketId'].includes(key)
+          && !(record.deliveryNode === 'construction' && record.recordType === 'checkin' && ['longitude','latitude'].includes(key))
+        ).map(([key,value]) => {
+          if (record.deliveryNode !== 'debugging' || key !== 'debugging' || !value || typeof value !== 'object') return [key,value];
+          const details = value as Record<string, unknown>;
+          if (!Array.isArray(details.visits)) return [key,value];
+          const visits = details.visits.map(visit => {
+            if (!visit || typeof visit !== 'object') return visit;
+            const display = { ...visit };
+            delete display.longitude;
+            delete display.latitude;
+            return display;
+          });
+          return [key, { ...details, visits }];
+        }),
     ),
   },
 });
+
+const logDescription = (log: TicketLogItem): string => {
+  const content = log.content ?? '';
+  if (log.action !== 'subsystem_association') return content;
+  try {
+    const parsed: unknown = JSON.parse(content);
+    if (parsed && typeof parsed === 'object' && 'summary' in parsed
+      && typeof parsed.summary === 'string' && parsed.summary.trim()) return parsed.summary;
+  } catch {
+    // Historical/malformed entries remain readable as originally recorded.
+  }
+  return content;
+};
 
 const logEvent = (log: TicketLogItem): TimelineEvent => ({
   id: `log-${log.id}`,
@@ -139,7 +163,7 @@ const logEvent = (log: TicketLogItem): TimelineEvent => ({
   title: `操作日志 · ${ACTION_LABELS[log.action] ?? log.action}`,
   operatorId: log.operatorId,
   description: joinParts([
-    log.content ?? '',
+    logDescription(log),
     log.operatorName ? `操作人：${log.operatorName}` : '',
   ]),
 });
@@ -190,25 +214,31 @@ export const TicketTimeline = ({
     ticket.ticketType === 'delivery' ? (ticket.currentNode ?? 'construction') : 'execution',
   );
   const operations = view === 'operations';
-  const fields = useQuery({
-    queryKey: ['delivery-fields', ticket.id],
-    queryFn: () => getDeliveryFields(ticket.id),
-    enabled: ticket.ticketType === 'delivery' && !operations,
-    retry: false,
-  });
-  const draft = fields.data?.values.constructionDraft;
+  const debugAssistRecords = !operations && filter === 'debugging'
+    ? ticket.execRecords.filter((record) => record.deliveryNode === 'debugging' && isAssistWorkRecord(record))
+    : [];
+  const legacyAssistRecords = debugAssistRecords.filter(record => !readAssistWorkRecord(record));
+  const debugAssistHours = debugAssistRecords
+    .map(readAssistWorkRecord)
+    .filter((value): value is NonNullable<typeof value> => value !== null)
+    .sort((a, b) => dayjs(a.happenedAt).valueOf() - dayjs(b.happenedAt).valueOf());
+  const debugRecords = !operations && filter === 'debugging'
+    ? ticket.execRecords.filter((record) => record.deliveryNode === 'debugging' && !isAssistWorkRecord(record))
+    : [];
   const events = useMemo<TimelineEvent[]>(() => {
     const records = operations
       ? ticket.logs.map(logEvent)
-      : ticket.ticketType === 'delivery'
-        ? ticket.execRecords.filter((record) => record.deliveryNode === filter).map(execEvent)
+      : ticket.ticketType === 'delivery' && filter === 'debugging'
+        ? debugRecords.map(execEvent)
+        : ticket.ticketType === 'delivery'
+          ? ticket.execRecords.filter((record) => record.deliveryNode === filter).map(execEvent)
         : [...ticket.execRecords.map(execEvent), ...ticket.dispatches.map(dispatchEvent)];
     return records.sort((a, b) =>
       operations
         ? dayjs(b.at).valueOf() - dayjs(a.at).valueOf()
         : dayjs(a.at).valueOf() - dayjs(b.at).valueOf(),
     );
-  }, [ticket, filter, operations]);
+  }, [ticket, filter, operations, debugRecords]);
   const filters =
     ticket.ticketType === 'delivery'
       ? [
@@ -249,27 +279,53 @@ export const TicketTimeline = ({
         ) : null}
       </CardHeader>
       <CardContent className="p-5 pt-0 sm:px-6">
-        {!operations && filter === 'debugging' ? <DebuggingExecutionPanel ticketId={ticket.id} readOnly/> : null}
-        {!operations && filter === 'construction' ? (
-          <><BriefingPanel ticketId={ticket.id} readOnly/><DeliveryExecutionSnapshot ticket={ticket} /></>
+        {!operations && filter === 'debugging' ? (
+          <div className="space-y-5">
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">调试</h3>
+              <DeliveryExecutionPanels ticket={ticket} filter={filter} />
+            </section>
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">协助调试</h3>
+              {debugAssistHours.length ? (
+                <ul className="space-y-2">
+                  {debugAssistHours.map((item, index) => (
+                    <li
+                      key={`${item.happenedAt}-${index}`}
+                      className="rounded-lg border bg-background p-4 text-sm"
+                    >
+                      <p>{item.date} {item.startTime}—{item.endTime}</p>
+                      <p className="mt-1 text-muted-foreground">
+                        {[item.staffName || '协助调试人员', `工时 ${item.hours} 分钟`]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                legacyAssistRecords.length ? (
+                  <ul className="space-y-2">
+                    {legacyAssistRecords.map(record => (
+                      <li key={record.id} className="rounded-lg border bg-background p-4 text-sm">
+                        <p>{dayjs(record.happenedAt).format('YYYY-MM-DD HH:mm')}</p>
+                        <p className="mt-1 text-muted-foreground">
+                          {[record.staffName || '协助调试人员', record.workMinutes === null ? '' : `工时 ${record.workMinutes} 分钟`, record.note || '']
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">暂无协助调试执行工时</p>
+                )
+              )}
+            </section>
+          </div>
         ) : null}
-        {!operations && filter === 'construction' && draft ? (
-          <details className="mb-5 rounded-lg border p-4">
-            <summary className="cursor-pointer text-sm">已保存的施工资料</summary>
-            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-              {Object.entries(draft)
-                .filter(([, value]) => value !== undefined && value !== '')
-                .map(([key, value]) => (
-                  <div key={key}>
-                    <dt className="text-xs text-muted-foreground">{FIELD_LABELS[key] || key}</dt>
-                    <dd className="mt-1 whitespace-pre-wrap break-words">{detailText(value)}</dd>
-                  </div>
-                ))}
-            </dl>
-          </details>
-        ) : null}
-        {!operations && fields.isError && filter === 'construction' ? (
-          <p className="mb-4 text-sm text-destructive">施工资料读取失败，请刷新重试。</p>
+        {!operations && (filter === 'construction' || filter === 'acceptance') ? (
+          <DeliveryExecutionPanels ticket={ticket} filter={filter} />
         ) : null}
         {events.length === 0 ? (
           <div className="rounded-lg bg-muted/20 py-12 text-center text-sm text-muted-foreground">

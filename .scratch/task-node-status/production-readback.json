@@ -1,0 +1,53 @@
+{
+  "at": "2026-12-16T03:10:33.320Z",
+  "pageStatus": 200,
+  "assets": [
+    {
+      "path": "/app_17jva2s4uvj/46af6e127194629388026810555ae905613930b3/client/assets/polyfills.js",
+      "status": 200,
+      "hasGrid": false,
+      "hasNodeStatus": false,
+      "hasAcceptanceNode": false,
+      "hasPreservedCheckin": false,
+      "hasOldPhotoFlow": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/46af6e127194629388026810555ae905613930b3/client/assets/index-B9hXtPw_.js",
+      "status": 200,
+      "hasGrid": true,
+      "hasNodeStatus": true,
+      "hasAcceptanceNode": true,
+      "hasPreservedCheckin": true,
+      "hasOldPhotoFlow": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/46af6e127194629388026810555ae905613930b3/client/assets/rolldown-runtime-Dd_uD5pT.js",
+      "status": 200,
+      "hasGrid": false,
+      "hasNodeStatus": false,
+      "hasAcceptanceNode": false,
+      "hasPreservedCheckin": false,
+      "hasOldPhotoFlow": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/46af6e127194629388026810555ae905613930b3/client/assets/radix-C_2IOQCT.js",
+      "status": 200,
+      "hasGrid": false,
+      "hasNodeStatus": false,
+      "hasAcceptanceNode": false,
+      "hasPreservedCheckin": false,
+      "hasOldPhotoFlow": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/46af6e127194629388026810555ae905613930b3/client/assets/index-C0KAZHSg.css",
+      "status": 200,
+      "hasGrid": true,
+      "hasNodeStatus": false,
+      "hasAcceptanceNode": false,
+      "hasPreservedCheckin": false,
+      "hasOldPhotoFlow": false
+    }
+  ],
+  "readOnly": true,
+  "businessWrites": 0
+}

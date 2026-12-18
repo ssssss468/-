@@ -1,0 +1,134 @@
+{
+  "generatedAt": "2026-12-16T04:04:07.888Z",
+  "method": "isolated Vite app via ego-browser page.evaluate; native DOM events and React/Antd form internals only; no mouse, focus, keyboard, production write, publish, push, or Feishu instance creation",
+  "url": "http://[::1]:5198/license-dom.html",
+  "externalApprovalEvidence": {
+    "path": "C:/Users/AZP-G0568/.codex/worktrees/ais-construction-exec-spec/aiservice-src/.scratch/data-flow-closure/results/approval-config-readonly.json",
+    "capturedAt": "2026-12-16T03:17:19.925Z",
+    "regular": {
+      "httpStatus": 200,
+      "code": 0,
+      "status": "ACTIVE"
+    },
+    "platform": {
+      "httpStatus": 200,
+      "code": 0,
+      "status": "ACTIVE"
+    }
+  },
+  "initial": {
+    "ready": true,
+    "applyValue": "",
+    "applicantUnitRole": "combobox",
+    "labels": [
+      "申请类型",
+      "申请人所属部门/单位信息",
+      "部门",
+      "经销商名称",
+      "申请人联系方式",
+      "日常跟进人员",
+      "子系统名称",
+      "关联项目",
+      "软件类型",
+      "销售负责人",
+      "服务单位",
+      "车场编码",
+      "注册类型",
+      "合同信息",
+      "ERP项目名",
+      "设备品牌",
+      "授权时间",
+      "申请功能",
+      "授权说明",
+      "备注",
+      "申请文件"
+    ],
+    "submitText": "提交申请（将自动发起飞书审批）",
+    "requests": [
+      "GET /api/delivery-migrated/software-licenses/service-companies",
+      "POST /api/delivery-migrated/software-licenses/options",
+      "GET /api/delivery-migrated/software-licenses/approval-options?apply_type=0"
+    ]
+  },
+  "applyOptions": [
+    "常规软件授权",
+    "特批授权",
+    "平台功能申请"
+  ],
+  "optionAssertions": {
+    "regularUnit": [
+      "内部人员",
+      "经销商",
+      "其他"
+    ],
+    "regularApplyReason": [
+      "集团指定支付渠道",
+      "私户，开PP支付/小微",
+      "执照问题无法申请艾支付",
+      "建行黑名单无法申请艾支付",
+      "智慧岗亭不支持艾支付，申请微信商户",
+      "客户单方原因使用非艾支付",
+      "其他（备注具体原因）"
+    ],
+    "regularAdjustReason": [
+      "开通微信、支付宝无感",
+      "同类商户号切换",
+      "车场复用已有商户号",
+      "关闭支付渠道（非艾支付）",
+      "关闭艾支付"
+    ],
+    "platformTenPark": [
+      "是",
+      "否"
+    ]
+  },
+  "regular": {
+    "applyValue": "常规软件授权",
+    "applicantUnitValue": "内部人员",
+    "channelApplyValue": "",
+    "channelAdjustValue": "",
+    "departmentVisible": true,
+    "followUpVisible": true,
+    "platformFieldsVisible": false,
+    "fullWidthApplyReasonPresent": true,
+    "distinctAdjustReasonPresent": true,
+    "errors": [
+      "请选择申请人部门",
+      "请选择日常跟进人员",
+      "请选择正式子系统",
+      "请选择软件类型",
+      "请输入销售负责人",
+      "请选择服务单位",
+      "请选择注册类型",
+      "请选择合同信息",
+      "请选择设备品牌",
+      "请选择授权时间",
+      "请选择原因",
+      "请选择原因"
+    ],
+    "submits": 0,
+    "submitRequests": []
+  },
+  "platform": {
+    "applyValue": "平台功能申请",
+    "applicantUnitTag": "INPUT",
+    "applicantUnitValue": "按生产审批填写单位",
+    "applicantUnitRole": "",
+    "salesmanVisible": true,
+    "tenParkVisible": true,
+    "confirmedOpenVisible": true,
+    "departmentVisible": false,
+    "followUpVisible": false,
+    "tenParkValue": "否",
+    "confirmedOpenValue": "是",
+    "errors": [
+      "请选择正式子系统",
+      "请选择软件类型",
+      "请输入销售负责人",
+      "请选择服务单位",
+      "请选择合同信息"
+    ],
+    "submits": 0,
+    "submitRequests": []
+  }
+}

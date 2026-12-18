@@ -1,0 +1,28 @@
+{
+  "rows": [
+    {
+      "width": 390,
+      "buttons": [
+        "退出账号"
+      ],
+      "overflow": false
+    },
+    {
+      "width": 320,
+      "buttons": [
+        "退出账号"
+      ],
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "buttons": [
+        "退出账号"
+      ],
+      "overflow": false
+    }
+  ],
+  "simulatedFeishuUA": true,
+  "currentPlatformIdentity": true,
+  "productionLogoutAttempted": false
+}

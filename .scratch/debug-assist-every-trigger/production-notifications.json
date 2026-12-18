@@ -1,0 +1,17 @@
+{
+  "at": "2026-12-16T04:27:21.895Z",
+  "records": [
+    {
+      "error": null,
+      "message_id": "om_x100b7d15612e38a4cffc99a180506a1",
+      "param_key": "delivery-debug-notification:0e25751b-0f74-4dee-ab37-b9ce727b37b9:assist:11",
+      "state": "sent"
+    },
+    {
+      "error": null,
+      "message_id": "om_x100b7d157c8540b8df897223d28e117",
+      "param_key": "delivery-debug-notification:0e25751b-0f74-4dee-ab37-b9ce727b37b9:assist:12",
+      "state": "sent"
+    }
+  ]
+}

@@ -1,4 +1,7 @@
+import { canonicalDebugModeSchema, type DebugMode } from './debug-mode';
 import { z } from 'zod';
+import { subsystemReference } from './subsystem-association';
+import { erpContractSourceSchema } from './erp-contract-source';
 
 export const SERVICE_LEVELS = ['SLA-A', 'SLA-B', 'SLA-C'] as const;
 
@@ -23,6 +26,7 @@ const optionalTime = z
 
 export const contractDeliverySourceSchema = z
   .object({
+    erpSource: erpContractSourceSchema.optional(),
     salesUserId: z.string().trim().max(100).default(''),
     /** ERP 订单的销售员姓名（无平台账号，仅有姓名；展示优先于 salesUserId）。 */
     salesName: z.string().trim().max(100).default(''),
@@ -81,6 +85,14 @@ export const deliveryFieldValuesSchema = z
     plannedConstructionEnd: optionalTime.default(''),
     constructionStaffId: optionalId.default(''),
     debugStaffId: optionalId.default(''),
+    /** 服务商确认页填写的「施工交底资料」（2026-12-15 由「施工项目清单」改名，存储键不变；单选，选项取交底资料文档）。 */
+    constructionProjectList: z.string().trim().max(200).default(''),
+    constructionProjectListUrl: z.union([z.url({ protocol: /^https?$/ }).max(3000), z.literal('')]).default(''),
+    /** 服务商确认页填写的「调试交底资料」（2026-12-15 由「调试项目清单」改名，存储键不变；选了调试服务商才填写，单选）。 */
+    debugProjectList: z.string().trim().max(200).default(''),
+    debugProjectListUrl: z.union([z.url({ protocol: /^https?$/ }).max(3000), z.literal('')]).default(''),
+    /** 协助调试服务商：在工单调试执行页指派后回填工单并通知本人；与调试服务商并行，不改变调试服务商语义。 */
+    assistDebugStaffId: optionalId.default(''),
     /** 服务商确认页填写的「施工清单」飞书在线文档链接，点击可直接查看。 */
     constructionChecklistUrl: z
       .string()
@@ -100,12 +112,12 @@ export const deliveryFieldValuesSchema = z
       .strict()
       .optional(),
     serviceMaterialCode: z.string().trim().max(100).default(''),
-    subsystemIds: z.array(z.uuid()).max(100).default([]),
+    subsystemIds: z.array(subsystemReference).max(100).default([]),
     subsystemCounts: z
       .array(
         z
           .object({
-            subsystemId: z.uuid(),
+            subsystemId: subsystemReference,
             carparkCount: z.number().int().nonnegative().nullable(),
             channelCount: z.number().int().nonnegative().nullable(),
           })
@@ -160,13 +172,18 @@ export const deliveryFieldValuesSchema = z
   });
 export type DeliveryFieldValues = z.infer<typeof deliveryFieldValuesSchema>;
 
+export const editableDeliveryFieldValuesSchema = deliveryFieldValuesSchema;
+
 export const manualDeliveryCreateSchema = z
   .object({
     contractId: z.uuid('请选择销售合同'),
     projectId: z.union([z.uuid(),z.literal('')]).optional(),
-    orderNo: z.string().trim().min(1, '请选择关联订单').max(100),
+    /** 关联订单已从创建页移除：可缺省，服务端自动从合同行带出。 */
+    orderNo: z.string().trim().max(100).optional(),
+    /** 请求级选址来源，不写入 values 或数据库。缺省兼容手输地址。 */
+    addressSource: z.enum(['map', 'text']).optional(),
     needConstruction: z.boolean(),
-    debugMode: z.enum(['onsite', 'remote', 'none']),
+    debugMode: canonicalDebugModeSchema,
     source: contractDeliverySourceSchema.pick({
       salesUserId: true,
       salesName: true,
@@ -184,17 +201,11 @@ export const manualDeliveryCreateSchema = z
       [body.values.city, '市', ['values', 'city']],
       [body.values.district, '区', ['values', 'district']],
       [body.values.serviceAddress, '详细地址', ['values', 'serviceAddress']],
-      [body.values.parkingContact, '车场联系人', ['values', 'parkingContact']],
-      [body.values.parkingContactPhone, '车场联系人联系方式', ['values', 'parkingContactPhone']],
+      [body.values.parkingContact, '现场联系人', ['values', 'parkingContact']],
+      [body.values.parkingContactPhone, '现场联系人联系方式', ['values', 'parkingContactPhone']],
     ];
     for (const [value, label, path] of required)
       if (!value.trim()) context.addIssue({ code: 'custom', path, message: '请填写' + label });
-    if (!body.source.acceptanceRequirement)
-      context.addIssue({
-        code: 'custom',
-        path: ['source', 'acceptanceRequirement'],
-        message: '请选择流程图中的验收要求',
-      });
     if (body.values.longitude === null || body.values.latitude === null)
       context.addIssue({
         code: 'custom',
@@ -219,6 +230,18 @@ export const manualDeliveryCreateSchema = z
         path: ['values', 'constructionStaffId'],
         message: '施工服务商由外部派单后回填，不能在创建时指定',
       });
+    if (body.values.debugStaffId)
+      context.addIssue({
+        code: 'custom',
+        path: ['values', 'debugStaffId'],
+        message: '调试服务商在工单创建后回填，不能在创建时指定',
+      });
+    if (body.values.assistDebugStaffId)
+      context.addIssue({
+        code: 'custom',
+        path: ['values', 'assistDebugStaffId'],
+        message: '协助调试服务商在工单创建后回填，不能在创建时指定',
+      });
     if (
       body.values.subsystemIds.length ||
       body.values.subsystemCounts.length ||
@@ -230,7 +253,7 @@ export const manualDeliveryCreateSchema = z
         path: ['values', 'subsystemIds'],
         message: '请创建工单后再填写节点执行资料',
       });
-  });
+  }).transform(body => ({ ...body, values: { ...body.values, operatorInfo: '' } }));
 export type ManualDeliveryCreate = z.infer<typeof manualDeliveryCreateSchema>;
 export interface DeliveryCreateContext {
   contractId: string;
@@ -238,7 +261,7 @@ export interface DeliveryCreateContext {
   projectId: string | null;
   orderNo: string | null;
   needConstruction: boolean;
-  debugMode: 'onsite' | 'remote' | 'none';
+  debugMode: DebugMode;
   source: ContractDeliverySource;
 }
 export interface DeliveryProjectManager {
@@ -248,6 +271,15 @@ export interface DeliveryProjectManager {
 }
 
 export interface DeliverySubsystem {
+  number?: string;
+  softwareSystem?: string;
+  solutionTags?: string[];
+  /** Historical classification is retained only to compare or render existing execution. */
+  legacyPhotoCategories?: string[];
+  source?: 'base' | 'legacy';
+  missingFields?: string[];
+  sourceParkcode?: string | null;
+  photoCategories?: string[];
   createdAt: string;
   id: string;
   name: string;
@@ -274,14 +306,19 @@ export const createDeliverySubsystemSchema = z
 export type CreateDeliverySubsystemRequest = z.infer<typeof createDeliverySubsystemSchema>;
 
 export interface DeliveryFieldDocument {
+  /** Shared read-only projection; existing clients remain compatible. */
+  readonlyDetails?: import('./readonly-details').DeliveryReadonlyDetails;
   ticketId: string;
   revision: number;
   contractId: string | null;
   contractNo: string | null;
+  contractName?: string | null;
   projectId: string | null;
   projectName: string | null;
   projectAddress: string | null;
   projectManagerName: string | null;
+  /** Resolved display name for authorized detail clients without the user directory UI. */
+  salesDisplayName?: string | null;
   erpOrderNo: string | null;
   needConstruction: boolean | null;
   debugMode: string | null;
@@ -290,6 +327,15 @@ export interface DeliveryFieldDocument {
   surveyAttachments: ContractDeliverySource['surveyAttachments'];
   source: ContractDeliverySource;
   values: DeliveryFieldValues;
+  providerStaffNames: {
+    constructionStaffName: string | null;
+    debugStaffName: string | null;
+    assistDebugStaffName: string | null;
+  };
+  constructionTransferState: {
+    canTransfer: boolean;
+    reason: string;
+  };
   subsystems: DeliverySubsystem[];
   missingFields: string[];
 }
@@ -297,6 +343,7 @@ export interface DeliveryFieldDocument {
 export interface SaveDeliveryFieldsRequest {
   revision: number;
   values: DeliveryFieldValues;
+  addressSource?: 'map' | 'text';
 }
 
 /** Read-time conversion only; empty legacy rows remain visibly incomplete. */

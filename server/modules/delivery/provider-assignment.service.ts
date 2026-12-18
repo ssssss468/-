@@ -1,7 +1,15 @@
+import { briefingFilesFor, type BriefingPurpose } from './briefing-files.config';
 import { providerAssignmentSchema } from '@shared/provider-assignment';
 import { associationGroupConfigSchema } from '@shared/delivery-association';
 import { DeliveryBotService } from './delivery-bot.service';
 import { DebugTaskNotificationService } from './debug-task-notification.service';
+import { DEFAULT_PROVIDER_ASSIGNMENT_GROUP, PROVIDER_ASSIGNMENT_CONFIG } from './provider-assignment-group';
+import {
+  SEARCH_PAGE_SIZE,
+  boundedFuzzySearch,
+  normalizeKeyword,
+  normalizePage,
+} from './provider-search';
 import { DeliveryFieldsService } from './legacy/modules/ticket/delivery-fields.service';
 import { DeliverySurveyApprovalService } from './survey-approval.service';
 import {
@@ -12,6 +20,7 @@ import {
   BadRequestException,
   ForbiddenException,
   ConflictException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import {
   AuthNPaasService,
@@ -22,7 +31,8 @@ import { and, eq, sql, ilike, inArray } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { DeliveryBaseReader } from './base-reader.service';
-import { text, ids } from '../service-center/base-value';
+import { DeliveryDirectoryService } from './directory.service';
+import { text, ids, type BaseRow } from '../service-center/base-value';
 import {
   ticket,
   contract,
@@ -36,7 +46,7 @@ import {
   readDeliveryFieldValues,
   readContractDeliverySource,
 } from '@shared/delivery-source/delivery-fields';
-const CONFIG = 'delivery-provider-group',
+const CONFIG = PROVIDER_ASSIGNMENT_CONFIG,
   key = (id: string) => 'delivery-provider-assignment:' + id;
 /** 与 directory.service 同算法：底表 record_id → 稳定 uuid（providers/staff 两类）。 */
 const uuidKind = (kind: string, id: string) => {
@@ -50,11 +60,7 @@ const configSchema = z
     email: z.email(),
   })
   .strict();
-const initial = {
-  target: 'group' as const,
-  chatId: 'oc_85611d96e77ec3739739fa503cdfa6ae',
-  name: '艾服务｜施工调试服务商确认',
-};
+const initial = DEFAULT_PROVIDER_ASSIGNMENT_GROUP;
 type Job = {
   attempts?: number;
   nextAttemptAt?: string;
@@ -73,6 +79,18 @@ type Job = {
   debugStaffId?: string;
   completedAt?: string;
   completedBy?: string;
+};
+type ProviderContactCandidate = {
+  id: string;
+  name: string;
+  providerId: string;
+  sourceStaffId: string;
+  sourceRecordId: string;
+  providerKey: string;
+  providerName: string;
+  userId?: string;
+  staffRecord?: BaseRow;
+  unavailableReason?: string;
 };
 const baseUrl = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj';
 @Injectable()
@@ -134,6 +152,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     private readonly fields: DeliveryFieldsService,
     private readonly debugNotifications: DebugTaskNotificationService,
     private readonly surveyApprovals: DeliverySurveyApprovalService,
+    private readonly directory: DeliveryDirectoryService,
   ) {}
   async config() {
     const [r] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, CONFIG));
@@ -227,10 +246,15 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       revision: r?.deliveryRevision,
       projectId: r?.projectId,
       projectName: project?.name,
+      needConstruction: r?.needConstruction ?? null,
       needsDebug: r?.dispatchMode !== 'none',
-      constructionStaffId: readDeliveryFieldValues(r?.deliveryFields).constructionStaffId,
-      debugStaffId: readDeliveryFieldValues(r?.deliveryFields).debugStaffId,
-      constructionChecklistUrl: readDeliveryFieldValues(r?.deliveryFields).constructionChecklistUrl,
+      constructionStaffId: values.constructionStaffId,
+      debugStaffId: values.debugStaffId,
+      constructionChecklistUrl: values.constructionChecklistUrl,
+      constructionProjectListUrl: values.constructionProjectListUrl,
+      constructionProjectList: values.constructionProjectList,
+      debugProjectListUrl: values.debugProjectListUrl,
+      debugProjectList: values.debugProjectList,
       canRetry: roles.includes('aiservice_admin'),
       canComplete: job.state === 'pending' && (await this.member(job, user)),
     };
@@ -249,76 +273,175 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       ticketNo: assignment.ticketNo, contractName: assignment.contractName ?? null,
       title: row.title, createdAt: row.createdAt.toISOString() };
   }
-  async people(id: string, user: string, roles: string[], keyword: string, page = 1) {
-    await this.get(id, user, roles);
-    if (keyword.length > 100 || !Number.isInteger(page) || page < 1)
-      throw new BadRequestException('搜索参数不正确');
-    const rows = await this.db
-      .select({ id: staff.id, name: staff.name })
-      .from(staff)
-      .where(
-        and(
-          eq(staff.status, 'active'),
-          keyword
-            ? ilike(staff.name, '%' + keyword.trim().replace(/[\\%_]/g, '\\$&') + '%')
-            : undefined,
-        ),
-      )
-      .orderBy(staff.name, staff.id)
-      .limit(31)
-      .offset((page - 1) * 30);
-    return { items: rows.slice(0, 30), hasMore: rows.length > 30 };
-  }
-  /** 服务商下拉（第一级）：底表 A1 服务商档案（准入通过且仍在合作）。 */
+  /** 服务商下拉（第一级）：底表 A1 服务商档案（准入状态=通过）。2026-12-15 起不再依赖「是否仍在合作」字段：底表已删除该列，改为仅按准入状态过滤（选项只含 待审批/通过/待提交）。 */
   async providerOptions(id: string, user: string, roles: string[]) {
     await this.get(id, user, roles);
-    const data = await this.base.search(
-      'providerArchive',
-      ['服务商名称', '准入状态', '是否仍在合作'],
-      undefined,
-      undefined,
-      500,
-    );
-    const seen = new Map<string, { id: string; name: string }>();
-    for (const row of data.items ?? []) {
+    return this.providerOptionsPage(id, user, roles, '');
+  }
+
+  async providerOptionsPage(id: string, user: string, roles: string[], keyword: string, page = 1) {
+    await this.get(id, user, roles);
+    let search: string;
+    let pageNumber: number;
+    try {
+      search = normalizeKeyword(keyword);
+      pageNumber = normalizePage(page);
+    } catch {
+      throw new BadRequestException('搜索参数不正确');
+    }
+    const providers = (await this.approvedProviderArchive())
+      .map(({ id, name }) => ({ id, name }))
+      .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
+    return boundedFuzzySearch(providers, search, option => option.name, pageNumber);
+  }
+  private async providerDirectoryRows(key: 'providerArchive' | 'providerContacts' | 'staff', fields: string[]) {
+    const rows: BaseRow[] = [];
+    let cursor: string | undefined;
+    const cursors = new Set<string>();
+    do {
+      const page = await this.base.search(key, fields, undefined, cursor, 500);
+      if (!Array.isArray(page.items))
+        throw new ServiceUnavailableException('服务商资料返回格式异常，请重试');
+      rows.push(...page.items);
+      if (!page.has_more) return rows;
+      if (!page.page_token || cursors.has(page.page_token))
+        throw new ServiceUnavailableException('服务商资料分页异常，请重试');
+      cursors.add(page.page_token);
+      cursor = page.page_token;
+    } while (cursor);
+    return rows;
+  }
+  private async approvedProviderArchive() {
+    const rows = await this.providerDirectoryRows('providerArchive', ['服务商名称', '服务商ID', '准入状态']);
+    const providers: { key: string; id: string; name: string }[] = [];
+    const seen = new Set<string>();
+    for (const row of rows) {
+      const key = text(row.fields['服务商ID']).trim() || row.record_id || '';
+      if (!key) continue;
+      if (seen.has(key))
+        throw new ServiceUnavailableException('服务商标识重复，请先核实服务商档案');
+      seen.add(key);
       const name = text(row.fields['服务商名称']).trim();
       const admit = text(row.fields['准入状态']).trim();
-      const coop = text(row.fields['是否仍在合作']).trim();
-      if (!name || admit !== '通过' || coop === '否') continue;
-      const key = text(row.fields['服务商ID']).trim() || row.record_id || '';
-      if (!key || seen.has(key)) continue;
-      seen.set(key, { id: uuidKind('providers', key), name });
+      if (!name || admit !== '通过') continue;
+      providers.push({ key, id: uuidKind('providers', key), name });
     }
-    const items = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
-    return { items };
+    return providers;
+  }
+  async eligibleExternalStaff(providerId?: string) {
+    const providers = await this.approvedProviderArchive();
+    const selected = providerId ? providers.find(provider => provider.id === providerId || provider.key === providerId) : null;
+    if (providerId && !selected)
+      throw new BadRequestException('所选服务商未通过准入或已移除，请重新选择');
+    const byKey = new Map(providers.map(provider => [provider.key, provider]));
+    const contacts = await this.providerDirectoryRows('providerContacts', ['姓名', '服务商ID', '角色状态', '飞书用户ID']);
+    const staffRows = contacts.some(row => text(row.fields['飞书用户ID']).trim())
+      ? await this.providerDirectoryRows('staff', []) : [];
+    const byUser = new Map<string, BaseRow[]>();
+    for (const row of staffRows) {
+      const userId = text(row.fields['妙搭用户ID']).trim();
+      if (userId) byUser.set(userId, [...(byUser.get(userId) ?? []), row]);
+    }
+    const seen = new Set<string>();
+    const people: ProviderContactCandidate[] = [];
+    for (const row of contacts) {
+      const recordId = row.record_id || '';
+      if (!recordId) continue;
+      if (seen.has(recordId))
+        throw new ServiceUnavailableException('服务商联系人资料重复，请核实后重试');
+      seen.add(recordId);
+      const provider = byKey.get(text(row.fields['服务商ID']).trim());
+      const name = text(row.fields['姓名']).trim();
+      if (!provider || !name || text(row.fields['角色状态']).trim() !== '启用') continue;
+      const sourceStaffId = uuidKind('staff', recordId);
+      const userId = text(row.fields['飞书用户ID']).trim();
+      const matches = byUser.get(userId) ?? [];
+      const staffRecord = matches.length === 1 ? matches[0] : undefined;
+      people.push({
+        id: staffRecord?.record_id ? uuidKind('staff', staffRecord.record_id) : sourceStaffId,
+        name: staffRecord ? text(staffRecord.fields['姓名']).trim() || name : name,
+        providerId: provider.id, sourceStaffId, sourceRecordId: recordId,
+        providerKey: provider.key, providerName: provider.name,
+        ...(userId ? { userId } : {}),
+        ...(staffRecord ? { staffRecord } : {}),
+      });
+    }
+    return people.filter(person => !selected || person.providerId === selected.id)
+      .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
+  }
+  async resolveExternalStaff(id: string, candidates?: ProviderContactCandidate[], providerId?: string) {
+    const matches = (candidates ?? await this.eligibleExternalStaff())
+      .filter(person => (person.id === id || person.sourceStaffId === id) &&
+        (!providerId || person.providerId === providerId));
+    if (matches.length !== 1)
+      throw new BadRequestException(matches.length ? '所选人员对应多个服务商联系人，请核实后重新选择' : '所选人员不属于已准入服务商的启用联系人，请重新选择');
+    const person = matches[0];
+    return person;
+  }
+  async materializeExternalStaff(person: ProviderContactCandidate, database: PostgresJsDatabase = this.db) {
+    if (person.staffRecord) {
+      await this.directory.syncStaffRecords([person.staffRecord], database);
+      await database.update(staff).set({ name: person.name, providerId: person.providerId, status: 'active', platformUserId: person.userId ?? null, updatedAt: new Date() })
+        .where(eq(staff.id, person.id));
+    } else {
+      await database.insert(serviceProvider).values({
+        id: person.providerId, providerNo: 'BASE-' + person.providerKey,
+        name: person.providerName, providerType: 'external',
+      }).onConflictDoNothing();
+      await database.insert(staff).values({
+        id: person.id, staffNo: 'BASE-' + person.sourceRecordId,
+        name: person.name, phone: '-', staffType: 'provider_engineer',
+        providerId: person.providerId, status: 'active', platformUserId: null,
+      }).onConflictDoUpdate({
+        target: staff.id, set: {
+          name: person.name, providerId: person.providerId,
+          status: 'active', platformUserId: null, updatedAt: new Date(),
+        },
+      });
+    }
+    const [record] = await database.select().from(staff).where(eq(staff.id, person.id));
+    if (!record || record.status !== 'active' || (person.userId && record.platformUserId !== person.userId))
+      throw new BadRequestException('执行人员账号同步结果不一致，请刷新后重试');
+    return record;
   }
   /** 某服务商下的联系人姓名（第二级）：底表 A5 服务商联系人（角色状态启用）。 */
   async providerStaffOptions(id: string, providerId: string, user: string, roles: string[]) {
     await this.get(id, user, roles);
-    if (!providerId) return { items: [] };
-    const data = await this.base.search(
-      'providerContacts',
-      ['姓名', '服务商ID', '角色状态'],
-      undefined,
-      undefined,
-      500,
-    );
-    const seen = new Map<string, { id: string; name: string }>();
-    for (const row of data.items ?? []) {
-      const name = text(row.fields['姓名']).trim();
-      const status = text(row.fields['角色状态']).trim();
-      const provKey = text(row.fields['服务商ID']).trim();
-      if (!name || status !== '启用') continue;
-      // 前端传回的是 providers 派生 id，需要按底表服务商ID匹配；兼容本地 uuid 直接传 record 派生 id 的场景
-      const matches = provKey === providerId || uuidKind('providers', provKey) === providerId;
-      if (!matches) continue;
-      const key = row.record_id || '';
-      if (!key || seen.has(key)) continue;
-      seen.set(key, { id: uuidKind('staff', key), name });
-    }
-    const items = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
-    return { items };
+    return this.providerStaffOptionsPage(id, providerId, user, roles, '');
   }
+
+  async providerStaffOptionsPage(
+    id: string,
+    providerId: string,
+    user: string,
+    roles: string[],
+    keyword: string,
+    page = 1,
+  ) {
+    await this.get(id, user, roles);
+    let search: string;
+    let pageNumber: number;
+    try {
+      search = normalizeKeyword(keyword);
+      pageNumber = normalizePage(page);
+    } catch {
+      throw new BadRequestException('搜索参数不正确');
+    }
+    if (!providerId) return { items: [], hasMore: false };
+    const people = (await this.eligibleExternalStaff(providerId))
+      .map(({ id, name, unavailableReason }) => ({ id, name, ...(unavailableReason ? { unavailableReason } : {}) }))
+      .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
+    return boundedFuzzySearch(people, search, option => option.name, pageNumber);
+  }
+  async projectListOptions(id: string, user: string, roles: string[], purpose: BriefingPurpose) {
+    await this.get(id, user, roles);
+    return { items: this.briefingFiles(purpose) };
+  }
+
+  private briefingFiles(purpose: BriefingPurpose) {
+    return briefingFilesFor(purpose);
+  }
+
   async notify(id: string, operator: string) {
     const job = await this.job(id),
       originalValue = JSON.stringify(job);
@@ -358,7 +481,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           config: { wide_screen_mode: true },
           header: {
             template: 'blue',
-            title: { tag: 'plain_text', content: '交付工单：请确认施工及调试服务商' },
+            title: { tag: 'plain_text', content: '交付工单：请确认施工服务商' },
           },
           elements: [
             {
@@ -370,7 +493,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
                   row.ticketNo +
                   '\n' +
                   row.title +
-                  '\n请填写施工服务商；需调试时同时填写调试服务商。提交后回填原工单。',
+                  '\n请填写施工服务商、施工人员及施工资料。提交后回填原工单。',
               },
             },
             {
@@ -435,10 +558,11 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     const body = parsed.data;
     const job = await this.job(id);
     if (!(await this.member(job, user))) throw new ForbiddenException('仅服务商确认群成员可提交');
+    if (body.debugProviderId || body.debugStaffId || body.debugProjectList || body.debugProjectListUrl)
+      throw new BadRequestException('施工派单不再填写调试人员或调试交底资料，请刷新页面后重新提交');
     if (job.state === 'complete') {
       if (
-        job.constructionStaffId !== body.constructionStaffId ||
-        job.debugStaffId !== body.debugStaffId
+        job.constructionStaffId !== body.constructionStaffId
       )
         throw new ConflictException('本工单已确认其他服务商');
       await this.refreshCard(id);
@@ -457,110 +581,40 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         row.deliveryRevision !== body.revision
       )
         throw new ConflictException('工单已更新或开始执行，请刷新后重试');
-      const needsDebug = row.dispatchMode !== 'none';
-      if (!needsDebug && body.debugStaffId)
-        throw new BadRequestException('无需调试的工单不填写调试服务商');
-      const selected = [...new Set([body.constructionStaffId, body.debugStaffId].filter(Boolean))];
-      // 人员可来自底表 A5（派生 id），本地 staff 表没有的自动落库（无飞书账号也允许，
-      // 调试个人通知对无账号人员跳过）；只拦本地存在但已停用的。
-      const local = await tx
-        .select({
-          id: staff.id,
-          name: staff.name,
-          status: staff.status,
-        })
-        .from(staff)
-        .where(inArray(staff.id, selected));
-      const localById = new Map(local.map((p) => [p.id, p]));
-      const missing = selected.filter((sid) => !localById.has(sid));
-      const people = [
-        ...local.map((p) => ({ id: p.id, name: p.name })),
-        ...missing.map((sid) => ({ id: sid, name: '' })),
-      ];
-      if (missing.length) {
-        const archive = await this.base.search(
-          'providerContacts',
-          ['姓名', '服务商ID'],
-          undefined,
-          undefined,
-          500,
-        );
-        const byDerivedId = new Map<string, { name: string; providerKey: string }>();
-        for (const r of archive.items ?? []) {
-          const name = text(r.fields['姓名']).trim();
-          const rid = r.record_id || '';
-          if (!name || !rid) continue;
-          byDerivedId.set(uuidKind('staff', rid), { name, providerKey: text(r.fields['服务商ID']).trim() });
-        }
-        // 服务商档案也一并落库，保证 staff.providerId 外键语义完整
-        const providerNames = new Map<string, string>();
-        const providerRows = await this.base.search(
-          'providerArchive',
-          ['服务商名称', '服务商ID'],
-          undefined,
-          undefined,
-          500,
-        );
-        for (const r of providerRows.items ?? []) {
-          const pKey = text(r.fields['服务商ID']).trim() || r.record_id || '';
-          const pName = text(r.fields['服务商名称']).trim();
-          if (pKey && pName && !providerNames.has(pKey)) providerNames.set(pKey, pName);
-        }
-        for (const sid of missing) {
-          const meta = byDerivedId.get(sid);
-          if (!meta)
-            throw new BadRequestException('所选人员不在服务商联系人底表中，请重新选择');
-          const [providerId, providerName] = (() => {
-            const pKey = meta.providerKey;
-            if (!pKey) return [null as string | null, null as string | null];
-            const pid = uuidKind('providers', pKey);
-            return [pid, providerNames.get(pKey) ?? null];
-          })();
-          if (providerId && providerName)
-            await tx
-              .insert(serviceProvider)
-              .values({
-                id: providerId,
-                providerNo: 'BASE-' + meta.providerKey,
-                name: providerName,
-                providerType: 'external',
-              })
-              .onConflictDoNothing();
-          await tx
-            .insert(staff)
-            .values({
-              id: sid,
-              staffNo: 'BASE-' + sid.slice(0, 8),
-              name: meta.name,
-              phone: '-',
-              staffType: 'provider_engineer',
-              providerId,
-              status: 'active',
-            })
-            .onConflictDoNothing();
-          localById.set(sid, { id: sid, name: meta.name, status: 'active' });
-        }
-      }
-      const inactive = selected.filter(
-        (sid) => localById.get(sid)?.status && localById.get(sid)!.status !== 'active',
-      );
-      if (inactive.length)
-        throw new BadRequestException('所选执行人员已停用，请重新选择');
-      const selectedNames = selected.map(
-        (sid) => localById.get(sid)?.name || '',
-      );
+      const resolveFile = (purpose: BriefingPurpose, name: string, label: string) => {
+        if (!name) return '';
+        const file = this.briefingFiles(purpose).find(item => item.name === name);
+        if (!file) throw new BadRequestException(label + '交底资料选项无效，请重新选择');
+        return file.url;
+      };
+      const constructionProjectListUrl = resolveFile('construction', body.constructionProjectList, '施工');
+      const selected = [body.constructionStaffId];
+      const candidates = await this.eligibleExternalStaff();
+      const resolved = new Map<string, ProviderContactCandidate>();
+      for (const selectedId of selected)
+        resolved.set(selectedId, await this.resolveExternalStaff(
+          selectedId,
+          candidates,
+          body.constructionProviderId,
+        ));
+      for (const person of new Map([...resolved.values()].map(person => [person.id, person])).values())
+        await this.materializeExternalStaff(person, tx);
+      const constructionStaffId = resolved.get(body.constructionStaffId)!.id;
+      const selectedNames = selected.map(selectedId => resolved.get(selectedId)!.name);
+      const existingValues = readDeliveryFieldValues(row.deliveryFields);
       const values = {
-        ...readDeliveryFieldValues(row.deliveryFields),
-        constructionStaffId: body.constructionStaffId,
-        debugStaffId: body.debugStaffId,
+        ...existingValues,
+        constructionStaffId,
         constructionChecklistUrl: body.constructionChecklistUrl,
+        constructionProjectListUrl,
+        constructionProjectList: body.constructionProjectList,
       };
       await tx
         .update(ticket)
         .set({
           deliveryFields: values,
           deliveryRevision: body.revision + 1,
-          handlerStaffId: body.constructionStaffId,
+          handlerStaffId: constructionStaffId,
           status: 'pending_construction',
           updatedBy: user,
           updatedAt: new Date(),
@@ -579,7 +633,6 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
             ...latest,
             state: 'complete',
             constructionStaffId: body.constructionStaffId,
-            debugStaffId: body.debugStaffId,
             completedBy: user,
             completedAt: new Date().toISOString(),
           }),
@@ -587,8 +640,13 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           updatedAt: new Date(),
         })
         .where(eq(sysParam.paramKey, key(id)));
-      if (needsDebug && body.debugStaffId)
-        await this.debugNotifications.enqueue(tx, id, body.debugStaffId, user);
+      await this.debugNotifications.enqueueConstructionTransfer(
+        tx,
+        id,
+        constructionStaffId,
+        user,
+        body.revision + 1,
+      );
       await tx
         .insert(ticketLog)
         .values({
@@ -597,12 +655,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           content:
             '服务商确认已回填工单：施工服务商 ' +
             selectedNames[selected.indexOf(body.constructionStaffId)] +
-            (needsDebug && body.debugStaffId
-              ? '；调试服务商 ' + selectedNames[selected.indexOf(body.debugStaffId)]
-              : needsDebug
-                ? '；调试服务商待定'
-                : '；无需调试') +
             '；施工清单已登记' +
+            '；施工交底资料 ' + body.constructionProjectList +
             '；施工节点进入待施工',
           operator: user,
         });
@@ -626,7 +680,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
             text: {
               tag: 'plain_text',
               content:
-                '施工服务商及适用的调试服务商已回填，施工节点待施工。办理时间：' + job.completedAt,
+                '施工服务商及施工资料已回填，施工节点待施工。办理时间：' + job.completedAt,
             },
           },
           {
@@ -635,7 +689,10 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
               {
                 tag: 'button',
                 text: { tag: 'plain_text', content: '查看工单' },
-                url: baseUrl + '/delivery/tickets/' + id,
+                // This card is sent to the provider-confirmation group. Group
+                // members can read the assignment page, while the admin ticket
+                // detail route is intentionally restricted to backend managers.
+                url: baseUrl + '/delivery/provider-assignment/' + id,
               },
             ],
           },

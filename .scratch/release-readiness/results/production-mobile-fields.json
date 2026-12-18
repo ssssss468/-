@@ -1,0 +1,82 @@
+{
+  "home": {
+    "title": "妙搭生成\n\n艾服务\n\n工单服务\n\n创建服务工单，查看和办理我的工单。\n\n创建工单\n填写服务信息，提交新工单\n我的工单\n查看本人任务，继续办理工单",
+    "links": [
+      {
+        "text": "创建工单\n填写服务信息，提交新工单",
+        "href": "/app/app_17jva2s4uvj/delivery/m/create"
+      },
+      {
+        "text": "我的工单\n查看本人任务，继续办理工单",
+        "href": "/app/app_17jva2s4uvj/delivery/m"
+      }
+    ]
+  },
+  "create": {
+    "title": "交付工单 · 艾服务",
+    "labels": [],
+    "selects": [],
+    "fields": [
+      {
+        "id": "fBuildReq",
+        "type": "text",
+        "required": false,
+        "disabled": false
+      },
+      {
+        "id": "fConstructionStart",
+        "type": "datetime-local",
+        "required": false,
+        "disabled": false
+      },
+      {
+        "id": "fConstructionEnd",
+        "type": "datetime-local",
+        "required": false,
+        "disabled": false
+      },
+      {
+        "id": "fDebugReq",
+        "type": "text",
+        "required": false,
+        "disabled": false
+      },
+      {
+        "id": "fAcceptReq",
+        "type": "text",
+        "required": false,
+        "disabled": false
+      },
+      {
+        "id": "fAddress",
+        "type": "text",
+        "required": false,
+        "disabled": false
+      },
+      {
+        "id": "fContact",
+        "type": "text",
+        "required": false,
+        "disabled": false
+      },
+      {
+        "id": "fContactPhone",
+        "type": "tel",
+        "required": false,
+        "disabled": false
+      },
+      {
+        "id": "sheetSearch",
+        "type": "text",
+        "required": false,
+        "disabled": false
+      },
+      {
+        "id": "addressMapKeyword",
+        "type": "text",
+        "required": false,
+        "disabled": false
+      }
+    ]
+  }
+}

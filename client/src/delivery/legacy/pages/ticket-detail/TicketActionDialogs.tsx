@@ -8,7 +8,6 @@ import {
   type CancelTicketRequest,
   type RespondTicketRequest,
   type ReviewRequest,
-  type SurveyConfirmRequest,
 } from '@shared/delivery-source/api.interface';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import {
@@ -40,7 +39,6 @@ import { Textarea } from '@client/src/delivery/legacy/components/ui/textarea';
 import {
   useCancelTicket,
   useConfirmAcceptance,
-  useConfirmSurvey,
   useFollowUpReview,
   useRespondTicket,
 } from './useTicketDetail';
@@ -180,106 +178,6 @@ export const RespondTicketDialog = ({
               </Button>
               <Button type="submit" disabled={respond.isPending}>
                 {respond.isPending ? '提交中…' : '保存记录'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
-      </DialogContent>
-    </Dialog>
-  );
-};
-
-const surveyReviewSchema = z.object({
-  approve: z.enum(['approve', 'reject']),
-  note: z.string(),
-});
-
-type SurveyReviewFormValues = z.infer<typeof surveyReviewSchema>;
-
-export const SurveyReviewDialog = ({
-  ticketId,
-  open,
-  onOpenChange,
-}: ActionDialogProps) => {
-  const confirm = useConfirmSurvey(ticketId);
-  const form = useForm<SurveyReviewFormValues>({
-    resolver: zodResolver(surveyReviewSchema),
-    defaultValues: { approve: 'approve', note: '' },
-  });
-
-  const onSubmit: SubmitHandler<SurveyReviewFormValues> = async (values) => {
-    const note = values.note.trim();
-    const body: SurveyConfirmRequest = {
-      approve: values.approve === 'approve',
-      note: note === '' ? undefined : note,
-    };
-    const submitted = await confirm
-      .mutateAsync(body)
-      .then(() => true)
-      .catch(() => false);
-    if (submitted) onOpenChange(false);
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>勘察审核</DialogTitle>
-          <DialogDescription>
-            审核勘察报告与报价，通过后工单进入交付环节。
-          </DialogDescription>
-        </DialogHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4" noValidate>
-            <FormField
-              control={form.control}
-              name="approve"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>审核结果</FormLabel>
-                  <FormControl>
-                    <RadioGroup
-                      value={field.value}
-                      onValueChange={field.onChange}
-                      className="flex gap-6"
-                    >
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="approve" id="survey-review-approve" />
-                        <Label htmlFor="survey-review-approve" className="font-normal">
-                          通过
-                        </Label>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="reject" id="survey-review-reject" />
-                        <Label htmlFor="survey-review-reject" className="font-normal">
-                          不通过
-                        </Label>
-                      </div>
-                    </RadioGroup>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="note"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>审核意见</FormLabel>
-                  <FormControl>
-                    <Textarea rows={3} placeholder="审核意见，可为空" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                取消
-              </Button>
-              <Button type="submit" disabled={confirm.isPending}>
-                {confirm.isPending ? '提交中…' : '提交审核'}
               </Button>
             </DialogFooter>
           </form>

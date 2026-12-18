@@ -1,0 +1,4 @@
+PASS: contract grouping, project isolation, clause-only, unassigned, filters, pagination, date boundaries, boolean DTO. No writes.
+[Nest] 45324  - 2026/12/16 22:16:37    WARN [ContractResponsibilitiesService] 服务责任索引重建失败，保留上一份完整索引
+[Nest] 45324  - 2026/12/16 22:16:37    WARN [ContractResponsibilitiesService] 服务责任索引重建失败，保留上一份完整索引
+{"baselineOpenMs":363,"baselineRefreshMs":360,"snapshotOpenMs":9,"snapshotRefreshMs":0,"noSnapshotResponseMs":0,"retainedAfterFailure":true}

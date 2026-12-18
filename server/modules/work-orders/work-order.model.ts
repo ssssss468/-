@@ -1,5 +1,6 @@
 import type { VisitContact, WorkCommunication, WorkHistory, WorkMode, WorkPerson, WorkProjectProfile, WorkStage, WorkStatus } from '../../../shared/work-orders';
 import type { DispatchSource } from '@shared/api.interface';
+import type { DispatchDelivery, ExternalDispatch } from './external-dispatch';
 
 export interface StaffIdentity extends WorkPerson { userId: string; openId: string; providerId?: string }
 export interface StoredPhoto { id: string; token: string; name: string; mime: string }
@@ -19,7 +20,11 @@ export interface WorkTask {
   notify?: boolean;
   synced?: string;
   messageId?: string;
+  acceptedCardPending?: boolean;
 }
+export type WorkRatingScores = Record<'attitude' | 'technical' | 'timeliness' | 'clarity', number>;
+export type WorkRating = { score: number; comment: string; ratedAt?: string } &
+  ({ resolved: boolean; scores: WorkRatingScores } | { resolved?: never; scores?: never });
 export interface SiteCheckIn {
   taskId: string;
   at: string;
@@ -56,8 +61,10 @@ export interface WorkOrder {
   tasks: WorkTask[];
   history: WorkHistory[];
   syncedHistory?: number;
+  externalDispatch?: ExternalDispatch;
+  externalDeliveries?: DispatchDelivery[];
   timeline: { status: 'submitted' | 'accepted' | 'in_progress' | 'completed'; at: string; message?: string }[];
-  rating?: { score: number; comment: string };
+  rating?: WorkRating;
   createdAt: string;
   updatedAt: string;
 }
@@ -76,7 +83,7 @@ export interface WorkProject {
   checkInRadius?: number;
 }
 
-export const activeTask = (ticket: WorkOrder) => ticket.tasks.at(-1);
+export const activeTask = (ticket: WorkOrder) => ticket.status === 'unassigned' ? undefined : ticket.tasks.at(-1);
 export function transferMessage(ticket: WorkOrder) {
   const task = activeTask(ticket);
   if (task?.transferMessage) return task.transferMessage;

@@ -1,0 +1,306 @@
+{
+  "at": "2026-12-16T13:00:55.534Z",
+  "releaseId": "7719885539461188634",
+  "commit": "4730e059020801d41fdc4e775bbab8ee29b3860e",
+  "environment": "Desktop Chromium with CDP mobile viewport, formal production APIs and real signed-in identity",
+  "realPhone": false,
+  "passed": 12,
+  "results": [
+    "正式页面删除全部红框节点及技术页脚",
+    "正式成功态隐藏读取信息及重试操作",
+    "正式管理权限仍可创建",
+    "正式页面资源匹配本次release commit",
+    "页面与正式接口同ID工单可见",
+    "正式工单065详情重新读取地址成功",
+    "正式创建表单入口及主要字段保留，未提交",
+    "从创建返回可重新读取正式工单列表",
+    "正式页面320px模拟宽度无整页横向溢出",
+    "正式页面375px模拟宽度无整页横向溢出",
+    "正式页面390px模拟宽度无整页横向溢出",
+    "正式页面414px模拟宽度无整页横向溢出"
+  ],
+  "initial": {
+    "removed": true,
+    "count": 66,
+    "statusHidden": true,
+    "retryHidden": true,
+    "createEnabled": true,
+    "firstCard": "SC-202612-067\n待验收\n项目\n【演示】滨湾广场\n合同\nDOC-202612-046\n服务地址\n广东省深圳市南山区粤海街道科苑南路3331号阿里巴巴大厦\n联系人\n苏柳方【验收派单真实验证，请勿施工】 测试单，请勿联系客户\n创建于 2026/12/16 20:39:25\n查看工单",
+    "rows": [
+      {
+        "id": "4b59ef05-5e3b-4c48-82b8-931bd421d125",
+        "ticketNo": "SC-202612-067"
+      },
+      {
+        "id": "6117f95c-c060-455b-aca4-4c71a29240d1",
+        "ticketNo": "SC-202612-066"
+      },
+      {
+        "id": "d0b3fa9c-8b1b-44e3-8852-13b11d64fdc5",
+        "ticketNo": "SC-202612-065"
+      },
+      {
+        "id": "9f31c945-27e0-4de1-830e-d783c2b7fd72",
+        "ticketNo": "SC-202612-064"
+      },
+      {
+        "id": "0e25751b-0f74-4dee-ab37-b9ce727b37b9",
+        "ticketNo": "SC-202612-063"
+      },
+      {
+        "id": "1106d7ee-1168-4c96-90f0-682ffaf7ddb3",
+        "ticketNo": "SC-202612-062"
+      },
+      {
+        "id": "ba84fbb6-dcbf-4dd2-b714-64de91598c31",
+        "ticketNo": "SC-202612-061"
+      },
+      {
+        "id": "cae47d2d-a953-4915-a8c2-dc0d230badc0",
+        "ticketNo": "SC-202612-060"
+      },
+      {
+        "id": "80f88235-e78d-422a-a084-08236c87c2bc",
+        "ticketNo": "SC-202612-059"
+      },
+      {
+        "id": "d3fd654a-d01e-49b3-9f90-27a4edea3004",
+        "ticketNo": "SC-202612-058"
+      },
+      {
+        "id": "88de5e08-5e27-4576-83a2-360beed46142",
+        "ticketNo": "SC-202612-057"
+      },
+      {
+        "id": "10b4f59e-f213-4cff-8f70-914b6e1c5db0",
+        "ticketNo": "SC-202612-056"
+      },
+      {
+        "id": "403082f3-3968-42bf-9db1-d5d317dc9de2",
+        "ticketNo": "SC-202612-055"
+      },
+      {
+        "id": "b7899c83-b85e-4970-8d73-0a2cf7664e95",
+        "ticketNo": "SC-202612-054"
+      },
+      {
+        "id": "7470bb74-b8eb-410e-82ad-e0cad3a5fd3c",
+        "ticketNo": "SC-202612-053"
+      },
+      {
+        "id": "eecfe30c-8a17-42dd-ad64-aa94b21ad6df",
+        "ticketNo": "SC-202612-051"
+      },
+      {
+        "id": "f773f7e9-6434-4441-9dfc-3c60d6202a41",
+        "ticketNo": "SC-202612-052"
+      },
+      {
+        "id": "99561242-ae9d-4cb3-9a4a-9247699f7643",
+        "ticketNo": "SC-202612-050"
+      },
+      {
+        "id": "f7bb499d-1094-4ea2-abab-9bc34abac775",
+        "ticketNo": "SC-202612-048"
+      },
+      {
+        "id": "fca85115-7b14-4375-9a3f-5b234910b772",
+        "ticketNo": "SC-202612-049"
+      },
+      {
+        "id": "4e5b4a5d-0a69-42b4-9a5d-3e2b2826cb46",
+        "ticketNo": "SC-202612-047"
+      },
+      {
+        "id": "704aa7ac-10f0-4155-ad72-cf17b99a311a",
+        "ticketNo": "SC-202612-045"
+      },
+      {
+        "id": "b571e60e-fa48-496f-aa25-409aab855ed5",
+        "ticketNo": "SC-202612-046"
+      },
+      {
+        "id": "967ce377-e460-4c7f-b356-c4859e82a763",
+        "ticketNo": "SC-202612-044"
+      },
+      {
+        "id": "58b25226-de6a-4e61-9425-2967bb1b619b",
+        "ticketNo": "SC-202612-043"
+      },
+      {
+        "id": "9b8bf754-7fb4-4c4c-9c87-5c19008db84a",
+        "ticketNo": "SC-202612-042"
+      },
+      {
+        "id": "53a829a7-87c5-4f10-88d3-38bfde1628ca",
+        "ticketNo": "SC-202612-041"
+      },
+      {
+        "id": "2215cc9e-3243-4b65-ae9c-a2151e5925a9",
+        "ticketNo": "SC-202612-040"
+      },
+      {
+        "id": "b50f3603-ae39-4cac-a568-336aaa948c88",
+        "ticketNo": "SC-202612-039"
+      },
+      {
+        "id": "667c3b1b-be6f-4e33-ab3a-a04293722580",
+        "ticketNo": "SC-202612-038"
+      },
+      {
+        "id": "f59314a6-cf43-4fc5-9e49-d2be544bd023",
+        "ticketNo": "SC-202612-037"
+      },
+      {
+        "id": "8cf0cf8e-8c6b-4703-8918-46f4d806aae2",
+        "ticketNo": "SC-202612-036"
+      },
+      {
+        "id": "a2f75880-7f00-4ab8-b53a-566ac0cdf30d",
+        "ticketNo": "SC-202612-035"
+      },
+      {
+        "id": "eecc67a3-dd03-4da7-82cf-c94257ff5b4f",
+        "ticketNo": "SC-202612-034"
+      },
+      {
+        "id": "6e185231-b54b-4584-856c-6329b9a55716",
+        "ticketNo": "SC-202612-033"
+      },
+      {
+        "id": "ef8df859-2c47-4ce5-8707-316b785b5611",
+        "ticketNo": "SC-202612-032"
+      },
+      {
+        "id": "83be48da-c60f-4b79-aa69-41dd41cb8793",
+        "ticketNo": "SC-202612-031"
+      },
+      {
+        "id": "c7708111-b248-4a94-bcc6-1d9ffab53b71",
+        "ticketNo": "SC-202612-030"
+      },
+      {
+        "id": "cfc6d9db-74e2-4b84-8b5a-b69263b121db",
+        "ticketNo": "SC-202612-029"
+      },
+      {
+        "id": "9468881f-c2ad-4e30-8f12-fcf05ce75321",
+        "ticketNo": "SC-202612-028"
+      },
+      {
+        "id": "1304843e-7b67-4f17-9394-bacc90061255",
+        "ticketNo": "SC-202612-027"
+      },
+      {
+        "id": "aea1e565-2c46-48d2-89c5-6a43703f7296",
+        "ticketNo": "SC-202612-026"
+      },
+      {
+        "id": "b5473968-a241-4f9e-81bc-55fb2547eba7",
+        "ticketNo": "SC-202612-025"
+      },
+      {
+        "id": "fee83a03-b03f-40e3-ac3a-41448f54e809",
+        "ticketNo": "SC-202612-023"
+      },
+      {
+        "id": "5ca4d15a-fbb0-44d2-bc58-975d57a07219",
+        "ticketNo": "SC-202612-024"
+      },
+      {
+        "id": "d5bb40de-1e8f-4a18-b4b7-84c813951ec4",
+        "ticketNo": "SC-202612-022"
+      },
+      {
+        "id": "6b8e841a-cd99-4feb-a942-1b6861a02a45",
+        "ticketNo": "SC-202612-021"
+      },
+      {
+        "id": "72263140-e64d-4473-b530-6e07653d96ca",
+        "ticketNo": "SC-202612-020"
+      },
+      {
+        "id": "b0c21cf9-8a66-4133-b46b-cf8f16e9a9d4",
+        "ticketNo": "SC-202612-019"
+      },
+      {
+        "id": "17dccdd2-e396-4dd0-bcec-2a260524ce95",
+        "ticketNo": "SC-202612-018"
+      },
+      {
+        "id": "93c5e851-4ff0-4bb5-a05d-36e203d763c0",
+        "ticketNo": "SC-202612-017"
+      },
+      {
+        "id": "131f6def-984b-47dc-8c66-e13f366a8b02",
+        "ticketNo": "SC-202612-015"
+      },
+      {
+        "id": "a525f59d-d27b-4ce8-9238-645278a99c9a",
+        "ticketNo": "SC-202612-014"
+      },
+      {
+        "id": "c4f1d42c-2912-49c0-9c33-d7f7a8d095f1",
+        "ticketNo": "SC-202612-013"
+      },
+      {
+        "id": "0788b418-0c28-45de-8cd8-0715fc56f524",
+        "ticketNo": "SC-202612-012"
+      },
+      {
+        "id": "818a09c2-683a-4ac1-9f55-9d82782aec93",
+        "ticketNo": "SC-202612-011"
+      },
+      {
+        "id": "2d64e712-50fa-4ded-b878-a2628c36d571",
+        "ticketNo": "SC-202612-010"
+      },
+      {
+        "id": "a0a48683-33b9-4429-9c67-8d7fae2a1112",
+        "ticketNo": "SC-202612-009"
+      },
+      {
+        "id": "ab028550-12ca-4c3b-9fab-61c0d4b24826",
+        "ticketNo": "SC-202612-008"
+      },
+      {
+        "id": "05fd95f5-12ea-45e5-965f-a38fcb970075",
+        "ticketNo": "SC-202612-007"
+      },
+      {
+        "id": "c31e983e-d5f1-412a-b37d-0a8e416eb133",
+        "ticketNo": "SC-202612-006"
+      },
+      {
+        "id": "33fdf2bf-b26c-49d6-b0bf-2f470aa9965f",
+        "ticketNo": "SC-202612-005"
+      },
+      {
+        "id": "1d86234b-c554-4d0f-a588-89bd8098fc9b",
+        "ticketNo": "SC-202612-004"
+      },
+      {
+        "id": "f80eec3c-acf6-4c23-8059-63bb69a0a8c8",
+        "ticketNo": "SC-202612-003"
+      },
+      {
+        "id": "788c444a-1114-4be4-9b20-6a732b281435",
+        "ticketNo": "SC-202612-002"
+      },
+      {
+        "id": "6f6781ba-4467-42fb-a46c-7b7a182d7cbc",
+        "ticketNo": "SC-202612-001"
+      }
+    ],
+    "scripts": [
+      "https://lf3-short.ibytedapm.com/slardar/fe/sdk-web/browser.cn.js?bid=apaas_miaoda&globalName=KSlardarWeb",
+      "https://sf3-scmcdn-cn.feishucdn.com/obj/unpkg/byted/performance/0.2.3/dist/performance.iife.js",
+      "https://lf3-cdn-tos.bytescm.com/obj/static/log-sdk/collect/5.1/collect.js",
+      "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/4730e059020801d41fdc4e775bbab8ee29b3860e/client/assets/index-BCNXJSSB.js",
+      "https://lf3-short.ibytedapm.com/slardar/fe/sdk-web/plugins/common-monitors.1.16.10.js"
+    ]
+  },
+  "screenshot": "C:/Users/AZP-G0568/.codex/worktrees/ais-mobile-production-cleanup/aiservice-src/.scratch/mobile-production-cleanup/production-mobile.png",
+  "businessWrites": 0,
+  "notifications": 0
+}

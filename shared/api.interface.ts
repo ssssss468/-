@@ -1,4 +1,6 @@
 export * from './responsibility-model';
+export * from './contract-responsibility';
+export * from './project-creation';
 
 export const ENTITY_KEYS = [
   'projects',
@@ -116,6 +118,7 @@ export interface AppMetadata {
   connected: boolean;
   writesEnabled: boolean;
   demoWritesOnly: boolean;
+  responsibilityBatchCreatesEnabled?: boolean;
 }
 export interface SaveRecordRequest {
   values: Record<string, FieldValue>;
@@ -155,3 +158,4 @@ export interface HandoverResult {
   newRelationId: string;
   completedSteps: string[];
 }
+export type { ContractDocumentChange, ContractOutboundChange, ContractChangePage, ExtractedServiceTerms, ResponsibilitySyncResult } from './responsibility-sync';

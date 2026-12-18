@@ -1,4 +1,4 @@
-import { IsInt, IsObject, IsUUID, Min } from 'class-validator';
+import { IsIn, IsInt, IsObject, IsOptional, IsUUID, Min } from 'class-validator';
 import type {
   ContractDeliverySource,
   ConstructionDispatchResultRequest,
@@ -7,6 +7,7 @@ import type {
 } from '@shared/delivery-source/api.interface';
 
 export class SaveDeliveryFieldsDto implements SaveDeliveryFieldsRequest {
+  @IsOptional() @IsIn(['map', 'text']) addressSource?: 'map' | 'text';
   @IsInt()
   @Min(0)
   revision!: number;

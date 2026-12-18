@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-17",
+  "environment": "local-client-using-production-config-in-memory",
+  "sentSms": false,
+  "checks": [
+    { "action": "QuerySmsTemplate", "httpStatus": 403, "errorCode": "NoPermission" },
+    { "action": "QuerySmsSign", "httpStatus": 403, "errorCode": "NoPermission" }
+  ],
+  "sendSmsPermissionVerified": false,
+  "requesterStaffHasPhone": false,
+  "regressionTestsPassed": 21
+}

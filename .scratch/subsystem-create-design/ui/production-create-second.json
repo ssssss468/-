@@ -1,0 +1,12 @@
+{
+  "at": "2026-12-16T13:16:48.823Z",
+  "text": "创建子系统\n\n子系统已创建\n\n子系统编号：SYS-202612-000002\n\n所属项目：内部测试\n\n停车收费系统 · ACMS\n\n已新增正式档案，软件授权可另行申请。\n\n继续创建\n完成\nClose",
+  "request": {
+    "requestId": "c1558a1b-04b4-4591-8a06-d00039f81a54",
+    "projectId": "reczz28eFeApOiMF",
+    "softwareSystem": "停车收费系统",
+    "softwareType": "ACMS",
+    "solution": "",
+    "note": "【开发验收测试20261216】同项目同软件可建多条验证，不用于正式授权或现场调试"
+  }
+}

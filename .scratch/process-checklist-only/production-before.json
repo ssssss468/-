@@ -1,0 +1,16 @@
+{
+  "at": "2026-12-16T06:27:23.388Z",
+  "ticketId": "0e25751b-0f74-4dee-ab37-b9ce727b37b9",
+  "ticketNo": "SC-202612-063",
+  "page": "/app/app_17jva2s4uvj/delivery/m/work/0e25751b-0f74-4dee-ab37-b9ce727b37b9?category=construction&task=construction",
+  "status": 200,
+  "requirementsReady": true,
+  "budgetError": null,
+  "processItems": 0,
+  "legacyRecordCount": 1,
+  "legacyProgressCount": 0,
+  "scripts": [
+    "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/9456e40e0235da076d167ee3d7adb654cf64e1df/client/assets/index-BUwFhOFW.js"
+  ],
+  "businessWrites": 0
+}

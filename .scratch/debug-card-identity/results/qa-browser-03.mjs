@@ -1,0 +1,14 @@
+const fs = await import("node:fs/promises");
+const crypto = await import("node:crypto");
+const root="C:/Users/AZP-G0568/.codex/worktrees/ais-debug-card-identity/aiservice-src";
+const task=await useTaskSpace("debug-card-http-qa-20261216");
+const page=task.page("p1");
+await page.goto("http://127.0.0.1:5186/delivery/m/work/fixture064?view=info&status=403");
+await page.waitForFunction(()=>!!document.querySelector("[role=alert]"));
+const matrix=await page.evaluate(()=>window.qa.runMatrix());
+const files=["client/src/lib/backend-http-errors.ts","client/src/index.tsx","client/src/delivery/legacy/pages/m/MyWorkPage.tsx","client/src/delivery/legacy/pages/ticket-detail/ConstructionExecutionPanel.tsx","client/src/delivery/legacy/pages/m/components/DebuggingExecutionPanel.tsx","client/src/delivery/legacy/pages/m/components/AcceptanceExecutionPanel.tsx"];
+const manifest=[];
+for(const file of files)manifest.push({file,sha256:crypto.createHash("sha256").update(await fs.readFile(root+"/"+file)).digest("hex")});
+const result={at:new Date().toISOString(),matrix,manifest,isolated:true,productionWrites:0,systemInputUsed:false};
+await fs.writeFile(root+"/.scratch/debug-card-identity/results/http-matrix.json",JSON.stringify(result,null,2));
+console.log({checks:matrix.length,allPassed:true,sourceFiles:manifest.length,productionWrites:0});

@@ -1,0 +1,11 @@
+✔ 正式Base准入选项同步为合法枚举，暂停合作保持暂停与停用，重复同步修正旧镜像 (6.0842ms)
+✔ 存量admitted列表及候选读回approved，既有暂停淘汰状态保持原含义 (4.8846ms)
+✔ 停用列表条件同时包含新disabled与存量inactive，计数分页一致且候选排除二者 (3.4271ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3261.803

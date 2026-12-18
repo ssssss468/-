@@ -1,0 +1,1 @@
+const task=await useTaskSpace('ais-license-department-permission-20261216');const page=task.page('p1');await page.waitForFunction(()=>document.body.innerText.includes('开通权限'),undefined,{timeout:15000});console.log(await page.snapshot());

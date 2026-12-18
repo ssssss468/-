@@ -1,0 +1,13 @@
+{
+  assignmentCases: 9,
+  rolesScoped: true,
+  allStagesShowOwnDebug: true,
+  noDebugHidden: true,
+  upstreamGatesPreserved: true
+}
+{
+  allRoleLifecycleCases: 72,
+  signatureOnlyAfterSubmit: true,
+  draftDoesNotCreateSignature: true,
+  otherRolesHidden: true
+}

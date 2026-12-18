@@ -13,10 +13,13 @@ export interface LicenseItem {
   apply_status_code?: number;
   /** 9527: 有值走飞书审批流，无值走云之家 */
   feishu_flow_id?: string | null;
+  feishu_status?: string | null;
   /** 9527: 后端判定的可办理标记（审核/授权按钮可见性） */
   handel_license_status?: boolean;
   apply_type_code?: number;
   software_type_code?: number;
+  park_code?: string | null;
+  parkcode_backfill?: unknown;
 }
 export interface LicenseList {
   items: LicenseItem[];
@@ -24,7 +27,7 @@ export interface LicenseList {
 }
 export interface LicenseConfiguration {
   readConfigured: boolean;
-  writesEnabled: false;
+  writesEnabled: boolean;
   message: string;
 }
 export interface LicenseOptionData {
@@ -34,6 +37,19 @@ export interface LicenseOptionData {
   resign_type: string[];
   func_list: string[];
   is_dealer: boolean;
+  service_company?: Array<{ name: string }>;
+  service_company_source?: {
+    status: 'ready' | 'unavailable';
+    kind: 'legacy-license-company';
+    checkedAt: string;
+    message: string;
+  };
+}
+
+export interface ServiceCompanyDirectory {
+  source: 'legacy-9527';
+  fetchedAt: string;
+  companies: string[];
 }
 export interface LicenseDetailData {
   [key: string]: unknown;
@@ -62,12 +78,25 @@ export const LICENSE_APPLY_TYPE_FILTER = [
 export const LICENSE_SOFTWARE_TYPE_FALLBACK = [
   { id: 0, name: 'ACMS' },
   { id: 1, name: 'MPGS' },
-  { id: 2, name: 'MQTT / 嵌入式' },
+  { id: 2, name: 'MQTT/嵌入式' },
   { id: 3, name: '智泊云' },
   { id: 4, name: 'PGS' },
   { id: 5, name: 'P600' },
   { id: 6, name: 'P500' },
+  { id: 7, name: '智汇云' },
+  { id: 8, name: '云门禁' },
+  { id: 9, name: 'RPMS' },
+  { id: 10, name: '定制固件三方系统' },
+  { id: 11, name: 'TCP对接三方系统' },
+  { id: 12, name: 'SDK对接三方系统' },
+  { id: 13, name: '本地门禁' },
+  { id: 14, name: '全域管理平台' },
+  { id: 15, name: '城市诱导' },
+  { id: 16, name: '充电平台' },
 ];
+/** 使用已确认的软件编号，不重复追加已包含的云门禁。 */
+export const LICENSE_SOFTWARE_TYPE_KNOWN = LICENSE_SOFTWARE_TYPE_FALLBACK;
+export const normalizeLicenseSoftwareName = (value: string) => value.replace(/\s/g, '').toLowerCase();
 
 /** 注册类型静态兜底（9527 license_reg_type；字典 resign_type 按 index 即 id） */
 export const LICENSE_REG_TYPE_FALLBACK = ['首次注册', '延期', '变更', '特殊注册'];
@@ -130,16 +159,24 @@ export const LICENSE_FINANCE_OPTIONS = [
 /** 非艾支付渠道申请原因（9527 channel_apply_reasons） */
 export const LICENSE_CHANNEL_APPLY_REASONS = [
   { label: '集团指定支付渠道', value: 0 },
-  { label: '私户,开PP支付/小微', value: 1 },
+  { label: '私户，开PP支付/小微', value: 1 },
   { label: '执照问题无法申请艾支付', value: 2 },
   { label: '建行黑名单无法申请艾支付', value: 3 },
-  { label: '智慧岗亭不支持艾支付,申请微信商户', value: 4 },
+  { label: '智慧岗亭不支持艾支付，申请微信商户', value: 4 },
   { label: '客户单方原因使用非艾支付', value: 5 },
-  { label: '其他（备注说明）', value: 6 },
+  { label: '其他（备注具体原因）', value: 6 },
+];
+export const LICENSE_CHANNEL_ADJUST_REASONS = [
+  { label: '开通微信、支付宝无感', value: 0 },
+  { label: '同类商户号切换', value: 1 },
+  { label: '车场复用已有商户号', value: 2 },
+  { label: '关闭支付渠道（非艾支付）', value: 3 },
+  { label: '关闭艾支付', value: 4 },
+  { label: '其他', value: 5 },
 ];
 /** 平台功能互斥：这些功能不允许与其他功能同时申请（9527 testForm） */
 export const LICENSE_FUNC_EXCLUSIVE = [
-  'ACMS/MPGS/RPMS项目上线—点停(2.0)',
+  'ACMS/MPGS/RPMS项目上线一点停(2.0)',
   'ACMS项目上线一点停(3.0)',
   'ACMS项目上线一点停(2.0转3.0)',
   '非艾支付支付服务',
@@ -158,6 +195,7 @@ export const LICENSE_APPLY_STATUS_OPTIONS = [
   { label: '完成', value: 3 },
   { label: '重新提交', value: 4 },
   { label: '拒绝', value: 5 },
+  { label: '撤回', value: 6 },
 ];
 export const LICENSE_STATUS_LABEL: Record<number, string> = {
   0: '待审批',

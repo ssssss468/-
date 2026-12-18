@@ -1,0 +1,217 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "name": "Project is fixed to current task",
+      "passed": true
+    },
+    {
+      "name": "Automatic number replaces name input",
+      "passed": true
+    },
+    {
+      "name": "Dropdown contains 停车收费系统",
+      "passed": true,
+      "evidence": [
+        "停车收费系统",
+        "车位引导系统",
+        "路边停车系统",
+        "人行门禁系统"
+      ]
+    },
+    {
+      "name": "Linked software options for 停车收费系统",
+      "passed": true
+    },
+    {
+      "name": "Dropdown contains 车位引导系统",
+      "passed": true,
+      "evidence": [
+        "停车收费系统",
+        "车位引导系统",
+        "路边停车系统",
+        "人行门禁系统"
+      ]
+    },
+    {
+      "name": "Linked software options for 车位引导系统",
+      "passed": true
+    },
+    {
+      "name": "Dropdown contains 路边停车系统",
+      "passed": true,
+      "evidence": [
+        "停车收费系统",
+        "车位引导系统",
+        "路边停车系统",
+        "人行门禁系统"
+      ]
+    },
+    {
+      "name": "Linked software options for 路边停车系统",
+      "passed": true
+    },
+    {
+      "name": "Dropdown contains 人行门禁系统",
+      "passed": true,
+      "evidence": [
+        "停车收费系统",
+        "车位引导系统",
+        "路边停车系统",
+        "人行门禁系统"
+      ]
+    },
+    {
+      "name": "Linked software options for 人行门禁系统",
+      "passed": true
+    },
+    {
+      "name": "Dropdown contains 车位引导系统",
+      "passed": true,
+      "evidence": [
+        "停车收费系统",
+        "车位引导系统",
+        "路边停车系统",
+        "人行门禁系统"
+      ]
+    },
+    {
+      "name": "Changing system clears old software and blocks incomplete submission",
+      "passed": true
+    },
+    {
+      "name": "Dropdown contains MPGS",
+      "passed": true,
+      "evidence": [
+        "MPGS",
+        "PGS-SCS",
+        "PGS",
+        "P600",
+        "P500"
+      ]
+    },
+    {
+      "name": "Optional solution defaults empty",
+      "passed": true
+    },
+    {
+      "name": "Task form calls only task scoped endpoint",
+      "passed": true
+    },
+    {
+      "name": "Task body uses canonical model and current revision",
+      "passed": true,
+      "evidence": {
+        "requestId": "4114e695-501b-4d71-8e45-bcd02bd4d2eb",
+        "projectId": "recProject",
+        "softwareSystem": "车位引导系统",
+        "softwareType": "MPGS",
+        "solution": "",
+        "note": "隔离页面资料",
+        "revision": 2
+      }
+    },
+    {
+      "name": "Request is persisted before network completion",
+      "passed": true
+    },
+    {
+      "name": "Uncertain failure locks original form",
+      "passed": true
+    },
+    {
+      "name": "Closing uncertain form keeps pending storage",
+      "passed": true
+    },
+    {
+      "name": "Reopen restores software choice and locked request",
+      "passed": true
+    },
+    {
+      "name": "Retry preserves complete request and UUID",
+      "passed": true
+    },
+    {
+      "name": "Created callback selects formal Base reference and number",
+      "passed": true,
+      "evidence": {
+        "id": "base:recFixture2",
+        "recordId": "recFixture2",
+        "name": "SYS-202612-000002",
+        "number": "SYS-202612-000002",
+        "softwareSystem": "车位引导系统",
+        "softwareType": "MPGS",
+        "parkcode": null
+      }
+    },
+    {
+      "name": "Confirmed result clears pending storage",
+      "passed": true
+    },
+    {
+      "name": "Dropdown contains ACMS",
+      "passed": true,
+      "evidence": [
+        "智汇云",
+        "ACMS",
+        "智泊云",
+        "MQTT/嵌入式",
+        "充电平台",
+        "汇泽云",
+        "通通系统",
+        "定制固件三方系统",
+        "TCP对接三方系统",
+        "SDK对接三方系统"
+      ]
+    },
+    {
+      "name": "Both entries share six optional single solution options",
+      "passed": true
+    },
+    {
+      "name": "Different request can create same project with current solution",
+      "passed": true
+    }
+  ],
+  "requests": [
+    {
+      "url": "/api/delivery-migrated/project-association/ticket18/create-subsystem",
+      "body": {
+        "requestId": "4114e695-501b-4d71-8e45-bcd02bd4d2eb",
+        "projectId": "recProject",
+        "softwareSystem": "车位引导系统",
+        "softwareType": "MPGS",
+        "solution": "",
+        "note": "隔离页面资料",
+        "revision": 2
+      },
+      "index": 0
+    },
+    {
+      "url": "/api/delivery-migrated/project-association/ticket18/create-subsystem",
+      "body": {
+        "requestId": "4114e695-501b-4d71-8e45-bcd02bd4d2eb",
+        "projectId": "recProject",
+        "softwareSystem": "车位引导系统",
+        "softwareType": "MPGS",
+        "solution": "",
+        "note": "隔离页面资料",
+        "revision": 2
+      },
+      "index": 1
+    },
+    {
+      "url": "/api/delivery-migrated/project-association/ticket18/create-subsystem",
+      "body": {
+        "requestId": "8e00811d-1735-40ab-9f3b-67d7df39dda7",
+        "projectId": "recProject",
+        "softwareSystem": "停车收费系统",
+        "softwareType": "ACMS",
+        "solution": "充电",
+        "note": "",
+        "revision": 2
+      },
+      "index": 2
+    }
+  ]
+}

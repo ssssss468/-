@@ -1,0 +1,10 @@
+✔ unassociated preparation saves fields and files, reloads history and retries idempotently without execution (34.7414ms)
+✔ formal actions, foreign files, readonly actors and stale versions remain rejected (8.4206ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1340.7927

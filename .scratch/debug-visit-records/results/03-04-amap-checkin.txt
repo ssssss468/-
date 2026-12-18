@@ -1,0 +1,1 @@
+PASS: AMap GCJ02 location, zero/IP rejection, permission failure, server address resolution and failure handling, debugging checkin alignment (schema compat + wiring)

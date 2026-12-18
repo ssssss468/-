@@ -24,7 +24,7 @@ export async function sendWorkPhoto(store: WorkStore, photo: StoredPhoto, res: R
   });
 }
 
-@Controller('api/work-orders')
+@Controller(['api/work-orders', 'openapi/employee/work-orders'])
 @NeedLogin()
 export class WorkOrdersController {
   constructor(private readonly orders: WorkOrdersService) {}
@@ -54,7 +54,7 @@ export class WorkOrdersController {
   @Header('Cache-Control', 'private, no-store')
   async detail(@Req() req: Request, @Param('id') id: string) {
     this.orders.store.ensure();
-    return this.orders.detail(id, await this.actor(req));
+    return this.orders.detail(id, this.actor(req));
   }
 
   @Get(':id/project')
@@ -67,7 +67,7 @@ export class WorkOrdersController {
   @Post(':id/action')
   async action(@Req() req: Request, @Param('id') id: string, @Body() body: WorkAction) {
     this.orders.store.ensure();
-    if (!body || typeof body !== 'object' || !['accept', 'assign', 'contact', 'schedule', 'transferVisit', 'requestExternalVisit', 'assignExternalVisit', 'retryTransferNotification', 'cancelVisit', 'mode', 'checkIn'].includes(body.type))
+    if (!body || typeof body !== 'object' || !['accept', 'assign', 'contact', 'schedule', 'transferVisit', 'requestExternalVisit', 'assignExternalVisit', 'cancelExternalVisit', 'retryTransferNotification', 'cancelVisit', 'mode', 'checkIn'].includes(body.type))
       throw new BadRequestException('工单操作不受支持。');
     return this.orders.action(id, await this.actor(req), body);
   }

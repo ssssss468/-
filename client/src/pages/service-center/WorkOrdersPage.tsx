@@ -38,6 +38,10 @@ function Status({ status, historical, awaitingVisit }: { status: WorkStatus; his
   </span>;
 }
 
+function WorkRequiredMark() {
+  return <span className="work-required-mark" aria-hidden="true">*</span>;
+}
+
 function notice(error: unknown) {
   return getApiErrorMessage(error, error instanceof Error && !('response' in error) ?
     error.message : '操作失败，请稍后重试。');
@@ -135,6 +139,8 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
   const [visitNote, setVisitNote] = useState('');
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
+  const [cancelExternalOpen, setCancelExternalOpen] = useState(false);
+  const [cancelExternalReason, setCancelExternalReason] = useState('');
   const [cause, setCause] = useState('');
   const [solution, setSolution] = useState('');
   const [files, setFiles] = useState<File[]>([]);
@@ -183,7 +189,8 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
       if ('transferred' in updated) {
         const title = label === '派单' ? '工单已派单' :
           label === '申请外派' ? '已交外派协调员' :
-          label === '外派派单' ? '已指派外派上门人员' : '工单已内部转派';
+          label === '外派派单' ? '已指派外派上门人员' :
+          label === '取消外派' ? '外派已取消' : '工单已内部转派';
         if (updated.notification === 'pending') {
           toast.warning(title + '，飞书卡片待发送', {
             id: feedbackId, description: '系统会自动重试，接单人也可从「我的工单」打开。', duration: 10000, closeButton: true,
@@ -202,6 +209,10 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
       } else {
         if (updated.canAccept) acceptanceRequested.current = false;
         client.setQueryData(['work-detail', id, staff], updated);
+        if (label === '取消外派') {
+          setCancelExternalOpen(false);
+          setCancelExternalReason('');
+        }
         if (label === '重试发送') {
           if (updated.transferNotification?.status === 'sent') {
             toast.success('飞书已受理卡片发送', { id: feedbackId, duration: 5000, closeButton: true });
@@ -379,19 +390,31 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
         {(ticket.canAssign || ticket.canHandle || ticket.canAssignExternal || ticket.appointment) && <section className="work-panel">
           <div className="work-section-heading">
             <h2>{coordinating ? '指定外派服务商与人员' : onsite ? '上门处理' : '接单处理'}</h2>
+            {ticket.canCancelExternal && <Button variant="outline" disabled={!!busy} aria-expanded={cancelExternalOpen}
+              onClick={() => setCancelExternalOpen((open) => !open)}>取消外派</Button>}
             {ticket.canAssign && <Button variant="outline" aria-expanded={assigning} disabled={!!busy} onClick={() => setAssigning(!assigning)}>派单</Button>}
           </div>
+          {ticket.canCancelExternal && cancelExternalOpen && <form className="work-form work-resolution-form" onSubmit={(event) => {
+            event.preventDefault();
+            void act('取消外派', { type: 'cancelExternalVisit', reason: cancelExternalReason });
+          }}>
+            <p className="work-muted">取消本次外派及预约。工单退回外派申请人，申请人不可用时转为待分派。</p>
+            <label htmlFor="cancel-external-reason">取消外派说明<WorkRequiredMark /></label>
+            <textarea id="cancel-external-reason" required maxLength={300} rows={2} disabled={!!busy}
+              value={cancelExternalReason} onChange={(event) => setCancelExternalReason(event.target.value)} />
+            <Button type="submit" variant="destructive" disabled={!!busy || !cancelExternalReason.trim()}>确认取消外派</Button>
+          </form>}
           {ticket.canAssign && assigning && <form className="work-form" onSubmit={(event) => {
             event.preventDefault();
             void act('派单', { type: 'assign', staffId: target, reason });
           }}>
             {ticket.candidates.length ? <>
-              <label htmlFor="target">接手人员</label>
+              <label htmlFor="target">接手人员<WorkRequiredMark /></label>
               <select id="target" required value={target} disabled={!!busy} onChange={(event) => setTarget(event.target.value)}>
                 <option value="">请选择</option>
                 {ticket.candidates.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
               </select>
-              <label htmlFor="reason">派单原因</label>
+              <label htmlFor="reason">派单原因<WorkRequiredMark /></label>
               <textarea id="reason" rows={2} required maxLength={300} disabled={!!busy} value={reason} onChange={(event) => setReason(event.target.value)} />
               <Button type="submit" disabled={!!busy || !target || !reason.trim()}>确认派单</Button>
             </> : <p className="work-muted">暂无可指派的在岗服务人员。</p>}
@@ -411,11 +434,11 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
             </div>
             <div className="work-form">
               <p className="work-muted">提交后，这两项会显示在客户 H5，也可先保存沟通进展。</p>
-              <label htmlFor="contact-situation">联系后了解的情况</label>
-              <textarea id="contact-situation" rows={3} maxLength={500} value={communication.situation}
+              <label htmlFor="contact-situation">联系后了解的情况<WorkRequiredMark /></label>
+              <textarea id="contact-situation" required rows={3} maxLength={500} value={communication.situation}
                 onChange={(event) => setSituation(event.target.value)} disabled={!!busy} />
-              <label htmlFor="contact-arrangement">后续安排</label>
-              <textarea id="contact-arrangement" rows={3} maxLength={500} value={communication.arrangement}
+              <label htmlFor="contact-arrangement">后续安排<WorkRequiredMark /></label>
+              <textarea id="contact-arrangement" required rows={3} maxLength={500} value={communication.arrangement}
                 onChange={(event) => setArrangement(event.target.value)} disabled={!!busy} />
               <Button type="button" variant="outline" disabled={!!busy || !communicationReady}
                 onClick={() => act('保存沟通进展', { type: 'contact', communication })}>保存沟通进展</Button>
@@ -462,14 +485,14 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
             void act('取消预约', { type: 'cancelVisit', reason: cancelReason });
           }}>
             <p className="work-muted">取消后工单回到接单处理，可重新预约或改为远程处理。</p>
-            <label htmlFor="cancel-reason">取消原因</label>
+            <label htmlFor="cancel-reason">取消原因<WorkRequiredMark /></label>
             <textarea id="cancel-reason" required rows={2} maxLength={300} value={cancelReason} disabled={!!busy}
               onChange={(event) => setCancelReason(event.target.value)} />
             <Button type="submit" variant="destructive" disabled={!!busy || !cancelReason.trim()}>确认取消预约</Button>
           </form>}
           {ticket.canHandle && appointmentOpen && !transferOpen && <form className="work-form work-resolution-form" onSubmit={saveAppointment}>
             <h3>{ticket.appointment ? '调整上门时间' : '登记上门预约'}</h3>
-            <label htmlFor="visit-time">预约上门时间（北京时间）</label>
+            <label htmlFor="visit-time">预约上门时间（北京时间）<WorkRequiredMark /></label>
             <input id="visit-time" type="datetime-local" required value={visitTime} disabled={!!busy} onChange={(event) => setVisitTime(event.target.value)} />
             <Button type="submit" disabled={!!busy || !visitTime || (!onsite && !communicationReady)}>提交上门预约</Button>
           </form>}
@@ -477,7 +500,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
             <h3>申请外派上门</h3>
             {ticket.externalCoordinator ? <>
               <p className="work-muted">工单将交给 {ticket.externalCoordinator}，由其安排外派服务商和人员。{ticket.appointment ? '提交后原预约将取消。' : ''}</p>
-              <label htmlFor="external-note">外派说明</label>
+              <label htmlFor="external-note">外派说明<WorkRequiredMark /></label>
               <textarea id="external-note" required maxLength={300} rows={3} disabled={!!busy} value={visitNote}
                 onChange={(event) => setVisitNote(event.target.value)} />
               <Button type="submit" disabled={!!busy || !visitNote.trim() || (!onsite && !communicationReady)}>提交外派申请</Button>
@@ -488,7 +511,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
             <p className="work-muted">{ticket.appointment ? '转派后原预约会取消，新处理人接单后重新预约。' :
               '转派后由新处理人接单，并和客户预约上门时间。'}</p>
             {providers.length ? <>
-              {coordinating ? <><label htmlFor="visit-provider">外派服务商</label>
+              {coordinating ? <><label htmlFor="visit-provider">外派服务商<WorkRequiredMark /></label>
               <select id="visit-provider" required value={visitProvider} disabled={!!busy} onChange={(event) => {
                 setVisitProvider(event.target.value);
                 setVisitTarget('');
@@ -496,12 +519,12 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
                 <option value="">请选择服务商</option>
                 {providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
               </select></> : <p className="work-muted">所属服务商 · {selectedProvider?.name}</p>}
-              <label htmlFor="visit-target">上门人员</label>
+              <label htmlFor="visit-target">上门人员<WorkRequiredMark /></label>
               <select id="visit-target" required value={visitTarget} disabled={!!busy || !selectedProvider} onChange={(event) => setVisitTarget(event.target.value)}>
                 <option value="">{selectedProvider ? '请选择上门人员' : '请先选择服务商'}</option>
                 {transferPeople.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
               </select>
-              <label htmlFor="visit-note">{coordinating ? '派单留言（选填）' : '转派说明'}</label>
+              <label htmlFor="visit-note">{coordinating ? '派单留言（选填）' : <>转派说明<WorkRequiredMark /></>}</label>
               <textarea id="visit-note" required={!coordinating} maxLength={300} rows={3} disabled={!!busy} value={visitNote}
                 placeholder="给接单人留言，例如现场情况、待处理事项或注意事项"
                 onChange={(event) => setVisitNote(event.target.value)} />
@@ -520,12 +543,12 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
             {canFinish && !appointmentOpen && !cancelOpen && <form className="work-form work-resolution-form" onSubmit={submit}>
               <h3>填写处理结果</h3>
               <p className="work-muted">问题原因和解决方式会在办结后显示给客户。</p>
-              <label htmlFor="cause">问题原因</label>
+              <label htmlFor="cause">问题原因<WorkRequiredMark /></label>
               <textarea id="cause" required rows={3} maxLength={500} value={cause} disabled={!!busy} onChange={(event) => setCause(event.target.value)} />
-              <label htmlFor="solution">解决方式</label>
+              <label htmlFor="solution">解决方式<WorkRequiredMark /></label>
               <textarea id="solution" required rows={4} maxLength={1000} value={solution} disabled={!!busy} onChange={(event) => setSolution(event.target.value)} />
-              <label htmlFor="work-photo">处理照片{onsite ? '（必填）' : '（选填）'}</label>
-              <div className="work-photo-actions">
+              <div className="work-photo-label" id="work-photo-label">处理照片{onsite ? <><WorkRequiredMark /><span className="sr-only">必填</span></> : '（选填）'}</div>
+              <div className="work-photo-actions" role="group" aria-labelledby="work-photo-label">
                 <label className="work-photo-picker" htmlFor="work-photo"><Camera size={17} />选择照片
                   <input id="work-photo" type="file" accept="image/jpeg,image/png,image/webp,.heic,.heif" multiple disabled={!!busy}
                     onChange={(event) => { if (event.target.files) addFiles(event.target.files); event.target.value = ''; }} />
@@ -604,6 +627,8 @@ function WorkOrdersContent() {
   if (id && isProject) return <WorkProject id={id} staff={staff} back={myOrdersPath + '/' + id + query} />;
   if (id) return <WorkDetail key={id + staff} id={id} staff={staff} back={myOrdersPath + query} />;
   const orders = list.data?.orders ?? [];
+  const counts = { waiting: 0, working: 0, visit: 0, closed: 0 };
+  for (const order of orders) counts[orderTab(order)] += 1;
   const keyword = search.trim().toLowerCase();
   const filtered = orders.filter((order) => orderTab(order) === tab);
   const visible = filtered.filter((order) => !keyword ||
@@ -635,7 +660,8 @@ function WorkOrdersContent() {
                 if (item.value !== 'waiting') next.set('view', item.value);
                 else next.delete('view');
                 return next;
-              })}>{item.label}</Button>)}
+              })}>{item.label}{list.data && item.value !== 'closed' &&
+                <span className="work-filter-count" aria-label={counts[item.value] + ' 张工单'}>{counts[item.value]}</span>}</Button>)}
           </div>
           <label className="work-search">
             <Search size={17} />

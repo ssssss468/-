@@ -1,7 +1,12 @@
+import { debugModeLabel } from '@shared/delivery-source/debug-mode';
 import { ProviderAssignmentService } from './provider-assignment.service';
 import { DebugTaskNotificationService } from './debug-task-notification.service';
 import { AcceptanceExecutionService } from './legacy/modules/ticket/acceptance-execution.service';
-import { associationGroupConfigSchema } from '@shared/delivery-association';
+import { DeliveryFieldsService } from './legacy/modules/ticket/delivery-fields.service';
+import {
+  associationGroupConfigSchema,
+  type AssociationGroupConfig,
+} from '@shared/delivery-association';
 import { DeliveryBotService } from './delivery-bot.service';
 import {
   Injectable,
@@ -11,6 +16,7 @@ import {
   BadRequestException,
   ForbiddenException,
   ConflictException,
+  Optional,
 } from '@nestjs/common';
 import {
   AuthNPaasService,
@@ -21,12 +27,19 @@ import { and, eq, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { DeliveryBaseReader } from './base-reader.service';
-import { text, ids } from '../service-center/base-value';
-import { ticket, contract, sysParam, serviceProject, ticketLog } from './legacy/database/schema';
+import { text, ids, type BaseRow } from '../service-center/base-value';
+import { ticket, contract, sysParam, serviceProject, ticketExecRecord, ticketLog, staff, serviceGrid } from './legacy/database/schema';
 import {
   readDeliveryFieldValues,
   readContractDeliverySource,
+  ACCEPTANCE_REQUIREMENT_LABELS,
+  type DeliveryFieldValues,
 } from '@shared/delivery-source/delivery-fields';
+import { TICKET_STATUS_LABELS, getTicketStatusLabel, type TicketStatus, type DeliveryNode } from '@shared/delivery-source/api.interface';
+import { SubsystemAssociationService } from './legacy/modules/ticket/subsystem-association.service';
+import { debugPreparationMissing, isDebugPreparationComplete, isExternalDebugStaff } from './debug-preparation';
+import { staffForEmployee } from '../employee-auth/employee-actor';
+import { hasDebugExecution } from './debug-readiness.service';
 const CONFIG = 'delivery-project-associator',
   key = (id: string) => 'delivery-project-association:' + id;
 const configSchema = z
@@ -36,8 +49,15 @@ const configSchema = z
     email: z.email(),
   })
   .strict();
+/** 私聊模式：与历史存储结构 {userId,name,email} 完全一致；target:'user' 仅为显式写法，不落库。 */
+const userConfigSchema = configSchema.extend({ target: z.literal('user').optional() });
+type UserConfig = z.infer<typeof configSchema>;
+const setConfigSchema = z.union([associationGroupConfigSchema, userConfigSchema]);
 const initial = { userId: '1879439246345450', name: '苏柳方', email: 'suliufang@akeparking.cn' };
 type Job = {
+  mode?: 'grid-preparation';
+  gridStaffId?: string;
+  gridId?: string;
   attempts?: number;
   nextAttemptAt?: string;
   target?: 'group';
@@ -46,15 +66,22 @@ type Job = {
   name: string;
   email?: string;
   completionCard?: 'sent' | 'failed';
-  state: 'pending' | 'complete';
+  state: 'pending' | 'complete' | 'voided';
+  voidReason?: string;
   card: 'pending' | 'sending' | 'sent' | 'failed';
   messageId?: string;
   cardError?: string;
+  addressSeq?: number;
   projectRecordId?: string;
   completedAt?: string;
   completedBy?: string;
 };
 const baseUrl = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj';
+const operatorInfoInput = z.object({
+  revision: z.number().int().nonnegative(),
+  operatorInfo: z.string().trim().min(1, '请填写运营方/管理方').max(2000, '运营方/管理方最多2000字'),
+}).strict();
+const operatorEditableStatuses = ['pending_project', 'pending_subsystem', 'pending_debug_approval', 'pending_debugging', 'pending_accept', 'accepted', 'appointed'];
 @Injectable()
 export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy {
   private timer?: ReturnType<typeof setInterval>;
@@ -71,7 +98,6 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     this.running = true;
     try {
       const c = await this.config();
-      if (c.target === 'group' ? !c.chatId : !c.email) return;
       const missing = await this.db
         .select()
         .from(ticket)
@@ -88,16 +114,21 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         )
         .limit(100);
       for (const row of rows) {
-        const job = JSON.parse(row.paramValue) as Job;
-        if (job.target === 'group' && c.target !== 'group') continue;
-        if (job.state === 'complete') {
-          if (job.completionCard !== 'sent') await this.refreshCard(row.paramKey.slice(29));
-        } else if (
-          job.card !== 'sent' &&
-          (job.attempts ?? 0) < 5 &&
-          (!job.nextAttemptAt || Date.parse(job.nextAttemptAt) < Date.now())
-        )
-          await this.notify(row.paramKey.slice(29), row.createdBy || '');
+        try {
+          const job = JSON.parse(row.paramValue) as Job;
+          if (job.state === 'voided') continue;
+          if (job.target === 'group' && c.target !== 'group') continue;
+          if (job.state === 'complete') {
+            if (job.completionCard !== 'sent') await this.refreshCard(row.paramKey.slice(29));
+          } else if (
+            job.card !== 'sent' &&
+            (job.attempts ?? 0) < 5 &&
+            (!job.nextAttemptAt || Date.parse(job.nextAttemptAt) < Date.now())
+          )
+            await this.notify(row.paramKey.slice(29), row.createdBy || '');
+        } catch {
+          /* 单个任务异常不阻塞本轮巡检，下一轮继续处理。 */
+        }
       }
     } catch {
       /* Retry state remains persisted for the next cycle. */
@@ -114,6 +145,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     private readonly providers: ProviderAssignmentService,
     private readonly debugNotifications: DebugTaskNotificationService,
     private readonly acceptance: AcceptanceExecutionService,
+    private readonly deliveryFields: DeliveryFieldsService,
+    @Optional() private readonly subsystems?: SubsystemAssociationService,
   ) {}
   async config() {
     const [r] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, CONFIG));
@@ -121,21 +154,41 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     return value.target === 'group' ? value : configSchema.parse(value);
   }
   async setConfig(input: unknown, userId: string) {
-    const value = configSchema.safeParse(input);
+    const value = setConfigSchema.safeParse(input);
     if (!value.success)
-      throw new BadRequestException('请填写指定办理人的姓名、妙搭用户ID和飞书邮箱');
+      throw new BadRequestException(
+        typeof input === 'object' &&
+        input &&
+        'target' in input &&
+        input.target === 'group'
+          ? '请填写机器人群名称与有效群ID（oc_开头）'
+          : '请填写指定办理人的姓名、妙搭用户ID和飞书邮箱',
+      );
+    // 私聊配置沿用原存储结构（不写 target），既有配置数据、待办任务格式与前端设置页均不受影响。
+    let data: AssociationGroupConfig | UserConfig = value.data;
+    if (value.data.target !== 'group') {
+      const user: z.infer<typeof userConfigSchema> = { ...value.data };
+      delete user.target;
+      data = user;
+    }
     await this.db
       .insert(sysParam)
-      .values({ paramKey: CONFIG, paramValue: JSON.stringify(value.data), createdBy: userId })
+      .values({ paramKey: CONFIG, paramValue: JSON.stringify(data), createdBy: userId })
       .onConflictDoUpdate({
         target: sysParam.paramKey,
-        set: { paramValue: JSON.stringify(value.data), updatedBy: userId, updatedAt: new Date() },
+        set: { paramValue: JSON.stringify(data), updatedBy: userId, updatedAt: new Date() },
       });
-    return value.data;
+    return data;
   }
   async queue(id: string, operator: string) {
-    const config = await this.config();
-    const job: Job = { ...config, state: 'pending', card: 'pending' };
+    const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    const gridPreparation = row?.needConstruction && row.dispatchMode !== 'none';
+    const config = gridPreparation ? undefined : await this.config();
+    const values = readDeliveryFieldValues(row?.deliveryFields);
+    const job: Job = gridPreparation
+      ? { mode: 'grid-preparation', gridStaffId: values.projectManagerStaffId, gridId: row.gridId ?? undefined,
+          name: '本单网格员', state: 'pending', card: 'pending' }
+      : { ...config!, state: 'pending', card: 'pending' };
     await this.db
       .insert(sysParam)
       .values({ paramKey: key(id), paramValue: JSON.stringify(job), createdBy: operator })
@@ -150,29 +203,191 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     if (!r) throw new BadRequestException('本工单没有待关联项目任务');
     return JSON.parse(r.paramValue) as Job;
   }
+  /**
+   * 幽灵卡防护：任务对应的工单已删除或已不在待关联项目状态时，把任务标记作废并收回已发卡片，
+   * 返回是否已作废。工单被删除时跳过写日志（日志外键依赖工单存在）。
+   */
+  private async voidIfDoomed(id: string, job: Job, operator = 'system'): Promise<Job> {
+    if (job.state === 'voided') return job;
+    const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    if (row && (row.status === 'pending_project' ||
+      (job.mode === 'grid-preparation' && !['cancelled', 'completed', 'closed'].includes(row.status)))) return job;
+    // 上一次读取待办时，另一请求可能仍在提交项目关联。
+    const latest = await this.job(id);
+    if (latest.state === 'voided' || (row && latest.state === 'complete')) return latest;
+    const reason = !row
+      ? '工单已删除，关联任务自动作废'
+      : `工单已离开待关联项目状态（当前状态：${TICKET_STATUS_LABELS[row.status as TicketStatus] ?? row.status}），关联任务自动作废`;
+    const marked: Job = { ...latest, state: 'voided', voidReason: reason };
+    const claimed = await this.db
+      .update(sysParam)
+      .set({ paramValue: JSON.stringify(marked), updatedBy: operator, updatedAt: new Date() })
+      .where(and(eq(sysParam.paramKey, key(id)), eq(sysParam.paramValue, JSON.stringify(latest))))
+      .returning({ id: sysParam.id });
+    if (!claimed.length) return this.job(id);
+    if (latest.messageId) {
+      try {
+        await this.bot.updateCard(latest.messageId, {
+          header: {
+            template: 'grey',
+            title: { tag: 'plain_text', content: '交付工单：关联任务已作废' },
+          },
+          elements: [
+            {
+              tag: 'div',
+              text: {
+                tag: 'plain_text',
+                content: reason,
+              },
+            },
+          ],
+        });
+        marked.completionCard = 'sent';
+      } catch {
+        /* 卡片收回失败不阻塞作废：任务已标记 voided，不会再补发 */
+      }
+      await this.db
+        .update(sysParam)
+        .set({ paramValue: JSON.stringify(marked), updatedAt: new Date() })
+        .where(eq(sysParam.paramKey, key(id)));
+    }
+    if (row) {
+      await this.db.insert(ticketLog).values({
+        ticketId: id,
+        action: 'project_association_voided',
+        content: reason,
+        operator,
+      });
+    }
+    return marked;
+  }
   private async member(job: Job, user: string) {
+    if (job.mode === 'grid-preparation') {
+      if (!job.gridStaffId) return false;
+      const [person] = await this.db.select().from(staff).where(eq(staff.id, job.gridStaffId));
+      return person?.status === 'active' && person.platformUserId === user;
+    }
     if (job.target !== 'group') return job.userId === user;
     if (!job.chatId) return false;
     const [id] = await this.auth.getBatchLarkUserIds([user]);
     return !!id && (await this.bot.groupMember(job.chatId, id));
   }
-  private async allow(job: Job, user: string, roles: string[]) {
+  private async allow(job: Job, user: string, roles: string[], row?: typeof ticket.$inferSelect) {
     if (
-      !(await this.member(job, user)) &&
-      !roles.some((r) => ['aiservice_admin', 'delivery_manager'].includes(r))
+      (await this.member(job, user)) ||
+      roles.some((r) => ['aiservice_admin', 'delivery_manager'].includes(r))
     )
-      throw new ForbiddenException('仅目标群成员可办理本关联任务');
+      return;
+    if (row && await this.debugAssociationAccess(row, user)) return;
+    throw new ForbiddenException('仅本任务办理人或管理人员可办理关联');
+  }
+  private async debugAssociationAccess(row: typeof ticket.$inferSelect | undefined, user: string) {
+    if (!row || row.ticketType !== 'delivery' || row.dispatchMode === 'none') return false;
+    const values = readDeliveryFieldValues(row.deliveryFields);
+    const assigned = values.debugStaffId || (row.currentNode === 'debugging' ? row.handlerStaffId : null);
+    if (!assigned) return false;
+    const [assignedPerson] = await this.db.select().from(staff)
+      .where(eq(staff.id, assigned)).limit(1);
+    const [actor] = await this.db.select().from(staff)
+      .where(and(staffForEmployee(user), eq(staff.status, 'active'))).limit(1);
+    if (!assignedPerson || !actor) return false;
+    if (actor.id === assigned && !isExternalDebugStaff(assignedPerson)) return true;
+    return isExternalDebugStaff(assignedPerson) && actor.id === values.projectManagerStaffId;
+  }
+  private async hasDebugExecutionRecord(id: string) {
+    const records = await this.db.select({ payload: ticketExecRecord.executionPayload, recordType: ticketExecRecord.recordType })
+      .from(ticketExecRecord)
+      .where(and(eq(ticketExecRecord.ticketId, id), eq(ticketExecRecord.deliveryNode, 'debugging')));
+    return records.some(record => {
+      const payload = record.payload as Record<string, unknown> | null;
+      if (payload?.debugging) return hasDebugExecution(payload);
+      return ['checkin', 'checkout', 'procedure'].includes(record.recordType);
+    });
+  }
+  private async canEditOperator(row: typeof ticket.$inferSelect, user: string, manager: boolean) {
+    const values = readDeliveryFieldValues(row.deliveryFields);
+    if (!debugPreparationMissing(row).includes('运营方/管理方') ||
+      row.ticketType !== 'delivery' || row.dispatchMode === 'none' ||
+      !['project', 'construction', 'debugging'].includes(row.currentNode ?? '') ||
+      !operatorEditableStatuses.includes(row.status) ||
+      await this.hasDebugExecutionRecord(row.id))
+      return false;
+    if (manager) return true;
+    const [actor] = await this.db.select().from(staff)
+      .where(and(staffForEmployee(user), eq(staff.status, 'active'))).limit(1);
+    if (!actor) return false;
+    const assigned = values.debugStaffId || row.handlerStaffId || '';
+    if (!assigned) return false;
+    const [assignedPerson] = await this.db.select().from(staff)
+      .where(eq(staff.id, assigned)).limit(1);
+    return (!!assignedPerson && actor.id === assigned && !isExternalDebugStaff(assignedPerson)) ||
+      (!!assignedPerson && isExternalDebugStaff(assignedPerson) && actor.id === values.projectManagerStaffId);
+  }
+  async authorizeGridTask(id: string, user: string, roles: string[] = []) {
+    const job = await this.job(id);
+    if (job.mode !== 'grid-preparation' || !['pending', 'complete'].includes(job.state))
+      throw new ForbiddenException('本工单未开放网格关联办理');
+    const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    await this.allow(job, user, roles, row);
+    if (!row || row.ticketType !== 'delivery' || !row.needConstruction || row.dispatchMode === 'none' ||
+      ['cancelled', 'completed', 'closed'].includes(row.status))
+      throw new ConflictException('工单当前不可办理网格关联');
+    if ((job.state === 'pending' && (row.status !== 'pending_project' || row.projectId)) ||
+      (job.state === 'complete' && (!row.projectId || !job.projectRecordId)))
+      throw new ConflictException('网格关联待办与工单进度不一致，请核实后重试');
+    if (job.state === 'complete') {
+      const [project] = await this.db.select().from(serviceProject).where(eq(serviceProject.id, row.projectId!));
+      if (!project || project.source !== 'target_base:' + job.projectRecordId)
+        throw new ConflictException('工单项目已变化，请核实网格关联待办');
+    }
+    const values = readDeliveryFieldValues(row.deliveryFields);
+    const manager = await this.deliveryFields.resolveManager(values.province || row.province || '',
+      values.city || row.city || '', values.district || row.district || '', values.town);
+    if (!manager.staffId || manager.staffId !== job.gridStaffId || !manager.gridId)
+      throw new ConflictException('服务地址对应网格员已变化，请联系管理员核实关联待办');
+    return { row, job, gridStaffId: manager.staffId };
+  }
+  async gridReferences(id: string, user: string, roles: string[] = []) {
+    const context = await this.authorizeGridTask(id, user, roles);
+    const grids = await this.db.select().from(serviceGrid)
+      .where(and(eq(serviceGrid.staffId, context.gridStaffId), eq(serviceGrid.status, 'active')));
+    return grids.map(grid => /^BASE-rec[a-zA-Z0-9]+$/.test(grid.gridNo) ? grid.gridNo.slice(5) : '')
+      .filter(Boolean);
+  }
+  async assertGridProject(id: string, user: string, roles: string[], project: BaseRow) {
+    const context = await this.authorizeGridTask(id, user, roles);
+    const references = await this.gridReferences(id, user, roles);
+    const projectGrids = ids(project.fields['所属服务网格']);
+    if (project.fields['演示数据'] === true || projectGrids.length !== 1 ||
+      !references.includes(projectGrids[0]))
+      throw new ForbiddenException('只能关联本人网格内的正式项目');
+    return context;
   }
   async get(id: string, user: string, roles: string[]) {
     const job = await this.job(id);
-    await this.allow(job, user, roles);
     const [r] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    await this.allow(job, user, roles, r);
     const [c] = r?.contractId
       ? await this.db
           .select({ docNo: contract.docNo, title: contract.title })
           .from(contract)
           .where(eq(contract.id, r.contractId))
       : [];
+    const [project] = r?.projectId
+      ? await this.db.select().from(serviceProject).where(eq(serviceProject.id, r.projectId))
+      : [];
+    const liveGridTask = job.mode === 'grid-preparation' && ['pending', 'complete'].includes(job.state) &&
+      !!r && !['cancelled', 'completed', 'closed'].includes(r.status);
+    const associationPermission = liveGridTask && r?.projectId && this.subsystems
+      ? await this.subsystems.preparationPermission(id, user,
+          roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)))
+      : { canEdit: false, lockedReason: '' };
+    const values = readDeliveryFieldValues(r?.deliveryFields);
+    const missingFields = r ? debugPreparationMissing(r) : [];
+    const assigned = values.debugStaffId || (r?.currentNode === 'debugging' ? r.handlerStaffId : '');
+    const [assignedPerson] = assigned ? await this.db.select().from(staff)
+      .where(eq(staff.id, assigned)).limit(1) : [];
+    const operatorRequired = !!r && r.dispatchMode !== 'none';
     return {
       job,
       contractNo: c?.docNo,
@@ -180,13 +395,190 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       ticketNo: r?.ticketNo,
       revision: r?.deliveryRevision,
       projectId: r?.projectId,
+      projectName: project?.name ?? null,
+      projectRecordId: job.projectRecordId ?? null,
+      gridPreparation: job.mode === 'grid-preparation',
+      gridAssociation: job.mode === 'grid-preparation',
+      gridStaffId: job.gridStaffId ?? null,
+      serviceAddress: values.serviceAddress || r?.serviceAddress || '',
+      canAssociateSubsystems: associationPermission.canEdit,
+      subsystemLockedReason: associationPermission.lockedReason,
+      canCreateProject: liveGridTask && job.state === 'pending' && r?.status === 'pending_project',
+      canCreateSubsystem: associationPermission.canEdit,
       canRetry: roles.includes('aiservice_admin'),
-      canComplete: job.state === 'pending' && (await this.member(job, user)),
+      missingFields,
+      operatorRequired,
+      operatorInfo: values.operatorInfo,
+      externalDebugProviderMode: isExternalDebugStaff(assignedPerson),
+      canEditOperator: !!r && await this.canEditOperator(r, user,
+        roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role))),
+      canComplete: job.state === 'pending' && r?.status === 'pending_project' && ((await this.member(job, user)) ||
+        (job.mode === 'grid-preparation' && roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)))),
+    };
+  }
+  async saveOperator(id: string, input: unknown, user: string, manager: boolean) {
+    const parsed = operatorInfoInput.safeParse(input);
+    if (!parsed.success)
+      throw new BadRequestException(parsed.error.issues[0]?.message ?? '运营方/管理方格式不正确');
+    const command = parsed.data;
+    const [before] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    if (!before) throw new BadRequestException('工单不存在');
+    const previousValues = readDeliveryFieldValues(before.deliveryFields);
+    const assigned = previousValues.debugStaffId || (before.currentNode === 'debugging' ? before.handlerStaffId : '');
+    const [assignedPerson] = assigned ? await this.db.select().from(staff)
+      .where(eq(staff.id, assigned)).limit(1) : [];
+    const [actor] = manager ? [] : await this.db.select().from(staff)
+      .where(and(staffForEmployee(user), eq(staff.status, 'active'))).limit(1);
+    const canWrite = manager || (!!actor && !!assignedPerson && (
+      (actor.id === assigned && !isExternalDebugStaff(assignedPerson)) ||
+      (isExternalDebugStaff(assignedPerson) && actor.id === previousValues.projectManagerStaffId)
+    ));
+    if (!canWrite)
+      throw new ForbiddenException('仅本单内部调试人员、项目负责人或管理人员可填写运营方/管理方');
+    await this.db.transaction(async tx => {
+      const [row] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
+      if (!row || row.deliveryRevision !== command.revision || row.ticketType !== 'delivery' ||
+        row.dispatchMode === 'none' || !['project', 'construction', 'debugging'].includes(row.currentNode ?? '') ||
+        !operatorEditableStatuses.includes(row.status))
+        throw new ConflictException('工单已更新或当前不能保存运营方/管理方');
+      if (await this.hasDebugExecutionRecord(id))
+        throw new ConflictException('已有调试执行记录，运营方/管理方仅可查看');
+      const current = readDeliveryFieldValues(row.deliveryFields);
+      const lockedAssigned = current.debugStaffId || row.handlerStaffId || '';
+      if (lockedAssigned !== assigned)
+        throw new ConflictException('调试负责人已变化，请刷新后重试');
+      const values = { ...current, operatorInfo: command.operatorInfo };
+      const updated = await tx.update(ticket).set({
+        deliveryFields: values,
+        deliveryRevision: command.revision + 1,
+        updatedAt: new Date(),
+        updatedBy: user,
+      }).where(and(
+        eq(ticket.id, id),
+        eq(ticket.currentNode, row.currentNode!),
+        eq(ticket.status, row.status),
+        sql`COALESCE(${ticket.deliveryRevision},0)=${command.revision}`,
+      )).returning({ id: ticket.id });
+      if (!updated.length) throw new ConflictException('工单已被其他人修改，请刷新后重试');
+      await tx.insert(ticketLog).values({
+        ticketId: id,
+        action: 'association_operator_info_saved',
+        operator: user,
+        content: '运营方/管理方：' + (previousValues.operatorInfo ? previousValues.operatorInfo.slice(0, 1000) : '未填写') +
+          ' → ' + command.operatorInfo.slice(0, 1000),
+      });
+    });
+    const [saved] = await this.db.select()
+      .from(ticket).where(eq(ticket.id, id)).limit(1);
+    if (saved && saved.currentNode === 'debugging' &&
+      ['pending_subsystem', 'pending_debugging'].includes(saved.status) &&
+      isDebugPreparationComplete(saved)) {
+      const values = readDeliveryFieldValues(saved.deliveryFields);
+      const staffId = values.debugStaffId || saved.handlerStaffId || '';
+      await this.debugNotifications.enqueueExecution(this.db, id, staffId, user, saved.deliveryRevision ?? 0);
+      await this.debugNotifications.deliver(id);
+    }
+    return {
+      success: true,
+      ticketId: id,
+      revision: command.revision + 1,
+      operatorInfo: command.operatorInfo,
+      missingFields: debugPreparationMissing({
+        projectId: saved?.projectId,
+        deliveryFields: { ...previousValues, operatorInfo: command.operatorInfo },
+      }),
+    };
+  }
+  /** 整单查看：办理人（目标群成员/私聊收件人）与管理员可在关联页查看工单全量字段。 */
+  async ticketView(id: string, user: string, roles: string[]) {
+    const job = await this.job(id);
+    const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    await this.allow(job, user, roles, row);
+    if (!row) throw new BadRequestException('工单不存在');
+    const document = await this.deliveryFields.get(id);
+    const values = document.values;
+    const [c] = row.contractId
+      ? await this.db
+          .select({ docNo: contract.docNo, title: contract.title })
+          .from(contract)
+          .where(eq(contract.id, row.contractId))
+      : [];
+    const source = document.source;
+    return {
+      readonlyDetails: document.readonlyDetails,
+      document: {
+        ...document,
+        source: { ...source, erpSource: undefined },
+        values: { ...values, manualSource: undefined, constructionDraft: undefined, acceptanceFiles: [] },
+        surveyAttachments: [],
+      },
+      createdAt: row.createdAt.toISOString(),
+      ticketNo: row.ticketNo,
+      title: row.title,
+      status: row.status,
+      statusLabel: getTicketStatusLabel(row.status, 'delivery', row.currentNode as DeliveryNode | null),
+      currentNode: row.currentNode ?? '',
+      contractNo: c?.docNo ?? '',
+      contractName: c?.title ?? '',
+      salesName: document.salesDisplayName || source.salesName || '',
+      serviceLevel: values.serviceLevel || source.serviceLevel,
+      constructionText: document.needConstruction == null ? '' : document.needConstruction ? '需施工' : '无需施工',
+      debugText: debugModeLabel(document.debugMode),
+      acceptanceText: source?.acceptanceRequirement
+        ? ACCEPTANCE_REQUIREMENT_LABELS[source.acceptanceRequirement]
+        : '',
+      orderNo: values.orderNo,
+      serviceAddress: (values.serviceAddress || row.serviceAddress) ?? '',
+      parkingContact: values.parkingContact,
+      parkingContactPhone: values.parkingContactPhone,
+      operatorInfo: values.operatorInfo,
+      operatorPhone: values.operatorPhone,
+      plannedConstructionStart: values.plannedConstructionStart,
+      plannedConstructionEnd: values.plannedConstructionEnd,
+      projectManager: document.projectManagerName || '',
     };
   }
   async projects(id: string, user: string, roles: string[], keyword: string, cursor?: string) {
-    await this.get(id, user, roles);
+    const context = await this.get(id, user, roles);
     if (keyword.length > 200) throw new BadRequestException('搜索内容过长');
+    if (context.gridPreparation) {
+      const references = await this.gridReferences(id, user, roles);
+      if (cursor && !/^grid:\d+$/.test(cursor)) throw new BadRequestException('项目分页参数无效，请重新查询');
+      const all: BaseRow[] = [];
+      let next: string | undefined;
+      const seen = new Set<string>();
+      if (references.length) {
+        do {
+          const page = await this.base.search('projects',
+            ['项目名称', '详细地址', '所属服务网格', '演示数据'],
+            { conjunction: 'and',
+              conditions: [{ field_name: '演示数据', operator: 'is', value: ['false'] }],
+              children: [{ conjunction: 'or', conditions: references.map(reference => ({
+                field_name: '所属服务网格', operator: 'contains' as const, value: [reference],
+              })) }],
+            }, next, 500);
+          all.push(...(page.items ?? []).filter(project => {
+            const links = ids(project.fields['所属服务网格']);
+            return project.fields['演示数据'] !== true && links.length === 1 && references.includes(links[0]);
+          }));
+          if (!page.has_more) break;
+          if (!page.page_token || seen.has(page.page_token) || all.length >= 5000 || seen.size >= 10)
+            throw new ConflictException('本人网格项目读取不完整，请缩小范围后重试');
+          seen.add(page.page_token);
+          next = page.page_token;
+        } while (next);
+      }
+      const mapped = all.map(project => ({ id: project.record_id!, name: text(project.fields['项目名称']),
+        address: text(project.fields['详细地址']) }));
+      const normalize = (address: string) => address.normalize('NFKC').replace(/[\s，,。.;；、]/g, '').toLowerCase();
+      const serviceAddress = normalize(context.serviceAddress);
+      const suggestions = serviceAddress ? mapped.filter(project => normalize(project.address) === serviceAddress) : [];
+      const filtered = mapped.filter(project => project.name.toLowerCase().includes(keyword.trim().toLowerCase()));
+      const offset = cursor ? Number(cursor.slice(5)) : 0;
+      return { items: filtered.slice(offset, offset + 30), next: offset + 30 < filtered.length ? 'grid:' + (offset + 30) : null,
+        suggestions, suggestedProjectId: suggestions.length === 1 ? suggestions[0].id : null,
+        uniqueMatch: suggestions.length === 1 ? suggestions[0] : null };
+    }
     const page = await this.base.search(
       'projects',
       ['项目名称', '详细地址'],
@@ -209,8 +601,10 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     };
   }
   async notify(id: string, operator: string) {
-    const job = await this.job(id),
-      originalValue = JSON.stringify(job);
+    const current = await this.job(id);
+    const job = current.state === 'voided' ? current : await this.voidIfDoomed(id, current, operator);
+    if (job.state === 'voided') return job;
+    const originalValue = JSON.stringify(job);
     let original = originalValue;
     if (job.target === 'group' && !job.chatId) {
       const c = await this.config();
@@ -236,18 +630,29 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     if (!claimed.length) return this.job(id);
     original = JSON.stringify(leased);
     const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
-    if (!row || row.status !== 'pending_project')
+    if (!row || (row.status !== 'pending_project' && job.mode !== 'grid-preparation'))
       throw new BadRequestException('当前没有待关联项目任务');
     try {
+      let gridReceiver: string | undefined;
+      if (job.mode === 'grid-preparation') {
+        const manager = await this.resolveDebuggingGrid(row, operator);
+        const [person] = await this.db.select().from(staff).where(eq(staff.id, manager.staffId));
+        const [receiver] = await this.auth.getBatchLarkUserIds([person!.platformUserId!]);
+        if (!receiver) throw new BadRequestException('本单网格员尚未绑定可接收飞书通知的账号');
+        Object.assign(job, { gridStaffId: manager.staffId, gridId: manager.gridId,
+          userId: person!.platformUserId, name: person!.name });
+        gridReceiver = receiver;
+      }
       if (job.target === 'group' && !job.chatId)
         throw new BadRequestException('请先配置机器人接收群');
       const data = await this.bot.associationCard(
-        job.target === 'group' ? job.chatId || '' : job.email || '',
+        gridReceiver || (job.target === 'group' ? job.chatId || '' : job.email || ''),
         {
           config: { wide_screen_mode: true },
           header: {
             template: 'blue',
-            title: { tag: 'plain_text', content: '交付工单：请关联合同和项目' },
+            title: { tag: 'plain_text', content: job.mode === 'grid-preparation'
+              ? '交付工单：请关联项目和子系统' : '交付工单：请关联合同和项目' },
           },
           elements: [
             {
@@ -259,7 +664,10 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
                   row.ticketNo +
                   '\n' +
                   row.title +
-                  '\n请从项目档案选择项目，提交后自动回填工单并启动适用节点。',
+                  (job.mode === 'grid-preparation'
+                    ? '\n服务地址：' + (readDeliveryFieldValues(row.deliveryFields).serviceAddress || row.serviceAddress || '') +
+                      '\n请关联本人网格项目和该项目的子系统，无需等待施工派单。'
+                    : '\n请从项目档案选择项目，提交后自动回填工单并启动适用节点。'),
               },
             },
             {
@@ -268,15 +676,15 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
                 {
                   tag: 'button',
                   type: 'primary',
-                  text: { tag: 'plain_text', content: '关联项目' },
+                  text: { tag: 'plain_text', content: job.mode === 'grid-preparation' ? '关联项目和子系统' : '关联项目' },
                   url: baseUrl + '/delivery/associate/' + id,
                 },
               ],
             },
           ],
         },
-        'assoc-' + id,
-        job.target === 'group' ? 'chat_id' : 'email',
+        'assoc-' + id + (job.addressSeq ? ':' + job.addressSeq : ''),
+        gridReceiver ? 'user_id' : job.target === 'group' ? 'chat_id' : 'email',
       );
       job.card = 'sent';
       job.messageId = String(data.message_id ?? '');
@@ -317,17 +725,20 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     });
     return job;
   }
-  async complete(id: string, input: unknown, user: string) {
+  async complete(id: string, input: unknown, user: string, roles: string[] = []) {
     const p = z
       .object({
         projectRecordId: z.string().regex(/^rec[a-zA-Z0-9]+$/),
         revision: z.number().int().nonnegative(),
+        operatorInfo: z.string().trim().max(2000, '运营方/管理方最多2000字').optional(),
       })
       .strict()
       .safeParse(input);
     if (!p.success) throw new BadRequestException('请选择项目档案中的项目');
-    const job = await this.job(id);
-    if (!(await this.member(job, user)))
+    const job = await this.voidIfDoomed(id, await this.job(id), user);
+    if (job.state === 'voided') throw new ConflictException(job.voidReason ?? '关联任务已作废');
+    if (!(await this.member(job, user)) &&
+      !(job.mode === 'grid-preparation' && roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role))))
       throw new ForbiddenException('仅本任务目标群成员可关联项目');
     if (job.state === 'complete') {
       if (job.projectRecordId !== p.data.projectRecordId)
@@ -339,6 +750,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const [project] = await this.base.batchGet('projects', [p.data.projectRecordId]);
     if (!project || !text(project.fields['项目名称']))
       throw new BadRequestException('项目档案不存在，请重新选择');
+    if (job.mode === 'grid-preparation') await this.assertGridProject(id, user, roles, project);
     const hash = createHash('sha256')
         .update('delivery:projects:' + p.data.projectRecordId)
         .digest('hex'),
@@ -354,7 +766,16 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         hash.slice(20, 32);
     const f = project.fields;
     const [pending] = await this.db.select().from(ticket).where(eq(ticket.id, id));
-    const acceptancePlan = !pending.needConstruction && pending.dispatchMode === 'none' ? await this.acceptance.plan(id) : null;
+    if (!pending || pending.status !== 'pending_project' || pending.deliveryRevision !== p.data.revision)
+      throw new ConflictException('工单已更新，请刷新');
+    const needsDirectDebugging = !pending.needConstruction && pending.dispatchMode !== 'none';
+    const operatorRequired = pending.dispatchMode !== 'none';
+    if (operatorRequired && !p.data.operatorInfo?.trim())
+      throw new BadRequestException('请填写运营方/管理方');
+    const debugGrid = needsDirectDebugging ? await this.resolveDebuggingGrid(pending, user) : null;
+    const acceptancePlan = !pending.needConstruction && pending.dispatchMode === 'none'
+      ? await this.acceptance.plan(id)
+      : null;
     await this.db.transaction(async (tx) => {
       const [r] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
       if (!r || r.status !== 'pending_project' || r.deliveryRevision !== p.data.revision)
@@ -402,7 +823,19 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           title: text(f['项目名称']) + ' 交付服务',
           currentNode: node,
           status,
-          handlerStaffId: node === 'debugging' ? values.debugStaffId || null : acceptancePlan?.staffId ?? null,
+          handlerStaffId: debugGrid?.staffId ?? acceptancePlan?.staffId ?? null,
+          deliveryFields: {
+            ...values,
+            ...(r.deliveryFields as Record<string, unknown> | null),
+            ...(debugGrid ? {
+              projectManagerStaffId: debugGrid.staffId,
+              debugStaffId: debugGrid.staffId,
+            } : {}),
+            operatorInfo: operatorRequired ? p.data.operatorInfo!.trim() : '',
+          },
+          ...(debugGrid ? {
+            gridId: debugGrid.gridId,
+          } : {}),
           deliveryRevision: p.data.revision + 1,
           updatedBy: user,
           updatedAt: new Date(),
@@ -419,6 +852,13 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         .where(eq(sysParam.paramKey, key(id)))
         .for('update');
       const latest = JSON.parse(fresh.paramValue) as Job;
+      if (job.mode === 'grid-preparation') {
+        if (latest.mode !== job.mode || latest.gridStaffId !== job.gridStaffId || latest.state !== 'pending')
+          throw new ConflictException('网格关联待办已变化，请刷新后重试');
+        if (!roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)) &&
+          !await this.member(latest, user))
+          throw new ForbiddenException('本网格办理人身份已变化，无法保存');
+      }
       const completed: Job = {
         ...latest,
         state: 'complete',
@@ -431,16 +871,13 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         .set({ paramValue: JSON.stringify(completed), updatedBy: user, updatedAt: new Date() })
         .where(eq(sysParam.paramKey, key(id)));
       if (node === 'acceptance' && acceptancePlan) await this.acceptance.enqueue(tx, id, acceptancePlan, user);
-      if (node === 'debugging')
-        await this.debugNotifications.enqueue(tx, id, values.debugStaffId, user);
       await tx.insert(ticketLog).values({
         ticketId: id,
         action: 'project_association_completed',
-        content: '办理人员完成合同与项目关联，已自动回填工单：' + text(f['项目名称']),
+        content: '办理人员完成合同与项目关联，已回填项目和运营方/管理方：' + text(f['项目名称']),
         operator: user,
       });
     });
-    await this.debugNotifications.deliver(id);
     if (acceptancePlan) await this.acceptance.notify(id);
     await this.refreshCard(id);
     try {
@@ -448,7 +885,37 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     } catch {
       /* Persisted association permits background recovery. */
     }
-    return { success: true, projectId };
+    return { success: true, projectId, revision: p.data.revision + 1 };
+  }
+
+  private async resolveDebuggingGrid(row: typeof ticket.$inferSelect, user: string) {
+    const values = readDeliveryFieldValues(row.deliveryFields);
+    try {
+      const manager = await this.deliveryFields.resolveManager(
+        values.province || row.province || '',
+        values.city || row.city || '',
+        values.district || row.district || '',
+        values.town,
+      );
+      if (!manager.staffId || !manager.gridId)
+        throw new BadRequestException('服务地址未匹配到网格员，请检查服务地址及服务网格');
+      const [person] = await this.db.select().from(staff).where(eq(staff.id, manager.staffId));
+      if (person?.status !== 'active')
+        throw new BadRequestException('匹配到的网格员未启用，请检查服务网格');
+      if (!person.platformUserId)
+        throw new BadRequestException('匹配到的网格员未绑定飞书账号，请先绑定账号');
+      return { staffId: manager.staffId, gridId: manager.gridId };
+    } catch (error) {
+      if (!(error instanceof BadRequestException)) throw error;
+      const reason = error.message + '。处理后请重新提交项目关联。';
+      await this.db.insert(ticketLog).values({
+        ticketId: row.id,
+        action: 'debugging_grid_assignment_blocked',
+        content: reason,
+        operator: user,
+      });
+      throw new BadRequestException(reason);
+    }
   }
   async refreshCard(id: string) {
     const job = await this.job(id);
@@ -457,14 +924,16 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       await this.bot.updateCard(job.messageId, {
         header: {
           template: 'green',
-          title: { tag: 'plain_text', content: '交付工单：项目已关联' },
+          title: { tag: 'plain_text', content: job.mode === 'grid-preparation'
+            ? '交付工单：项目已关联，可继续准备子系统' : '交付工单：项目已关联' },
         },
         elements: [
           {
             tag: 'div',
             text: {
               tag: 'plain_text',
-              content: '项目已回填原工单，适用节点已启动。办理时间：' + job.completedAt,
+              content: (job.mode === 'grid-preparation' ? '项目已回填原工单，请继续关联项目下的正式子系统。办理时间：'
+                : '项目已回填原工单，适用节点已启动。办理时间：') + job.completedAt,
             },
           },
           {
@@ -473,7 +942,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
               {
                 tag: 'button',
                 text: { tag: 'plain_text', content: '查看工单' },
-                url: baseUrl + '/delivery/tickets/' + id,
+                url: baseUrl + '/delivery/associate/' + id,
               },
             ],
           },

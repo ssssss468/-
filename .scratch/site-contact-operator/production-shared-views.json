@@ -1,0 +1,112 @@
+{
+  "at": "2026-12-16T11:11:42.091Z",
+  "release": {
+    "commit_id": "3b0e6291060c99ec43366a7b624e04b60ec694d8",
+    "created_at": "1797419236000",
+    "creator": {
+      "email": "suliufang@akeparking.cn",
+      "username": "苏柳方"
+    },
+    "error_logs": [],
+    "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+    "release_id": "7719856740485991692",
+    "status": "finished",
+    "updated_at": "1797419301000"
+  },
+  "businessWrites": 0,
+  "provider": {
+    "fields": [
+      {
+        "label": "项目名称",
+        "value": "【演示】星河商业中心"
+      },
+      {
+        "label": "销售合同",
+        "value": "AKE-X202612-125"
+      },
+      {
+        "label": "服务等级",
+        "value": "SLA-A"
+      },
+      {
+        "label": "销售员",
+        "value": "柳路"
+      },
+      {
+        "label": "施工要求",
+        "value": "需施工"
+      },
+      {
+        "label": "调试要求",
+        "value": "需调试"
+      },
+      {
+        "label": "验收要求",
+        "value": "—"
+      },
+      {
+        "label": "关联子系统",
+        "value": "尚未关联子系统"
+      },
+      {
+        "label": "预期施工开始时间",
+        "value": "2026-12-16 14:56"
+      },
+      {
+        "label": "预期施工结束时间",
+        "value": "2026-12-30 14:56"
+      },
+      {
+        "label": "施工清单",
+        "value": "点击查看文档"
+      },
+      {
+        "label": "施工交底资料",
+        "value": "智慧停车施工技术交底卡.pdf"
+      },
+      {
+        "label": "调试交底资料",
+        "value": "智慧停车施工技术交底卡.pdf"
+      },
+      {
+        "label": "服务地址",
+        "value": "上海市虹口区北外滩街道上海大厦"
+      },
+      {
+        "label": "经纬度",
+        "value": "121.489948，31.244455"
+      },
+      {
+        "label": "项目负责人",
+        "value": "林达源"
+      },
+      {
+        "label": "运营方/管理方",
+        "value": "11"
+      },
+      {
+        "label": "现场联系人",
+        "value": "11111111111"
+      },
+      {
+        "label": "现场联系人联系方式",
+        "value": "1"
+      }
+    ],
+    "assets": [
+      "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/3b0e6291060c99ec43366a7b624e04b60ec694d8/client/assets/index-Di5gt6zi.js"
+    ],
+    "pass": true,
+    "releaseMatches": true
+  },
+  "association": {
+    "text": "妙搭生成\n艾服务\n项目管理\n项目列表\n子系统管理\n软件授权申请\n服务责任台账\n工单管理\n我的工单\n交付工单\n售后工单\n档案管理\n运营／使用方\n联系人\n服务商\n服务人员\n服务网格\n权限配置\n艾服务工作台\n资料管理\n返回交付工单\n关联合同与项目\n已完成\nSC-202612-064 · 办理人：艾服务｜项目关联群（新）\n销售合同\nAKE-X202612-125 · 宝鼎科技园停车场（增补）\n工单号\nSC-202612-064\n工单标题\n【演示】星河商业中心 交付服务\n工单状态\n待关联子系统\n当前节点\n调试\n销售员\n柳路\n服务等级\nSLA-A\n施工要求\n需施工\n调试要求\n需调试\n验收要求\n—\n预期施工\n2026-12-16T06:56:00.000Z ~ 2026-12-30T06:56:00.000Z\n服务地址\n上海市虹口区北外滩街道上海大厦\n项目负责人\n林达源\n现场联系人\n11111111111 · 1\n运营方/管理方\n11\n\n已关联并自动回填工单。",
+    "fields": [],
+    "assets": [
+      "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/3b0e6291060c99ec43366a7b624e04b60ec694d8/client/assets/index-Di5gt6zi.js"
+    ],
+    "pass": true,
+    "note": "项目关联页以合并文本展示现场联系人及联系方式，沿用原布局，不使用data-detail-field。",
+    "releaseMatches": true
+  }
+}

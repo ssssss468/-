@@ -1,0 +1,44 @@
+const task=await useTaskSpace('调试节点本地验收');
+const page=task.page('p1');
+let checks=0;
+const assert=(ok,label)=>{if(!ok)throw Error(label);checks++;};
+const read=()=>page.evaluate(()=>({values:[...document.querySelectorAll('select')].map(x=>x.value),options:[...document.querySelectorAll('select')].map(x=>[...x.options].map(y=>y.textContent)),text:document.body.innerText,notes:[...document.querySelectorAll('textarea')].map(x=>x.value),buttons:[...document.querySelectorAll('button')].map(x=>({text:x.textContent,disabled:x.disabled})),posts:window.posts,doc:window.doc}));
+let state=await read();assert(state.options[0].join('|')==='请选择|一致|不一致','equipment options');assert(state.options[1].join('|')==='请选择|合格|非我司施工不合格','external options');assert(state.notes.length===2&&state.notes.every(Boolean),'both notes visible');assert(!state.buttons.find(x=>x.text==='完成现场核查').disabled,'completed notes allow task');
+await page.evaluate(()=>[...document.querySelectorAll('button')].find(x=>x.textContent==='保存进度').click());
+await page.waitForFunction(()=>window.doc.revision===1,undefined,{timeout:5000});
+await page.reload();
+state=await read();assert(state.values[0]==='不一致'&&state.values[1]==='非我司施工不合格','select restore');assert(state.notes[0]==='现场增加设备，清单待补齐'&&state.notes[1]==='接线问题已现场整改并记录','notes restore');assert(state.doc.inspectionContext.files[0].filePath==='construction/demo/checklist.pdf','construction evidence stays read only');
+await page.evaluate(()=>{for(const [label,value] of [['设备清单是否一致','一致'],['施工结果','合格']]){const el=[...document.querySelectorAll('label')].find(x=>x.querySelector('span')?.textContent===label).querySelector('select');el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));}});
+await page.waitForFunction(()=>document.querySelectorAll('textarea').length===0,undefined,{timeout:5000});
+state=await read();assert(state.notes.length===0,'normal options hide notes');
+await page.evaluate(()=>[...document.querySelectorAll('button')].find(x=>x.textContent==='完成现场核查').click());
+await page.waitForFunction(()=>window.doc.state.done.includes('inspection'),undefined,{timeout:5000});
+state=await read();assert(!('inconsistentNote'in state.doc.state.draft.values)&&!('abnormalNote'in state.doc.state.draft.values),'normal notes cleared on persistence');
+await page.evaluate(()=>[...document.querySelectorAll('nav button')].find(x=>x.textContent.includes('设备调试')).click());
+await page.waitForFunction(()=>document.body.innerText.includes('车场调试说明'),undefined,{timeout:5000});
+state=await read();assert(state.text.includes('车场调试说明')&&state.text.includes('系统调试说明'),'mixed subsystem descriptions');
+await page.evaluate(()=>[...document.querySelectorAll('nav button')].find(x=>x.textContent.includes('客户培训')).click());
+await page.waitForFunction(()=>document.body.innerText.includes('培训开始时间'),undefined,{timeout:5000});
+await page.evaluate(()=>{for(const [label,value] of [['培训开始时间','2026-12-15T09:00'],['培训结束时间','2026-12-15T10:30']]){const el=[...document.querySelectorAll('label')].find(x=>x.querySelector('span')?.textContent===label).querySelector('input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,value);el.dispatchEvent(new Event('input',{bubbles:true}));}});
+await page.waitForFunction(()=>document.body.innerText.includes('培训时长：90 分钟'),undefined,{timeout:5000});
+state=await read();assert(state.text.includes('培训时长：90 分钟'),'training duration');assert(state.buttons.find(x=>x.text==='完成客户培训').disabled,'missing signature remains blocked');
+for(const scene of ['internal','missing','legacy','unavailable','readonly']){
+ await page.goto('http://127.0.0.1:5187/?scene='+scene);
+ await page.waitForFunction(()=>document.body.innerText.includes('施工检查清单'),undefined,{timeout:5000});
+ state=await read();
+ if(scene==='readonly'){assert(!state.buttons.some(x=>x.text==='保存进度'),'read only no save');assert(state.values.length===0,'read only no select');assert(state.text.includes('施工检查清单.pdf'),'read only evidence visible');continue;}
+ assert(state.options[1].includes('我司施工不合格')===(scene==='internal'),'internal conditional option');
+ await page.evaluate(()=>{for(const [label,value] of [['设备清单是否一致','一致'],['施工结果','合格']]){const el=[...document.querySelectorAll('label')].find(x=>x.querySelector('span')?.textContent===label).querySelector('select');el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));}});
+ await page.waitForFunction(()=>[...document.querySelectorAll('select')].every(x=>x.value),undefined,{timeout:5000});
+ state=await read();const done=state.buttons.find(x=>x.text==='完成现场核查');
+ assert(done.disabled===['missing','unavailable'].includes(scene),scene+' completion gate');
+ if(scene==='missing')assert(state.text.includes('请先由施工服务商在施工节点上传施工检查清单'),'missing reason');
+ if(scene==='legacy')assert(state.text.includes('历史工单未同步施工检查清单'),'legacy reason');
+ if(scene==='unavailable')assert(state.buttons.some(x=>x.text==='重新读取清单'),'read failure retry');
+}
+await page.cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
+await page.goto('http://127.0.0.1:5187/?scene=readonly');
+await page.waitForFunction(()=>document.body.innerText.includes('施工检查清单.pdf'),undefined,{timeout:5000});
+console.log({screenshot:await page.screenshot({path:'C:/Users/AZP-G0568/.codex/worktrees/ais-debugging-nodes/aiservice-src/.scratch/debugging-nodes-alignment/verify/readonly-inspection-mobile-390.png',fullPage:true})});
+console.log({checks,result:'PASS',mode:'ego-browser DOM evaluate and CDP only, no system input'});
+console.log(await page.snapshot());

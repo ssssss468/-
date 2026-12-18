@@ -1,7 +1,13 @@
+import ConstructionReviewPage from './delivery/ConstructionReviewPage';
+import DebuggingReviewPage from './delivery/DebuggingReviewPage';
+import DebuggingTransferPage from './delivery/DebuggingTransferPage';
+import DebuggingAssistAssignmentPage from './delivery/DebuggingAssistAssignmentPage';
+import DebuggingAssistTriggerPage from './delivery/DebuggingAssistTriggerPage';
 
 import ProviderAssignmentPage from './delivery/ProviderAssignmentPage';
 
 import MobileDeliveryHomePage from './delivery/MobileDeliveryHomePage';
+import MobileClientEntryPage from './delivery/MobileClientEntryPage';
 
 import ProjectAssociationPage,{AssociationSettings} from './delivery/ProjectAssociationPage';
 import DeliveryOrdersPage from './delivery/DeliveryOrdersPage';
@@ -31,8 +37,14 @@ import { Navigate } from 'react-router-dom';
 
 const RoutesComponent = () => {
   return (
-    <Routes>
+    <Routes><Route path="delivery/construction-review/:id" element={<ConstructionReviewPage/>}/>
+      <Route path="delivery/debugging-review/:id" element={<DebuggingReviewPage/>}/>
+      <Route path="delivery/debugging-assist/:id/:requestId" element={<DebuggingAssistAssignmentPage/>}/>
+      <Route path="delivery/debugging-assist" element={<DebuggingAssistTriggerPage/>}/>
+      <Route path="delivery/debugging-transfer/:id/:requestId" element={<DebuggingTransferPage/>}/>
       <Route path="delivery/m" element={<DeliveryMobile/>}/>
+      <Route path="delivery/m/start" element={<MobileClientEntryPage/>}/>
+      <Route path="delivery/m/create" element={<MobileDeliveryHomePage initialCreate/>}/>
       <Route path="delivery/m/home" element={<MobileDeliveryHomePage/>}/>
       <Route path="delivery/m/work/:id" element={<DeliveryMobile/>}/>
       <Route path="delivery/m/tickets/:id" element={<DeliveryLegacyMobile/>}/>

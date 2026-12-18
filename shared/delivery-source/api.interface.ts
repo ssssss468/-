@@ -1,6 +1,8 @@
 export * from './debugging-execution';
+export * from './subsystem-association';
 export * from './construction-execution';
 export {
+  editableDeliveryFieldValuesSchema,
   SERVICE_LEVELS,
   ACCEPTANCE_REQUIREMENTS,
   ACCEPTANCE_REQUIREMENT_LABELS,
@@ -76,6 +78,7 @@ export const TICKET_SOURCE_LABELS: Record<TicketSource, string> = {
 export const TICKET_STATUSES = [
   'pending_project',
   'pending_subsystem',
+  'pending_debug_approval',
   'pending_debugging',
   'pending_internal_acceptance',
   'completed',
@@ -96,6 +99,7 @@ export type TicketStatus = (typeof TICKET_STATUSES)[number];
 export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
   pending_project: '待关联项目',
   pending_subsystem: '待关联子系统',
+  pending_debug_approval: '待审批及编码回填',
   pending_debugging: '待调试',
   pending_internal_acceptance: '待内部验收',
   completed: '已完成',
@@ -187,13 +191,9 @@ export const CONTRACT_STATUS_LABELS: Record<ContractStatus, string> = {
   voided: '作废',
 };
 
-export const DEBUG_MODES = ['onsite', 'remote', 'none'] as const;
-export type DebugMode = (typeof DEBUG_MODES)[number];
-export const DEBUG_MODE_LABELS: Record<DebugMode, string> = {
-  onsite: '上门调试',
-  remote: '远程调试',
-  none: '无需调试',
-};
+export { DEBUG_MODES, DEBUG_MODE_LABELS } from './debug-mode';
+import type { DebugMode } from './debug-mode';
+export type { DebugMode } from './debug-mode';
 
 export const WARRANTY_START_RULES = [
   'after_delivery',
@@ -562,6 +562,7 @@ export interface Staff {
   commonLocation: string | null;
   score: number | null;
   busyStatus: BusyStatus | null;
+  platformUserId: string | null;
   status: ActiveStatus;
 }
 
@@ -666,6 +667,7 @@ export interface TicketLogItem {
 }
 
 export interface TicketItem {
+  serviceAddress?: string | null;
   projectManagerName?: string | null;
   salesUserId?: string | null;
   /** ERP 订单销售员姓名（无平台账号时展示姓名）。 */
@@ -1068,6 +1070,8 @@ export const getTicketStatusLabel = (
   if (ticketType === 'delivery') {
     if (['closed', 'pending_follow_up', 'pending_settle'].includes(status)) return '已完成';
     if (currentNode === 'construction') {
+      if (status === 'pending_internal_acceptance') return '待审核';
+      if (status === 'pending_customer_acceptance') return '待施工客户评价';
       if (status === 'in_progress') return '施工中';
       if (['pending_accept', 'accepted', 'appointed'].includes(status)) return '待施工';
     }

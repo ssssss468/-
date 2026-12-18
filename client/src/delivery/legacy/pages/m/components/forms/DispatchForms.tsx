@@ -56,6 +56,8 @@ export const TransferForm = ({ ticketId, staffId, onDone }: ActionFormProps) => 
   const staffs: Staff[] = (staffData ?? []).filter(
     (item: Staff) => item.status === 'active' && item.id !== staffId,
   );
+  const staffUnavailableReason = (item: Staff) =>
+    item.platformUserId ? null : '该人员尚未绑定飞书账号，转派后无法接收通知';
 
   const transferSchema = z
     .object({
@@ -138,8 +140,19 @@ export const TransferForm = ({ ticketId, staffId, onDone }: ActionFormProps) => 
                   </FormControl>
                   <SelectContent>
                     {staffs.map((item: Staff) => (
-                      <SelectItem key={item.id} value={item.id}>
-                        {item.name}
+                      <SelectItem
+                        key={item.id}
+                        value={item.id}
+                        disabled={!!staffUnavailableReason(item)}
+                      >
+                        <span className="block min-w-0">
+                          <span className="block whitespace-normal break-words">{item.name}</span>
+                          {staffUnavailableReason(item) && (
+                            <span className="block text-xs text-muted-foreground">
+                              {staffUnavailableReason(item)}
+                            </span>
+                          )}
+                        </span>
                       </SelectItem>
                     ))}
                   </SelectContent>

@@ -1,7 +1,8 @@
+import { arrivalHistory, correctArrival } from './arrival-time';
 import { z } from 'zod';
 import type { DeliveryFieldDocument } from './delivery-fields';
 export const DEBUGGING_STEPS = [['checkin','签到'],['service','调试服务'],['receipt','验收回单'],['checkout','签退']] as const;
-export const DEBUGGING_TASKS = [['inspection','现场核查'],['devices','设备调试'],['training','客户培训'],['acceptance','验收交付']] as const;
+export const DEBUGGING_TASKS = [['inspection','现场核查'],['devices','设备调试'],['training','客户培训'],['acceptance','客户评价']] as const;
 export type DebuggingTask = (typeof DEBUGGING_TASKS)[number][0];
 export const debugFile = z.object({name:z.string().min(1).max(255),url:z.url().refine(v=>/^https?:\/\//i.test(v)),filePath:z.string().min(1).max(2000)}).strict();
 export const debuggingDraft = z.object({
@@ -9,53 +10,119 @@ export const debuggingDraft = z.object({
   files:z.record(z.string().max(150),z.array(debugFile).max(100)).default({}),
 }).strict();
 export type DebuggingDraft=z.infer<typeof debuggingDraft>;
-export function debugTaskData(task:DebuggingTask,draft:DebuggingDraft):string {
- const keys=task==='inspection'?['equipmentConsistent','inconsistentNote','constructionResult','abnormalNote']:task==='training'?['trainingStart','trainingEnd']:task==='acceptance'?['acceptanceNormal','acceptor','acceptanceAt','acceptanceResult','handoverNote','acceptanceMinutes']:Object.keys(draft.values).filter(k=>k.startsWith('subsystem:'));
- const fileKeys=task==='inspection'?['constructionInspection']:task==='training'?['training']:task==='acceptance'?['acceptance']:Object.keys(draft.files).filter(k=>k==='debugInspection'||k.startsWith('sub:'));
+export interface DebuggingInspectionContext {
+  constructionInternal: boolean;
+  checklistStatus: 'available' | 'missing' | 'legacy' | 'not_applicable' | 'unavailable';
+  files: z.infer<typeof debugFile>[];
+}
+export function debuggingConstructionResults(context?: DebuggingInspectionContext): string[] {
+  return context?.constructionInternal
+    ? ['合格','非我司施工不合格','我司施工不合格']
+    : ['合格','非我司施工不合格'];
+}
+export function debuggingSubsystemDescription(productType: string) {
+  const parking = /停车收费|车场|出入口/.test(productType);
+  return parking
+    ? { label: '车场调试说明', placeholder: '请填写该车场整体调试情况' }
+    : { label: '系统调试说明', placeholder: '请填写该系统整体调试情况' };
+}
+export function debugTaskData(task:DebuggingTask,draft:DebuggingDraft,acceptanceRequirement?:string|null):string {
+ const skipAcceptance=task==='acceptance'&&acceptanceRequirement==='none';
+ const keys=task==='inspection'?['equipmentConsistent',...(draft.values.equipmentConsistent==='不一致'?['inconsistentNote']:[]),'constructionResult',...(['非我司施工不合格','我司施工不合格'].includes(draft.values.constructionResult)?['abnormalNote']:[])]:task==='devices'?Object.keys(draft.values).filter(k=>k.startsWith('subsystem:')):task==='training'?['trainingStart','trainingEnd']:skipAcceptance?[]:['acceptanceNormal','acceptor','acceptanceAt','acceptanceResult','handoverNote','acceptanceMinutes'];
+ const fileKeys=task==='inspection'?['constructionInspection']:task==='training'?['training']:skipAcceptance?[]:task==='acceptance'?['acceptance']:Object.keys(draft.files).filter(k=>k==='debugInspection'||k.startsWith('sub:'));
  return JSON.stringify({values:keys.sort().map(k=>[k,draft.values[k]??'']),files:fileKeys.sort().map(k=>[k,draft.files[k]??[]])});
 }
+const coordinates = {longitude:z.number().min(-180).max(180),latitude:z.number().min(-90).max(90)};
+const travelPunch = z.object({...coordinates,at:z.string(),address:z.string().optional(),source:z.literal('location').optional(),staffId:z.string(),userId:z.string()});
+export type TravelPunch = z.infer<typeof travelPunch>;
+export interface VisitSave {
+  id:string; visitId:string; at:string; savedBy:string; summary:string; draft:DebuggingDraft; done:DebuggingTask[];
+  requestId?:string; requestRevision?:number; savedByUserId:string; requestHash?:string;
+}
+export const visitPoints = {departure:'出发', arrival:'到场', checkout:'签退', returned:'回到驻点'} as const;
+export type VisitPoint = keyof typeof visitPoints;
+const recordKey = {visitId:z.string().min(1).max(100), requestId:z.uuid(), revision:z.number().int().nonnegative()};
+export const makeupInput = z.object({...recordKey, point:z.enum(['departure','arrival','checkout','returned']),
+  actualAt:z.iso.datetime({offset:true}), reason:z.string().trim().min(1).max(1000)}).strict();
+export const hoursInput = z.object({...recordKey, hours:z.number().positive(), note:z.string().trim().min(1).max(1000)}).strict();
+const author = {staffId:z.string(), userId:z.string(), name:z.string(), registeredAt:z.iso.datetime()};
+const makeupRecord = makeupInput.extend({...author, source:z.literal('manual'), originalAt:z.string().nullable(), previousAt:z.string().nullable()});
+export const hoursRecord = hoursInput.extend(author);
+export type AssistHours = z.infer<typeof hoursRecord>;
 export const debuggingState=z.object({
+  deviceTemplates:z.record(z.string(),z.object({softwareSystem:z.string(),photoCategories:z.array(z.string())})).optional(),
   draft:debuggingDraft.default({values:{},files:{}}),
   done:z.array(z.enum(['inspection','devices','training','acceptance'])).default([]),
+  appointmentAt:z.string().nullable().default(null),
   departedAt:z.string().nullable().default(null),
-  returnPunch:z.object({at:z.string(),longitude:z.number(),latitude:z.number(),staffId:z.string(),userId:z.string()}).nullable().default(null),
-  visits:z.array(z.object({departedAt:z.string().nullable().default(null),at:z.string(),longitude:z.number(),latitude:z.number(),staffId:z.string(),userId:z.string(),outAt:z.string().nullable(),outFile:debugFile.nullable(),signFile:debugFile})).default([]),
+  pendingDeparture:z.object({visitId:z.string(),point:travelPunch}).optional(),
+  returnPunch:travelPunch.nullable().default(null),
+  submittedVisitCount:z.number().int().nonnegative().optional(),
+  visits:z.array(z.object({id:z.string().optional(),makeups:z.array(makeupRecord).optional(),arrivalSource:z.enum(['location','manual']).optional(),departure:travelPunch.optional(),checkout:travelPunch.optional(),returned:travelPunch.optional(),arrivalHistory,departedAt:z.string().nullable().default(null),at:z.string(),longitude:z.number().nullable(),latitude:z.number().nullable(),address:z.string().default(''),staffId:z.string(),userId:z.string(),outAt:z.string().nullable(),outFile:debugFile.nullable(),signFile:debugFile.nullable().default(null)})).default([]),
   receiptAt:z.string().nullable().default(null),customerToken:z.string().nullable().default(null),
   customerAt:z.string().nullable().default(null),reviewRequired:z.boolean().nullable().default(null),
   reviewResult:z.enum(['approved','returned']).nullable().default(null),reviewNote:z.string().default(''),
 }).strict();
 export type DebuggingState=z.infer<typeof debuggingState>;
+export function debuggingDraftPreparation(state:DebuggingState):boolean {
+ return !state.visits.length && !state.pendingDeparture && !state.departedAt &&
+   !state.done.length && !state.receiptAt && !state.customerAt && !state.returnPunch;
+}
+export function hasDebugExecutionState(state:DebuggingState):boolean {
+  return !debuggingDraftPreparation(state);
+}
+export function visitIdAt(state:DebuggingState,index:number){return state.visits[index]?.id ?? 'visit-'+(index+1);}
+export type DebugVisit = DebuggingState['visits'][number];
+export function pointTime(visit:DebugVisit, point:VisitPoint):string|null {
+ const manual=visit.makeups?.filter(entry=>entry.point===point).at(-1);
+ if(manual)return manual.actualAt;
+ switch(point){
+  case 'departure': return visit.departure?.at ?? visit.departedAt;
+  case 'arrival': return visit.arrivalHistory?.at(-1)?.arrivalAt ?? visit.at;
+  case 'checkout': return visit.checkout?.at ?? visit.outAt;
+  case 'returned': return visit.returned?.at ?? null;
+ }
+}
+export function lockedVisits(state:DebuggingState){return state.submittedVisitCount ?? (state.reviewResult ? state.visits.length : 0);}
 const revision=z.number().int().nonnegative();
 export const debuggingCommand=z.discriminatedUnion('action',[
-  z.object({action:z.literal('depart'),revision}).strict(),
-  z.object({action:z.literal('return'),revision,longitude:z.number().min(-180).max(180),latitude:z.number().min(-90).max(90)}).strict(),
-  z.object({action:z.literal('sign'),revision,longitude:z.number().min(-180).max(180),latitude:z.number().min(-90).max(90),file:debugFile}).strict(),
-  z.object({action:z.literal('save'),revision,draft:debuggingDraft}).strict(),
-  z.object({action:z.literal('temporary'),revision,draft:debuggingDraft,file:debugFile}).strict(),
+  correctArrival,
+  z.object({action:z.literal('appointment'),revision,appointmentAt:z.string().min(1)}).strict(),
+  z.object({action:z.literal('depart'),revision,...coordinates}).strict(),
+  z.object({action:z.literal('return'),revision,...coordinates,visitId:z.string().optional()}).strict(),
+  z.object({action:z.literal('sign'),revision,longitude:z.number().min(-180).max(180),latitude:z.number().min(-90).max(90),file:debugFile.optional()}).strict(),
+  z.object({action:z.literal('save'),revision,draft:debuggingDraft,summary:z.string().trim().max(4000).optional(),requestId:z.uuid().optional()}).strict(),
+  z.object({action:z.literal('temporary'),revision,...coordinates,draft:debuggingDraft.optional(),file:debugFile}).strict(),
   z.object({action:z.literal('task'),revision,draft:debuggingDraft,task:z.enum(['inspection','devices','training','acceptance'])}).strict(),
   z.object({action:z.literal('receipt'),revision}).strict(),
   z.object({action:z.literal('review'),revision,approve:z.boolean(),note:z.string().trim().max(4000)}).strict(),
 ]);
-export interface DebuggingDocument {ticketId:string;revision:number;status:string;state:DebuggingState;canEdit:boolean;fields:DeliveryFieldDocument;}
-export const DEBUGGING_VALUE_FIELDS:Record<string,{label:string;type?:string;options?:string[]}>={
+export interface DeviceTemplateChange {subsystemId:string;name:string;previous:string[];current:string[];}
+export interface DebuggingDocument {templateChanges?:DeviceTemplateChange[];readiness?:import('./debugging-readiness').DebuggingReadiness;assistHours?:AssistHours[]; assistHoursStaffId?:string; makeupStaffId?:string;saves?:VisitSave[];ticketId:string;revision:number;status:string;currentNode?:string|null;state:DebuggingState;canEdit:boolean;fields:DeliveryFieldDocument;inspectionContext?:DebuggingInspectionContext;}
+export const DEBUGGING_VALUE_FIELDS:Record<string,{label:string;type?:string;options?:string[];placeholder?:string}>={
   equipmentConsistent:{label:'设备清单是否一致',options:['一致','不一致']},
-  inconsistentNote:{label:'不一致说明',type:'textarea'},
+  inconsistentNote:{label:'不一致说明',type:'textarea',placeholder:'请填写现场设备与工单清单不一致的原因'},
   constructionResult:{label:'施工结果',options:['合格','非我司施工不合格','我司施工不合格']},
-  abnormalNote:{label:'异常说明',type:'textarea'},
+  abnormalNote:{label:'异常说明',type:'textarea',placeholder:'请填写施工问题及整改措施'},
   trainingStart:{label:'培训开始时间',type:'datetime-local'},trainingEnd:{label:'培训结束时间',type:'datetime-local'},
   acceptanceNormal:{label:'是否验收正常',options:['是','否']},acceptor:{label:'验收人'},acceptanceAt:{label:'验收时间',type:'datetime-local'},
-  acceptanceResult:{label:'验收结果',type:'textarea'},handoverNote:{label:'移交内容说明',type:'textarea'},acceptanceMinutes:{label:'验收交付时长（分钟）',type:'number'},
+  acceptanceResult:{label:'验收结果',type:'textarea'},handoverNote:{label:'移交内容说明',type:'textarea'},acceptanceMinutes:{label:'客户评价时长（分钟）',type:'number'},
 };
-export function debuggingTaskErrors(task:DebuggingTask,draft:DebuggingDraft,subsystemIds:string[]):string[]{
+export function debuggingTaskErrors(task:DebuggingTask,draft:DebuggingDraft,subsystemIds:string[],acceptanceRequirement?:string|null,context?:DebuggingInspectionContext):string[]{
   const v=draft.values,errors:string[]=[];
   const required=(keys:string[])=>keys.forEach(k=>{if(!v[k]?.trim())errors.push(DEBUGGING_VALUE_FIELDS[k]?.label??k);});
   const file=(key:string,label:string)=>{if(!draft.files[key]?.length)errors.push(label);};
   if(task==='inspection'){
-    required(['equipmentConsistent','constructionResult']);
+    required(['equipmentConsistent']);
     if(!['一致','不一致'].includes(v.equipmentConsistent))errors.push('设备清单是否一致选项');
-    if(!['合格','非我司施工不合格','我司施工不合格'].includes(v.constructionResult))errors.push('施工结果选项');
     if(v.equipmentConsistent==='不一致')required(['inconsistentNote']);
-    if(v.constructionResult!=='合格')required(['abnormalNote']);
+    if(context?.checklistStatus!=='not_applicable'){
+      required(['constructionResult']);
+      if(!(context?debuggingConstructionResults(context):['合格','非我司施工不合格','我司施工不合格']).includes(v.constructionResult))errors.push('施工结果选项');
+      if(['非我司施工不合格','我司施工不合格'].includes(v.constructionResult))required(['abnormalNote']);
+    }
+    if(context?.checklistStatus==='missing'||context?.checklistStatus==='available'&&!context.files.length)errors.push('请先由施工服务商在施工节点上传施工检查清单');
+    if(context?.checklistStatus==='unavailable')errors.push('施工检查清单读取失败，请刷新重试');
   }
   if(task==='devices'){
     file('debugInspection','调试检查清单');if(!subsystemIds.length)errors.push('关联子系统');
@@ -63,14 +130,16 @@ export function debuggingTaskErrors(task:DebuggingTask,draft:DebuggingDraft,subs
   }
   if(task==='training'){
     required(['trainingStart','trainingEnd']);file('training','客户签字培训记录');
+    if((draft.files.training?.length??0)>1)errors.push('客户签字培训记录须为1份');
     if(!Number.isFinite(Date.parse(v.trainingStart))||!Number.isFinite(Date.parse(v.trainingEnd))||Date.parse(v.trainingEnd)<=Date.parse(v.trainingStart))errors.push('培训结束时间须晚于开始时间');
   }
+  if(task==='acceptance'&&acceptanceRequirement==='none')return errors;
   if(task==='acceptance'){
     required(['acceptanceNormal','acceptor','acceptanceAt','acceptanceResult','handoverNote','acceptanceMinutes']);
     file('acceptance','客户签字验收移交单');
     if(v.acceptanceNormal!=='是')errors.push('验收异常须先完成整改');
     if(!Number.isFinite(Date.parse(v.acceptanceAt)))errors.push('验收时间格式');
-    if(!(Number(v.acceptanceMinutes)>0))errors.push('验收交付时长须大于0');
+    if(!(Number(v.acceptanceMinutes)>0))errors.push('客户评价时长须大于0');
   }
   return [...new Set(errors)];
 }

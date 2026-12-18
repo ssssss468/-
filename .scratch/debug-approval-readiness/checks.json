@@ -1,0 +1,70 @@
+{
+  "at": "2026-12-16T08:53:08.760Z",
+  "results": [
+    {
+      "name": "type-client",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "type-server",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "readiness-service",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "lint",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "build-server",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "build-client",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "source-gate",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "readiness-display",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "visit-regression",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "approval-backfill-regression",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "routing-association-regression",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "readiness-independent",
+      "code": 0,
+      "passed": true
+    },
+    {
+      "name": "task-actions",
+      "code": 0,
+      "passed": true
+    }
+  ]
+}

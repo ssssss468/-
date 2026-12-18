@@ -1,0 +1,162 @@
+{
+  "at": "2026-12-16T07:15:01.227Z",
+  "results": [
+    {
+      "label": "403实际重新加载恢复200详情",
+      "url": "http://127.0.0.1:5186/delivery/m/work/fixture064?view=info&status=403",
+      "body": "返回我的工单\n工单详情\n工单详情\n工单号\nSC-ISOLATED-064\n创建时间\n2026-12-16 15:00\n工单标题\n隔离任务\n工单状态\n待施工\n当前节点\n施工\n项目名称\n身份入口隔离项目\n服务地址\n隔离地址\n车场联系人\n待来源系统回填\n车场联系人联系方式\n待来源系统回填\n项目负责人\n待来源系统回填\n服务等级\n待来源系统回填\n施工要求\n待来源系统回填\n调试要求\n待来源系统回填\n验收要求\n待来源系统回填\n预期施工开始时间\n待来源系统回填\n预期施工结束时间\n待来源系统回填\n施工服务商\n已绑定人员\n调试服务商\n已绑定人员\n施工清单\n待来源系统回填\n施工交底资料\n待来源系统回填\n调试交底资料\n待来源系统回填\n关联子系统\n待来源系统回填\n已提交记录\n\n暂无已提交记录\n\n查看任务",
+      "errors": [],
+      "requests": [
+        {
+          "url": "/api/delivery-migrated/mobile-work/fixture064",
+          "method": "get",
+          "status": 403
+        },
+        {
+          "url": "/api/delivery-migrated/mobile-work/fixture064",
+          "method": "get",
+          "status": 200
+        }
+      ],
+      "successToasts": []
+    },
+    {
+      "label": "本人200列表及调试任务",
+      "url": "http://127.0.0.1:5186/delivery/m?status=200",
+      "body": "我的工单\n共 1 条\n任务类型\n全部\n施工任务\n调试任务\n验收任务\n任务状态\n请先选任务类型\n筛选\n身份入口隔离项目\n\nSC-ISOLATED-064\n\n隔离地址\n\n调试任务\n待施工完成后办理\n查看详情\n查看任务",
+      "errors": [],
+      "requests": [
+        {
+          "url": "/api/delivery-migrated/mobile-work",
+          "method": "get",
+          "status": 200
+        }
+      ],
+      "successToasts": []
+    },
+    {
+      "label": "真实列表查看详情链接",
+      "url": "http://127.0.0.1:5186/delivery/m/work/fixture064?category=construction&view=info",
+      "body": "返回我的工单\n工单详情\n工单详情\n工单号\nSC-ISOLATED-064\n创建时间\n2026-12-16 15:00\n工单标题\n隔离任务\n工单状态\n待施工\n当前节点\n施工\n项目名称\n身份入口隔离项目\n服务地址\n隔离地址\n车场联系人\n待来源系统回填\n车场联系人联系方式\n待来源系统回填\n项目负责人\n待来源系统回填\n服务等级\n待来源系统回填\n施工要求\n待来源系统回填\n调试要求\n待来源系统回填\n验收要求\n待来源系统回填\n预期施工开始时间\n待来源系统回填\n预期施工结束时间\n待来源系统回填\n施工服务商\n已绑定人员\n调试服务商\n已绑定人员\n施工清单\n待来源系统回填\n施工交底资料\n待来源系统回填\n调试交底资料\n待来源系统回填\n关联子系统\n待来源系统回填\n已提交记录\n\n暂无已提交记录\n\n查看任务",
+      "errors": [],
+      "requests": [
+        {
+          "url": "/api/delivery-migrated/mobile-work",
+          "method": "get",
+          "status": 200
+        },
+        {
+          "url": "/api/delivery-migrated/mobile-work/fixture064",
+          "method": "get",
+          "status": 200
+        }
+      ],
+      "successToasts": []
+    },
+    {
+      "label": "HTTP404任务详情可解释错误",
+      "url": "http://127.0.0.1:5186/delivery/m/work/fixture064?view=info&status=404",
+      "body": "返回我的工单\n工单详情\n工单不存在 重新加载",
+      "errors": [],
+      "requests": [
+        {
+          "url": "/api/delivery-migrated/mobile-work/fixture064",
+          "method": "get",
+          "status": 404
+        }
+      ],
+      "successToasts": []
+    },
+    {
+      "label": "HTTP500任务详情可解释错误",
+      "url": "http://127.0.0.1:5186/delivery/m/work/fixture064?view=info&status=500",
+      "body": "返回我的工单\n工单详情\n服务暂不可用，请稍后重试 重新加载",
+      "errors": [],
+      "requests": [
+        {
+          "url": "/api/delivery-migrated/mobile-work/fixture064",
+          "method": "get",
+          "status": 500
+        }
+      ],
+      "successToasts": []
+    },
+    {
+      "label": "实际construction执行组件403",
+      "url": "http://127.0.0.1:5186/delivery/m/work/fixture064?screen=construction&status=403",
+      "body": "未获分配本工单任务\n\n重试",
+      "errors": [],
+      "requests": [
+        {
+          "url": "/api/delivery-migrated/construction/tickets/fixture064",
+          "method": "get",
+          "status": 403
+        }
+      ],
+      "successToasts": []
+    },
+    {
+      "label": "实际debugging执行组件403",
+      "url": "http://127.0.0.1:5186/delivery/m/work/fixture064?screen=debugging&status=403",
+      "body": "未获分配本工单任务\n\n重试",
+      "errors": [],
+      "requests": [
+        {
+          "url": "/api/delivery-migrated/debugging/tickets/fixture064",
+          "method": "get",
+          "status": 403
+        }
+      ],
+      "successToasts": []
+    },
+    {
+      "label": "实际acceptance执行组件403",
+      "url": "http://127.0.0.1:5186/delivery/m/work/fixture064?screen=acceptance&status=403",
+      "body": "未获分配本工单任务",
+      "errors": [],
+      "requests": [
+        {
+          "url": "/api/delivery-migrated/acceptance/tickets/fixture064",
+          "method": "get",
+          "status": 403
+        }
+      ],
+      "successToasts": []
+    },
+    {
+      "label": "实际验收暂存403拒绝成功回调",
+      "url": "http://127.0.0.1:5186/delivery/m/work/fixture064?screen=acceptance&status=200",
+      "body": "验收资料提交\n\n未完成\n\n提交成功后标记完成，上传附件或暂存不会完成节点。\n\n工单号\nSC-ISOLATED-064\n项目名称\n身份入口隔离项目\n验收要求\n线上验收\n验收办理人\n隔离验收人\n节点状态\n待验收\n验收附件 *\n\n尚未上传验收附件\n\n备注\n暂存\n提交\n未获分配本工单任务",
+      "errors": [],
+      "requests": [
+        {
+          "url": "/api/delivery-migrated/acceptance/tickets/fixture064",
+          "method": "get",
+          "status": 200
+        },
+        {
+          "url": "/api/delivery-migrated/acceptance/tickets/fixture064",
+          "method": "post",
+          "status": 403
+        }
+      ],
+      "successToasts": []
+    },
+    {
+      "label": "未安装修复时复现原始filter崩溃",
+      "url": "http://127.0.0.1:5186/delivery/m/work/fixture064?status=403&guard=off",
+      "body": "GLOBAL RENDER ERROR: Cannot read properties of undefined (reading 'filter')",
+      "errors": [
+        "Cannot read properties of undefined (reading 'filter')"
+      ],
+      "requests": [
+        {
+          "url": "/api/delivery-migrated/mobile-work/fixture064",
+          "method": "get",
+          "status": 403
+        }
+      ],
+      "successToasts": []
+    }
+  ]
+}

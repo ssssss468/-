@@ -1,5 +1,7 @@
+import { arrivalHistory, correctArrival } from './arrival-time';
 import { briefingState } from './briefing';
 import { z } from 'zod';
+import { budgetItem, type BudgetItem } from './construction-budget-checklist';
 
 const attachment = z
   .object({
@@ -33,23 +35,64 @@ export const constructionDraftSchema = z
   })
   .strict();
 export type ConstructionDraft = z.infer<typeof constructionDraftSchema>;
+export const constructionCustomerEvaluationSchema = z.object({
+  comment: z.string().trim().max(4000).default(''),
+  acceptanceNormal: z.enum(['', '是', '否']).default(''),
+  acceptor: z.string().trim().max(255).default(''),
+  acceptanceAt: z.string().trim().max(100).default(''),
+  acceptanceResult: z.string().trim().max(4000).default(''),
+  handoverNote: z.string().trim().max(4000).default(''),
+  acceptanceMinutes: z.string().trim().max(20).default(''),
+}).strict();
+export type ConstructionCustomerEvaluation = z.infer<typeof constructionCustomerEvaluationSchema>;
+const constructionReviewSchema = z.object({
+  result: z.enum(['pending', 'approved', 'rejected']),
+  reason: z.string().default(''),
+  reviewer: z.string().nullable().default(null),
+  at: z.string().nullable().default(null),
+});
+export const constructionReviewHistorySchema = z.object({
+  submittedAt: z.string(),
+  changedAt: z.string(),
+  operator: z.string(),
+  previous: constructionReviewSchema.nullable(),
+  next: constructionReviewSchema,
+});
 export const constructionStateSchema = z
   .object({
+    review: constructionReviewSchema.nullable().default(null),
+    reviewHistory: z.array(constructionReviewHistorySchema).default([]),
     briefing: briefingState.default(() => briefingState.parse({})),
     draft: constructionDraftSchema.default(() => constructionDraftSchema.parse({})),
+    draftSaves: z.array(z.object({
+      savedAt: z.string(),
+      revision: z.number().int().nonnegative(),
+      draft: constructionDraftSchema,
+    })).default([]),
+    arrivalHistory,
+    submittedBudget: z.array(budgetItem).optional(),
+    submissions: z.array(z.object({
+      submittedAt: z.string(),
+      sourceUrl: z.string(),
+      budget: z.array(budgetItem),
+      draft: constructionDraftSchema,
+      review: constructionReviewSchema,
+    })).default([]),
     signIn: z
       .object({
         time: z.string(),
         longitude: z.number(),
         latitude: z.number(),
-        address: z.string(),
+        address: z.string().default(''),
       })
       .nullable()
       .default(null),
     submittedAt: z.string().nullable().default(null),
+    checklistPolicyVersion: z.literal(1).optional(),
     completedAt: z.string().nullable().default(null),
     customerToken: z.string().nullable().default(null),
     customerReceivedAt: z.string().nullable().default(null),
+    customerEvaluation: constructionCustomerEvaluationSchema.nullable().default(null),
     progress: z
       .array(z.object({ time: z.string(), pct: z.number(), note: z.string(), reason: z.string() }))
       .default([]),
@@ -57,6 +100,7 @@ export const constructionStateSchema = z
   .strict();
 export type ConstructionState = z.infer<typeof constructionStateSchema>;
 export const constructionCommandSchema = z.discriminatedUnion('action', [
+  correctArrival,
   z.object({action:z.literal('qr'),revision:z.number().int().nonnegative()}).strict(),
   z
     .object({
@@ -87,7 +131,7 @@ export interface ConstructionRequirement {
   label: string;
   min: number;
   max: number;
-  stage: 'execution' | 'finish';
+  stage: 'execution' | 'process' | 'finish';
 }
 export interface ConstructionDocument {
   ticketId: string;
@@ -95,30 +139,34 @@ export interface ConstructionDocument {
   appointmentAt: string | null;
   state: ConstructionState;
   needsCustomer: boolean;
+  customerIncludesAcceptance?: boolean;
   requirementsReady: boolean;
   requirements: ConstructionRequirement[];
+  budgetItems: BudgetItem[];
+  budgetError?: string;
 }
 export const CONSTRUCTION_STEPS = [
   ['appointment', '预约上门'],
   ['sign', '签到'],
-  ['execution', '施工影像'],
+  ['execution', '施工前影像'],
+  ['process', '施工过程影像'],
   ['finish', '完工影像'],
-  ['customer', '验收'],
+  ['customer', '客户评价'],
 ] as const;
 export type ConstructionStep = (typeof CONSTRUCTION_STEPS)[number][0];
 export const CONSTRUCTION_BASE_REQUIREMENTS: ConstructionRequirement[] = [
   { key: 'before', label: '施工前现场现状图', min: 1, max: 2, stage: 'execution' },
-  { key: 'material', label: '施工材料图', min: 4, max: 8, stage: 'execution' },
-  { key: 'process', label: '施工过程图', min: 4, max: 6, stage: 'execution' },
-  { key: 'wiring', label: '接线图（一体机/PMS/道闸）', min: 1, max: 2, stage: 'execution' },
   { key: 'panorama', label: '现场全景照', min: 1, max: 2, stage: 'finish' },
   { key: 'front', label: '设备正面照', min: 4, max: 4, stage: 'finish' },
   { key: 'angle', label: '设备左右45°照', min: 4, max: 4, stage: 'finish' },
   { key: 'route', label: '完工线路走向图', min: 1, max: 1, stage: 'finish' },
+  { key: 'checklist', label: '施工检查清单', min: 1, max: 2, stage: 'finish' },
 ];
 export interface CustomerAcceptanceView {
   ticketNo: string;
   projectName: string | null;
   receivedAt: string | null;
   ready?: boolean;
+  includesAcceptance?: boolean;
+  evaluation?: ConstructionCustomerEvaluation | null;
 }

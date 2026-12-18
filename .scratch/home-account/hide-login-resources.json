@@ -1,0 +1,60 @@
+{
+  "release": "7720157926724766982",
+  "commit": "fbbe425ac648f6df345a7d7e80bb2c0154876234",
+  "rows": [
+    {
+      "app": "app_17jva2s4uvj",
+      "status": 200,
+      "assets": [
+        {
+          "path": "/app_17jva2s4uvj/fbbe425ac648f6df345a7d7e80bb2c0154876234/client/assets/polyfills.js",
+          "status": 200,
+          "logout": false,
+          "account": false,
+          "signedOut": false
+        },
+        {
+          "path": "/obj/unpkg/byted/performance/0.2.3/dist/performance.iife.js",
+          "status": 200,
+          "logout": false,
+          "account": false,
+          "signedOut": false
+        },
+        {
+          "path": "/app_17jva2s4uvj/fbbe425ac648f6df345a7d7e80bb2c0154876234/client/assets/index-CSfpEQDi.js",
+          "status": 200,
+          "logout": true,
+          "account": true,
+          "signedOut": true
+        }
+      ]
+    },
+    {
+      "app": "app_17m3k7g91jy",
+      "status": 200,
+      "assets": [
+        {
+          "path": "/app/app_17m3k7g91jy/employee-ui/17e7a8b14714f1193a64/polyfills.js",
+          "status": 200,
+          "logout": false,
+          "account": false,
+          "signedOut": false
+        },
+        {
+          "path": "/obj/unpkg/byted/performance/0.2.3/dist/performance.iife.js",
+          "status": 200,
+          "logout": false,
+          "account": false,
+          "signedOut": false
+        },
+        {
+          "path": "/app/app_17m3k7g91jy/employee-ui/17e7a8b14714f1193a64/index-CSfpEQDi.js",
+          "status": 200,
+          "logout": true,
+          "account": true,
+          "signedOut": true
+        }
+      ]
+    }
+  ]
+}

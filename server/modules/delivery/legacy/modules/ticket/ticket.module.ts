@@ -1,3 +1,5 @@
+import {ConstructionReviewNotificationsService} from './construction-review-notifications.service';
+import {DebuggingReviewNotificationsService} from './debugging-review-notifications.service';
 import { AcceptanceExecutionController } from './acceptance-execution.controller';
 import { AcceptanceExecutionService } from './acceptance-execution.service';
 import { DeliverySurveyApprovalService } from '../../../survey-approval.service';
@@ -7,18 +9,25 @@ import {ProviderAssignmentService} from '../../../provider-assignment.service';
 import {ProviderAssignmentController} from '../../../provider-assignment.controller';
 import {ProjectAssociationService} from '../../../project-association.service';
 import {ProjectAssociationController} from '../../../project-association.controller';
+import { GridAssociationCreateController } from '../../../grid-association-create.controller';
+import { GridAssociationCreateService } from '../../../grid-association-create.service';
 import {ReviewScenesController} from './review-scenes.controller';
+import {ReviewChatConfigController} from './review-chat-config.controller';
+import {ReviewChatConfigService} from './review-chat-config.service';
 import {ReviewScenesService} from './review-scenes.service';
 import {ArchiveModule} from '../archive/archive.module';
 import {ProjectModule} from '../project/project.module';
 import { MobileWorkController } from './mobile-work.controller';
 import { DebuggingExecutionController } from './debugging-execution.controller';
 import { DebuggingExecutionService } from './debugging-execution.service';
+import { DebuggingTransferController } from './debugging-transfer.controller';
+import { DebuggingTransferService } from './debugging-transfer.service';
 import { BriefingController } from './briefing.controller';
 import { BriefingService } from './briefing.service';
 import { DeliveryDispatchOpenapiController } from './delivery-dispatch.openapi.controller';
 import { ConstructionExecutionController, ConstructionCustomerController } from './construction-execution.controller';
 import { ConstructionExecutionService } from './construction-execution.service';
+import { ConstructionBudgetService } from '../../../construction-budget.service';
 import { Module } from '@nestjs/common';
 
 import { TicketController } from './ticket.controller';
@@ -28,11 +37,16 @@ import { TicketService } from './ticket.service';
 import { TicketSupportService } from './ticket-support.service';
 import { DeliveryFieldsController } from './delivery-fields.controller';
 import { DeliveryFieldsService } from './delivery-fields.service';
+import { ServiceCenterModule } from '../../../../service-center/service-center.module';
+import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
+import { SubsystemAssociationService } from './subsystem-association.service';
+import { DebugReadinessModule } from '../../../debug-readiness.module';
+import { EmployeeFileAccess, EmployeeFilesController, EmployeeFileResponseInterceptor } from '../../../../employee-auth/employee-files';
 
 @Module({
-  imports:[ArchiveModule,ProjectModule],
-  controllers: [AcceptanceExecutionController,DeliveryMapController,ProviderAssignmentController,ProjectAssociationController,ReviewScenesController,MobileWorkController,DebuggingExecutionController,BriefingController,ConstructionExecutionController, ConstructionCustomerController, DeliveryDispatchOpenapiController, TicketController, TicketFlowController, DeliveryFieldsController],
-  providers: [DeliverySurveyApprovalService,ErpContractService,AcceptanceExecutionService,ProviderAssignmentService,ProjectAssociationService,ReviewScenesService,DebuggingExecutionService,BriefingService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
-  exports: [TicketService],
+  imports:[ArchiveModule,ProjectModule,ServiceCenterModule,DebugReadinessModule],
+  controllers: [EmployeeFilesController,GridAssociationCreateController,AcceptanceExecutionController,DeliveryMapController,ProviderAssignmentController,ProjectAssociationController,ReviewScenesController,ReviewChatConfigController,MobileWorkController,DebuggingExecutionController,DebuggingTransferController,BriefingController,ConstructionExecutionController, ConstructionCustomerController, DeliveryDispatchOpenapiController, TicketController, TicketFlowController, DeliveryFieldsController],
+  providers: [EmployeeFileAccess,EmployeeFileResponseInterceptor,GridAssociationCreateService,DeliverySubsystemReader,SubsystemAssociationService,ReviewChatConfigService,ConstructionReviewNotificationsService,DebuggingReviewNotificationsService,DeliverySurveyApprovalService,ErpContractService,AcceptanceExecutionService,ProviderAssignmentService,ProjectAssociationService,ReviewScenesService,DebuggingExecutionService,DebuggingTransferService,BriefingService,ConstructionBudgetService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
+  exports: [TicketService,EmployeeFileResponseInterceptor],
 })
 export class TicketModule {}

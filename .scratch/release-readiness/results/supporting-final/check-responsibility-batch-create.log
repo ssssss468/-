@@ -1,0 +1,1 @@
+PASS: required fields, calendar dates, date order, unique clause, contract binding, repeat-submit idempotency, type mapping, pending status, role gates, scoped write switch and demo-only boundary.

@@ -11,7 +11,10 @@ export function ticketColumnConditions(q:TicketListParams):SQL[]{
  if(q.projectName?.trim())result.push(sql`EXISTS(SELECT 1 FROM ${serviceProject} WHERE ${serviceProject.id}=${project} AND ${serviceProject.name} ILIKE ${pattern(q.projectName)})`);
  if(q.projectManagerName?.trim())result.push(sql`EXISTS(SELECT 1 FROM ${staff} WHERE ${staff.id}=${gridManagerId} AND ${staff.name} ILIKE ${pattern(q.projectManagerName)})`);
  if(q.salesUserId?.trim())result.push(sql`(COALESCE(NULLIF(${ticket.deliveryFields}->'manualSource','null'::jsonb),(SELECT ${contract.deliverySource} FROM ${contract} WHERE ${contract.id}=${ticket.contractId})))->>'salesUserId'=${q.salesUserId.trim()}`);
- if(q.salesName?.trim())result.push(sql`EXISTS(SELECT 1 FROM ${staff} WHERE ${staff.platformUserId}=(COALESCE(NULLIF(${ticket.deliveryFields}->'manualSource','null'::jsonb),(SELECT ${contract.deliverySource} FROM ${contract} WHERE ${contract.id}=${ticket.contractId})))->>'salesUserId' AND ${staff.name} ILIKE ${pattern(q.salesName)})`);
+ if(q.salesName?.trim()){
+  const source=sql`COALESCE(NULLIF(${ticket.deliveryFields}->'manualSource','null'::jsonb),(SELECT ${contract.deliverySource} FROM ${contract} WHERE ${contract.id}=${ticket.contractId}))`;
+  result.push(sql`((${source}->>'salesName') ILIKE ${pattern(q.salesName)} OR EXISTS(SELECT 1 FROM ${staff} WHERE ${staff.platformUserId}=(${source}->>'salesUserId') AND ${staff.name} ILIKE ${pattern(q.salesName)}))`);
+ }
  if(q.contractNo?.trim())result.push(sql`EXISTS(SELECT 1 FROM ${contract} WHERE ${contract.id}=${ticket.contractId} AND ${contract.docNo} ILIKE ${pattern(q.contractNo)})`);
  if(q.currentNode)result.push(eq(ticket.currentNode,q.currentNode));
  if(q.createdFrom&&q.createdTo&&new Date(q.createdFrom)>=new Date(q.createdTo))throw new BadRequestException('创建时间结束日期不得早于开始日期');

@@ -1,0 +1,34 @@
+const fs = require('node:fs');
+const release = JSON.parse(fs.readFileSync(__dirname + '/release.json', 'utf8')).data;
+if (release.status !== 'finished' || release.error_logs?.length) throw Error('发布未成功');
+const baselinePath = 'D:/workbuddy数据/艾服务开发/.workbuddy/tasks/艾服务-需求流程基线.md';
+const externalPath = 'D:/chatgpt数据/outputs/艾服务-页面字段与流转说明.html';
+const baseline = fs.readFileSync(baselinePath, 'utf8');
+const version = baseline.match(/^> 版本：v3\.(\d+)，/m);
+if (!version) throw Error('基线版本头缺失');
+const nextVersion = 'v3.' + (Number(version[1]) + 1);
+const description = '施工三段按各自照片要求即时计算，上传填齐变完成，删除必填或超额恢复未完成；过程清单失败不完成，有效清单无过程拍照项视为满足。调试核查、设备与培训复用完整性校验即时计算；预约、签到、客户确认及回程取实际记录。未保存提示保留，正式任务提交与业务流转沿原规则。PC/H5及审核共用组件。';
+const evidence = '原截图复现修复、16项实际React DOM上传删改/暂存重开/只读、边界回归、85调试服务、施工清单及任务操作、双端类型/全局Oxlint/Nest/Vite通过。生产只读回验见task-node-live/production.json，未代填生产资料或客户验收。';
+const releaseText = 'release' + release.release_id + ' finished @' + release.commit_id + '，error_logs=[]';
+if (baseline.includes(releaseText)) throw Error('本次发布已登记');
+const rowsBefore = baseline.split('\n').filter(line => line.startsWith('| 2026-')).length;
+let next = baseline.replace(version[0], '> 版本：' + nextVersion + '，');
+next = next.replace(/^- 施工预约取appointmentAt，签到取有效签到，三个影像节点取submittedAt.*$/m,
+  '- 2026-12-16用户更正影像节点为当前资料填齐即完成，覆盖原统一submittedAt判定。' + description);
+next = next.replace(/^- 调试预约取appointmentAt，签到取已有到访.*$/m,
+  '- 调试预约取appointmentAt，签到保留已有到访，现场核查/设备调试/培训按当前草稿校验即时更新，客户评价取customerAt，回程取returnPunch。已提交回单历史保持完成；退回后按当前资料重算。');
+const lines = next.split('\n');
+const lastRow = lines.findLastIndex(line => line.startsWith('| 2026-'));
+if (lastRow < 0) throw Error('台账末行缺失');
+lines.splice(lastRow + 1, 0, '| 2026-12-16 | ' + nextVersion + ' | 用户要求施工和调试所有节点及时更新 | ' + description + ' | ' + releaseText + ' | ' + evidence + '；在线副本待同步 |');
+next = lines.join('\n');
+next = next.replace('# 艾服务系统总基线', '# 艾服务系统总基线\n\n> ' + nextVersion + ' 修订（2026-12-16，任务节点即时状态）：' + description + releaseText + '。' + evidence);
+if (next.split('\n').filter(line => line.startsWith('| 2026-')).length !== rowsBefore + 1) throw Error('台账行数异常');
+if (fs.readFileSync(baselinePath, 'utf8') !== baseline) throw Error('基线并发变更');
+fs.writeFileSync(baselinePath, next);
+const external = fs.readFileSync(externalPath, 'utf8');
+const section = '<section id="task-node-live-20261216"><h2>施工与调试节点即时完成状态</h2><p>' + description + '</p><p>' + releaseText + '。' + evidence + '</p></section>';
+if (!external.includes('<main>')) throw Error('外部HTML缺少main');
+if (fs.readFileSync(externalPath, 'utf8') !== external) throw Error('外部HTML并发变更');
+fs.writeFileSync(externalPath, external.replace('<main>', '<main>' + section));
+console.log(JSON.stringify({ version: nextVersion, release: release.release_id, rows: rowsBefore + 1 }));

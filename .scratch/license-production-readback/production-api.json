@@ -1,0 +1,866 @@
+{
+  "context": {
+    "csrfToken": "b1c051e366f80b9c388ea20c4bf317dee32498ddecf33ff96e4efaaed504e04f",
+    "route": "/app/app_17jva2s4uvj/delivery/licenses"
+  },
+  "probes": [
+    {
+      "path": "/app/app_17jva2s4uvj/api/delivery-migrated/software-licenses/approval-options?apply_type=0",
+      "ok": true,
+      "status": 200,
+      "durationMs": 468,
+      "body": {
+        "applyType": 0,
+        "widgets": [
+          {
+            "id": "widget17326265387760001",
+            "name": "流水号",
+            "type": "serialNumber",
+            "required": false
+          },
+          {
+            "id": "widget17326267106700001",
+            "name": "艾服务订单编号",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17326267298780001",
+            "name": "艾服务申请人",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17376215726780001",
+            "name": "艾服务申请人联系方式",
+            "type": "input",
+            "required": true
+          },
+          {
+            "id": "widget17363157043230001",
+            "name": "艾服务申请人所属部门/单位信息",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17368336263200001",
+            "name": "部门",
+            "type": "department",
+            "required": false
+          },
+          {
+            "id": "widget17327658239500001",
+            "name": "经销商名称",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17326269386790001",
+            "name": "艾服务单据创建时间日期",
+            "type": "date",
+            "required": false
+          },
+          {
+            "id": "widget17363159369870001",
+            "name": "申请类型",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17326269887110001",
+            "name": "项目名称",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17326270029260001",
+            "name": "软件类型",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17840114465320001",
+            "name": "云门禁类型",
+            "type": "radioV2",
+            "required": false
+          },
+          {
+            "id": "widget17840115624740001",
+            "name": "MPGS类型",
+            "type": "radioV2",
+            "required": false
+          },
+          {
+            "id": "widget17368343599110001",
+            "name": "注册类型",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17373556026450001",
+            "name": "服务单位",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17363159995870001",
+            "name": "项目负责人",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17333032187190001",
+            "name": "车场编码",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17326270389180001",
+            "name": "合同编号",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17363161516970001",
+            "name": "合同客户名",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17363161646340001",
+            "name": "合同项目名",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17370065794580001",
+            "name": "销售员",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17368348598940001",
+            "name": "项目序列号",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17369224839580001",
+            "name": "项目编号",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17368348773590001",
+            "name": "设备品牌",
+            "type": "radioV2",
+            "required": false
+          },
+          {
+            "id": "widget17368349281430001",
+            "name": "其他设备品牌名",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17472172773460001",
+            "name": "项目信息及车场编码",
+            "type": "fieldList",
+            "required": true
+          },
+          {
+            "id": "widget17854657275040001",
+            "name": "plmp工单号",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17816583476490001",
+            "name": "MQTT设备明细",
+            "type": "fieldList",
+            "required": true
+          },
+          {
+            "id": "widget17368354688070001",
+            "name": "有效天数",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17368347947920001",
+            "name": "mac地址",
+            "type": "input",
+            "required": true
+          },
+          {
+            "id": "widget17368348039580001",
+            "name": "通道明细",
+            "type": "fieldList",
+            "required": true
+          },
+          {
+            "id": "widget17852177571690001",
+            "name": "PLMP出库信息明细",
+            "type": "fieldList",
+            "required": true
+          },
+          {
+            "id": "widget17368364894650001",
+            "name": "授权时间",
+            "type": "radioV2",
+            "required": false
+          },
+          {
+            "id": "widget17368365703660001",
+            "name": "DateInterval",
+            "type": "dateInterval",
+            "required": false
+          },
+          {
+            "id": "widget17569685110420001",
+            "name": "发货总金额",
+            "type": "amount",
+            "required": false
+          },
+          {
+            "id": "widget17569685190740001",
+            "name": "合同累计收款金额",
+            "type": "amount",
+            "required": false
+          },
+          {
+            "id": "widget17569773477460001",
+            "name": "合同总金额",
+            "type": "amount",
+            "required": false
+          },
+          {
+            "id": "widget17787204150550001",
+            "name": "验收时间",
+            "type": "date",
+            "required": false
+          },
+          {
+            "id": "widget17569813879420001",
+            "name": "付款方式",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17368366412780001",
+            "name": "已申请延期次数",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17369230189730001",
+            "name": "逾期金额(元)",
+            "type": "amount",
+            "required": true
+          },
+          {
+            "id": "widget17369230348130001",
+            "name": "逾期账龄",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17369230765730001",
+            "name": "预计回款日期",
+            "type": "date",
+            "required": false
+          },
+          {
+            "id": "widget17368253089020001",
+            "name": "申请文件",
+            "type": "attachmentV2",
+            "required": false
+          },
+          {
+            "id": "widget17326270240070001",
+            "name": "销售负责人",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17327833740910001",
+            "name": "艾服务销售负责人审批意见",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17326271228400001",
+            "name": "备注",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "id": "widget17411663435620001",
+            "name": "授权激活码",
+            "type": "input",
+            "required": true
+          },
+          {
+            "id": "widget17368348352390001",
+            "name": "授权附件",
+            "type": "attachmentV2",
+            "required": false
+          },
+          {
+            "id": "widget17326272359750001",
+            "name": "授权说明",
+            "type": "textarea",
+            "required": true
+          }
+        ],
+        "widgetCount": 50
+      }
+    },
+    {
+      "path": "/app/app_17jva2s4uvj/api/delivery-migrated/software-licenses/approval-options?apply_type=1",
+      "ok": true,
+      "status": 200,
+      "durationMs": 222,
+      "body": {
+        "applyType": 1,
+        "widgets": [
+          {
+            "id": "widget17326265387760001",
+            "name": "流水号",
+            "type": "serialNumber",
+            "required": false
+          },
+          {
+            "id": "widget17326267106700001",
+            "name": "艾服务订单编号",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17326267298780001",
+            "name": "艾服务申请人",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17376215726780001",
+            "name": "艾服务申请人联系方式",
+            "type": "input",
+            "required": true
+          },
+          {
+            "id": "widget17363157043230001",
+            "name": "艾服务申请人所属部门/单位信息",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17368336263200001",
+            "name": "部门",
+            "type": "department",
+            "required": false
+          },
+          {
+            "id": "widget17327658239500001",
+            "name": "经销商名称",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17326269386790001",
+            "name": "艾服务单据创建时间日期",
+            "type": "date",
+            "required": false
+          },
+          {
+            "id": "widget17363159369870001",
+            "name": "申请类型",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17326269887110001",
+            "name": "项目名称",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17326270029260001",
+            "name": "软件类型",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17840114465320001",
+            "name": "云门禁类型",
+            "type": "radioV2",
+            "required": false
+          },
+          {
+            "id": "widget17840115624740001",
+            "name": "MPGS类型",
+            "type": "radioV2",
+            "required": false
+          },
+          {
+            "id": "widget17368343599110001",
+            "name": "注册类型",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17373556026450001",
+            "name": "服务单位",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17363159995870001",
+            "name": "项目负责人",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17333032187190001",
+            "name": "车场编码",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17326270389180001",
+            "name": "合同编号",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17363161516970001",
+            "name": "合同客户名",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17363161646340001",
+            "name": "合同项目名",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17370065794580001",
+            "name": "销售员",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17368348598940001",
+            "name": "项目序列号",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17369224839580001",
+            "name": "项目编号",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17368348773590001",
+            "name": "设备品牌",
+            "type": "radioV2",
+            "required": false
+          },
+          {
+            "id": "widget17368349281430001",
+            "name": "其他设备品牌名",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17472172773460001",
+            "name": "项目信息及车场编码",
+            "type": "fieldList",
+            "required": true
+          },
+          {
+            "id": "widget17854657275040001",
+            "name": "plmp工单号",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17816583476490001",
+            "name": "MQTT设备明细",
+            "type": "fieldList",
+            "required": true
+          },
+          {
+            "id": "widget17368354688070001",
+            "name": "有效天数",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17368347947920001",
+            "name": "mac地址",
+            "type": "input",
+            "required": true
+          },
+          {
+            "id": "widget17368348039580001",
+            "name": "通道明细",
+            "type": "fieldList",
+            "required": true
+          },
+          {
+            "id": "widget17852177571690001",
+            "name": "PLMP出库信息明细",
+            "type": "fieldList",
+            "required": true
+          },
+          {
+            "id": "widget17368364894650001",
+            "name": "授权时间",
+            "type": "radioV2",
+            "required": false
+          },
+          {
+            "id": "widget17368365703660001",
+            "name": "DateInterval",
+            "type": "dateInterval",
+            "required": false
+          },
+          {
+            "id": "widget17569685110420001",
+            "name": "发货总金额",
+            "type": "amount",
+            "required": false
+          },
+          {
+            "id": "widget17569685190740001",
+            "name": "合同累计收款金额",
+            "type": "amount",
+            "required": false
+          },
+          {
+            "id": "widget17569773477460001",
+            "name": "合同总金额",
+            "type": "amount",
+            "required": false
+          },
+          {
+            "id": "widget17787204150550001",
+            "name": "验收时间",
+            "type": "date",
+            "required": false
+          },
+          {
+            "id": "widget17569813879420001",
+            "name": "付款方式",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17368366412780001",
+            "name": "已申请延期次数",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17369230189730001",
+            "name": "逾期金额(元)",
+            "type": "amount",
+            "required": true
+          },
+          {
+            "id": "widget17369230348130001",
+            "name": "逾期账龄",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17369230765730001",
+            "name": "预计回款日期",
+            "type": "date",
+            "required": false
+          },
+          {
+            "id": "widget17368253089020001",
+            "name": "申请文件",
+            "type": "attachmentV2",
+            "required": false
+          },
+          {
+            "id": "widget17326270240070001",
+            "name": "销售负责人",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17327833740910001",
+            "name": "艾服务销售负责人审批意见",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17326271228400001",
+            "name": "备注",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "id": "widget17411663435620001",
+            "name": "授权激活码",
+            "type": "input",
+            "required": true
+          },
+          {
+            "id": "widget17368348352390001",
+            "name": "授权附件",
+            "type": "attachmentV2",
+            "required": false
+          },
+          {
+            "id": "widget17326272359750001",
+            "name": "授权说明",
+            "type": "textarea",
+            "required": true
+          }
+        ],
+        "widgetCount": 50
+      }
+    },
+    {
+      "path": "/app/app_17jva2s4uvj/api/delivery-migrated/software-licenses/approval-options?apply_type=2",
+      "ok": true,
+      "status": 200,
+      "durationMs": 211,
+      "body": {
+        "applyType": 2,
+        "widgets": [
+          {
+            "id": "widget17326265387760001",
+            "name": "流水号",
+            "type": "serialNumber",
+            "required": false
+          },
+          {
+            "id": "widget17326267106700001",
+            "name": "艾服务订单编号",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17326267298780001",
+            "name": "艾服务申请人",
+            "type": "input",
+            "required": true
+          },
+          {
+            "id": "widget17363157043230001",
+            "name": "艾服务申请人所属部门/单位信息",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17368336263200001",
+            "name": "部门",
+            "type": "department",
+            "required": true
+          },
+          {
+            "id": "widget17327658239500001",
+            "name": "经销商名称",
+            "type": "input",
+            "required": true
+          },
+          {
+            "id": "widget17326267642380001",
+            "name": "艾服务申请人联系方式",
+            "type": "input",
+            "required": true
+          },
+          {
+            "id": "widget17326269386790001",
+            "name": "艾服务单据创建时间日期",
+            "type": "date",
+            "required": true
+          },
+          {
+            "id": "widget17326269887110001",
+            "name": "项目名称",
+            "type": "input",
+            "required": true
+          },
+          {
+            "id": "widget17326270029260001",
+            "name": "软件类型",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17369943908240001",
+            "name": "申请功能",
+            "type": "checkboxV2",
+            "required": true
+          },
+          {
+            "id": "widget17441983072200001",
+            "name": "非艾支付渠道申请/进件入口申请原因",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17441983432900001",
+            "name": "支付渠道调整申请原因",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17508989263730001",
+            "name": "关联小程序类型",
+            "type": "radioV2",
+            "required": true
+          },
+          {
+            "id": "widget17326270240070001",
+            "name": "销售负责人",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17369938550080001",
+            "name": "服务单位",
+            "type": "input",
+            "required": true
+          },
+          {
+            "id": "widget17333032187190001",
+            "name": "车场编码",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17326270389180001",
+            "name": "合同编号",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17363161516970001",
+            "name": "合同客户名",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17363161646340001",
+            "name": "合同项目名",
+            "type": "input",
+            "required": true
+          },
+          {
+            "id": "widget17389969912460001",
+            "name": "业务员",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17472186718800001",
+            "name": "ERP订单明细",
+            "type": "fieldList",
+            "required": true
+          },
+          {
+            "id": "widget17568798668860001",
+            "name": "云车场通道明细",
+            "type": "fieldList",
+            "required": true
+          },
+          {
+            "id": "widget17368365703660001",
+            "name": "DateInterval",
+            "type": "dateInterval",
+            "required": true
+          },
+          {
+            "id": "widget17369941420160001",
+            "name": "日常跟进人员",
+            "type": "contact",
+            "required": true
+          },
+          {
+            "id": "widget17368253089020001",
+            "name": "申请文件",
+            "type": "attachmentV2",
+            "required": false
+          },
+          {
+            "id": "widget17569778824580001",
+            "name": "合同总金额",
+            "type": "amount",
+            "required": false
+          },
+          {
+            "id": "widget17569686494910001",
+            "name": "发货总金额",
+            "type": "amount",
+            "required": false
+          },
+          {
+            "id": "widget17569686665380001",
+            "name": "累计合同收款金额",
+            "type": "amount",
+            "required": false
+          },
+          {
+            "id": "widget17787204665270001",
+            "name": "验收时间",
+            "type": "date",
+            "required": false
+          },
+          {
+            "id": "widget17569814580700001",
+            "name": "付款方式",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17326271228400001",
+            "name": "备注",
+            "type": "textarea",
+            "required": false
+          },
+          {
+            "id": "widget17363159995870001",
+            "name": "项目负责人",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17327833740910001",
+            "name": "艾服务销售负责人审批意见",
+            "type": "input",
+            "required": false
+          },
+          {
+            "id": "widget17368348352390001",
+            "name": "授权附件",
+            "type": "attachmentV2",
+            "required": false
+          },
+          {
+            "id": "widget17326272359750001",
+            "name": "授权说明",
+            "type": "textarea",
+            "required": true
+          }
+        ],
+        "widgetCount": 36
+      }
+    },
+    {
+      "path": "/app/app_17jva2s4uvj/api/delivery-migrated/software-licenses/service-companies",
+      "status": "client-timeout",
+      "durationMs": 20010,
+      "error": "Error: page.fetch timed out after 20000ms"
+    }
+  ]
+}

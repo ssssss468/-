@@ -5,7 +5,6 @@ import {
   ACCEPT_MODE_LABELS,
   DELIVERY_NODE_LABELS,
   FAULT_REASON_LABELS,
-  SURVEY_CONCLUSION_LABELS,
   TICKET_SOURCE_LABELS,
   WARRANTY_STATE_LABELS,
   type Staff,
@@ -52,29 +51,21 @@ export const TicketInfoCards = ({ ticket }: { ticket: TicketDetail }) => {
       ? '—'
       : assistantIds.map((id: string) => staffNameMap.get(id) ?? id).join('、');
 
+  const isDelivery = ticket.ticketType === 'delivery';
   const region = [ticket.province, ticket.city, ticket.district]
     .filter((item: string | null) => Boolean(item))
     .join(' / ');
   const deviceCount = ticket.deviceIds?.length ?? 0;
-  const hasAddress = Boolean(region) || Boolean(ticket.serviceAddress);
+  const hasAddress = isDelivery
+    ? Boolean(ticket.serviceAddress)
+    : Boolean(region) || Boolean(ticket.serviceAddress);
   const hasRelation = Boolean(
     ticket.projectId ||
     ticket.projectName ||
     ticket.contractId ||
     ticket.contractNo ||
-    ticket.surveyTicketId ||
-    ticket.surveyTicketNo ||
     deviceCount > 0,
   );
-  const hasSurvey =
-    ticket.ticketType === 'survey' &&
-    Boolean(
-      ticket.surveyConclusion ||
-      ticket.surveyReport ||
-      ticket.quoteAmount ||
-      ticket.difficulty ||
-      ticket.riskNote,
-    );
   const hasFault = Boolean(ticket.faultReason || ticket.solution || ticket.chargeAmount);
   const hasCompletion = Boolean(
     ticket.checkinAt ||
@@ -131,8 +122,14 @@ export const TicketInfoCards = ({ ticket }: { ticket: TicketDetail }) => {
       {hasAddress && (
         <InfoSection title="服务地址">
           <div className="grid grid-cols-1 gap-y-3">
-            <InfoRow label="省市区" value={region === '' ? '—' : region} />
-            <InfoRow label="服务地址" value={text(ticket.serviceAddress)} />
+            {isDelivery ? (
+              <InfoRow label="服务地址" value={text(ticket.serviceAddress)} />
+            ) : (
+              <>
+                <InfoRow label="省市区" value={region === '' ? '—' : region} />
+                <InfoRow label="服务地址" value={text(ticket.serviceAddress)} />
+              </>
+            )}
           </div>
         </InfoSection>
       )}
@@ -160,30 +157,7 @@ export const TicketInfoCards = ({ ticket }: { ticket: TicketDetail }) => {
               }
             />
             <InfoRow label="关联合同" value={text(ticket.contractNo)} />
-            <InfoRow label="关联勘察工单" value={text(ticket.surveyTicketNo)} />
             <InfoRow label="关联设备" value={deviceCount > 0 ? `共 ${deviceCount} 台` : '—'} />
-          </div>
-        </InfoSection>
-      )}
-
-      {hasSurvey && (
-        <InfoSection title="勘察结论 / 报价">
-          <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
-            <InfoRow
-              label="勘察结论"
-              value={
-                ticket.surveyConclusion ? SURVEY_CONCLUSION_LABELS[ticket.surveyConclusion] : '—'
-              }
-            />
-            <InfoRow label="报价金额" value={money(ticket.quoteAmount)} />
-            <InfoRow label="施工难度" value={text(ticket.difficulty)} />
-            <InfoRow label="风险说明" value={text(ticket.riskNote)} />
-            <div className="sm:col-span-2">
-              <InfoRow
-                label="勘察报告"
-                value={<span className="whitespace-pre-wrap">{text(ticket.surveyReport)}</span>}
-              />
-            </div>
           </div>
         </InfoSection>
       )}
@@ -209,7 +183,7 @@ export const TicketInfoCards = ({ ticket }: { ticket: TicketDetail }) => {
       {hasCompletion && (
         <InfoSection title="完工 / 验收信息">
           <div className="grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2">
-            <InfoRow label="签到时间" value={formatDateTime(ticket.checkinAt)} />
+            <InfoRow label={ticket.ticketType === 'delivery' ? '原始签到时间' : '签到时间'} value={formatDateTime(ticket.checkinAt)} />
             <InfoRow label="签退时间" value={formatDateTime(ticket.checkoutAt)} />
             <InfoRow
               label="发生工时"

@@ -1,3 +1,4 @@
+import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { Transform, Type } from 'class-transformer';
 import {
   IsISO8601,
@@ -106,6 +107,7 @@ export class TicketListQueryDto implements TicketListParams {
     | 'pending_construction'
     | 'pending_customer_acceptance'
     | 'pending_subsystem'
+    | 'pending_debug_approval'
     | 'pending_debugging'
     | 'pending_internal_acceptance'
     | 'completed';
@@ -184,11 +186,14 @@ export class CreateSurveyTicketDto implements CreateSurveyTicketRequest {
 }
 
 export class CreateDeliveryTicketDto implements CreateDeliveryTicketRequest {
+  @IsOptional() @IsIn(['map', 'text']) addressSource?: 'map' | 'text';
   @IsUUID() contractId!: string;
   @IsOptional() @IsString() projectId?: string;
-  @IsString() @IsNotEmpty() @MaxLength(100) orderNo!: string;
+  /** 关联订单已从创建页移除：可选透传，服务端以合同行 orderNo 为准。 */
+  @IsOptional() @IsString() @MaxLength(100) orderNo?: string;
   @IsBoolean() needConstruction!: boolean;
-  @IsIn(['onsite', 'remote', 'none']) debugMode!: 'onsite' | 'remote' | 'none';
+  @Transform(({ value }) => normalizeDebugMode(value) ?? value)
+  @IsIn(['onsite', 'none']) debugMode!: 'onsite' | 'none';
   @IsObject() source!: CreateDeliveryTicketRequest['source'];
   @IsObject() values!: CreateDeliveryTicketRequest['values'];
 }

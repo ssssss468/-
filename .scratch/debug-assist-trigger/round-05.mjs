@@ -1,0 +1,10 @@
+const task=await useTaskSpace('debug-assist-trigger-20261216');const page=task.page('p1');
+await page.evaluate(()=>{const el=document.querySelector('input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,'missing');el.dispatchEvent(new Event('input',{bubbles:true}));});
+await page.waitForFunction(()=>document.querySelector('input').value==='missing');
+await page.evaluate(()=>document.querySelector('form').requestSubmit());
+await page.waitForFunction(()=>document.body.textContent.includes('未找到工单'));
+console.log(await page.evaluate(()=>({empty:document.body.textContent.includes('未找到工单'),posts:window.calls.length,selectionCleared:!document.querySelector('select')})));
+await page.evaluate(()=>[...document.querySelectorAll('button')].find(x=>x.textContent==='重置').click());
+await page.waitForFunction(()=>document.body.textContent.includes('SC-TEST-001'));
+console.log(await page.evaluate(()=>({reset:document.querySelector('input').value==='',posts:window.calls.length})));
+await task.finish({keep:[]});

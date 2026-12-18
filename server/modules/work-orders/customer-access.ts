@@ -64,10 +64,23 @@ export class CustomerAccess {
       ? this.customerSms.verify(phone, code, audience) : this.sms('verify', phone, code);
   }
 
-  private async eligible(phone: string, audience: 'customer' | 'bridge') {
+  private async eligible(phone: string, audience: 'customer' | 'bridge', signedId?: string, reportProject?: string) {
     const testPhones = process.env.AISERVICE_CUSTOMER_SMS_TEST_PHONES?.split(',').map((value) => value.trim());
     const projectScope = !productionWork() && audience === 'bridge' && testPhones?.includes(phone) ? configuredPilotProject() : undefined;
-    const customer = await this.directory.customer(phone, productionWork() && !projectScope);
+    const formal = productionWork() && !projectScope;
+    if (signedId && audience === 'bridge' && !demoMode()) {
+      const identity: CustomerIdentity = { id: signedId, phone, name: '', projectScope, excludeDemoProjects: formal };
+      const [current, access] = await Promise.all([
+        this.directory.customer(phone, formal),
+        reportProject ? this.directory.verifyReportTarget(identity, reportProject) : this.directory.projects(identity),
+      ]);
+      if (!current || current.id !== signedId) return undefined;
+      // Preserve session and retry behavior for unavailable targets.
+      const allowed = typeof access === 'boolean' ? access || (await this.directory.projects(identity)).length > 0 : access.length > 0;
+      if (!allowed) return undefined;
+      return Object.assign(identity, current);
+    }
+    const customer = await this.directory.customer(phone, formal);
     if (!customer) return undefined;
     const identity = projectScope ? { ...customer, projectScope } : customer;
     if (audience === 'bridge' && !(await this.directory.projects(identity)).length) return undefined;
@@ -84,6 +97,11 @@ export class CustomerAccess {
   }
 
   async verify(value: unknown, code: unknown, audience: 'customer' | 'bridge' = 'customer') {
+    const { session, profile } = await this.verifyCustomer(value, code, audience);
+    return { session, profile };
+  }
+
+  async verifyCustomer(value: unknown, code: unknown, audience: 'customer' | 'bridge') {
     const phone = this.phone(value);
     if (typeof code !== 'string' || !/^\d{6}$/.test(code)) throw new BadRequestException('请输入六位验证码。');
     const customer = await this.eligible(phone, audience);
@@ -91,7 +109,7 @@ export class CustomerAccess {
       throw new BadRequestException('手机号或验证码有误。');
     const maxAge = sessionHours * 3600000;
     const data = Buffer.from(JSON.stringify({ id: customer.id, phone, aud: audience, expiry: Date.now() + maxAge })).toString('base64url');
-    return { session: data + '.' + signature(data).toString('base64url'), profile: this.profile(customer) };
+    return { session: data + '.' + signature(data).toString('base64url'), profile: this.profile(customer), customer };
   }
 
   async login(value: unknown, code: unknown, res: Response) {
@@ -107,7 +125,7 @@ export class CustomerAccess {
     return this.fromSession(req.cookies?.[cookieName]);
   }
 
-  async fromSession(cookie: unknown, audience: 'customer' | 'bridge' = 'customer'): Promise<CustomerIdentity> {
+  async fromSession(cookie: unknown, audience: 'customer' | 'bridge' = 'customer', reportProject?: string): Promise<CustomerIdentity> {
     if (typeof cookie !== 'string' || cookie.length > 512) throw new UnauthorizedException('请先登录。');
     const [data, mac, ...trailing] = cookie.split('.');
     if (!data || !mac || trailing.length) throw new UnauthorizedException('请重新登录。');
@@ -118,7 +136,7 @@ export class CustomerAccess {
     const saved = JSON.parse(Buffer.from(data, 'base64url').toString('utf8')) as { id: string; phone: string; expiry: number; aud?: string };
     if ((saved.aud ?? 'customer') !== audience || !Number.isFinite(saved.expiry) || saved.expiry <= Date.now())
       throw new UnauthorizedException('登录已过期，请重新登录。');
-    const customer = await this.eligible(saved.phone, audience);
+    const customer = await this.eligible(saved.phone, audience, saved.id, reportProject);
     if (customer?.id !== saved.id) throw new UnauthorizedException('当前联系人信息已变更，请重新登录。');
     return customer;
   }

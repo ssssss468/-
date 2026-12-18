@@ -1,14 +1,15 @@
+import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-upload';
 import {briefingSubmitErrors} from '@shared/delivery-source/task-submit-validation';
-import QRCode from 'qrcode';import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';import { Image } from '@client/src/delivery/legacy/components/ui/image';
+import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
+import QRCode from 'qrcode';import { employeePageUrl as resolveAppUrl } from '@client/src/employee-auth/employee-links';import { Image } from '@client/src/delivery/legacy/components/ui/image';
 import { useEffect,useRef,useState } from 'react';
 import { useQuery,useMutation,useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import { getDataloom } from '@lark-apaas/client-toolkit/dataloom';import { getDefaultBucketId } from '@lark-apaas/client-toolkit/tools/storage';
 import { toast } from 'sonner';import type { BriefingDocument,BriefingState } from '@shared/delivery-source/briefing';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';import { Input } from '@client/src/delivery/legacy/components/ui/input';
 import { TicketAttachment } from '../../ticket-detail/TicketAttachment';import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 type FileRef=BriefingState['files'][number];
-async function upload(id:string,file:File,signature=false):Promise<FileRef>{const store=await getDataloom(),path='briefing/'+id+'/'+(signature?'signatures/':'materials/')+crypto.randomUUID()+'-'+file.name.replace(/[^\p{L}\p{N}._-]/gu,'_');const result=await store.storage.from(getDefaultBucketId()).uploadFile(file,{filePath:path});if(result.error!==null)throw result.error;if(!result.data?.download_url)throw Error('上传未返回有效地址');return {name:file.name,url:result.data.download_url,filePath:result.data.file_path??path};}
+async function upload(id:string,file:File,signature=false):Promise<FileRef>{const path='briefing/'+id+'/'+(signature?'signatures/':'materials/')+crypto.randomUUID()+'-'+file.name.replace(/[^\p{L}\p{N}._-]/gu,'_');const result=await uploadEmployeeAwareFile(file,path);if(result.error!==null)throw result.error;if(!result.data?.download_url)throw Error('上传未返回有效地址');return {name:file.name,url:deliveryStorageUrl(result.data.download_url,window.location.origin),filePath:result.data.file_path??path};}
 export default function BriefingPanel({ticketId,purpose,readOnly=false,reviewSceneId,reviewRole="trainer"}:{ticketId:string;purpose?:'briefing'|'signature';readOnly?:boolean;reviewSceneId?:string;reviewRole?:string}){
  const endpoint=reviewSceneId?'/api/delivery-migrated/review-scenes/'+reviewSceneId+'/task/briefing?role='+reviewRole:'/api/delivery-migrated/briefing/'+(readOnly?'manager/':'')+'tickets/'+ticketId;
  const cache=useQueryClient(),key=['briefing',ticketId,readOnly?'manager':'execution',reviewSceneId,reviewRole];const query=useQuery({queryKey:key,queryFn:async()=>(await http.get<BriefingDocument>(endpoint)).data,refetchOnWindowFocus:'always',refetchInterval:5000,retry:false});

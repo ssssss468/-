@@ -1,0 +1,24 @@
+{
+  "at": "2026-12-16T02:58:41.843Z",
+  "pageStatus": 200,
+  "assets": [
+    {
+      "path": "/app_17jva2s4uvj/761423b314e4a4915cf60da0e23788a4e2050cfe/client/assets/polyfills.js",
+      "status": 200,
+      "hasAlignedCheckin": false,
+      "hasOldPhotoFlow": false
+    },
+    {
+      "path": "/obj/unpkg/byted/performance/0.2.3/dist/performance.iife.js",
+      "status": 200,
+      "hasAlignedCheckin": false,
+      "hasOldPhotoFlow": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/761423b314e4a4915cf60da0e23788a4e2050cfe/client/assets/index-DrHE1ZNS.js",
+      "status": 200,
+      "hasAlignedCheckin": true,
+      "hasOldPhotoFlow": false
+    }
+  ]
+}

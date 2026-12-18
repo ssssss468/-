@@ -10,6 +10,7 @@ import {
 } from './work-order.model';
 import { callLarkJson } from '../../common/lark-openapi';
 import { markVisitCalendar } from './work-calendar';
+import { dispatchPerson, recordExternalDispatch } from './external-dispatch';
 import { WorkStore, workEnabled } from './work-store';
 import { demoStaff, WorkDirectory } from './work-directory';
 
@@ -42,7 +43,8 @@ const asPerson = (staff: StaffIdentity): WorkPerson => ({ id: staff.id, name: st
 function outgoingTransfer(ticket: WorkOrder, actor: StaffIdentity) {
   const pending = activeTask(ticket);
   const previous = ticket.tasks.at(-2);
-  return !demoMode() && pending?.status === 'waiting' && pending.notify && previous?.status === 'transferred' &&
+  return !demoMode() && pending?.status === 'waiting' && pending.notify &&
+    (previous?.status === 'transferred' || previous?.status === 'cancelled') &&
     previous.assignee.id === actor.id ? pending : undefined;
 }
 
@@ -73,8 +75,9 @@ function distance(lat: number, lon: number, toLat: number, toLon: number) {
 
 @Injectable()
 export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
-  private queue = Promise.resolve<unknown>(undefined);
+  private readonly queues = new Map<string, Promise<void>>();
   private syncTimer?: ReturnType<typeof setInterval>;
+  private reconciling = false;
   private readonly logger = new Logger(WorkOrdersService.name);
   constructor(
     readonly store: WorkStore,
@@ -84,7 +87,10 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
   onModuleInit() {
     if (!workEnabled() || demoMode()) return;
     const reconcile = () => {
-      void this.serial(() => this.store.reconcile()).catch(() => this.logger.warn('工单同步暂不可用。'));
+      if (this.reconciling) return;
+      this.reconciling = true;
+      void this.store.reconcile((sync, id) => this.serial(id, sync)).catch(() => this.logger.warn('工单同步暂不可用。'))
+        .finally(() => { this.reconciling = false; });
     };
     reconcile();
     this.syncTimer = setInterval(reconcile, 30000);
@@ -94,9 +100,12 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     if (this.syncTimer) clearInterval(this.syncTimer);
   }
 
-  private serial<T>(fn: () => Promise<T>): Promise<T> {
-    const next = this.queue.then(fn);
-    this.queue = next.catch(() => undefined);
+  // Projection / calendar work on an unrelated order must not block the entire service.
+  private serial<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const next = (this.queues.get(key) ?? Promise.resolve()).then(fn);
+    const done = next.then(() => undefined, () => undefined);
+    this.queues.set(key, done);
+    void done.then(() => { if (this.queues.get(key) === done) this.queues.delete(key); });
     return next;
   }
 
@@ -104,7 +113,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     await this.store.save(ticket);
     const notification = sendAssignment ? await this.store.sendAssignment(ticket) : undefined;
     if (!demoMode()) {
-      void this.serial(async () => {
+      void this.serial(ticket.id, async () => {
         const current = await this.store.get(ticket.id);
         if (current) await this.store.sync(current);
       }).catch(() => this.logger.warn('工单同步将自动重试。'));
@@ -260,6 +269,12 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     if (!provider) throw new BadRequestException('转派服务商不存在，请刷新后重试。');
     if (taskStage(ticket) === 'intake') this.recordCommunication(ticket, task, actor, action.communication, at);
     this.handoffVisit(ticket, task, actor, newTask(target, at, 'visit'), note, at, '内部转派上门', provider.name);
+    if (ticket.externalDispatch?.status === 'assigned') {
+      Object.assign(ticket.externalDispatch, {
+        provider: { id: providerId, name: provider.name }, assignee: dispatchPerson(target), assignedAt: at,
+      });
+      recordExternalDispatch(ticket, 'reassigned', at);
+    }
   }
 
   private async requestExternalVisit(ticket: WorkOrder, task: WorkTask, actor: StaffIdentity,
@@ -270,7 +285,18 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     if (!coordinator) throw new ConflictException('外派协调员未配置或未绑定可用飞书账号，请联系管理员。');
     if (taskStage(ticket) === 'intake') this.recordCommunication(ticket, task, actor, action.communication, at);
     const next = { ...newTask(coordinator, at, 'coordination'), originatingProviderId: actor.providerId };
+    const existing = ticket.externalDispatch?.status === 'assigned' ? ticket.externalDispatch : undefined;
+    if (existing) {
+      Object.assign(existing, { coordinator: dispatchPerson(coordinator), status: 'awaiting_coordination', provider: null, assignee: null, assignedAt: null });
+    } else {
+      ticket.externalDispatch = {
+        id: next.id, version: 0, status: 'awaiting_coordination', requestedAt: at,
+        requestedBy: dispatchPerson(actor), coordinator: dispatchPerson(coordinator),
+        provider: null, assignee: null, assignedAt: null, cancelledAt: null, completedAt: null,
+      };
+    }
     this.handoffVisit(ticket, task, actor, next, note, at, '申请外派上门');
+    recordExternalDispatch(ticket, existing ? 'reassigned' : 'requested', at);
   }
 
   private async assignExternalVisit(ticket: WorkOrder, task: WorkTask, actor: StaffIdentity,
@@ -284,6 +310,57 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     const note = action.note ? required(action.note, 300, '派单留言') : '';
     const handoff = [task.transferMessage?.note, note].filter(Boolean).join('\n');
     this.handoffVisit(ticket, task, actor, newTask(target, at, 'visit'), handoff, at, '外派上门派单', provider.name);
+    if (ticket.externalDispatch) {
+      const reassigned = task.id !== ticket.externalDispatch.id;
+      Object.assign(ticket.externalDispatch, {
+        status: 'assigned', provider: { id: providerId, name: provider.name }, assignee: dispatchPerson(target), assignedAt: at,
+      });
+      recordExternalDispatch(ticket, reassigned ? 'reassigned' : 'assigned', at);
+    }
+  }
+
+  private async recoverExternalDispatch(ticket: WorkOrder) {
+    if (ticket.externalDispatch) return;
+    const coordinator = ticket.tasks.filter((entry) => entry.stage === 'coordination').at(-1);
+    if (!coordinator) return;
+    const index = ticket.tasks.indexOf(coordinator);
+    const requester = ticket.tasks[index - 1];
+    if (!requester) return;
+    const assignee = ticket.tasks.slice(index + 1).filter((entry) => entry.stage === 'visit').at(-1);
+    const [provider] = assignee ? await this.directory.transferProviders([assignee.assignee]) : [];
+    ticket.externalDispatch = {
+      id: coordinator.id, version: 0, status: assignee ? 'assigned' : 'awaiting_coordination',
+      requestedAt: coordinator.assignedAt, requestedBy: dispatchPerson(requester.assignee), coordinator: dispatchPerson(coordinator.assignee),
+      provider: provider ? { id: provider.id, name: provider.name } : null,
+      assignee: assignee ? dispatchPerson(assignee.assignee) : null, assignedAt: assignee?.assignedAt ?? null,
+      cancelledAt: null, completedAt: null,
+    };
+  }
+
+  private async cancelExternalVisit(ticket: WorkOrder, task: WorkTask, actor: StaffIdentity, reasonValue: string, at: string) {
+    const dispatch = ticket.externalDispatch;
+    if (!dispatch || dispatch.status === 'cancelled' || dispatch.status === 'completed' || ticket.checkIn)
+      throw new ConflictException('当前没有可取消的未打卡外派。');
+    const reason = required(reasonValue, 300, '取消外派说明');
+    const requester = await this.directory.transferTarget(dispatch.requestedBy.id);
+    if (ticket.visit?.confirmed) ticket.previousVisit = ticket.visit.confirmed;
+    ticket.appointmentAt = undefined;
+    ticket.appointmentEnd = undefined;
+    ticket.visit = undefined;
+    if (ticket.calendar) markVisitCalendar(ticket);
+    ticket.mode = undefined;
+    task.status = 'cancelled';
+    task.endedAt = at;
+    if (requester) {
+      ticket.tasks.push({ ...newTask(requester, at), transferMessage: { from: actor.name, note: reason } });
+    }
+    ticket.status = requester ? 'waiting' : 'unassigned';
+    dispatch.status = 'cancelled';
+    dispatch.cancelledAt = at;
+    event(ticket, '取消外派', actor.name, at, reason);
+    ticket.timeline.push({ status: 'in_progress', at, message: '原上门安排已取消，服务人员将继续跟进。' });
+    recordExternalDispatch(ticket, 'cancelled', at);
+    return requester;
   }
 
   private handoffVisit(ticket: WorkOrder, task: WorkTask, actor: StaffIdentity, next: WorkTask,
@@ -316,8 +393,13 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     return photos.map(({ id, name }) => ({ id, name, url: base + ticket.id + '/photos/' + id }));
   }
 
-  async detail(id: string, actor: StaffIdentity): Promise<WorkOrderDetail> {
-    return this.staffDetail(await this.get(id), actor);
+  async detail(id: string, actor: StaffIdentity | Promise<StaffIdentity>): Promise<WorkOrderDetail> {
+    // Resolve identity before reporting a lookup error or returning any fields.
+    const ticket = this.get(id).then(value => ({ value }), (error: unknown) => ({ error }));
+    const employee = await actor;
+    const result = await ticket;
+    if ('error' in result) throw result.error;
+    return this.staffDetail(result.value, employee);
   }
 
   async archive(cursor?: string, status?: WorkStatus, keyword?: string, handler?: string, projectId?: string, day?: string) {
@@ -378,7 +460,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
     const assigned = task?.assignee.id === actor.id;
     const canDispatch = ticket.status === 'unassigned' && this.dispatchPermission(actor);
     const historical = !assigned && !canDispatch && ticket.tasks.some((entry) =>
-      entry.assignee.id === actor.id && Boolean(entry.acceptedAt) && entry.status === 'transferred');
+      entry.assignee.id === actor.id && Boolean(entry.acceptedAt) && (entry.status === 'transferred' || entry.status === 'cancelled'));
     if (!assigned && !canDispatch && !historical) throw new NotFoundException('工单不存在或已转派。');
     const stage = taskStage(ticket);
     const canHandle = assigned && task.status === 'accepted' && stage !== 'coordination';
@@ -412,6 +494,9 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
         canAssignExternal ? person.providerId !== task.originatingProviderId : person.providerId === actor.providerId)) : [],
       externalCoordinator: coordinator?.name,
       canAssignExternal,
+      canCancelExternal: (canHandle || canAssignExternal) && !ticket.checkIn &&
+        (ticket.externalDispatch ? ['assigned', 'awaiting_coordination'].includes(ticket.externalDispatch.status)
+          : ticket.tasks.some((entry) => entry.stage === 'coordination')),
       transferMessage: assigned ? transferMessage(ticket) : undefined,
       transferNotification: outgoing ? { assignee: outgoing.assignee.name, status: outgoing.messageId ? 'sent' : 'pending' } : undefined,
       canAccept, canAssign: canDispatch,
@@ -423,14 +508,14 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
 
   async action(id: string, actor: StaffIdentity, action: WorkAction): Promise<WorkOrderDetail | WorkTransferResult> {
     if (action.type === 'retryTransferNotification') {
-      return this.serial(async () => {
+      return this.serial(id, async () => {
         const ticket = await this.get(id);
         if (!outgoingTransfer(ticket, actor)) throw new ConflictException('当前工单没有可重发的转派卡片。');
         await this.store.sendAssignment(ticket);
         return this.staffDetail(ticket, actor);
       });
     }
-    const result = await this.serial(async () => {
+    const perform = () => this.serial(id, async () => {
       const ticket = await this.forStaff(id, actor);
       const task = activeTask(ticket);
       const at = stamp();
@@ -440,6 +525,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
         if (task?.status !== 'waiting') throw new ConflictException('工单已接单或不可接单。');
         task.status = 'accepted';
         task.acceptedAt = at;
+        if (task.messageId) task.acceptedCardPending = true;
         ticket.status = 'accepted';
         const coordination = task.stage === 'coordination';
         event(ticket, coordination ? '外派协调员接单' : '接单', actor.name, at);
@@ -462,8 +548,11 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
         customerEvent(ticket, at, '已安排服务人员，等待接单。');
       } else {
         if (task?.status !== 'accepted') throw new ConflictException('请先接单。');
-        if (task.stage === 'coordination' && action.type !== 'assignExternalVisit')
+        if (task.stage === 'coordination' && action.type !== 'assignExternalVisit' && action.type !== 'cancelExternalVisit')
           throw new ConflictException('当前节点需指定外派服务商和上门人员。');
+        if (action.type === 'transferVisit' || action.type === 'requestExternalVisit' ||
+            action.type === 'assignExternalVisit' || action.type === 'cancelExternalVisit')
+          await this.recoverExternalDispatch(ticket);
         if (action.type === 'contact') {
           if (taskStage(ticket) !== 'intake') throw new ConflictException('当前工单已进入上门处理。');
           this.recordCommunication(ticket, task, actor, action.communication, at);
@@ -484,6 +573,9 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
           if (task.stage !== 'coordination') throw new ConflictException('仅当前外派协调员可外派上门。');
           await this.assignExternalVisit(ticket, task, actor, action, at);
           changedHandler = true;
+        } else if (action.type === 'cancelExternalVisit') {
+          const requester = await this.cancelExternalVisit(ticket, task, actor, action.reason, at);
+          changedHandler = requester?.id !== actor.id;
         } else if (action.type === 'cancelVisit') {
           if (taskStage(ticket) !== 'visit' || !appointment(ticket) || ticket.checkIn)
             throw new ConflictException('仅未打卡的上门预约可以取消。');
@@ -528,15 +620,17 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
         }
       }
       ticket.updatedAt = at;
-      const notification = await this.save(ticket, changedHandler || action.type === 'requestExternalVisit' || action.type === 'assign');
+      const notification = await this.save(ticket, changedHandler || action.type === 'requestExternalVisit' ||
+        action.type === 'cancelExternalVisit' || action.type === 'assign');
       return { ticket, transferred: changedHandler, notification };
     });
+    const result = action.type === 'schedule' ? await this.serial('schedule:' + actor.id, perform) : await perform();
     if (result.transferred) return { transferred: true, notification: result.notification };
     return this.staffDetail(result.ticket, actor);
   }
 
   async complete(id: string, actor: StaffIdentity, body: Record<string, unknown>, files: UploadedPhoto[]) {
-    const completed = await this.serial(async () => {
+    const completed = await this.serial(id, async () => {
       const ticket = await this.forStaff(id, actor);
       const task = activeTask(ticket);
       if (ticket.status === 'closed') return ticket;
@@ -551,6 +645,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
       const solution = required(body.solution, 1000, '解决方式');
       checkPhotos(files);
       const at = stamp();
+      await this.recoverExternalDispatch(ticket);
       ticket.photos = await this.store.upload(files);
       ticket.mode ??= 'remote';
       ticket.resolution = { cause, solution };
@@ -561,6 +656,17 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
       event(ticket, '提交结果并办结', actor.name, at, ticket.mode === 'onsite' ? '上门处理' : '远程处理');
       ticket.history.at(-1)!.resolution = ticket.resolution;
       customerEvent(ticket, at, '处理已完成，可查看处理结果。');
+      if (ticket.externalDispatch?.status === 'assigned') {
+        if (ticket.mode === 'onsite') {
+          ticket.externalDispatch.status = 'completed';
+          ticket.externalDispatch.completedAt = at;
+          recordExternalDispatch(ticket, 'completed', at);
+        } else {
+          ticket.externalDispatch.status = 'cancelled';
+          ticket.externalDispatch.cancelledAt = at;
+          recordExternalDispatch(ticket, 'cancelled', at);
+        }
+      }
       await this.save(ticket);
       return ticket;
     });
@@ -590,7 +696,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
 
   private async visitAddressOptions(ticket: WorkOrder, customer: CustomerIdentity) {
     const [project, orders] = await Promise.all([
-      this.directory.project(ticket.projectId, false), this.store.list('客户ID', customer.id),
+      this.directory.project(ticket.projectId, false, customer), this.store.list('客户ID', customer.id),
     ]);
     const latest = orders.filter((order) => order.projectId === ticket.projectId)
       .flatMap((order) => [order.visit?.confirmed, order.previousVisit])
@@ -617,7 +723,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
   }
 
   async confirmVisit(id: string, customer: CustomerIdentity, body: Record<string, unknown>) {
-    await this.serial(async () => {
+    await this.serial(id, async () => {
       const ticket = await this.forCustomer(id, customer);
       if (ticket.visit?.confirmed && ticket.visit.token === body.token) return;
       const token = pendingVisitToken(ticket);
@@ -653,8 +759,8 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
   }
 
   async create(customer: CustomerIdentity, body: Record<string, unknown>, files: UploadedPhoto[]) {
-    return this.serial(async () => {
-      const requestId = required(body.requestId, 36, '提单编号');
+    const requestId = required(body.requestId, 36, '提单编号');
+    return this.serial('create:' + customer.id + ':' + requestId, async () => {
       if (!/^[a-f0-9-]{36}$/i.test(requestId)) throw new BadRequestException('提单编号无效。');
       // Scope the create key to the authenticated customer. Preserve UUID syntax for Base client_token.
       const digest = createHash('sha256').update(customer.id + ':' + requestId).digest('hex');
@@ -666,7 +772,7 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
       if (existing) return this.publicTicket(await this.forCustomer(id, customer));
       if (!await this.directory.canReport(customer, projectId))
         throw new ForbiddenException('没有该项目的报修权限。');
-      const project = await this.directory.project(projectId);
+      const project = await this.directory.project(projectId, true, customer);
       const category = required(body.category, 25, '问题类型');
       if (!categories.includes(category)) throw new BadRequestException('请选择有效的问题类型。');
       const contact = { name: required(body.contactName, 40, '联系人'), phone: required(body.contactPhone, 24, '联系电话') };
@@ -693,16 +799,25 @@ export class WorkOrdersService implements OnModuleInit, OnModuleDestroy {
   }
 
   async rate(id: string, customer: CustomerIdentity, body: Record<string, unknown>) {
-    return this.serial(async () => {
+    return this.serial(id, async () => {
       const ticket = await this.forCustomer(id, customer);
       if (ticket.status !== 'closed') throw new ConflictException('办结后可以评价。');
       if (ticket.rating) return this.publicTicket(ticket);
-      const score = body.score;
-      if (typeof score !== 'number' || !Number.isInteger(score) || score < 1 || score > 5)
-        throw new BadRequestException('请选择有效评分。');
       const comment = typeof body.comment === 'string' ? body.comment.trim() : '';
       if (comment.length > 300) throw new BadRequestException('评价不能超过 300 字。');
-      ticket.rating = { score, comment };
+      const ratedAt = stamp();
+      const validScore = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5;
+      if (body.scores !== undefined || body.resolved !== undefined) {
+        if (typeof body.resolved !== 'boolean') throw new BadRequestException('请选择问题是否已解决。');
+        const { attitude, technical, timeliness, clarity } = body.scores as Record<string, unknown> ?? {};
+        if (!validScore(attitude) || !validScore(technical) || !validScore(timeliness) || !validScore(clarity))
+          throw new BadRequestException('请填写四项有效评分。');
+        const score = Math.round((attitude + technical + timeliness + clarity) / 4);
+        ticket.rating = { score, comment, resolved: body.resolved, scores: { attitude, technical, timeliness, clarity }, ratedAt };
+      } else {
+        if (!validScore(body.score)) throw new BadRequestException('请选择有效评分。');
+        ticket.rating = { score: body.score, comment, ratedAt };
+      }
       await this.save(ticket);
       return this.publicTicket(ticket);
     });

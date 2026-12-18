@@ -1,0 +1,66 @@
+✔ H5合同上下文实际读取失败时显示具体原因、清空旧要求并允许重试 (11.5318ms)
+✖ H5真实合同上下文正常时展示无歧义要求 (5.2738ms)
+✖ H5上下文存在未细分的验收要求时仍回填已有合同字段，不报来源不完整 (5.0353ms)
+✖ H5历史remote合同回填需调试并归一为onsite，独立验收要求保留 (5.5902ms)
+✔ H5提交前合同不存在时保留具体错误且绝不发起建单POST (2.9202ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 2
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 332.9147
+
+✖ failing tests:
+
+test at tests\h5-contract-source.test.cjs:41:1
+✖ H5真实合同上下文正常时展示无歧义要求 (5.2738ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  '' !== '无需施工'
+  
+      at TestContext.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\h5-contract-source.test.cjs:48:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: '无需施工',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\h5-contract-source.test.cjs:54:1
+✖ H5上下文存在未细分的验收要求时仍回填已有合同字段，不报来源不完整 (5.0353ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  false !== true
+  
+      at TestContext.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\h5-contract-source.test.cjs:61:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at tests\h5-contract-source.test.cjs:70:1
+✖ H5历史remote合同回填需调试并归一为onsite，独立验收要求保留 (5.5902ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  '' !== '需调试'
+  
+      at TestContext.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\h5-contract-source.test.cjs:78:10)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: '需调试',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -1,0 +1,37 @@
+{
+  "at": "2026-12-17T17:52:26.360Z",
+  "rows": [
+    {
+      "viewport": 390,
+      "image": {
+        "left": 30.666667938232422,
+        "right": 270.6666679382324,
+        "width": 240
+      },
+      "copyButton": true,
+      "beforeHistory": true
+    },
+    {
+      "viewport": 320,
+      "image": {
+        "left": 26.666667938232422,
+        "right": 266.6666679382324,
+        "width": 240
+      },
+      "copyButton": true,
+      "beforeHistory": true
+    },
+    {
+      "viewport": 1440,
+      "image": {
+        "left": 183.6666717529297,
+        "right": 423.6666717529297,
+        "width": 240
+      },
+      "copyButton": true,
+      "beforeHistory": true
+    }
+  ],
+  "productionSubmissions": 0,
+  "clipboardWriteAttempted": false
+}

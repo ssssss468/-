@@ -1,30 +1,45 @@
-import { BadGatewayException, Injectable, Inject } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, ConflictException, Injectable, Inject } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { contract } from './legacy/database/schema';
 import { readContractDeliverySource } from '@shared/delivery-source/delivery-fields';
+import { mapErpContractRequirements, type ErpContractSource } from '@shared/delivery-source/erp-contract-source';
 
 /**
- * 销售合同数据源：合同管理系统应用（app_17fsgyg2pwy）的「合同台账总表」。
- * 通过该应用暴露的开放接口 GET /openapi/v1/contracts 读取（平台网关 API Key 鉴权）。
- * 环境变量：
- * - CONTRACT_OPENAPI_URL：完整接口地址（含 https），如 https://<合同应用域名>/openapi/v1/contracts
- * - CONTRACT_OPENAPI_KEY：合同应用签发的 OpenAPI Key
+ * 销售合同数据源：金蝶云星空 K3Cloud WebAPI（2026-12-15 用户指定，从 ERP 直取）。
+ * 取「销售合同列表」CRM_Contract：已审核（FDocumentStatus='C'）且单据编号 FBillNo 以 AKE 开头。
+ * 工程项目名 F_ora_Assistant3 存的是辅助资料条目内码（FEntryID），
+ * 需批量到 BOS_ASSISTANTDATA_DETAIL 反查 FDATAVALUE 得到项目显示名。
+ * 下拉展示格式：合同号 + 工程项目（如 AKE-X202301-0001 佛山德鸿文汇创意园）。
+ * 环境变量（2026-12-15 起用 99994 凭据）：
+ * - ERP_K3CLOUD_URL / ERP_K3CLOUD_ACCT_ID / ERP_K3CLOUD_USERNAME / ERP_K3CLOUD_APP_ID / ERP_K3CLOUD_APP_SECRET
  */
-export const CONTRACT_OPENAPI_SOURCE = {
-  appId: 'app_17fsgyg2pwy',
-  path: '/openapi/v1/contracts',
+export const CONTRACT_K3CLOUD_SOURCE = {
+  formId: 'CRM_Contract',
+  assistantFormId: 'BOS_ASSISTANTDATA_DETAIL',
+  /** 合同号前缀 + 已审核状态过滤 */
+  docNoPrefix: 'AKE',
+  approvedStatus: 'C',
 } as const;
 
 export interface ErpContractItem {
+  /** 金蝶合同内码（CRM_Contract.FID） */
   recordId: string;
+  /** 合同号（FBillNo，AKE 开头） */
   docNo: string;
+  /** 工程项目名（下拉展示 = docNo + title） */
   title: string;
   customerName: string | null;
   approvalStatus: string;
   owner: string | null;
   /** ERP 订单销售员姓名（销售员无平台账号时用姓名展示）。 */
   salesName?: string | null;
+  requirementIssues?: string[];
+}
+
+interface LedgerQueryResult {
+  items: LedgerContractRow[];
+  total: number;
 }
 
 interface LedgerContractRow {
@@ -35,11 +50,9 @@ interface LedgerContractRow {
   salesperson: string;
   contractType: string;
   contractStatus?: string;
-}
-
-interface LedgerQueryResult {
-  items: LedgerContractRow[];
-  total: number;
+  constructionValue: string;
+  debuggingValue: string;
+  acceptanceValue: string;
 }
 
 @Injectable()
@@ -48,21 +61,20 @@ export class ErpContractService {
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
   ) {}
 
-  /** 关键字搜索合同台账（合同号/客户名称/项目名），透传分页。 */
+  /** 关键字搜索合同（合同号/项目名），透传分页。下拉展示 = docNo + title（合同号+工程项目）。 */
   async search(keyword: string, page: number, pageSize: number) {
     const data = await this.queryLedger(keyword, page, pageSize);
-    const items: ErpContractItem[] = (data.items ?? [])
-      .map((row) => ({
-        recordId: String(row.id ?? ''),
-        docNo: String(row.crmContractNo ?? '').trim(),
-        title: String(row.projectName ?? '').trim() || String(row.customerName ?? '').trim(),
-        customerName: String(row.customerName ?? '').trim() || null,
-        approvalStatus: String(row.contractStatus ?? ''),
-        owner: String(row.salesperson ?? '').trim() || null,
-        salesName: String(row.salesperson ?? '').trim() || null,
-      }))
-      .filter((item) => item.docNo !== '' && item.recordId !== '');
-    return { items, total: data.total ?? items.length, page, pageSize, hasMore: page * pageSize < (data.total ?? 0) };
+    const items: ErpContractItem[] = data.items.map((row) => ({
+      recordId: row.id,
+      docNo: row.crmContractNo,
+      title: row.projectName || row.customerName || row.crmContractNo,
+      customerName: row.customerName || null,
+      approvalStatus: row.contractStatus ?? '',
+      owner: row.salesperson || null,
+      salesName: row.salesperson || null,
+      requirementIssues: mapErpContractRequirements(row).issues,
+    }));
+    return { items, total: data.total, page, pageSize, hasMore: page * pageSize < data.total };
   }
 
   /**
@@ -71,77 +83,253 @@ export class ErpContractService {
    */
   async ensureLocal(item: ErpContractItem): Promise<{ contractId: string; created: boolean }> {
     const docNo = item.docNo.trim();
-    const salesName = String(item.salesName ?? '').trim();
+    const recordId = String(item.recordId ?? '').trim();
+    if (!/^AKE/i.test(docNo) || docNo.length > 200 || !/^\d+$/.test(recordId))
+      throw new BadRequestException('请选择有效的ERP销售合同后重新同步');
+    const canonicalRows = await this.k3Call<unknown[][]>('Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery.common.kdsvc', {
+      data: JSON.stringify({
+        FormId: CONTRACT_K3CLOUD_SOURCE.formId,
+        FieldKeys: 'FID,FBillNo,F_ora_Assistant3,FDocumentStatus,FSalerId,FCustId,F_QWZE_Combo_8ls,F_QWZE_Combo_izf,F_QWZE_Combo_fmu',
+        FilterString: `FBillNo='${docNo.replace(/'/g, "''")}' and FDocumentStatus='${CONTRACT_K3CLOUD_SOURCE.approvedStatus}'`,
+        TopRowCount: 2,
+        Limit: 2,
+      }),
+    });
+    if (!Array.isArray(canonicalRows) || canonicalRows.some(row => !Array.isArray(row)))
+      throw new BadGatewayException('金蝶 ERP 合同校验失败，请稍后重试');
+    if (canonicalRows.length !== 1 || String(canonicalRows[0][0] ?? '') !== recordId ||
+      String(canonicalRows[0][1] ?? '').trim() !== docNo ||
+      String(canonicalRows[0][3] ?? '') !== CONTRACT_K3CLOUD_SOURCE.approvedStatus)
+      throw new BadRequestException('ERP销售合同不存在、未审核或合同号不唯一，请重新选择');
+    const [canonical] = await this.toLedgerRows(canonicalRows);
+    const mapping = mapErpContractRequirements(canonical);
+    const erpSource: ErpContractSource = {
+      system: 'kingdee', formId: 'CRM_Contract', recordId, contractNo: docNo,
+      constructionValue: canonical.constructionValue,
+      debuggingValue: canonical.debuggingValue,
+      acceptanceValue: canonical.acceptanceValue,
+      fetchedAt: new Date().toISOString(),
+    };
+    const sourcePatch = {
+      salesName: canonical.salesperson,
+      acceptanceRequirement: mapping.acceptanceRequirement,
+      erpSource,
+    };
+    const columnPatch = {
+      title: canonical.projectName || canonical.customerName || docNo,
+      ...(mapping.needConstruction !== null ? { needConstruction: mapping.needConstruction } : {}),
+      ...(mapping.debugMode !== null ? { debugMode: mapping.debugMode } : {}),
+    };
     const existing = await this.db
       .select({ id: contract.id, deliverySource: contract.deliverySource })
       .from(contract)
       .where(and(eq(contract.docNo, docNo), eq(contract.docType, 'sales_contract')))
       .limit(1);
-    if (existing.length) {
-      const row = existing[0];
-      // 存量行回填：ERP 带来销售员姓名而本地来源没有时补写（不覆盖人工指定的 salesUserId）
+    const updateExisting = async (row: { id: string; deliverySource: unknown }) => {
       const current = readContractDeliverySource(row.deliverySource);
-      if (salesName && !current.salesName && !current.salesUserId) {
-        await this.db
-          .update(contract)
-          .set({
-            deliverySource: readContractDeliverySource({ ...current, salesName }),
-            updatedAt: new Date(),
-          })
-          .where(eq(contract.id, row.id));
-      }
+      if (current.erpSource && current.erpSource.recordId !== recordId)
+        throw new ConflictException('本地合同已关联其他ERP记录，请先核实合同归属');
+      await this.db.update(contract).set({
+        ...columnPatch,
+        deliverySource: readContractDeliverySource({ ...current, ...sourcePatch }),
+        updatedAt: new Date(),
+      }).where(eq(contract.id, row.id));
       return { contractId: row.id, created: false };
-    }
+    };
+    if (existing.length) return updateExisting(existing[0]);
     const inserted = await this.db
       .insert(contract)
       .values({
         docNo,
         docType: 'sales_contract',
-        title: item.title || docNo,
+        ...columnPatch,
         status: 'effective',
         remark: 'ERP合同选择时自动同步',
         deliverySource: readContractDeliverySource({
-          salesName: String(item.salesName ?? '').trim(),
+          ...sourcePatch,
         }),
       })
       .onConflictDoNothing()
       .returning({ id: contract.id });
     if (inserted.length) return { contractId: inserted[0].id, created: true };
-    const retry = await this.db
-      .select({ id: contract.id })
-      .from(contract)
-      .where(and(eq(contract.docNo, docNo), eq(contract.docType, 'sales_contract')))
-      .limit(1);
-    if (!retry.length) throw new Error('销售合同同步失败，请重试');
-    return { contractId: retry[0].id, created: false };
+    const [retry] = await this.db.select({ id: contract.id, deliverySource: contract.deliverySource })
+      .from(contract).where(and(eq(contract.docNo, docNo), eq(contract.docType, 'sales_contract'))).limit(1);
+    if (!retry) throw new ConflictException('合同号已被其他记录占用，请核实后重新选择');
+    return updateExisting(retry);
   }
 
-  private async queryLedger(keyword: string, page: number, pageSize: number): Promise<LedgerQueryResult> {
-    const base = process.env.CONTRACT_OPENAPI_URL;
-    const apiKey = process.env.CONTRACT_OPENAPI_KEY;
-    if (!base || !apiKey) throw new BadGatewayException('合同台账接口尚未配置，请联系管理员');
-    const url = new URL(base);
-    if (!url.pathname.endsWith(CONTRACT_OPENAPI_SOURCE.path)) {
-      url.pathname = url.pathname.replace(/\/+$/, '') + CONTRACT_OPENAPI_SOURCE.path;
+  /** 金蝶会话 Cookie（LoginByAppSecret 登录后保持，失效自动重登）。 */
+  private k3Cookie = '';
+  private k3LoginUser = '';
+
+  private async k3Login(): Promise<string> {
+    const base = process.env.ERP_K3CLOUD_URL || '';
+    const acctID = process.env.ERP_K3CLOUD_ACCT_ID || '';
+    const username = process.env.ERP_K3CLOUD_USERNAME || '';
+    const appId = process.env.ERP_K3CLOUD_APP_ID || '';
+    const appSecret = process.env.ERP_K3CLOUD_APP_SECRET || '';
+    if (!base || !acctID || !username || !appId || !appSecret) {
+      throw new BadGatewayException('金蝶 ERP 连接尚未配置（ERP_K3CLOUD_*），请联系管理员');
     }
-    url.searchParams.set('keyword', keyword);
-    url.searchParams.set('page', String(page));
-    url.searchParams.set('pageSize', String(pageSize));
-    let response: Response;
+    const response = await fetch(base + 'Kingdee.BOS.WebApi.ServicesStub.AuthService.LoginByAppSecret.common.kdsvc', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acctID, username, appId, appSecret, lcid: 2052 }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const setCookies = response.headers.getSetCookie ? response.headers.getSetCookie() : [];
+    const cookie = setCookies.map((item) => item.split(';')[0]).join('; ');
+    const payload = await response.json().catch(() => null) as { LoginResultType?: number; Message?: string | null } | null;
+    if (!payload || payload.LoginResultType !== 1) {
+      throw new BadGatewayException('金蝶 ERP 登录失败：' + (payload?.Message || 'HTTP ' + response.status));
+    }
+    this.k3Cookie = cookie;
+    this.k3LoginUser = username;
+    return cookie;
+  }
+
+  /** 金蝶 WebAPI 调用：会话失效（响应非 JSON/错误页）自动重登一次。 */
+  private async k3Call<T>(api: string, data: unknown, retry = true): Promise<T> {
+    if (!this.k3Cookie || this.k3LoginUser !== (process.env.ERP_K3CLOUD_USERNAME || '')) {
+      await this.k3Login();
+    }
+    const base = process.env.ERP_K3CLOUD_URL || '';
+    const response = await fetch(base + api, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: this.k3Cookie },
+      body: JSON.stringify(data),
+      signal: AbortSignal.timeout(15000),
+    });
+    const text = await response.text();
+    let payload: unknown;
     try {
-      response = await fetch(url, {
-        headers: { Authorization: 'Bearer ' + apiKey, Accept: 'application/json' },
-        redirect: 'error',
-        signal: AbortSignal.timeout(8000),
-      });
+      payload = JSON.parse(text);
     } catch {
-      throw new BadGatewayException('合同台账服务暂不可用，请稍后重试');
+      if (retry) {
+        this.k3Cookie = '';
+        return this.k3Call<T>(api, data, false);
+      }
+      throw new BadGatewayException('金蝶 ERP 接口响应异常');
     }
-    if (response.status === 401 || response.status === 403) throw new BadGatewayException('合同台账接口鉴权失败，请检查 API Key 配置');
-    if (!response.ok) throw new BadGatewayException('合同台账接口异常（HTTP ' + response.status + '），请稍后重试');
-    const payload: unknown = await response.json().catch(() => null);
-    const data = payload && typeof payload === 'object' && 'items' in payload ? (payload as LedgerQueryResult) : null;
-    if (!data || !Array.isArray(data.items)) throw new BadGatewayException('合同台账接口返回格式异常');
-    return data;
+    return payload as T;
+  }
+
+  /**
+   * 金蝶取销售合同列表（2026-12-15 用户指定数据源变更）。
+   * CRM_Contract 已审核（FDocumentStatus='C'）且 FBillNo 以 AKE 开头；
+   * 工程项目名 F_ora_Assistant3 存辅助资料条目内码，批量到 BOS_ASSISTANTDATA_DETAIL 反查 FDATAVALUE。
+   * keyword：AKE 开头按合同号前缀查，否则按项目名（辅助资料）反查内码集合过滤。
+   */
+  private async queryLedger(keyword: string, page: number, pageSize: number): Promise<LedgerQueryResult> {
+    const keywordTrimmed = keyword.trim();
+    const filters: string[] = [
+      `FBillNo like '${CONTRACT_K3CLOUD_SOURCE.docNoPrefix}%'`,
+      `FDocumentStatus='${CONTRACT_K3CLOUD_SOURCE.approvedStatus}'`,
+    ];
+    if (keywordTrimmed) {
+      if (/^ake/i.test(keywordTrimmed)) {
+        filters.push(`FBillNo like '${keywordTrimmed.replace(/'/g, "''")}%'`);
+      } else {
+        const projectIds = await this.lookupProjectIdsByName(keywordTrimmed);
+        if (!projectIds.length) return { items: [], total: 0 };
+        filters.push(`F_ora_Assistant3 in (${projectIds.map((id) => `'${id}'`).join(',')})`);
+      }
+    }
+    const rows = await this.k3Call<unknown[][]>('Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery.common.kdsvc', {
+      data: JSON.stringify({
+        FormId: CONTRACT_K3CLOUD_SOURCE.formId,
+        FieldKeys: 'FID,FBillNo,F_ora_Assistant3,FDocumentStatus,FSalerId,FCustId,F_QWZE_Combo_8ls,F_QWZE_Combo_izf,F_QWZE_Combo_fmu',
+        FilterString: filters.join(' and '),
+        TopRowCount: page * pageSize + 1,
+        Limit: pageSize + 1,
+        StartRow: (page - 1) * pageSize,
+      }),
+    });
+    if (!Array.isArray(rows) || rows.some(row => !Array.isArray(row)))
+      throw new BadGatewayException('金蝶 ERP 合同查询失败，请稍后重试');
+    const contractRows = rows.slice(0, pageSize);
+    const items = await this.toLedgerRows(contractRows);
+    const fetched = (page - 1) * pageSize + items.length;
+    const total = fetched + (rows.length > pageSize ? 1 : 0);
+    return { items, total };
+  }
+
+  /** 金蝶行 [FID,FBillNo,assistantId,status,salerId,custId] → 台账行；项目名/销售员/客户名批量反查。 */
+  private async toLedgerRows(contractRows: unknown[][]): Promise<LedgerContractRow[]> {
+    const assistantIds = [...new Set(contractRows.map((row) => String(row[2] ?? '').trim()).filter(Boolean))];
+    const salerIds = [...new Set(contractRows.map((row) => String(row[4] ?? '').trim()).filter(Boolean))];
+    const custIds = [...new Set(contractRows.map((row) => String(row[5] ?? '').trim()).filter(Boolean))];
+    const projectNameById = assistantIds.length ? await this.lookupProjectNames(assistantIds) : new Map<string, string>();
+    // 内码过滤键每表不同：BD_Saler 用 FID，BD_Customer 用 FCUSTID（FSALERID/其他变体均 500）
+    const salerNameById = salerIds.length ? await this.lookupBdNames('BD_Saler', 'FID', salerIds) : new Map<string, string>();
+    const custNameById = custIds.length ? await this.lookupBdNames('BD_Customer', 'FCUSTID', custIds) : new Map<string, string>();
+    return contractRows.map((row) => ({
+      id: String(row[0] ?? ''),
+      crmContractNo: String(row[1] ?? '').trim(),
+      projectName: projectNameById.get(String(row[2] ?? '').trim()) || '',
+      customerName: custNameById.get(String(row[5] ?? '').trim()) || '',
+      salesperson: salerNameById.get(String(row[4] ?? '').trim()) || '',
+      contractType: '',
+      contractStatus: String(row[3] ?? ''),
+      constructionValue: String(row[6] ?? '').trim(),
+      debuggingValue: String(row[7] ?? '').trim(),
+      acceptanceValue: String(row[8] ?? '').trim(),
+    }));
+  }
+
+  /** 金蝶基础资料内码 → 显示名（BD_Saler/BD_Customer 等通用批量反查，100 个一批）。 */
+  private async lookupBdNames(formId: string, idKey: string, ids: string[]): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    for (let i = 0; i < ids.length; i += 100) {
+      const chunk = ids.slice(i, i + 100);
+      const filter = chunk.map((id) => `${idKey}='${id}'`).join(' or ');
+      const rows = await this.k3Call<unknown[][]>('Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery.common.kdsvc', {
+        data: JSON.stringify({
+          FormId: formId,
+          FieldKeys: `${idKey},FName`,
+          FilterString: filter,
+          TopRowCount: chunk.length,
+        }),
+      });
+      for (const row of Array.isArray(rows) ? rows : []) {
+        result.set(String(row[0] ?? ''), String(row[1] ?? '').trim());
+      }
+    }
+    return result;
+  }
+
+  /** 辅助资料条目内码 → 项目显示名（FDATAVALUE），分批（in 条件 100 个一批）。 */
+  private async lookupProjectNames(ids: string[]): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    for (let i = 0; i < ids.length; i += 100) {
+      const chunk = ids.slice(i, i + 100);
+      const filter = chunk.map((id) => `FEntryID='${id}'`).join(' or ');
+      const rows = await this.k3Call<unknown[][]>('Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery.common.kdsvc', {
+        data: JSON.stringify({
+          FormId: CONTRACT_K3CLOUD_SOURCE.assistantFormId,
+          FieldKeys: 'FEntryID,FDATAVALUE',
+          FilterString: filter,
+          TopRowCount: chunk.length,
+        }),
+      });
+      for (const row of Array.isArray(rows) ? rows : []) {
+        result.set(String(row[0] ?? ''), String(row[1] ?? '').trim());
+      }
+    }
+    return result;
+  }
+
+  /** 按项目名关键字反查辅助资料条目内码集合（用于合同过滤）。 */
+  private async lookupProjectIdsByName(keyword: string): Promise<string[]> {
+    const escaped = keyword.replace(/'/g, "''");
+    const rows = await this.k3Call<unknown[][]>('Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery.common.kdsvc', {
+      data: JSON.stringify({
+        FormId: CONTRACT_K3CLOUD_SOURCE.assistantFormId,
+        FieldKeys: 'FEntryID',
+        FilterString: `FDATAVALUE like '%${escaped}%'`,
+        TopRowCount: 500,
+      }),
+    });
+    return (Array.isArray(rows) ? rows : []).map((row) => String(row[0] ?? '')).filter(Boolean);
   }
 }

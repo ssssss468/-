@@ -1,0 +1,11 @@
+const task=await useTaskSpace('ais-license-repair-production-20261216');const page=task.page('p1');const fs=await import('node:fs/promises');
+await page.evaluate(()=>[...document.querySelectorAll('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option')].find(x=>x.textContent==='特批授权').click());
+await page.waitForFunction(()=>document.querySelector('.ant-modal')?.innerText.includes('有效天数'),undefined,{timeout:15000});
+const special=await page.evaluate(()=>({type:'特批授权',text:document.querySelector('.ant-modal')?.innerText}));
+await fs.writeFile('C:/Users/AZP-G0568/.codex/worktrees/ais-license-repair/aiservice-src/.scratch/license-flow-repair-20261216/production-dom-special.json',JSON.stringify(special,null,2));
+await page.evaluate(()=>document.querySelector('.ant-modal #apply_type').closest('.ant-select').querySelector('.ant-select-content').dispatchEvent(new MouseEvent('mousedown',{bubbles:true})));
+await page.evaluate(()=>[...document.querySelectorAll('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option')].find(x=>x.textContent==='平台功能申请').click());
+await page.waitForFunction(()=>document.querySelector('.ant-modal')?.innerText.includes('平台功能申请流程'),undefined,{timeout:15000});
+const platform=await page.evaluate(()=>({type:'平台功能申请',text:document.querySelector('.ant-modal')?.innerText}));
+await fs.writeFile('C:/Users/AZP-G0568/.codex/worktrees/ais-license-repair/aiservice-src/.scratch/license-flow-repair-20261216/production-dom-platform.json',JSON.stringify(platform,null,2));
+console.log({special,platform});

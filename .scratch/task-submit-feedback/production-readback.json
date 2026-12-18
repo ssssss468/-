@@ -1,0 +1,27 @@
+{
+  "at": "2026-12-16T04:35:44.867Z",
+  "pageStatus": 200,
+  "assets": [
+    {
+      "path": "/app_17jva2s4uvj/58b467f6e037c5a03f89cbaf99fa7998f78bf116/client/assets/polyfills.js",
+      "status": 200,
+      "hasSubmitFeedback": false,
+      "hasConstructionSubmit": false,
+      "hasMissingList": false
+    },
+    {
+      "path": "/obj/unpkg/byted/performance/0.2.3/dist/performance.iife.js",
+      "status": 200,
+      "hasSubmitFeedback": false,
+      "hasConstructionSubmit": false,
+      "hasMissingList": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/58b467f6e037c5a03f89cbaf99fa7998f78bf116/client/assets/index-dM0eJrw6.js",
+      "status": 200,
+      "hasSubmitFeedback": true,
+      "hasConstructionSubmit": true,
+      "hasMissingList": true
+    }
+  ]
+}

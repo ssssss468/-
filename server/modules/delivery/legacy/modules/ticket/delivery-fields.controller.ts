@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, Req, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Post, Put, Req, Query } from '@nestjs/common';
 import { CanRole, NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import type { DeliveryFieldDocument, DeliverySubsystem } from '@shared/delivery-source/api.interface';
@@ -6,11 +6,22 @@ import { DeliveryFieldsService } from './delivery-fields.service';
 import { DeliverySurveyApprovalService } from '../../../survey-approval.service';
 import { ErpContractService } from '../../../erp-contract.service';
 import { SaveContractDeliverySourceDto, SaveDeliveryFieldsDto } from './delivery-fields.dto';
+import { SubsystemAssociationService } from './subsystem-association.service';
 
-@Controller('api/delivery-migrated/delivery')
+@Controller(['api/delivery-migrated/delivery', 'openapi/employee/delivery-migrated/delivery'])
 @NeedLogin()
 export class DeliveryFieldsController {
-  constructor(private readonly fields: DeliveryFieldsService, private readonly surveyApprovals: DeliverySurveyApprovalService, private readonly erpContracts: ErpContractService) {}
+  constructor(private readonly fields: DeliveryFieldsService, private readonly surveyApprovals: DeliverySurveyApprovalService, private readonly erpContracts: ErpContractService, private readonly associations: SubsystemAssociationService) {}
+
+  @Get('tickets/:id/subsystem-association')
+  association(@Param('id') id: string, @Req() req: Request, @Query() query: { search?: string; cursor?: string; pageSize?: string }) {
+    return this.associations.get(id, req.userContext.userId, !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)), query);
+  }
+
+  @Put('tickets/:id/subsystem-association')
+  saveAssociation(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
+    return this.associations.save(id, body, req.userContext.userId, !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)));
+  }
 
   @Get('contracts/:id/survey-approvals')
   @CanRole(['aiservice_admin','delivery_manager'])
@@ -56,6 +67,7 @@ export class DeliveryFieldsController {
   }
 
   @Get('tickets/:id/fields')
+  @Header('Cache-Control', 'private, no-store')
   @CanRole(['aiservice_admin','delivery_manager'])
   get(@Param('id') id: string): Promise<DeliveryFieldDocument> {
     return this.fields.get(id);
@@ -82,6 +94,17 @@ export class DeliveryFieldsController {
   @CanRole(['aiservice_admin','delivery_manager'])
   save(@Param('id') id: string, @Body() body: SaveDeliveryFieldsDto, @Req() req: Request) {
     return this.fields.save(id, body, req.userContext.userId);
+  }
+
+  @Put('tickets/:id/construction-provider')
+  @CanRole(['aiservice_admin','delivery_manager'])
+  transferConstruction(
+    @Param('id') id: string,
+    @Body('staffId') staffId: string,
+    @Body('revision') revision: number,
+    @Req() req: Request,
+  ) {
+    return this.fields.transferConstruction(id, String(staffId ?? ''), Number(revision), req.userContext.userId);
   }
 
   @Put('contracts/:id/source-fields')

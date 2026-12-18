@@ -7,11 +7,12 @@ import type {
 import { UpdateSysParamDto } from './settings.dto';
 import { SettingsService } from './settings.service';
 
-@Controller('api/delivery-migrated/settings')
+@Controller(['api/delivery-migrated/settings', 'openapi/employee/delivery-migrated/settings'])
 export class SettingsController {
   constructor(private readonly settingsService: SettingsService) {}
 
   @Get('params')
+  @NeedLogin()
   async listSysParams(): Promise<SysParamListResponse> {
     return this.settingsService.listSysParams();
   }

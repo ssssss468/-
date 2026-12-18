@@ -1,9 +1,8 @@
-import DebuggingExecutionPanel from './components/DebuggingExecutionPanel';
-import ConstructionRolePanel from './components/ConstructionRolePanel';
+import './mobile.css';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import type { TicketDetail } from '@shared/delivery-source/api.interface';
@@ -16,7 +15,6 @@ import { CompleteForm, FaultForm } from './components/forms/FaultCompleteForms';
 import { InspectionForm } from './components/forms/InspectionForm';
 import { ProcedureForm } from './components/forms/ProcedureForm';
 import { CheckinForm, RespondForm } from './components/forms/RespondCheckinForms';
-import { SurveyForm } from './components/forms/SurveyForm';
 import { TicketInfoCard } from './components/TicketInfoCard';
 import { useCurrentStaff } from './hooks';
 import { readErrorMessage } from './utils';
@@ -28,7 +26,6 @@ type ActionKey =
   | 'procedure'
   | 'inspection'
   | 'checkout'
-  | 'survey'
   | 'fault'
   | 'complete'
   | 'transfer'
@@ -65,11 +62,6 @@ const ACTION_META: Record<ActionKey, { label: string; title: string; description
     title: '现场签退',
     description: '记录离场方式与发生工时',
   },
-  survey: {
-    label: '勘察填报',
-    title: '勘察填报',
-    description: '提交勘察结论、报告与报价信息',
-  },
   fault: {
     label: '故障处理',
     title: '故障处理填报',
@@ -102,7 +94,6 @@ const actionsForTicket = (ticket: TicketDetail): ActionKey[] => {
   }
   if (ticket.status !== 'in_progress' && ticket.status !== 'pending_debugging') return [];
   const core: ActionKey[] = ['procedure', 'inspection', 'checkout', 'transfer'];
-  if (ticket.ticketType === 'survey') return ['survey', ...core];
   if (ticket.ticketType === 'aftersales') return ['fault', 'complete', ...core];
   return core;
 };
@@ -129,25 +120,37 @@ const DetailSkeleton = () => (
 const MTicketPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const ticketId = id ?? '';
   const { staffId } = useCurrentStaff();
   const [activeAction, setActiveAction] = useState<ActionKey | null>(null);
 
   const query = useQuery({
     queryKey: ['m-ticket', ticketId],
-    queryFn: async () => { const probe=await import('@lark-apaas/client-toolkit/utils/getAxiosForBackend'); const work=await probe.axiosForBackend.get('/api/delivery-migrated/mobile-work/'+ticketId).catch(()=>null); if(work) {navigate('/delivery/m/work/'+ticketId,{replace:true}); return null;} return getTicketDetail(ticketId); },
+    queryFn: async () => {
+      const probe=await import('@lark-apaas/client-toolkit/utils/getAxiosForBackend');
+      try {
+        await probe.axiosForBackend.get('/api/delivery-migrated/mobile-work/'+ticketId);
+      } catch(error) {
+        const detail=await getTicketDetail(ticketId);
+        if(detail.ticketType==='delivery')throw error;
+        return detail;
+      }
+      navigate('/delivery/m/work/'+ticketId+location.search,{replace:true});
+      return null;
+    },
     enabled: Boolean(ticketId),
     retry: false,
   });
 
-  const ticket = query.data ?? null;
+  const ticket = query.isError ? null : query.data ?? null;
   const actions = ticket ? actionsForTicket(ticket) : [];
   const closeAction = () => setActiveAction(null);
   const changeAction = (next: ActionKey | null) => (open: boolean) =>
     setActiveAction(open ? next : null);
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-md flex-col bg-muted/40">
+    <div className="delivery-mobile mx-auto flex min-h-screen w-full max-w-md flex-col bg-muted/40">
       <header className="sticky top-0 z-10 flex items-center gap-2 border-b bg-background px-4 py-3">
         <Button variant="ghost" size="icon" aria-label="返回" onClick={() => navigate(-1)}>
           <ArrowLeft className="h-5 w-5" />
@@ -176,10 +179,6 @@ const MTicketPage = () => {
             工单不存在或已被撤回
           </div>
         ) : null}
-        {ticket?.ticketType === 'delivery' && ticket.currentNode === 'construction' && ticket.needConstruction ? (
-          <ConstructionRolePanel ticket={ticket} />
-        ) : null}
-        {ticket?.ticketType === 'delivery' && ticket.currentNode === 'debugging' ? <DebuggingExecutionPanel ticketId={ticket.id}/> : null}
         {ticket ? (
           ticket.ticketType === 'delivery' ? (
             <TicketInfoCard ticket={ticket} />
@@ -264,14 +263,6 @@ const MTicketPage = () => {
             description={ACTION_META.checkout.description}
           >
             <CheckoutForm ticketId={ticket.id} staffId={staffId} onDone={closeAction} />
-          </ActionDialog>
-          <ActionDialog
-            open={activeAction === 'survey'}
-            onOpenChange={changeAction('survey')}
-            title={ACTION_META.survey.title}
-            description={ACTION_META.survey.description}
-          >
-            <SurveyForm ticketId={ticket.id} staffId={staffId} onDone={closeAction} />
           </ActionDialog>
           <ActionDialog
             open={activeAction === 'fault'}

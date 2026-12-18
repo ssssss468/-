@@ -1,0 +1,2 @@
+const task=await useTaskSpace('employee-mobile-link-auth');const page=task.page('p1');await page.goto('https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/start');
+console.log(await page.evaluate(()=>({url:location.href,scripts:[...document.scripts].map(x=>x.src).filter(Boolean),links:[...document.querySelectorAll('link[href]')].map(x=>x.href),title:document.title,text:document.body.innerText.slice(0,600)})));

@@ -7,12 +7,29 @@ import {
   Inject,
   ConflictException,
   BadRequestException,
+  Query,
+  Optional,
 } from '@nestjs/common';
 import { NeedLogin, CanRole, DRIZZLE_DATABASE } from '@lark-apaas/fullstack-nestjs-core';
 import type { PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, asc, desc, eq, ilike, sql } from 'drizzle-orm';
 import { licenseApply, licenseFlowLog } from '../../database/schema';
 import { LicenseApprovalService } from './license-approval.service';
+import { LicenseParkCodeBackfillService } from './license-parkcode-backfill.service';
+import { licenseSubmissionError } from '@shared/delivery-source/license-validation';
+import { LICENSE_REG_TYPE_FALLBACK, LICENSE_SOFTWARE_TYPE_KNOWN } from '@shared/delivery-source/license.interface';
+import { licenseAttachmentsError, licenseUploadPrefix } from '@shared/delivery-source/license-attachments';
+import { LicenseSubsystemSourceService } from './license-subsystem-source.service';
+import { ListQueryDto } from '../../../../service-center/service-center.dto';
+import { LicenseFilesService } from './license-files.service';
+import { LicenseInputSourceService } from './license-input-source.service';
+import { LicenseCloudChannelService } from './license-cloud-channel.service';
+import { LicenseApplicantDirectoryService } from './license-applicant-directory.service';
+import {
+  licenseAuthorizationError,
+  type LicenseAuthorizationChannel,
+  type LicenseAuthorizationResult,
+} from '@shared/delivery-source/license-authorization';
 
 interface OperatorRequest {
   userContext: {
@@ -25,6 +42,7 @@ const APPLY_TYPE_NAMES: Record<number, string> = {
   0: '常规软件授权',
   1: '特批授权',
   2: '平台功能申请',
+  3: '开放平台接口申请',
 };
 
 /** 9527 申请状态 → 文案（0待审批 1审批中 3完成 4重新提交 5拒绝 6撤回）。 */
@@ -36,6 +54,15 @@ const APPLY_STATUS_LABEL: Record<number, string> = {
   5: '拒绝',
   6: '撤回',
 };
+
+function licenseDateBoundary(value: unknown): Date {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+    throw new BadRequestException('申请时间必须使用YYYY-MM-DD格式');
+  const calendarDate = new Date(`${value}T00:00:00Z`);
+  if (!Number.isFinite(calendarDate.getTime()) || calendarDate.toISOString().slice(0, 10) !== value)
+    throw new BadRequestException('申请时间包含无效日期');
+  return new Date(`${value}T00:00:00+08:00`);
+}
 
 /** dly_license_approver 层级 → 9527 audit_status 语义（1=审核中/业务，2=待财务，3=已通过）。 */
 function auditStatusFromLevel(level: number): number {
@@ -49,7 +76,7 @@ function auditStatusFromLevel(level: number): number {
  * 创建申请 → 落库（编号 L+yyyyMMdd+3位序号）→ 自动发起飞书审批 →
  * 审批人在飞书里处理 → 定时同步回写 apply_status/audit_status → 进度/详情读本地。
  */
-@Controller('api/delivery-migrated/software-licenses')
+@Controller(['api/delivery-migrated/software-licenses', 'openapi/employee/delivery-migrated/software-licenses'])
 @NeedLogin()
 export class LicenseController {
   private syncTimer?: ReturnType<typeof setInterval>;
@@ -58,6 +85,12 @@ export class LicenseController {
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
     private readonly approval: LicenseApprovalService,
+    private readonly subsystemSource: LicenseSubsystemSourceService,
+    private readonly files: LicenseFilesService,
+    private readonly inputSource: LicenseInputSourceService,
+    private readonly applicantDirectory: LicenseApplicantDirectoryService,
+    @Optional() private readonly cloudChannels?: LicenseCloudChannelService,
+    @Optional() private readonly parkCodes?: LicenseParkCodeBackfillService,
   ) {}
 
   onModuleInit() {
@@ -78,34 +111,116 @@ export class LicenseController {
 
   @CanRole(['aiservice_admin'])
   @Get('configuration')
-  configuration() {
+  async configuration() {
+    const approvalTypes = await Promise.all([0, 1, 2, 3].map(async applyType => ({
+      applyType,
+      configured: Boolean((await this.approval.approvalCodeFor(applyType)).trim()),
+    })));
+    const writesEnabled = approvalTypes.some(item => item.applyType < 3 && item.configured);
     return {
       readConfigured: true,
-      writesEnabled: true,
-      message:
-        '已接通本地库与飞书审批：创建申请后自动发起飞书审批，审批结果自动回写；审批人可在「审批人配置」中随时调整。',
+      writesEnabled,
+      approvalTypes,
+      message: writesEnabled
+        ? '部分申请类型已配置审批流程，提交时仍需校验实际流程与权限。审批结果与外部授权开通结果分别核验。'
+        : '尚未配置可提交申请的审批流程。已有申请仍可查看，请先完成对应流程配置与权限核验。',
     };
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Get('upload-context')
+  uploadContext(@Req() req: OperatorRequest) {
+    return { prefix: licenseUploadPrefix(req.userContext.userId) };
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Get('subsystems')
+  subsystemOptions(@Query() query: ListQueryDto) {
+    return this.subsystemSource.list(query);
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Get('cloud-channels')
+  async cloudChannelOptions(@Query('subsystem_id') subsystemId: string, @Query('software_type') softwareType: string) {
+    const source = await this.subsystemSource.resolve({
+      subsystem_id: subsystemId, subsystem_ref: { source: 'base', id: subsystemId }, software_type: Number(softwareType),
+    });
+    if (!this.cloudChannels) throw new ConflictException('云车场通道读取服务尚未就绪');
+    return this.cloudChannels.list(source.payload.park_code);
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Get('approval-fields')
+  approvalFields(@Query('apply_type') type: string) {
+    const applyType = Number(type);
+    if (!Number.isInteger(applyType) || applyType < 0 || applyType > 3)
+      throw new BadRequestException('请选择申请类型');
+    return this.approval.definitionFields(applyType);
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Get('approval-options')
+  async approvalOptions(@Query('apply_type') type: string) {
+    const definition = await this.approvalFields(type);
+    return {
+      applyType: Number(type),
+      widgets: definition.fields.map(field => ({
+        ...field,
+        option: field.options,
+        display_condition: field.displayCondition,
+      })),
+    };
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Get('service-companies')
+  async serviceCompanies() {
+    const directory = await this.inputSource.companyOptions();
+    return { items: directory.items, ...directory.source };
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Post('approval-preflight')
+  async approvalPreflight(@Body() body: Record<string, unknown>, @Req() req: OperatorRequest) {
+    const applyType = Number(body?.apply_type);
+    if (!Number.isInteger(applyType) || applyType < 0 || applyType > 3)
+      throw new BadRequestException('请选择申请类型');
+    const payload = this.applicationPayload(body);
+    const attachmentError = licenseAttachmentsError(payload.file_list, licenseUploadPrefix(req.userContext.userId));
+    if (attachmentError) throw new BadRequestException(attachmentError);
+    const verifiedFiles = await this.files.verify(payload.file_list, req.userContext.userId);
+    const source = await this.checkedSources({ ...payload, ...(verifiedFiles ? { file_list: verifiedFiles } : {}) });
+    const enriched = await this.withApplicantDirectory(source.payload, req.userContext.userId, req.userContext.userName || '');
+    return this.approval.preflight(applyType, enriched, {
+      applyUserName: req.userContext.userName || '',
+      applicantUserId: req.userContext.userId,
+      softwareTypeName: this.softwareTypeName(Number(body.software_type)),
+    });
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Post('approval-directory')
+  approvalDirectory(@Body() body: { kind: 'user' | 'department'; query: string }) {
+    return this.inputSource.approvalDirectory(body.kind, body.query);
   }
 
   /** 创建下拉字典（9527 get_select_option 本地化；申请类型/软件类型静态枚举）。 */
   @CanRole(['aiservice_admin'])
   @Post('options')
-  options() {
+  async options(@Body() body?: { refresh?: boolean }) {
+    const [companies, dictionary] = await Promise.all([
+      this.inputSource.companyOptions(body?.refresh === true),
+      this.inputSource.approvalOptions(),
+    ]);
     return {
       data: {
         apply_type: ['常规软件授权', '特批授权', '平台功能申请'],
         resign_source: ['工程调试', '内部注册', '质保内注册'],
-        software_type: [
-          { id: 0, name: 'ACMS' },
-          { id: 1, name: 'MPGS' },
-          { id: 2, name: 'MQTT / 嵌入式' },
-          { id: 3, name: '智泊云' },
-          { id: 4, name: 'PGS' },
-          { id: 5, name: 'P600' },
-          { id: 6, name: 'P500' },
-        ],
+        software_type: dictionary.software_type,
         resign_type: ['首次注册', '延期', '变更', '特殊注册'],
-        func_list: [],
+        func_list: dictionary.func_list,
+        service_company: companies.items,
+        service_company_source: companies.source,
         is_dealer: false,
       },
     };
@@ -137,11 +252,14 @@ export class LicenseController {
       conditions.push(eq(licenseApply.applyTypeCode, body.apply_type));
     if (body?.apply_status !== undefined && body?.apply_status !== null && body.apply_status !== -1)
       conditions.push(eq(licenseApply.applyStatus, body.apply_status));
-    if (Array.isArray(body?.create_time) && body.create_time.length === 2) {
-      const from = new Date(`${body.create_time[0]}T00:00:00`);
-      const to = new Date(`${body.create_time[1]}T23:59:59`);
-      if (!Number.isNaN(from.getTime()) && !Number.isNaN(to.getTime()))
-        conditions.push(and(sql`${licenseApply.createdAt} >= ${from}`, sql`${licenseApply.createdAt} <= ${to}`));
+    if (body?.create_time != null && !(Array.isArray(body.create_time) && body.create_time.length === 0)) {
+      if (!Array.isArray(body.create_time) || body.create_time.length !== 2)
+        throw new BadRequestException('请选择完整的申请时间范围');
+      const from = licenseDateBoundary(body.create_time[0]);
+      const to = licenseDateBoundary(body.create_time[1]);
+      if (from > to) throw new BadRequestException('申请时间结束日期不能早于开始日期');
+      const endExclusive = new Date(to.getTime() + 24 * 60 * 60 * 1000);
+      conditions.push(and(sql`${licenseApply.createdAt} >= ${from}`, sql`${licenseApply.createdAt} < ${endExclusive}`));
     }
     const where = conditions.length ? and(...conditions) : undefined;
     const rows = await this.db
@@ -190,13 +308,25 @@ export class LicenseController {
           software_type_code: row.softwareTypeCode,
           apply_user: row.applyUser ? this.userLabel(row.applyUser) : '',
           apply_time: row.createdAt ? row.createdAt.toISOString() : '',
-          apply_status: APPLY_STATUS_LABEL[row.applyStatus] ?? row.applyStatus,
+          apply_status: this.statusLabel(row),
           apply_status_code: row.applyStatus,
           audit_status: row.auditStatus,
           remark: row.remark ?? payload.remark ?? '',
-          activation_code: row.activationCode ?? payload.activation_code ?? '',
-          launch_time: row.launchTime ? [row.launchTime] : payload.launch_time,
-          handel_license_status: row.applyStatus !== 1,
+          pro_service_company: payload.service_company ?? payload.pro_service_company ?? '',
+          contract_no: payload.contract_code ?? payload.contract_no ?? '',
+          mac: payload.mac_addr ?? payload.mac ?? '',
+          reg_type: row.applyTypeCode === 1 ? '特殊注册'
+            : payload.resign_type === undefined || payload.resign_type === null || payload.resign_type === ''
+              ? payload.reg_type ?? ''
+              : LICENSE_REG_TYPE_FALLBACK[Number(payload.resign_type)] ?? payload.reg_type ?? '',
+          activation_code: row.activationCode ?? '',
+          launch_time: row.launchTime ? row.launchTime.split('~') : [],
+          authorization_result: payload.authorization_result,
+          feishu_status: row.feishuStatus,
+          handel_license_status: row.applyStatus === 1 && row.feishuStatus === 'APPROVED',
+          submitted_park_code: payload.park_code ?? '',
+          park_code: row.parkCode ?? payload.park_code ?? '',
+          parkcode_backfill: this.parkCodes?.state(row) ?? payload.parkcode_backfill ?? null,
           feishu_flow_id: row.feishuInstanceCode ?? null,
           examine_opinion_list: logs.map((log) => `${log.operatorName}（${log.nodeName}）：${log.opinion ?? ''}`),
         },
@@ -239,51 +369,112 @@ export class LicenseController {
   @CanRole(['aiservice_admin'])
   @Post('submit')
   async submit(@Body() body: Record<string, unknown>, @Req() req: OperatorRequest) {
+    const requestId = String(body?.request_id ?? '').trim();
+    if (requestId && !/^[a-zA-Z0-9-]{16,80}$/.test(requestId))
+      throw new BadRequestException('申请请求标识无效，请重新打开申请表');
     const userId = req.userContext.userId;
+    if (requestId) {
+      const [existing] = await this.db.select().from(licenseApply).where(and(
+        eq(licenseApply.createdBy, userId),
+        sql`${licenseApply.applyPayload}->>'request_id' = ${requestId}`,
+      )).limit(1);
+      if (existing && existing.applyStatus !== 0) {
+        if (body.id && existing.id !== String(body.id)) throw new ConflictException('请求标识对应其他申请，请重新打开原申请');
+        return { code: 0, data: { id: existing.id, license_code: existing.licenseCode, reused: true } };
+      }
+    }
+    body = this.applicationPayload(body ?? {});
+    const validationError = licenseSubmissionError({ ...body, extension_projects: [] });
+    if (validationError) throw new BadRequestException(validationError);
+    const attachmentError = licenseAttachmentsError(body.file_list, licenseUploadPrefix(userId));
+    if (attachmentError) throw new BadRequestException(attachmentError);
+    const verifiedFiles = await this.files.verify(body.file_list, userId);
+    if (verifiedFiles) body = { ...body, file_list: verifiedFiles };
     const userName = req.userContext.userName || '';
+    const source = await this.checkedSources(body);
+    body = await this.withApplicantDirectory(source.payload, userId, userName);
+    body = { ...body, service_company: await this.inputSource.resolveServiceCompany(body.service_company) };
     const applyType = Number(body.apply_type);
     if (!Number.isInteger(applyType) || applyType < 0 || applyType > 2)
       throw new BadRequestException('请选择申请类型');
     const proName = String(body.pro_name ?? '').trim();
     if (!proName) throw new BadRequestException('请输入子系统名称');
-    const licenseCode = await this.nextLicenseCode();
-    const now = new Date();
-    const [created] = await this.db
-      .insert(licenseApply)
-      .values({
+    await this.assertApprovalPreflight(applyType, body, userName, userId);
+    const draft = {
+      applyTypeCode: applyType,
+      softwareTypeCode: Number(body.software_type),
+      proName,
+      subsystemId: source.legacyId,
+      parkCode: body.park_code ? String(body.park_code) : null,
+      applyUser: userId,
+      applyPayload: body,
+      formSummary: this.formSummary(body, proName),
+      applyStatus: 0,
+      auditStatus: 0,
+      remark: body.remark ? String(body.remark) : null,
+      updatedBy: userId,
+      updatedAt: new Date(),
+    };
+    const created = await this.db.transaction(async transaction => {
+      if (body.id) {
+        const id = String(body.id);
+        await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`license-application:${id}`}))::text AS locked`);
+        const [existing] = await transaction.select().from(licenseApply).where(eq(licenseApply.id, id)).limit(1);
+        if (!existing) throw new BadRequestException('授权申请不存在');
+        if ((this.ownerId(existing.applyUser) || this.ownerId(existing.createdBy)) !== userId)
+          throw new ConflictException('请由原申请人修改并重新提交');
+        const previous = (existing.applyPayload ?? {}) as Record<string, unknown>;
+        if (requestId && previous.request_id === requestId) return existing;
+        if (![5, 6].includes(existing.applyStatus))
+          throw new ConflictException('仅已拒绝或已撤回的申请可以修改后重新提交');
+        const [updated] = await transaction.update(licenseApply).set(draft).where(and(
+          eq(licenseApply.id, id), eq(licenseApply.applyStatus, existing.applyStatus),
+        )).returning();
+        if (!updated) throw new ConflictException('申请状态已更新，请重新打开');
+        await transaction.insert(licenseFlowLog).values({
+          applyId: id,
+          action: 'resubmit',
+          nodeName: '修改后重提',
+          operatorName: userName,
+          opinion: '保留原申请编号，修改资料后重新发起审批',
+        });
+        return updated;
+      }
+      if (requestId) {
+        await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`license-submit:${userId}:${requestId}`}))::text AS locked`);
+        const [existing] = await transaction.select().from(licenseApply).where(and(
+          eq(licenseApply.createdBy, userId),
+          sql`${licenseApply.applyPayload}->>'request_id' = ${requestId}`,
+        )).limit(1);
+        if (existing) return existing;
+      }
+      await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext('dly_license_daily_code'))::text AS locked`);
+      const licenseCode = await this.nextLicenseCode(transaction);
+      const [saved] = await transaction.insert(licenseApply).values({
+        ...draft,
         licenseCode,
-        applyTypeCode: applyType,
-        softwareTypeCode:
-          body.software_type === undefined || body.software_type === null || body.software_type === ''
-            ? null
-            : Number(body.software_type),
-        proName,
-        subsystemId: typeof body.subsystem_id === 'string' && body.subsystem_id ? body.subsystem_id : null,
-        parkCode: body.park_code ? String(body.park_code) : null,
-        applyUser: userId,
-        applyPayload: body,
-        formSummary: this.formSummary(body, proName),
-        applyStatus: 0,
-        auditStatus: 0,
-        remark: body.remark ? String(body.remark) : null,
         createdBy: userId,
-        updatedBy: userId,
-      })
-      .returning();
+      }).returning();
+      return saved;
+    });
+    const licenseCode = created.licenseCode;
+    if (created.applyStatus !== 0)
+      return { code: 0, data: { id: created.id, license_code: licenseCode, reused: true } };
     // 发起飞书审批失败不回滚落库（申请单保留，可重试发起）。
     try {
       await this.approval.createInstance(
         created.id,
-        applyType,
+        created.applyTypeCode,
         {
           licenseCode,
-          applyTypeName: APPLY_TYPE_NAMES[applyType] ?? String(applyType),
+          applyTypeName: APPLY_TYPE_NAMES[created.applyTypeCode] ?? String(created.applyTypeCode),
           softwareTypeName: this.softwareTypeName(created.softwareTypeCode),
-          proName,
-          subsystemName: proName,
+          proName: created.proName,
+          subsystemName: created.proName,
           parkCode: created.parkCode ?? '',
           applyUserName: userName,
           remark: created.remark ?? '',
+          payload: (created.applyPayload ?? {}) as Record<string, unknown>,
         },
         userId,
         userName,
@@ -307,7 +498,28 @@ export class LicenseController {
     const userName = req.userContext.userName || '';
     const [row] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, body?.id ?? ''));
     if (!row) throw new BadRequestException('授权申请不存在');
+    const owner = this.ownerId(row.applyUser) || this.ownerId(row.createdBy);
+    if (owner !== userId) throw new ConflictException('请由原申请人重新发起审批');
     if (![0, 5, 6].includes(row.applyStatus)) throw new ConflictException('当前状态不可重新发起审批');
+    const payload = (row.applyPayload ?? {}) as Record<string, unknown>;
+    const attachmentError = licenseAttachmentsError(payload.file_list, licenseUploadPrefix(userId));
+    if (attachmentError) throw new BadRequestException(attachmentError);
+    const verifiedFiles = await this.files.verify(payload.file_list, userId);
+    const checked = await this.checkedSources({
+      ...payload, ...(verifiedFiles ? { file_list: verifiedFiles } : {}),
+      apply_type: row.applyTypeCode, software_type: row.softwareTypeCode,
+      subsystem_id: payload.subsystem_id ?? row.subsystemId,
+    }, row);
+    const source = await this.withApplicantDirectory(checked.payload, userId, userName);
+    await this.assertApprovalPreflight(row.applyTypeCode, source, userName, userId, row.licenseCode, row.createdAt);
+    const updated = await this.db.update(licenseApply).set({
+      applyPayload: source, parkCode: String(source.park_code ?? ''),
+      proName: String(source.pro_name), updatedAt: new Date(), updatedBy: userId,
+    }).where(and(
+      eq(licenseApply.id, row.id), eq(licenseApply.applyStatus, row.applyStatus),
+      sql`${licenseApply.feishuInstanceCode} IS NOT DISTINCT FROM ${row.feishuInstanceCode}`,
+    )).returning({ id: licenseApply.id });
+    if (!updated.length) throw new ConflictException('申请状态已更新，请重新打开');
     await this.approval.createInstance(
       row.id,
       row.applyTypeCode,
@@ -320,6 +532,7 @@ export class LicenseController {
         parkCode: row.parkCode ?? '',
         applyUserName: userName,
         remark: row.remark ?? '',
+        payload: source,
       },
       userId,
       userName,
@@ -341,40 +554,103 @@ export class LicenseController {
 
   /** 审核操作（9527 audit_operation 兼容端点，本地状态机版）。 */
   @CanRole(['aiservice_admin'])
+  @Post('sync')
+  async sync(@Body() body: { id?: string }) {
+    if (!body?.id) throw new BadRequestException('缺少申请 ID');
+    const sync = await this.approval.syncInstance(body.id);
+    return { code: 0, data: { ...sync, parkcode: await this.backfillState(body.id) } };
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Post('retry-parkcode')
+  async retryParkCode(@Body() body: { id?: string }) {
+    if (!body?.id) throw new BadRequestException('缺少申请 ID');
+    const sync = await this.approval.syncInstance(body.id, { forceBackfill: true });
+    return { code: 0, data: { ...sync, parkcode: await this.backfillState(body.id) } };
+  }
+
+  @CanRole(['aiservice_admin'])
   @Post('audit')
   async audit(
     @Body()
     body: { id?: string; is_agree?: boolean; remark?: string; launch_time?: string[] },
     @Req() req: OperatorRequest,
   ) {
-    const userId = req.userContext.userId;
-    const userName = req.userContext.userName || '';
     const [row] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, body?.id ?? ''));
     if (!row) throw new BadRequestException('授权申请不存在');
     if (row.applyStatus !== 1) throw new ConflictException('仅审批中的申请可以审核操作');
-    // 新链路审核统一在飞书完成；本地 audit 端点保留给平台功能申请等未接飞书的类型兜底。
-    await this.db
-      .update(licenseApply)
-      .set(
-        body.is_agree
-          ? {
-              applyStatus: 3,
-              auditStatus: 3,
-              launchTime: Array.isArray(body.launch_time) ? body.launch_time.join('~') : row.launchTime,
-              updatedAt: new Date(),
-              updatedBy: userId,
-            }
-          : { applyStatus: 5, auditStatus: 0, updatedAt: new Date(), updatedBy: userId },
-      )
-      .where(eq(licenseApply.id, row.id));
-    await this.approval.appendLog(
-      row.id,
-      body.is_agree ? 'approved' : 'rejected',
-      '本地审核',
-      userName,
-      body.remark || (body.is_agree ? '审核通过' : '审核退回'),
-    );
-    return { code: 0, data: { id: row.id } };
+    if (row.feishuInstanceCode)
+      throw new ConflictException('请在该申请对应的飞书审批中办理，审批通过后再登记真实授权结果');
+    throw new ConflictException('该申请尚未发起有效审批，请先重新发起飞书审批');
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Post('authorization-result')
+  async authorizationResult(@Body() body: Record<string, unknown>, @Req() req: OperatorRequest) {
+    const id = String(body?.id ?? '');
+    if (!id) throw new BadRequestException('缺少申请 ID');
+    await this.approval.syncInstance(id);
+    const [row] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, id));
+    if (!row) throw new BadRequestException('授权申请不存在');
+    const payload = (row.applyPayload ?? {}) as Record<string, unknown>;
+    const previous = payload.authorization_result as LicenseAuthorizationResult | undefined;
+    if (row.applyStatus === 3 && previous?.requestId === body.request_id)
+      return { code: 0, data: { id, license_code: row.licenseCode } };
+    if (row.applyStatus !== 1 || row.feishuStatus !== 'APPROVED' || !row.feishuInstanceCode)
+      throw new ConflictException('请等待真实飞书审批通过后再办理授权结果');
+    const validationError = licenseAuthorizationError(body, payload, row.applyTypeCode, row.softwareTypeCode);
+    if (validationError) throw new BadRequestException(validationError);
+    const userId = req.userContext.userId;
+    const channels: LicenseAuthorizationChannel[] = [];
+    let files: Awaited<ReturnType<LicenseFilesService['verify']>> = [];
+    if (row.applyTypeCode !== 2 && (row.softwareTypeCode === 2 || row.softwareTypeCode === 11)) {
+      for (const channel of body.channel_result as LicenseAuthorizationChannel[]) {
+        channels.push({
+          id: channel.id,
+          channel_id: channel.channel_id,
+          channel_name: channel.channel_name,
+          channel_mac: channel.channel_mac,
+          file_list: await this.files.verify(channel.file_list, userId) ?? [],
+        });
+      }
+    } else if (row.applyTypeCode !== 2) {
+      files = await this.files.verify(body.file_list, userId);
+    }
+    const now = new Date();
+    const result: LicenseAuthorizationResult = {
+      requestId: String(body.request_id),
+      kind: row.applyTypeCode === 2 ? 'platform' : channels.length ? 'channels' : 'file',
+      files: files ?? [],
+      channels,
+      explanation: String(body.explain ?? '').trim(),
+      completedAt: now.toISOString(),
+      operatorId: userId,
+      operatorName: req.userContext.userName || '',
+    };
+    await this.db.transaction(async transaction => {
+      const updated = await transaction.update(licenseApply).set({
+        applyPayload: { ...payload, authorization_result: result },
+        activationCode: row.applyTypeCode === 2 ? null : String(body.activation_code ?? '').trim() || null,
+        applyStatus: 3,
+        auditStatus: 3,
+        updatedAt: now,
+        updatedBy: userId,
+      }).where(and(
+        eq(licenseApply.id, id),
+        eq(licenseApply.applyStatus, 1),
+        eq(licenseApply.feishuStatus, 'APPROVED'),
+        eq(licenseApply.feishuInstanceCode, row.feishuInstanceCode),
+      )).returning({ id: licenseApply.id });
+      if (!updated.length) throw new ConflictException('申请办理状态已更新，请重新打开查看结果');
+      await transaction.insert(licenseFlowLog).values({
+        applyId: id,
+        action: 'authorization_completed',
+        nodeName: result.kind === 'platform' ? '平台开通确认' : '授权文件登记',
+        operatorName: result.operatorName,
+        opinion: result.explanation || (result.kind === 'platform' ? '办理人确认申请功能已开通' : '办理人已上传真实授权文件'),
+      });
+    });
+    return { code: 0, data: { id, license_code: row.licenseCode } };
   }
 
   // ---------- 内部 ----------
@@ -391,11 +667,14 @@ export class LicenseController {
       apply_user: row.applyUser ? this.userLabel(row.applyUser) : '',
       apply_time: row.createdAt ? row.createdAt.toISOString() : '',
       remark: row.remark ?? payload.remark ?? '',
-      apply_status: APPLY_STATUS_LABEL[row.applyStatus] ?? String(row.applyStatus),
+      apply_status: this.statusLabel(row),
       apply_status_code: row.applyStatus,
       audit_status: row.auditStatus,
-      handel_license_status: row.applyStatus !== 1,
+      handel_license_status: row.applyStatus === 1 && row.feishuStatus === 'APPROVED',
+      feishu_status: row.feishuStatus,
       feishu_flow_id: row.feishuInstanceCode ?? null,
+      park_code: row.parkCode ?? String(payload.park_code ?? ''),
+      parkcode_backfill: this.parkCodes?.state(row) ?? payload.parkcode_backfill ?? null,
     };
   }
 
@@ -407,12 +686,34 @@ export class LicenseController {
     return String(value ?? '');
   }
 
+  private ownerId(value: unknown): string {
+    if (typeof value === 'string') return value;
+    if (value && typeof value === 'object') {
+      const profile = value as Record<string, unknown>;
+      return String(profile.user_id ?? profile.userId ?? profile.id ?? '');
+    }
+    return '';
+  }
+
+  private statusLabel(row: typeof licenseApply.$inferSelect): string {
+    return row.applyStatus === 1 && row.feishuStatus === 'APPROVED'
+      ? '审批通过，待授权'
+      : APPLY_STATUS_LABEL[row.applyStatus] ?? String(row.applyStatus);
+  }
+
+  private async backfillState(id: string) {
+    const [row] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, id)).limit(1);
+    return row
+      ? this.parkCodes?.state(row) ?? ((row.applyPayload ?? {}) as Record<string, unknown>).parkcode_backfill ?? null
+      : null;
+  }
+
   /** 编号：L + yyyyMMdd + 3位当日序号（9527 规则）。 */
-  private async nextLicenseCode(): Promise<string> {
+  private async nextLicenseCode(database: Pick<PostgresJsDatabase, 'select'> = this.db): Promise<string> {
     const today = new Date();
     const stamp = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
     const prefix = `L${stamp}`;
-    const [row] = await this.db
+    const [row] = await database
       .select({ licenseCode: licenseApply.licenseCode })
       .from(licenseApply)
       .where(sql`${licenseApply.licenseCode} LIKE ${prefix + '%'}`)
@@ -424,16 +725,94 @@ export class LicenseController {
   }
 
   private softwareTypeName(code: number | null): string {
-    const names: Record<number, string> = {
-      0: 'ACMS',
-      1: 'MPGS',
-      2: 'MQTT / 嵌入式',
-      3: '智泊云',
-      4: 'PGS',
-      5: 'P600',
-      6: 'P500',
-    };
-    return code === null ? '' : names[code] ?? '';
+    return LICENSE_SOFTWARE_TYPE_KNOWN.find(item => item.id === code)?.name ?? '';
+  }
+
+  private async assertApprovalPreflight(
+    applyType: number, payload: Record<string, unknown>, userName: string, userId: string,
+    licenseCode?: string, createdAt?: Date,
+  ) {
+    const checked = await this.approval.preflight(applyType, payload, {
+      applyUserName: userName, softwareTypeName: this.softwareTypeName(Number(payload.software_type)),
+      applicantUserId: userId,
+      licenseCode, createdAt,
+    });
+    if (checked.missing.length || checked.errors.length)
+      throw new BadRequestException([
+        ...(checked.missing.length ? [`请补充审批必填信息「${checked.missing.join('」「')}」`] : []),
+        ...checked.errors,
+      ].join('；'));
+  }
+
+  private async checkedSources(body: Record<string, unknown>, historical?: typeof licenseApply.$inferSelect): Promise<{
+    legacyId: string | null; payload: Record<string, unknown>;
+  }> {
+    const historicalPayload = historical?.applyPayload as Record<string, unknown> | undefined;
+    const historicalId = historical?.subsystemId ?? historicalPayload?.subsystem_id;
+    const trustedHistorical = historical && !body.subsystem_ref && typeof historicalId === 'string' &&
+      /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(historicalId) &&
+      body.subsystem_id === historicalId;
+    const source = trustedHistorical
+      ? { legacyId: historicalId, payload: { ...body, pro_name: historical.proName, park_code: historical.parkCode } }
+      : await this.subsystemSource.resolve(body);
+    let payload: Record<string, unknown> = { ...source.payload };
+    if (Number(body.apply_type) === 0 && Number(body.resign_type) === 1) {
+      const rows = body.extension_projects ?? [];
+      if (!Array.isArray(rows)) throw new BadRequestException('请选择正式需延期子系统，不能手填延期项目');
+      const seen = new Set<string>();
+      const mainId = String((payload.subsystem_ref as { id?: unknown })?.id ?? '');
+      payload.extension_projects = await Promise.all(rows.map(async row => {
+        if (!row || typeof row !== 'object' || Array.isArray(row))
+          throw new BadRequestException('延期子系统格式不正确，请重新选择正式子系统');
+        const values = row as Record<string, unknown>;
+        const id = String(values.subsystem_id ?? '');
+        if (id === mainId) throw new BadRequestException('其他延期子系统不能包含主子系统');
+        if (seen.has(id)) throw new BadRequestException('请勿重复选择延期子系统');
+        seen.add(id);
+        const extension = await this.subsystemSource.resolve(values);
+        if (!String(extension.payload.park_code ?? '').trim())
+          throw new BadRequestException('需延期子系统缺少正式业务车场编码，请先核实档案，不能手填或使用来源parkcode替代');
+        return {
+          ...extension.payload, '项目名称': extension.payload.pro_name,
+          '车场编码': extension.payload.park_code,
+        };
+      }));
+    } else {
+      payload.extension_projects = [];
+    }
+    if (Number(body.apply_type) === 2 && Array.isArray(body.check_func) &&
+      body.check_func.some(value => String(value).includes('云托管服务'))) {
+      if (!this.cloudChannels) throw new ConflictException('云车场通道读取服务尚未就绪');
+      const channels = await this.cloudChannels.validateSelected(payload.park_code, body.cloud_channel_ids);
+      const rows = channels.map(channel => ({
+        '通道ID': channel.id, '通道名称': channel.name, '通道编码': channel.code,
+      }));
+      payload = { ...payload, cloud_channel_ids: channels.map(channel => channel.id), channel_rows: rows, approval_channel_rows: rows };
+    } else {
+      payload = { ...payload, cloud_channel_ids: [], channel_rows: [], approval_channel_rows: [] };
+    }
+    return { ...source, payload };
+  }
+
+  private async withApplicantDirectory(
+    payload: Record<string, unknown>, userId: string, userName: string,
+  ): Promise<Record<string, unknown>> {
+    const applicant = await this.applicantDirectory.searchCurrent(userId, userName);
+    return { ...payload, applicant_phone: applicant.phone, applicant_department_name: applicant.departmentName, applicant_department_ids: applicant.departments };
+  }
+
+  private applicationPayload(value: Record<string, unknown>): Record<string, unknown> {
+    const payload = { ...value };
+    for (const key of [
+      'activation_code', 'authorization_result', 'launch_time',
+      'approval_file_codes',
+      'parkcode_backfill',
+      'apply_status', 'apply_status_code', 'audit_status', 'feishu_status', 'feishu_flow_id',
+    ]) delete payload[key];
+    if (Array.isArray(payload.channel_result))
+      payload.channel_result = payload.channel_result.map(channel =>
+        channel && typeof channel === 'object' ? { ...channel, file_list: [] } : channel);
+    return payload;
   }
 
   private formSummary(body: Record<string, unknown>, proName: string): string {

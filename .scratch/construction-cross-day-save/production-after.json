@@ -1,0 +1,21 @@
+{
+  "at": "2026-12-16T06:47:28.457Z",
+  "release": "7719789162514205883",
+  "commit": "42fbf0bbfe4d685606ee00d265059d90452e0dc9",
+  "ticketNo": "SC-202612-063",
+  "ticketId": "0e25751b-0f74-4dee-ab37-b9ce727b37b9",
+  "page": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m/work/0e25751b-0f74-4dee-ab37-b9ce727b37b9?category=construction&task=construction",
+  "status": 200,
+  "hasDraftSaves": true,
+  "savedCount": 0,
+  "legacyRecordCount": 1,
+  "legacyProgressCount": 0,
+  "hasSignIn": true,
+  "submitted": false,
+  "historyMarker": true,
+  "continueMarker": true,
+  "scripts": [
+    "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/42fbf0bbfe4d685606ee00d265059d90452e0dc9/client/assets/index-Bb0TxO9Y.js"
+  ],
+  "businessWrites": 0
+}

@@ -1,0 +1,212 @@
+✖ 授权新建及重提使用可序列化的事务锁结果，保留幂等键和编号锁 (10.3841ms)
+✖ writes the main and each extension target, then reads the approved codes back (11.3844ms)
+✖ repeat processing is idempotent and does not duplicate logs (1.6477ms)
+✖ a different existing official code stays untouched and is marked as a conflict (1.4958ms)
+✖ missing or placeholder approval codes never overwrite or invent an official value (1.1907ms)
+✖ reordered or renamed extension rows are blocked instead of crossing targets (1.308ms)
+✖ a write failure retries later through the already-written Base value and does not add another log (1.197ms)
+✔ a stale approval row cannot save its result over a resubmitted application (3.3102ms)
+✖ Chinese project text in the code field stays missing while valid extension targets proceed (1.4193ms)
+✖ invalid or duplicate extension targets remain visible and do not receive a write (1.3534ms)
+✔ a non-approved current instance cannot write any target (1.1643ms)
+✖ Base writes survive a failed local confirmation and are reconciled without duplicate writes (2.9587ms)
+✔ requiresAutomaticWork compensates approved failed work and ignores completed terminal work (0.534ms)
+✔ controlled Base write uses the subsystem table, one field and verifies the readback (1.8047ms)
+✔ reconciliation of an already-written target also invalidates old directory caches (0.5137ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 5
+ℹ fail 10
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8226.6074
+
+✖ failing tests:
+
+test at tests\license-lock-result.test.cjs:7:1
+✖ 授权新建及重提使用可序列化的事务锁结果，保留幂等键和编号锁 (10.3841ms)
+  AssertionError [ERR_ASSERTION]: The validation function is expected to return "true". Received false
+  
+  Caught error:
+  
+  AssertionError [ERR_ASSERTION]: 生产驱动不能序列化PostgreSQL void结果
+      at async TestContext.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-lock-result.test.cjs:38:5)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: AssertionError [ERR_ASSERTION]: 生产驱动不能序列化PostgreSQL void结果
+        at Object.execute (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-lock-result.test.cjs:18:16)
+        at C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license.controller.ts:398:31
+        at Object.transaction (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-lock-result.test.cjs:22:36)
+        at LicenseController.submit (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license.controller.ts:366:39)
+        at async waitForActual (node:assert:646:5)
+        at async strict.rejects (node:assert:769:25)
+        at async TestContext.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-lock-result.test.cjs:38:5)
+        at async Test.run (node:internal/test_runner/test:1439:7)
+        at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3),
+    operator: 'rejects',
+    diff: 'simple'
+  }
+
+test at tests\license-parkcode-backfill.test.cjs:129:1
+✖ writes the main and each extension target, then reads the approved codes back (11.3844ms)
+  AssertionError [ERR_ASSERTION]: 生产驱动不能序列化PostgreSQL void结果
+      at Object.execute (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:52:16)
+      at C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:91:35
+      at async LicenseParkCodeBackfillService.processApproved (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:82:23)
+      at async TestContext.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:133:17)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'SELECT pg_advisory_xact_lock(hashtext($1))',
+    expected: /::text AS locked/i,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests\license-parkcode-backfill.test.cjs:142:1
+✖ repeat processing is idempotent and does not duplicate logs (1.6477ms)
+  AssertionError [ERR_ASSERTION]: 生产驱动不能序列化PostgreSQL void结果
+      at Object.execute (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:52:16)
+      at C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:91:35
+      at async LicenseParkCodeBackfillService.processApproved (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:82:23)
+      at async TestContext.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:147:17)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'SELECT pg_advisory_xact_lock(hashtext($1))',
+    expected: /::text AS locked/i,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests\license-parkcode-backfill.test.cjs:163:1
+✖ a different existing official code stays untouched and is marked as a conflict (1.4958ms)
+  AssertionError [ERR_ASSERTION]: 生产驱动不能序列化PostgreSQL void结果
+      at Object.execute (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:52:16)
+      at C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:91:35
+      at async LicenseParkCodeBackfillService.processApproved (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:82:23)
+      at async TestContext.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:167:17)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'SELECT pg_advisory_xact_lock(hashtext($1))',
+    expected: /::text AS locked/i,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests\license-parkcode-backfill.test.cjs:173:1
+✖ missing or placeholder approval codes never overwrite or invent an official value (1.1907ms)
+  AssertionError [ERR_ASSERTION]: 生产驱动不能序列化PostgreSQL void结果
+      at Object.execute (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:52:16)
+      at C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:91:35
+      at async LicenseParkCodeBackfillService.processApproved (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:82:23)
+      at async TestContext.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:177:17)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'SELECT pg_advisory_xact_lock(hashtext($1))',
+    expected: /::text AS locked/i,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests\license-parkcode-backfill.test.cjs:184:1
+✖ reordered or renamed extension rows are blocked instead of crossing targets (1.308ms)
+  AssertionError [ERR_ASSERTION]: 生产驱动不能序列化PostgreSQL void结果
+      at Object.execute (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:52:16)
+      at C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:91:35
+      at async LicenseParkCodeBackfillService.processApproved (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:82:23)
+      at async TestContext.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:189:17)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'SELECT pg_advisory_xact_lock(hashtext($1))',
+    expected: /::text AS locked/i,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests\license-parkcode-backfill.test.cjs:195:1
+✖ a write failure retries later through the already-written Base value and does not add another log (1.197ms)
+  AssertionError [ERR_ASSERTION]: 生产驱动不能序列化PostgreSQL void结果
+      at Object.execute (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:52:16)
+      at C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:91:35
+      at async LicenseParkCodeBackfillService.processApproved (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:82:23)
+      at async TestContext.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:208:23)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'SELECT pg_advisory_xact_lock(hashtext($1))',
+    expected: /::text AS locked/i,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests\license-parkcode-backfill.test.cjs:231:1
+✖ Chinese project text in the code field stays missing while valid extension targets proceed (1.4193ms)
+  AssertionError [ERR_ASSERTION]: 生产驱动不能序列化PostgreSQL void结果
+      at Object.execute (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:52:16)
+      at C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:91:35
+      at async LicenseParkCodeBackfillService.processApproved (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:82:23)
+      at async TestContext.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:233:17)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'SELECT pg_advisory_xact_lock(hashtext($1))',
+    expected: /::text AS locked/i,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests\license-parkcode-backfill.test.cjs:239:1
+✖ invalid or duplicate extension targets remain visible and do not receive a write (1.3534ms)
+  AssertionError [ERR_ASSERTION]: 生产驱动不能序列化PostgreSQL void结果
+      at Object.execute (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:52:16)
+      at C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:91:35
+      at async LicenseParkCodeBackfillService.processApproved (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:82:23)
+      at async TestContext.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:245:17)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 'SELECT pg_advisory_xact_lock(hashtext($1))',
+    expected: /::text AS locked/i,
+    operator: 'match',
+    diff: 'simple'
+  }
+
+test at tests\license-parkcode-backfill.test.cjs:260:1
+✖ Base writes survive a failed local confirmation and are reconciled without duplicate writes (2.9587ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /local confirmation/. Input:
+  
+  'AssertionError [ERR_ASSERTION]: 生产驱动不能序列化PostgreSQL void结果'
+  
+      at async TestContext.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:270:3)
+      at async Test.run (node:internal/test_runner/test:1439:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: AssertionError [ERR_ASSERTION]: 生产驱动不能序列化PostgreSQL void结果
+        at Object.execute (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:52:16)
+        at C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:91:35
+        at async LicenseParkCodeBackfillService.processApproved (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\server\modules\delivery\legacy\modules\subsystem\license-parkcode-backfill.service.ts:82:23)
+        at async waitForActual (node:assert:646:5)
+        at async strict.rejects (node:assert:769:25)
+        at async TestContext.<anonymous> (C:\Users\AZP-G0568\.codex\worktrees\ais-release-readiness\aiservice-src\tests\license-parkcode-backfill.test.cjs:270:3)
+        at async Test.run (node:internal/test_runner/test:1439:7)
+        at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7),
+    expected: /local confirmation/,
+    operator: 'rejects',
+    diff: 'simple'
+  }

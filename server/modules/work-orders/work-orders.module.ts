@@ -14,5 +14,6 @@ import { WorkStore } from './work-store';
   imports: [ServiceCenterModule],
   controllers: [WorkOrdersController, WorkArchiveController, CustomerWorkOrdersController, CustomerPilotBridge],
   providers: [WorkStore, WorkDirectory, WorkOrdersService, CustomerAccess, CustomerSms],
+  exports: [CustomerSms],
 })
 export class WorkOrdersModule {}

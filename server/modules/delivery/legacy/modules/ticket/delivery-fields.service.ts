@@ -1,5 +1,10 @@
+import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
+import { buildDeliveryReadonlyDetails } from '@shared/delivery-source/readonly-details';
+import { DebugReadinessService } from '../../../debug-readiness.service';
+import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
 import { gridAddressCondition } from './grid-manager';
 import { DebugTaskNotificationService } from '../../../debug-task-notification.service';
+import { erpContractRequirementIssues } from '@shared/delivery-source/erp-contract-source';
 import { Optional } from '@nestjs/common';
 import { DeliveryDirectoryService } from '../../../directory.service';
 import {
@@ -8,13 +13,14 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ForbiddenException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
-import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { AuthNPaasService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, eq, sql, inArray } from 'drizzle-orm';
 import {
   contractDeliverySourceSchema,
-  createDeliverySubsystemSchema,
-  deliveryFieldValuesSchema,
+  editableDeliveryFieldValuesSchema,
   readContractDeliverySource,
   readDeliveryFieldValues,
   type ContractDeliverySource,
@@ -40,6 +46,7 @@ import {
 } from '../../database/schema';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { describeContractSourceChanges, describeDeliveryChanges } from './delivery-change-log';
+import { serviceAddressChanged, validateAddressSource, validateServiceAddress } from './amap-geocode';
 
 type SubsystemRow = typeof serviceSubsystem.$inferSelect;
 
@@ -50,9 +57,12 @@ export class DeliveryFieldsService {
     private readonly support: TicketSupportService,
     @Optional() private readonly directory?: DeliveryDirectoryService,
     @Optional() private readonly debugNotifications?: DebugTaskNotificationService,
+    @Optional() private readonly subsystemReader?: DeliverySubsystemReader,
+    @Optional() private readonly accounts?: AuthNPaasService,
+    @Optional() private readonly readiness?: DebugReadinessService,
   ) {}
 
-  private async context(id: string) {
+  async context(id: string) {
     const row: TicketRow = await this.support.getTicketOrThrow(id);
     if (row.ticketType !== 'delivery') throw new BadRequestException('该接口仅用于交付工单');
     const contracts = row.contractId
@@ -103,6 +113,8 @@ export class DeliveryFieldsService {
         : readDeliveryFieldValues(row.deliveryFields);
     if (!values.parkingContactPhone && row.contactPhone)
       values.parkingContactPhone = row.contactPhone;
+    if (!values.parkingContact && row.contactName) values.parkingContact = row.contactName;
+    if (!values.serviceAddress && row.serviceAddress) values.serviceAddress = row.serviceAddress;
     const source: ContractDeliverySource = {
       ...(values.manualSource ?? readContractDeliverySource(sourceContract?.deliverySource)),
       ...(values.serviceLevel ? { serviceLevel: values.serviceLevel } : {}),
@@ -121,26 +133,48 @@ export class DeliveryFieldsService {
           .where(eq(staff.id, managerId))
           .limit(1)
       : [];
-    const selected = values.subsystemIds.length
+    const legacyIds = values.subsystemIds.filter(id => !id.startsWith('base:'));
+    const constructionStaffId =
+      values.constructionStaffId ||
+      (row.currentNode === 'construction' && ['pending_dispatch', 'pending_construction', 'pending_accept', 'accepted', 'appointed', 'in_progress'].includes(row.status)
+        ? row.handlerStaffId ?? ''
+        : '');
+    const debugStaffId =
+      values.debugStaffId ||
+      (row.currentNode === 'debugging' ? row.handlerStaffId ?? '' : '');
+    const providerIds = [...new Set([
+      constructionStaffId,
+      debugStaffId,
+      values.assistDebugStaffId,
+    ].filter(Boolean))];
+    const providerRows = providerIds.length
       ? await this.db
-          .select()
-          .from(serviceSubsystem)
-          .where(inArray(serviceSubsystem.id, values.subsystemIds))
+          .select({ id: staff.id, name: staff.name })
+          .from(staff)
+          .where(inArray(staff.id, providerIds))
       : [];
+    const providerName = (staffId: string) =>
+      providerRows.find(person => person.id === staffId)?.name ?? null;
+    const selected: DeliverySubsystem[] = this.subsystemReader
+      ? await this.subsystemReader.selected(values.subsystemIds, projectId ?? '', project?.address ?? null, this.subsystemReader.projectReference(project, false))
+      : legacyIds.length ? (await this.db.select().from(serviceSubsystem).where(inArray(serviceSubsystem.id, legacyIds)))
+          .map((item: SubsystemRow) => this.mapSubsystem(item, project?.address ?? null)) : [];
+    if (!this.subsystemReader && values.subsystemIds.some(id => id.startsWith('base:')))
+      throw new ServiceUnavailableException('正式子系统读取服务未配置');
     const doc: DeliveryFieldDocument = {
       ticketId: row.id,
       revision: row.deliveryRevision ?? 0,
       contractId: row.contractId,
       contractNo: sourceContract?.docNo ?? null,
+      contractName: sourceContract?.title ?? null,
       projectId,
       projectName: project?.name ?? null,
       projectAddress: project?.address ?? null,
       projectManagerName: managerRows[0]?.name ?? null,
+      salesDisplayName: source.salesName || null,
       erpOrderNo: values.orderNo || sourceContract?.orderNo || null,
       needConstruction: row.needConstruction ?? sourceContract?.needConstruction ?? null,
-      debugMode: ['onsite', 'remote', 'none'].includes(row.dispatchMode ?? '')
-        ? row.dispatchMode
-        : (sourceContract?.debugMode ?? null),
+      debugMode: normalizeDebugMode(row.dispatchMode) ?? normalizeDebugMode(sourceContract?.debugMode),
       surveyTicketNo: source.surveyTicketNo || null,
       materialRows:
         source.materialOrderNo &&
@@ -153,12 +187,43 @@ export class DeliveryFieldsService {
           : [],
       source,
       values,
-      subsystems: selected.map((item: SubsystemRow) =>
-        this.mapSubsystem(item, project?.address ?? null),
+      providerStaffNames: {
+        constructionStaffName: providerName(constructionStaffId),
+        debugStaffName: providerName(debugStaffId),
+        assistDebugStaffName: providerName(values.assistDebugStaffId),
+      },
+      constructionTransferState: this.constructionTransferState(
+        row,
+        values.constructionStaffId,
       ),
+      subsystems: selected,
       missingFields: [],
     };
     doc.missingFields = this.missing(doc);
+    // Resolve an explicitly associated platform account, never a guessed name.
+    const salesRows = !source.salesName && source.salesUserId
+      ? await this.db.select({ name: staff.name }).from(staff)
+          .where(eq(staff.platformUserId, source.salesUserId)).limit(2)
+      : [];
+    let salesName = source.salesName || (salesRows.length === 1 ? salesRows[0].name : null);
+    if (!salesName && /^\d{1,30}$/.test(source.salesUserId) && this.accounts) {
+      try {
+        const [person] = await this.accounts.listUsersByIds([source.salesUserId]);
+        if (person?.miaodaUserID === source.salesUserId)
+          salesName = person.name?.zh_cn || person.name?.en_us || null;
+      } catch {
+        salesName = '姓名暂不可用';
+      }
+    }
+    doc.salesDisplayName = salesName || null;
+    const readiness = this.readiness && row.currentNode === 'debugging'
+      ? await this.readiness.inspect(row) : null;
+    doc.readonlyDetails = buildDeliveryReadonlyDetails(doc, {
+      ticketNo: row.ticketNo, title: row.title, createdAt: row.createdAt,
+      status: readiness && !readiness.protected ? readiness.status : row.status, currentNode: row.currentNode,
+      contractName: sourceContract?.title,
+      salesName,
+    });
     return doc;
   }
 
@@ -178,8 +243,8 @@ export class DeliveryFieldsService {
     }
     if (doc.values.latitude === null || doc.values.longitude === null)
       fields.push('服务地址（经纬度）');
-    if (!doc.values.parkingContact) fields.push('车场联系人');
-    if (!doc.values.parkingContactPhone) fields.push('车场联系人联系方式');
+    if (!doc.values.parkingContact) fields.push('现场联系人');
+    if (!doc.values.parkingContactPhone) fields.push('现场联系人联系方式');
     if (!doc.projectManagerName) fields.push('项目负责人');
     if (doc.needConstruction) {
       if (!doc.values.plannedConstructionStart) fields.push('预期施工开始时间');
@@ -194,31 +259,105 @@ export class DeliveryFieldsService {
     return fields;
   }
 
+  private constructionTransferState(row: TicketRow, staffId: string): DeliveryFieldDocument['constructionTransferState'] {
+    if (row.ticketType !== 'delivery' || !row.needConstruction)
+      return { canTransfer: false, reason: '无需施工' };
+    if (row.currentNode !== 'construction')
+      return { canTransfer: false, reason: '当前不在施工节点' };
+    if (row.status === 'pending_dispatch' && !staffId)
+      return { canTransfer: false, reason: '待首次服务商确认后回填' };
+    if (!['pending_dispatch', 'pending_construction', 'pending_accept', 'accepted', 'appointed', 'in_progress'].includes(row.status))
+      return { canTransfer: false, reason: '当前施工阶段不可转派' };
+    return { canTransfer: true, reason: '' };
+  }
+
+  async transferConstruction(
+    id: string,
+    staffId: string,
+    revision: number,
+    operatorId: string,
+  ): Promise<DeliveryFieldDocument> {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(staffId) ||
+      !Number.isInteger(revision) || revision < 0)
+      throw new BadRequestException('施工服务商转派参数不正确');
+    const { row } = await this.context(id);
+    const currentValues = readDeliveryFieldValues(row.deliveryFields);
+    const state = this.constructionTransferState(row, currentValues.constructionStaffId);
+    if (!state.canTransfer) throw new BadRequestException(state.reason || '当前施工阶段不可转派');
+    if ((row.deliveryRevision ?? 0) !== revision)
+      throw new ConflictException('工单已被其他人修改，请刷新后重试');
+    const [person] = await this.db.select().from(staff)
+      .where(eq(staff.id, staffId)).limit(1);
+    if (!person || person.status !== 'active')
+      throw new BadRequestException('请选择启用中的施工服务商');
+    await this.db.transaction(async tx => {
+      const updated = await tx
+        .update(ticket)
+        .set({
+          deliveryFields: { ...currentValues, constructionStaffId: person.id },
+          handlerStaffId: person.id,
+          deliveryRevision: revision + 1,
+          updatedAt: new Date(),
+          updatedBy: operatorId,
+        })
+        .where(
+          and(
+            eq(ticket.id, id),
+            eq(ticket.currentNode, 'construction'),
+            sql`COALESCE(${ticket.deliveryRevision}, 0) = ${revision}`,
+          ),
+        )
+        .returning({ id: ticket.id });
+      if (!updated.length) throw new ConflictException('工单已被其他人修改，请刷新后重试');
+      await this.debugNotifications?.enqueueConstructionTransfer(
+        tx,
+        id,
+        person.id,
+        operatorId,
+        revision + 1,
+      );
+      await tx.insert(ticketLog).values({
+        ticketId: id,
+        action: 'construction_provider_transfer',
+        operator: operatorId,
+        content: '施工服务商由 ' + (currentValues.constructionStaffId || '未指定') +
+          ' 转派给 ' + person.name + '（' + person.id + '），施工任务通知已排队',
+      });
+    });
+    await this.debugNotifications?.deliver(id);
+    return this.get(id);
+  }
+
   async save(
     id: string,
     body: SaveDeliveryFieldsRequest,
     operatorId: string,
   ): Promise<DeliveryFieldDocument> {
-    const parsed = deliveryFieldValuesSchema.safeParse(body.values);
+    validateAddressSource(body.addressSource);
+    const parsed = editableDeliveryFieldValuesSchema.safeParse(body.values);
     if (!parsed.success)
       throw new BadRequestException(parsed.error.issues[0]?.message ?? '字段格式不正确');
     const values: DeliveryFieldValues = parsed.data;
-    const { row, projectId } = await this.context(id);
+    const { row } = await this.context(id);
     const current = await this.get(id);
+    values.operatorInfo = current.values.operatorInfo;
+    if (JSON.stringify(values.subsystemIds) !== JSON.stringify(current.values.subsystemIds) ||
+        JSON.stringify(values.subsystemCounts) !== JSON.stringify(current.values.subsystemCounts))
+      throw new BadRequestException('请通过专用子系统关联操作维护关联；数量维护尚未开放');
+
     let matchedGridId: string | null | undefined;
+    let addressManager: { staffId: string | null; gridId: string | null } | undefined;
     if (values.projectManagerStaffId !== current.values.projectManagerStaffId)
       throw new BadRequestException('项目负责人按服务地址匹配网格，不可手动修改');
-    if (
-      values.province !== current.values.province ||
-      values.city !== current.values.city ||
-      values.district !== current.values.district ||
-      values.town !== current.values.town
-    ) {
+    const addressChanged = serviceAddressChanged(current.values, values);
+    if (addressChanged) {
+      await validateServiceAddress(values, body.addressSource);
       const manager = await this.resolveManager(values.province, values.city, values.district, values.town);
       if (!manager.staffId)
         throw new BadRequestException('服务地址未匹配到启用的网格负责人，请先维护服务网格');
       values.projectManagerStaffId = manager.staffId;
       matchedGridId = manager.gridId;
+      addressManager = manager;
     }
     if (
       JSON.stringify(values.manualSource) !== JSON.stringify(current.values.manualSource) ||
@@ -231,18 +370,23 @@ export class DeliveryFieldsService {
       if(task.length)throw new BadRequestException('请由指定验收人员通过验收任务维护附件并提交');
     }
     if (values.debugStaffId !== current.values.debugStaffId) {
-      const managed = await this.db
-        .select({ id: sysParam.id })
-        .from(sysParam)
-        .where(eq(sysParam.paramKey, 'delivery-provider-assignment:' + id))
-        .limit(1);
-      if (managed.length)
-        throw new BadRequestException('调试服务商由群内确认待办回填，不能通过普通编辑修改');
+      throw new BadRequestException('调试服务商由专用确认或转派操作回填，不能通过普通编辑修改');
     }
     if (values.constructionStaffId !== current.values.constructionStaffId) {
       throw new BadRequestException('施工服务商由外部系统回填，不能在艾服务中修改');
     }
-    const personIds: string[] = [...new Set([values.debugStaffId].filter(Boolean))];
+    if (values.assistDebugStaffId !== current.values.assistDebugStaffId) {
+      throw new BadRequestException('协助调试服务商由专用派单操作回填，不能通过普通编辑修改');
+    }
+    if (
+      values.constructionProjectListUrl !== current.values.constructionProjectListUrl ||
+      values.constructionProjectList !== current.values.constructionProjectList ||
+      values.debugProjectListUrl !== current.values.debugProjectListUrl ||
+      values.debugProjectList !== current.values.debugProjectList
+    ) {
+      throw new BadRequestException('交底资料由服务商确认待办回填，不能通过普通编辑修改');
+    }
+    const personIds: string[] = [...new Set([values.debugStaffId, values.assistDebugStaffId].filter(Boolean))];
     if (personIds.length) {
       const people = await this.db
         .select({ id: staff.id, status: staff.status })
@@ -255,28 +399,6 @@ export class DeliveryFieldsService {
         throw new BadRequestException('请选择启用中的实际执行人员');
       }
     }
-    const subsystems = values.subsystemIds.length
-      ? await this.db
-          .select()
-          .from(serviceSubsystem)
-          .where(inArray(serviceSubsystem.id, values.subsystemIds))
-      : [];
-    if (
-      subsystems.length !== values.subsystemIds.length ||
-      subsystems.some((item: SubsystemRow) => item.projectId !== projectId)
-    ) {
-      throw new BadRequestException('关联子系统必须属于当前工单的项目');
-    }
-    for (const count of values.subsystemCounts) {
-      const subsystem = subsystems.find((item: SubsystemRow) => item.id === count.subsystemId);
-      if (
-        !subsystem ||
-        subsystem.systemSoftware.trim().toUpperCase() !== 'ACMS' ||
-        subsystem.parkcode
-      ) {
-        throw new BadRequestException('仅ACMS无parkcode时可在调试工单填写车场数和通道数');
-      }
-    }
     const assigned = row.currentNode === 'debugging' ? values.debugStaffId : '';
     const updated = await this.db
       .update(ticket)
@@ -284,11 +406,6 @@ export class DeliveryFieldsService {
         deliveryFields: values,
         deliveryRevision: body.revision + 1,
         ...(matchedGridId !== undefined ? { gridId: matchedGridId } : {}),
-        ...(row.currentNode === 'debugging' &&
-        row.status === 'pending_subsystem' &&
-        values.subsystemIds.length
-          ? { status: 'pending_debugging' }
-          : {}),
         province: values.province || null,
         city: values.city || null,
         district: values.district || null,
@@ -304,27 +421,16 @@ export class DeliveryFieldsService {
       )
       .returning({ id: ticket.id });
     if (!updated.length) throw new ConflictException('工单已被其他人修改，请刷新后重试');
-    for (const count of values.subsystemCounts) {
-      if (count.carparkCount === null || count.channelCount === null) continue;
-      await this.db
-        .update(serviceSubsystem)
-        .set({
-          carparkCount: count.carparkCount,
-          channelCount: count.channelCount,
-          countsSourceTicketId: id,
-          updatedAt: new Date(),
-          updatedBy: operatorId,
-        })
-        .where(eq(serviceSubsystem.id, count.subsystemId));
-    }
     await this.support.writeLog(
       id,
       'delivery_fields',
       describeDeliveryChanges(current.values, values),
       operatorId,
     );
-    if (['construction','debugging'].includes(row.currentNode ?? ''))
+    if (!addressChanged && ['construction','debugging'].includes(row.currentNode ?? ''))
       await this.debugNotifications?.queueCurrent(id, operatorId);
+    if (addressChanged && row.status === 'pending_project')
+      await this.debugNotifications?.resendAssociationAddress(id, operatorId, addressManager);
     return this.get(id);
   }
 
@@ -426,6 +532,8 @@ export class DeliveryFieldsService {
     const rows = await this.db.select().from(contract).where(eq(contract.id, id)).limit(1);
     if (!rows.length) throw new NotFoundException('销售合同不存在');
     const current = readContractDeliverySource(rows[0].deliverySource);
+    if (current.erpSource && parsed.data.acceptanceRequirement !== current.acceptanceRequirement)
+      throw new ForbiddenException('ERP合同验收要求只能从ERP同步，不能在本地手动修改');
     const source = {
       ...current,
       salesUserId: parsed.data.salesUserId,
@@ -450,20 +558,21 @@ export class DeliveryFieldsService {
   }
 
   async listSubsystems(id: string): Promise<DeliverySubsystem[]> {
-    const { project, projectId } = await this.context(id);
-    if (!projectId) return [];
-    const rows = await this.db
-      .select()
-      .from(serviceSubsystem)
-      .where(eq(serviceSubsystem.projectId, projectId));
-    return rows.map((item: SubsystemRow) => this.mapSubsystem(item, project?.address ?? null));
+    const { project } = await this.context(id);
+    if (!this.subsystemReader) throw new ServiceUnavailableException('正式子系统读取服务未配置');
+    return (await this.subsystemReader.candidates(project, { pageSize: 100 })).items;
   }
 
   async createContext(id: string): Promise<DeliveryCreateContext> {
     const rows = await this.db.select().from(contract).where(eq(contract.id, id)).limit(1);
     const row = rows[0];
     if (!row) throw new NotFoundException('销售合同不存在');
-    if (!['onsite', 'remote', 'none'].includes(row.debugMode))
+    const source = readContractDeliverySource(row.deliverySource);
+    const issues = erpContractRequirementIssues(source, row);
+    if (issues.length)
+      throw new BadRequestException('合同来源需完善：' + issues.join('；') + '，请核实ERP字段和业务选项');
+    const debugMode = normalizeDebugMode(row.debugMode);
+    if (!debugMode)
       throw new BadRequestException('合同调试要求不正确');
     return {
       contractId: row.id,
@@ -471,8 +580,8 @@ export class DeliveryFieldsService {
       projectId: row.projectId,
       orderNo: row.orderNo,
       needConstruction: row.needConstruction,
-      debugMode: row.debugMode as DeliveryCreateContext['debugMode'],
-      source: readContractDeliverySource(row.deliverySource),
+      debugMode,
+      source,
     };
   }
 
@@ -504,29 +613,7 @@ export class DeliveryFieldsService {
     input: unknown,
     operatorId: string,
   ): Promise<DeliverySubsystem> {
-    const parsed = createDeliverySubsystemSchema.safeParse(input);
-    if (!parsed.success)
-      throw new BadRequestException(parsed.error.issues[0]?.message ?? '子系统字段不完整');
-    const { row, project, projectId } = await this.context(id);
-    if (!projectId || !row.contractId) throw new BadRequestException('请先为工单关联合同与项目');
-    const value = parsed.data;
-    const rows = await this.db
-      .insert(serviceSubsystem)
-      .values({
-        name: value.name,
-        projectId,
-        contractId: row.contractId,
-        productType: value.productType,
-        systemSoftware: value.systemSoftware,
-        parkcode: value.parkcode || null,
-        authorizationTime: value.authorizationTime || null,
-        createdBy: operatorId,
-        updatedBy: operatorId,
-      })
-      .returning();
-    const created = rows[0];
-    if (!created) throw new BadRequestException('子系统创建失败');
-    await this.support.writeLog(id, 'subsystem_create', `创建子系统：${value.name}`, operatorId);
-    return this.mapSubsystem(created, project?.address ?? null);
+    void id; void input; void operatorId;
+    throw new ForbiddenException('子系统正式档案只读，请由档案维护流程补齐；工单内新建尚未开放');
   }
 }

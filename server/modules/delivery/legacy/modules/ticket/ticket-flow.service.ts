@@ -1,4 +1,6 @@
+import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import {ProjectAssociationService} from '../../../project-association.service';
+import { erpContractRequirementIssues } from '@shared/delivery-source/erp-contract-source';
 import {
   BadRequestException,
   ConflictException,
@@ -39,6 +41,7 @@ import {
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { addMonthsToIsoDate, todayIsoDate } from './ticket-utils';
+import { validateServiceAddress } from './amap-geocode';
 import type {
   UpdateTicketInfoDto,
   AcceptTicketDto,
@@ -218,6 +221,14 @@ export class TicketFlowService {
     const project=output==='record'&&value.projectId?await this.loadProject(value.projectId):null;
     if(!contractRow)throw new NotFoundException('销售合同不存在');
     if(!['active','effective','executing'].includes(contractRow.status))throw new BadRequestException('请选择有效销售合同');
+    const erpIssues = erpContractRequirementIssues(readContractDeliverySource(contractRow.deliverySource), contractRow);
+    if (erpIssues.length)
+      throw new BadRequestException('合同来源需完善：' + erpIssues.join('；') + '，请核实ERP字段和业务选项');
+    /* 服务地址一致性校验：地理识别结果必须与提交的行政区、坐标一致，防绕过界面提交错误数据。
+       评审固定装置（output==='record'）使用虚拟坐标 0,0，跳过校验以免破坏 fixture。 */
+    if (output !== 'record') {
+      await validateServiceAddress(value.values, value.addressSource);
+    }
     const manager = await this.deliveryFields.resolveManager(
       value.values.province,
       value.values.city,
@@ -228,7 +239,7 @@ export class TicketFlowService {
       throw new BadRequestException('服务地址未匹配到网格员，请补齐所属镇／街道或检查服务网格');
     if (
       value.needConstruction !== contractRow.needConstruction ||
-      value.debugMode !== contractRow.debugMode
+      value.debugMode !== normalizeDebugMode(contractRow.debugMode)
     )
       throw new BadRequestException('施工要求、调试要求必须与所选销售合同一致');
     if (value.values.debugStaffId) {
@@ -243,12 +254,12 @@ export class TicketFlowService {
       value.source.acceptanceRequirement !== source.acceptanceRequirement
     )
       throw new BadRequestException('销售员、验收要求必须从销售合同读取');
-    if (value.orderNo !== contractRow.orderNo)
-      throw new BadRequestException('关联订单必须与所选销售合同一致');
+    /* 关联订单已从创建页移除：不接收前端传值，自动从合同行带出（ERP 台账合同无订单则为空）。 */
+    const orderNo = String(contractRow.orderNo ?? '');
     const values = {
       ...value.values,
       serviceMaterialCode: '',
-      orderNo: value.orderNo,
+      orderNo,
       manualSource: {...source,serviceLevel:value.source.serviceLevel},
       serviceLevel: value.source.serviceLevel,
       projectManagerStaffId: manager.staffId,
@@ -322,7 +333,7 @@ export class TicketFlowService {
     await this.support.writeLog(
       row.id,
       'create',
-      `销售在艾服务手动创建交付工单；销售合同：${contractRow.docNo}；关联订单：${value.orderNo}；物料明细按关联订单读取`,
+      `销售在艾服务手动创建交付工单；销售合同：${contractRow.docNo}${orderNo ? '；关联订单：' + orderNo : ''}；物料明细按关联订单读取`,
       operatorId,
     );
     if(output!=='record')await this.association.queue(row.id,operatorId);

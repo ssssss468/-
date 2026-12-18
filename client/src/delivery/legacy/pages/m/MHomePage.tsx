@@ -7,6 +7,7 @@ import { useCurrentStaff } from './hooks';
 const PENDING_STATUSES = ['pending_accept'];
 const ACTIVE_STATUSES = [
   'pending_subsystem',
+  'pending_debug_approval',
   'pending_debugging',
   'pending_internal_acceptance',
   'pending_construction',

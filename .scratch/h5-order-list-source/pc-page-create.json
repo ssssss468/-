@@ -1,0 +1,13 @@
+{
+  "at": "2026-12-16T07:54:49.997Z",
+  "result": [
+    {
+      "status": 201,
+      "id": "d0b3fa9c-8b1b-44e3-8852-13b11d64fdc5",
+      "ticketNo": "SC-202612-065",
+      "statusValue": "pending_project"
+    }
+  ],
+  "dialogs": [],
+  "notifications": "交付工单已创建"
+}

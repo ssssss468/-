@@ -1,5 +1,6 @@
 import { formatDateTime } from '@client/src/delivery/legacy/utils/format';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, type SubmitHandler } from 'react-hook-form';
@@ -505,7 +506,11 @@ export const ProvidersSection = () => {
       key: 'action',
       width: 150,
       fixed: 'right',
-      render: (_value, record) => (
+      render: (_value, record) => record.providerNo.startsWith('BASE-') ? (
+        <Button asChild variant="ghost" size="sm">
+          <Link to={`/directory/providers/${encodeURIComponent(record.providerNo.slice(5))}`}>正式档案</Link>
+        </Button>
+      ) : (
         <div className="flex gap-2">
           <Button variant="ghost" size="sm" onClick={() => openEdit(record)}>
             编辑

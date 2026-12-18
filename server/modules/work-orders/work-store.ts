@@ -1,11 +1,14 @@
-import { BadGatewayException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { WorkRuntime } from './work-runtime';
+import { Inject, Optional, BadGatewayException, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { callLarkFile, callLarkJson } from '../../common/lark-openapi';
 import type { BaseFilter } from '../service-center/base.repository';
 import { BASE_TOKEN } from '../service-center/service-center.config';
 import { ids, text, type BaseRow } from '../service-center/base-value';
-import { activeTask, appointment, demoMode, localWorkPilot, onlineWorkPilot, pilotProject, pilotStaff, taskStage, transferMessage, type StoredPhoto, type UploadedPhoto, type WorkOrder } from './work-order.model';
+import { activeTask, appointment, demoMode, localWorkPilot, onlineWorkPilot, pilotProject, pilotStaff, transferMessage, type StoredPhoto, type UploadedPhoto, type WorkOrder } from './work-order.model';
 import { randomUUID } from 'node:crypto';
 import { syncVisitCalendar } from './work-calendar';
+import { externalEndpoint, sendExternalDispatch } from './external-dispatch';
 import { workStatuses, type WorkStatus } from '../../../shared/work-orders';
 
 type WorkTable = 'orders' | 'tasks' | 'history';
@@ -13,6 +16,7 @@ type Fields = Record<string, unknown>;
 const tableKeys: Record<WorkTable, string> = {
   orders: 'AISERVICE_WORK_ORDERS_TABLE', tasks: 'AISERVICE_WORK_TASKS_TABLE', history: 'AISERVICE_WORK_HISTORY_TABLE',
 };
+const taskVersion = (task: WorkOrder['tasks'][number]) => task.status + ':' + (task.messageId ?? '');
 export const workEnabled = () => demoMode() || process.env.AISERVICE_TICKETS_ENABLED === 'true';
 
 @Injectable()
@@ -20,6 +24,18 @@ export class WorkStore {
   private readonly logger = new Logger(WorkStore.name);
   private readonly memory = new Map<string, WorkOrder>();
   private readonly images = new Map<string, Buffer>();
+
+  private readonly runtime?: WorkRuntime;
+  private active = false;
+  constructor(@Optional() @Inject(DRIZZLE_DATABASE) db?: PostgresJsDatabase) {
+    if (db) this.runtime = new WorkRuntime(db);
+  }
+
+  async nativeStore() {
+    if (!this.runtime || demoMode()) return;
+    if (!this.active) this.active = await this.runtime.enabled();
+    return this.active ? this.runtime : undefined;
+  }
 
   ensure() {
     if ((onlineWorkPilot() && !pilotStaff().length) || !workEnabled() || (!demoMode() && Object.values(tableKeys).some((key) => !process.env[key]?.match(/^tbl[A-Za-z0-9]+$/)))) {
@@ -82,6 +98,8 @@ export class WorkStore {
         }
       }).slice(0, limit).map((ticket) => structuredClone(ticket));
     }
+    const runtime = await this.nativeStore();
+    if (runtime) return runtime.list(field, value, limit);
     const selected = pilotProject();
     return (await this.search('orders', field, value, limit)).map((row) => this.decode(row))
       .filter((ticket) => !selected || ticket.projectId === selected);
@@ -90,10 +108,12 @@ export class WorkStore {
   async handledBy(staffId: string): Promise<WorkOrder[]> {
     this.ensure();
     const handled = (ticket: WorkOrder) => ticket.tasks.some((task) =>
-      task.assignee.id === staffId && Boolean(task.acceptedAt) && task.status === 'transferred');
+      task.assignee.id === staffId && Boolean(task.acceptedAt) && (task.status === 'transferred' || task.status === 'cancelled'));
     if (demoMode()) return [...this.memory.values()].filter(handled).map((order) => structuredClone(order));
+    const runtime = await this.nativeStore();
+    if (runtime) return runtime.handled(staffId);
     const tasks = await this.search('tasks', '处理人', staffId, Infinity, 'contains');
-    const rowIds = [...new Set(tasks.filter((row) => text(row.fields['待办状态']) === '已转派')
+    const rowIds = [...new Set(tasks.filter((row) => ['已转派', '已取消'].includes(text(row.fields['待办状态'])))
       .flatMap((row) => ids(row.fields['工单'])))];
     const orders: WorkOrder[] = [];
     for (let offset = 0; offset < rowIds.length; offset += 100) {
@@ -110,7 +130,7 @@ export class WorkStore {
     return orders;
   }
 
-  async archive(cursor?: string, status?: WorkStatus, keyword?: string, handler?: string, projectId?: string, day?: string) {
+  async archive(cursor?: string, status?: WorkStatus, keyword?: string, handler?: string, projectId?: string, day?: string): Promise<{ orders: WorkOrder[]; next?: string }> {
     this.ensure();
     const project = pilotProject() || projectId;
     if (pilotProject() && projectId && projectId !== project) return { orders: [] };
@@ -124,6 +144,8 @@ export class WorkStore {
         (!handler || activeTask(order)?.assignee.id === handler));
       return { orders: orders.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) };
     }
+    const runtime = await this.nativeStore();
+    if (runtime) return runtime.archive(cursor, status, keyword, handler, project, first);
     const conditions: NonNullable<BaseFilter['conditions']> = [];
     if (project) conditions.push({ field_name: '项目', operator: 'contains', value: [project] });
     if (status) conditions.push({ field_name: '内部状态', operator: 'is', value: [workStatuses[status]] });
@@ -152,6 +174,12 @@ export class WorkStore {
       return;
     }
     if (pilotProject() && ticket.projectId !== pilotProject()) throw new ServiceUnavailableException('仅试点项目可保存工单。');
+    const runtime = await this.nativeStore();
+    if (runtime) return runtime.save(ticket);
+    await this.projectToBase(ticket);
+  }
+
+  private async projectToBase(ticket: WorkOrder) {
     const { rowId, ...snapshot } = ticket;
     const task = activeTask(ticket);
     ticket.rowId = await this.put('orders', {
@@ -193,10 +221,26 @@ export class WorkStore {
   }
 
   async sync(ticket: WorkOrder) {
-    if (demoMode() || !ticket.rowId) return;
+    if (demoMode()) return;
+    const runtime = await this.nativeStore();
+    if (!runtime) return this.flush(ticket);
+    return runtime.projectOnce(ticket.id, async () => {
+      const [current] = await runtime.list('工单ID', ticket.id, 1);
+      if (current) await this.flush(current, runtime);
+    });
+  }
+
+  private async flush(ticket: WorkOrder, runtime?: WorkRuntime) {
+    if (runtime) {
+      const creating = !ticket.rowId;
+      await this.projectToBase(ticket);
+      if (creating) await runtime.save(ticket);
+    }
+    if (!ticket.rowId) return;
+    await this.deliverExternalEvents(ticket);
     const notification = await this.sendAssignment(ticket);
+    const cardPending = await this.syncAcceptedCards(ticket);
     await syncVisitCalendar(ticket, () => this.save(ticket));
-    const taskVersion = (task: WorkOrder['tasks'][number]) => task.status + ':' + (task.messageId ?? '');
     const tasks = ticket.tasks.filter((task) => task.synced !== taskVersion(task));
     const history = ticket.history.slice(ticket.syncedHistory ?? 0);
     const writes = [
@@ -222,22 +266,83 @@ export class WorkStore {
     for (const task of tasks) task.synced = taskVersion(task);
     ticket.syncedHistory = ticket.history.length;
     const { rowId, ...snapshot } = ticket;
-    await this.put('orders', { 同步状态: notification === 'pending' ? '待同步' : '已同步', 工单数据: JSON.stringify(snapshot) }, ticket.id, rowId);
+    await this.put('orders', {
+      同步状态: notification === 'pending' || cardPending || ticket.externalDeliveries?.length ? '待同步' : '已同步',
+      工单数据: JSON.stringify(snapshot),
+    }, ticket.id, rowId);
+    if (runtime) await runtime.save(ticket, notification === 'pending' || cardPending || !!ticket.externalDeliveries?.length);
   }
 
-  async reconcile() {
+  private async deliverExternalEvents(ticket: WorkOrder) {
+    const target = externalEndpoint();
+    const deliveries = ticket.externalDeliveries;
+    if (!target || !deliveries?.length) return;
+    let attempted = false;
+    for (let count = 0; count < 5; count++) {
+      const next = deliveries[0];
+      if (!next || (next.retryAt ?? 0) > Date.now()) break;
+      attempted = true;
+      try {
+        await sendExternalDispatch(next.event, target);
+        deliveries.shift();
+      } catch {
+        next.attempts += 1;
+        next.retryAt = Date.now() + Math.min(30 * 2 ** Math.min(next.attempts - 1, 6), 1800) * 1000;
+        this.logger.warn('外派事件投递待补发 ' + next.event.eventId + '，尝试次数 ' + next.attempts);
+        break;
+      }
+    }
+    if (attempted) {
+      const runtime = await this.nativeStore();
+      if (runtime) return runtime.save(ticket);
+      const { rowId, ...snapshot } = ticket;
+      await this.put('orders', { 工单数据: JSON.stringify(snapshot) }, ticket.id, rowId);
+    }
+  }
+
+  async reconcile(serial: (sync: () => Promise<void>, id: string) => Promise<void>) {
     if (!workEnabled() || demoMode()) return;
     this.ensure();
-    const pending = await this.list('同步状态', '待同步', 20);
+    const pending = await this.list('同步状态', '待同步');
+    const receiverReady = Boolean(externalEndpoint());
     for (const ticket of pending) {
       const pilot = pilotProject();
       if (pilot && ticket.projectId !== pilot) continue;
-      try { await this.sync(ticket); }
+      const active = activeTask(ticket);
+      const next = ticket.externalDeliveries?.[0];
+      if (next && (!receiverReady || (next.retryAt ?? 0) > Date.now()) &&
+          !ticket.calendar?.pending && ticket.syncedHistory === ticket.history.length &&
+          ticket.tasks.every((task) => task.synced === taskVersion(task) && !task.acceptedCardPending) &&
+          !(active?.status === 'waiting' && active.notify && !active.messageId)) continue;
+      try {
+        await serial(async () => {
+          const current = await this.get(ticket.id);
+          if (current) await this.sync(current);
+        }, ticket.id);
+      }
       catch { this.logger.warn('工单待办、处理记录、飞书通知或飞书日历仍待同步。'); }
     }
   }
 
-  private async notify(ticket: WorkOrder, openId: string, uuid: string) {
+  private async syncAcceptedCards(ticket: WorkOrder) {
+    let pending = false;
+    for (const task of ticket.tasks) {
+      if (!task.acceptedCardPending || !task.messageId) continue;
+      try {
+        const messageId = task.messageId;
+        await callLarkJson({ operation: 'im.message.patch.workOrders' }, (client) => client.im.message.patch({
+          path: { message_id: messageId }, data: { content: this.assignmentContent(ticket, task, true) },
+        }));
+        delete task.acceptedCardPending;
+      } catch {
+        pending = true;
+        this.logger.warn('工单 ' + ticket.number + ' 的飞书接单卡片待更新。');
+      }
+    }
+    return pending;
+  }
+
+  private assignmentContent(ticket: WorkOrder, task: WorkOrder['tasks'][number], accepted = false) {
     const base = process.env.AISERVICE_EMPLOYEE_URL;
     const endpoint = base ? new URL(base) : undefined;
     const localPilot = localWorkPilot() && pilotProject() === ticket.projectId && endpoint?.protocol === 'http:' &&
@@ -246,27 +351,35 @@ export class WorkStore {
       throw new ServiceUnavailableException('员工工单访问地址尚未配置。');
     const url = endpoint.toString().replace(/\/+$/, '') + '/my-work-orders/' + encodeURIComponent(ticket.id);
     const booked = appointment(ticket);
-    const visit = taskStage(ticket) === 'visit' && booked;
+    const visit = task.stage === 'visit' && task === activeTask(ticket) && booked;
     const visitTime = visit ? new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(visit.start)) : '';
     const mobile = localPilot ? url : 'https://applink.feishu.cn/client/web_url/open?url=' + encodeURIComponent(url);
-    const handoff = transferMessage(ticket);
+    const desktop = localPilot ? url : mobile + '&mode=window';
+    const handoff = task === activeTask(ticket) ? transferMessage(ticket) : task.transferMessage;
+    const action = accepted ? '已接单' : '待接单';
+    return JSON.stringify({
+      schema: '2.0',
+      config: { width_mode: 'compact', enable_forward: false, update_multi: true },
+      header: { template: 'blue', title: { tag: 'plain_text', content: '售后工单' } },
+      body: { direction: 'vertical', elements: [
+        { tag: 'div', text: { tag: 'plain_text', content: ticket.projectName + '\n工单号 ' + ticket.number + (visitTime ? '\n预约上门 · ' + visitTime : '') } },
+        ...(task.stage === 'coordination' ? [{ tag: 'div', text: { tag: 'plain_text', content: '外派协调' } }] : []),
+        ...(handoff ? [{ tag: 'div', text: { tag: 'plain_text', content: handoff.from + ' 的转派说明\n' + handoff.note } }] : []),
+        { tag: 'button', text: { tag: 'plain_text', content: action }, type: accepted ? 'default' : 'primary_filled', width: 'fill',
+          behaviors: [{ type: 'open_url', default_url: url, pc_url: desktop, ios_url: mobile, android_url: mobile }] },
+      ] },
+    });
+  }
+
+  private async notify(ticket: WorkOrder, openId: string, uuid: string) {
+    const task = activeTask(ticket);
+    if (!task) throw new BadGatewayException('未找到待接单任务。');
     const result = await callLarkJson({ operation: 'im.message.create.workOrders' }, (client) =>
       client.im.message.create({
         params: { receive_id_type: 'open_id' },
         data: {
           receive_id: openId, msg_type: 'interactive', uuid,
-          content: JSON.stringify({
-            schema: '2.0',
-            config: { width_mode: 'compact', enable_forward: false },
-            header: { template: 'blue', title: { tag: 'plain_text', content: taskStage(ticket) === 'coordination'
-              ? '艾服务 · 待外派协调' : pilotProject() ? '艾服务 · 测试待接单' : '艾服务 · 待接单' } },
-            body: { direction: 'vertical', elements: [
-              { tag: 'div', text: { tag: 'plain_text', content: ticket.projectName + '\n工单号 ' + ticket.number + (visitTime ? '\n预约上门 · ' + visitTime : '') } },
-              ...(handoff ? [{ tag: 'div', text: { tag: 'plain_text', content: handoff.from + ' 的转派说明\n' + handoff.note } }] : []),
-              { tag: 'button', text: { tag: 'plain_text', content: '查看工单' }, type: 'primary_filled', width: 'fill',
-                behaviors: [{ type: 'open_url', default_url: url, pc_url: url, ios_url: mobile, android_url: mobile }] },
-            ] },
-          }),
+          content: this.assignmentContent(ticket, task),
         },
       }));
     if (!result.data?.message_id) throw new BadGatewayException('飞书派单通知待确认。');

@@ -1,7 +1,8 @@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/delivery/legacy/components/ui/tabs';
 import { ArrowLeft } from 'lucide-react';
 import { DELIVERY_NODE_LABELS } from '@shared/delivery-source/api.interface';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
 import { readTicketError } from '@client/src/delivery/legacy/api/ticket';
 import {
   TicketPriorityBadge,
@@ -18,6 +19,7 @@ import { TicketTimeline } from './TicketTimeline';
 import { useTicketDetail } from './useTicketDetail';
 import DeliveryFieldsPanel from './DeliveryFieldsPanel';
 import TicketInfoEditor from './TicketInfoEditor';
+import SubsystemAssociationPanel from '../../components/SubsystemAssociationPanel';
 
 const DetailSkeleton = () => (
   <div className="mt-4 grid gap-6">
@@ -50,18 +52,20 @@ const DetailSkeleton = () => (
   </div>
 );
 
-const TicketDetailPage = () => {
+const TicketDetailPage = ({ mobileBackTo }: { mobileBackTo?: string } = {}) => {
   const { id } = useParams();
+  const [, setSearchParams] = useSearchParams();
+  const [tab, setTab] = useState('info');
   const { data: ticket, isLoading, isError, error, refetch } = useTicketDetail(id);
 
   return (
     <div className="ticket-detail mx-auto w-full max-w-6xl px-5 py-6 sm:px-8 sm:py-8">
       <Link
-        to={ticket ? `/delivery/tickets/${ticket.ticketType}` : '/delivery/tickets'}
+        to={mobileBackTo || (ticket ? `/delivery/tickets/${ticket.ticketType}` : '/delivery/tickets')}
         className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-primary"
       >
         <ArrowLeft className="h-4 w-4" />
-        返回工单列表
+        {mobileBackTo ? '返回全部工单' : '返回工单列表'}
       </Link>
 
       {!id ? (
@@ -122,11 +126,19 @@ const TicketDetailPage = () => {
                 ) : null}
               </dl>
             </div>
-            <TicketActionBar ticket={ticket} />
+            <div className="flex flex-wrap gap-2">
+              {ticket.ticketType === 'delivery' && <Button variant="outline" onClick={() => { setTab('info'); setSearchParams(previous => { const next = new URLSearchParams(previous); next.set('edit', '1'); return next; }); }}>编辑工单</Button>}
+              <TicketActionBar ticket={ticket} />
+            </div>
           </header>
 
-          {ticket.status==='pending_project'&&<div className="mb-4 rounded border p-4"><p>待指定人员关联合同与项目，完成后自动回填工单并启动执行节点。</p><Link className="text-primary" to={'/delivery/associate/'+ticket.id}>查看项目关联任务</Link></div>}
-          <Tabs defaultValue="info" className="gap-5">
+          {ticket.status==='pending_project'&&<div className="mb-4 rounded border p-4">
+            <p>{ticket.dispatchMode === 'none'
+              ? '待指定人员关联合同与项目，完成后自动回填工单并启动执行节点。'
+              : '需调试工单待关联项目、运营方/管理方及调试前关联正式子系统。'}</p>
+            <Link className="text-primary" to={'/delivery/associate/'+ticket.id}>去关联</Link>
+          </div>}
+          <Tabs value={tab} onValueChange={setTab} className="gap-5">
             <TabsList
               aria-label="工单详情"
               className="h-auto w-full justify-start gap-5 overflow-x-auto rounded-none border-b bg-transparent p-0"
@@ -147,9 +159,12 @@ const TicketDetailPage = () => {
                 </TabsTrigger>
               ))}
             </TabsList>
-            <TabsContent value="info">
+            <TabsContent value="info" forceMount>
               {ticket.ticketType === 'delivery' ? (
-                <DeliveryFieldsPanel ticket={ticket} />
+                <div className="space-y-4">
+                  <DeliveryFieldsPanel ticket={ticket} />
+                  <SubsystemAssociationPanel ticketId={ticket.id} readOnly />
+                </div>
               ) : (
                 <div className="space-y-4">
                   <TicketInfoEditor ticket={ticket} />

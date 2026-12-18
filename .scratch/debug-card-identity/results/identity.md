@@ -1,0 +1,20 @@
+# 身份统一调查与实现
+
+本轮只读生产调查已确认：SC-202612-064使用A5派生人员03a56706，未保存账号；实际A5记录reczz28lgX1xdULb的飞书用户ID为1879439246345450，对应已绑定正式档案7de5fd46。禁止姓名或电话合并。
+
+实现已完成：ProviderAssignmentService从启用A5联系人及准入A1读取身份，以A5明确用户ID查唯一正式人员记录，使用正式档案派生ID作为选项和工单存储ID；旧A5派生ID提交兼容。正式行在工单事务内通过DeliveryDirectoryService同步，保持唯一账号约束，无账号外部人员保留旧降级方式；有账号却缺正式记录/停用/多档案/多启用联系人时明确拒绝。提交前真实SDK必须能解析绑定账号，无效映射在事务内失败并回滚。已存在A5派生SQL缓存同样重新读取来源，不再只补missing。
+
+DebuggingTransferService.externalTargetOptions/requireExternalAssignee已一并完成：以eligibleExternalStaff/resolveExternalStaff可信A5来源判断外部派单资格，不再以SQL provider_engineer/providerId代替来源归属；真实canonical内部人员也可作为A5准入服务商的联系人选项。完成时materializeExternalStaff在同一事务同步正式档案及SDK身份再保存canonical ID；旧派生ID兼容。发起者和群成员权限保持原逻辑，源停用/移除/绑定失效时完成拒绝；仅合格来源人员可选。resolveExternalStaff返回id（canonical）、sourceStaffId（legacy alias）、sourceRecordId、providerId、staffRecord、userId、unavailableReason，可复用；不要将这些源元数据直接全量回传前端。通知由主会话处理。
+
+正式人员类型保持真实，绝不把internal_engineer改成provider_engineer，也不为A5来源覆盖正式providerId。constructionInternal以及调试reviewRequired继续依据正式档案类型，本次纠正过去从A5派生时硬编码外部人员造成的错误分类；内部/外部转派发起权限仍依据真实正式类型和本单当前分配。外部“来源资格”与人员“真实内部/外部类型”分别由A5准入联系记录和正式档案决定。
+
+已完成请求保留原请求两个staffId在outbox，完成重试先返回，不重读外部源、不改写工单，不影响既有幂等语义。
+
+验证已完成：
+
+- scripts/check-provider-identity.cjs：17项实际ProviderAssignmentService/DeliveryDirectoryService/DebuggingTransferService方法行为通过。覆盖source到canonical、旧ID提交、唯一账号不复制、完成后源故障同请求复用、账号缺正式档案/停用/重复、A5停用/准入撤销、本地已落库仍重验、SDK失败、同名不同账号、跨provider重复绑定、未绑定降级、正式内部类型保留、外部转派source重验和非群成员拒绝。
+- type:check:server通过。
+- 本轮三产品文件和两个验证脚本定向Oxlint通过。
+- check-briefing-files.cjs完整通过，覆盖资料选项、提交、防伪URL、回显、PC/H5与历史记录。该旧脚本补齐隔离身份依赖seam和SSR window.location.origin，以适配本轮来源校验及已上线附件组件。
+
+全部验证为隔离源/数据库/SDK响应，实际执行当前产品方法，不代表生产收卡或现场执行通过。本轮未写生产、未发卡、未发布、未提交；由主会话整合验收。

@@ -1,0 +1,13 @@
+{
+  "at": "2026-12-16T05:11:55.602Z",
+  "code": 0,
+  "count": 50,
+  "firstKeys": [
+    "group_chat_employee_types",
+    "leaders",
+    "open_department_id"
+  ],
+  "hasName": false,
+  "hasDepartmentId": false,
+  "hasOpenDepartmentId": true
+}

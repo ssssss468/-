@@ -1,0 +1,42 @@
+{
+  "at": "2026-12-16T11:13:40.490Z",
+  "release": {
+    "commit_id": "3b0e6291060c99ec43366a7b624e04b60ec694d8",
+    "created_at": "1797419236000",
+    "creator": {
+      "email": "suliufang@akeparking.cn",
+      "username": "苏柳方"
+    },
+    "error_logs": [],
+    "online_url": "https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj",
+    "release_id": "7719856740485991692",
+    "status": "finished",
+    "updated_at": "1797419301000"
+  },
+  "businessWrites": 0,
+  "create": {
+    "contact": true,
+    "contactPhone": true,
+    "operator": false,
+    "newText": true,
+    "oldText": false,
+    "assets": [],
+    "parentAssets": [
+      "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/3b0e6291060c99ec43366a7b624e04b60ec694d8/client/assets/index-Di5gt6zi.js"
+    ],
+    "pass": true,
+    "releaseMatches": true
+  },
+  "detail": {
+    "ticketVisible": true,
+    "newText": true,
+    "oldText": false,
+    "operator": true,
+    "excerpt": "妙搭生成\n返回我的工单\n工单详情\n\n当前执行人员 苏柳方，按本人分工展示任务。\n\n工单详情\n工单号\nSC-202612-064\n创建时间\n2026-12-16 14:56\n工单标题\n【演示】星河商业中心 交付服务\n工单状态\n待关联子系统\n当前节点\n调试\n项目名称\n【演示】星河商业中心\n服务地址\n上海市虹口区北外滩街道上海大厦\n项目负责人\n林达源\n运营方/管理方\n11\n现场联系人\n11111111111\n现场联系人联系方式\n1\n服务等级\nSLA-A\n施工要求\n需施工\n调试要求\n需调试\n验收要求\n待来源系统回填\n预期施工开始时间\n2026-12-16 14:56\n预期施工结束时间\n2026-12-30 14:56\n施工服务商\n苏柳方\n调试服务商\n苏柳方\n协助调试服务商\n苏柳方\n施工清单\n打开施工清单\n施工交底资料\n智慧停车施工技术交底卡.pdf\n调试交底资料\n智慧停车施工技术交底卡.pdf\n关联子系统\n待来源系统回填\n已提交记录\n完工影像提交\n2026-12-16 16:10\nSnipaste_2026-12-15_16-51-00.png\nSnipaste_2026-12-15_16-51-00.png\nSnipaste_2026-12-15_16-51-00.png\nSnipaste_2026-12-15_16-51-04.png\nSnipaste_2026-12-15_16-51-00.png\nSnipaste_2026-12-15_16-51-00.png\nSnipaste_2026-12-15_16-51-00.png\nSnipaste_2026-12-15_16-51-00.png\nSnipaste_2026-12-15_16-51-00.png\nSnipaste_2026-12-15_16-51-00.png\nSnipaste_2026-12-15_16-50-23.png\nSnipaste_2026-12-15_16-51-00.png\n查看任务",
+    "assets": [
+      "https://lf-miaoda-static.feishucdn.com/app_17jva2s4uvj/3b0e6291060c99ec43366a7b624e04b60ec694d8/client/assets/index-Di5gt6zi.js"
+    ],
+    "pass": true,
+    "releaseMatches": true
+  }
+}

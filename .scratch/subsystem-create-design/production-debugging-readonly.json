@@ -1,0 +1,30 @@
+{
+  "at": "2026-12-16T13:37:28.006Z",
+  "items": [
+    {
+      "ticketId": "88de5e08-5e27-4576-83a2-360beed46142",
+      "status": "pending_debugging",
+      "currentNode": "debugging",
+      "revision": 6,
+      "receiptAt": null,
+      "deviceTemplateKeys": [],
+      "subsystems": [
+        {
+          "id": "9a2e006d-10a9-496d-9631-d06ee8e73851"
+        }
+      ],
+      "templateChanges": []
+    },
+    {
+      "ticketId": "9f31c945-27e0-4de1-830e-d783c2b7fd72",
+      "status": "in_progress",
+      "currentNode": "construction",
+      "revision": 10,
+      "receiptAt": null,
+      "deviceTemplateKeys": [],
+      "subsystems": [],
+      "templateChanges": []
+    }
+  ],
+  "writes": 0
+}

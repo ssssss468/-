@@ -1,0 +1,46 @@
+{
+  "at": "2026-12-16T03:47:09.632Z",
+  "results": [
+    {
+      "path": "/delivery/m/home",
+      "status": 200,
+      "location": null,
+      "contentType": "text/html; charset=utf-8",
+      "length": 7931,
+      "hints": 0,
+      "hasCss": false,
+      "start": "<!DOCTYPE html><html lang=\"zh\"><head><script>(function(){\n  var needsPolyfill=(function(){\n    try{\n      if(typeof cryp"
+    },
+    {
+      "path": "/client/public/mobile-delivery-home.html",
+      "status": 200,
+      "location": null,
+      "contentType": "text/html; charset=utf-8",
+      "length": 7931,
+      "hints": 0,
+      "hasCss": false,
+      "start": "<!DOCTYPE html><html lang=\"zh\"><head><script>(function(){\n  var needsPolyfill=(function(){\n    try{\n      if(typeof cryp"
+    },
+    {
+      "path": "/mobile-delivery-home.html",
+      "status": 200,
+      "location": null,
+      "contentType": "text/html; charset=utf-8",
+      "length": 7931,
+      "hints": 0,
+      "hasCss": false,
+      "start": "<!DOCTYPE html><html lang=\"zh\"><head><script>(function(){\n  var needsPolyfill=(function(){\n    try{\n      if(typeof cryp"
+    },
+    {
+      "path": "/delivery/m/mobile-delivery-home.html",
+      "status": 200,
+      "location": null,
+      "contentType": "text/html; charset=utf-8",
+      "length": 7931,
+      "hints": 0,
+      "hasCss": false,
+      "start": "<!DOCTYPE html><html lang=\"zh\"><head><script>(function(){\n  var needsPolyfill=(function(){\n    try{\n      if(typeof cryp"
+    }
+  ],
+  "businessWrites": 0
+}

@@ -1,0 +1,54 @@
+{
+  "at": "2026-12-16T14:39:21.655Z",
+  "checks": [
+    {
+      "width": 320,
+      "header": "我的工单\n共 28 条",
+      "metadata": false,
+      "manage": false,
+      "updated": false,
+      "filterTop": 71,
+      "overflow": false,
+      "backInHeader": true,
+      "count": "共 28 条"
+    },
+    {
+      "width": 390,
+      "header": "我的工单\n共 28 条",
+      "metadata": false,
+      "manage": false,
+      "updated": false,
+      "filterTop": 71,
+      "overflow": false,
+      "backInHeader": true,
+      "count": "共 28 条"
+    },
+    {
+      "width": 430,
+      "header": "我的工单\n共 28 条",
+      "metadata": false,
+      "manage": false,
+      "updated": false,
+      "filterTop": 71,
+      "overflow": false,
+      "backInHeader": true,
+      "count": "共 28 条"
+    },
+    {
+      "width": 1280,
+      "header": "我的工单\n共 28 条",
+      "metadata": false,
+      "manage": false,
+      "updated": false,
+      "filterTop": 82,
+      "overflow": false,
+      "backInHeader": true,
+      "count": "共 28 条"
+    },
+    "刷新仍发真实读取请求",
+    "任务类型与状态筛选保留",
+    "返回客户端双入口首页正常"
+  ],
+  "businessWrites": 0,
+  "realPhone": false
+}

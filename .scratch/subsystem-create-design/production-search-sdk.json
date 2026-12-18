@@ -1,0 +1,35 @@
+{
+  "at": "2026-12-16T13:25:54.415Z",
+  "results": [
+    {
+      "search": "SYS-202612-000001",
+      "count": 1,
+      "ids": [
+        "reczz28mEXuvX1Wc"
+      ],
+      "numbers": [
+        "SYS-202612-000001"
+      ],
+      "total": 1
+    },
+    {
+      "search": "停车",
+      "count": 5,
+      "ids": [
+        "reczz28eecZl0cO9",
+        "reczz28eecZl0sMV",
+        "reczz28eecZkzL7h",
+        "reczz28eecZl0VFM",
+        "reczz28eecZl1JhD"
+      ],
+      "numbers": [
+        "SYS-202612-002805",
+        "SYS-202612-002807",
+        "SYS-202612-002803",
+        "SYS-202612-002808",
+        "SYS-202612-002810"
+      ],
+      "total": 9867
+    }
+  ]
+}

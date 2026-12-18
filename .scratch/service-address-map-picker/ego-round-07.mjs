@@ -1,0 +1,10 @@
+const task = await useTaskSpace('service-address-map-integration');
+const page = task.page('p1');
+await page.reload();
+await page.waitForFunction(() => window.testState?.requests.length > 0, undefined, { timeout: 10000 });
+await page.evaluate(() => document.querySelector('button[aria-label="销售合同"]').click());
+await page.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.textContent.includes('DOC-MAP-ISOLATED')), undefined, { timeout: 5000 });
+await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.includes('DOC-MAP-ISOLATED')).click());
+await page.waitForFunction(() => document.body.textContent.includes('无需验收'), undefined, { timeout: 5000 });
+await page.evaluate(() => document.querySelector('[role=dialog] input')?.dispatchEvent(new Event('blur')));
+console.log(await page.snapshot({ scope: 'full_page' }));

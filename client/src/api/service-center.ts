@@ -14,6 +14,12 @@ import type {
   StaffFeishuUser,
   ResponsibilityLedgerQuery,
   ResponsibilityClauseQuery,
+  ContractResponsibilityBatchQuery,
+  ContractResponsibilityBatchResult,
+  ContractResponsibilityQuery,
+  ContractResponsibilityResult,
+  CreateResponsibilityBatchRequest,
+  ProjectAddressResolution,
 } from '@shared/api.interface';
 async function request<T>(
   url: string,
@@ -32,12 +38,25 @@ async function request<T>(
   return response.data;
 }
 export const metadata = (): Promise<AppMetadata & { access: AdminAccess }> => request('/metadata', 'GET');
+export const resolveProjectAddress = (address: string, demo = false): Promise<ProjectAddressResolution> =>
+  request('/projects/resolve-address', 'GET', undefined, { address, demo });
 export const responsibilities = (
   query: ResponsibilityLedgerQuery = {},
 ): Promise<ListResult> => request('/responsibilities', 'GET', undefined, query);
 export const responsibilityClauses = (
   query: ResponsibilityClauseQuery = {},
 ): Promise<ListResult> => request('/responsibility-clauses', 'GET', undefined, query);
+export const responsibilityContracts = (
+  query: ContractResponsibilityQuery = {},
+): Promise<ContractResponsibilityResult> => request('/responsibility-contracts', 'GET', undefined, query);
+export const responsibilityContractBatches = (
+  query: ContractResponsibilityBatchQuery,
+): Promise<ContractResponsibilityBatchResult> => request('/responsibility-contracts/batches', 'GET', undefined, query);
+export const createResponsibilityBatch = (body: CreateResponsibilityBatchRequest): Promise<BusinessRecord> =>
+  request('/responsibility-contracts/batches', 'POST', body);
+export const responsibilityContractClause = (
+  id: string, query: ContractResponsibilityQuery = {},
+): Promise<BusinessRecord> => request('/responsibility-contracts/clauses/' + encodeURIComponent(id), 'GET', undefined, query);
 export const projectResources = (
   id: string,
   kind: ProjectResourceKey,

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -34,8 +35,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import SubsystemCreateDialog from './SubsystemCreateDialog';
+import { subsystemRecordIdentity } from '@shared/subsystem-display';
 
 const DETAILS = [
+  '子系统编号',
+  '软件系统',
   '软件类型',
   '解决方案标签',
   '业务系统parkcode',
@@ -63,6 +68,7 @@ export default function SubsystemsPage() {
   const [query, setQuery] = useState<ListQuery>({ pageSize: 20 });
   const [previous, setPrevious] = useState<(string | undefined)[]>([]);
   const [selected, setSelected] = useState<BusinessRecord | null>(null);
+  const [creating, setCreating] = useState(false);
   const data = useQuery({
     queryKey: ['base-subsystem-catalog', query],
     queryFn: async (): Promise<ProjectResourceResult> => {
@@ -90,7 +96,7 @@ export default function SubsystemsPage() {
           {data.data?.total !== undefined && (
             <span>共 {data.data.total.toLocaleString()} 条</span>
           )}
-          <span className="edition-tag">只读浏览</span>
+          <Button className="min-h-11 gap-2" onClick={() => setCreating(true)}><Plus className="size-4" aria-hidden />创建子系统</Button>
         </div>
       </div>
       <section className="directory-panel p-5">
@@ -108,7 +114,7 @@ export default function SubsystemsPage() {
               className="h-9 w-full"
               value={input}
               onChange={(event) => setInput(event.target.value)}
-              placeholder="系统名称、软件类型或ParkCode"
+              placeholder="子系统编号、软件系统、软件类型或ParkCode"
             />
           </div>
           <div className="space-y-2">
@@ -166,7 +172,8 @@ export default function SubsystemsPage() {
             <TableHeader>
               <TableRow>
                 {[
-                  '业务系统名称／所属项目',
+                  '子系统编号／所属项目',
+                  '软件系统',
                   '软件类型',
                   'ParkCode',
                   '解决方案',
@@ -182,7 +189,7 @@ export default function SubsystemsPage() {
               {data.isPending ? (
                 Array.from({ length: 5 }, (_v, index: number) => (
                   <TableRow key={index}>
-                    {Array.from({ length: 7 }, (_c, col: number) => (
+                    {Array.from({ length: 8 }, (_c, col: number) => (
                       <TableCell key={col}>
                         <Skeleton className="h-6 w-full" />
                       </TableCell>
@@ -193,9 +200,11 @@ export default function SubsystemsPage() {
                 data.data.items.map((row: BusinessRecord) => (
                   <TableRow key={row.id}>
                     <TableCell className="max-w-[310px] whitespace-normal">
-                      <strong>{row.name || '系统名称未登记'}</strong>
+                      <strong>{subsystemRecordIdentity(row)}</strong>
                       <ProjectLinks row={row} />
+                      {row.name && row.name !== row.values['子系统编号'] && <small className="block text-muted-foreground">历史记录名称　{row.name}</small>}
                     </TableCell>
+                    <TableCell>{display(row, '软件系统')}</TableCell>
                     <TableCell>{display(row, '软件类型')}</TableCell>
                     <TableCell className="max-w-[220px] whitespace-normal">
                       {display(row, '业务系统parkcode')}
@@ -218,7 +227,7 @@ export default function SubsystemsPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={7} className="py-12 text-center">
+                  <TableCell colSpan={8} className="py-12 text-center">
                     暂无匹配的子系统
                   </TableCell>
                 </TableRow>
@@ -260,10 +269,14 @@ export default function SubsystemsPage() {
       >
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>{selected?.name || '子系统档案'}</DialogTitle>
+            <DialogTitle>{selected ? subsystemRecordIdentity(selected) : '子系统档案'}</DialogTitle>
           </DialogHeader>
           {selected && (
             <dl className="grid grid-cols-2 gap-5">
+              {selected.name && selected.name !== selected.values['子系统编号'] && <div>
+                <dt className="text-slate-500">历史记录名称</dt>
+                <dd>{selected.name}</dd>
+              </div>}
               <div>
                 <dt className="text-slate-500">所属项目</dt>
                 <dd>
@@ -284,6 +297,12 @@ export default function SubsystemsPage() {
           )}
         </DialogContent>
       </Dialog>
+      <SubsystemCreateDialog open={creating} onOpenChange={setCreating} onCreated={result => {
+        setInput(result.number);
+        setFilterStatus('all');
+        setPrevious([]);
+        setQuery({ pageSize: 20, search: result.number });
+      }} />
     </div>
   );
 }

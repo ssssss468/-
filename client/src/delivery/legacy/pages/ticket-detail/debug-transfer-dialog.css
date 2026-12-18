@@ -1,0 +1,144 @@
+[data-slot="dialog-content"].debug-transfer-dialog {
+  width: calc(100% - 32px);
+  max-width: 560px;
+  border-radius: 16px;
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  color: #1e293b;
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.debug-transfer-dialog [data-slot="dialog-header"] {
+  padding: 24px 24px 20px;
+  gap: 8px;
+}
+
+.debug-transfer-dialog [data-slot="dialog-title"] {
+  font-size: 20px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+
+.debug-transfer-dialog [data-slot="dialog-description"] {
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.debug-transfer-dialog > .overflow-y-auto {
+  padding: 24px;
+}
+
+.debug-transfer-dialog > .border-t {
+  padding: 16px 24px;
+  background: #f8fafc;
+}
+
+.debug-transfer-dialog > .border-t button {
+  min-width: 88px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.debug-transfer-method {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.debug-transfer-method legend {
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.debug-transfer-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.debug-transfer-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px 12px;
+  border: 1px solid #dfe5ed;
+  border-radius: 10px;
+  cursor: pointer;
+  background: white;
+}
+
+.debug-transfer-choice.is-selected {
+  border-color: #1677ff;
+  background: #f0f7ff;
+}
+
+.debug-transfer-choice:focus-within {
+  outline: 2px solid #1677ff;
+  outline-offset: 2px;
+}
+
+.debug-transfer-choice input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+  accent-color: #1677ff;
+}
+
+.debug-transfer-choice strong,
+.debug-transfer-choice small {
+  display: block;
+}
+
+.debug-transfer-choice strong {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.debug-transfer-choice small {
+  margin-top: 4px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.debug-transfer-method:disabled .debug-transfer-choice {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.debug-transfer-notice {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+@media (max-width: 480px) {
+  .debug-transfer-dialog [data-slot="dialog-header"],
+  .debug-transfer-dialog > .overflow-y-auto {
+    padding: 20px;
+  }
+
+  .debug-transfer-dialog > .border-t {
+    padding: 16px 20px;
+  }
+
+  .debug-transfer-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .debug-transfer-dialog [data-slot="select-trigger"] {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}

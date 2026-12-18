@@ -1,10 +1,10 @@
-import RegionSelect from './RegionSelect';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import dayjs from 'dayjs';
+import { debugModeLabel, normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import {
   SERVICE_LEVELS,
@@ -41,9 +41,19 @@ import {
 } from '@client/src/delivery/legacy/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@client/src/delivery/legacy/components/ui/popover';
 import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
-import DeliveryLocationPicker from '../ticket-detail/DeliveryLocationPicker';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { useCreateDeliveryTicket } from './useTickets';
+import DeliveryLocationPicker, { type PickedLocation } from '../ticket-detail/DeliveryLocationPicker';
+
+interface ResolvedAddress {
+  province: string;
+  city: string;
+  district: string;
+  town: string;
+  serviceAddress: string;
+  longitude: number;
+  latitude: number;
+}
 
 type Values = z.input<typeof manualDeliveryCreateSchema>;
 type Result = z.output<typeof manualDeliveryCreateSchema>;
@@ -90,10 +100,19 @@ interface ErpContractItem {
 
 export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
   const create = useCreateDeliveryTicket();
-  const [mapOpen, setMapOpen] = useState(false),
-    [contractSearch, setContractSearch] = useState(''),
+  const [mapOpen, setMapOpen] = useState(false);
+  useEffect(() => {
+    if (!open) setMapOpen(false);
+  }, [open]);
+  const [contractSearch, setContractSearch] = useState(''),
     [contractPage, setContractPage] = useState(1);
   const [selectedContract, setSelectedContract] = useState<ErpContractItem | null>(null);
+  /* 服务地址单字段识别状态：识别中、错误信息、已识别结果、序列号（忽略乱序返回）。 */
+  const [resolving, setResolving] = useState(false),
+    [resolveError, setResolveError] = useState(''),
+    [resolved, setResolved] = useState<ResolvedAddress | null>(null);
+  const resolveSequence = useRef(0),
+    resolveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const contracts = useQuery({
     queryKey: ['delivery-create-erp-contracts', contractSearch, contractPage],
     queryFn: async () =>
@@ -117,14 +136,12 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     defaultValues: {
       contractId: '',
       projectId: '',
-      orderNo: '',
       needConstruction: false,
       debugMode: 'none',
       source: {
         salesUserId: '',
         salesName: '',
         serviceLevel: '',
-        surveyTicketNo: '',
         acceptanceRequirement: null,
       },
       values: readDeliveryFieldValues({}),
@@ -138,6 +155,64 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     form.watch('values.district'),
     form.watch('values.town'),
   ];
+  /**
+   * 服务地址单字段识别：停止输入 600ms 后自动请求；
+   * 修改地址立即失效旧结果并清空行政区坐标；乱序响应按序列号丢弃。
+   * 输入框保留用户原文（serviceAddress 不回写识别结果），识别只回填行政区与坐标。
+   */
+  const resolveAddress = (rawAddress: string, immediate = false) => {
+    const address = rawAddress.trim();
+    if (resolveTimer.current) clearTimeout(resolveTimer.current);
+    const request = ++resolveSequence.current;
+    form.setValue('addressSource', 'text');
+    setResolving(false);
+    setResolved(null);
+    setResolveError('');
+    for (const key of ['province', 'city', 'district', 'town'] as const)
+      form.setValue(`values.${key}`, '', { shouldDirty: true });
+    form.setValue('values.longitude', null, { shouldDirty: true });
+    form.setValue('values.latitude', null, { shouldDirty: true });
+    if (!address) return;
+    const run = async () => {
+      setResolving(true);
+      try {
+        const { data } = await axiosForBackend.get<ResolvedAddress>('/api/delivery-migrated/maps/geocode', {
+          params: { address },
+        });
+        if (request !== resolveSequence.current) return; // 乱序返回，丢弃
+        setResolved(data);
+        setResolveError('');
+        for (const key of ['province', 'city', 'district', 'town'] as const)
+          form.setValue(`values.${key}`, data[key], { shouldDirty: true, shouldValidate: true });
+        form.setValue('values.longitude', data.longitude, { shouldDirty: true, shouldValidate: true });
+        form.setValue('values.latitude', data.latitude, { shouldDirty: true, shouldValidate: true });
+      } catch (cause) {
+        if (request !== resolveSequence.current) return;
+        setResolveError(getErrorMessage(cause, '地址识别失败，请修改地址后重试'));
+      } finally {
+        if (request === resolveSequence.current) setResolving(false);
+      }
+    };
+    if (immediate) void run();
+    else resolveTimer.current = setTimeout(() => void run(), 600);
+  };
+  const selectLocation = (location: PickedLocation) => {
+    if (resolveTimer.current) clearTimeout(resolveTimer.current);
+    ++resolveSequence.current;
+    setResolving(false);
+    setResolveError('');
+    setResolved(location);
+    form.setValue('addressSource', 'map');
+    form.setValue('values', { ...form.getValues('values'), ...location }, { shouldDirty: true, shouldValidate: true });
+    form.clearErrors('values.serviceAddress');
+  };
+  useEffect(
+    () => () => {
+      if (resolveTimer.current) clearTimeout(resolveTimer.current);
+      ++resolveSequence.current;
+    },
+    [],
+  );
   const context = useQuery({
     queryKey: ['delivery-create-context', contractId],
     queryFn: async () =>
@@ -169,28 +244,19 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     if (!data || data.contractId !== contractId || contextApplied.current === data.contractId)
       return;
     contextApplied.current = data.contractId;
-    form.setValue('orderNo', '');
     form.setValue('needConstruction', data.needConstruction);
-    form.setValue('debugMode', data.debugMode);
+    form.setValue('debugMode', normalizeDebugMode(data.debugMode) ?? data.debugMode);
     form.setValue('source', {
       salesUserId: data.source.salesUserId,
       salesName: data.source.salesName ?? '',
       serviceLevel: SERVICE_LEVELS.find(level=>level===data.source.serviceLevel)??'',
-      surveyTicketNo: data.source.surveyTicketNo,
       acceptanceRequirement: data.source.acceptanceRequirement,
     });
     form.setValue('projectId', '');
   }, [context.data, contractId, form]);
   type TextName =
     | 'values.parkingContact'
-    | 'values.parkingContactPhone'
-    | 'values.operatorInfo'
-    | 'values.operatorPhone'
-    | 'values.serviceAddress'
-    | 'values.province'
-    | 'values.city'
-    | 'values.district'
-    | 'values.town';
+    | 'values.parkingContactPhone';
   const text = (name: TextName, label: string, required = true) => (
     <FormField
       control={form.control}
@@ -202,17 +268,18 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
             {required ? ' *' : ''}
           </FormLabel>
           <FormControl>
-            <Input {...field} value={field.value || ''} />
+            <Input {...field} value={field.value || ''} aria-required={required} />
           </FormControl>
           <FormMessage />
         </FormItem>
       )}
     />
   );
-  const read = (label: string, value: ReactNode) => (
+  /* emptyLabel：合同自动带出的三项要求取空时展示空（用户在创建页不可编辑）；默认仍为 — */
+  const read = (label: string, value: ReactNode, emptyLabel = '—') => (
     <div className="space-y-2">
       <p className="text-sm font-medium">{label}</p>
-      <div className="min-h-9 rounded-md border bg-muted/20 px-3 py-2 text-sm">{value || '—'}</div>
+      <div className="min-h-9 rounded-md border bg-muted/20 px-3 py-2 text-sm">{value || emptyLabel}</div>
     </div>
   );
   const source = context.data?.source;
@@ -220,15 +287,16 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     name: 'source.salesUserId' | 'source.acceptanceRequirement',
     label: string,
     value: ReactNode,
+    opts?: { required?: boolean; emptyLabel?: string },
   ) => (
     <FormField
       control={form.control}
       name={name}
       render={() => (
         <FormItem>
-          <FormLabel>{label} *</FormLabel>
+          <FormLabel>{label}{opts?.required === false ? '' : ' *'}</FormLabel>
           <div className="min-h-9 rounded-md border bg-muted/20 px-3 py-2 text-sm">
-            {value || '—'}
+            {value || (opts?.emptyLabel ?? '—')}
           </div>
           <FormMessage />
         </FormItem>
@@ -236,12 +304,20 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     />
   );
   const submit = async (values: Result) => {
-    if (!manager.data?.staffId) {
-      form.setError('values.province', { message: values.values.town ? '服务地址未匹配到启用的网格员，请核对镇街名称' : '请通过地图补齐所属镇／街道，以确定网格员' });
+    if (!resolved) {
+      form.setError('values.serviceAddress', {
+        message: resolving ? '正在识别服务地址…' : resolveError || '请填写服务地址并等待自动识别完成',
+      });
+      return;
+    }
+    if (manager.isFetching || !manager.data?.staffId) {
+      form.setError('values.serviceAddress', { message: values.values.town ? '服务地址未匹配到启用的网格员，请核对地址或网格配置' : '地址未能识别出所属行政区，请补充更详细的地址以确定网格员' });
       return;
     }
     try {
-      await create.mutateAsync(values);
+      /* 勘察工单已取消：创建页提交 body 不携带勘察单号 surveyTicketNo（后端字段保留，移动端同样不提交）。 */
+      const { surveyTicketNo: _surveyTicketNo, ...source } = values.source;
+      await create.mutateAsync({ ...values, source } as Result);
       onOpenChange(false);
     } catch {
       /* Mutation reports the server error. */
@@ -350,18 +426,6 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                     </FormItem>
                   )}
                 />
-                <FormItem><FormLabel>项目名称</FormLabel><Input disabled value="" placeholder="创建后由指定人员关联项目"/></FormItem>
-                <FormField
-                  control={form.control}
-                  name="orderNo"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>关联订单 *</FormLabel>
-                      <Select value={field.value || undefined} onValueChange={field.onChange} disabled={!context.data?.orderNo}><FormControl><SelectTrigger><SelectValue placeholder="请选择关联订单" /></SelectTrigger></FormControl><SelectContent>{context.data?.orderNo && <SelectItem value={context.data.orderNo}>{context.data.orderNo}</SelectItem>}</SelectContent></Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
                 {sourceBlock(
                   'source.salesUserId',
                   '销售员',
@@ -371,15 +435,13 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                     form.watch('source.salesName')
                   ) : null,
                 )}
-                <FormField control={form.control} name="source.serviceLevel" render={({field})=>(<FormItem><FormLabel>服务等级</FormLabel><Select value={field.value||undefined} onValueChange={field.onChange}><FormControl><SelectTrigger aria-label="服务等级"><SelectValue placeholder="请选择服务等级"/></SelectTrigger></FormControl><SelectContent>{SERVICE_LEVELS.map(level=><SelectItem key={level} value={level}>{level}</SelectItem>)}</SelectContent></Select><FormMessage/></FormItem>)}/>
-                {read('施工要求', context.data ? (needConstruction ? '需施工' : '无需施工') : null)}
+                {read('施工要求', context.data ? (needConstruction ? '需施工' : '无需施工') : null, '')}
                 {read(
                   '调试要求',
                   context.data
-                    ? { onsite: '线下调试', remote: '线上调试', none: '无需调试' }[
-                        context.data.debugMode
-                      ]
+                    ? debugModeLabel(context.data.debugMode)
                     : null,
+                  '',
                 )}
                 {sourceBlock(
                   'source.acceptanceRequirement',
@@ -387,6 +449,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                   source?.acceptanceRequirement
                     ? ACCEPTANCE_REQUIREMENT_LABELS[source.acceptanceRequirement]
                     : null,
+                  { required: false, emptyLabel: '' },
                 )}
               </div>
               {context.isLoading ? (
@@ -399,42 +462,58 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
             </section>
             <section className="space-y-4">
               <h3 className="border-b pb-2 text-sm font-semibold">服务信息</h3>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <RegionSelect value={{province:region[0]||'',city:region[1]||'',district:region[2]||''}} onChange={(value)=>{for(const key of ['province','city','district'] as const)form.setValue(`values.${key}`,value[key],{shouldDirty:true,shouldValidate:true});form.setValue('values.town','');form.setValue('values.longitude',null);form.setValue('values.latitude',null);}} errors={{province:form.formState.errors.values?.province?.message,city:form.formState.errors.values?.city?.message,district:form.formState.errors.values?.district?.message}}/>
-              </div>
               <FormField
                 control={form.control}
-                name="values.longitude"
-                render={() => (
+                name="values.serviceAddress"
+                render={({ field }) => (
                   <FormItem>
-                    <FormLabel>经纬度 *</FormLabel>
-                    <div className="flex gap-2">
-                      <Input
-                        readOnly
-                        aria-label="经纬度"
-                        value={
-                          form.watch('values.longitude') !== null &&
-                          form.watch('values.latitude') !== null
-                            ? form.watch('values.longitude') + '，' + form.watch('values.latitude')
-                            : ''
-                        }
-                        placeholder="请选择位置"
-                      />
-                      <Button type="button" variant="outline" onClick={() => setMapOpen(true)}>
-                        选择位置
-                      </Button>
+                    <FormLabel>服务地址 *</FormLabel>
+                    <div className="flex items-start gap-2">
+                      <FormControl>
+                        <Input
+                          className="min-w-0 flex-1"
+                          aria-label="服务地址"
+                          disabled={create.isPending}
+                          placeholder="输入或粘贴完整地址，如：广东省深圳市南山区粤海街道软件园"
+                          value={field.value || ''}
+                          onChange={(event) => {
+                            field.onChange(event.target.value);
+                            resolveAddress(event.target.value);
+                          }}
+                        />
+                      </FormControl>
+                      <Button type="button" variant="outline" disabled={create.isPending} onClick={() => setMapOpen(true)}>地图选址</Button>
+                    </div>
+                    <div aria-live="polite" className="space-y-1 text-sm">
+                      {resolving ? (
+                        <p className="text-muted-foreground">正在识别地址…</p>
+                      ) : resolveError ? (
+                        <p role="alert" className="text-destructive">
+                          {resolveError} 请修改地址后自动重新识别，或
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className="h-auto px-1 py-0"
+                            onClick={() => resolveAddress(field.value || '', true)}
+                          >
+                            重新识别
+                          </Button>
+                        </p>
+                      ) : resolved ? (
+                        <p className="text-muted-foreground">
+                          已识别：{resolved.province} {resolved.city} {resolved.district}
+                          {resolved.town ? ' ' + resolved.town : ''}（经度 {resolved.longitude}，纬度{' '}
+                          {resolved.latitude}）
+                        </p>
+                      ) : (
+                        <p className="text-muted-foreground">输入地址后自动识别省市区与经纬度</p>
+                      )}
                     </div>
                     <FormMessage />
                   </FormItem>
                 )}
               />
-              {text('values.town', '所属镇／街道', false)}
-              {text('values.serviceAddress', '详细地址')}
-              <div className="grid gap-4 sm:grid-cols-2">
-                {text('values.parkingContact', '车场联系人')}
-                {text('values.parkingContactPhone', '车场联系人联系方式')}
-                {text('values.operatorInfo', '运营方/使用方信息', false)}
-                {text('values.operatorPhone', '运营方/使用方联系方式', false)}
+              <div>
                 {read(
                   '项目负责人 *',
                   manager.isFetching ? (
@@ -449,6 +528,10 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                   {getErrorMessage(manager.error, '服务网格匹配失败')}
                 </p>
               ) : null}
+              <div className="grid gap-4 sm:grid-cols-2">
+                {text('values.parkingContact', '现场联系人')}
+                {text('values.parkingContactPhone', '现场联系人联系方式')}
+              </div>
             </section>
             {needConstruction ? (
               <section className="space-y-4">
@@ -468,17 +551,17 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                             *
                           </FormLabel>
                           <FormControl>
-                            <Input
-                              type="datetime-local"
-                              value={
-                                field.value ? dayjs(field.value).format('YYYY-MM-DDTHH:mm') : ''
-                              }
-                              onChange={(event) =>
-                                field.onChange(
-                                  event.target.value ? dayjs(event.target.value).toISOString() : '',
-                                )
-                              }
-                            />
+                              <Input
+                                type="datetime-local"
+                                value={
+                                  field.value ? dayjs(field.value).format('YYYY-MM-DDTHH:mm') : ''
+                                }
+                                onChange={(event) =>
+                                  field.onChange(
+                                    event.target.value ? dayjs(event.target.value).toISOString() : '',
+                                  )
+                                }
+                              />
                           </FormControl>
                           <FormMessage />
                         </FormItem>
@@ -508,28 +591,13 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
             </DialogFooter>
           </form>
         </Form>
-        {mapOpen ? (
-          <DeliveryLocationPicker
-            longitude={form.getValues('values.longitude') ?? null}
-            latitude={form.getValues('values.latitude') ?? null}
-            address={form.getValues('values.serviceAddress') || ''}
-            onClose={() => setMapOpen(false)}
-            onSelect={(location) => {
-              for (const key of [
-                'province',
-                'city',
-                'district',
-                'serviceAddress',
-                'longitude',
-                'latitude',
-              ] as const)
-                form.setValue(`values.${key}`, location[key], {
-                  shouldDirty: true,
-                  shouldValidate: true,
-                });
-            }}
-          />
-        ) : null}
+        {mapOpen && <DeliveryLocationPicker
+          longitude={form.getValues('values.longitude') ?? null}
+          latitude={form.getValues('values.latitude') ?? null}
+          address={form.getValues('values.serviceAddress') || ''}
+          onClose={() => setMapOpen(false)}
+          onSelect={selectLocation}
+        />}
       </DialogContent>
     </Dialog>
   );

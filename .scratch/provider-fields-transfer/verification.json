@@ -1,0 +1,47 @@
+{
+  "at": "2026-12-16T07:45:00.000Z",
+  "tickets": 8,
+  "status": "released-production-smoke-verified",
+  "frontier": [
+    "01",
+    "02",
+    "07"
+  ],
+  "stories": 31,
+  "acyclic": true,
+  "labels": "released",
+  "businessCodeChanged": true,
+  "appReleased": true,
+  "releases": [
+    {
+      "id": "7719794544927755279",
+      "commit": "bc15b7a9c85f02ea58f5a60cb7ae3f32d005dedb",
+      "status": "finished",
+      "errorLogs": 0,
+      "scope": "provider-fields-transfer"
+    },
+    {
+      "id": "7719799621678287807",
+      "commit": "01f444c1596a9bf51909a62a2cc4f5d7fb564bd1",
+      "status": "finished",
+      "errorLogs": 0,
+      "scope": "construction-transfer-staff-check-fix"
+    }
+  ],
+  "productionWrites": 1,
+  "notificationsSent": 1,
+  "productionTicket": {
+    "ticketNo": "SC-202612-063",
+    "ticketId": "0e25751b-0f74-4dee-ab37-b9ce727b37b9",
+    "revisionBefore": 27,
+    "revisionAfter": 28,
+    "constructionStaffId": "03a56706-ec50-4b0d-89ff-895a2f5977f2",
+    "debugStaffId": "7de5fd46-6ec9-4bd2-87cd-642a8056a1cc",
+    "assistDebugStaffId": "7de5fd46-6ec9-4bd2-87cd-642a8056a1cc"
+  },
+  "notification": {
+    "kind": "construction-transfer",
+    "finalState": "sent",
+    "messageId": "om_x100b7d1797958894cfbbc744bcbc2e1"
+  }
+}

@@ -4,6 +4,7 @@ import { SendSmsRequest, default as SmsClient } from '@alicloud/dysmsapi20170525
 import { $OpenApiUtil } from '@alicloud/openapi-core';
 import { sql } from 'drizzle-orm';
 import { createHmac, randomInt } from 'node:crypto';
+import { employeeSmsGateway, sendEmployeeSms } from './employee-sms-gateway';
 
 @Injectable()
 export class CustomerSms {
@@ -23,16 +24,23 @@ export class CustomerSms {
   }
 
   async send(phone: string, audience: string) {
+    const employee = audience === 'employee';
     const accessKeyId = process.env.AISERVICE_SMS_ACCESS_KEY_ID;
     const accessKeySecret = process.env.AISERVICE_SMS_ACCESS_KEY_SECRET;
     const signName = process.env.AISERVICE_SMS_SIGN;
     const templateCode = process.env.AISERVICE_SMS_TEMPLATE;
-    if (!accessKeyId || !accessKeySecret || !signName || !templateCode)
+    const aliyunConfigured = Boolean(accessKeyId && accessKeySecret && signName && templateCode);
+    // Employee login uses the supplied zby-04 adapter only as a fallback. When
+    // the direct Aliyun credentials are configured, use the same approved
+    // signature/template as the customer SMS flow so production can send
+    // without depending on the private adapter network.
+    const gateway = employee && !aliyunConfigured ? employeeSmsGateway() : null;
+    if (!aliyunConfigured && !gateway)
       throw new ServiceUnavailableException('短信验证码服务尚未开通。');
 
     const db = this.database();
     const phoneKey = this.digest('phone:' + phone);
-    const code = String(randomInt(1000000)).padStart(6, '0');
+    const code = String(randomInt(employee ? 10000 : 1000000)).padStart(employee ? 4 : 6, '0');
     const digest = this.digest(`${audience}:${phone}:${code}`);
     const rows = await db.execute(sql`
       INSERT INTO aiservice_customer_sms (phone_key, digest, sent_at, bucket_start, send_count, attempts, active)
@@ -50,13 +58,17 @@ export class CustomerSms {
     if (!rows.length) return false;
 
     try {
-      const client = new SmsClient(new $OpenApiUtil.Config({ accessKeyId, accessKeySecret, endpoint: 'dysmsapi.aliyuncs.com',
-        connectTimeout: 3000, readTimeout: 8000 }));
-      const result = await client.sendSms(new SendSmsRequest({ phoneNumbers: phone, signName, templateCode,
-        templateParam: JSON.stringify({ name: code }) }));
-      if (result.body?.code !== 'OK') {
-        this.logger.warn(`SMS send rejected (${result.body?.code ?? 'unknown'})`);
-        throw new Error('SMS rejected');
+      if (gateway) {
+        await sendEmployeeSms(phone, code, gateway);
+      } else {
+        const client = new SmsClient(new $OpenApiUtil.Config({ accessKeyId, accessKeySecret, endpoint: 'dysmsapi.aliyuncs.com',
+          connectTimeout: 3000, readTimeout: 8000 }));
+        const result = await client.sendSms(new SendSmsRequest({ phoneNumbers: phone, signName, templateCode,
+          templateParam: JSON.stringify({ name: code }) }));
+        if (result.body?.code !== 'OK') {
+          this.logger.warn(`SMS send rejected (${result.body?.code ?? 'unknown'})`);
+          throw new Error('SMS rejected');
+        }
       }
     } catch (error) {
       if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
@@ -69,11 +81,14 @@ export class CustomerSms {
   }
 
   async verify(phone: string, code: string, audience: string) {
+    const employee = audience === 'employee';
+    if (!(employee ? /^\d{4}$/ : /^\d{6}$/).test(code)) return false;
+    const validity = employee ? sql`interval '10 minutes'` : sql`interval '5 minutes'`;
     const phoneKey = this.digest('phone:' + phone);
     const digest = this.digest(`${audience}:${phone}:${code}`);
     const rows = await this.database().execute<{ accepted: boolean }>(sql`
       UPDATE aiservice_customer_sms SET attempts = attempts + 1, active = digest <> ${digest}
-      WHERE phone_key = ${phoneKey} AND active AND attempts < 5 AND sent_at > now() - interval '5 minutes'
+      WHERE phone_key = ${phoneKey} AND active AND attempts < 5 AND sent_at > now() - ${validity}
       RETURNING NOT active AS accepted
     `);
     return rows[0]?.accepted === true;

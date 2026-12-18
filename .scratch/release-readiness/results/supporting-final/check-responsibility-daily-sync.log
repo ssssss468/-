@@ -1,0 +1,13 @@
+[Nest] 49508  - 2026/12/16 22:16:36     LOG [ResponsibilitySyncService] {"task":"outbounds","discovered":0,"written":0,"pending":0,"failed":0,"baseline":true}
+[Nest] 49508  - 2026/12/16 22:16:36     LOG [ResponsibilitySyncService] {"task":"outbounds","discovered":1,"written":0,"pending":1,"failed":0,"baseline":false}
+[Nest] 49508  - 2026/12/16 22:16:36     LOG [ResponsibilitySyncService] {"task":"outbounds","discovered":0,"written":0,"pending":0,"failed":1,"baseline":false}
+[Nest] 49508  - 2026/12/16 22:16:36     LOG [ResponsibilitySyncService] {"task":"outbounds","discovered":0,"written":0,"pending":0,"failed":0,"baseline":false}
+[Nest] 49508  - 2026/12/16 22:16:36     LOG [ResponsibilitySyncService] {"task":"outbounds","discovered":0,"written":0,"pending":0,"failed":0,"baseline":false}
+[Nest] 49508  - 2026/12/16 22:16:36     LOG [ResponsibilitySyncService] {"task":"outbounds","discovered":1,"written":1,"pending":0,"failed":0,"baseline":false}
+[Nest] 49508  - 2026/12/16 22:16:36     LOG [ResponsibilitySyncService] {"task":"outbounds","discovered":1,"written":0,"pending":1,"failed":0,"baseline":false}
+[Nest] 49508  - 2026/12/16 22:16:36     LOG [ResponsibilitySyncService] {"task":"documents","discovered":0,"written":0,"pending":0,"failed":0,"baseline":true}
+[Nest] 49508  - 2026/12/16 22:16:36     LOG [ResponsibilitySyncService] {"task":"documents","discovered":1,"written":0,"pending":1,"failed":0,"baseline":false}
+[Nest] 49508  - 2026/12/16 22:16:36     LOG [ResponsibilitySyncService] {"task":"documents","discovered":0,"written":0,"pending":1,"failed":0,"baseline":false}
+[Nest] 49508  - 2026/12/16 22:16:36     LOG [ResponsibilitySyncService] {"task":"documents","discovered":1,"written":0,"pending":1,"failed":0,"baseline":false}
+[Nest] 49508  - 2026/12/16 22:16:36     LOG [ResponsibilitySyncService] {"task":"documents","discovered":0,"written":0,"pending":1,"failed":0,"baseline":false}
+PASS daily sync: selected event/date, independent ingestion, pending replay, idempotency, correction audit, version/manual protection, OCR cache, field validation, write gates and admin authorization

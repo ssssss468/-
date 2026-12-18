@@ -5,6 +5,8 @@ const field = (
   type: FieldDefinition['type'] = 'text',
 ): FieldDefinition => ({ key, label: key, type });
 export const SUBSYSTEM_FIELDS: FieldDefinition[] = [
+  field('子系统编号'),
+  field('软件系统'),
   field('业务系统名称'),
   field('业务系统parkcode'),
   field('软件类型'),
@@ -45,13 +47,14 @@ export const RESPONSIBILITY_FIELDS: FieldDefinition[] = [
   field('来源系统'),
   field('来源事件ID'),
   field('批次号'),
+  field('出库单号'),
   field('起算事件及凭据'),
   field('服务包型'),
   field('服务方式'),
   field('条款快照'),
 ];
 export const RESPONSIBILITY_CLAUSE_FIELDS: FieldDefinition[] = [
-  ...['条款名称', '合同号', '责任类型', '条款版本', '条款核实状态', '条款依据',
+  ...['条款名称', '合同号', '合同类型', '服务责任类型', '数据齐备情况', '责任类型', '条款版本', '条款核实状态', '条款依据',
     '起算事件', '起算规则', '起算依据', '服务周期月数', '服务周期说明', '覆盖范围说明',
     '包含服务', '不包含事项', '服务方式', '服务包型', '费用边界', '服务要求',
     '周期服务要求', '变更说明及依据', '备注'].map((key: string) => field(key)),

@@ -1,0 +1,47 @@
+{
+  "at": "2026-12-16T03:57:31.811Z",
+  "release": "7719745629899901894",
+  "commit": "c3bc4efba9e0207580c3531e21e00867157b1f57",
+  "pageStatus": 200,
+  "assets": [
+    {
+      "path": "/app_17jva2s4uvj/c3bc4efba9e0207580c3531e21e00867157b1f57/client/assets/polyfills.js",
+      "status": 200,
+      "route": false,
+      "button": false
+    },
+    {
+      "path": "/obj/unpkg/byted/performance/0.2.3/dist/performance.iife.js",
+      "status": 200,
+      "route": false,
+      "button": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/c3bc4efba9e0207580c3531e21e00867157b1f57/client/assets/index-CsQbwEIx.js",
+      "status": 200,
+      "route": true,
+      "button": true
+    },
+    {
+      "path": "/app_17jva2s4uvj/c3bc4efba9e0207580c3531e21e00867157b1f57/client/assets/rolldown-runtime-Dd_uD5pT.js",
+      "status": 200,
+      "route": false,
+      "button": false
+    },
+    {
+      "path": "/app_17jva2s4uvj/c3bc4efba9e0207580c3531e21e00867157b1f57/client/assets/radix-C_2IOQCT.js",
+      "status": 200,
+      "route": false,
+      "button": false
+    }
+  ],
+  "listStatus": 200,
+  "assist": {
+    "status": 200,
+    "optionCount": 24,
+    "canAssist": true,
+    "revision": 9
+  },
+  "businessWrites": 0,
+  "notificationsSent": 0
+}
