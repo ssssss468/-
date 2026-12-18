@@ -224,6 +224,9 @@ export class DeliveryFieldsService {
       status: readiness && !readiness.protected ? readiness.status : row.status, currentNode: row.currentNode,
       contractName: sourceContract?.title,
       salesName,
+      salesPhone: sourceContract
+        ? readContractDeliverySource(sourceContract.deliverySource).salesPhone
+        : null,
     });
     return doc;
   }
@@ -398,6 +401,7 @@ export class DeliveryFieldsService {
       throw new BadRequestException('协助调试服务商由专用派单操作回填，不能通过普通编辑修改');
     }
     if (
+      JSON.stringify(values.constructionProjectLists) !== JSON.stringify(current.values.constructionProjectLists) ||
       values.constructionProjectListUrl !== current.values.constructionProjectListUrl ||
       values.constructionProjectList !== current.values.constructionProjectList ||
       values.debugProjectListUrl !== current.values.debugProjectListUrl ||

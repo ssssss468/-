@@ -30,6 +30,8 @@ export const contractDeliverySourceSchema = z
     salesUserId: z.string().trim().max(100).default(''),
     /** ERP 订单的销售员姓名（无平台账号，仅有姓名；展示优先于 salesUserId）。 */
     salesName: z.string().trim().max(100).default(''),
+    /** 销售员移动电话（合同 FSalerId → BD_Saler 员工编码 → DB_Person.FMobile）。 */
+    salesPhone: z.string().trim().max(50).default(''),
     serviceLevel: z.string().trim().max(100).default(''),
     surveyTicketNo: z.string().trim().max(64).default(''),
     acceptanceRequirement: z.enum(ACCEPTANCE_REQUIREMENTS).nullable().default(null),
@@ -85,9 +87,26 @@ export const deliveryFieldValuesSchema = z
     plannedConstructionEnd: optionalTime.default(''),
     constructionStaffId: optionalId.default(''),
     debugStaffId: optionalId.default(''),
-    /** 服务商确认页填写的「施工交底资料」（2026-12-15 由「施工项目清单」改名，存储键不变；单选，选项取交底资料文档）。 */
+    /** 服务商确认页填写的「施工交底资料」历史单值（2026-12-15 由「施工项目清单」改名；兼容历史工单）。 */
     constructionProjectList: z.string().trim().max(200).default(''),
     constructionProjectListUrl: z.union([z.url({ protocol: /^https?$/ }).max(3000), z.literal('')]).default(''),
+    /** 服务商确认页填写的「施工交底资料」多选清单（2026-12-18 起支持多选；旧单值字段保留读取历史工单）。 */
+    constructionProjectLists: z
+      .array(
+        z
+          .object({
+            name: z.string().trim().min(1).max(200),
+            url: z
+              .string()
+              .trim()
+              .min(1)
+              .max(3000)
+              .refine((value: string) => /^https?:\/\//i.test(value), '交底资料链接格式不正确'),
+          })
+          .strict(),
+      )
+      .max(20)
+      .default([]),
     /** 服务商确认页填写的「调试交底资料」（2026-12-15 由「调试项目清单」改名，存储键不变；选了调试服务商才填写，单选）。 */
     debugProjectList: z.string().trim().max(200).default(''),
     debugProjectListUrl: z.union([z.url({ protocol: /^https?$/ }).max(3000), z.literal('')]).default(''),
@@ -357,4 +376,24 @@ export function readDeliveryFieldValues(value: unknown): DeliveryFieldValues {
   const parsed = deliveryFieldValuesSchema.safeParse(value ?? {});
   if (!parsed.success) throw new Error('交付工单字段格式不正确');
   return parsed.data;
+}
+
+export interface BriefingFileRef {
+  name: string;
+  url: string;
+}
+
+/** 施工交底资料读取：优先多选清单，历史工单回退旧单值字段。 */
+export function resolveConstructionBriefingFiles(values: {
+  constructionProjectList?: string | null;
+  constructionProjectListUrl?: string | null;
+  constructionProjectLists?: BriefingFileRef[] | null;
+}): BriefingFileRef[] {
+  const selected = (values.constructionProjectLists ?? []).filter((item) => item.name.trim());
+  if (selected.length) return selected;
+  const name = values.constructionProjectList?.trim() ?? '';
+  const rawUrl = values.constructionProjectListUrl?.trim() ?? '';
+  const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
+  if (!name && !url) return [];
+  return [{ name: name || '点击查看文档', url }];
 }

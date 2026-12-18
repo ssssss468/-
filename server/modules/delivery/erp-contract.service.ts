@@ -34,6 +34,8 @@ export interface ErpContractItem {
   owner: string | null;
   /** ERP 订单销售员姓名（销售员无平台账号时用姓名展示）。 */
   salesName?: string | null;
+  /** 销售员移动电话（DB_Person 按 BD_Saler.员工编码反查）。 */
+  salesPhone?: string | null;
   requirementIssues?: string[];
 }
 
@@ -42,12 +44,19 @@ interface LedgerQueryResult {
   total: number;
 }
 
+interface SalerInfo {
+  name: string;
+  empNumber: string;
+  mobile: string;
+}
+
 interface LedgerContractRow {
   id: string;
   crmContractNo: string;
   projectName: string;
   customerName: string;
   salesperson: string;
+  salesMobile: string;
   contractType: string;
   contractStatus?: string;
   constructionValue: string;
@@ -74,6 +83,7 @@ export class ErpContractService {
       approvalStatus: row.contractStatus ?? '',
       owner: row.salesperson || null,
       salesName: row.salesperson || null,
+      salesPhone: row.salesMobile || null,
       requirementIssues: mapErpContractRequirements(row).issues,
     }));
     return { items, total: data.total, page, pageSize, hasMore: page * pageSize < data.total };
@@ -114,6 +124,7 @@ export class ErpContractService {
     };
     const sourcePatch = {
       salesName: canonical.salesperson,
+      salesPhone: canonical.salesMobile,
       acceptanceRequirement: mapping.acceptanceRequirement,
       erpSource,
     };
@@ -269,14 +280,15 @@ export class ErpContractService {
     const custIds = [...new Set(contractRows.map((row) => String(row[5] ?? '').trim()).filter(Boolean))];
     const projectNameById = assistantIds.length ? await this.lookupProjectNames(assistantIds) : new Map<string, string>();
     // 内码过滤键每表不同：BD_Saler 用 FID，BD_Customer 用 FCUSTID（FSALERID/其他变体均 500）
-    const salerNameById = salerIds.length ? await this.lookupBdNames('BD_Saler', 'FID', salerIds) : new Map<string, string>();
+    const salerInfoById = salerIds.length ? await this.lookupSalerInfos(salerIds) : new Map<string, SalerInfo>();
     const custNameById = custIds.length ? await this.lookupBdNames('BD_Customer', 'FCUSTID', custIds) : new Map<string, string>();
     return contractRows.map((row) => ({
       id: String(row[0] ?? ''),
       crmContractNo: String(row[1] ?? '').trim(),
       projectName: projectNameById.get(String(row[2] ?? '').trim()) || '',
       customerName: custNameById.get(String(row[5] ?? '').trim()) || '',
-      salesperson: salerNameById.get(String(row[4] ?? '').trim()) || '',
+      salesperson: salerInfoById.get(String(row[4] ?? '').trim())?.name || '',
+      salesMobile: salerInfoById.get(String(row[4] ?? '').trim())?.mobile || '',
       contractType: '',
       contractStatus: String(row[3] ?? ''),
       constructionValue: String(row[6] ?? '').trim(),
@@ -301,6 +313,56 @@ export class ErpContractService {
       });
       for (const row of Array.isArray(rows) ? rows : []) {
         result.set(String(row[0] ?? ''), String(row[1] ?? '').trim());
+      }
+    }
+    return result;
+  }
+
+  /** 销售员内码 → {姓名, 员工编码, 移动电话}；电话经 DB_Person 按员工编码反查。 */
+  private async lookupSalerInfos(salerIds: string[]): Promise<Map<string, SalerInfo>> {
+    const result = new Map<string, SalerInfo>();
+    const filter = salerIds.map((id) => `FID='${id}'`).join(' or ');
+    const rows = await this.k3Call<unknown[][]>('Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery.common.kdsvc', {
+      data: JSON.stringify({
+        FormId: 'BD_Saler',
+        FieldKeys: 'FID,FName,FEmpNumber',
+        FilterString: filter,
+        TopRowCount: salerIds.length,
+      }),
+    });
+    if (!Array.isArray(rows) || rows.some((row) => !Array.isArray(row))) return result;
+    const empNumbers = [...new Set(rows.map((row) => String(row[2] ?? '').trim()).filter(Boolean))];
+    const mobileByNumber = empNumbers.length ? await this.lookupPersonMobiles(empNumbers) : new Map<string, string>();
+    for (const row of rows) {
+      const salerId = String(row[0] ?? '').trim();
+      const empNumber = String(row[2] ?? '').trim();
+      result.set(salerId, {
+        name: String(row[1] ?? '').trim(),
+        empNumber,
+        mobile: mobileByNumber.get(empNumber) || '',
+      });
+    }
+    return result;
+  }
+
+  /** 人员编码集合 → 移动电话（DB_Person，100 个一批）。 */
+  private async lookupPersonMobiles(empNumbers: string[]): Promise<Map<string, string>> {
+    const result = new Map<string, string>();
+    for (let i = 0; i < empNumbers.length; i += 100) {
+      const chunk = empNumbers.slice(i, i + 100);
+      const filter = chunk.map((number) => `FNumber='${number}'`).join(' or ');
+      const rows = await this.k3Call<unknown[][]>('Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery.common.kdsvc', {
+        data: JSON.stringify({
+          FormId: 'DB_Person',
+          FieldKeys: 'FNumber,FMobile',
+          FilterString: filter,
+          TopRowCount: chunk.length,
+        }),
+      });
+      for (const row of Array.isArray(rows) ? rows : []) {
+        const number = String(row[0] ?? '').trim();
+        const mobile = String(row[1] ?? '').trim();
+        if (number && mobile) result.set(number, mobile);
       }
     }
     return result;

@@ -1,4 +1,4 @@
-import { ACCEPTANCE_REQUIREMENT_LABELS, type DeliveryFieldDocument } from './delivery-fields';
+import { ACCEPTANCE_REQUIREMENT_LABELS, resolveConstructionBriefingFiles, type DeliveryFieldDocument } from './delivery-fields';
 import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from './api.interface';
 import { debugModeLabel } from './debug-mode';
 import { subsystemIdentity } from '../subsystem-display';
@@ -20,6 +20,8 @@ export interface DeliveryDetailSummary {
   ticketNo?: string; title?: string; createdAt?: string | Date | null;
   status?: string; currentNode?: string | null; contractName?: string | null;
   salesName?: string | null;
+  /** 工单快照缺失时，从关联合同行快照兜底展示的销售员电话。 */
+  salesPhone?: string | null;
 }
 export function detailDate(value?: string | Date | null): string {
   if (!value) return '—';
@@ -50,6 +52,15 @@ export function buildDeliveryReadonlyDetails(d: DeliveryFieldDocument, summary: 
     return { key, label, value: name || (href ? '点击查看文档' : empty),
       ...(href ? { items: [{ text: name || '点击查看文档', url: href }] } : {}) };
   };
+  const files = (key: string, label: string, list: { name: string; url: string }[], empty = '—'): DeliveryDetailField => {
+    const items = list.flatMap((item) => {
+      const href = detailLink(item.url);
+      return href ? [{ text: item.name || '点击查看文档', url: href }] : [];
+    });
+    const names = list.map((item) => item.name).filter(Boolean);
+    const value = names.length ? names.join('、') : items.length ? '点击查看文档' : empty;
+    return { key, label, value, ...(items.length ? { items } : {}) };
+  };
   const providers = d.providerStaffNames;
   return {
     version: 1,
@@ -69,6 +80,7 @@ export function buildDeliveryReadonlyDetails(d: DeliveryFieldDocument, summary: 
         field('contractNo', '销售合同', d.contractNo),
         field('contractName', '合同名称', summary.contractName),
         field('salesName', '销售员', d.source.salesName || summary.salesName),
+        field('salesPhone', '销售员联系方式', d.source.salesPhone || summary.salesPhone),
         field('serviceLevel', '服务等级', v.serviceLevel || d.source.serviceLevel),
         field('constructionRequirement', '施工要求', d.needConstruction === null ? null : d.needConstruction ? '需施工' : '无需施工'),
         field('debugRequirement', '调试要求', debugModeLabel(d.debugMode)),
@@ -92,7 +104,7 @@ export function buildDeliveryReadonlyDetails(d: DeliveryFieldDocument, summary: 
         { key: 'subsystems', label: '关联子系统', value: d.subsystems.length ? '' : '—',
           items: d.subsystems.map(s => ({ text: `${subsystemIdentity(s)}${s.softwareSystem || s.systemSoftware ? '\n' + [s.softwareSystem, s.systemSoftware].filter(Boolean).join(' · ') : ''}${s.name && s.name !== s.number ? '\n历史记录名称：' + s.name : ''}\n正式ParkCode：${s.parkcode || '未取得'}${s.sourceParkcode ? '\n来源ParkCode（待核实）：' + s.sourceParkcode : ''}` })) },
         file('constructionChecklist', '施工清单', '', v.constructionChecklistUrl),
-        file('constructionBriefing', '施工交底资料', v.constructionProjectList, v.constructionProjectListUrl, d.needConstruction === false ? '无需施工' : '—'),
+        files('constructionBriefing', '施工交底资料', resolveConstructionBriefingFiles(v), d.needConstruction === false ? '无需施工' : '—'),
         file('debugBriefing', '调试交底资料', v.debugProjectList, v.debugProjectListUrl, d.debugMode === 'none' ? '无需调试' : '—'),
       ] },
     ].map(section => ({ ...section, fields: section.fields.filter(item => isDeliveryFieldVisible(item.label, d)) }))
