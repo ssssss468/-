@@ -16,6 +16,7 @@ import { DebuggingExecutionService } from './debugging-execution.service';
 import { debugRequirements } from './mobile-work.info';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
+import { ProjectAssociationService } from '../../../project-association.service';
 
 const internalTypes = ['internal_engineer', 'internal_service', 'grid_staff', 'construction_manager', 'hq_dispatcher'];
 const transferableStatuses = ['pending_construction', 'pending_subsystem', 'pending_debug_approval', 'pending_debugging', 'pending_accept', 'accepted', 'appointed', 'in_progress'];
@@ -43,6 +44,7 @@ export class DebuggingTransferService {
     private readonly auth: AuthNPaasService,
     private readonly providers: ProviderAssignmentService,
     private readonly fields: DeliveryFieldsService,
+    private readonly projectAssociation: ProjectAssociationService,
   ) {}
 
   private blockedReason(row: TicketRow) {
@@ -129,7 +131,7 @@ export class DebuggingTransferService {
     tx: PostgresJsDatabase, row: TicketRow, person: typeof staff.$inferSelect,
     operator: string, action: 'debugging_internal_transfer' | 'debugging_external_transfer_completed',
     briefing?: DebugTransferBriefing,
-  ) {
+  ): Promise<{ reassigned: boolean; oldMessageId?: string }> {
     const fields = readDeliveryFieldValues(row.deliveryFields);
     const sourceStaffId = fields.debugStaffId;
     await this.updateTicket(tx, row, operator, {
@@ -139,6 +141,8 @@ export class DebuggingTransferService {
       },
       ...(row.currentNode === 'debugging' ? { handlerStaffId: person.id } : {}),
     });
+    // 工单还未关联项目时，关联项目待办由原办理人改派给新调试人员（外部服务商无飞书账号时维持项目负责人代填）。
+    const reassignment = await this.projectAssociation.prepareTransferReassignment(tx, row, person);
     const preparationTargetId = fields.projectManagerStaffId;
     if (isDebugPreparationComplete(row) && person.platformUserId) {
       await this.notifications.enqueueTransfer(tx, row.id, person.id, operator);
@@ -149,10 +153,39 @@ export class DebuggingTransferService {
       ticketId: row.id, action, operator,
       content: '调试服务商由 ' + (sourceStaffId || '未指定') + ' 转派给 ' + person.name + '（' + person.id + '）' +
         (briefing ? '，调试交底资料：' + briefing.name + '（' + briefing.url + '）' : '') +
+        (reassignment.reassigned ? '，项目关联待办已改派给新调试人员' : '') +
         (isDebugPreparationComplete(row)
           ? person.platformUserId ? '，任务通知已排队' : '，由施工组转交执行工单链接'
           : preparationTargetId ? '，调试准备补齐通知已排队（项目负责人）' : '，缺少可通知的调试准备填写目标'),
     });
+    return reassignment;
+  }
+  /** 改派关联待办后：作废原办理人手里的旧卡片，并向新调试人员重发“请关联项目”卡片。 */
+  private async afterTransferReassignment(id: string, operator: string,
+    result: { reassigned: boolean; oldMessageId?: string }) {
+    if (!result.reassigned) return;
+    if (result.oldMessageId) {
+      try {
+        await this.bot.updateCard(result.oldMessageId, {
+          header: {
+            template: 'grey',
+            title: { tag: 'plain_text', content: '交付工单：关联任务已改派' },
+          },
+          elements: [
+            {
+              tag: 'div',
+              text: {
+                tag: 'plain_text',
+                content: '本单调试人员已变更，关联项目由新调试人员完成。',
+              },
+            },
+          ],
+        });
+      } catch {
+        /* 旧卡片更新失败不阻塞新卡片推送 */
+      }
+    }
+    await this.projectAssociation.notify(id, operator);
   }
 
   async internal(id: string, input: unknown, user: string, manager: boolean) {
@@ -160,7 +193,9 @@ export class DebuggingTransferService {
     const row = await this.requireInitiator(id, user, manager);
     if (body.revision !== (row.deliveryRevision ?? 0)) throw new ConflictException('工单已更新，请刷新后重试');
     const person = await this.requireAssignee(body.staffId, internalTypes, true);
-    await this.db.transaction(tx => this.applyAssignment(tx, row, person, user, 'debugging_internal_transfer'));
+    const transferResult = await this.db.transaction(tx =>
+      this.applyAssignment(tx, row, person, user, 'debugging_internal_transfer'));
+    await this.afterTransferReassignment(id, user, transferResult);
     await this.notifications.deliver(id);
     return { ticketId: id, staffId: person.id };
   }
@@ -256,13 +291,15 @@ export class DebuggingTransferService {
     const briefing = briefingFilesFor('debugging').find(file => file.id === body.debugProjectListId);
     if (!briefing) throw new BadRequestException('调试交底资料选项无效，请重新选择');
     const resultBriefing = { debugProjectList: briefing.name, debugProjectListUrl: briefing.url };
+    let transferResult: { reassigned: boolean; oldMessageId?: string } = { reassigned: false };
     const person = await this.db.transaction(async tx => {
       const person = await this.requireExternalAssignee(body.staffId, tx);
-      await this.applyAssignment(tx, row, person, user, 'debugging_external_transfer_completed', briefing);
+      transferResult = await this.applyAssignment(tx, row, person, user, 'debugging_external_transfer_completed', briefing);
       const completed = await this.notifications.completeExternalTransfer(tx, current, person.name, resultBriefing);
       if (!completed.length) throw new ConflictException('转派待办已变更，请刷新后重试');
       return person;
     });
+    await this.afterTransferReassignment(id, user, transferResult);
     await this.notifications.deliver(id);
     const preparationRequired = !isDebugPreparationComplete(row);
     return {

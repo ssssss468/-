@@ -7,7 +7,7 @@ import { providerAssignmentGroup } from './provider-assignment-group';
 import { staff, sysParam, ticket, ticketLog } from './legacy/database/schema';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { assistBlockedReason } from '@shared/delivery-source/assist-eligibility';
-import { debugPreparationMissing, isDebugPreparationComplete, isExternalDebugStaff } from './debug-preparation';
+import { debugPreparationMissing, isDebugPreparationComplete, isExternalDebugStaff, DEBUG_PREPARATION_LABELS } from './debug-preparation';
 
 const prefix = 'delivery-debug-notification:';
 const key = (id: string, staffId: string) => prefix + id + ':' + (staffId || 'unassigned');
@@ -426,17 +426,24 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
           } else {
             const [receiver] = await this.auth.getBatchLarkUserIds([person.platformUserId]);
             if (!receiver) throw new Error('调试准备填写目标飞书身份未匹配，通知待重试');
-            const missing = debugPreparationMissing(row).join('、');
-            const result = await this.bot.associationCard(receiver, {
-              config: { wide_screen_mode: true },
-              header: { template: 'blue', title: { tag: 'plain_text', content: '交付工单：请补齐调试准备信息' } },
-              elements: [
-                { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title +
-                  '\n缺少：' + missing + '\n请在关联页补齐后继续调试。' } },
-                cardEntry('继续关联', debugAssociationUrl(row.id)),
-              ],
-            }, this.uuid('debug-info-', job, paramKey), 'user_id');
-            job.state = 'sent'; job.target = 'personal'; job.messageId = result.message_id; delete job.error;
+            // 关联项目已由转派后的调试人员负责，项目负责人只补齐子系统与运营方/管理方；
+            // 若只缺关联项目，这张补齐卡不再需要（关联项目卡片由项目关联通道推送）。
+            const missing = debugPreparationMissing(row)
+              .filter(item => item !== DEBUG_PREPARATION_LABELS.project).join('、');
+            if (!missing) {
+              job.state = 'cancelled';
+            } else {
+              const result = await this.bot.associationCard(receiver, {
+                config: { wide_screen_mode: true },
+                header: { template: 'blue', title: { tag: 'plain_text', content: '交付工单：请补齐调试准备信息' } },
+                elements: [
+                  { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title +
+                    '\n缺少：' + missing + '\n请在关联页补齐后继续调试。' } },
+                  cardEntry('继续关联', debugAssociationUrl(row.id)),
+                ],
+              }, this.uuid('debug-info-', job, paramKey), 'user_id');
+              job.state = 'sent'; job.target = 'personal'; job.messageId = result.message_id; delete job.error;
+            }
           }
         }
       } else if (job.kind === 'assist-dispatch') {
