@@ -1,7 +1,7 @@
 import {baseContractDebugMode} from '@shared/delivery-source/debug-mode';
 import {Inject, Injectable, ServiceUnavailableException} from '@nestjs/common';
 import {DRIZZLE_DATABASE, type PostgresJsDatabase} from '@lark-apaas/fullstack-nestjs-core';
-import {eq, sql, and, like, notInArray} from 'drizzle-orm';
+import {eq, sql, and, like, notInArray, count} from 'drizzle-orm';
 import {createHash} from 'node:crypto';
 import {DeliveryBaseReader} from './base-reader.service';
 import {ids, text, type BaseRow} from '../service-center/base-value';
@@ -83,7 +83,8 @@ export class DeliveryDirectoryService {
   }
   private async sync() {
     const counts:Record<string,number>={};
-    const people=await this.all('staff','姓名');await this.people(people);counts.staff=people.length;
+    const [staffCount]=await this.db.select({total:count()}).from(staff);
+    counts.staff=Number(staffCount?.total ?? 0);
     const providers=await this.all('providers','服务商名称');
     const admissionStatuses = new Map([
       ['待准入', 'pending'], ['已准入', 'approved'], ['暂停合作', 'suspended'],
@@ -101,7 +102,6 @@ export class DeliveryDirectoryService {
     });
     counts.providers=providers.length;
     const grids=await this.all('grids','网格名称');
-    for(const part of chunks(grids.map(r=>{const f=r.fields,owner=ids(f['网格负责人']);return {id:uuid('grids',r.record_id!),gridNo:'BASE-'+r.record_id,name:text(f['网格名称']),province:text(f['省']),city:text(f['市']),district:text(f['区／县']),town:text(f['所属镇街']),staffId:owner.length===1?uuid('staff',owner[0]):null,status:text(f['状态'])==='有效'?'active':'disabled'}})))await this.db.insert(serviceGrid).values(part).onConflictDoUpdate({target:serviceGrid.id,set:{name:excluded('name'),province:excluded('province'),city:excluded('city'),district:excluded('district'),town:excluded('town'),staffId:excluded('staff_id'),status:excluded('status'),updatedAt:new Date()}});
     counts.grids=grids.length;
     const projects=await this.all('projects','项目名称');
     for(const part of chunks(projects.map(r=>{const f=r.fields,g=ids(f['所属服务网格'])[0],owners=ids(grids.find(r=>r.record_id===g)?.fields['网格负责人']);return {id:uuid('projects',r.record_id!),projectNo:'BASE-'+r.record_id,name:text(f['项目名称']),address:text(f['详细地址']),province:text(f['省']),city:text(f['市']),district:text(f['区／县']),gridId:g?uuid('grids',g):null,gridStaffId:owners.length===1?uuid('staff',owners[0]):null,status:'active',source:'target_base:'+r.record_id}})))await this.db.insert(serviceProject).values(part).onConflictDoUpdate({target:serviceProject.id,set:{name:excluded('name'),address:excluded('address'),province:excluded('province'),city:excluded('city'),district:excluded('district'),gridId:excluded('grid_id'),gridStaffId:excluded('grid_staff_id'),source:excluded('source'),updatedAt:new Date()}});

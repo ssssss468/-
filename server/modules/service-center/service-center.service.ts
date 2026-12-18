@@ -24,6 +24,7 @@ import { BaseRepository, type BaseFilter } from './base.repository';
 import { ENTITIES, definition } from './service-center.config';
 import { loadProjectDispatch } from './project-dispatch.plan';
 import { StaffAccountsService } from './staff-accounts.service';
+import { PgDirectoryService } from './pg-directory.service';
 import { ContractResponsibilitiesService } from './contract-responsibilities.service';
 import { ProjectSetupService } from './project-setup.service';
 import { PROJECT_SERVICE_STATES } from '@shared/api.interface';
@@ -46,6 +47,7 @@ const today = (): string => date(Date.now());
 export class ServiceCenterService {
   constructor(
     private readonly base: BaseRepository,
+    private readonly pgDirectory: PgDirectoryService,
     private readonly staffAccounts: StaffAccountsService,
     private readonly projectSetup: ProjectSetupService,
     private readonly responsibilityIndex: ContractResponsibilitiesService,
@@ -76,7 +78,9 @@ export class ServiceCenterService {
     ];
   }
   async list(key: EntityKey, query: ListQuery): Promise<ListResult> {
-    if (!['projects', 'contacts', 'contactRelations', 'parties', 'partyRelations', 'grids'].includes(key))
+    if (key === 'staff') return this.pgDirectory.listStaff(query);
+    if (key === 'grids') return this.pgDirectory.listGrids(query);
+    if (!['projects', 'contacts', 'contactRelations', 'parties', 'partyRelations'].includes(key))
       return this.loadList(key, query);
     return this.reads.read([key === 'projects' ? 'project-lifecycle-v2' : 'archive-v1', today(), key, query], 60, () => this.loadList(key, query));
   }
@@ -249,6 +253,8 @@ export class ServiceCenterService {
     };
   }
   async get(key: EntityKey, id: string): Promise<BusinessRecord> {
+    if (key === 'staff') return this.pgDirectory.getStaff(id);
+    if (key === 'grids') return this.pgDirectory.getGrid(id);
     recordId(id);
     if (['projects', 'contacts', 'parties'].includes(key))
       return this.reads.read([key === 'projects' ? 'project-record-lifecycle-v2' : 'record-v1', today(), key, id], 60, () => this.loadRecord(key, id));
@@ -423,8 +429,6 @@ export class ServiceCenterService {
     id?: string,
     demo = false,
   ): Promise<BusinessRecord> {
-    const def: EntityDefinition = definition(key);
-    if (def.readOnly) throw new ForbiddenException('服务网格由CRM统一维护');
     if (
       !body ||
       !body.values ||
@@ -434,6 +438,16 @@ export class ServiceCenterService {
       )
     )
       throw new BadRequestException('保存请求格式错误，请重新打开编辑窗口');
+    if (key === 'staff') {
+      const bindStaff = !id && !demo;
+      if (!bindStaff && body.feishuUserId !== undefined)
+        throw new BadRequestException('只能在新增正式服务人员时绑定飞书账号。');
+      const account = bindStaff ? await this.staffAccounts.resolve(body.feishuUserId) : undefined;
+      return this.pgDirectory.saveStaff(body, id, account);
+    }
+    if (key === 'grids') return this.pgDirectory.saveGrid(body, id);
+    const def: EntityDefinition = definition(key);
+    if (def.readOnly) throw new ForbiddenException('服务网格由CRM统一维护');
     let previous: BaseRow | undefined;
     if (id) {
       recordId(id);
@@ -448,10 +462,8 @@ export class ServiceCenterService {
     const phone = contact?.phone?.replace(/[\s()-]/g, '') ?? '';
     if (contact && (!/^1[3-9]\d{9}$/.test(phone) || (creatingContact && !contactName)))
       throw new BadRequestException(creatingContact ? '请填写姓名和有效的 11 位手机号。' : '请输入有效的 11 位手机号。');
-    const bindStaff = key === 'staff' && !id && !demo;
-    if (!bindStaff && body.feishuUserId !== undefined)
+    if (body.feishuUserId !== undefined)
       throw new BadRequestException('只能在新增正式服务人员时绑定飞书账号。');
-    const account = bindStaff ? await this.staffAccounts.resolve(body.feishuUserId) : undefined;
     let values: Record<string, FieldValue>;
     try {
       const submitted = { ...body.values };
@@ -465,14 +477,12 @@ export class ServiceCenterService {
           delete submitted['详细地址'];
       }
       const fields = creatingContact ? def.fields.filter((field) => field.key !== '联系人') : def.fields;
-      values = validateValues(creatingContact ? { ...def, fields } : def, account ? { ...submitted, 姓名: account.name } : submitted, !id);
+      values = validateValues(creatingContact ? { ...def, fields } : def, submitted, !id);
     } catch (error: unknown) {
       throw new BadRequestException(
         error instanceof Error ? error.message : '资料格式错误',
       );
     }
-    if (account && ids(values['所属服务商']).length !== 1)
-      throw new BadRequestException('请选择所属服务商，方便转派时找到该人员。');
     if (key === 'projects') await this.projectSetup.prepare(values, previous, previous?.fields['演示数据'] === true || demo);
     const merged: Record<string, unknown> = { ...previous?.fields, ...values };
     if (key === 'providers' && '默认接单负责人' in values) {
@@ -529,14 +539,8 @@ export class ServiceCenterService {
       );
       if (linkedRows.length !== linkedIds.length)
         throw new BadRequestException(f.label + '包含不存在的档案');
-      if (account && f.key === '所属服务商' && linkedRows.some((row) => row.fields['演示数据'] === true))
-        throw new BadRequestException('请选择正式服务商。');
     }
     const payload: Record<string, FieldValue | null> = { ...values };
-    if (account) {
-      payload['妙搭用户ID'] = account.userId;
-      payload['飞书OpenID'] = account.openId;
-    }
     def.fields
       .filter((f: FieldDefinition) => f.type === 'date' && f.key in values)
       .forEach((f: FieldDefinition) => {
@@ -616,7 +620,7 @@ export class ServiceCenterService {
       key,
       payload,
       id,
-      account?.requestId ?? body.requestId,
+      body.requestId,
     );
     return this.get(key, saved.record_id);
   }
