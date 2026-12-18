@@ -357,7 +357,8 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
   const ids=[values.debugStaffId,values.assistDebugStaffId,constructionStaffId??''].filter(Boolean);
   const people=ids.length?await this.db.select({id:staff.id,name:staff.name}).from(staff).where(inArray(staff.id,ids)):[];
   const name=(staffId:string)=>people.find(p=>p.id===staffId)?.name??null;
-  const options=await this.db.select({id:staff.id,name:staff.name}).from(staff).where(eq(staff.status,'active')).orderBy(staff.name);
+  const optionRows=await this.db.select({id:staff.id,name:staff.name,phone:staff.phone}).from(staff).where(eq(staff.status,'active')).orderBy(staff.name);
+  const options=optionRows.map(({id,name,phone})=>{const value=(phone??'').trim();return {id,name,...(/^[+\d][\d\s-]{4,}$/.test(value)?{phone:value}:{})};});
   return {ticketId:id,revision:row.deliveryRevision??0,canAssist,assistBlockedReason:blockedReason,canReassignNotify,debugStaffId:values.debugStaffId,debugStaffName:name(values.debugStaffId),assistDebugStaffId:values.assistDebugStaffId,assistDebugStaffName:name(values.assistDebugStaffId),options};
  }
  private assistEligible(row:TicketRow){

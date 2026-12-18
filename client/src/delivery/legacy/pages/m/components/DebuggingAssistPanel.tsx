@@ -6,7 +6,7 @@ import {Button} from '@client/src/delivery/legacy/components/ui/button';
 import {SearchableOptionSelect} from '@client/src/delivery/SearchableOptionSelect';
 import {getErrorMessage} from '@client/src/delivery/legacy/utils/api-error';
 import DebuggingTransferActions from './DebuggingTransferActions';
-interface AssistInfo{ticketId:string;revision:number;canAssist:boolean;assistBlockedReason?:string;canReassignNotify:boolean;debugStaffId:string;debugStaffName:string|null;assistDebugStaffId:string;assistDebugStaffName:string|null;options:{id:string;name:string}[]}
+interface AssistInfo{ticketId:string;revision:number;canAssist:boolean;assistBlockedReason?:string;canReassignNotify:boolean;debugStaffId:string;debugStaffName:string|null;assistDebugStaffId:string;assistDebugStaffName:string|null;options:{id:string;name:string;phone?:string}[]}
 const base='/api/delivery-migrated/debugging/tickets/';
 /** 调试服务商派单面板：查看调试服务商、填写协助调试服务商（回填工单并通知本人）、显式触发调试转派通知（已通知过可补发）。协助派单凡能打开本工单执行页面的人均可指派（canAssist）；转派通知仍仅管理人员或本工单施工服务商可触发（canReassignNotify），无权限时不显示按钮。PC/H5 共用。 */
 export default function DebuggingAssistPanel({ticketId,transferBlocked=false}:{ticketId:string;transferBlocked?:boolean}){

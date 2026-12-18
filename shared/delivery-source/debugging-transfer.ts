@@ -1,4 +1,4 @@
-export type DebugTransferPerson = { id: string; name: string };
+export type DebugTransferPerson = { id: string; name: string; phone?: string };
 export type DebugTransferBriefing = { id: string; name: string; url: string };
 export type DebugTransferBriefingItem = { name: string; url: string };
 

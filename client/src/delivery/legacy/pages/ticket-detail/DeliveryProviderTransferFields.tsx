@@ -11,7 +11,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, Di
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { SearchableOptionSelect } from '@client/src/delivery/SearchableOptionSelect';
 
-type Option = { id: string; name: string; unavailableReason?: string };
+type Option = { id: string; name: string; phone?: string; unavailableReason?: string };
 type ProviderOptionPage = { items: Option[]; hasMore?: boolean };
 type AssistInfo = {
   ticketId: string;

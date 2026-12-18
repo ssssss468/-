@@ -443,9 +443,12 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     }
     if (!providerId) return { items: [], hasMore: false };
     const people = (await this.eligibleExternalStaff(providerId))
-      .map(({ id, name, unavailableReason }) => ({ id, name, ...(unavailableReason ? { unavailableReason } : {}) }))
+      .map(({ id, name, phone, unavailableReason }) => ({
+        id, name, ...(phone && /^[+\d][\d\s-]{4,}$/.test(phone) ? { phone } : {}),
+        ...(unavailableReason ? { unavailableReason } : {}),
+      }))
       .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
-    return boundedFuzzySearch(people, search, option => option.name, pageNumber);
+    return boundedFuzzySearch(people, search, option => `${option.name} ${option.phone ?? ''}`, pageNumber);
   }
   async projectListOptions(id: string, user: string, roles: string[], purpose: BriefingPurpose) {
     await this.get(id, user, roles);
