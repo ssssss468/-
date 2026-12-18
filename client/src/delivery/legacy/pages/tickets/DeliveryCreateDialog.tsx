@@ -44,6 +44,7 @@ import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { useCreateDeliveryTicket } from './useTickets';
 import DeliveryLocationPicker, { type PickedLocation } from '../ticket-detail/DeliveryLocationPicker';
+import DeliveryArchivePicker from '../../../DeliveryArchivePicker';
 
 interface ResolvedAddress {
   province: string;
@@ -534,7 +535,32 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                 </p>
               ) : null}
               <div className="grid gap-4 sm:grid-cols-2">
-                {text('values.parkingContact', '现场联系人')}
+                <FormField
+                  control={form.control}
+                  name="values.parkingContact"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>现场联系人 *</FormLabel>
+                      <DeliveryArchivePicker
+                        kind="contacts"
+                        ariaLabel="现场联系人"
+                        placeholder="请选择现场联系人"
+                        value={field.value || ''}
+                        disabled={create.isPending}
+                        onSelect={(item) => {
+                          field.onChange(item.name);
+                          if (item.phone) {
+                            form.setValue('values.parkingContactPhone', item.phone, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            });
+                          }
+                        }}
+                      />
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
                 {text('values.parkingContactPhone', '现场联系人联系方式')}
               </div>
             </section>

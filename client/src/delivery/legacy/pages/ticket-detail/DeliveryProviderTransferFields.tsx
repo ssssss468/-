@@ -11,7 +11,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, Di
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { SearchableOptionSelect } from '@client/src/delivery/SearchableOptionSelect';
 
-type Option = { id: string; name: string; unavailableReason?: string };
+type Option = { id: string; name: string; phone?: string; unavailableReason?: string };
 type ProviderOptionPage = { items: Option[]; hasMore?: boolean };
 type AssistInfo = {
   ticketId: string;
@@ -354,12 +354,28 @@ export default function DeliveryProviderTransferFields({ document, refresh }: {
           <TransferButton open={dialog === 'construction'} onClick={() => setDialog('construction')} />
         }
       />}
+      {visible.construction && <FieldRow
+        label="施工队"
+        value={names.constructionTeamName || '—'}
+      />}
+      {visible.construction && <FieldRow
+        label="施工服务商联系方式"
+        value={names.constructionContactPhone || '—'}
+      />}
       {visible.debugging && <FieldRow
         label="调试服务商"
         value={names.debugStaffName || '未指定'}
         action={document.debugMode !== 'none' && (
           <TransferButton open={dialog === 'debug'} onClick={() => setDialog('debug')} />
         )}
+      />}
+      {visible.debugging && names.debugExternal && <FieldRow
+        label="调试队"
+        value={names.debugTeamName || '—'}
+      />}
+      {visible.debugging && names.debugExternal && <FieldRow
+        label="调试服务商联系方式"
+        value={names.debugContactPhone || '—'}
       />}
       {visible.debugging && <FieldRow
         label="协助调试服务商"

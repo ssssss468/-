@@ -8,6 +8,7 @@ import { ResponsibilityLedgerService } from './responsibility-ledger.service';
 import { GridSyncService } from './grid-sync.service';
 import { GridSyncAutomation } from './grid-sync.automation';
 import { StaffAccountsService } from './staff-accounts.service';
+import { PgDirectoryService } from './pg-directory.service';
 import { SubsystemCatalogService } from './subsystem-catalog.service';
 import { ContractResponsibilitiesService } from './contract-responsibilities.service';
 import { ResponsibilityBatchCreateService } from './responsibility-batch-create.service';
@@ -32,6 +33,7 @@ import { SubsystemNumberService } from './subsystem-number.service';
     GridSyncService,
     GridSyncAutomation,
     StaffAccountsService,
+    PgDirectoryService,
     ProjectSetupService,
   ],
 })

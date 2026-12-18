@@ -91,6 +91,7 @@ type ProviderContactCandidate = {
   providerKey: string;
   providerName: string;
   userId?: string;
+  phone?: string;
   staffRecord?: BaseRow;
   unavailableReason?: string;
 };
@@ -340,7 +341,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     if (providerId && !selected)
       throw new BadRequestException('所选服务商未通过准入或已移除，请重新选择');
     const byKey = new Map(providers.map(provider => [provider.key, provider]));
-    const contacts = await this.providerDirectoryRows('providerContacts', ['姓名', '服务商ID', '角色状态', '飞书用户ID']);
+    const contacts = await this.providerDirectoryRows('providerContacts', ['姓名', '服务商ID', '角色状态', '飞书用户ID', '手机号']);
     const staffRows = contacts.some(row => text(row.fields['飞书用户ID']).trim())
       ? await this.providerDirectoryRows('staff', []) : [];
     const byUser = new Map<string, BaseRow[]>();
@@ -368,6 +369,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         name: staffRecord ? text(staffRecord.fields['姓名']).trim() || name : name,
         providerId: provider.id, sourceStaffId, sourceRecordId: recordId,
         providerKey: provider.key, providerName: provider.name,
+        ...(text(row.fields['手机号']).trim() ? { phone: text(row.fields['手机号']).trim() } : {}),
         ...(userId ? { userId } : {}),
         ...(staffRecord ? { staffRecord } : {}),
       });
@@ -387,7 +389,12 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
   async materializeExternalStaff(person: ProviderContactCandidate, database: PostgresJsDatabase = this.db) {
     if (person.staffRecord) {
       await this.directory.syncStaffRecords([person.staffRecord], database);
-      await database.update(staff).set({ name: person.name, providerId: person.providerId, status: 'active', platformUserId: person.userId ?? null, updatedAt: new Date() })
+      await database.update(staff).set({
+        name: person.name, providerId: person.providerId, status: 'active',
+        platformUserId: person.userId ?? null,
+        ...(person.phone ? { phone: person.phone } : {}),
+        updatedAt: new Date(),
+      })
         .where(eq(staff.id, person.id));
     } else {
       await database.insert(serviceProvider).values({
@@ -396,11 +403,12 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       }).onConflictDoNothing();
       await database.insert(staff).values({
         id: person.id, staffNo: 'BASE-' + person.sourceRecordId,
-        name: person.name, phone: '-', staffType: 'provider_engineer',
+        name: person.name, phone: person.phone || '-', staffType: 'provider_engineer',
         providerId: person.providerId, status: 'active', platformUserId: null,
       }).onConflictDoUpdate({
         target: staff.id, set: {
           name: person.name, providerId: person.providerId,
+          ...(person.phone ? { phone: person.phone } : {}),
           status: 'active', platformUserId: null, updatedAt: new Date(),
         },
       });
@@ -435,9 +443,12 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     }
     if (!providerId) return { items: [], hasMore: false };
     const people = (await this.eligibleExternalStaff(providerId))
-      .map(({ id, name, unavailableReason }) => ({ id, name, ...(unavailableReason ? { unavailableReason } : {}) }))
+      .map(({ id, name, phone, unavailableReason }) => ({
+        id, name, ...(phone && /^[+\d][\d\s-]{4,}$/.test(phone) ? { phone } : {}),
+        ...(unavailableReason ? { unavailableReason } : {}),
+      }))
       .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
-    return boundedFuzzySearch(people, search, option => option.name, pageNumber);
+    return boundedFuzzySearch(people, search, option => `${option.name} ${option.phone ?? ''}`, pageNumber);
   }
   async projectListOptions(id: string, user: string, roles: string[], purpose: BriefingPurpose) {
     await this.get(id, user, roles);

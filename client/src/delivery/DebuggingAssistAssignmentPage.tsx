@@ -13,7 +13,7 @@ interface AssignmentDocument {
   expiredReason?: string;
   assigneeName: string | null;
   assistDebugStaffName: string | null;
-  options: { id: string; name: string }[];
+  options: { id: string; name: string; phone?: string }[];
   work: ComponentProps<typeof WorkInfoDetails>['work'];
 }
 

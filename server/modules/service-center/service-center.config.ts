@@ -147,7 +147,6 @@ export const ENTITIES: EntityDefinition[] = [
     key: 'grids',
     label: '服务网格',
     nameField: '网格名称',
-    readOnly: true,
     description: 'CRM统一维护，艾服务引用查看',
     columns: ['地域范围', '网格负责人', '状态'],
     fields: [

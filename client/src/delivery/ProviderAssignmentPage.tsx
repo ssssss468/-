@@ -23,8 +23,8 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 const api = '/api/delivery-migrated/provider-assignment';
-type DirectoryOption = { id: string; name: string; unavailableReason?: string };
-type DirectoryValue = { id: string; name: string; unavailableReason?: string };
+type DirectoryOption = { id: string; name: string; phone?: string; unavailableReason?: string };
+type DirectoryValue = { id: string; name: string; phone?: string; unavailableReason?: string };
 
 async function fetchDirectoryOptions(url: string, keyword: string) {
   return (await http.get<{ items: DirectoryOption[] }>(url, { params: { keyword } })).data;
@@ -33,12 +33,16 @@ async function fetchDirectoryOptions(url: string, keyword: string) {
 const directoryValue = (item: DirectoryOption): DirectoryValue => ({
   id: item.id,
   name: item.name,
+  ...(item.phone ? { phone: item.phone } : {}),
 });
+
+const directoryLabel = (value: DirectoryValue): string =>
+  value.phone ? `${value.name} ${value.phone}` : value.name;
 
 function renderDirectoryItem(item: DirectoryOption, isSelected: boolean, className?: string) {
   return (
     <BaseComboboxItem item={item} getItemValue={directoryValue} isSelected={isSelected} className={className}>
-      {item.name}{item.unavailableReason ? `（${item.unavailableReason}）` : ''}
+      {item.name}{item.phone ? <span className="ml-2 text-muted-foreground">{item.phone}</span> : null}{item.unavailableReason ? `（${item.unavailableReason}）` : ''}
     </BaseComboboxItem>
   );
 }
@@ -50,12 +54,12 @@ function renderDirectoryTag(
 ) {
   return (
     <ItemPill
-      label={value.name}
+      label={directoryLabel(value)}
       disabled={disabled}
       suffix={disabled ? null : (
         <button
           type="button"
-          aria-label={'清除' + value.name}
+          aria-label={'清除' + directoryLabel(value)}
           className="ml-1 rounded-sm opacity-70 transition-opacity hover:opacity-100"
           onClick={(event) => onClose(value, event)}
         >
@@ -197,7 +201,7 @@ export default function ProviderAssignmentPage() {
         renderItem={renderDirectoryItem}
         renderTag={renderDirectoryTag}
         placeholder={provider ? '请选择或输入姓名搜索' : '请先选择服务商'}
-        searchPlaceholder="输入人员姓名搜索"
+        searchPlaceholder="输入姓名或手机号搜索"
         emptyText={provider ? '该服务商暂无匹配的启用人员' : '请先选择服务商'}
         onChange={(next) => {
           if (Array.isArray(next)) return;

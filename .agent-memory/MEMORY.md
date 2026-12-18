@@ -64,3 +64,16 @@
 - 根因：dev server 运行 dist/server 编译产物，不直接跑 ts 源码；改 server 代码后平台热重载不会自动重编 swc
 - 修复：改完跑 `npm run build:server`（只写 dist/server，不碰 dist/client 预览入口）；编译后 dev server 自动拾取重启，期间接口短暂 502 属正常
 - 另：swc 编译不允许 `||` 与 `??` 直接混用不加括号（如 `a || b ?? c`），必须 `(a || b) ?? c`
+
+## 补齐调试准备卡片点进关联页 400 空态
+
+- 现象：飞书「请补齐调试准备信息」卡片点继续关联，/delivery/associate/:id 报 400「本工单没有待关联项目任务」，页面只剩重试按钮
+- 根因：project-association.service.get() 先读 delivery-project-association 待办 job，不存在即 400；且子系统关联权限仅在 grid-preparation 待办时开放，非待办直达者办不了子系统
+- 修复：get() 改为先载工单、job 可空；待办缺失时按工单授权（管理员/项目负责人/当前调试人员）；子系统权限始终按工单状态计算并把 lockedReason 返回前端展示。前端 ProjectAssociationPage 子系统面板按 canAssociateSubsystems/subsystemLockedReason 渲染，不再仅限 gridAssociation
+
+## 运营方/管理方与现场联系人从档案下拉选择并可新增
+
+- 编辑入口：ProjectAssociationPage 的运营方/管理方走 parties 档案；DeliveryFieldsPanel（工单信息编辑）、DeliveryCreateDialog（新建工单）及 H5 mobile-delivery-home.html 的现场联系人/联系方式走 contacts 档案（选联系人自动带出电话）
+- 共用组件 client/src/delivery/DeliveryArchivePicker.tsx（搜索下拉 + 新增弹窗），接口 /api/delivery-migrated/delivery-archives/{parties|contacts} GET/POST，服务 server/modules/delivery/delivery-archive.service.ts
+- 写入约束：AISERVICE_WRITES_ENABLED=false 且 DEMO_WRITES_ONLY=true，不能走 BaseRepository.write；新增直接 callLarkJson 写艾服务 Base 的 parties/contacts 表（client_token 由名称哈希生成，前置同名或同名+电话去重），状态固定写「有效」、演示数据=false
+- 自测遗留：[API_TEST]运营方档案测试 / [API_TEST]联系人测试（13800000000）两条档案记录，应用无 Base 删除权限无法清理

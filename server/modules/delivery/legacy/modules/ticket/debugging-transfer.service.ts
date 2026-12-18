@@ -76,13 +76,18 @@ export class DebuggingTransferService {
   }
 
   private async targetOptions(types: string[], requiresAccount: boolean) {
-    return this.db.select({ id: staff.id, name: staff.name }).from(staff)
+    const rows = await this.db.select({ id: staff.id, name: staff.name, phone: staff.phone }).from(staff)
       .where(and(eq(staff.status, 'active'), inArray(staff.staffType, types), ...(requiresAccount ? [isNotNull(staff.platformUserId)] : [])))
       .orderBy(staff.name);
+    return rows.map(({ id, name, phone }) => {
+      const value = (phone ?? '').trim();
+      return { id, name, ...(/^[+\d][\d\s-]{4,}$/.test(value) ? { phone: value } : {}) };
+    });
   }
   private async externalTargetOptions() {
     // 与施工服务商转派使用同一批服务商联系人选项；不因飞书账号绑定状态隐藏联系人。
-    return (await this.providers.eligibleExternalStaff()).map(({ id, name }) => ({ id, name }));
+    return (await this.providers.eligibleExternalStaff())
+      .map(({ id, name, phone }) => ({ id, name, ...(phone && /^[+\d][\d\s-]{4,}$/.test(phone) ? { phone } : {}) }));
   }
   private async requireExternalAssignee(id: string, tx: PostgresJsDatabase) {
     const current = await this.providers.resolveExternalStaff(id);

@@ -47,18 +47,28 @@ export class ServiceCenterController {
     return this.staffAccounts.search(query);
   }
 
+  /** staff/grids 已改为妙搭 PG 读写，不再依赖 Base 写入环境开关 */
+  private static readonly PG_WRITE_SECTIONS: readonly string[] = ['staff', 'grids'];
+
   @Get('metadata')
   metadata(@Req() req: Request) {
     const access = adminAccess(req);
     const data = this.service.metadata();
+    const baseWrites: boolean = data.writesEnabled;
+    const writeSections: string[] = access.write as string[];
+    const canPgWrite: boolean = writeSections.some((section: string) =>
+      ServiceCenterController.PG_WRITE_SECTIONS.includes(section));
     return {
       ...data,
       access,
       responsibilityBatchCreatesEnabled: Boolean(data.responsibilityBatchCreatesEnabled && canManageAdminAccess(req)),
-      writesEnabled: data.writesEnabled && access.write.length > 0,
-      entities: data.entities.filter((item) => access.read.includes(sectionForEntity(item.key))).map((item) => ({
-        ...item, readOnly: item.readOnly || !access.write.includes(sectionForEntity(item.key)),
-      })),
+      writesEnabled: (baseWrites || canPgWrite) && access.write.length > 0,
+      entities: data.entities.filter((item) => access.read.includes(sectionForEntity(item.key))).map((item) => {
+        const section: string = sectionForEntity(item.key);
+        const writable: boolean = writeSections.includes(section) &&
+          (ServiceCenterController.PG_WRITE_SECTIONS.includes(section) || baseWrites);
+        return { ...item, readOnly: item.readOnly || !writable };
+      }),
     };
   }
 

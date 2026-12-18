@@ -14,10 +14,15 @@ import { Popover, PopoverContent, PopoverTrigger } from '@client/src/components/
 interface SearchableOptionSelectOption {
   id: string;
   name: string;
+  phone?: string;
   unavailableReason?: string;
 }
 
-function searchTokens(name: string): string[] {
+function optionLabel(option: SearchableOptionSelectOption): string {
+  return option.phone ? `${option.name} ${option.phone}` : option.name;
+}
+
+function searchTokens(name: string, phone?: string): string[] {
   const lower: string = name.toLowerCase();
   const syllables: string[] = pinyin(name, { toneType: 'none', type: 'array' });
   const full: string = syllables.join('').toLowerCase();
@@ -26,7 +31,8 @@ function searchTokens(name: string): string[] {
     toneType: 'none',
     type: 'array',
   }).join('').toLowerCase();
-  return [lower, full, initials];
+  const digits: string = (phone ?? '').replace(/\s+/g, '');
+  return digits ? [lower, full, initials, digits] : [lower, full, initials];
 }
 
 function fuzzyFilter(
@@ -71,7 +77,7 @@ export function SearchableOptionSelect({
       new Map(
         options.map((option: SearchableOptionSelectOption) => [
           option.id,
-          searchTokens(option.name),
+          searchTokens(option.name, option.phone),
         ]),
       ),
     [options],
@@ -88,20 +94,20 @@ export function SearchableOptionSelect({
           className="h-auto min-h-9 w-full min-w-0 justify-between whitespace-normal font-normal"
           disabled={disabled}
         >
-          <span className="min-w-0 text-left [overflow-wrap:anywhere]">{selected?.name || placeholder}</span>
+          <span className="min-w-0 text-left [overflow-wrap:anywhere]">{selected ? optionLabel(selected) : placeholder}</span>
           <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] p-0">
         <Command filter={fuzzyFilter}>
-          <CommandInput aria-label={'搜索' + ariaLabel} placeholder="输入姓名或拼音搜索" />
+          <CommandInput aria-label={'搜索' + ariaLabel} placeholder="输入姓名、手机号或拼音搜索" />
           <CommandList>
             <CommandEmpty>{emptyText}</CommandEmpty>
             {options.map(option => (
               <CommandItem
                 key={option.id}
                 className="min-h-11 whitespace-normal sm:min-h-9"
-                value={option.id + ' ' + option.name}
+                value={option.id + ' ' + optionLabel(option)}
                 keywords={keywordsById.get(option.id)}
                 disabled={!!option.unavailableReason}
                 onSelect={() => {
@@ -110,7 +116,7 @@ export function SearchableOptionSelect({
                 }}
               >
                 <span className="min-w-0">
-                  <span className="block [overflow-wrap:anywhere]">{option.name}</span>
+                  <span className="block [overflow-wrap:anywhere]">{option.name}{option.phone && <span className="ml-2 text-muted-foreground">{option.phone}</span>}</span>
                   {option.unavailableReason && (
                     <span className="block text-xs text-muted-foreground">{option.unavailableReason}</span>
                   )}
