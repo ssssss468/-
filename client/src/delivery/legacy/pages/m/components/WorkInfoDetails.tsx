@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { briefingFile } from '../../../../BriefingFile';
-import { resolveConstructionBriefingFiles } from '@shared/delivery-source/delivery-fields';
+import { resolveConstructionBriefingFiles, resolveDebugBriefingFiles } from '@shared/delivery-source/delivery-fields';
 import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source/api.interface';
 import type { MobileWorkInfo } from '@shared/delivery-source/mobile-work-info';
 import { isDeliveryFieldVisible } from '@shared/delivery-source/requirement-visibility';
@@ -25,6 +25,11 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
     constructionProjectLists: info?.constructionProjectLists,
     constructionProjectList: info?.constructionProjectList,
     constructionProjectListUrl: info?.constructionProjectListUrl,
+  });
+  const debugBriefings = resolveDebugBriefingFiles({
+    debugProjectLists: info?.debugProjectLists,
+    debugProjectList: info?.debugProjectList,
+    debugProjectListUrl: info?.debugProjectListUrl,
   });
   const rows: [string, ReactNode][] = [
     ['工单号', work.ticketNo],
@@ -59,10 +64,11 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
           <span key={index} className="block">{briefingFile(file.name, file.url)}</span>
         ))
       : null],
-    ['调试交底资料', briefingFile(
-      info?.debugProjectList || (/^https?:\/\//i.test(info?.debugProjectListUrl || '') ? '点击查看文档' : null),
-      info?.debugProjectListUrl,
-    )],
+    ['调试交底资料', debugBriefings.length
+      ? debugBriefings.map((file, index) => (
+          <span key={index} className="block">{briefingFile(file.name, file.url)}</span>
+        ))
+      : null],
     ['关联子系统', info?.subsystemDetails?.length
       ? <SubsystemParkCodeList items={info.subsystemDetails} />
       : info?.subsystems?.join('、')],

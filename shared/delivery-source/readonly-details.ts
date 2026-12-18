@@ -1,4 +1,4 @@
-import { ACCEPTANCE_REQUIREMENT_LABELS, resolveConstructionBriefingFiles, type DeliveryFieldDocument } from './delivery-fields';
+import { ACCEPTANCE_REQUIREMENT_LABELS, resolveConstructionBriefingFiles, resolveDebugBriefingFiles, type DeliveryFieldDocument } from './delivery-fields';
 import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from './api.interface';
 import { debugModeLabel } from './debug-mode';
 import { subsystemIdentity } from '../subsystem-display';
@@ -105,7 +105,7 @@ export function buildDeliveryReadonlyDetails(d: DeliveryFieldDocument, summary: 
           items: d.subsystems.map(s => ({ text: `${subsystemIdentity(s)}${s.softwareSystem || s.systemSoftware ? '\n' + [s.softwareSystem, s.systemSoftware].filter(Boolean).join(' · ') : ''}${s.name && s.name !== s.number ? '\n历史记录名称：' + s.name : ''}\n正式ParkCode：${s.parkcode || '未取得'}${s.sourceParkcode ? '\n来源ParkCode（待核实）：' + s.sourceParkcode : ''}` })) },
         file('constructionChecklist', '施工清单', '', v.constructionChecklistUrl),
         files('constructionBriefing', '施工交底资料', resolveConstructionBriefingFiles(v), d.needConstruction === false ? '无需施工' : '—'),
-        file('debugBriefing', '调试交底资料', v.debugProjectList, v.debugProjectListUrl, d.debugMode === 'none' ? '无需调试' : '—'),
+        files('debugBriefing', '调试交底资料', resolveDebugBriefingFiles(v), d.debugMode === 'none' ? '无需调试' : '—'),
       ] },
     ].map(section => ({ ...section, fields: section.fields.filter(item => isDeliveryFieldVisible(item.label, d)) }))
       .filter(section => section.fields.length > 0)

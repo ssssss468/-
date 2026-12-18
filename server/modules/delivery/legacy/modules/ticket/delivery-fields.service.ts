@@ -404,6 +404,7 @@ export class DeliveryFieldsService {
       JSON.stringify(values.constructionProjectLists) !== JSON.stringify(current.values.constructionProjectLists) ||
       values.constructionProjectListUrl !== current.values.constructionProjectListUrl ||
       values.constructionProjectList !== current.values.constructionProjectList ||
+      JSON.stringify(values.debugProjectLists) !== JSON.stringify(current.values.debugProjectLists) ||
       values.debugProjectListUrl !== current.values.debugProjectListUrl ||
       values.debugProjectList !== current.values.debugProjectList
     ) {

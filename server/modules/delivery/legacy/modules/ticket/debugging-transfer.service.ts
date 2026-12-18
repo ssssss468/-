@@ -3,7 +3,7 @@ import { AuthNPaasService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@la
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
+import { readDeliveryFieldValues, resolveDebugBriefingFiles } from '@shared/delivery-source/delivery-fields';
 import { getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source/api.interface';
 import type { DebugTransferDocument, DebugTransferBriefing, ExternalDebugTransferDocument, ExternalDebugTransferResult } from '@shared/delivery-source/debugging-transfer';
 import { briefingFilesFor } from '../../../briefing-files.config';
@@ -24,8 +24,10 @@ const revision = z.object({ revision: z.number().int().nonnegative() }).strict()
 const internalTransferInput = revision.extend({ staffId: z.uuid() });
 const externalCompletionInput = revision.extend({
   staffId: z.uuid(),
-  debugProjectListId: z.string().trim().min(1).max(500),
-});
+  debugProjectListIds: z.array(z.string().trim().min(1).max(500)).min(1, '请选择调试交底资料').max(20).optional(),
+  /** 旧客户端单值入参兼容；与 debugProjectListIds 二选一。 */
+  debugProjectListId: z.string().trim().min(1).max(500).optional(),
+}).strict();
 
 function validateInput<T>(schema: z.ZodType<T>, input: unknown): T {
   const parsed = schema.safeParse(input);
@@ -130,14 +132,20 @@ export class DebuggingTransferService {
   private async applyAssignment(
     tx: PostgresJsDatabase, row: TicketRow, person: typeof staff.$inferSelect,
     operator: string, action: 'debugging_internal_transfer' | 'debugging_external_transfer_completed',
-    briefing?: DebugTransferBriefing,
+    briefings?: DebugTransferBriefing[],
   ): Promise<{ reassigned: boolean; oldMessageId?: string }> {
     const fields = readDeliveryFieldValues(row.deliveryFields);
     const sourceStaffId = fields.debugStaffId;
     await this.updateTicket(tx, row, operator, {
       deliveryFields: {
         ...fields, debugStaffId: person.id,
-        ...(briefing ? { debugProjectList: briefing.name, debugProjectListUrl: briefing.url } : {}),
+        ...(briefings?.length
+          ? {
+              debugProjectLists: briefings.map((briefing) => ({ name: briefing.name, url: briefing.url })),
+              debugProjectList: briefings.map((briefing) => briefing.name).join('、').slice(0, 200),
+              debugProjectListUrl: briefings.length === 1 ? briefings[0].url : '',
+            }
+          : {}),
       },
       ...(row.currentNode === 'debugging' ? { handlerStaffId: person.id } : {}),
     });
@@ -152,7 +160,7 @@ export class DebuggingTransferService {
     await tx.insert(ticketLog).values({
       ticketId: row.id, action, operator,
       content: '调试服务商由 ' + (sourceStaffId || '未指定') + ' 转派给 ' + person.name + '（' + person.id + '）' +
-        (briefing ? '，调试交底资料：' + briefing.name + '（' + briefing.url + '）' : '') +
+        (briefings?.length ? '，调试交底资料：' + briefings.map((briefing) => briefing.name).join('、') : '') +
         (reassignment.reassigned ? '，项目关联待办已改派给新调试人员' : '') +
         (isDebugPreparationComplete(row)
           ? person.platformUserId ? '，任务通知已排队' : '，由施工组转交执行工单链接'
@@ -246,19 +254,30 @@ export class DebuggingTransferService {
       && current.transfer.sourceStaffId === values.debugStaffId;
     // 与初次服务商确认共用正式 debugging 目录；旧名称/URL不匹配时只能查看、不能自动带入。
     const projectListOptions = pending ? briefingFilesFor('debugging') : [];
-    const selected = projectListOptions.find(file => file.name === values.debugProjectList &&
-      (!values.debugProjectListUrl || file.url === values.debugProjectListUrl));
-    const completedBriefing = complete ? current.transfer.briefing : undefined;
+    const stored = resolveDebugBriefingFiles(values);
+    const selected = projectListOptions.filter(
+      (file) =>
+        stored.some((briefing) => briefing.name === file.name && (!briefing.url || briefing.url === file.url)),
+    );
+    const completedBriefingItems = complete
+      ? current.transfer.briefing?.debugProjectLists?.length
+        ? current.transfer.briefing.debugProjectLists
+        : current.transfer.briefing?.debugProjectList
+          ? [{ name: current.transfer.briefing.debugProjectList, url: current.transfer.briefing.debugProjectListUrl || '' }]
+          : []
+      : [];
+    const currentBriefings = complete ? completedBriefingItems : stored;
     return {
       ticketId: id, ticketNo: row.ticketNo, title: row.title, requestId,
       serviceAddress: pending ? values.serviceAddress || row.serviceAddress || null : null,
       debugRequirement: pending ? debugRequirements[row.dispatchMode ?? ''] ?? null : null,
-      debugProjectList: pending ? values.debugProjectList || null : completedBriefing?.debugProjectList ?? null,
-      debugProjectListUrl: pending ? values.debugProjectListUrl || null : completedBriefing?.debugProjectListUrl ?? null,
+      debugProjectList: currentBriefings.map((file) => file.name).join('、') || null,
+      debugProjectListUrl: currentBriefings.length === 1 ? currentBriefings[0].url : null,
+      debugProjectListItems: currentBriefings,
       revision: current.transfer.revision,
       projectListOptions,
-      selectedDebugProjectListId: selected?.id ?? null,
-      briefingReselectRequired: pending && !!(values.debugProjectList || values.debugProjectListUrl) && !selected,
+      selectedDebugProjectListIds: selected.map((file) => file.id),
+      briefingReselectRequired: pending && stored.length > 0 && selected.length === 0,
       state: complete ? 'completed' : pending ? 'pending' : 'expired',
       options: pending ? await this.externalTargetOptions() : [],
       ...(complete ? { assigneeName: current.transfer.assigneeName, preparationRequired: !isDebugPreparationComplete(row) } : {}),
@@ -288,13 +307,26 @@ export class DebuggingTransferService {
         current.transfer.revision !== (row.deliveryRevision ?? 0) || !this.isTransferable(row) ||
         current.transfer.sourceStaffId !== readDeliveryFieldValues(row.deliveryFields).debugStaffId)
       throw new ConflictException('工单已变更，此转派待办不能继续办理');
-    const briefing = briefingFilesFor('debugging').find(file => file.id === body.debugProjectListId);
-    if (!briefing) throw new BadRequestException('调试交底资料选项无效，请重新选择');
-    const resultBriefing = { debugProjectList: briefing.name, debugProjectListUrl: briefing.url };
+    const briefingKeys = body.debugProjectListIds?.length
+      ? body.debugProjectListIds
+      : body.debugProjectListId
+        ? [body.debugProjectListId]
+        : [];
+    if (!briefingKeys.length) throw new BadRequestException('请选择调试交底资料');
+    const briefings = Array.from(new Set(briefingKeys)).map((key) => {
+      const file = briefingFilesFor('debugging').find((item) => item.id === key);
+      if (!file) throw new BadRequestException('调试交底资料选项无效，请重新选择');
+      return file;
+    });
+    const resultBriefing = {
+      debugProjectList: briefings.map((briefing) => briefing.name).join('、'),
+      debugProjectListUrl: briefings.length === 1 ? briefings[0].url : '',
+      debugProjectLists: briefings.map((briefing) => ({ name: briefing.name, url: briefing.url })),
+    };
     let transferResult: { reassigned: boolean; oldMessageId?: string } = { reassigned: false };
     const person = await this.db.transaction(async tx => {
       const person = await this.requireExternalAssignee(body.staffId, tx);
-      transferResult = await this.applyAssignment(tx, row, person, user, 'debugging_external_transfer_completed', briefing);
+      transferResult = await this.applyAssignment(tx, row, person, user, 'debugging_external_transfer_completed', briefings);
       const completed = await this.notifications.completeExternalTransfer(tx, current, person.name, resultBriefing);
       if (!completed.length) throw new ConflictException('转派待办已变更，请刷新后重试');
       return person;
@@ -305,6 +337,7 @@ export class DebuggingTransferService {
     return {
       staffId: person.id, assigneeName: person.name, preparationRequired,
       ...(preparationRequired ? {} : { executionUrl: debugExecutionUrl(id) }), ...resultBriefing,
+      debugProjectListItems: resultBriefing.debugProjectLists,
     };
   }
 }

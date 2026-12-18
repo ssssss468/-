@@ -110,6 +110,23 @@ export const deliveryFieldValuesSchema = z
     /** 服务商确认页填写的「调试交底资料」（2026-12-15 由「调试项目清单」改名，存储键不变；选了调试服务商才填写，单选）。 */
     debugProjectList: z.string().trim().max(200).default(''),
     debugProjectListUrl: z.union([z.url({ protocol: /^https?$/ }).max(3000), z.literal('')]).default(''),
+    /** 外部调试转派填写的「调试交底资料」多选清单（2026-12-18 起支持多选；旧单值字段保留读取历史工单）。 */
+    debugProjectLists: z
+      .array(
+        z
+          .object({
+            name: z.string().trim().min(1).max(200),
+            url: z
+              .string()
+              .trim()
+              .min(1)
+              .max(3000)
+              .refine((value: string) => /^https?:\/\//i.test(value), '交底资料链接格式不正确'),
+          })
+          .strict(),
+      )
+      .max(20)
+      .default([]),
     /** 协助调试服务商：在工单调试执行页指派后回填工单并通知本人；与调试服务商并行，不改变调试服务商语义。 */
     assistDebugStaffId: optionalId.default(''),
     /** 服务商确认页填写的「施工清单」飞书在线文档链接，点击可直接查看。 */
@@ -393,6 +410,21 @@ export function resolveConstructionBriefingFiles(values: {
   if (selected.length) return selected;
   const name = values.constructionProjectList?.trim() ?? '';
   const rawUrl = values.constructionProjectListUrl?.trim() ?? '';
+  const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
+  if (!name && !url) return [];
+  return [{ name: name || '点击查看文档', url }];
+}
+
+/** 调试交底资料读取：优先多选清单，历史工单回退旧单值字段。 */
+export function resolveDebugBriefingFiles(values: {
+  debugProjectList?: string | null;
+  debugProjectListUrl?: string | null;
+  debugProjectLists?: BriefingFileRef[] | null;
+}): BriefingFileRef[] {
+  const selected = (values.debugProjectLists ?? []).filter((item) => item.name.trim());
+  if (selected.length) return selected;
+  const name = values.debugProjectList?.trim() ?? '';
+  const rawUrl = values.debugProjectListUrl?.trim() ?? '';
   const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : '';
   if (!name && !url) return [];
   return [{ name: name || '点击查看文档', url }];

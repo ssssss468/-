@@ -1,10 +1,12 @@
 export type DebugTransferPerson = { id: string; name: string };
 export type DebugTransferBriefing = { id: string; name: string; url: string };
+export type DebugTransferBriefingItem = { name: string; url: string };
 
 export type ExternalDebugTransferInput = {
   staffId: string;
   revision: number;
-  debugProjectListId: string;
+  /** 调试交底资料多选 id 列表（旧客户端单值字段 debugProjectListId 仍兼容）。 */
+  debugProjectListIds: string[];
 };
 
 export type ExternalDebugTransferResult = {
@@ -14,6 +16,7 @@ export type ExternalDebugTransferResult = {
   preparationRequired?: boolean;
   debugProjectList: string;
   debugProjectListUrl: string;
+  debugProjectListItems?: DebugTransferBriefingItem[];
 };
 
 export type DebugTransferDocument = {
@@ -36,9 +39,11 @@ export type ExternalDebugTransferDocument = {
   debugRequirement: string | null;
   debugProjectList: string | null;
   debugProjectListUrl: string | null;
+  debugProjectListItems: DebugTransferBriefingItem[];
   revision: number;
   projectListOptions: readonly DebugTransferBriefing[];
-  selectedDebugProjectListId: string | null;
+  /** 待办已登记的调试交底资料在有效目录中匹配到的 id（多选回显）。 */
+  selectedDebugProjectListIds: string[];
   briefingReselectRequired: boolean;
   state: 'pending' | 'completed' | 'expired';
   options: DebugTransferPerson[];

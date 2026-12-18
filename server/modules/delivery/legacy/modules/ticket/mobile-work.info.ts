@@ -3,6 +3,7 @@ import { constructionStateSchema } from '@shared/delivery-source/construction-ex
 import {
   ACCEPTANCE_REQUIREMENT_LABELS,
   resolveConstructionBriefingFiles,
+  resolveDebugBriefingFiles,
   type DeliveryFieldDocument,
 } from '@shared/delivery-source/delivery-fields';
 import type { DebuggingState } from '@shared/delivery-source/debugging-execution';
@@ -104,6 +105,7 @@ export function mobileWorkInfo(
     constructionProjectLists: resolveConstructionBriefingFiles(values),
     debugProjectListUrl: values.debugProjectListUrl || null,
     debugProjectList: values.debugProjectList || null,
+    debugProjectLists: resolveDebugBriefingFiles(values),
     subsystems: doc.subsystems.map(({ name }) => name),
     subsystemDetails: doc.subsystems.map(({ id, name, number, softwareSystem, parkcode, sourceParkcode, systemSoftware }) => ({
       id, name, number, softwareSystem, parkcode, sourceParkcode, systemSoftware,

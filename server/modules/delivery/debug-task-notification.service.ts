@@ -35,7 +35,11 @@ export type ExternalDebugTransfer = {
   chatId?: string;
   assigneeName?: string;
   /** 本次外部转派完成时的资料快照；旧待办没有此字段，不用当前工单猜填。 */
-  briefing?: { debugProjectList: string; debugProjectListUrl: string };
+  briefing?: {
+    debugProjectList?: string;
+    debugProjectListUrl?: string;
+    debugProjectLists?: { name: string; url: string }[];
+  };
 };
 type Job = {
   ticketId: string; staffId: string; operator: string;
