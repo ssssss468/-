@@ -21,6 +21,9 @@ function statusRank(row: BusinessRecord): number {
   if (status === '当前有效') return 0;
   return !status || status === '待核实' || status === '日期异常' ? 1 : 2;
 }
+function isProjectAdmin(row: BusinessRecord): boolean {
+  return row.values['客户项目管理员'] === true;
+}
 function fieldText(row: BusinessRecord, field: string): string {
   const value = display(row, field);
   return value === '—' ? '' : value;
@@ -67,7 +70,7 @@ export default function ProjectPeoplePanel({ operators, contacts, linkArchives, 
   }
 
   const contactList = (rows: BusinessRecord[], showOperator = false) => {
-    const ordered = [...rows].sort((a, b) => Number(b.values['主要联系人'] === true) - Number(a.values['主要联系人'] === true));
+    const ordered = [...rows].sort((a, b) => Number(isProjectAdmin(b)) - Number(isProjectAdmin(a)));
     const list = (items: BusinessRecord[]) => (
       <ul className="people-contact-list">
         {items.map(row => {
@@ -77,7 +80,7 @@ export default function ProjectPeoplePanel({ operators, contacts, linkArchives, 
           return <li key={row.id} className="people-contact-row">
             <div className="people-contact-name">
               <strong><ArchiveName row={row} contact enabled={linkArchives} /></strong>
-              {row.values['主要联系人'] === true && <span className="primary-tag">主要联系人</span>}
+              {isProjectAdmin(row) && <span className="primary-tag">客户项目管理员</span>}
             </div>
             <span>{fieldText(row, '项目职责') || '—'}</span>
             <span className="people-phone">
@@ -101,7 +104,7 @@ export default function ProjectPeoplePanel({ operators, contacts, linkArchives, 
     const historical = ordered.filter(row => statusRank(row) === 2);
     return <>
       {active.length > 0 && list(active)}
-      {pending.length > 0 && <details className="people-contact-fold" open={!active.length}>
+      {pending.length > 0 && <details className="people-contact-fold" open={!active.length || pending.some(isProjectAdmin)}>
         <summary>待核实 <span>{pending.length} 位</span></summary>
         {list(pending)}
       </details>}
