@@ -261,20 +261,138 @@ function cleanStaleDist() {
   }
 }
 
+// Exact SemVer, including prerelease and build metadata. Tags and ranges use the CLI.
+const SEMVER_NUMBER = '(?:0|[1-9][0-9]*)';
+const SEMVER_PRERELEASE = '(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)';
+const EXACT_PLUGIN_VERSION = new RegExp(
+  '^' +
+    SEMVER_NUMBER +
+    '\\.' +
+    SEMVER_NUMBER +
+    '\\.' +
+    SEMVER_NUMBER +
+    '(?:-' +
+    SEMVER_PRERELEASE +
+    '(?:\\.' +
+    SEMVER_PRERELEASE +
+    ')*)?' +
+    '(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$'
+);
+const PLUGIN_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/i;
+
+function getActionPluginInitDecision() {
+  let manifest;
+  try {
+    manifest = JSON.parse(
+      fs.readFileSync(path.join(PROJECT_ROOT, 'package.json'), 'utf8')
+    );
+  } catch {
+    return {
+      skip: false,
+      reason: 'project_manifest_unreadable',
+      pluginCount: null,
+    };
+  }
+
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    return {
+      skip: false,
+      reason: 'invalid_project_manifest',
+      pluginCount: null,
+    };
+  }
+  const plugins = manifest.actionPlugins ?? {};
+  if (typeof plugins !== 'object' || Array.isArray(plugins)) {
+    return { skip: false, reason: 'invalid_plugin_config', pluginCount: null };
+  }
+
+  const entries = Object.entries(plugins);
+  const pluginCount = entries.length;
+  for (const [name, version] of entries) {
+    if (name.trim() !== name || !PLUGIN_NAME.test(name)) {
+      return { skip: false, reason: 'invalid_plugin_name', pluginCount };
+    }
+    if (
+      typeof version !== 'string' ||
+      version.trim() !== version ||
+      !EXACT_PLUGIN_VERSION.test(version)
+    ) {
+      return { skip: false, reason: 'non_exact_version', pluginCount };
+    }
+
+    // Follow the CLI's installation layout and require an exact version match.
+    const installedManifest = path.join(
+      PROJECT_ROOT,
+      'node_modules',
+      name,
+      'package.json'
+    );
+    let installedVersion;
+    try {
+      installedVersion = JSON.parse(
+        fs.readFileSync(installedManifest, 'utf8')
+      ).version;
+    } catch (error) {
+      const reason =
+        error.code === 'ENOENT'
+          ? 'plugin_missing'
+          : 'plugin_manifest_unreadable';
+      return { skip: false, reason, pluginCount };
+    }
+    if (installedVersion !== version) {
+      return { skip: false, reason: 'version_mismatch', pluginCount };
+    }
+  }
+
+  return {
+    skip: true,
+    reason: pluginCount === 0 ? 'no_plugins' : 'versions_match',
+    pluginCount,
+  };
+}
+
+function initActionPlugins() {
+  const startTime = Date.now();
+  const { skip, reason, pluginCount } = getActionPluginInitDecision();
+  let status = 'skipped';
+
+  if (!skip) {
+    writeOutput('\n🔌 Initializing action plugins...\n');
+    try {
+      execSync('fullstack-cli action-plugin init', {
+        cwd: PROJECT_ROOT,
+        stdio: 'inherit',
+      });
+      status = 'succeeded';
+      writeOutput('✅ Action plugins initialized\n\n');
+    } catch {
+      status = 'failed';
+      writeOutput(
+        '⚠️  Action plugin initialization failed, continuing anyway...\n\n'
+      );
+    }
+  }
+
+  logEvent(
+    status === 'failed' ? 'WARN' : 'INFO',
+    'action-plugin-init',
+    JSON.stringify({
+      mode: skip ? 'fast-skip' : 'cli',
+      reason,
+      plugin_count: pluginCount,
+      status,
+      duration_ms: Date.now() - startTime,
+    })
+  );
+}
+
 // ── Main ──────────────────────────────────────────────────────────────────────
 async function main() {
   logEvent('INFO', 'main', '========== Dev session started ==========');
 
   cleanStaleDist();
 
-  // Initialize action plugins
-  writeOutput('\n🔌 Initializing action plugins...\n');
-  try {
-    execSync('fullstack-cli action-plugin init', { cwd: PROJECT_ROOT, stdio: 'inherit' });
-    writeOutput('✅ Action plugins initialized\n\n');
-  } catch {
-    writeOutput('⚠️  Action plugin initialization failed, continuing anyway...\n\n');
-  }
+  initActionPlugins();
 
   // Start server and client
   const serverPromise = startProcess({

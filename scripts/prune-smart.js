@@ -111,10 +111,25 @@ function removeDir(dir) {
   }
 }
 
+// 仅过滤依赖目录中的声明文件和代码 sourcemap。
+const STRIPPABLE_FILE = /(?:\.d\.[cm]?ts(?:\.map)?|\.[cm]?js\.map)$/;
+const STRIPPABLE_PACKAGES = new Set([
+  '@larksuiteoapi/node-sdk',
+  'drizzle-orm',
+  'swagger-ui-dist',
+  '@opentelemetry/semantic-conventions',
+  'libphonenumber-js',
+  '@hey-api/openapi-ts',
+  'zod',
+  'class-validator',
+  '@modelcontextprotocol/sdk',
+  'rxjs',
+]);
+
 /**
  * 递归复制目录（优化版：优先使用硬链接）
  */
-function copyDir(src, dest, stats = { hardLinks: 0, copies: 0 }) {
+function copyDir(src, dest, stats) {
   if (!fs.existsSync(dest)) {
     fs.mkdirSync(dest, { recursive: true });
   }
@@ -127,6 +142,9 @@ function copyDir(src, dest, stats = { hardLinks: 0, copies: 0 }) {
 
     if (entry.isDirectory()) {
       copyDir(srcPath, destPath, stats);
+    } else if (entry.isFile() && STRIPPABLE_FILE.test(entry.name) && STRIPPABLE_PACKAGES.has(extractPackageName(srcPath))) {
+      stats.skippedBytes += fs.statSync(srcPath).size;
+      stats.skippedFiles++;
     } else {
       try {
         // 优先使用硬链接（CI 环境中安全，速度快，节省空间）
@@ -148,7 +166,7 @@ function copyDir(src, dest, stats = { hardLinks: 0, copies: 0 }) {
  */
 function copyPackagesSelectively(packages, rootNodeModules, outNodeModules) {
   const copiedCount = { success: 0, failed: 0 };
-  const fileStats = { hardLinks: 0, copies: 0 };
+  const fileStats = { hardLinks: 0, copies: 0, skippedFiles: 0, skippedBytes: 0 };
 
   // 确保输出目录存在
   if (fs.existsSync(outNodeModules)) {
@@ -373,6 +391,7 @@ async function smartPrune() {
   console.log(`  失败:           ${copiedCount.failed} 个包`);
   console.log(`  硬链接文件:     ${fileStats.hardLinks} 个`);
   console.log(`  复制文件:       ${fileStats.copies} 个`);
+  console.log(`  跳过文件:       ${fileStats.skippedFiles} 个，${fileStats.skippedBytes} 字节`);
   console.log(`  分析耗时:       ${analyzeElapsed}ms`);
   console.log(`  复制耗时:       ${copyElapsed}ms`);
   console.log(`  总耗时:         ${totalElapsed}ms`);
