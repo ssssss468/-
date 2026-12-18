@@ -12,6 +12,12 @@
 - 目标 Base：艾服务｜项目与服务基础档案，token `BmOzb7BCTaqLOosyCTecMi2Enkh`（飞书域名 akeparking.feishu.cn）；同名 Base 有多份，以 token 为准不要凭标题猜
 - 线上（online）环境变量未配置，需要时单独 +env-set --environment online --yes
 
+## 金蝶 ERP 凭据与销售员电话取数
+
+- 2026-12-18 起 ERP 专用账号 99994（LoginByAppSecret 的 username）替换苏柳方个人账号；dev/online 均已通过 +env-set 配 ERP_K3CLOUD_USERNAME/APP_ID/APP_SECRET。旧个人账号对 BD_Empinfo/SEC_User 报"没有查看权限"
+- 销售员电话链路：合同 CRM_Contract.FSalerId → BD_Saler.FEmpNumber（员工编码）→ DB_Person.FNumber=编码 取 FMobile。99994 可读 DB_Person（有移动/固定电话字段）；BD_Empinfo、SEC_User 无权限不要再走这条路
+- salesPhone 落库在工单 source.salesPhone 与合同行 dly_contract.deliverySource.salesPhone（ensureLocal/ensure 接口回写）；只读详情 buildDeliveryReadonlyDetails 对工单快照缺值用 summary 兜底读合同行快照
+
 ## 内部调试人员被误判为外部服务商，调试准备补齐通知被取消
 
 - 现象：转派调试服务商后 queueResend/转派链路入队的 debug-info 补齐提醒直接 state=cancelled，调试服务商和项目负责人都收不到飞书推送
@@ -51,3 +57,10 @@
 - projectId 不再是前置：provider-assignment queue/complete/retryPending、construction/debug task notification 的 queueCurrent/send、H5 mobileTasks 全部去掉 !projectId 判定；subsystem-association 的「请先关联项目」仍保留（调试准备依赖项目）
 - 关联待办保留但不阻塞：grid-preparation job 允许在 pending_dispatch 办理；关联完成事务 alreadyInNode 保护——工单已在目标节点时只回填 projectId/字段，不重置 currentNode/status/handlerStaffId（否则已确认的施工服务商会被打回）
 - 无需施工工单仍走 pending_project 老链路（调试准备依赖 projectId）
+
+## server 端改完代码必须 npm run build:server 才生效
+
+- 现象：源码改完、type:check 通过，但接口报 `xxx is not a function`（dist 旧产物）
+- 根因：dev server 运行 dist/server 编译产物，不直接跑 ts 源码；改 server 代码后平台热重载不会自动重编 swc
+- 修复：改完跑 `npm run build:server`（只写 dist/server，不碰 dist/client 预览入口）；编译后 dev server 自动拾取重启，期间接口短暂 502 属正常
+- 另：swc 编译不允许 `||` 与 `??` 直接混用不加括号（如 `a || b ?? c`），必须 `(a || b) ?? c`
