@@ -8,13 +8,14 @@ import { ServiceCenterModule } from '../../../../service-center/service-center.m
 import { LicenseSubsystemSourceService } from './license-subsystem-source.service';
 import { LicenseFilesService } from './license-files.service';
 import { LicenseInputSourceService } from './license-input-source.service';
+import { LicenseApplicantDirectoryService } from './license-applicant-directory.service';
 import { LicenseServiceCompanyService } from './license-service-company.service';
 import { LicenseCloudChannelService } from './license-cloud-channel.service';
 import { DebugReadinessModule } from '../../../debug-readiness.module';
 @Module({
   imports: [HttpModule, ServiceCenterModule, DebugReadinessModule],
   controllers: [SubsystemController, LicenseController],
-  providers: [LicenseApprovalService, LicenseParkCodeBackfillService, LicenseSubsystemSourceService, LicenseFilesService, LicenseInputSourceService, LicenseServiceCompanyService, LicenseCloudChannelService],
+  providers: [LicenseApprovalService, LicenseParkCodeBackfillService, LicenseSubsystemSourceService, LicenseFilesService, LicenseInputSourceService, LicenseServiceCompanyService, LicenseCloudChannelService, LicenseApplicantDirectoryService],
 })
 export class SubsystemModule {
 }

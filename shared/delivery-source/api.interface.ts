@@ -562,6 +562,7 @@ export interface Staff {
   commonLocation: string | null;
   score: number | null;
   busyStatus: BusyStatus | null;
+  platformUserId: string | null;
   status: ActiveStatus;
 }
 

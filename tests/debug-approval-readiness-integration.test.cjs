@@ -63,7 +63,7 @@ function fixture(options = {}) {
     status: 'pending_debug_approval', dispatchMode: 'onsite', needConstruction: false,
     projectId: 'project-1', deliveryRevision: 3, updatedAt: new Date('2026-12-16T00:00:00Z'),
     createdAt: new Date('2026-12-16T00:00:00Z'),
-    deliveryFields: { subsystemIds: ['base:recMain'], debugStaffId: worker },
+    deliveryFields: { subsystemIds: ['base:recMain'], debugStaffId: worker, operatorInfo: '运营方/管理方' },
     constructionExecution: null,
     ...options.ticket,
   };
@@ -239,7 +239,7 @@ test('all associated targets must succeed; partial state can still validate its 
   license.applyPayload.parkcode_backfill.status = 'partial';
   const env = fixture({
     applications: [license], targetIds: ['recMain', 'recTwo'],
-    ticket: { deliveryFields: { subsystemIds: ['base:recMain', 'base:recTwo'] } },
+    ticket: { deliveryFields: { subsystemIds: ['base:recMain', 'base:recTwo'], operatorInfo: '运营方/管理方' } },
   });
   const result = await env.readiness.inspect(env.ticket);
   assert.equal(result.ready, false);
@@ -377,7 +377,7 @@ function waitingExecution() {
   current.row.dispatchMode = 'onsite';
   current.row.needConstruction = false;
   current.row.projectId = 'project-1';
-  current.row.deliveryFields = { ...clone(current.fieldDoc.values), subsystemIds: ['base:recMain'] };
+  current.row.deliveryFields = { ...clone(current.fieldDoc.values), subsystemIds: ['base:recMain'], operatorInfo: '运营方/管理方' };
   current.fieldDoc.values.subsystemIds = ['base:recMain'];
   const env = fixture({ applications: [], ticket: current.row });
   current.service.readinessService = env.readiness;
@@ -449,7 +449,7 @@ test('actual PC filtering, H5 list and H5 detail project the same waiting and re
   source.values = { ...source.values, ...env.ticket.deliveryFields };
   const mobile = new MobileWorkController(
     env.db, { actor: async () => worker }, support, { get: async () => clone(source) },
-    { plannedTask: async () => null, candidateIds: async () => [] },
+    { plannedTask: async () => null, plannedTasks: async () => new Map(), candidateIds: async () => [] },
     { state: async () => debuggingState.parse({}) }, env.readiness,
   );
   const request = { userContext: { userId: 'worker-platform', roles: [] } };

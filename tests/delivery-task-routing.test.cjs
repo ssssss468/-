@@ -32,7 +32,7 @@ function database(seed={}){
  return db;
 }
 function fixture({need=false,mode='remote',requirement='online',status='pending_subsystem',node='debugging'}={}){
- const row={id,ticketNo:'SC-UNIT',title:'通知单元夹具（非业务）',ticketType:'delivery',needConstruction:need,dispatchMode:mode,currentNode:node,status,projectId:'project',deliveryRevision:0,deliveryFields:readDeliveryFieldValues({debugStaffId:person,constructionStaffId:need?person:''}),createdBy:'operator',updatedAt:now()};
+ const row={id,ticketNo:'SC-UNIT',title:'通知单元夹具（非业务）',ticketType:'delivery',needConstruction:need,dispatchMode:mode,currentNode:node,status,projectId:'project',deliveryRevision:0,deliveryFields:readDeliveryFieldValues({debugStaffId:person,constructionStaffId:need?person:'',subsystemIds:['base:recFixture'],operatorInfo:'运营方/管理方'}),createdBy:'operator',updatedAt:now()};
  const db=database({dly_ticket:[row],dly_staff:[{id:person,name:'夹具执行人',status:'active',platformUserId:'1879439246345450'}]});
  const fields={get:async()=>({values:readDeliveryFieldValues(db.data.dly_ticket[0].deliveryFields),source:readContractDeliverySource({acceptanceRequirement:requirement}),projectName:'夹具项目'}),resolveManager:async()=>({staffId:person})};
  const calls=[],bot={associationCard:async(...args)=>{calls.push(args);return{message_id:'om_fixture'};}};
@@ -459,7 +459,7 @@ for (const node of ['construction', 'debugging']) {
  });
 }
 
-test('协助指派放开未关联项目和待派单，个人及群通知均发送，原工单阶段保持',async()=>{
+test('协助指派放开未关联项目和待派单，未齐先发准备卡再群派单，原工单阶段保持',async()=>{
  for(const status of ['pending_project','pending_dispatch']){
   const f=fixture({need:true,node:status==='pending_project'?null:'construction',status});f.row.projectId=null;
   const notifications=new DebugTaskNotificationService(f.db,f.bot,f.auth);
@@ -468,7 +468,8 @@ test('协助指派放开未关联项目和待派单，个人及群通知均发�
   await service.assist(id,{revision:0,staffId:person},'1879439246345450');
   assert.equal(f.row.status,status);assert.equal(f.row.projectId,null);assert.equal(f.row.deliveryFields.assistDebugStaffId,person);
   assert.deepEqual(mobileTasks(f.row,person).map(t=>t.id),['debugging']);assert.match(mobileTasks(f.row,person)[0].progress,/可查看工单/);assert.equal(mobileTasks(f.row,'unrelated').length,0);
-  assert.equal(JSON.parse(f.db.data.dly_sys_param[0].paramValue).state,'sent');assert.equal(f.calls.length,1);
+  assert.equal(JSON.parse(f.db.data.dly_sys_param[0].paramValue).state,'cancelled');assert.equal(f.calls.length,1);
+  assert.equal(f.calls[0][1].header.title.content,'交付工单：请补齐调试准备信息');
   const requestId='33333333-3333-4333-8333-333333333333';
   await service.triggerAssistDispatch(id,{revision:1,requestId},'1879439246345450');
   assert.equal(f.calls.length,2);assert.equal(f.calls[1][3],'chat_id');
@@ -488,4 +489,33 @@ test('协助不可办理时读取与提交返回相同具体原因，且无写�
   await assert.rejects(service.triggerAssistDispatch(id,{revision:0,requestId:'33333333-3333-4333-8333-333333333333'},'1879439246345450'),e=>e.message===info.assistBlockedReason);
   assert.equal(f.calls.length,0);assert.equal(f.db.data.dly_sys_param.length,0);assert.equal(f.row.deliveryRevision,0);
  }
+});
+
+test('验收列表批量计算与原单项计划一致，不读取完整资料且同地址只匹配一次',async()=>{
+ const f=fixture({requirement:'offline_customer'});f.db.data.dly_contract=[];
+ f.row.deliveryFields.manualSource=readContractDeliverySource({acceptanceRequirement:'offline_customer'});
+ Object.assign(f.row.deliveryFields,{province:'广东省',city:'深圳市',district:'南山区',town:'粤海街道'});
+ let fullReads=0,managerReads=0;
+ f.fields.resolveManager=async()=>{managerReads++;return {staffId:person};};
+ const original=f.fields.get;f.fields.get=async()=>{fullReads++;return original();};
+ const user='1879439246345450';const expected=await f.acceptance.plannedTask(id,user);
+ fullReads=0;managerReads=0;
+ const rows=Array.from({length:12},(_,index)=>({...f.row,id:index?'other-'+index:id}));
+ const batch=await f.acceptance.plannedTasks(rows,user);
+ assert.equal(batch.size,12);assert.deepEqual(batch.get(id),expected);assert.equal(fullReads,0);assert.equal(managerReads,1);
+ const saved={...expected,userId:'someone-else',staffId:'another-staff',state:'pending'};
+ f.db.data.dly_sys_param.push({paramKey:'delivery-acceptance-task:'+id,paramValue:JSON.stringify(saved)});
+ assert.equal((await f.acceptance.plannedTasks([f.row],user)).size,0,'历史正式指派不得被当前计划覆盖');
+ f.db.data.dly_sys_param[0].paramValue=JSON.stringify({...saved,userId:user,staffId:person,state:'complete'});
+ assert.equal((await f.acceptance.plannedTasks([f.row],user)).get(id).complete,true);
+ assert.equal((await f.acceptance.plannedTasks([f.row],'aiservice-employee:'+person)).get(id).complete,true);
+ f.row.status='pending_project';assert.equal((await f.acceptance.plannedTasks([f.row],user)).size,0);
+});
+test('验收批量投影使用合同来源及手动来源优先，其他用户无任务',async()=>{
+ const f=fixture();f.db.data.dly_contract=[{id:'contract',deliverySource:readContractDeliverySource({acceptanceRequirement:'online'})}];f.row.contractId='contract';
+ f.fields.get=async()=>{throw Error('不应读取完整工单');};
+ assert.equal((await f.acceptance.plannedTasks([f.row],'1879439246345450')).size,1);
+ assert.equal((await f.acceptance.plannedTasks([f.row],'other')).size,0);
+ f.row.deliveryFields.manualSource=readContractDeliverySource({acceptanceRequirement:'none'});
+ assert.equal((await f.acceptance.plannedTasks([f.row],'1879439246345450')).size,0);
 });

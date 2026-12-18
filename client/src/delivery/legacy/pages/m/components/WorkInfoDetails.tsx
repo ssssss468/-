@@ -18,7 +18,7 @@ interface WorkDetails {
   context: { title: string; status: string; currentNode: DeliveryNode | null };
 }
 
-export default function WorkInfoDetails({ work, compact = false }: { work: WorkDetails; compact?: boolean }) {
+export default function WorkInfoDetails({ work, compact = false, showRecords = true }: { work: WorkDetails; compact?: boolean; showRecords?: boolean }) {
   const { info, context } = work;
   const rows: [string, ReactNode][] = [
     ['工单号', work.ticketNo],
@@ -91,7 +91,13 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
         <h3 className="font-medium">物料清单</h3>
         {info.materialRows.map((row, index) => <div key={index} className="whitespace-pre-wrap break-words text-sm">{row.serviceMaterialCode || '—'}　{row.materialList || '—'}</div>)}
       </section>}
-      <section className="space-y-3 border-t pt-4">
+      {showRecords && <WorkSubmissionRecords info={info} />}
+    </section>
+  );
+}
+
+export function WorkSubmissionRecords({ info }: { info?: MobileWorkInfo }) {
+  return <section aria-label="已提交记录" className="space-y-3 border-t pt-4">
         <h3 className="font-medium">已提交记录</h3>
         {info?.records?.length ? (
           <ul className="space-y-3">
@@ -108,7 +114,5 @@ export default function WorkInfoDetails({ work, compact = false }: { work: WorkD
             ))}
           </ul>
         ) : <p className="text-sm text-muted-foreground">暂无已提交记录</p>}
-      </section>
-    </section>
-  );
+      </section>;
 }

@@ -8,6 +8,7 @@ import { getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source
 import type { DebugTransferDocument, DebugTransferBriefing, ExternalDebugTransferDocument, ExternalDebugTransferResult } from '@shared/delivery-source/debugging-transfer';
 import { briefingFilesFor } from '../../../briefing-files.config';
 import { DebugTaskNotificationService, debugExecutionUrl } from '../../../debug-task-notification.service';
+import { isDebugPreparationComplete, isExternalDebugStaff } from '../../../debug-preparation';
 import { DeliveryBotService } from '../../../delivery-bot.service';
 import { ProviderAssignmentService } from '../../../provider-assignment.service';
 import { staff, ticket, ticketLog } from '../../database/schema';
@@ -74,9 +75,8 @@ export class DebuggingTransferService {
       .orderBy(staff.name);
   }
   private async externalTargetOptions() {
-    return (await this.providers.eligibleExternalStaff())
-      .filter(person => !person.unavailableReason)
-      .map(({ id, name }) => ({ id, name }));
+    // 与施工服务商转派使用同一批服务商联系人选项；不因飞书账号绑定状态隐藏联系人。
+    return (await this.providers.eligibleExternalStaff()).map(({ id, name }) => ({ id, name }));
   }
   private async requireExternalAssignee(id: string, tx: PostgresJsDatabase) {
     const current = await this.providers.resolveExternalStaff(id);
@@ -95,7 +95,7 @@ export class DebuggingTransferService {
       ticketId: id, ticketNo: allowed ? row.ticketNo : '', title: allowed ? row.title : '',
       revision: row.deliveryRevision ?? 0, canTransfer: allowed,
       reason,
-      internalOptions: allowed ? (await this.targetOptions(internalTypes, true)).filter(person => person.id !== currentStaff) : [],
+      internalOptions: allowed ? await this.targetOptions(internalTypes, true) : [],
       externalState: job && job.state !== 'completed' && job.state !== 'cancelled' ? job.state : null,
     };
   }
@@ -129,8 +129,10 @@ export class DebuggingTransferService {
     briefing?: DebugTransferBriefing,
   ) {
     const fields = readDeliveryFieldValues(row.deliveryFields);
-    if (fields.debugStaffId === person.id) throw new BadRequestException('请选择新的调试服务商');
     const sourceStaffId = fields.debugStaffId;
+    const preparationTargetId = isExternalDebugStaff(person)
+      ? fields.projectManagerStaffId
+      : person.id;
     await this.updateTicket(tx, row, operator, {
       deliveryFields: {
         ...fields, debugStaffId: person.id,
@@ -138,12 +140,18 @@ export class DebuggingTransferService {
       },
       ...(row.currentNode === 'debugging' ? { handlerStaffId: person.id } : {}),
     });
-    if (person.platformUserId) await this.notifications.enqueueTransfer(tx, row.id, person.id, operator);
+    if (isDebugPreparationComplete(row) && person.platformUserId) {
+      await this.notifications.enqueueTransfer(tx, row.id, person.id, operator);
+    } else if (!isDebugPreparationComplete(row) && preparationTargetId) {
+      await this.notifications.enqueuePreparation(tx, row.id, preparationTargetId, operator, (row.deliveryRevision ?? 0) + 1);
+    }
     await tx.insert(ticketLog).values({
       ticketId: row.id, action, operator,
       content: '调试服务商由 ' + (sourceStaffId || '未指定') + ' 转派给 ' + person.name + '（' + person.id + '）' +
         (briefing ? '，调试交底资料：' + briefing.name + '（' + briefing.url + '）' : '') +
-        (person.platformUserId ? '，任务通知已排队' : '，由施工组转交执行工单链接'),
+        (isDebugPreparationComplete(row)
+          ? person.platformUserId ? '，任务通知已排队' : '，由施工组转交执行工单链接'
+          : preparationTargetId ? '，调试准备补齐通知已排队' : '，缺少可通知的调试准备填写目标'),
     });
   }
 
@@ -218,7 +226,8 @@ export class DebuggingTransferService {
       briefingReselectRequired: pending && !!(values.debugProjectList || values.debugProjectListUrl) && !selected,
       state: complete ? 'completed' : pending ? 'pending' : 'expired',
       options: pending ? await this.externalTargetOptions() : [],
-      ...(complete ? { assigneeName: current.transfer.assigneeName, executionUrl: debugExecutionUrl(id) } : {}),
+      ...(complete ? { assigneeName: current.transfer.assigneeName, preparationRequired: !isDebugPreparationComplete(row) } : {}),
+      ...(complete && isDebugPreparationComplete(row) ? { executionUrl: debugExecutionUrl(id) } : {}),
     };
   }
 
@@ -241,6 +250,10 @@ export class DebuggingTransferService {
       return person;
     });
     await this.notifications.deliver(id);
-    return { staffId: person.id, assigneeName: person.name, executionUrl: debugExecutionUrl(id), ...resultBriefing };
+    const preparationRequired = !isDebugPreparationComplete(row);
+    return {
+      staffId: person.id, assigneeName: person.name, preparationRequired,
+      ...(preparationRequired ? {} : { executionUrl: debugExecutionUrl(id) }), ...resultBriefing,
+    };
   }
 }

@@ -1,0 +1,48 @@
+{
+  "ok": true,
+  "identity": "user",
+  "data": {
+    "has_more": true,
+    "next_page_token": "eyJsYXN0Q3JlYXRlZEF0IjoxNzk3NTExNDY0MDAwLCJsYXN0SUQiOjc3MjAyNTI4OTE0MDc0Njk4MDB9",
+    "releases": [
+      {
+        "created_at": "1797519531000",
+        "creator": {
+          "email": "suliufang@akeparking.cn",
+          "username": "苏柳方"
+        },
+        "release_id": "7720287355425590208",
+        "status": "finished",
+        "updated_at": "1797519596000"
+      },
+      {
+        "created_at": "1797511707000",
+        "creator": {
+          "email": "suliufang@akeparking.cn",
+          "username": "苏柳方"
+        },
+        "release_id": "7720253903988182275",
+        "status": "finished",
+        "updated_at": "1797511790000"
+      },
+      {
+        "created_at": "1797511464000",
+        "creator": {
+          "email": "suliufang@akeparking.cn",
+          "username": "苏柳方"
+        },
+        "release_id": "7720252891407469800",
+        "status": "finished",
+        "updated_at": "1797511540000"
+      }
+    ]
+  },
+  "_notice": {
+    "update": {
+      "command": "lark-cli update",
+      "current": "1.0.100",
+      "latest": "1.0.101",
+      "message": "lark-cli 1.0.101 available, current 1.0.100, run: lark-cli update"
+    }
+  }
+}

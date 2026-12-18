@@ -423,7 +423,6 @@ export default function LicensePage() {
         title={mode + '软件授权申请'}
         width={960}
         onCancel={closeDetail}
-        footer={<Button onClick={closeDetail}>关闭</Button>}
       >
         {mode === '授权' ? (
           detail.id
@@ -522,7 +521,7 @@ export default function LicensePage() {
             })()}
             <Descriptions className="mt-3" bordered column={2} items={[
               ['check_func', '申请功能'], ['other_func_name', '其他申请功能'],
-              ['applicant_organization', '申请人所属部门/单位'], ['applicant_phone', '申请人联系方式'],
+              ['applicant_department_name', '申请人部门'], ['applicant_phone', '申请人联系方式'],
               ['contract_pro_name', 'ERP项目名'], ['contract_customer', '合同客户'],
               ['pro_sno', '项目编号'], ['pro_serial', '项目序列号'],
               ['valid_days', '有效天数'], ['develop_environment', '开发环境'],

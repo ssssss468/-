@@ -76,7 +76,7 @@ function database(seed) {
 }
 function fixture(requirement='online') {
   const row = {id,ticketNo:'SC-ISOLATED',title:'隔离通知回归',ticketType:'delivery',projectId:'project',status:'pending_acceptance',currentNode:'acceptance',
-    dispatchMode:'onsite',deliveryRevision:7,createdBy:user,updatedBy:user,deliveryFields:readDeliveryFieldValues({constructionStaffId:staffId,debugStaffId:staffId,projectManagerStaffId:staffId})};
+    dispatchMode:'onsite',deliveryRevision:7,createdBy:user,updatedBy:user,deliveryFields:readDeliveryFieldValues({constructionStaffId:staffId,debugStaffId:staffId,projectManagerStaffId:staffId,subsystemIds:['base:recFixture'],operatorInfo:'运营方/管理方'})};
   const db = database({dly_ticket:[row],dly_staff:[{id:staffId,status:'active',name:'苏柳方',platformUserId:user}]});
   const fields = {get:async()=>({values:row.deliveryFields,source:{acceptanceRequirement:requirement},projectName:'隔离项目'}),resolveManager:async()=>({staffId})};
   const calls=[],authCalls=[];

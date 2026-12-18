@@ -24,8 +24,8 @@ const clickNode = label => page.evaluate(label => {
 }, label);
 
 await go('construction-submitted');
-await waitText('施工执行情况');
-await waitText('施工资料已提交');
+await assert.equal(await page.evaluate(() => document.body.innerText.includes('施工执行情况')), false);
+await assert.equal(await page.evaluate(() => document.body.innerText.includes('施工资料已提交')), false);
 assert.match(await text(), /签到已完成/);
 assert.match(await text(), /现场全景照\.png/);
 assert.match(await text(), /施工检查清单\.pdf/);
@@ -47,7 +47,7 @@ results.push('施工已提交：共用H5组件、资料/提交记录/两次审�
 
 await clean();
 await go('construction-in-progress');
-await waitText('当前施工资料仅可查看');
+await assert.equal(await page.evaluate(() => document.body.innerText.includes('当前施工资料仅可查看')), false);
 assert.match(await text(), /签到已完成/);
 assert.match(await text(), /施工前现场现状图/);
 assert.equal(await page.evaluate(() => window.checkinMounts), 0);
@@ -59,7 +59,7 @@ results.push('施工执行中：签到与节点资料可见，无办理动作或
 
 await clean();
 await go('construction-not-started');
-await waitText('施工执行情况');
+await assert.equal(await page.evaluate(() => document.body.innerText.includes('施工执行情况')), false);
 await waitText('尚未预约');
 assert.match(await text(), /预约上门未完成/);
 assert.equal(await page.evaluate(() => window.gets.some(url => url.includes('/construction/tickets/'))), true);
@@ -86,17 +86,35 @@ results.push('施工加载失败：权限错误可区分并保留重试');
 await clean();
 await go('debugging-completed');
 await waitText('调试执行情况');
+await waitText('协助调试');
+await waitText('2026-12-17 09:00—10:30');
+await waitText('协助人员');
 await waitText('调试回单已提交');
 assert.match(await text(), /历次执行记录（2）/);
 assert.match(await text(), /第一次签到照片\.png/);
 assert.match(await text(), /第一次签退照片\.png/);
+const debugGroup = await page.evaluate(() => {
+  const sections = [...document.querySelectorAll('section')];
+  const debug = sections.find(section => section.querySelector('h3')?.textContent === '调试');
+  const assist = sections.find(section => section.querySelector('h3')?.textContent === '协助调试');
+  return {
+    debug: debug?.textContent ?? '',
+    assist: assist?.textContent ?? '',
+    debugHasAssistHours: debug?.textContent.includes('2026-12-17 09:00—10:30') ?? false,
+    assistHasMainRecord: assist?.textContent.includes('保存调试草稿') ?? false,
+  };
+});
+assert.equal(debugGroup.debugHasAssistHours, false);
+assert.equal(debugGroup.assistHasMainRecord, false);
+assert.match(debugGroup.debug, /调试回单已提交/);
+assert.match(debugGroup.assist, /2026-12-17 09:00—10:30/);
 await clickNode('回程打卡');
 await waitText('已打卡');
 assert.match(await text(), /回程打卡（回到驻点）/);
 assert.equal(await page.evaluate(() => [...document.querySelectorAll('input[type=file]')].length), 0);
 assert.equal(await posts(), 0);
 assert.equal(await puts(), 0);
-results.push('调试完成：多次到访、签到签退附件、回程打卡历史可见，无办理动作');
+results.push('调试完成：调试与协助调试分组、主调试记录与协助工时隔离、附件可见，无办理动作');
 
 await go('debugging-returned');
 await waitText('审核退回：现场核查资料不合格');
@@ -162,7 +180,7 @@ results.push('验收无权限：接口403显示错误，不降级成空态或提
 
 await page.cdp('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
 await go('construction-submitted');
-await waitText('施工执行情况');
+await assert.equal(await page.evaluate(() => document.body.innerText.includes('施工执行情况')), false);
 assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
 results.push('375px窄屏：施工共用组件无横向溢出');
 const { fileURLToPath } = await import('node:url');

@@ -1,0 +1,534 @@
+{
+  "checks": [
+    "真实交付编辑器PUT保存，版本递增，刷新保留修改",
+    "已完成和取消工单同样可打开并使用编辑器保存",
+    "勘察与售后使用真实通用编辑器保存并刷新回读",
+    "关键字通过服务端筛选命中其他页的工单",
+    "320宽度列表与编辑页无横向溢出",
+    "390宽度列表与编辑页无横向溢出",
+    "430宽度列表与编辑页无横向溢出",
+    "1280宽度列表与编辑页无横向溢出",
+    "撤销管理员后列表立即清空，强行访问管理读取与保存均403",
+    "管理员原施工执行卡继续读取本人任务接口"
+  ],
+  "writes": [
+    {
+      "id": "11111111-1111-4111-8111-000000000001",
+      "method": "PUT"
+    },
+    {
+      "id": "11111111-1111-4111-8111-000000000004",
+      "method": "PUT"
+    },
+    {
+      "id": "11111111-1111-4111-8111-000000000005",
+      "method": "PUT"
+    },
+    {
+      "id": "11111111-1111-4111-8111-000000000002",
+      "method": "POST"
+    },
+    {
+      "id": "11111111-1111-4111-8111-000000000003",
+      "method": "POST"
+    }
+  ],
+  "traffic": [
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets",
+      "query": {
+        "keyword": "",
+        "page": "1",
+        "pageSize": "25"
+      },
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets",
+      "query": {
+        "keyword": "",
+        "page": "2",
+        "pageSize": "25"
+      },
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000026",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/delivery/tickets/11111111-1111-4111-8111-000000000026/fields",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets",
+      "query": {
+        "keyword": "",
+        "page": "2",
+        "pageSize": "25"
+      },
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000001",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/delivery/tickets/11111111-1111-4111-8111-000000000001/fields",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/delivery/tickets/11111111-1111-4111-8111-000000000001/fields",
+      "query": {},
+      "method": "PUT",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/delivery/tickets/11111111-1111-4111-8111-000000000001/fields",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000001",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000001",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/delivery/tickets/11111111-1111-4111-8111-000000000001/fields",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000004",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/delivery/tickets/11111111-1111-4111-8111-000000000004/fields",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/delivery/tickets/11111111-1111-4111-8111-000000000004/fields",
+      "query": {},
+      "method": "PUT",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/delivery/tickets/11111111-1111-4111-8111-000000000004/fields",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000004",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000005",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/delivery/tickets/11111111-1111-4111-8111-000000000005/fields",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/delivery/tickets/11111111-1111-4111-8111-000000000005/fields",
+      "query": {},
+      "method": "PUT",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/delivery/tickets/11111111-1111-4111-8111-000000000005/fields",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000005",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000002",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/archive/staffs/options",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000002/info",
+      "query": {},
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000002",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000002",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/archive/staffs/options",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000003",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/archive/staffs/options",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000003/info",
+      "query": {},
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000003",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000003",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/archive/staffs/options",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets",
+      "query": {
+        "keyword": "SC-TEST-31",
+        "page": "1",
+        "pageSize": "25"
+      },
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets",
+      "query": {
+        "keyword": "",
+        "page": "1",
+        "pageSize": "25"
+      },
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000001",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/delivery/tickets/11111111-1111-4111-8111-000000000001/fields",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets",
+      "query": {
+        "keyword": "",
+        "page": "1",
+        "pageSize": "25"
+      },
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000001",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/delivery/tickets/11111111-1111-4111-8111-000000000001/fields",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets",
+      "query": {
+        "keyword": "",
+        "page": "1",
+        "pageSize": "25"
+      },
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000001",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/delivery/tickets/11111111-1111-4111-8111-000000000001/fields",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets",
+      "query": {
+        "keyword": "",
+        "page": "1",
+        "pageSize": "25"
+      },
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets/11111111-1111-4111-8111-000000000001",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/delivery/tickets/11111111-1111-4111-8111-000000000001/fields",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets",
+      "query": {
+        "keyword": "",
+        "page": "1",
+        "pageSize": "25"
+      },
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets",
+      "query": {
+        "keyword": "",
+        "page": "1",
+        "pageSize": "25"
+      },
+      "method": "GET",
+      "status": 403
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/tickets",
+      "query": {},
+      "method": "GET",
+      "status": 403
+    },
+    {
+      "path": "/api/delivery-migrated/delivery/tickets/11111111-1111-4111-8111-000000000001/fields",
+      "query": {},
+      "method": "PUT",
+      "status": 403
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/context",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/api/delivery-migrated/mobile-work/11111111-1111-4111-8111-000000000001",
+      "query": {},
+      "method": "GET",
+      "status": 200
+    }
+  ]
+}

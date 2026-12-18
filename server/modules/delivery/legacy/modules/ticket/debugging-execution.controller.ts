@@ -7,6 +7,8 @@ const isManager=(req:Request)=>!!req.userContext.roles?.some(r=>MANAGER_ROLES.in
 @Controller(['api/delivery-migrated/debugging', 'openapi/employee/delivery-migrated/debugging']) @NeedLogin()
 export class DebuggingExecutionController {
  constructor(private readonly service:DebuggingExecutionService){}
+ @Get('tickets/:id/assist-work-hours') assistWork(@Param('id')id:string,@Req()req:Request){return this.service.assistWork(id,req.userContext.userId);}
+ @Post('tickets/:id/assist-work-hours') submitAssistWork(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.submitAssistWork(id,body,req.userContext.userId);}
  @Get('tickets/:id') get(@Param('id')id:string,@Req()req:Request){return this.service.get(id,req.userContext.userId);}
  @Get('tickets/:id/review') reviewInfo(@Param('id')id:string,@Req()req:Request){return this.service.reviewInfo(id,req.userContext.userId);}
  @Get('tickets/:id/review-execution') async reviewExecution(@Param('id')id:string,@Req()req:Request){return (await this.service.reviewInfo(id,req.userContext.userId)).execution;}

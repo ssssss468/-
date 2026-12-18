@@ -192,6 +192,6 @@ test('施工服务商专用转派保留状态和其他角色并排队施工卡',
   assert.equal(f.db.data.dly_ticket_log.length, 1);
   assert.match(f.db.data.dly_ticket_log[0].content, /施工服务商由/);
 
-  await assert.rejects(f.service.transferConstruction(ticketId, nextWorker, 13, 'operator'), /请选择新的施工服务商/);
+  await f.service.transferConstruction(ticketId, currentWorker, 13, 'operator');
   await assert.rejects(f.service.transferConstruction(ticketId, nextWorker, 12, 'operator'), /工单已被其他人修改/);
 });

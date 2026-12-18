@@ -9,7 +9,7 @@ import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 
 export default function DebuggingTransferActions({ ticketId, refresh, blocked = false }: { ticketId: string; refresh: () => Promise<void>; blocked?: boolean }) {
   const [staffId, setStaffId] = useState('');
-  const [showExternal, setShowExternal] = useState(false);
+  const [direction, setDirection] = useState<'internal' | 'external' | ''>('');
   const cache = useQueryClient();
   const url = '/api/delivery-migrated/debugging/tickets/' + ticketId + '/transfer';
   const queryKey = ['debugging-transfer', ticketId];
@@ -26,7 +26,7 @@ export default function DebuggingTransferActions({ ticketId, refresh, blocked = 
     },
     onSuccess: async direction => {
       setStaffId('');
-      setShowExternal(false);
+      setDirection('');
       toast.success(direction === 'internal' ? '调试服务商已变更，任务通知已提交' : '外部转派申请已提交');
       await Promise.all([
         refresh(),
@@ -54,7 +54,14 @@ export default function DebuggingTransferActions({ ticketId, refresh, blocked = 
     externalStatus ? '外部转派通知正在发送' : '';
   return <div className="space-y-3 border-t pt-3">
     <h4 className="text-sm font-semibold">调试转派</h4>
-    <label className="block space-y-1 text-sm">
+    <fieldset className="space-y-2" disabled={blocked || command.isPending}>
+      <legend className="text-sm font-medium">是否转派给内部调试服务商</legend>
+      <div className="flex flex-wrap gap-4">
+        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="mobile-debug-transfer-direction" checked={direction === 'internal'} onChange={() => { setDirection('internal'); setStaffId(''); }} />是</label>
+        <label className="flex min-h-11 items-center gap-2 text-sm"><input type="radio" name="mobile-debug-transfer-direction" checked={direction === 'external'} onChange={() => { setDirection('external'); setStaffId(''); }} />否，外部转派</label>
+      </div>
+    </fieldset>
+    {direction === 'internal' && <label className="block space-y-1 text-sm">
       <span>新的内部调试服务商</span>
       <Select value={staffId} onValueChange={setStaffId} disabled={command.isPending}>
         <SelectTrigger className="w-full" aria-label="新的内部调试服务商">
@@ -65,22 +72,10 @@ export default function DebuggingTransferActions({ ticketId, refresh, blocked = 
           {info.internalOptions.map(person => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}
         </SelectContent>
       </Select>
-    </label>
-    <div className="flex flex-wrap gap-2">
-      <Button disabled={blocked || !staffId || command.isPending} onClick={() => command.mutate('internal')}>确认内部转派并推送</Button>
-      <Button variant="outline" onClick={() => setShowExternal(true)}
-        disabled={blocked || command.isPending || externalStatus === 'pending' || externalStatus === 'sending' || externalStatus === 'sent'}>
-        {externalStatus === 'failed' ? '重试外部转派通知' : '外部转派'}
-      </Button>
-    </div>
+    </label>}
+    {direction === 'external' && <p className="text-sm">提交后推送到施工组飞书群，由施工组填写新的外部调试服务商。</p>}
+    <Button disabled={blocked || !direction || (direction === 'internal' && !staffId) || command.isPending || (direction === 'external' && ['pending', 'sending', 'sent'].includes(externalStatus ?? ''))} onClick={() => { if (direction) command.mutate(direction); }}>{command.isPending ? '正在提交…' : '确认并推送'}</Button>
     {blocked && <p className="text-sm text-muted-foreground">请先保存当前资料或等待操作完成，再转派。</p>}
     {externalText && <p className="text-sm text-muted-foreground" role="status">{externalText}</p>}
-    {showExternal && <div className="space-y-2 rounded border p-3">
-      <p className="text-sm">将待办发送到施工组飞书群，由施工组填写新的外部调试服务商。</p>
-      <div className="flex gap-2">
-        <Button disabled={blocked || command.isPending} onClick={() => command.mutate('external')}>确认发送</Button>
-        <Button variant="outline" disabled={command.isPending} onClick={() => setShowExternal(false)}>取消</Button>
-      </div>
-    </div>}
   </div>;
 }

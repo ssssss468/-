@@ -10,8 +10,10 @@ import { DebuggingExecutionService } from './debugging-execution.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { mobileWorkInfo, mobileWorkStaffIds } from './mobile-work.info';
 import { mobileTasks } from './mobile-work.tasks';
+import { completedAssistTickets } from './mobile-work.assist';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { DebugReadinessService } from '../../../debug-readiness.service';
+import { mapConcurrent } from '../../../map-concurrent';
 
 export { mobileTasks } from './mobile-work.tasks';
 
@@ -31,7 +33,8 @@ export class MobileWorkController {
   private async tasks(row: TicketRow, actor: string, user: string) {
     if (row.ticketType !== 'delivery') return [];
     const readiness = this.readiness && row.currentNode === 'debugging' ? await this.readiness.inspect(row) : null;
-    const tasks = mobileTasks(readiness && !readiness.protected ? { ...row, status: readiness.status } : row, actor);
+    const completed = await completedAssistTickets(this.db, [row], actor);
+    const tasks = mobileTasks(readiness && !readiness.protected ? { ...row, status: readiness.status } : row, actor, completed.has(row.id));
     if (row.projectId && !['pending_project', 'pending_dispatch'].includes(row.status)) {
       const item = await this.acceptance.plannedTask(row.id, user);
       if (item) tasks.push(item);
@@ -67,17 +70,29 @@ export class MobileWorkController {
       sql`${ticket.deliveryFields}->>'debugStaffId'=${actor}`,
       sql`${ticket.deliveryFields}->>'assistDebugStaffId'=${actor}`,
     ] : [];
+    // 管理员与非管理员共用同一页面：管理员看到全部交付工单（上限200条按创建时间倒序），普通用户仅本人关联工单。
+    const manages = !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
+    const scope = manages ? undefined : (or(...assigned, ...(acceptanceIds.length ? [inArray(ticket.id, acceptanceIds)] : [])) ?? sql`false`);
     const rows = await this.db.select().from(ticket).where(
-      and(eq(ticket.ticketType, 'delivery'),
-        or(...assigned, ...(acceptanceIds.length ? [inArray(ticket.id, acceptanceIds)] : [])) ?? sql`false`),
-    ).orderBy(desc(ticket.createdAt));
-    const result = [];
-    for (const row of rows) {
-      const tasks = await this.tasks(row, actor, user);
-      if (!tasks.length) continue;
-      const [item] = await this.support.mapTicketItems([row]);
+      and(eq(ticket.ticketType, 'delivery'), scope),
+    ).orderBy(desc(ticket.createdAt)).limit(200);
+    if(!rows.length)return [];
+    const acceptanceTasks=await this.acceptance.plannedTasks(rows,user);
+    const completed = await completedAssistTickets(this.db, rows, actor);
+    const projected=await mapConcurrent(rows,4,async row=>{
+      const readiness=this.readiness&&row.currentNode==='debugging'?await this.readiness.inspect(row):null;
+      const tasks=mobileTasks(readiness&&!readiness.protected?{...row,status:readiness.status}:row,actor,completed.has(row.id));
+      const acceptance=acceptanceTasks.get(row.id);
+      if(acceptance)tasks.push(acceptance);
+      return {row,tasks};
+    });
+    const visible=projected.filter(item=>manages||item.tasks.length);
+    if(!visible.length)return [];
+    const items=await this.support.mapTicketItems(visible.map(item=>item.row),{includeReadiness:false});
+    return visible.map(({row,tasks},index)=>{
+      const item=items[index];
       const values = readDeliveryFieldValues(row.deliveryFields);
-      result.push({
+      return {
         id: row.id,
         ticketNo: row.ticketNo,
         projectName: item.projectName,
@@ -88,9 +103,8 @@ export class MobileWorkController {
           plannedConstructionStart: values.plannedConstructionStart || null,
         },
         tasks,
-      });
-    }
-    return result;
+      };
+    });
   }
 
   @Get(':id')
@@ -99,8 +113,10 @@ export class MobileWorkController {
     const user = req.userContext.userId;
     const actor = await this.briefing.actor(user) ?? '';
     const row = await this.support.getTicketOrThrow(id);
+    const manages = !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
     const tasks = await this.tasks(row, actor, user);
-    if (!tasks.length) throw new ForbiddenException('未获分配本工单任务');
+    // 统一页面：管理员可只读查看非本人工单（任务列表为空时前端只展示工单概览与详情）。
+    if (!tasks.length && !manages) throw new ForbiddenException('未获分配本工单任务');
 
     const doc = await this.fields.get(id);
     const readiness = this.readiness && row.currentNode === 'debugging' ? await this.readiness.inspect(row) : null;

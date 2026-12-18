@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import './debug-transfer-dialog.css';
 import { deliveryRequirementVisibility } from '@shared/delivery-source/requirement-visibility';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { toast } from 'sonner';
 import type { DeliveryFieldDocument } from '@shared/delivery-source/api.interface';
@@ -16,7 +17,8 @@ import {
 } from '@/components/ui/select';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 
-type Option = { id: string; name: string };
+type Option = { id: string; name: string; unavailableReason?: string };
+type ProviderOptionPage = { items: Option[]; hasMore?: boolean };
 type AssistInfo = {
   ticketId: string;
   revision: number;
@@ -70,6 +72,51 @@ function CancelButton({ disabled = false }: { disabled?: boolean }) {
   return <DialogClose asChild><Button type="button" variant="outline" disabled={disabled}>取消</Button></DialogClose>;
 }
 
+function OptionSelect({ value, disabled, placeholder, ariaLabel, options, onChange, emptyHint }: {
+  value: string;
+  disabled?: boolean;
+  placeholder: string;
+  ariaLabel: string;
+  options: Option[];
+  onChange: (value: string) => void;
+  emptyHint: string;
+}) {
+  return (
+    <Select value={value} onValueChange={onChange} disabled={disabled}>
+      <SelectTrigger className={selectClass} aria-label={ariaLabel}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent className={optionsClass}>
+        <SelectItem value="">请选择</SelectItem>
+        {options.map(option => (
+          <SelectItem
+            key={option.id}
+            value={option.id}
+            disabled={!!option.unavailableReason}
+            title={option.unavailableReason || option.name}
+          >
+            <span className="block min-w-0">
+              <span className="block whitespace-normal break-words">{option.name}</span>
+              {option.unavailableReason && (
+                <span className="block text-xs text-muted-foreground">{option.unavailableReason}</span>
+                )}
+            </span>
+          </SelectItem>
+        ))}
+        {!options.length && <div className="px-2 py-1.5 text-sm text-muted-foreground">{emptyHint}</div>}
+      </SelectContent>
+    </Select>
+  );
+}
+
+async function providerOptionPage(base: string, path: string, params: URLSearchParams): Promise<ProviderOptionPage> {
+  return (await http.get<ProviderOptionPage>(base + path, { params })).data;
+}
+
+function providerPageParam(lastPage: ProviderOptionPage, allPages: ProviderOptionPage[]) {
+  return lastPage.hasMore ? allPages.length + 1 : undefined;
+}
+
 function ConstructionTransferDialog({ document, refresh }: {
   document: DeliveryFieldDocument;
   refresh: () => Promise<void>;
@@ -78,20 +125,33 @@ function ConstructionTransferDialog({ document, refresh }: {
   const [staffId, setStaffId] = useState('');
   const allowed = document.constructionTransferState.canTransfer;
   const base = '/api/delivery-migrated/provider-assignment/' + document.ticketId;
-  const providers = useQuery({
-    queryKey: ['provider-transfer-providers', document.ticketId],
-    queryFn: async () => (await http.get<{ items: Option[] }>(base + '/providers')).data,
-    retry: false,
+  const allProviders = useInfiniteQuery({
+    queryKey: ['provider-transfer-all-providers', document.ticketId],
+    queryFn: async ({ pageParam }: { pageParam: number }): Promise<ProviderOptionPage> => {
+      const params = new URLSearchParams(pageParam > 1 ? { page: String(pageParam) } : {});
+      return providerOptionPage(base, '/providers', params);
+    },
+    initialPageParam: 1,
+    getNextPageParam: providerPageParam,
     enabled: allowed,
   });
-  const staff = useQuery({
-    queryKey: ['provider-transfer-staff', document.ticketId, providerId],
-    queryFn: async () => (await http.get<{ items: Option[] }>(base + '/provider-staff', {
-      params: { providerId },
-    })).data,
+  useEffect(() => {
+    if (allowed && allProviders.hasNextPage && !allProviders.isFetchingNextPage) void allProviders.fetchNextPage();
+  }, [allowed, allProviders.hasNextPage, allProviders.isFetchingNextPage, allProviders.fetchNextPage]);
+  const allStaff = useInfiniteQuery({
+    queryKey: ['provider-transfer-all-staff', document.ticketId, providerId],
+    queryFn: async ({ pageParam }: { pageParam: number }): Promise<ProviderOptionPage> => {
+      const params = new URLSearchParams({ providerId });
+      if (pageParam > 1) params.set('page', String(pageParam));
+      return providerOptionPage(base, '/provider-staff', params);
+    },
+    initialPageParam: 1,
+    getNextPageParam: providerPageParam,
     enabled: allowed && !!providerId,
-    retry: false,
   });
+  useEffect(() => {
+    if (providerId && allStaff.hasNextPage && !allStaff.isFetchingNextPage) void allStaff.fetchNextPage();
+  }, [providerId, allStaff.hasNextPage, allStaff.isFetchingNextPage, allStaff.fetchNextPage]);
   const transfer = useMutation({
     mutationFn: async () => (await http.put<DeliveryFieldDocument>(
       '/api/delivery-migrated/delivery/tickets/' + document.ticketId + '/construction-provider',
@@ -113,40 +173,38 @@ function ConstructionTransferDialog({ document, refresh }: {
       {!allowed ? <p role="status" className="text-sm text-muted-foreground">{document.constructionTransferState.reason || '当前施工阶段不可转派'}</p> : <>
       <label className="block space-y-2">
         <span className="text-sm font-medium">服务商</span>
-        <Select value={providerId} onValueChange={value => { setProviderId(value); setStaffId(''); }}>
-          <SelectTrigger className={selectClass} aria-label="施工服务商单位"><SelectValue placeholder="请选择服务商" /></SelectTrigger>
-          <SelectContent className={optionsClass}>
-            <SelectItem value="">请选择服务商</SelectItem>
-            {providers.data?.items.map(option => (
-              <SelectItem key={option.id} value={option.id}>{option.name}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          <OptionSelect
+            value={providerId}
+            placeholder="请选择服务商"
+            ariaLabel="施工服务商单位"
+            options={allProviders.data?.pages.flatMap(page => page.items) ?? []}
+            onChange={value => { setProviderId(value); setStaffId(''); }}
+            emptyHint="暂无可选服务商"
+          />
       </label>
-      {providers.isLoading && <p role="status" className="text-sm text-muted-foreground">正在读取服务商…</p>}
-      {providers.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(providers.error, '服务商读取失败')} <Button variant="ghost" onClick={() => void providers.refetch()}>重试</Button></p>}
+      {allProviders.isLoading && <p role="status" className="text-sm text-muted-foreground">正在读取服务商…</p>}
+      {allProviders.isFetchingNextPage && <p role="status" className="text-sm text-muted-foreground">正在读取更多服务商…</p>}
+      {allProviders.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(allProviders.error, '服务商读取失败')} <Button variant="ghost" onClick={() => void allProviders.refetch()}>重试</Button></p>}
       <label className="block space-y-2">
         <span className="text-sm font-medium">实际执行人员</span>
-        <Select value={staffId} onValueChange={setStaffId} disabled={!providerId}>
-          <SelectTrigger className={selectClass} aria-label="施工实际执行人员">
-            <SelectValue placeholder={providerId ? '请选择实际执行人员' : '请先选择服务商'} />
-          </SelectTrigger>
-          <SelectContent className={optionsClass}>
-            <SelectItem value="">请选择实际执行人员</SelectItem>
-            {staff.data?.items.map(option => (
-              <SelectItem key={option.id} value={option.id}>{option.name}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          <OptionSelect
+            value={staffId}
+            disabled={!providerId}
+            placeholder={providerId ? '请选择实际执行人员' : '请先选择服务商'}
+            ariaLabel="施工实际执行人员"
+            options={allStaff.data?.pages.flatMap(page => page.items) ?? []}
+            onChange={setStaffId}
+            emptyHint="该服务商暂无可选执行人员"
+          />
       </label>
-      {staff.isFetching && <p role="status" className="text-sm text-muted-foreground">正在读取执行人员…</p>}
-      {staff.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(staff.error, '执行人员读取失败')} <Button variant="ghost" onClick={() => void staff.refetch()}>重试</Button></p>}
-      {providerId && staff.isSuccess && !staff.data.items.length && <p className="text-sm text-muted-foreground">该服务商暂无可选执行人员，请选择其他服务商。</p>}
+      {allStaff.isFetching && <p role="status" className="text-sm text-muted-foreground">正在读取执行人员…</p>}
+      {allStaff.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(allStaff.error, '执行人员读取失败')} <Button variant="ghost" onClick={() => void allStaff.refetch()}>重试</Button></p>}
+      {providerId && allStaff.isSuccess && !(allStaff.data?.pages.some(page => page.items.length)) && <p className="text-sm text-muted-foreground">该服务商暂无可选执行人员，请选择其他服务商。</p>}
       </>}
       </div>
       <div className={footerClass}>
         <CancelButton disabled={transfer.isPending} />
-        {allowed && <Button type="button" disabled={!staffId || staff.isFetching || staff.isError || transfer.isPending} onClick={() => transfer.mutate()}>
+        {allowed && <Button type="button" disabled={!staffId || allStaff.isFetching || allStaff.isError || allProviders.isFetchingNextPage || transfer.isPending} onClick={() => transfer.mutate()}>
           {transfer.isPending ? '正在提交…' : '确认转派并推送'}
         </Button>}
       </div>
@@ -154,12 +212,12 @@ function ConstructionTransferDialog({ document, refresh }: {
   );
 }
 
-function DebugTransferDialog({ document, refresh }: {
+export function DebugTransferDialog({ document, refresh }: {
   document: DeliveryFieldDocument;
   refresh: () => Promise<void>;
 }) {
   const [staffId, setStaffId] = useState('');
-  const [externalOpen, setExternalOpen] = useState(false);
+  const [direction, setDirection] = useState<'internal' | 'external' | ''>('');
   const cache = useQueryClient();
   const url = '/api/delivery-migrated/debugging/tickets/' + document.ticketId + '/transfer';
   const queryKey = ['delivery-field-debug-transfer', document.ticketId];
@@ -179,7 +237,7 @@ function DebugTransferDialog({ document, refresh }: {
     },
     onSuccess: async direction => {
       setStaffId('');
-      setExternalOpen(false);
+      setDirection('');
       toast.success(direction === 'internal' ? '调试服务商已变更，任务通知已提交' : '外部转派申请已提交');
       await Promise.all([refresh(), cache.invalidateQueries({ queryKey })]);
     },
@@ -187,10 +245,10 @@ function DebugTransferDialog({ document, refresh }: {
   });
   const info = transfer.data;
   return (
-    <DialogContent className={dialogClass}>
+    <DialogContent className={dialogClass + ' debug-transfer-dialog'}>
       <DialogHeader className={headerClass}>
         <DialogTitle>转派调试服务商</DialogTitle>
-        <DialogDescription>内部转派直接回写并推送；外部转派先推送施工组待办。</DialogDescription>
+        <DialogDescription>选择转派方式，确认后推送对应办理人。</DialogDescription>
       </DialogHeader>
       <div className={bodyClass}>
       {transfer.isLoading ? <p role="status" className="text-sm text-muted-foreground">正在读取转派权限…</p> : transfer.isError || !info?.canTransfer ? (
@@ -199,29 +257,28 @@ function DebugTransferDialog({ document, refresh }: {
           : info?.reason || '未获取到转派原因，请关闭后重试'}</p>
       ) : (
         <>
-          <label className="block space-y-2">
+          <fieldset className="debug-transfer-method" disabled={command.isPending}>
+            <legend className="text-sm font-medium">是否转派给内部调试服务商</legend>
+            <div className="debug-transfer-choices">
+              <label className={direction === 'internal' ? 'debug-transfer-choice is-selected' : 'debug-transfer-choice'}><input type="radio" name="debug-transfer-direction" checked={direction === 'internal'} onChange={() => { setDirection('internal'); setStaffId(''); }} /><span><strong>是，内部转派</strong><small>选择内部人员接手调试</small></span></label>
+              <label className={direction === 'external' ? 'debug-transfer-choice is-selected' : 'debug-transfer-choice'}><input type="radio" name="debug-transfer-direction" checked={direction === 'external'} onChange={() => { setDirection('external'); setStaffId(''); }} /><span><strong>否，外部转派</strong><small>交由施工组安排服务商</small></span></label>
+            </div>
+          </fieldset>
+          {direction === 'internal' && <label className="block space-y-2">
             <span className="text-sm font-medium">新的内部调试服务商</span>
-            <Select value={staffId} onValueChange={setStaffId}>
-              <SelectTrigger className={selectClass} aria-label="新的内部调试服务商"><SelectValue placeholder="请选择" /></SelectTrigger>
-              <SelectContent className={optionsClass}>
-                <SelectItem value="">请选择</SelectItem>
-                {info.internalOptions.map(option => (
-                  <SelectItem key={option.id} value={option.id}>{option.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </label>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" disabled={command.isPending} aria-expanded={externalOpen} onClick={() => setExternalOpen(value => !value)}>
-              外部转派
-            </Button>
-          </div>
-          {externalOpen && (
-            <div className="space-y-2 rounded-md border p-3">
-              <p className="text-sm">将待办发送到施工组飞书群，由施工组填写新的外部调试服务商。</p>
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" disabled={command.isPending} onClick={() => setExternalOpen(false)}>返回内部转派</Button>
-              </div>
+            <OptionSelect
+              value={staffId}
+              disabled={command.isPending}
+              placeholder="请选择"
+              ariaLabel="新的内部调试服务商"
+              options={info.internalOptions}
+              onChange={setStaffId}
+              emptyHint="暂无可选内部调试人员"
+            />
+          </label>}
+          {direction === 'external' && (
+            <div className="debug-transfer-notice">
+              <p>提交后，施工组飞书群将收到转派待办，由施工组填写新的外部调试服务商。</p>
             </div>
           )}
           {info.externalState === 'failed' && <p className="text-sm text-destructive">外部转派通知发送失败，可重试。</p>}
@@ -233,8 +290,8 @@ function DebugTransferDialog({ document, refresh }: {
       </div>
       <div className={footerClass}>
         <CancelButton disabled={command.isPending} />
-        {info?.canTransfer && !transfer.isError && <Button type="button" disabled={(!externalOpen && !staffId) || command.isPending} onClick={() => command.mutate(externalOpen ? 'external' : 'internal')}>
-          {command.isPending ? '正在提交…' : externalOpen ? '确认发送施工组' : '确认内部转派并推送'}
+        {info?.canTransfer && !transfer.isError && <Button type="button" disabled={!direction || (direction === 'internal' && !staffId) || command.isPending} onClick={() => { if (direction) command.mutate(direction); }}>
+          {command.isPending ? '正在提交…' : '确认并推送'}
         </Button>}
       </div>
       <input type="hidden" value={document.revision} readOnly />
@@ -280,15 +337,14 @@ function AssistTransferDialog({ document, refresh }: {
         <>
           <label className="block space-y-2">
             <span className="text-sm font-medium">协助调试服务商</span>
-            <Select value={staffId} onValueChange={setStaffId}>
-              <SelectTrigger className={selectClass} aria-label="协助调试服务商"><SelectValue placeholder="请选择" /></SelectTrigger>
-              <SelectContent className={optionsClass}>
-                <SelectItem value="">请选择</SelectItem>
-                {info.data.options.map(option => (
-                  <SelectItem key={option.id} value={option.id}>{option.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <OptionSelect
+              value={staffId}
+              placeholder="请选择"
+              ariaLabel="协助调试服务商"
+              options={info.data.options}
+              onChange={setStaffId}
+              emptyHint="暂无可选协助调试人员"
+            />
           </label>
         </>
       )}

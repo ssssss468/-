@@ -1,0 +1,1 @@
+import fs from 'node:fs/promises';const task=await useTaskSpace('首页账号登录退出-20261217'),page=task.page('p1');await fs.writeFile('C:/Users/AZP-G0568/.codex/worktrees/ais-home-account/aiservice-src/.scratch/home-account/online-baseline.json',JSON.stringify(await page.evaluate(()=>({url:location.href,loginRequired:document.body.textContent.includes('微信扫码登录'),synced:false})),null,2));

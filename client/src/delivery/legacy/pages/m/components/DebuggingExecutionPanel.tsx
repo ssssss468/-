@@ -1,6 +1,5 @@
 import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-upload';
 import { subsystemIdentity } from '@shared/subsystem-display';
-import { DebuggingVisitHistory } from './DebuggingVisitHistory';
 import { DebuggingReadinessNotice } from './DebuggingReadinessNotice';
 import { debuggingReadinessBlocked } from '@shared/delivery-source/debugging-readiness';
 import { pointTime, visitIdAt, debuggingDraftPreparation } from '@shared/delivery-source/debugging-execution';
@@ -12,13 +11,12 @@ import { NodeCompletionStatus } from '../../ticket-detail/NodeCompletionStatus';
 import {debuggingSubmitErrors,debuggingNodeComplete} from '@shared/delivery-source/task-submit-validation';
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
-import { useEffect,useRef,useState } from 'react';
+import { useEffect,useRef,useState, type ReactNode } from 'react';
 import { useQuery,useMutation,useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { customerPageUrl as resolveAppUrl } from '@client/src/employee-auth/employee-links';
 import QRCode from 'qrcode';import { toast } from 'sonner';
 import { DEBUGGING_STEPS,DEBUGGING_TASKS,DEBUGGING_VALUE_FIELDS,debuggingConstructionResults,debuggingSubsystemDescription,type DebuggingDocument,type DebuggingDraft,type DebuggingTask } from '@shared/delivery-source/debugging-execution';
-import SubsystemAssociationPanel from '../../../components/SubsystemAssociationPanel';
 import { subsystemPhotoRules } from '@shared/delivery-source/subsystem-association';
 import { getTicketStatusLabel } from '@shared/delivery-source/api.interface';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';import { Input } from '@client/src/delivery/legacy/components/ui/input';
@@ -27,13 +25,14 @@ import { CustomerEvaluationQr } from '../../ticket-detail/CustomerEvaluationQr';
 import { TicketAttachment } from '../../ticket-detail/TicketAttachment';import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { ArrivalRecord } from '../../ticket-detail/ArrivalRecord';
 import { CheckinAction } from '../../ticket-detail/CheckinAction';
-import DebuggingOperatorInfo from './DebuggingOperatorInfo';
+import { Link, useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 const templateLabels:Record<string,string>={'0':'出入口','1':'车位引导','2':'路边停车','3':'人行门禁'};
-export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewSceneId,reviewAccess=false,onGuardChange}:{onGuardChange?:(value:ExecutionGuard)=>void;ticketId:string;readOnly?:boolean;reviewSceneId?:string;reviewAccess?:boolean}){
+export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewSceneId,reviewAccess=false,onGuardChange,beforeHistory}:{onGuardChange?:(value:ExecutionGuard)=>void;ticketId:string;readOnly?:boolean;reviewSceneId?:string;reviewAccess?:boolean;beforeHistory?:ReactNode}){
  // reviewAccess：审核群成员经调试审核页进入，数据与审核均走群成员校验的 review 接口，不再使用管理人员接口。
  const endpoint=reviewAccess?'/api/delivery-migrated/debugging/tickets/'+ticketId+'/review-execution':reviewSceneId?'/api/delivery-migrated/review-scenes/'+reviewSceneId+'/task/debugging?role=trainer':null;
  const cache=useQueryClient(),key=['debugging-execution',ticketId,readOnly?'manager':'worker',reviewSceneId,reviewAccess];
+ const navigate=useNavigate();
  const query=useQuery({queryKey:key,queryFn:async()=>(await http.get<DebuggingDocument>(endpoint??('/api/delivery-migrated/debugging/'+(readOnly?'manager/':'')+'tickets/'+ticketId))).data,retry:false,refetchOnWindowFocus:'always',refetchOnMount:'always',refetchInterval:reviewAccess?false:query=>{const d=query.state.data;return d?.canEdit===false||(d&&debuggingReadinessBlocked(d))||(d?.state.receiptAt&&!d.state.customerAt)?10000:false;}});
  const [draft,setDraft]=useState<DebuggingDraft>({values:{},files:{}}),[dirty,setDirty]=useState(false),[step,setStep]=useState('service'),[task,setTask]=useState<DebuggingTask>('inspection'),[busy,setBusy]=useState(false),[qr,setQr]=useState(''),[note,setNote]=useState('');
  const [summary,setSummary]=useState('');
@@ -43,11 +42,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const checkoutRevision=useRef<number|null>(null);
  const [checkoutError,setCheckoutError]=useState('');
  const [checkoutOpen,setCheckoutOpen]=useState(false),[checkoutFile,setCheckoutFile]=useState<File|null>(null);
- const [associationGuard,setAssociationGuard]=useState<ExecutionGuard>();
  const [submitMissing,setSubmitMissing]=useState<SubmissionIssue[]>([]);
- const [operatorDirty,setOperatorDirty]=useState(false),[operatorSaving,setOperatorSaving]=useState(false);
  const stepNav=useRef<HTMLElement>(null);
- const associationDetails=useRef<HTMLDetailsElement>(null);
  const doc=query.data,state=doc?.state,active=state?.visits.at(-1);
  const returnedAt=active?pointTime(active,'returned'):null;
  const requiresDebugging=normalizeDebugMode(doc?.fields.debugMode)==='onsite';
@@ -67,32 +63,44 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   if(body.action==='save'){pendingSave.current=null;setSummary('');}
   if(body.action==='temporary'){setCheckoutOpen(false);setCheckoutFile(null);setStep('checkin');}
   cache.setQueryData(key,d);await Promise.all([cache.invalidateQueries({queryKey:['ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-delivery-list']}),cache.invalidateQueries({queryKey:['m-tickets']}),cache.invalidateQueries({queryKey:['my-work']})]);if(body.action!=='appointment')toast.success(body.action==='save'?'进度已保存':body.action==='task'?'当前任务已完成':body.action==='receipt'?'回单已提交':body.action==='temporary'?'暂存签退成功':body.action==='sign'?'已签到':body.action==='depart'?'已出发打卡':body.action==='return'?'已回程打卡':'操作成功');},onError:(e,body)=>{if(body.action==='sign'||body.action==='correctArrival')void query.refetch();if(body.action!=='appointment')toast.error(getErrorMessage(e,'调试操作失败'));}});
- useExecutionGuard(!!summary || dirty || operatorDirty || associationGuard === 'unsaved', busy || mutation.isPending || operatorSaving || associationGuard === 'busy', onGuardChange);
+ useExecutionGuard(!!summary || dirty, busy || mutation.isPending, onGuardChange);
  if(query.isLoading)return <p>正在读取调试资料…</p>;
  if(!doc||!state)return <div className="rounded-xl border p-4"><p>{getErrorMessage(query.error,'调试资料读取失败')}</p><Button onClick={()=>void query.refetch()}>重试</Button></div>;
  if(!requiresDebugging)return <section className="space-y-3 rounded-xl border bg-background p-4"><h3 className="font-semibold">调试执行情况</h3><p>{normalizeDebugMode(doc.fields.debugMode)==='none'?'本工单无需调试，调试任务已跳过。':'调试要求未确认，当前不可办理。'}</p></section>;
- const editable=!readOnly&&doc.canEdit&&!state.receiptAt&&['pending_debugging','pending_subsystem','pending_debug_approval','pending_accept','accepted','appointed','in_progress'].includes(doc.status);
+ const editable=!readOnly&&doc.canEdit&&!['completed','closed','cancelled'].includes(doc.status)&&['pending_debugging','pending_subsystem','pending_debug_approval','pending_accept','accepted','appointed','in_progress','pending_internal_acceptance','pending_customer_acceptance'].includes(doc.status);
  const readinessBlocked = debuggingReadinessBlocked(doc);
  const constructionApplicable = doc.inspectionContext?.checklistStatus !== 'not_applicable';
  const needsCheckin = requiresDebugging&&(!active||!!active.outAt);
- const needsAssociation = !doc.fields.values.subsystemIds.length;
+ const subsystemIds=doc.fields.values.subsystemIds;
+ const operatorInfo=(doc.fields.values.operatorInfo??'').trim();
+ const preparationComplete=!!doc.fields.projectId?.trim()&&subsystemIds.length>0&&!!operatorInfo;
+ const missingPreparation=[
+  !doc.fields.projectId?.trim()?'关联项目':'',
+  !subsystemIds.length?'关联子系统':'',
+  !operatorInfo?'运营方/管理方':'',
+ ].filter(Boolean);
  const associationErrors = doc.fields.values.subsystemIds.flatMap(id => {
    const subsystem = doc.fields.subsystems.find(item => item.id === id);
    return subsystem ? subsystemPhotoRules(subsystem).errors.map(error => subsystemIdentity(subsystem) + '：' + error) : ['关联的子系统档案不可用'];
  });
  const currentDeviceFileKeys=new Set(doc.fields.subsystems.flatMap(subsystem=>subsystemPhotoRules(subsystem).rules.map(rule=>'sub:'+subsystem.id+':'+rule.key)));
  const preservedTemplateFiles=Object.entries(draft.files).filter(([key])=>key.startsWith('sub:')&&!currentDeviceFileKeys.has(key)).flatMap(([,files])=>files);
- const processing = mutation.isPending || busy || operatorSaving || associationGuard !== undefined;
+ const processing = mutation.isPending || busy;
  const preparation = debuggingDraftPreparation(state);
- const executionLocked = !editable || needsCheckin || needsAssociation || readinessBlocked || processing || operatorDirty;
- const locked = !editable || processing || operatorDirty || (!preparation && (needsCheckin || needsAssociation || readinessBlocked));
+ const executionLocked = !editable || needsCheckin || !preparationComplete || readinessBlocked || processing;
+ const locked=!editable||processing||needsCheckin||!preparationComplete||readinessBlocked;
+ const associationPath='/delivery/associate/'+ticketId;
+ const requirePreparation=()=>{
+  if(preparationComplete)return true;
+  toast.error('请在 '+associationPath+' 补齐'+missingPreparation.join('、')+'。');
+  return false;
+ };
  const markDirty=()=>{editRevision.current??=doc.revision;setDirty(true);};
  const stale=editRevision.current!==null&&editRevision.current!==doc.revision;
  const command=(body:Record<string,unknown>)=>{
-  if(operatorDirty||operatorSaving){toast.error(operatorSaving?'请等待运营方/管理方保存完成。':'请先保存或取消运营方/管理方修改。');return;}
-  if(associationGuard){toast.error('请先保存或取消未保存的子系统关联。');return;}
+  const preparationAction=['depart','sign','task','receipt','temporary'].includes(String(body.action));
+  if(preparationAction&&!preparationComplete){toast.error('请在 '+associationPath+' 补齐'+missingPreparation.join('、')+'。');return;}
   if(!(preparation&&body.action==='save')&&readinessBlocked&&['depart','sign','save','task','receipt','temporary'].includes(String(body.action))){toast.error(doc.readiness?.reasons.join('；')||'请等待审批通过及正式ParkCode回填成功。');return;}
-  if(!(preparation&&body.action==='save')&&needsAssociation&&['save','task','receipt','temporary'].includes(String(body.action))){toast.error('请先关联子系统并保存，再完成任务或提交调试回单。');return;}
   if(sending.current || mutation.isPending)return;
   sending.current=true;
   mutation.mutate({...body,revision:'draft' in body ? editRevision.current??doc.revision : doc.revision});
@@ -102,8 +110,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   if (readinessBlocked) issues.push({label:doc.readiness?.reasons.join('；')||'审批通过及正式ParkCode回填',go:()=>void query.refetch()});
   if (doc.fields.debugMode === 'onsite' && !state.appointmentAt) issues.push({label:'预约上门时间',go:()=>setStep('appointment')});
   if (needsCheckin) issues.push({label:'现场签到',go:()=>setStep('checkin')});
-  if (needsAssociation || associationGuard === 'unsaved') issues.push({label:needsAssociation?'关联子系统并保存':'保存当前子系统关联',go:goToAssociation});
-  issues.push(...associationErrors.map(label=>({label,go:goToAssociation})));
+  missingPreparation.forEach(label=>issues.push({label:'关联页补齐'+label,go:()=>navigate(associationPath)}));
+  issues.push(...associationErrors.map(label=>({label,go:()=>navigate(associationPath)})));
   for (const [id,label] of taskNames) {
    const missing = debuggingSubmitErrors(id,draft,doc.fields,doc.fields.source.acceptanceRequirement,doc.inspectionContext);
    for (const detail of missing) issues.push({label:label+'：'+detail,go:()=>goToTask(id)});
@@ -113,9 +121,9 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   return issues;
  };
  const submitReceipt = () => {
-  if (!editable || mutation.isPending || busy || operatorSaving) return;
+  if (!editable || mutation.isPending || busy) return;
   const issues = receiptIssues();
-  if (issues.length) { setSubmitMissing(issues); return; }
+  setSubmitMissing(issues);
   command({action:'receipt'});
  };
  const completeTask = () => {
@@ -131,6 +139,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const files=(name:string,label:string,min=0,max=30,hint='')=><section key={name} className="space-y-2 rounded-lg border p-3"><div className="flex justify-between text-sm"><span>{label}</span><span>已上传 {draft.files[name]?.length??0} 份</span></div>{min>0&&<p className="text-xs text-muted-foreground">需上传 {min}–{max} 份</p>}{hint&&<p className="text-xs text-muted-foreground">{hint}</p>}{(draft.files[name]??[]).map((f,i)=><div className="flex min-w-0 flex-wrap items-center justify-between" key={f.filePath}><TicketAttachment name={f.name} url={f.url}/>{editable&&<Button variant="ghost" disabled={locked} onClick={()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));markDirty();}}>移除</Button>}</div>)}{editable&&<Input aria-label={label} type="file" multiple disabled={locked} onChange={async e=>{const selected=Array.from(e.target.files??[]);e.target.value='';if(!selected.length)return;if(selected.length+(draft.files[name]?.length??0)>max){toast.error('超出附件数量上限');return;}setBusy(true);try{const added=await Promise.all(selected.map(upload));setDraft(d=>({...d,files:{...d.files,[name]:[...(d.files[name]??[]),...added]}}));markDirty();}catch(err){toast.error(getErrorMessage(err,'上传失败'));}finally{setBusy(false);}}}/>}</section>;
  const saveVisit=async(checkout=false)=>{
   if(locked||sending.current)return;
+  if(checkout&&!requirePreparation())return;
   const lastSave=doc.saves?.at(-1);
   if(checkout&&!dirty&&!summary.trim()&&lastSave?.visitId===visitIdAt(state,state.visits.length-1)&&lastSave.requestRevision===doc.revision-1){
    checkoutRevision.current=doc.revision;setCheckoutError('');setCheckoutFile(null);setCheckoutOpen(true);return;
@@ -147,6 +156,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  };
  const confirmCheckout=async()=>{
   if(!checkoutFile||processing||sending.current)return;
+  if(!requirePreparation())return;
   sending.current=true;
   setCheckoutError('');setBusy(true);
   try{
@@ -161,7 +171,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   finally{sending.current=false;setBusy(false);}
  };
  const punch=async(action:'depart'|'return')=>{
-  if(processing||operatorDirty||sending.current||(action==='depart'&&readinessBlocked))return;
+  if(processing||sending.current||(action==='depart'&&readinessBlocked))return;
+  if(action==='depart'&&!requirePreparation())return;
   setLocationError('');setBusy(true);sending.current=true;
   try{
    const {longitude,latitude}=await locateForCheckin();
@@ -177,18 +188,13 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    setStep('service');
    setTask(id);
  }
- const goToAssociation = () => {
-   if (!associationDetails.current) return;
-   associationDetails.current.open = true;
-   associationDetails.current.scrollIntoView({ behavior:'smooth', block:'start' });
- };
  const arrival = (index: number) => {
    const visit = state.visits[index];
    const submittedCount = state.submittedVisitCount ?? (state.reviewResult ? state.visits.length : 0);
    if(visit.arrivalSource==='manual')return <p>人工补录到场 · {new Date(visit.at).toLocaleString()} · 无当时定位</p>;
    return <ArrivalRecord key={ticketId + visit.at} recordedAt={visit.at} visitIndex={index} revision={doc.revision}
-     history={visit.arrivalHistory} address={visit.address} disabled={processing || operatorDirty}
-     correct={editable && requiresDebugging && index >= submittedCount && !operatorDirty
+     history={visit.arrivalHistory} address={visit.address} disabled={processing}
+     correct={editable && requiresDebugging && index >= submittedCount
        ? body => mutation.mutateAsync(body) : undefined} />;
  };
  const submitErrors=debuggingSubmitErrors(task,draft,doc.fields,doc.fields.source.acceptanceRequirement,doc.inspectionContext);
@@ -215,13 +221,16 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   <h3 className="font-semibold">调试执行情况</h3>
   {state.receiptAt ? <p className="text-sm text-emerald-700">调试回单已提交</p> :
     doc.currentNode==='construction' ? <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">当前为施工环节，调试待施工完成后办理。</p> :
-    !editable && <p className="text-sm text-muted-foreground">{doc.assistHoursStaffId&&!readOnly?'请在历次执行记录中选择到访，登记本人工时。':'当前调试资料仅可查看。'}</p>}
-  {(busy || mutation.isPending || associationGuard === 'busy') && <p role="status" className="text-sm">{mutation.isPending ? '正在保存操作结果…' : '正在处理，请稍候…'}</p>}
+    !editable && <p className="text-sm text-muted-foreground">{doc.assistHoursStaffId&&!readOnly?'协助调试人员无需填写调试执行资料，请在客户端协助任务中登记执行工时。':'当前调试资料仅可查看。'}</p>}
+  {(busy || mutation.isPending) && <p role="status" className="text-sm">{mutation.isPending ? '正在保存操作结果…' : '正在处理，请稍候…'}</p>}
   {mutation.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(mutation.error,'操作失败，请重试')}</p>}
   {doc.currentNode!=='construction'&&!state.receiptAt&&<p className="text-sm">节点状态：{getTicketStatusLabel(doc.status,'delivery','debugging')}</p>}
   {readinessBlocked && doc.currentNode !== 'construction' && !state.receiptAt &&
     <DebuggingReadinessNotice readiness={doc.readiness} busy={processing||query.isFetching} refresh={()=>void query.refetch()}/>}
-  {needsAssociation && editable && <p role="status" className="text-sm text-amber-700">可先填写、上传并保存调试资料。关联子系统并满足准备条件后，可定位签到、完成任务及提交回单。</p>}
+  {missingPreparation.length>0 && editable && <section aria-label="调试准备待补项" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+    <p>调试准备待补齐：{missingPreparation.join('、')}。</p>
+    <Button asChild className="w-full min-h-11"><Link to={associationPath}>前往关联页补齐</Link></Button>
+  </section>}
   {!!doc.templateChanges?.length && <section aria-label="设备调试模板变更" className="space-y-1 rounded-lg border border-amber-300 p-3 text-sm text-amber-900">
    <p>设备调试资料现按软件系统选择模板。以下子系统的要求已变化，原附件保留，请核对本页资料后重新提交设备调试。</p>
    {doc.templateChanges.map(change=><p key={change.subsystemId}>{change.name}：{change.previous.map(value=>templateLabels[value]??value).join('、')||'未确定'} → {change.current.map(value=>templateLabels[value]??value).join('、')||'待补档'}</p>)}
@@ -231,11 +240,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    <p className="text-xs text-muted-foreground">这些附件已保留在原记录中，可继续查看。当前设备调试按软件系统对应的资料要求核对。</p>
    {preservedTemplateFiles.map(file=><div key={file.filePath} className="py-1"><TicketAttachment name={file.name} url={file.url}/></div>)}
   </details>}
-  <Button variant="outline" className="min-h-11 w-full justify-between" disabled={processing}
-    onClick={()=>goToTask('acceptance')}>
-    <span>查看调试客户评价</span>
-    <span>{state.customerAt?'已提交':state.receiptAt?'待客户扫码':'待提交回单'}</span>
-  </Button>
   {dirty&&<p role="status" className="text-sm text-amber-700">当前修改尚未保存。</p>}
   <nav ref={stepNav} aria-label="服务进度，可左右滑动" className="work-steps debugging-steps grid grid-cols-4 gap-1 pb-1">
    {progressNodes.map((node,index)=>{
@@ -251,33 +255,16 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     </Button>;
    })}
   </nav>
-  <details ref={associationDetails} className="subsystem-details rounded-lg border px-3">
-   <summary className="flex items-center justify-between gap-2 text-sm font-medium">关联子系统 <span className="text-muted-foreground">已关联 {doc.fields.subsystems.length} 项</span></summary>
-   <SubsystemAssociationPanel ticketId={ticketId} readOnly={readOnly || !doc.canEdit || !!reviewSceneId || reviewAccess}
-     readOnlyItems={readOnly || !doc.canEdit || !!reviewSceneId || reviewAccess ? doc.fields.subsystems : undefined}
-     disabled={busy || mutation.isPending || operatorSaving || operatorDirty || associationGuard !== undefined} onGuardChange={setAssociationGuard}/>
-  </details>
-  <DebuggingOperatorInfo
-   ticketId={ticketId}
-   document={doc}
-   canEdit={editable && !readOnly && !reviewSceneId && !reviewAccess}
-   disabled={busy || mutation.isPending || associationGuard !== undefined}
-   onSaved={updated=>cache.setQueryData(key,updated)}
-   onDirtyChange={setOperatorDirty}
-   onSavingChange={setOperatorSaving}
-   reload={async()=>{try{return (await query.refetch({throwOnError:true})).data??null;}catch{return null;}}}
-  />
-  {associationGuard === 'unsaved' && <p role="status" className="text-sm text-amber-700">请先保存或取消未保存的子系统关联，再继续其他调试操作。</p>}
   {state.reviewResult==='returned'&&<p className="rounded bg-amber-50 p-3 text-sm">审核退回：{state.reviewNote}</p>}
   {step==='appointment'?<AppointmentStep key={ticketId} appointmentAt={state.appointmentAt} revision={doc.revision}
-    busy={processing || operatorDirty}
-    lockedReason={state.receiptAt?'调试回单已提交，不能修改预约。':doc.currentNode==='construction'?'待施工完成并进入调试环节后可预约。':!editable?'当前仅可查看预约时间。':''}
+    busy={processing}
+    lockedReason={state.receiptAt?'调试回单已提交，不能修改预约。':!editable?'当前仅可查看预约时间。':''}
     save={async command=>{const updated=await mutation.mutateAsync(command);return {revision:updated.revision,appointmentAt:updated.state.appointmentAt};}}
     read={async()=>{const latest=(await query.refetch({throwOnError:true})).data!;return {revision:latest.revision,appointmentAt:latest.state.appointmentAt};}}
     />:
   step==='checkin'&&requiresDebugging?<div className="space-y-3">
     <p className="font-medium">{active?.outAt ? `第 ${state.visits.length + 1} 次到访` : active ? `第 ${state.visits.length} 次到访` : '首次到访'}</p>
-    {editable&&!readinessBlocked&&needsCheckin&&state.appointmentAt&&!needsAssociation&&!associationErrors.length&&!state.departedAt&&<Button disabled={processing||operatorDirty} onClick={()=>void punch('depart')}>出发打卡</Button>}
+    {editable&&!readinessBlocked&&needsCheckin&&state.appointmentAt&&preparationComplete&&!associationErrors.length&&!state.departedAt&&<Button disabled={processing} onClick={()=>void punch('depart')}>出发打卡</Button>}
     {active && !active.outAt ? <>
       <p role="status" className="text-emerald-700">已签到</p>
       {arrival(state.visits.length - 1)}
@@ -285,10 +272,10 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
       {editable && <Button className="w-full" variant="outline" disabled={processing} onClick={()=>goToTask('inspection')}>继续现场核查</Button>}
     </> : !editable ? <p>{active?.outAt ? '上次到访已暂存签退，当前仅可查看' : '尚未签到，当前仅可查看'}</p>
       : !state.appointmentAt ? <Button className="w-full" disabled={processing} onClick={() => setStep('appointment')}>去预约</Button>
-      : needsAssociation ? <div className="space-y-2"><p role="status" className="text-sm text-amber-700">请先关联本工单的正式子系统并保存，之后即可定位签到。</p><Button className="w-full" disabled={processing} onClick={goToAssociation}>去关联子系统</Button></div>
+      : missingPreparation.length ? <div className="space-y-2"><p role="status" className="text-sm text-amber-700">请在关联页补齐{missingPreparation.join('、')}，之后即可定位签到。</p><Button asChild className="w-full min-h-11"><Link to={associationPath}>前往关联页补齐</Link></Button></div>
       : readinessBlocked ? <p className="text-sm text-amber-800">审批及正式ParkCode尚未就绪，暂不能出发或签到。</p>
-      : associationErrors.length ? <div className="space-y-2"><p role="alert" className="text-sm text-amber-700">关联子系统资料缺失，请联系档案维护人员补齐后刷新。</p>{associationErrors.map(error=><p key={error} className="text-sm text-amber-700">{error}</p>)}<Button className="w-full" variant="outline" disabled={processing} onClick={goToAssociation}>查看关联子系统</Button></div>
-      : <CheckinAction key={ticketId} photo={false} busy={processing||operatorDirty} submit={async getPoint => {
+      : associationErrors.length ? <div className="space-y-2"><p role="alert" className="text-sm text-amber-700">关联子系统资料缺失，请联系档案维护人员补齐后刷新。</p>{associationErrors.map(error=><p key={error} className="text-sm text-amber-700">{error}</p>)}<Button asChild className="w-full" variant="outline"><Link to={associationPath}>查看关联子系统</Link></Button></div>
+      : <CheckinAction key={ticketId} photo={false} busy={processing} submit={async getPoint => {
           const { longitude, latitude } = getPoint();
           await mutation.mutateAsync({ action:'sign', revision:doc.revision, longitude, latitude });
         }} />}
@@ -297,8 +284,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   </div>:step==='return'&&requiresDebugging?(
     <div className="space-y-3">
      <p className="font-medium">回程打卡（回到驻点）</p>
-    {returnedAt&&!state.pendingDeparture?<p>已回到驻点：{new Date(returnedAt).toLocaleString()}</p>:!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&(active.outAt||state.receiptAt&&!active.id)?<Button disabled={processing||operatorDirty} onClick={()=>void punch('return')}>回程打卡</Button>:<p>本次签退后可登记回到驻点。</p>}
-    {!readOnly&&doc.canEdit&&doc.status!=='cancelled'&&state.receiptAt&&active?.id&&!active.outAt&&<Button disabled={processing||operatorDirty} onClick={()=>{checkoutRevision.current=doc.revision;setCheckoutError('');setCheckoutOpen(true);}}>本次到访签退</Button>}
+    {returnedAt&&!state.pendingDeparture?<p>已回到驻点：{new Date(returnedAt).toLocaleString()}</p>:!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&(active.outAt||state.receiptAt&&!active.id)?<Button disabled={processing} onClick={()=>void punch('return')}>回程打卡</Button>:<p>本次签退后可登记回到驻点。</p>}
+    {!readOnly&&doc.canEdit&&doc.status!=='cancelled'&&state.receiptAt&&active?.id&&!active.outAt&&<Button disabled={processing} onClick={()=>{checkoutRevision.current=doc.revision;setCheckoutError('');setCheckoutOpen(true);}}>本次到访签退</Button>}
     </div>
    ):step==='service'?<>
 
@@ -342,13 +329,12 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     </footer>
    )}
   </>:managerReview}
-  <DebuggingVisitHistory doc={doc} arrival={arrival} onSaved={!readOnly&&!reviewSceneId&&!reviewAccess?updated=>cache.setQueryData(key,updated):undefined}/>
   {locationError&&<p role="alert">{locationError}</p>}
-  {editable&&(!needsCheckin||preparation)&&<label className="block text-sm">本次完成情况<Textarea value={summary} maxLength={4000} disabled={processing||operatorDirty} onChange={e=>{editRevision.current??=doc.revision;setSummary(e.target.value);setCheckoutError('');}}/></label>}
+  {editable&&(!needsCheckin||preparation)&&<label className="block text-sm">本次完成情况<Textarea value={summary} maxLength={4000} disabled={processing} onChange={e=>{editRevision.current??=doc.revision;setSummary(e.target.value);setCheckoutError('');}}/></label>}
   {checkoutError&&!checkoutOpen&&<p role="alert">{checkoutError}</p>}
   {(stale||mutation.isError)&&editable&&<Button variant="outline" onClick={async()=>{const latest=await query.refetch();if(latest.data&&!latest.isError){editRevision.current=null;pendingSave.current=null;setDraft(latest.data.state.draft);setDirty(false);mutation.reset();}}}>重新载入已保存资料</Button>}
   {editable && <footer aria-label="调试全局操作" className="sticky bottom-0 z-10 space-y-2 border-t bg-background py-3">
-   <Button className="min-h-11 w-full" disabled={busy || mutation.isPending || associationGuard === 'busy'} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>
+   <Button className="min-h-11 w-full" disabled={busy || mutation.isPending} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>
    {requiresDebugging && !needsCheckin && <Button className="min-h-11 w-full" variant="outline" disabled={locked} onClick={()=>void saveVisit(true)}>暂存签退</Button>}
   </footer>}
   <SubmissionFeedback title="调试任务" issues={submitMissing} close={()=>setSubmitMissing([])} />
@@ -367,5 +353,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     </div>
    </DialogContent>
   </Dialog>
+  {beforeHistory}
  </section>;
 }

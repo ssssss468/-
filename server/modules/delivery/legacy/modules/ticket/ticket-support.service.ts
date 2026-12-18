@@ -187,7 +187,7 @@ export class TicketSupportService {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_RESPONSE_TIMEOUT_MINUTES;
   }
 
-  async mapTicketItems(rows: TicketRow[]): Promise<TicketItem[]> {
+  async mapTicketItems(rows: TicketRow[],options:{includeReadiness?:boolean}={}): Promise<TicketItem[]> {
     if (rows.length === 0) {
       return [];
     }
@@ -195,7 +195,7 @@ export class TicketSupportService {
     const maps = await this.loadNameMaps(rows);
     const items = await Promise.all(rows.map(async (row: TicketRow) => {
       const item = this.toTicketItem(row, maps);
-      if (this.readiness && row.ticketType === 'delivery' && row.currentNode === 'debugging') {
+      if (options.includeReadiness!==false && this.readiness && row.ticketType === 'delivery' && row.currentNode === 'debugging') {
         const readiness = await this.readiness.inspect(row);
         if (!readiness.protected) item.status = readiness.status;
       }
@@ -497,7 +497,12 @@ export class TicketSupportService {
         row.executionPayload &&
         typeof row.executionPayload === 'object' &&
         !Array.isArray(row.executionPayload)
-          ? Object.fromEntries(Object.entries(row.executionPayload).filter(([key]) => key !== 'assistHours'))
+          ? Object.fromEntries(Object.entries(row.executionPayload).map(([key, value]) => [
+              key,
+              key === 'assistHours' && value && typeof value === 'object' && !Array.isArray(value)
+                ? { ...value, note: '' }
+                : value,
+            ]))
           : null,
       ticketId: row.ticketId,
       staffId: row.staffId,
