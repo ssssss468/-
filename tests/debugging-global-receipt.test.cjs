@@ -40,6 +40,8 @@ test('页面移除局部重复操作区，保留暂存与提交回单', () => {
   assert(!source.includes('onClick={completeTask}'));
   assert(source.includes('>暂存</Button>'));
   assert(source.includes('提交调试回单'));
+  assert(source.includes('mx-auto grid w-full max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2'));
+  assert.equal((source.match(/className="min-h-11 w-full"/g) || []).length, 2);
 });
 test('资料有缺项时不写入，保留反馈', async () => {
   const f = fixture({ issues: [{ label: '异常说明' }] });

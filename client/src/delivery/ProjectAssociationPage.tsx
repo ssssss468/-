@@ -30,10 +30,8 @@ import {
   FolderKanban,
   RefreshCw,
   Users,
-  Wrench,
 } from 'lucide-react';
 import { getApiErrorMessage } from '@/lib/api-error';
-import SubsystemAssociationPanel from './legacy/components/SubsystemAssociationPanel';
 import { GridAssociationCreate } from './GridAssociationCreate';
 import DeliveryArchivePicker from './DeliveryArchivePicker';
 import { type DeliveryNode } from '@shared/delivery-source/api.interface';
@@ -88,16 +86,12 @@ export default function ProjectAssociationPage() {
   const sending = useRef(false);
   const chosen = useRef(false);
   const [creating, setCreating] = useState<'project' | 'subsystem' | null>(null);
-  const [createdSubsystemId, setCreatedSubsystemId] = useState<string>();
-  const [createdSubsystemName, setCreatedSubsystemName] = useState<string>();
   useEffect(() => {
     setChoice(null);
     setKeyword('');
     setCursor(undefined);
     setMessage('');
     setCreating(null);
-    setCreatedSubsystemId(undefined);
-    setCreatedSubsystemName(undefined);
     setOperatorInput('');
     setOperatorTouched(false);
     setOperatorError('');
@@ -525,62 +519,6 @@ export default function ProjectAssociationPage() {
                 </div>
               </section>
             )}
-            <Collapsible open={ticketInfoOpen} onOpenChange={setTicketInfoOpen} className="rounded-lg border">
-              <CollapsibleTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-auto min-h-11 w-full justify-between whitespace-normal px-4 py-3 text-left"
-                >
-                  <span className="flex items-center gap-2 font-medium">
-                    <ClipboardList className="h-4 w-4 text-primary" />
-                    工单信息
-                  </span>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${ticketInfoOpen ? 'rotate-180' : ''}`}
-                  />
-                </Button>
-              </CollapsibleTrigger>
-              <CollapsibleContent className="space-y-3 border-t p-4">
-                {detail.isFetching ? <Skeleton className="h-64 w-full" /> : detail.isError ? (
-                  <div role="alert" className="space-y-2 rounded border p-4 text-sm">
-                    <p>工单详情加载失败：{getApiErrorMessage(detail.error)}</p>
-                    <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>重试读取整单信息</Button>
-                  </div>
-                ) : detail.data?.readonlyDetails ? (
-                  <section aria-label="工单整单信息"><DeliveryReadonlyDetails details={detail.data.readonlyDetails}/></section>
-                ) : <p role="alert">工单详情格式不完整，请刷新后重试。</p>}
-              </CollapsibleContent>
-            </Collapsible>
-            {(q.data.job == null || q.data.gridAssociation || q.data.canAssociateSubsystems || q.data.subsystemLockedReason) && (
-              <section aria-label="关联子系统" className="rounded-xl border p-4 text-sm sm:p-5">
-                <SectionHeading icon={Wrench} title="关联子系统" description="将项目档案中的子系统补充到当前交付范围。" />
-                <div className="space-y-3">
-                {!q.data.canAssociateSubsystems && q.data.subsystemLockedReason && (
-                  <p className="text-muted-foreground">{q.data.subsystemLockedReason}</p>
-                )}
-                {q.data.gridAssociation && q.data.projectRecordId && q.data.canAssociateSubsystems && (
-                  <Button variant="outline" disabled={creating !== null} onClick={() => setCreating('subsystem')}>新建子系统</Button>
-                )}
-                {creating === 'subsystem' && q.data.gridAssociation && q.data.projectRecordId && (
-                  <GridAssociationCreate key={`subsystem-${id}`} ticketId={id!} revision={q.data.revision}
-                    kind="subsystem" projectRecordId={q.data.projectRecordId}
-                    onCancel={() => setCreating(null)} onCreated={record => {
-                      setCreatedSubsystemId(record.id);
-                      setCreatedSubsystemName(record.name);
-                      setCreating(null);
-                      void Promise.all([
-                        cache.invalidateQueries({ queryKey: ['subsystem-association', id] }),
-                        cache.invalidateQueries({ queryKey: ['base-subsystem-catalog'] }),
-                        cache.invalidateQueries({ queryKey: ['project-resources'] }),
-                      ]);
-                    }} />
-                )}
-                <SubsystemAssociationPanel ticketId={id!} readOnly={!q.data.canAssociateSubsystems}
-                  prepareMode createdReference={createdSubsystemId} createdName={createdSubsystemName} />
-                </div>
-              </section>
-            )}
             {q.data.job?.state === 'voided' ? (
               <div
                 role="alert"
@@ -636,11 +574,7 @@ export default function ProjectAssociationPage() {
                       });
                       setMessage('关联成功，项目已自动回填工单');
                       await refreshAssociation();
-                      const latest = await http.get<{ missingFields?: string[]; operatorRequired?: boolean; }>(api + '/' + id);
-                      if ((latest.data.operatorRequired === true) &&
-                        (latest.data.missingFields ?? []).includes('关联子系统')) {
-                        setMessage('项目已回填，请继续关联子系统。');
-                      }
+                      setMessage('项目已关联，项目下的正式子系统已自动关联到工单。');
                     } catch (e) {
                       const status = (e as { response?: { status?: number } }).response?.status;
                       if (status === 409) {
@@ -704,6 +638,27 @@ export default function ProjectAssociationPage() {
           </CardContent>
         </Card>
       ) : null}
+      <Collapsible open={ticketInfoOpen} onOpenChange={setTicketInfoOpen} className="rounded-lg border">
+        <CollapsibleTrigger asChild>
+          <Button type="button" variant="ghost" className="h-auto min-h-11 w-full justify-between whitespace-normal px-4 py-3 text-left">
+            <span className="flex items-center gap-2 font-medium">
+              <ClipboardList className="h-4 w-4 text-primary" />
+              工单信息
+            </span>
+            <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${ticketInfoOpen ? 'rotate-180' : ''}`} />
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="space-y-3 border-t p-4">
+          {detail.isFetching ? <Skeleton className="h-64 w-full" /> : detail.isError ? (
+            <div role="alert" className="space-y-2 rounded border p-4 text-sm">
+              <p>工单详情加载失败：{getApiErrorMessage(detail.error)}</p>
+              <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>重试读取整单信息</Button>
+            </div>
+          ) : detail.data?.readonlyDetails ? (
+            <section aria-label="工单整单信息"><DeliveryReadonlyDetails details={detail.data.readonlyDetails}/></section>
+          ) : <p role="alert">工单详情格式不完整，请刷新后重试。</p>}
+        </CollapsibleContent>
+      </Collapsible>
       </div>
     </main>
   );
