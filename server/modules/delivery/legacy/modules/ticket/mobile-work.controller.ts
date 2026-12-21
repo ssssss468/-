@@ -50,7 +50,12 @@ export class MobileWorkController {
   }
 
   private async availableActions(row: TicketRow, perms: Set<string>, external: boolean, user: string, roles?: string[]): Promise<string[]> {
-    const actions: string[] = await this.permission.ticketActions(row, user, roles);
+    const debuggingExecution = await this.debugging.state(row.id);
+    const actions: string[] = await this.permission.ticketActions(
+      { ...row, debuggingExecution },
+      user,
+      roles,
+    );
     if (row.needConstruction && perms.has('delivery_construction:execute_any')) actions.push('construction:execute');
     if (row.currentNode === 'debugging' && (perms.has('delivery_debugging:execute_any') ||
       (external && perms.has('delivery_debugging:external_execute')))) actions.push('debugging:execute');

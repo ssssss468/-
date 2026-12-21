@@ -16,7 +16,7 @@ import { useService } from './service-context';
 import { clauseValue, ContractResponsibilityCard, Fact, ResponsibilityBatchCard } from './ContractResponsibilityCards';
 import { useResponsibilityBatches, useResponsibilityClause, useResponsibilityContracts } from './use-contract-responsibilities';
 import './contract-responsibilities.css';
-import { ContractOutbounds, OutboundDetails } from './ResponsibilityOutbounds';
+import { OutboundDetails } from './ResponsibilityOutbounds';
 import CreateResponsibilityBatchDialog from './CreateResponsibilityBatchDialog';
 
 export default function ContractResponsibilitiesPanel({ projectId }: { projectId?: string }) {
@@ -57,7 +57,7 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
   const filtered = Object.values(query).some(Boolean);
   const refresh = async (): Promise<void> => {
     setSaved(false);
-    await Promise.all([contracts.refresh(), client.invalidateQueries({ queryKey: ['responsibility-contract-outbounds'] })]);
+    await contracts.refresh();
   };
   const apply = (value: ContractResponsibilityQuery): void => {
     if (!connected || searching) return;
@@ -150,13 +150,12 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
           </div>
           {readiness && !readiness.startsWith('齐备') && <div className="contract-readiness-note">{readiness}</div>}
           {notes && <section className="contract-service-notes"><h3>其他需要注意的条款</h3><p>{notes}</p></section>}
-          {contractNo && <ContractOutbounds key={contractNo} contractNo={contractNo} onSelect={openOutbound} />}
           {loadingBatches ? <Progress paused={batches.isPaused} label="正在查询批次服务责任" />
             : batches.error ? <ErrorState title="批次查询失败" error={batches.error} onRetry={() => void batches.refetch()} />
             : <>
           <div className="responsibility-batch-list" data-ai-section-type="card-list">
             {batches.data?.items.map((row: BusinessRecord) =>
-              <ResponsibilityBatchCard key={row.id} row={row} onOpenOutbound={contractNo ? openOutbound : undefined} />)}
+              <ResponsibilityBatchCard key={row.id} row={row} showContract={!contractNo} onOpenOutbound={contractNo ? openOutbound : undefined} />)}
           </div>
           {!batches.data?.items.length && <div className="empty-state">
             <ShieldCheck /><h3>{filtered ? '未查到符合条件的批次责任' : '该合同暂无批次服务责任'}</h3>

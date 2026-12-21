@@ -44,27 +44,25 @@ export function Fact({ label, value, wide = false }: { label: string; value: str
   return value ? <div className={wide ? 'wide' : undefined}><dt>{label}</dt><dd>{value}</dd></div> : null;
 }
 
-export function ResponsibilityBatchCard({ row, onOpenOutbound }: { row: BusinessRecord; onOpenOutbound?: (number: string) => void }) {
-  const start: string = clauseValue(row, '服务开始日期');
-  const end: string = clauseValue(row, '服务结束日期');
-  const source: string = clauseValue(row, '记录来源');
+export function ResponsibilityBatchCard({ row, showContract, onOpenOutbound }: {
+  row: BusinessRecord;
+  showContract?: boolean;
+  onOpenOutbound?: (number: string) => void;
+}) {
+  const start = clauseValue(row, '服务开始日期');
+  const end = clauseValue(row, '服务结束日期');
+  const historical = clauseValue(row, '记录来源') === '历史资料待核实';
   const outboundNo = clauseValue(row, '出库单号').trim();
   return <article className="responsibility-batch-card" aria-label="批次服务责任">
-    <div className="responsibility-batch-heading"><div>
-      <h3>批次服务责任</h3>
-      <div className="responsibility-batch-tags">
-        {source === '历史资料待核实' && <span className="source-pending">历史资料待核实</span>}
-      </div>
-    </div></div>
     <dl className="responsibility-batch-facts">
-      <Fact label="合同号" value={clauseValue(row, '合同号') || '待确认'} />
+      {showContract && <Fact label="合同号" value={clauseValue(row, '合同号') || '待确认'} />}
       <Fact label="起算规则" value={clauseValue(row, '起算规则') || '待核实'} />
-      {outboundNo && onOpenOutbound ? <div className="wide">
+      <Fact label="服务有效期" value={start || end ? (start || '开始待补充') + ' 至 ' + (end || '结束待补充') : '待补充'} />
+      {outboundNo && onOpenOutbound ? <div>
         <dt>出库单号</dt>
         <dd><button type="button" className="text-blue-700 underline" onClick={() => onOpenOutbound(outboundNo)}>{outboundNo}</button></dd>
-      </div> : <Fact label="出库单号" value={outboundNo} wide />}
-      <Fact label="开始时间" value={start || '待补充'} />
-      <Fact label="结束时间" value={end || '待补充'} />
+      </div> : <Fact label="出库单号" value={outboundNo} />}
+      {historical && <Fact label="核实状态" value="历史资料待核实" />}
     </dl>
   </article>;
 }

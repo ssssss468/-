@@ -15,7 +15,7 @@
 .contract-responsibility-card-heading > button { color: #1d4ed8; font-size: 16px; font-weight: 650; }
 .contract-responsibility-card-heading .status-pill { font-size: 11px; }
 .contract-responsibility-type { margin: 3px 0 12px; color: #64748b; font-size: 12px; }
-.contract-responsibility-facts, .responsibility-batch-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin-top: 10px; }
+.contract-responsibility-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin-top: 10px; }
 .contract-responsibility-facts > div, .responsibility-batch-facts > div { min-width: 0; }
 .contract-responsibility-facts .wide, .responsibility-batch-facts .wide { grid-column: 1 / -1; }
 .contract-responsibility-facts dt, .responsibility-batch-facts dt { margin-bottom: 3px; color: #7b8a9e; font-size: 12px; }
@@ -33,14 +33,10 @@
 .contract-service-notes { padding: 14px 16px; margin-bottom: 18px; border: 1px solid #dceafd; border-radius: 8px; background: #f6faff; }
 .contract-service-notes h3 { margin-bottom: 6px; color: #3c5b82; font-size: 12px; font-weight: 600; }
 .contract-service-notes p { font-size: 13px; line-height: 1.8; color: #334d6e; white-space: pre-line; overflow-wrap: anywhere; }
-.responsibility-batch-list { display: grid; gap: 14px; }
-.responsibility-batch-card { padding: 18px; border: 1px solid #e0e8f2; border-radius: 9px; background: #fff; }
-.responsibility-batch-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.responsibility-batch-heading h3 { color: #243a55; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.responsibility-batch-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 7px; color: #718198; font-size: 12px; }
-.responsibility-batch-tags .source-pending { color: #a26a1d; }
-.responsibility-batch-facts { margin-top: 16px; }
-.responsibility-batch-facts dd { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: #334155; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.responsibility-batch-list { display: grid; gap: 8px; }
+.responsibility-batch-card { padding: 10px 14px; border: 1px solid #e0e8f2; border-radius: 8px; background: #fff; }
+.responsibility-batch-facts { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 26px; margin: 0; }
+.responsibility-batch-facts dd { color: #334155; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 @media (max-width: 1280px) {
   .contract-responsibility-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .contract-filter-actions { align-items: flex-end; }
@@ -54,5 +50,4 @@
 }
 @media (max-width: 480px) {
   .contract-responsibility-filters { grid-template-columns: minmax(0, 1fr); }
-  .responsibility-batch-facts { grid-template-columns: minmax(0, 1fr); }
 }

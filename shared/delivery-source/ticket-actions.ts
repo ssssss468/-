@@ -18,6 +18,16 @@ export interface DeliveryActionTicket {
   status: string;
   projectId: string | null;
   deliveryFields: unknown;
+  constructionExecution?: {
+    submittedAt?: string | null;
+    review?: { result?: string | null } | null;
+  } | null;
+  debuggingExecution?: {
+    receiptAt?: string | null;
+    customerAt?: string | null;
+    reviewRequired?: boolean | null;
+    reviewResult?: string | null;
+  } | null;
 }
 
 export const INTERNAL_DELIVERY_STAFF = [
@@ -60,10 +70,14 @@ export function deliveryTicketActions(
   if (row.ticketType !== 'delivery') return [];
   const grants = deliveryActionGrants(actor, row.deliveryFields);
   const actions: DeliveryAction[] = [];
-  if (grants.construction && row.needConstruction && row.currentNode === 'construction' &&
-    !['completed', 'closed', 'cancelled'].includes(row.status)) actions.push('construction:review');
+  if (grants.construction && row.needConstruction &&
+    row.constructionExecution?.submittedAt &&
+    row.constructionExecution.review?.result === 'pending') actions.push('construction:review');
   if (grants.externalReview && externalDebugging && row.dispatchMode !== 'none' &&
-    row.currentNode === 'debugging' && row.status === 'pending_internal_acceptance') actions.push('debugging:review');
+    row.debuggingExecution?.receiptAt &&
+    row.debuggingExecution.customerAt &&
+    row.debuggingExecution.reviewRequired &&
+    row.debuggingExecution.reviewResult !== 'approved') actions.push('debugging:review');
   if (grants.construction && constructionTransferAllowed(row)) actions.push('construction:transfer');
   if (grants.debugging && debuggingTransferAllowed(row)) actions.push('debugging:transfer');
   return actions;
