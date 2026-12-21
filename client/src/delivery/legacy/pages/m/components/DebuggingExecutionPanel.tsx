@@ -11,7 +11,7 @@ import { NodeCompletionStatus } from '../../ticket-detail/NodeCompletionStatus';
 import {debuggingSubmitErrors,debuggingNodeComplete} from '@shared/delivery-source/task-submit-validation';
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
-import { useEffect,useRef,useState, type ReactNode } from 'react';
+import { useEffect,useRef,useState, type ChangeEvent, type ReactNode } from 'react';
 import { useQuery,useMutation,useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { customerPageUrl as resolveAppUrl } from '@client/src/employee-auth/employee-links';
@@ -166,7 +166,43 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const refreshProjectDevices=async()=>{const response=await http.get<typeof projectDevices>(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices`);setProjectDevices(response.data);};
  const bindProjectDevice=async()=>{const sn=deviceSn.trim();if(!sn)return;setDeviceBusy(true);try{await http.post(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices`,{sn});await refreshProjectDevices();setDeviceSn('');setDeviceDialog(null);toast.success('设备绑定成功');}catch(error){toast.error(getErrorMessage(error,'设备绑定失败'));}finally{setDeviceBusy(false);}};
  const unbindProjectDevice=async(deviceId:string)=>{if(!window.confirm('确定解绑这台项目设备吗？'))return;setDeviceBusy(true);try{await http.post(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices/${deviceId}/unbind`);await refreshProjectDevices();toast.success('设备解绑成功');}catch(error){toast.error(getErrorMessage(error,'设备解绑失败'));}finally{setDeviceBusy(false);}};
- const files=(name:string,label:string,min=0,max=30,hint='')=><section key={name} className="space-y-2 rounded-lg border p-3"><div className="flex justify-between text-sm"><span>{label}</span><span>已上传 {draft.files[name]?.length??0} 份</span></div>{min>0&&<p className="text-xs text-muted-foreground">需上传 {min}–{max} 份</p>}{hint&&<p className="text-xs text-muted-foreground">{hint}</p>}<div className="ticket-attachment-grid grid grid-cols-2 gap-2">{(draft.files[name]??[]).map((f,i)=><div className="min-w-0 rounded-md border bg-muted/20 p-2" key={f.filePath}><TicketAttachment name={f.name} url={f.url} removeDisabled={locked} onRemove={editable&&isImageAttachment(f.name,f.filePath)?()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));markDirty();}:undefined}/>{editable&&!isImageAttachment(f.name,f.filePath)&&<Button variant="ghost" disabled={locked} onClick={()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));markDirty();}}>移除</Button>}</div>)}</div>{editable&&<Input aria-label={label} type="file" multiple disabled={locked} onChange={async e=>{const selected=Array.from(e.target.files??[]);e.target.value='';if(!selected.length)return;if(selected.length+(draft.files[name]?.length??0)>max){toast.error('超出附件数量上限');return;}setBusy(true);try{const added=await Promise.all(selected.map(upload));setDraft(d=>({...d,files:{...d.files,[name]:[...(d.files[name]??[]),...added]}}));markDirty();}catch(err){toast.error(getErrorMessage(err,'上传失败'));}finally{setBusy(false);}}}/>}</section>;
+ const files=(name:string,label:string,min=0,max=30,hint='')=>{
+  const imageInputId=`${name}-image-upload`;
+  const fileInputId=`${name}-file-upload`;
+  const handleUpload=async(event:ChangeEvent<HTMLInputElement>)=>{
+   const selected=Array.from(event.target.files??[]);
+   event.target.value='';
+   if(!selected.length)return;
+   if(selected.length+(draft.files[name]?.length??0)>max){toast.error('超出附件数量上限');return;}
+   setBusy(true);
+   try{
+    const added=await Promise.all(selected.map(upload));
+    setDraft(d=>({...d,files:{...d.files,[name]:[...(d.files[name]??[]),...added]}}));
+    markDirty();
+   }catch(err){toast.error(getErrorMessage(err,'上传失败'));}finally{setBusy(false);}
+  };
+  return <section key={name} className="space-y-2 rounded-lg border p-3">
+   <div className="flex justify-between text-sm"><span>{label}</span><span>已上传 {draft.files[name]?.length??0} 份</span></div>
+   {min>0&&<p className="text-xs text-muted-foreground">需上传 {min}–{max} 份</p>}
+   {hint&&<p className="text-xs text-muted-foreground">{hint}</p>}
+   <div className="ticket-attachment-grid grid grid-cols-2 gap-2">
+    {(draft.files[name]??[]).map((f,i)=><div className="min-w-0 rounded-md border bg-muted/20 p-2" key={f.filePath}>
+     <TicketAttachment name={f.name} url={f.url} removeDisabled={locked} onRemove={editable&&isImageAttachment(f.name,f.filePath)?()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));markDirty();}:undefined}/>
+     {editable&&!isImageAttachment(f.name,f.filePath)&&<Button variant="ghost" disabled={locked} onClick={()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));markDirty();}}>移除</Button>}
+    </div>)}
+   </div>
+   {editable&&<div className="flex flex-wrap gap-2">
+    <label htmlFor={imageInputId} className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground has-[:disabled]:pointer-events-none has-[:disabled]:opacity-50">
+     上传图片
+    </label>
+    <Input id={imageInputId} aria-label={`${label}：上传图片`} className="sr-only" type="file" accept="image/*" multiple disabled={locked} onChange={handleUpload}/>
+    <label htmlFor={fileInputId} className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground has-[:disabled]:pointer-events-none has-[:disabled]:opacity-50">
+     上传文件
+    </label>
+    <Input id={fileInputId} aria-label={`${label}：上传文件`} className="sr-only" type="file" multiple disabled={locked} onChange={handleUpload}/>
+   </div>}
+  </section>;
+ };
  const saveVisit=async(checkout=false)=>{
   if(locked||sending.current)return;
   if(checkout&&!requirePreparation())return;
