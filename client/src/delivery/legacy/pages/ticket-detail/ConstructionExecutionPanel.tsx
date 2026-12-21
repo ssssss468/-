@@ -341,7 +341,7 @@ export default function ConstructionExecutionPanel({
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => upload.mutate(upload.variables!)}>重试上传</Button>
                   </div>
                 )}
-                {(draft.files[rule.key] ?? []).length > 0 && <div className="ticket-attachment-grid grid grid-cols-2 gap-2">
+                {(draft.files[rule.key] ?? []).length > 0 && <div className="ticket-attachment-grid compact-ticket-attachment-grid grid grid-cols-2 gap-2">
                 {(draft.files[rule.key] ?? []).map((file, index) => (
                   <div className="min-w-0 rounded-md border bg-muted/20 p-2" key={file.filePath}>
                     <TicketAttachment
@@ -459,7 +459,7 @@ export default function ConstructionExecutionPanel({
                   <p>{submission.budget.find(item => item.key === category)?.name
                     || doc.requirements.find(rule => rule.key === category)?.label
                     || '历史施工资料'}</p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="compact-ticket-attachment-list">
                     {files.map((file, fileIndex) => (
                       <TicketAttachment key={fileIndex} url={file.url} name={file.name} />
                     ))}
