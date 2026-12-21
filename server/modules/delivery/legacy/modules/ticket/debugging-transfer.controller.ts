@@ -24,8 +24,6 @@ export class DebuggingTransferController {
     const staffId = await this.permission.resolveStaffIdByUserId(req.userContext.userId);
     if (!staffId) return false;
     if (await this.permission.staffType(staffId) === 'provider_engineer') return false;
-    const perms = await this.permission.permissionsForStaff(staffId, req.userContext.roles);
-    if (perms.has('delivery_debugging:transfer')) return true;
     const rows = await this.db
       .select({ handlerStaffId: ticket.handlerStaffId, deliveryFields: ticket.deliveryFields })
       .from(ticket)
@@ -33,11 +31,18 @@ export class DebuggingTransferController {
       .limit(1);
     const row = rows[0];
     if (!row) return false;
+    const values = readDeliveryFieldValues(row.deliveryFields ?? {});
+    const internalActor = (await this.permission.staffType(staffId)) !== 'provider_engineer';
+    if (
+      internalActor &&
+      values.projectManagerStaffId === staffId &&
+      await isExternalDebugTicketById(this.db, id)
+    ) return false;
+    const perms = await this.permission.permissionsForStaff(staffId, req.userContext.roles);
+    if (perms.has('delivery_debugging:transfer')) return true;
     if (perms.has('delivery_debugging:external_transfer')) {
       if (await isExternalDebugTicketById(this.db, id)) return true;
     }
-    const values = readDeliveryFieldValues(row.deliveryFields ?? {});
-    const internalActor = (await this.permission.staffType(staffId)) !== 'provider_engineer';
     return (
       internalActor && (
         row.handlerStaffId === staffId ||

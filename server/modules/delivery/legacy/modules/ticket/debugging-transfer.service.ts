@@ -9,6 +9,7 @@ import type { DebugTransferDocument, DebugTransferBriefing, ExternalDebugTransfe
 import { briefingFilesFor } from '../../../briefing-files.config';
 import { DebugTaskNotificationService, debugExecutionUrl } from '../../../debug-task-notification.service';
 import { isDebugPreparationComplete } from '../../../debug-preparation';
+import { isExternalDebugTicketById } from './external-debug-ticket';
 import { DeliveryBotService } from '../../../delivery-bot.service';
 import { ProviderAssignmentService } from '../../../provider-assignment.service';
 import { staff, ticket, ticketLog } from '../../database/schema';
@@ -73,6 +74,7 @@ export class DebuggingTransferService {
     const constructionStaff = values.constructionStaffId || (row.currentNode === 'construction' ? row.handlerStaffId : '');
     const isProjectManager = actor.id === values.projectManagerStaffId &&
       internalTypes.includes(actor.staffType);
+    if (isProjectManager && await isExternalDebugTicketById(this.db, row.id)) return false;
     const isConstructionStaff = actor.id === constructionStaff &&
       internalTypes.includes(actor.staffType);
     return isProjectManager ||
@@ -160,7 +162,9 @@ export class DebuggingTransferService {
       ...(row.currentNode === 'debugging' ? { handlerStaffId: person.id } : {}),
     });
     // 工单还未关联项目时，关联项目待办由原办理人改派给新调试人员（外部服务商无飞书账号时维持项目负责人代填）。
-    const reassignment = await this.projectAssociation.prepareTransferReassignment(tx, row, person);
+    const reassignment = this.projectAssociation
+      ? await this.projectAssociation.prepareTransferReassignment(tx, row, person)
+      : { reassigned: false };
     const preparationTargetId = fields.projectManagerStaffId;
     if (isDebugPreparationComplete(row) && person.platformUserId) {
       await this.notifications.enqueueTransfer(tx, row.id, person.id, operator);
@@ -276,7 +280,7 @@ export class DebuggingTransferService {
           ? [{ name: current.transfer.briefing.debugProjectList, url: current.transfer.briefing.debugProjectListUrl || '' }]
           : []
       : [];
-    const currentBriefings = complete ? completedBriefingItems : stored;
+    const currentBriefings = complete ? completedBriefingItems : pending ? stored : [];
     return {
       ticketId: id, ticketNo: row.ticketNo, title: row.title, requestId,
       serviceAddress: pending ? values.serviceAddress || row.serviceAddress || null : null,
@@ -287,6 +291,7 @@ export class DebuggingTransferService {
       revision: current.transfer.revision,
       projectListOptions,
       selectedDebugProjectListIds: selected.map((file) => file.id),
+      selectedDebugProjectListId: selected[0]?.id ?? null,
       briefingReselectRequired: pending && stored.length > 0 && selected.length === 0,
       state: complete ? 'completed' : pending ? 'pending' : 'expired',
       options: pending ? await this.externalTargetOptions() : [],

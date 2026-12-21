@@ -48,6 +48,7 @@ import {
   readDeliveryFieldValues,
   readContractDeliverySource,
   resolveConstructionBriefingFiles,
+  resolveDebugBriefingFiles,
 } from '@shared/delivery-source/delivery-fields';
 const CONFIG = PROVIDER_ASSIGNMENT_CONFIG,
   key = (id: string) => 'delivery-provider-assignment:' + id;
@@ -238,8 +239,15 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     ];
     const selectedStaff = personIds.length
       ? await this.db
-          .select({ id: staff.id, name: staff.name })
+          .select({
+            id: staff.id,
+            name: staff.name,
+            staffType: staff.staffType,
+            providerId: staff.providerId,
+            providerName: serviceProvider.name,
+          })
           .from(staff)
+          .leftJoin(serviceProvider, eq(serviceProvider.id, staff.providerId))
           .where(inArray(staff.id, personIds))
       : [];
     return {
@@ -255,6 +263,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       needsDebug: r?.dispatchMode !== 'none',
       constructionStaffId: values.constructionStaffId,
       debugStaffId: values.debugStaffId,
+      debugExternal: selectedStaff.some(person => person.id === values.debugStaffId && person.staffType === 'provider_engineer'),
       constructionChecklistUrl: values.constructionChecklistUrl,
       constructionProjectListUrl: values.constructionProjectListUrl,
       constructionProjectList: values.constructionProjectList,
@@ -264,6 +273,10 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       }),
       debugProjectListUrl: values.debugProjectListUrl,
       debugProjectList: values.debugProjectList,
+      debugProjectLists: resolveDebugBriefingFiles(values).map((file) => {
+        const option = this.briefingFiles('debugging').find((item) => item.name === file.name);
+        return { id: option?.id ?? file.name, name: file.name, url: file.url };
+      }),
       canRetry: roles.includes('aiservice_admin'),
       canComplete: job.state === 'pending' && (await this.member(job, user)),
     };
@@ -390,7 +403,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
   }
   async materializeExternalStaff(person: ProviderContactCandidate, database: PostgresJsDatabase = this.db) {
     if (person.staffRecord) {
-      await this.directory.syncStaffRecords([person.staffRecord], database);
+      if (this.directory)
+        await this.directory.syncStaffRecords([person.staffRecord], database);
       await database.update(staff).set({
         name: person.name, providerId: person.providerId, status: 'active',
         platformUserId: person.userId ?? null,
@@ -577,8 +591,6 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     const body = parsed.data;
     const job = await this.job(id);
     if (!(await this.member(job, user))) throw new ForbiddenException('仅服务商确认群成员可提交');
-    if (body.debugProviderId || body.debugStaffId || body.debugProjectList || body.debugProjectListUrl)
-      throw new BadRequestException('施工派单不再填写调试人员或调试交底资料，请刷新页面后重新提交');
     if (job.state === 'complete') {
       if (
         job.constructionStaffId !== body.constructionStaffId
@@ -609,23 +621,52 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         if (!file) throw new BadRequestException('施工交底资料选项无效，请重新选择');
         return { name: file.name, url: file.url };
       });
-      const selected = [body.constructionStaffId];
+      if (body.debugProviderId && !body.debugStaffId)
+        throw new BadRequestException('请选择外派调试人员');
+      if (body.debugStaffId && !body.debugProviderId)
+        throw new BadRequestException('请选择外派调试服务商');
       const candidates = await this.eligibleExternalStaff();
       const resolved = new Map<string, ProviderContactCandidate>();
-      for (const selectedId of selected)
-        resolved.set(selectedId, await this.resolveExternalStaff(
-          selectedId,
+      resolved.set(body.constructionStaffId, await this.resolveExternalStaff(
+        body.constructionStaffId,
+        candidates,
+        body.constructionProviderId,
+      ));
+      if (body.debugStaffId)
+        resolved.set(body.debugStaffId, await this.resolveExternalStaff(
+          body.debugStaffId,
           candidates,
-          body.constructionProviderId,
+          body.debugProviderId,
         ));
       for (const person of new Map([...resolved.values()].map(person => [person.id, person])).values())
         await this.materializeExternalStaff(person, tx);
       const constructionStaffId = resolved.get(body.constructionStaffId)!.id;
-      const selectedNames = selected.map(selectedId => resolved.get(selectedId)!.name);
       const existingValues = readDeliveryFieldValues(row.deliveryFields);
+      const debugStaffId = body.debugStaffId
+        ? resolved.get(body.debugStaffId)!.id
+        : existingValues.projectManagerStaffId;
+      if (row.dispatchMode !== 'none' && !debugStaffId)
+        throw new BadRequestException('本工单没有项目负责人，不能分配调试任务');
+      const debugBriefingKeys = body.debugProjectListIds ?? [];
+      if (body.debugStaffId && debugBriefingKeys.length === 0)
+        throw new BadRequestException('请选择调试交底资料');
+      const debugBriefings = body.debugStaffId
+        ? Array.from(new Set(debugBriefingKeys)).map((briefingKey) => {
+            const file = this.briefingFiles('debugging').find(
+              (item) => item.id === briefingKey || item.name === briefingKey,
+            );
+            if (!file) throw new BadRequestException('调试交底资料选项无效，请重新选择');
+            return { name: file.name, url: file.url };
+          })
+        : [];
+      const oldDebugStaffId = existingValues.debugStaffId;
       const values = {
         ...existingValues,
         constructionStaffId,
+        debugStaffId,
+        debugProjectLists: debugBriefings,
+        debugProjectList: debugBriefings.map((file) => file.name).join('、').slice(0, 200),
+        debugProjectListUrl: debugBriefings.length === 1 ? debugBriefings[0].url : '',
         constructionChecklistUrl: body.constructionChecklistUrl,
         constructionProjectLists: constructionBriefings,
         constructionProjectList: constructionBriefings.map((file) => file.name).join('、').slice(0, 200),
@@ -662,17 +703,14 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           updatedAt: new Date(),
         })
         .where(eq(sysParam.paramKey, key(id)));
-      await this.debugNotifications.enqueueConstructionTransfer(
-        tx,
-        id,
-        constructionStaffId,
-        user,
-        body.revision + 1,
-      );
+      if (oldDebugStaffId && oldDebugStaffId !== debugStaffId)
+        await this.debugNotifications.cancelForStaff(tx, id, oldDebugStaffId, user);
+      if (row.dispatchMode !== 'none' && debugStaffId)
+        await this.debugNotifications.enqueue(tx, id, debugStaffId, user);
       await this.constructionNotifications.enqueue(tx, id, body.constructionStaffId, user);
       await this.managerNotifications.progress(tx, row, 'provider-assignment-completed',
-        row.dispatchMode !== 'none' && existingValues.debugStaffId
-          ? `施工派单完成，调试负责人已同步：${existingValues.debugStaffId}。`
+        row.dispatchMode !== 'none' && debugStaffId
+          ? `施工派单完成，调试任务已分配给：${debugStaffId}。`
           : '施工派单完成，施工路线进入待施工。', user);
       await tx
         .insert(ticketLog)
@@ -681,9 +719,10 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           action: 'provider_assignment_completed',
           content:
             '服务商确认已回填工单：施工服务商 ' +
-            selectedNames[selected.indexOf(body.constructionStaffId)] +
+            resolved.get(body.constructionStaffId)!.name +
             '；施工清单已登记' +
             '；施工交底资料 ' + constructionBriefings.map((file) => file.name).join('、') +
+            '；调试交底资料 ' + debugBriefings.map((file) => file.name).join('、') +
             '；施工节点进入待施工',
           operator: user,
         });
@@ -693,6 +732,42 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     await this.managerNotifications.deliver(id);
     await this.refreshCard(id);
     return { success: true };
+  }
+  async cancelExternalDebug(id: string, user: string, roles: string[]) {
+    const assignment = await this.get(id, user, roles);
+    if (!assignment.debugExternal || !assignment.debugStaffId)
+      throw new BadRequestException('当前没有外派调试服务商');
+    const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    const values = readDeliveryFieldValues(row?.deliveryFields);
+    const projectManagerId = values.projectManagerStaffId;
+    if (!row || !projectManagerId) throw new BadRequestException('本工单没有项目负责人，不能取消外派');
+    if (row.currentNode !== 'construction' || !['pending_construction', 'pending_dispatch'].includes(row.status))
+      throw new ConflictException('当前施工阶段不能取消外派调试服务商');
+    await this.db.transaction(async tx => {
+      const updated = await tx.update(ticket).set({
+        deliveryFields: {
+          ...values,
+          debugStaffId: projectManagerId,
+          debugProjectLists: [],
+          debugProjectList: '',
+          debugProjectListUrl: '',
+        },
+        deliveryRevision: (row.deliveryRevision ?? 0) + 1,
+        updatedBy: user,
+        updatedAt: new Date(),
+      }).where(and(eq(ticket.id, id), eq(ticket.deliveryRevision, row.deliveryRevision ?? 0))).returning({ id: ticket.id });
+      if (!updated.length) throw new ConflictException('工单已更新，请刷新后重试');
+      await this.debugNotifications.cancelForStaff(tx, id, assignment.debugStaffId, user);
+      await this.debugNotifications.enqueue(tx, id, projectManagerId, user);
+      await tx.insert(ticketLog).values({
+        ticketId: id,
+        action: 'construction_cancel_external_debug',
+        content: '施工派单取消外派调试服务商，调试任务回退给项目负责人：' + projectManagerId,
+        operator: user,
+      });
+    });
+    await this.debugNotifications.deliver(id);
+    return { success: true, debugStaffId: projectManagerId };
   }
   async refreshCard(id: string) {
     const job = await this.job(id);
