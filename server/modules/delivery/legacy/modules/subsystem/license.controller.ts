@@ -13,7 +13,7 @@ import {
 import { NeedLogin, CanRole, DRIZZLE_DATABASE } from '@lark-apaas/fullstack-nestjs-core';
 import type { PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, asc, desc, eq, ilike, sql } from 'drizzle-orm';
-import { licenseApply, licenseFlowLog } from '../../database/schema';
+import { licenseApply, licenseFlowLog, staff } from '../../database/schema';
 import { LicenseApprovalService } from './license-approval.service';
 import { LicenseParkCodeBackfillService } from './license-parkcode-backfill.service';
 import { licenseSubmissionError } from '@shared/delivery-source/license-validation';
@@ -150,6 +150,15 @@ export class LicenseController {
   }
 
   @CanRole(['aiservice_admin'])
+  @Get('channels')
+  async channelOptions(@Query('subsystem_id') subsystemId: string, @Query('software_type') softwareType: string) {
+    const source = await this.subsystemSource.resolve({
+      subsystem_id: subsystemId, subsystem_ref: { source: 'base', id: subsystemId }, software_type: Number(softwareType),
+    });
+    if (!this.cloudChannels) throw new ConflictException('申请通道读取服务尚未就绪');
+    return this.cloudChannels.list(source.payload.park_code);
+  }
+  @CanRole(['aiservice_admin'])
   @Get('approval-fields')
   approvalFields(@Query('apply_type') type: string) {
     const applyType = Number(type);
@@ -239,8 +248,11 @@ export class LicenseController {
       license_code?: string;
       apply_type?: number;
       apply_status?: number;
+      apply_user?: string;
+      update_time?: string[];
       create_time?: string[];
     },
+    @Req() req?: OperatorRequest,
   ) {
     const page = Math.max(1, Number(body?.page) || 1);
     const pageSize = Math.min(100, Math.max(1, Number(body?.page_size) || 50));
@@ -252,6 +264,19 @@ export class LicenseController {
       conditions.push(eq(licenseApply.applyTypeCode, body.apply_type));
     if (body?.apply_status !== undefined && body?.apply_status !== null && body.apply_status !== -1)
       conditions.push(eq(licenseApply.applyStatus, body.apply_status));
+    const applicant = body?.apply_user?.trim();
+    if (applicant) {
+      const pattern = `%${applicant.replace(/[\\%_]/g, '\\$&')}%`;
+      conditions.push(sql`(
+        ${licenseApply.applyPayload}->>'applicant_name' ILIKE ${pattern}
+        OR ${licenseApply.applyUser}::text ILIKE ${pattern}
+        OR EXISTS (
+          SELECT 1 FROM ${staff}
+          WHERE ${staff.name} ILIKE ${pattern}
+          AND (${licenseApply.applyUser})::text = (ROW(${staff.platformUserId})::user_profile)::text
+        )
+      )`);
+    }
     if (body?.create_time != null && !(Array.isArray(body.create_time) && body.create_time.length === 0)) {
       if (!Array.isArray(body.create_time) || body.create_time.length !== 2)
         throw new BadRequestException('请选择完整的申请时间范围');
@@ -260,6 +285,15 @@ export class LicenseController {
       if (from > to) throw new BadRequestException('申请时间结束日期不能早于开始日期');
       const endExclusive = new Date(to.getTime() + 24 * 60 * 60 * 1000);
       conditions.push(and(sql`${licenseApply.createdAt} >= ${from}`, sql`${licenseApply.createdAt} < ${endExclusive}`));
+    }
+    if (body?.update_time != null && !(Array.isArray(body.update_time) && body.update_time.length === 0)) {
+      if (!Array.isArray(body.update_time) || body.update_time.length !== 2)
+        throw new BadRequestException('请选择完整的更新时间范围');
+      const from = licenseDateBoundary(body.update_time[0]);
+      const to = licenseDateBoundary(body.update_time[1]);
+      if (from > to) throw new BadRequestException('更新时间结束日期不能早于开始日期');
+      const endExclusive = new Date(to.getTime() + 24 * 60 * 60 * 1000);
+      conditions.push(and(sql`${licenseApply.updatedAt} >= ${from}`, sql`${licenseApply.updatedAt} < ${endExclusive}`));
     }
     const where = conditions.length ? and(...conditions) : undefined;
     const rows = await this.db
@@ -276,8 +310,63 @@ export class LicenseController {
     return {
       code: 0,
       data: {
-        items: rows.map((row) => this.toListItem(row)),
+        items: rows.map((row) => this.toListItem(row, req?.userContext.userId)),
         total: count,
+      },
+    };
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Post('delete')
+  async remove(@Body() body: { id?: string }, @Req() req: OperatorRequest) {
+    if (!body?.id) throw new BadRequestException('缺少申请 ID');
+    const [row] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, body.id)).limit(1);
+    if (!row) throw new BadRequestException('授权申请不存在');
+    if (![0, 5, 6].includes(row.applyStatus))
+      throw new ConflictException('审批中或已完成的申请不能删除');
+    await this.db.delete(licenseApply).where(and(
+      eq(licenseApply.id, row.id),
+      eq(licenseApply.applyStatus, row.applyStatus),
+    ));
+    return { code: 0, data: { id: row.id } };
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Post('history')
+  async history(
+    @Body()
+    body: {
+      id?: string;
+      apply_type?: number;
+      apply_status?: number;
+    },
+  ) {
+    if (!body?.id) throw new BadRequestException('缺少申请 ID');
+    const [anchor] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, body.id)).limit(1);
+    if (!anchor) throw new BadRequestException('授权申请不存在');
+    const payload = anchor.applyPayload as Record<string, unknown> | null;
+    const reference = payload?.subsystem_ref as { source?: string; id?: string } | undefined;
+    const conditions = [
+      reference?.source === 'base' && reference.id
+        ? sql`${licenseApply.applyPayload}->'subsystem_ref' @> ${JSON.stringify({ source: 'base', id: reference.id })}::jsonb`
+        : anchor.subsystemId
+          ? eq(licenseApply.subsystemId, anchor.subsystemId)
+          : eq(licenseApply.id, anchor.id),
+    ];
+    if (body.apply_type !== undefined && body.apply_type !== null && body.apply_type !== -1)
+      conditions.push(eq(licenseApply.applyTypeCode, body.apply_type));
+    if (body.apply_status !== undefined && body.apply_status !== null && body.apply_status !== -1)
+      conditions.push(eq(licenseApply.applyStatus, body.apply_status));
+    const rows = await this.db
+      .select()
+      .from(licenseApply)
+      .where(and(...conditions))
+      .orderBy(desc(licenseApply.createdAt));
+    return {
+      code: 0,
+      data: {
+        items: rows.map(row => this.toListItem(row)),
+        total: rows.length,
       },
     };
   }
@@ -655,7 +744,7 @@ export class LicenseController {
 
   // ---------- 内部 ----------
 
-  private toListItem(row: typeof licenseApply.$inferSelect) {
+  private toListItem(row: typeof licenseApply.$inferSelect, userId?: string) {
     const payload = (row.applyPayload ?? {}) as Record<string, unknown>;
     return {
       id: row.id,
@@ -664,13 +753,15 @@ export class LicenseController {
       apply_type: APPLY_TYPE_NAMES[row.applyTypeCode] ?? String(row.applyTypeCode),
       apply_type_code: row.applyTypeCode,
       software_type_code: row.softwareTypeCode,
-      apply_user: row.applyUser ? this.userLabel(row.applyUser) : '',
+      apply_user: String(payload.applicant_name || this.userLabel(row.applyUser)),
       apply_time: row.createdAt ? row.createdAt.toISOString() : '',
+      update_time: row.updatedAt ? row.updatedAt.toISOString() : '',
       remark: row.remark ?? payload.remark ?? '',
       apply_status: this.statusLabel(row),
       apply_status_code: row.applyStatus,
       audit_status: row.auditStatus,
-      handel_license_status: row.applyStatus === 1 && row.feishuStatus === 'APPROVED',
+      handel_license_status: row.applyStatus === 1 && row.feishuStatus === 'APPROVED' && !!row.feishuInstanceCode,
+      is_applicant: !!userId && (this.ownerId(row.applyUser) || this.ownerId(row.createdBy)) === userId,
       feishu_status: row.feishuStatus,
       feishu_flow_id: row.feishuInstanceCode ?? null,
       park_code: row.parkCode ?? String(payload.park_code ?? ''),
@@ -756,7 +847,7 @@ export class LicenseController {
       ? { legacyId: historicalId, payload: { ...body, pro_name: historical.proName, park_code: historical.parkCode } }
       : await this.subsystemSource.resolve(body);
     let payload: Record<string, unknown> = { ...source.payload };
-    if (Number(body.apply_type) === 0 && Number(body.resign_type) === 1) {
+    if (Number(body.apply_type) === 0 && Number(body.software_type) === 7 && Number(body.resign_type) === 1) {
       const rows = body.extension_projects ?? [];
       if (!Array.isArray(rows)) throw new BadRequestException('请选择正式需延期子系统，不能手填延期项目');
       const seen = new Set<string>();
@@ -791,6 +882,37 @@ export class LicenseController {
     } else {
       payload = { ...payload, cloud_channel_ids: [], channel_rows: [], approval_channel_rows: [] };
     }
+    if (Number(body.apply_type) !== 2 && [2, 11].includes(Number(body.software_type))) {
+      if (!this.cloudChannels) throw new ConflictException('申请通道读取服务尚未就绪');
+      if (!Array.isArray(body.channel_result) || !body.channel_result.length)
+        throw new BadRequestException('请选择申请通道并填写MAC地址');
+      const requested = body.channel_result.map(value => {
+        if (!value || typeof value !== 'object' || Array.isArray(value))
+          throw new BadRequestException('申请通道格式不正确，请重新选择');
+        const row = value as Record<string, unknown>;
+        const id = String(row.id ?? row.channel_id ?? '').trim();
+        const mac = String(row.channel_mac ?? '').trim();
+        if (!id || !mac) throw new BadRequestException('所选通道MAC地址不能为空');
+        return { id, mac };
+      });
+      if (new Set(requested.map(row => row.id)).size !== requested.length)
+        throw new BadRequestException('申请通道不能重复选择');
+      const directory = await this.cloudChannels.validateSelected(
+        payload.park_code,
+        requested.map(row => row.id),
+      );
+      const byId = new Map(requested.map(row => [row.id, row.mac]));
+      payload.channel_result = directory.map(channel => ({
+        id: channel.id,
+        channel_id: channel.id,
+        channel_name: channel.name,
+        channel_code: channel.code,
+        channel_mac: byId.get(channel.id) ?? '',
+        file_list: [],
+      }));
+    } else if (Number(body.apply_type) !== 2) {
+      payload.channel_result = [];
+    }
     return { ...source, payload };
   }
 
@@ -798,7 +920,7 @@ export class LicenseController {
     payload: Record<string, unknown>, userId: string, userName: string,
   ): Promise<Record<string, unknown>> {
     const applicant = await this.applicantDirectory.searchCurrent(userId, userName);
-    return { ...payload, applicant_phone: applicant.phone, applicant_department_name: applicant.departmentName, applicant_department_ids: applicant.departments };
+    return { ...payload, applicant_name: userName, applicant_phone: applicant.phone, applicant_department_name: applicant.departmentName, applicant_department_ids: applicant.departments };
   }
 
   private applicationPayload(value: Record<string, unknown>): Record<string, unknown> {
