@@ -36,6 +36,7 @@ function fixture({ dirty = false, issues = [], done = [], failTask = '', stale =
 }
 test('页面移除局部重复操作区，保留暂存与提交回单', () => {
   assert(!source.includes('待补资料：'));
+  assert(!source.includes('请先完成现场签到'));
   assert(!source.includes('>保存进度</Button>'));
   assert(!source.includes('onClick={completeTask}'));
   assert(source.includes('>暂存</Button>'));
