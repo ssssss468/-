@@ -31,7 +31,7 @@ export function SaveFields({ title, appointmentAt, values = {}, valueFields = []
   for (const [key, label] of labels) {
     const entries = files[key];
     if (!entries?.length) empty.push(label);
-    else add(`${label}（${entries.length} 份）`, <div className="flex flex-wrap gap-2">
+    else add(`${label}（${entries.length} 份）`, <div className="compact-ticket-attachment-list">
       {entries.map((file, index) => <TicketAttachment key={`${file.filePath}-${index}`} name={file.name} url={file.url} />)}
     </div>);
   }
