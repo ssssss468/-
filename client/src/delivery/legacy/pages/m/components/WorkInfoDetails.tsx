@@ -75,9 +75,9 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
           <span key={index} className="block">{briefingFile(file.name, file.url)}</span>
         ))
       : null],
-    ['关联子系统', info?.subsystemDetails?.length
+    ...(!info?.debugExternal ? [['关联子系统', info?.subsystemDetails?.length
       ? <SubsystemParkCodeList items={info.subsystemDetails} />
-      : info?.subsystems?.join('、')],
+      : info?.subsystems?.join('、')] as [string, ReactNode]] : []),
   ];
 
   const summaryFields = new Set(['工单号', '项目名称', '服务地址', '预期施工开始时间']);
@@ -96,7 +96,10 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
       {!compact && <h2 className="font-semibold">工单详情</h2>}
       {info?.readonlyDetails ? (
         <div className="space-y-3">
-          <DeliveryReadonlyDetails details={info.readonlyDetails} hideKeys={compact ? ['ticketNo', 'projectName', 'serviceAddress', 'plannedConstructionStart'] : []}
+          <DeliveryReadonlyDetails details={info.readonlyDetails} hideKeys={[
+            ...(compact ? ['ticketNo', 'projectName', 'serviceAddress', 'plannedConstructionStart'] : []),
+            ...(info.debugExternal ? ['subsystems'] : []),
+          ]}
             hideEmptyKeys={['contractNo', 'contractName', 'salesName', 'operatorInfo', 'serviceLevel', 'createdAt', 'plannedConstructionStart', 'plannedConstructionEnd', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName', 'constructionChecklist', 'constructionBriefing', 'debugBriefing', 'subsystems']} />
           {allowProjectAction && !compact && (
             <nav aria-label="项目关联操作" className="border-t pt-3">

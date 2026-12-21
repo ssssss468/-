@@ -303,7 +303,6 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    if(cmd.action==='task'){if(cmd.task==='acceptance')throw new BadRequestException('客户评价由客户扫码提交后自动完成，无需人工提交');const errors=debuggingTaskErrors(cmd.task,state.draft,doc.fields.values.subsystemIds,doc.fields.source.acceptanceRequirement,doc.inspectionContext);if(errors.length)throw new BadRequestException('请补齐：'+errors.join('、'));if(cmd.task==='devices'){this.photoErrors(doc,state);state.deviceTemplates=captureDeviceTemplates(doc.fields.subsystems);}state.done=[...new Set([...state.done,cmd.task])];if(state.submittedVisitCount!==undefined)state.submittedVisitCount=Math.min(state.submittedVisitCount,state.visits.length);}
   }
   if(cmd.action==='save'){
-   if(cmd.requestId&&!cmd.summary)throw new BadRequestException('请填写本次完成情况');
    try{
     await this.persist(row,state,userId,actor!.id,'save',{}, {summary:cmd.summary??'',name:actor!.name,inspectionFiles:doc.inspectionContext?.files,requestHash,requestId:cmd.requestId,requestRevision:cmd.revision});
    }catch(error){
