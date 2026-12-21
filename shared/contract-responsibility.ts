@@ -20,6 +20,7 @@ export interface ContractResponsibilityGroup {
   clause?: BusinessRecord;
   clauseCount: number;
   batchCount: number;
+  registeredOutboundNumbers?: string[];
   activeCount: number;
   pendingCount: number;
 }
