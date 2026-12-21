@@ -121,7 +121,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const processing = mutation.isPending || busy;
  const preparation = debuggingDraftPreparation(state);
  const locked=!editable||processing||(!preparation&&(needsCheckin||!preparationComplete||readinessBlocked));
- const lockedReason = !editable ? '当前记录仅可查看' : processing ? '正在处理，请稍候' : needsCheckin ? '请先完成现场签到' : !preparationComplete ? '请先在关联页补齐关联项目、关联子系统和运营/使用方' : readinessBlocked ? (doc.readiness?.reasons.join('；') || '当前资料尚未满足办理条件') : '';
+ const lockedReason = !editable ? '当前记录仅可查看' : processing ? '正在处理，请稍候' : !preparationComplete ? '请先在关联页补齐关联项目、关联子系统和运营/使用方' : readinessBlocked ? (doc.readiness?.reasons.join('；') || '当前资料尚未满足办理条件') : '';
  const associationPath='/delivery/associate/'+ticketId;
  const requirePreparation=()=>{
   if(preparationComplete)return true;
