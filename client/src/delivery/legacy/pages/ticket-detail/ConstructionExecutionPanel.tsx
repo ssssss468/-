@@ -415,15 +415,16 @@ export default function ConstructionExecutionPanel({
           {query.isError && <p className="text-sm text-destructive">最新记录读取失败，本地草稿仍保留，请重试读取。</p>}
         </div>
       )}
-      {!locked && <footer aria-label="施工全局操作" className="sticky bottom-0 z-10 space-y-3 border-t bg-background py-3">
+      {!readOnly && ticket.currentNode === 'construction' && <footer aria-label="施工全局操作" className="sticky bottom-0 z-10 space-y-3 border-t bg-background py-3">
         <p role="status" className="text-sm text-muted-foreground">
-            {mutation.isPending ? (mutation.variables?.action === 'submit' ? '正在提交…' : '正在保存…')
+            {locked ? '施工资料已提交，待审核或退回后继续办理。'
+              : mutation.isPending ? (mutation.variables?.action === 'submit' ? '正在提交…' : '正在保存…')
               : mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') ? materialsFailureMessage(mutation.error)
               : dirty ? '资料有变更，尚未暂存' : mutation.isSuccess && mutation.variables.action === 'save' ? '资料已暂存，可次日继续填写；完成后仍需正式提交' : '暂存后可次日继续填写，完成后仍需正式提交'}
         </p>
         <div className="grid grid-cols-2 gap-3">
-          <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} onClick={() => saveMaterials('save')}>暂存</Button>
-          <Button type="button" aria-label="提交施工资料" className="min-h-11 w-full" disabled={busy} onClick={() => saveMaterials('submit')}>
+          <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy || locked} onClick={() => saveMaterials('save')}>暂存</Button>
+          <Button type="button" aria-label="提交施工资料" className="min-h-11 w-full" disabled={busy || locked} onClick={() => saveMaterials('submit')}>
             {mutation.isPending && mutation.variables?.action === 'submit' ? '正在提交…' : '提交'}
           </Button>
         </div>
