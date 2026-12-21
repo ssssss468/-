@@ -5,6 +5,8 @@ export interface ArchivePickerItem {
   name: string;
   phone?: string;
   address?: string;
+  partyId?: string;
+  organization?: string;
 }
 
 export interface ArchivePickerList {
@@ -13,9 +15,14 @@ export interface ArchivePickerList {
 
 export interface CreateArchivePartyRequest {
   name: string;
+  creditCode?: string;
+  address?: string;
+  status?: '有效' | '停用';
+  note?: string;
 }
 
 export interface CreateArchiveContactRequest {
   name: string;
   phone: string;
+  partyId?: string;
 }

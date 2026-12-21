@@ -63,3 +63,8 @@ pnpm-lock.yaml
 # Agent files
 .agent/
 .npm_cache
+
+# Workspace verification artifacts and isolated worktrees
+/.scratch/
+/wt-*/
+/node_modules.*/
