@@ -412,7 +412,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
       {(!doc.inspectionContext||doc.inspectionContext.checklistStatus==='unavailable')&&<Button variant="outline" disabled={processing} onClick={()=>void query.refetch()}>重新读取清单</Button>}
      </section>
      {(editable||currentPhotos.length>0||!confirmations.length)&&<section className="space-y-2 rounded-lg border p-3">
-      <div className="flex justify-between text-sm"><span>施工确认表{editable&&<span className="text-destructive"> *</span>}</span><span>本次 {currentPhotos.length} 张</span></div>
+      <div className="flex justify-between text-sm"><span>施工确认表</span><span>本次 {currentPhotos.length} 张</span></div>
       {editable&&<p className="text-xs text-muted-foreground">每次暂存或提交回单需新上传至少 1 张图片，可多选。历史图片仅可查看。</p>}
       <div className="ticket-attachment-grid compact-ticket-attachment-grid grid grid-cols-2 gap-2">{currentPhotos.map(file=><TicketAttachment key={file.filePath} {...file} removeDisabled={locked} onRemove={editable?()=>{
        setDraft(d=>({...d,files:{...d.files,constructionConfirmation:currentPhotos.filter(item=>item.filePath!==file.filePath)}}));markDirty();
