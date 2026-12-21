@@ -2,7 +2,18 @@ import { BadRequestException, Body, Controller, ForbiddenException, Get, Header,
 import { AuthNPaasService, AuthorizationSDK, NeedLogin, type UserSimpleDTO } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
-import { administratorRole, adminSections, customRoleId, customRolePermissions, editableAdminSections, type AdminSection } from '../../../shared/admin-access';
+import {
+  administratorRole,
+  adminSections,
+  customRoleId,
+  customRolePermissions,
+  deliveryBuiltinRoles,
+  deliveryPermissionsForRole,
+  editableAdminSections,
+  isDeliveryBuiltinRole,
+  type AdminSection,
+} from '../../../shared/admin-access';
+import { DELIVERY_PERMISSIONS } from '@shared/delivery-source/permissions';
 import { canManageAdminAccess } from './admin-access';
 
 function requireManager(req: Request) {
@@ -10,7 +21,7 @@ function requireManager(req: Request) {
 }
 
 function roleId(id: string) {
-  if (id !== administratorRole && !customRolePermissions(id)) throw new BadRequestException('角色不可在此配置。');
+  if (!isDeliveryBuiltinRole(id) && !customRolePermissions(id)) throw new BadRequestException('角色不可在此配置。');
   return id;
 }
 
@@ -30,6 +41,16 @@ function account(user: UserSimpleDTO) {
 @NeedLogin()
 export class AdminPermissionsController {
   constructor(private readonly platform: AuthorizationSDK, private readonly directory: AuthNPaasService) {}
+
+  private async ensureDeliveryRoles() {
+    const existing = await this.platform.roles.list();
+    const existingIds = new Set(existing.map((role) => role.bizID).filter(Boolean));
+    for (const role of deliveryBuiltinRoles) {
+      if (!existingIds.has(role.id)) {
+        await this.platform.roles.create({ role: { name: role.label, bizID: role.id } });
+      }
+    }
+  }
 
   private async memberNames(ids: string[]): Promise<Map<string, string>> {
     if (!ids.length) return new Map();
@@ -56,12 +77,21 @@ export class AdminPermissionsController {
   @Header('Cache-Control', 'private, no-store')
   async roles(@Req() req: Request) {
     requireManager(req);
+    await this.ensureDeliveryRoles();
     const entries = await this.platform.roles.list();
+    const builtins = deliveryBuiltinRoles.map(({ id, label }) => ({
+      id,
+      label,
+      read: adminSections,
+      write: editableAdminSections,
+      deliveryPermissions: deliveryPermissionsForRole(id),
+    }));
     return [
-      { id: administratorRole, label: '管理员', read: adminSections, write: editableAdminSections },
+      ...builtins,
       ...entries.flatMap(({ bizID, name }) => {
+        if (!bizID || isDeliveryBuiltinRole(bizID)) return [];
         const allowed = bizID && customRolePermissions(bizID);
-        return allowed && name ? [{ id: bizID, label: name, ...allowed }] : [];
+        return allowed && name ? [{ id: bizID, label: name, ...allowed, deliveryPermissions: [] }] : [];
       }),
     ];
   }
@@ -80,7 +110,7 @@ export class AdminPermissionsController {
     const permissions = { read: [...new Set([...body.read, ...body.write])], write: [...new Set(body.write)] };
     const id = customRoleId(permissions, randomUUID().replace(/-/g, '').slice(0, 16));
     await this.platform.roles.create({ role: { name, bizID: id } });
-    return { id, label: name, ...permissions };
+    return { id, label: name, ...permissions, deliveryPermissions: [] };
   }
 
   @Get('users')

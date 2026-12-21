@@ -25,14 +25,54 @@ import {
 import { serviceProvider, staff } from '../../database/schema';
 import { isUniqueViolation } from '../ticket/ticket-utils';
 import { employeeStaffId } from '../../../../employee-auth/employee-actor';
-import { deliveryTicketActions, type DeliveryActionActor, type DeliveryActionTicket } from '@shared/delivery-source/ticket-actions';
-import { loadExternalDebugTicketFlag } from '../ticket/external-debug-ticket';
+import { deliveryPermissionsForRole } from '@shared/admin-access';
 
 /** 视为管理员/管理者的平台角色，直接放行全部交付权限点。 */
 export const DELIVERY_MANAGER_ROLES: readonly string[] = [
   'aiservice_admin',
   'delivery_manager',
 ];
+
+const BUILTIN_DELIVERY_ROLES = [
+  {
+    code: 'delivery_admin',
+    name: '管理员',
+    remark: '可查看和办理全部交付工单。',
+    permissions: [...DELIVERY_PERMISSION_CODES],
+  },
+  {
+    code: 'delivery_construction_group',
+    name: '施工组',
+    remark: '负责施工业务和所有外部调试业务。',
+    permissions: [
+      'delivery_construction:view_all',
+      'delivery_construction:review',
+      'delivery_construction:transfer',
+      'delivery_construction:execute_any',
+      'delivery_debugging:transfer',
+      'delivery_debugging:external_view',
+      'delivery_debugging:external_execute',
+      'delivery_debugging:external_review',
+      'delivery_debugging:external_transfer',
+    ],
+  },
+  {
+    code: 'delivery_debugging_supervisor',
+    name: '调试主管',
+    remark: '负责内部调试工单的协调、代办和转派。',
+    permissions: [
+      'delivery_debugging:view_all',
+      'delivery_debugging:execute_any',
+      'delivery_debugging:transfer',
+    ],
+  },
+  {
+    code: 'delivery_debugging_staff',
+    name: '调试人员',
+    remark: '按工单分配办理本人的调试任务。',
+    permissions: [],
+  },
+] as const;
 
 const CACHE_TTL_MS = 30_000;
 const CACHE_MAX_ENTRIES = 500;
@@ -77,6 +117,8 @@ export interface DeliveryRoleMutationResult {
 @Injectable()
 export class DeliveryPermissionService {
   private readonly permissionCache = new Map<string, PermissionCacheEntry>();
+  private builtinRolesReady = false;
+  private builtinRolesInitializing?: Promise<void>;
 
   constructor(
     @Inject(DRIZZLE_DATABASE)
@@ -98,36 +140,28 @@ export class DeliveryPermissionService {
     return rows[0]?.id ?? null;
   }
 
-  async actionActor(userId: string, roles?: string[]): Promise<DeliveryActionActor> {
-    const staffId = await this.resolveStaffIdByUserId(userId);
-    const person = staffId ? await this.findStaff(staffId) : null;
-    const memberships = staffId ? await this.db.select({ code: dlyDeliveryRole.code })
-      .from(dlyDeliveryRoleMember).innerJoin(dlyDeliveryRole,
-        eq(dlyDeliveryRoleMember.roleId, dlyDeliveryRole.id))
-      .where(eq(dlyDeliveryRoleMember.staffId, staffId)) : [];
-    return {
-      staffId, staffType: person?.staffType ?? null,
-      admin: !!roles?.some(role => DELIVERY_MANAGER_ROLES.includes(role)) ||
-        memberships.some(role => role.code === 'delivery_admin'),
-      permissions: await this.permissionsForStaff(staffId, roles),
-    };
-  }
-
-  async ticketActions(row: DeliveryActionTicket, userId: string, roles?: string[]) {
-    return deliveryTicketActions(row, await this.actionActor(userId, roles),
-      await loadExternalDebugTicketFlag(this.db, row.deliveryFields));
-  }
-
-  async externalDebugging(values: unknown): Promise<boolean> {
-    return loadExternalDebugTicketFlag(this.db, values);
+  async staffType(staffId: string): Promise<string | null> {
+    const rows = await this.db
+      .select({ staffType: staff.staffType })
+      .from(staff)
+      .where(eq(staff.id, staffId))
+      .limit(1);
+    return rows[0]?.staffType ?? null;
   }
 
   async permissionsForStaff(
     staffId: string | null | undefined,
     roles?: string[],
   ): Promise<Set<string>> {
+    await this.ensureBuiltinRoles();
     if (roles?.some(role => DELIVERY_MANAGER_ROLES.includes(role))) {
       return new Set(DELIVERY_PERMISSION_CODES);
+    }
+    const platformCodes = new Set<string>(
+      (roles ?? []).flatMap((role) => deliveryPermissionsForRole(role)),
+    );
+    if (platformCodes.size) {
+      return platformCodes;
     }
     if (!staffId) return new Set<string>();
     const now = Date.now();
@@ -147,7 +181,7 @@ export class DeliveryPermissionService {
         eq(dlyDeliveryRolePermission.roleId, dlyDeliveryRole.id),
       )
       .where(eq(dlyDeliveryRoleMember.staffId, staffId));
-    const codes = new Set<string>(rows.map(row => row.code));
+    const codes = new Set<string>(rows.map(row => row.code).filter(isDeliveryPermissionCode));
     if (this.permissionCache.size >= CACHE_MAX_ENTRIES) {
       this.permissionCache.clear();
     }
@@ -159,6 +193,7 @@ export class DeliveryPermissionService {
   }
 
   async listRoles(): Promise<DeliveryRoleWithMembers[]> {
+    await this.ensureBuiltinRoles();
     const [roles, permissions, membersByRole] = await Promise.all([
       this.db
         .select()
@@ -228,11 +263,14 @@ export class DeliveryPermissionService {
     input: DeliveryRoleUpdateInput,
   ): Promise<DeliveryRoleWithMembers> {
     const role = await this.getRoleOrThrow(id);
-    const name = input.name?.trim() || role.name;
+    const builtin = BUILTIN_DELIVERY_ROLES.find(item => item.code === role.code);
+    const name = builtin?.name ?? (input.name?.trim() || role.name);
     const remark =
-      input.remark === undefined ? role.remark : input.remark.trim();
+      builtin ? builtin.remark : input.remark === undefined ? role.remark : input.remark.trim();
     const permissionCodes = input.permissionCodes
-      ? [
+      ? builtin
+        ? [...builtin.permissions]
+        : [
           ...new Set(
             input.permissionCodes.filter(isDeliveryPermissionCode),
           ),
@@ -371,6 +409,7 @@ export class DeliveryPermissionService {
 
   /** 按人员 ID 批量返回所属角色名称列表（去重）。 */
   async roleNamesForStaff(staffIds: string[]): Promise<Record<string, string[]>> {
+    await this.ensureBuiltinRoles();
     const result: Record<string, string[]> = {};
     const uniqueIds: string[] = [];
     staffIds.forEach(id => {
@@ -393,6 +432,22 @@ export class DeliveryPermissionService {
       if (!names.includes(row.name)) names.push(row.name);
     });
     return result;
+  }
+
+  async platformUserIdsForStaff(
+    staffIds: string[],
+  ): Promise<Array<{ staffId: string; platformUserId: string }>> {
+    const ids = [...new Set(staffIds.map((id) => id.trim()).filter(Boolean))];
+    if (!ids.length) return [];
+    const rows = await this.db
+      .select({ staffId: staff.id, platformUserId: staff.platformUserId })
+      .from(staff)
+      .where(inArray(staff.id, ids));
+    return rows.flatMap((row) =>
+      row.platformUserId
+        ? [{ staffId: row.staffId, platformUserId: row.platformUserId }]
+        : [],
+    );
   }
 
   private async getRoleOrThrow(
@@ -457,6 +512,57 @@ export class DeliveryPermissionService {
 
   private invalidateCache(): void {
     this.permissionCache.clear();
+  }
+
+  private async ensureBuiltinRoles(): Promise<void> {
+    if (this.builtinRolesReady) return;
+    if (!this.builtinRolesInitializing) {
+      this.builtinRolesInitializing = this.db.transaction(async tx => {
+        for (const definition of BUILTIN_DELIVERY_ROLES) {
+          await tx
+            .insert(dlyDeliveryRole)
+            .values({
+              code: definition.code,
+              name: definition.name,
+              remark: definition.remark,
+              builtin: true,
+            })
+            .onConflictDoUpdate({
+              target: dlyDeliveryRole.code,
+              set: {
+                name: definition.name,
+                remark: definition.remark,
+                builtin: true,
+                updatedAt: new Date(),
+              },
+            });
+          const [role] = await tx
+            .select({ id: dlyDeliveryRole.id })
+            .from(dlyDeliveryRole)
+            .where(eq(dlyDeliveryRole.code, definition.code))
+            .limit(1);
+          if (!role) continue;
+          await tx
+            .delete(dlyDeliveryRolePermission)
+            .where(eq(dlyDeliveryRolePermission.roleId, role.id));
+          if (definition.permissions.length) {
+            await tx.insert(dlyDeliveryRolePermission).values(
+              definition.permissions.map(permissionCode => ({
+                roleId: role.id,
+                permissionCode,
+              })),
+            );
+          }
+        }
+      }).then(() => undefined);
+      this.builtinRolesInitializing = this.builtinRolesInitializing.then(() => {
+        this.builtinRolesReady = true;
+      }).catch(error => {
+        this.builtinRolesInitializing = undefined;
+        throw error;
+      });
+    }
+    await this.builtinRolesInitializing;
   }
 
   private slugify(name: string): string {

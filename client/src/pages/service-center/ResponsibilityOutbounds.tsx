@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { contractDetailUrl, loadContractOutbounds, plmpOutboundUrl } from './contract-outbounds';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 export function ContractOutbounds({ contractNo, registered = [], onSelect }: {
   contractNo: string;
@@ -29,7 +30,7 @@ export function ContractOutbounds({ contractNo, registered = [], onSelect }: {
     {outbounds.isError && <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-600" role="status">
       <span>{numbers.length > 0 ? '已显示艾服务登记的单号。' : ''}{outbounds.error.message}。</span>
       <Button variant="ghost" size="sm" className="h-7 px-2" disabled={outbounds.isFetching} onClick={() => void outbounds.refetch()}>重试</Button>
-      <a href={contractDetailUrl(contractNo)} target="_blank" rel="noreferrer" className="underline">打开合同管理系统</a>
+      <UniversalLink to={contractDetailUrl(contractNo)} target="_blank" rel="noreferrer" className="underline">打开合同管理系统</UniversalLink>
     </div>}
     {outbounds.isSuccess && (numbers.length === 0 ? <p>暂无销售出库记录</p> :
       onlyRegistered && <p>含艾服务已登记、合同系统本次未返回的单号。</p>)}
@@ -43,7 +44,7 @@ export function OutboundDetails({ outboundNo, onClose }: { outboundNo: string; o
       <DialogHeader className="pr-8">
         <DialogTitle>出库记录 · {outboundNo}</DialogTitle>
         <DialogDescription className="sr-only">PLMP 出库记录详细</DialogDescription>
-        <a href={src} target="_blank" rel="noreferrer" className="w-fit text-sm text-primary underline">在 PLMP 中打开</a>
+        <UniversalLink to={src} target="_blank" rel="noreferrer" className="w-fit text-sm text-primary underline">在 PLMP 中打开</UniversalLink>
       </DialogHeader>
       <iframe key={src} title={'出库记录详细 ' + outboundNo} src={src} className="min-h-0 w-full flex-1 border-0" />
     </DialogContent>

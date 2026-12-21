@@ -9,8 +9,7 @@ import type {TicketRow} from './ticket-support.service';
 import {DEFAULT_REVIEW_CHATS} from './review-chat-config';
 import {ReviewNoticeUnboundError,decideReviewNoticeFailure,reviewNoticeLog,reviewOpsAlertCard,reviewAlertLog} from './review-notice-policy';
 import {ReviewChatConfigService} from './review-chat-config.service';
-import { deliveryActionGrants } from '@shared/delivery-source/ticket-actions';
-import {DeliveryPermissionService} from '../settings/delivery-permission.service';
+import {DeliveryPermissionService,DELIVERY_MANAGER_ROLES} from '../settings/delivery-permission.service';
 import {isExternalDebugTicketById} from './external-debug-ticket';
 const PREFIX='debugging-review-notice:';
 /** 默认调试审核群（配置缺失/读取失败时的回退值；运行时一律走 ReviewChatConfigService.resolve()）。 */
@@ -21,11 +20,7 @@ export class DebuggingReviewNotificationsService{
  constructor(@Inject(DRIZZLE_DATABASE)private db:PostgresJsDatabase,private bot:DeliveryBotService,private auth:AuthNPaasService,private chats:ReviewChatConfigService,private deliveryPermissions:DeliveryPermissionService){}
  onModuleInit(){this.timer=setInterval(()=>{if(this.running)return;this.running=true;void this.flush().catch(()=>{}).finally(()=>this.running=false);},60000);this.timer.unref();}
  onModuleDestroy(){if(this.timer)clearInterval(this.timer);}
- async requireReviewer(user:string,ticketId:string,roles?:string[]){
-  const actor=await this.deliveryPermissions.actionActor(user,roles);
-  if(!deliveryActionGrants(actor,{}).externalReview||!await isExternalDebugTicketById(this.db,ticketId))
-   throw new ForbiddenException('仅施工组或管理员可审核外部调试工单');
- }
+ async requireReviewer(user:string,ticketId:string,roles?:string[]){if(roles?.some(role=>DELIVERY_MANAGER_ROLES.includes(role)))return;const staffId=await this.deliveryPermissions.resolveStaffIdByUserId(user);const perms=await this.deliveryPermissions.permissionsForStaff(staffId,roles);if(perms.has('delivery_debugging:external_review')&&await isExternalDebugTicketById(this.db,ticketId))return;throw new ForbiddenException('仅施工组或管理员可审核外部调试工单');}
  async enqueue(tx:PostgresJsDatabase,row:TicketRow,kind:'submit'|'reject',reason=''){
   const payload={id:row.id,title:row.title,ticketNo:row.ticketNo,kind,reason,staffId:readDeliveryFieldValues(row.deliveryFields??{}).debugStaffId||row.handlerStaffId,uuid:randomUUID(),state:'pending',attempts:0,next:0};
   await tx.insert(sysParam).values({paramKey:PREFIX+row.id+':'+(row.deliveryRevision??0)+':'+kind,paramValue:JSON.stringify(payload),createdBy:row.updatedBy||row.createdBy}).onConflictDoNothing();

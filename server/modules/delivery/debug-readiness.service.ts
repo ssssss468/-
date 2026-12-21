@@ -3,6 +3,7 @@ import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack
 import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
+import { isParallelConstructionDebugging } from '@shared/delivery-source/debugging-execution';
 import { DEBUG_PREPARATION_LABELS } from './debug-preparation';
 import { LICENSE_PARK_CODE_WIDGET, LICENSE_EXTENSION_PARK_CODE_WIDGET } from '@shared/delivery-source/license-parkcode-backfill';
 import { BaseRepository } from '../service-center/base.repository';
@@ -73,19 +74,24 @@ export class DebugReadinessService implements OnModuleInit, OnModuleDestroy {
 
   async inspect(row: TicketRow, store: ReadStore = this.db): Promise<DebugReadiness> {
     const values = readDeliveryFieldValues(row.deliveryFields ?? {});
+    const parallelConstruction = isParallelConstructionDebugging(
+      row.currentNode,
+      row.needConstruction,
+      normalizeDebugMode(row.dispatchMode),
+    );
     const targets: DebugReadiness['targets'] = [];
     const result = (ready: boolean, status: PreparationStatus, reason: string, protectedState = false): DebugReadiness =>
       ({ ready, status, reason, reasons: reason ? [reason] : [], targets, protected: protectedState, preserved: protectedState });
     if (row.ticketType !== 'delivery' || normalizeDebugMode(row.dispatchMode) !== 'onsite')
       return result(false, 'pending_subsystem', '本工单无需调试', true);
-    if (row.currentNode !== 'debugging')
+    if (row.currentNode !== 'debugging' && !parallelConstruction)
       return result(false, 'pending_debug_approval', row.currentNode === 'construction' ? '待施工完成后办理' : '尚未进入调试节点', true);
     if (await this.protected(row, store)) return result(true, 'pending_debugging', '', true);
     if (!row.projectId) return result(false, 'pending_subsystem', '请先关联项目');
     const selected = [...new Set(values.subsystemIds)];
     if (!selected.length) return result(false, 'pending_subsystem', '请先关联子系统');
     if (!values.operatorInfo.trim()) return result(false, 'pending_subsystem', '请填写' + DEBUG_PREPARATION_LABELS.operatorInfo);
-    if (row.needConstruction && !object(row.constructionExecution).completedAt)
+    if (row.needConstruction && !parallelConstruction && !object(row.constructionExecution).completedAt)
       return result(false, 'pending_debug_approval', '待施工完成后办理');
     const applications = await store.select().from(licenseApply).where(sql`
       ${licenseApply.applyPayload} IS NOT NULL AND (

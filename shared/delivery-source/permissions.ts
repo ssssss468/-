@@ -42,12 +42,6 @@ export const DELIVERY_PERMISSIONS = [
     description: '可将调试任务转派给其他调试人员或服务商',
   },
   {
-    code: 'delivery_debugging:review',
-    group: '调试',
-    label: '调试工单内部审核',
-    description: '可审核（通过/驳回）外派调试服务商提交的调试回单',
-  },
-  {
     code: 'delivery_debugging:external_view',
     group: '外部调试',
     label: '外部服务商调试工单可见',

@@ -17,6 +17,8 @@ import {
   DELIVERY_PERMISSIONS,
   isDeliveryPermissionCode,
 } from '@shared/delivery-source/permissions';
+import { AuthorizationSDK } from '@lark-apaas/fullstack-nestjs-core';
+import { deliveryBuiltinRoles } from '@shared/admin-access';
 import {
   CreateDeliveryRoleDto,
   MutateDeliveryRoleMemberDto,
@@ -130,6 +132,7 @@ export class DeliveryPermissionController {
 export class InternalStaffRolesController {
   constructor(
     private readonly deliveryPermissionService: DeliveryPermissionService,
+    private readonly platform: AuthorizationSDK,
   ) {}
 
   @Get('internal-staff/roles')
@@ -140,6 +143,27 @@ export class InternalStaffRolesController {
       .split(',')
       .map(id => id.trim())
       .filter(id => !!id);
-    return this.deliveryPermissionService.roleNamesForStaff(ids);
+    return this.roleNames(ids);
+  }
+
+  private async roleNames(ids: string[]): Promise<Record<string, string[]>> {
+    const result = await this.deliveryPermissionService.roleNamesForStaff(ids);
+    if (!ids.length) return result;
+    const roleEntries = await this.platform.roles.list();
+    const roleMap = new Map(roleEntries.map((role) => [role.bizID, role.name]));
+    for (const role of deliveryBuiltinRoles) roleMap.set(role.id, role.label);
+    const staffIds = await this.deliveryPermissionService.platformUserIdsForStaff(ids);
+    const usersByPlatformId = new Map(staffIds.map((item) => [item.staffId, item.platformUserId]));
+    for (const role of deliveryBuiltinRoles) {
+      const members = await this.platform.members.list(role.id, { type: 'User', page: 1, pageSize: 500 }).catch(() => undefined);
+      for (const member of members?.members.userList ?? []) {
+        const userId = member.userID ?? member.user_id ?? member.miaodaUserID;
+        if (!userId) continue;
+        for (const [staffId, platformUserId] of usersByPlatformId) {
+          if (platformUserId === userId && !result[staffId].includes(role.label)) result[staffId].push(role.label);
+        }
+      }
+    }
+    return result;
   }
 }

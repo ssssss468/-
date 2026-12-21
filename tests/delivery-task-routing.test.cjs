@@ -37,7 +37,7 @@ function fixture({need=false,mode='remote',requirement='online',status='pending_
  const fields={get:async()=>({values:readDeliveryFieldValues(db.data.dly_ticket[0].deliveryFields),source:readContractDeliverySource({acceptanceRequirement:requirement}),projectName:'夹具项目'}),resolveManager:async()=>({staffId:person})};
  const calls=[],bot={associationCard:async(...args)=>{calls.push(args);return{message_id:'om_fixture'};}};
  const auth={getBatchLarkUserIds:async()=>['lark-fixture']};
- const acceptance=new AcceptanceExecutionService(db,fields,bot,auth);
+const acceptance=new AcceptanceExecutionService(db,fields,bot,auth,{progress:async()=>{},deliver:async()=>{}});
  return {db,fields,calls,bot,auth,row,acceptance};
 }
 test('项目关联/待施工两种时点：通知准确个人、具体工单和H5任务，重复调用不重发',async()=>{
@@ -97,7 +97,7 @@ test('移动工单详情：调试本人可查看资料，施工任务只对本�
   draft:{files:{training:[trainingFile],debugInspection:[{...trainingFile,name:'调试草稿照片.jpg'}]}},
   customerToken:'private-debug-token',
  })};
- const controller=new MobileWorkController(f.db,briefing,support,f.fields,{plannedTask:async()=>null},debugging);
+ const controller=new MobileWorkController(f.db,briefing,support,f.fields,{plannedTask:async()=>null},debugging,{permissionsForStaff:async()=>new Set()});
  const request=userId=>({userContext:{userId}});
  const debugUser=request('1879439246345450');
  const detail=await controller.detail(id,debugUser);
@@ -299,7 +299,7 @@ test('调试完成边界：内部客户回传和外派审核通过才启动验�
   const f=fixture({requirement:'offline_customer',status:branch==='internal'?'pending_customer_acceptance':'pending_internal_acceptance'});
   const state=debuggingState.parse({receiptAt:now().toISOString(),customerToken:'fixture-token',customerAt:branch==='internal'?null:now().toISOString(),reviewRequired:branch!=='internal'});
   const support={getTicketOrThrow:async()=>f.row,nextExecRecordNo:async()=>'EXR-FIXTURE'};
-  const service=new DebuggingExecutionService(f.db,support,f.fields,undefined,f.acceptance);
+  const service=new DebuggingExecutionService(f.db,support,f.fields);
   service.state=async()=>state;service.actor=async()=>f.db.data.dly_staff[0];
   service.get=async()=>({ticketId:id,revision:f.row.deliveryRevision,status:f.row.status,state,canEdit:true,fields:await f.fields.get(id)});
   if(branch==='internal')await service.customer(id,'fixture-token','1879439246345450');
@@ -314,7 +314,7 @@ test('协助调试服务商：每次明确提交均发新卡，同人和原调�
  f.row.deliveryFields={...f.row.deliveryFields,constructionStaffId:person};
  const support={getTicketOrThrow:async()=>f.row,writeLog:async()=>{},nextExecRecordNo:async()=>'EXR-FIXTURE'};
  const notifications=new DebugTaskNotificationService(f.db,f.bot,f.auth);
- const service=new DebuggingExecutionService(f.db,support,f.fields,undefined,f.acceptance,undefined,notifications);
+ const service=new DebuggingExecutionService(f.db,support,f.fields,undefined,undefined,f.acceptance,undefined,notifications);
  const baseGet=f.fields.get;f.fields.get=async()=>({...await baseGet(),subsystems:[],surveyAttachments:[],projectId:'project',projectAddress:null,debugMode:'remote',materialRows:[]});
  // 用户2026-12-14决定：协助派单不做权限管控，非施工组、非管理人员（此处为协助调试服务商本人）也可指派。
  const info=await service.assist(id,{revision:0,staffId:helper},'assist-user');
@@ -463,11 +463,11 @@ test('协助指派放开未关联项目和待派单，未齐先发准备卡再�
  for(const status of ['pending_project','pending_dispatch']){
   const f=fixture({need:true,node:status==='pending_project'?null:'construction',status});f.row.projectId=null;
   const notifications=new DebugTaskNotificationService(f.db,f.bot,f.auth);
-  const service=new DebuggingExecutionService(f.db,{getTicketOrThrow:async()=>f.row},f.fields,undefined,f.acceptance,undefined,notifications);
+  const service=new DebuggingExecutionService(f.db,{getTicketOrThrow:async()=>f.row},f.fields,undefined,undefined,f.acceptance,undefined,notifications);
   const info=await service.assistInfo(id,'1879439246345450');assert.equal(info.canAssist,true);assert.equal(info.assistBlockedReason,'');
   await service.assist(id,{revision:0,staffId:person},'1879439246345450');
   assert.equal(f.row.status,status);assert.equal(f.row.projectId,null);assert.equal(f.row.deliveryFields.assistDebugStaffId,person);
-  assert.deepEqual(mobileTasks(f.row,person).map(t=>t.id),['debugging']);assert.match(mobileTasks(f.row,person)[0].progress,/可查看工单/);assert.equal(mobileTasks(f.row,'unrelated').length,0);
+  assert.deepEqual(mobileTasks(f.row,person).map(t=>t.id),['debugging']);assert.match(mobileTasks(f.row,person)[0].progress,/待完成/);assert.equal(mobileTasks(f.row,'unrelated').length,0);
   assert.equal(JSON.parse(f.db.data.dly_sys_param[0].paramValue).state,'cancelled');assert.equal(f.calls.length,1);
   assert.equal(f.calls[0][1].header.title.content,'交付工单：请补齐调试准备信息');
   const requestId='33333333-3333-4333-8333-333333333333';
@@ -483,7 +483,7 @@ test('外部协助调试服务商未绑定飞书且准备未齐时，补齐通�
  f.row.deliveryFields={...f.row.deliveryFields,projectManagerStaffId:person};
  const support={getTicketOrThrow:async()=>f.row,writeLog:async()=>{},nextExecRecordNo:async()=>'EXR-FIXTURE'};
  const notifications=new DebugTaskNotificationService(f.db,f.bot,f.auth);
- const service=new DebuggingExecutionService(f.db,support,f.fields,undefined,f.acceptance,undefined,notifications);
+ const service=new DebuggingExecutionService(f.db,support,f.fields,undefined,undefined,f.acceptance,undefined,notifications);
  await service.assist(id,{revision:0,staffId:helper},'1879439246345450');
  assert.equal(f.calls.length,1);
  assert.equal(f.calls[0][0],'lark-fixture');
@@ -503,7 +503,7 @@ test('协助不可办理时读取与提交返回相同具体原因，且无写�
   ['pending_project',null,'none','本工单无需调试'],
  ]){
   const f=fixture({status,node,mode});const notifications=new DebugTaskNotificationService(f.db,f.bot,f.auth);
-  const service=new DebuggingExecutionService(f.db,{getTicketOrThrow:async()=>f.row},f.fields,undefined,f.acceptance,undefined,notifications);
+  const service=new DebuggingExecutionService(f.db,{getTicketOrThrow:async()=>f.row},f.fields,undefined,undefined,f.acceptance,undefined,notifications);
   const info=await service.assistInfo(id,'1879439246345450');assert.equal(info.canAssist,false);assert(info.assistBlockedReason.includes(reason));
   await assert.rejects(service.assist(id,{revision:0,staffId:person},'1879439246345450'),e=>e.message===info.assistBlockedReason);
   await assert.rejects(service.triggerAssistDispatch(id,{revision:0,requestId:'33333333-3333-4333-8333-333333333333'},'1879439246345450'),e=>e.message===info.assistBlockedReason);
