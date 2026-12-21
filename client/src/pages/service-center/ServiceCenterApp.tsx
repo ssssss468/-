@@ -67,7 +67,14 @@ export default function ServiceCenterApp() {
     return undefined;
   };
   const current = sectionByPath(location.pathname);
-  const canOpenPage = location.pathname === '/delivery/licenses' ? delivery.data?.canManageLicenses === true : location.pathname === '/delivery/subsystems' ? delivery.data?.canManage === true : location.pathname === '/delivery/permission-admin' ? managePermissions : location.pathname.startsWith('/delivery') || (location.pathname === '/permissions' ? managePermissions : current && allowed.includes(current));
+  const isGlobalDeliveryTicketPage = location.pathname === '/delivery/tickets/delivery' ||
+    location.pathname === '/delivery/review-scenes' ||
+    /^\/delivery\/tickets\/[^/]+$/.test(location.pathname);
+  const canOpenPage = location.pathname === '/delivery/licenses' ? delivery.data?.canManageLicenses === true :
+    location.pathname === '/delivery/subsystems' ? delivery.data?.canManage === true :
+    isGlobalDeliveryTicketPage ? delivery.data?.canManage === true :
+    location.pathname.startsWith('/delivery') ||
+    (location.pathname === '/permissions' ? managePermissions : current && allowed.includes(current));
   const home = [
     '/projects', '/work-archive', '/responsibilities', ...navigation.map((item) => item.to),
   ].find((path) => allowed.includes(sectionByPath(path)!));
@@ -107,9 +114,6 @@ export default function ServiceCenterApp() {
           {managePermissions && <>
             <NavLink to="/permissions" className="service-nav" aria-label="权限配置" title="权限配置">
               <Settings2 size={18} /><span>权限配置</span>
-            </NavLink>
-            <NavLink to="/delivery/permission-admin" className="service-nav" aria-label="权限管理" title="权限管理">
-              <ShieldCheck size={18} /><span>权限管理</span>
             </NavLink>
           </>}
           <div className="sidebar-bottom">

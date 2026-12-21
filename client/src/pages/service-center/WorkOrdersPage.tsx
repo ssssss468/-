@@ -6,13 +6,14 @@ import { ArrowLeft, CalendarClock, Camera, ChevronRight, ClipboardCheck, Clipboa
 import { Button } from '@/components/ui/button';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { closeWork, downloadWorkPhoto, workAction, workDetail, workList, workProjectProfile } from '@/api/work-orders';
-import { workStatuses, type WorkAction, type WorkListItem, type WorkOrderDetail, type WorkPhoto, type WorkStatus, type WorkTransferResult } from '../../../../shared/work-orders';
+import { workStatuses, type WorkAction, type WorkListItem, type WorkOrderDetail, type WorkPhoto, type WorkRating, type WorkStatus, type WorkTransferResult } from '../../../../shared/work-orders';
 const chinaDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', dateStyle: 'short' });
 const chinaTime = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit' });
 import ProjectDetailPage from './ProjectDetailPage';
 import './service-center.css';
 import './work-orders.css';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+import { SearchableOptionSelect } from '@client/src/delivery/SearchableOptionSelect';
 
 const format = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -36,6 +37,32 @@ function Status({ status, historical, awaitingVisit }: { status: WorkStatus; his
   return <span className={'work-status ' + (historical ? 'closed' : status)}>
     {historical ? '已转派' : status === 'closed' ? '已完结' : awaitingVisit ? '待上门' : workStatuses[status]}
   </span>;
+}
+
+const ratingLabels = [
+  ['attitude', '服务态度'],
+  ['technical', '技术水平'],
+  ['timeliness', '服务及时'],
+  ['clarity', '表达清晰'],
+] as const;
+
+function CustomerRating({ rating, refreshing, refresh, error }: { rating?: WorkRating; refreshing: boolean; refresh: () => void; error?: string }) {
+  const scores = rating?.scores;
+  return <section className="work-panel" aria-labelledby="work-customer-rating">
+    <h2 id="work-customer-rating">客户评价</h2>
+    {rating ? <dl className="work-fields">
+      {typeof rating.resolved === 'boolean' && <div><dt>是否解决</dt><dd>{rating.resolved ? '已解决' : '未解决'}</dd></div>}
+      {scores ? ratingLabels.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{scores[key]} / 5</dd></div>)
+        : <div><dt>服务评分</dt><dd>{rating.score} / 5</dd></div>}
+      {rating.comment && <div><dt>评价说明</dt><dd>{rating.comment}</dd></div>}
+      {rating.ratedAt && <div><dt>评价时间</dt><dd><time dateTime={rating.ratedAt}>{time(rating.ratedAt)}</time></dd></div>}
+    </dl> : <>
+      {error ? <Feedback message={error} /> : <p className="work-muted" role="status">客户尚未评价。</p>}
+      <Button type="button" variant="outline" disabled={refreshing} onClick={refresh}>
+        <RefreshCw size={16} aria-hidden="true" />{refreshing ? '刷新中…' : '刷新评价'}
+      </Button>
+    </>}
+  </section>;
 }
 
 function WorkRequiredMark() {
@@ -410,10 +437,15 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
           }}>
             {ticket.candidates.length ? <>
               <label htmlFor="target">接手人员<WorkRequiredMark /></label>
-              <select id="target" required value={target} disabled={!!busy} onChange={(event) => setTarget(event.target.value)}>
-                <option value="">请选择</option>
-                {ticket.candidates.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-              </select>
+              <SearchableOptionSelect
+                value={target}
+                disabled={!!busy}
+                ariaLabel="接手人员"
+                placeholder="请选择接手人员"
+                emptyText="暂无可指派的在岗服务人员"
+                options={ticket.candidates}
+                onChange={setTarget}
+              />
               <label htmlFor="reason">派单原因<WorkRequiredMark /></label>
               <textarea id="reason" rows={2} required maxLength={300} disabled={!!busy} value={reason} onChange={(event) => setReason(event.target.value)} />
               <Button type="submit" disabled={!!busy || !target || !reason.trim()}>确认派单</Button>
@@ -512,18 +544,28 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
               '转派后由新处理人接单，并和客户预约上门时间。'}</p>
             {providers.length ? <>
               {coordinating ? <><label htmlFor="visit-provider">外派服务商<WorkRequiredMark /></label>
-              <select id="visit-provider" required value={visitProvider} disabled={!!busy} onChange={(event) => {
-                setVisitProvider(event.target.value);
-                setVisitTarget('');
-              }}>
-                <option value="">请选择服务商</option>
-                {providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
-              </select></> : <p className="work-muted">所属服务商 · {selectedProvider?.name}</p>}
+              <SearchableOptionSelect
+                value={visitProvider}
+                disabled={!!busy}
+                ariaLabel="外派服务商"
+                placeholder="请选择服务商"
+                emptyText="暂无可选服务商"
+                options={providers}
+                onChange={(value) => {
+                  setVisitProvider(value);
+                  setVisitTarget('');
+                }}
+              /></> : <p className="work-muted">所属服务商 · {selectedProvider?.name}</p>}
               <label htmlFor="visit-target">上门人员<WorkRequiredMark /></label>
-              <select id="visit-target" required value={visitTarget} disabled={!!busy || !selectedProvider} onChange={(event) => setVisitTarget(event.target.value)}>
-                <option value="">{selectedProvider ? '请选择上门人员' : '请先选择服务商'}</option>
-                {transferPeople.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-              </select>
+              <SearchableOptionSelect
+                value={visitTarget}
+                disabled={!!busy || !selectedProvider}
+                ariaLabel="上门人员"
+                placeholder={selectedProvider ? '请选择上门人员' : '请先选择服务商'}
+                emptyText="暂无可选上门人员"
+                options={transferPeople}
+                onChange={setVisitTarget}
+              />
               <label htmlFor="visit-note">{coordinating ? '派单留言（选填）' : <>转派说明<WorkRequiredMark /></>}</label>
               <textarea id="visit-note" required={!coordinating} maxLength={300} rows={3} disabled={!!busy} value={visitNote}
                 placeholder="给接单人留言，例如现场情况、待处理事项或注意事项"
@@ -575,6 +617,8 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
           </dl>
           <PhotoLinks files={ticket.photos} download={download} />
         </section>}
+        {ticket.status === 'closed' && <CustomerRating rating={ticket.rating} refreshing={query.isFetching}
+          refresh={() => void query.refetch()} error={query.isRefetchError ? notice(query.error) : undefined} />}
       </div>
       <aside className="work-column">
         <section className="work-panel">

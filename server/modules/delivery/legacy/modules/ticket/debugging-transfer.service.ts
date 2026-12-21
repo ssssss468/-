@@ -71,7 +71,12 @@ export class DebuggingTransferService {
     if (!actor) return false;
     const values = readDeliveryFieldValues(row.deliveryFields);
     const constructionStaff = values.constructionStaffId || (row.currentNode === 'construction' ? row.handlerStaffId : '');
-    return actor.id === constructionStaff ||
+    const isProjectManager = actor.id === values.projectManagerStaffId &&
+      internalTypes.includes(actor.staffType);
+    const isConstructionStaff = actor.id === constructionStaff &&
+      internalTypes.includes(actor.staffType);
+    return isProjectManager ||
+      isConstructionStaff ||
       (actor.id === values.debugStaffId && internalTypes.includes(actor.staffType));
   }
 

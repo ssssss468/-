@@ -23,6 +23,7 @@ export class DebuggingTransferController {
     if (req.userContext.roles?.some(role => MANAGER_ROLES.includes(role))) return true;
     const staffId = await this.permission.resolveStaffIdByUserId(req.userContext.userId);
     if (!staffId) return false;
+    if (await this.permission.staffType(staffId) === 'provider_engineer') return false;
     const perms = await this.permission.permissionsForStaff(staffId, req.userContext.roles);
     if (perms.has('delivery_debugging:transfer')) return true;
     const rows = await this.db
@@ -36,10 +37,14 @@ export class DebuggingTransferController {
       if (await isExternalDebugTicketById(this.db, id)) return true;
     }
     const values = readDeliveryFieldValues(row.deliveryFields ?? {});
+    const internalActor = (await this.permission.staffType(staffId)) !== 'provider_engineer';
     return (
-      row.handlerStaffId === staffId ||
-      values.debugStaffId === staffId ||
-      values.assistDebugStaffId === staffId
+      internalActor && (
+        row.handlerStaffId === staffId ||
+        values.debugStaffId === staffId ||
+        values.assistDebugStaffId === staffId ||
+        values.projectManagerStaffId === staffId
+      )
     );
   }
 

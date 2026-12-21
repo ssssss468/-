@@ -23,6 +23,23 @@ import {
 } from './external-debug-ticket';
 
 const MANAGER_ROLES = ['aiservice_admin', 'delivery_manager'];
+const INTERNAL_STAFF_TYPES = new Set([
+  'internal_engineer',
+  'internal_service',
+  'grid_staff',
+  'construction_manager',
+  'hq_dispatcher',
+]);
+const TRANSFERABLE_STATUSES = new Set([
+  'pending_construction',
+  'pending_subsystem',
+  'pending_debug_approval',
+  'pending_debugging',
+  'pending_accept',
+  'accepted',
+  'appointed',
+  'in_progress',
+]);
 
 export { mobileTasks } from './mobile-work.tasks';
 
@@ -49,9 +66,23 @@ export class MobileWorkController {
     return external && perms.has('delivery_debugging:external_view');
   }
 
-  private availableActions(row: TicketRow, perms: Set<string>, external: boolean): string[] {
+  private async availableActions(
+    row: TicketRow,
+    perms: Set<string>,
+    external: boolean,
+    actor: string,
+    manager = false,
+  ): Promise<string[]> {
     if (row.ticketType !== 'delivery') return [];
     const actions: string[] = [];
+    const values = readDeliveryFieldValues(row.deliveryFields);
+    const actorRow = actor
+      ? (await this.db.select({ staffType: staff.staffType }).from(staff).where(eq(staff.id, actor)).limit(1))[0]
+      : undefined;
+    const internalActor = !!actorRow && INTERNAL_STAFF_TYPES.has(actorRow.staffType);
+    const isProjectManager = internalActor && values.projectManagerStaffId === actor;
+    const isAssignedInternalDebugger = internalActor && values.debugStaffId === actor;
+    const canTransfer = TRANSFERABLE_STATUSES.has(row.status);
     if (
       row.currentNode === 'construction' &&
       perms.has('delivery_construction:review')
@@ -66,7 +97,8 @@ export class MobileWorkController {
     }
     if (
       row.needConstruction &&
-      perms.has('delivery_construction:transfer')
+      canTransfer &&
+      (manager || perms.has('delivery_construction:transfer'))
     ) {
       actions.push('construction:transfer');
     }
@@ -85,8 +117,15 @@ export class MobileWorkController {
       actions.push('debugging:review');
     }
     if (
-      perms.has('delivery_debugging:transfer') ||
-      (external && perms.has('delivery_debugging:external_transfer'))
+      row.dispatchMode !== 'none' &&
+      canTransfer &&
+      (
+        manager ||
+        perms.has('delivery_debugging:transfer') ||
+        (external && perms.has('delivery_debugging:external_transfer')) ||
+        isProjectManager ||
+        isAssignedInternalDebugger
+      )
     ) {
       actions.push('debugging:transfer');
     }
@@ -212,7 +251,7 @@ export class MobileWorkController {
     // 统一页面：管理员与有查看权限的人员可只读查看非本人工单（任务列表为空时前端只展示工单概览与详情）。
     if (!tasks.length && !manages && !viewScope) throw new ForbiddenException('未获分配本工单任务');
     const viewOnly = !tasks.length && !manages && viewScope;
-    const availableActions = this.availableActions(row, perms, external);
+    const availableActions = await this.availableActions(row, perms, external, actor, manages);
 
     const doc = await this.fields.get(id);
     const readiness = this.readiness && row.currentNode === 'debugging' ? await this.readiness.inspect(row) : null;

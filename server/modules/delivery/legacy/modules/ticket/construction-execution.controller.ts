@@ -55,8 +55,18 @@ export class ConstructionCustomerController {
     return this.service.customerView(id, token);
   }
   @Post(':id/:token')
-  @NeedLogin()
-  confirm(@Param('id') id: string, @Param('token') token: string, @Body() body: unknown) {
-    return this.service.confirmCustomer(id, token, body);
+  confirm(@Param('id') id: string, @Param('token') token: string, @Body() body: unknown, @Req() req: Request) {
+    const context = (req as Request & { userContext?: { userId?: string; userName?: string; extraInfo?: Record<string, unknown> } }).userContext;
+    const extra = context?.extraInfo ?? {};
+    const rawContext = context as unknown as Record<string, unknown> | undefined;
+    const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
+    const identity = {
+      submitterAccount: text(context?.userName) || text(extra.accountName) || text(extra.nickname) || text(extra.wechatId) || text(extra.wechatOpenId) || text(extra.wecomId) || text(extra.wecomUserId) || text(context?.userId),
+      submitterPhone: text(rawContext?.phone) || text(rawContext?.mobile) || text(extra.phone) || text(extra.mobile) || text(extra.mobilePhone) || text(extra.phoneNumber) || text(extra.wechatPhone) || text(extra.wecomPhone),
+      submitterLoginProvider: text(extra.loginProvider) || text(extra.authProvider) || text(extra.platform) || text(extra.loginType) ||
+        (text(extra.wecomUserId) || text(extra.enterpriseWeChatId) || text(extra.wecomId) ? 'wecom' :
+          (text(extra.wechatOpenId) || text(extra.wechatId) || text(extra.openId) ? 'wechat' : '')),
+    };
+    return this.service.confirmCustomer(id, token, body, identity);
   }
 }

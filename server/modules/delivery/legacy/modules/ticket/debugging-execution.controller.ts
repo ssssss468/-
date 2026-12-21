@@ -27,7 +27,6 @@ export class DebuggingExecutionController {
  private async canReview(id: string, req: Request): Promise<boolean> {
   if (req.userContext.roles?.some(role => MANAGER_ROLES.includes(role))) return true;
   const perms = await this.permissionsFor(req);
-  if (perms.has('delivery_debugging:review')) return true;
   if (perms.has('delivery_debugging:external_review')) {
    return isExternalDebugTicketById(this.db, id);
   }

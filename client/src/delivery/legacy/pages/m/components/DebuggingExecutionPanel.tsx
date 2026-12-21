@@ -27,6 +27,7 @@ import { ArrivalRecord } from '../../ticket-detail/ArrivalRecord';
 import { CheckinAction } from '../../ticket-detail/CheckinAction';
 import { Link, useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { DebuggingSaveHistory } from './DebuggingSaveHistory';
 const templateLabels:Record<string,string>={'0':'出入口','1':'车位引导','2':'路边停车','3':'人行门禁'};
 export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewSceneId,reviewAccess=false,onGuardChange,beforeHistory}:{onGuardChange?:(value:ExecutionGuard)=>void;ticketId:string;readOnly?:boolean;reviewSceneId?:string;reviewAccess?:boolean;beforeHistory?:ReactNode}){
  // reviewAccess：审核群成员经调试审核页进入，数据与审核均走群成员校验的 review 接口，不再使用管理人员接口。
@@ -136,7 +137,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const update=(name:string,v:string)=>{setDraft(d=>({...d,values:{...d.values,[name]:v}}));markDirty();};
  const field=(name:string,label?:string,placeholder?:string)=>{const rule=DEBUGGING_VALUE_FIELDS[name],title=label??rule?.label??name,options=name==='constructionResult'?debuggingConstructionResults(doc.inspectionContext):rule?.options;return <label key={name} className="block space-y-1 text-sm"><span>{title}</span>{!editable?<p className="whitespace-pre-wrap">{value(name)||'未填写'}</p>:options?<select className="w-full rounded border bg-background p-2" value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}><option value="">请选择</option>{options.map(v=><option key={v}>{v}</option>)}</select>:rule?.type==='textarea'||name.startsWith('subsystem:')?<Textarea placeholder={placeholder??rule?.placeholder} value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}/>:<Input type={rule?.type??'text'} placeholder={placeholder??rule?.placeholder} value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}/>}</label>;};
  const upload=async(file:File)=>{const path='debugging/'+ticketId+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^\p{L}\p{N}._-]/gu,'_'),result=await uploadEmployeeAwareFile(file,path);if(result.error!==null)throw result.error;if(!result.data?.download_url)throw Error('上传未返回地址');return {name:file.name,url:deliveryStorageUrl(result.data.download_url,window.location.origin),filePath:result.data.file_path??path};};
- const files=(name:string,label:string,min=0,max=30,hint='')=><section key={name} className="space-y-2 rounded-lg border p-3"><div className="flex justify-between text-sm"><span>{label}</span><span>已上传 {draft.files[name]?.length??0} 份</span></div>{min>0&&<p className="text-xs text-muted-foreground">需上传 {min}–{max} 份</p>}{hint&&<p className="text-xs text-muted-foreground">{hint}</p>}{(draft.files[name]??[]).map((f,i)=><div className="flex min-w-0 flex-wrap items-center justify-between" key={f.filePath}><TicketAttachment name={f.name} url={f.url}/>{editable&&<Button variant="ghost" disabled={locked} onClick={()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));markDirty();}}>移除</Button>}</div>)}{editable&&<Input aria-label={label} type="file" multiple disabled={locked} onChange={async e=>{const selected=Array.from(e.target.files??[]);e.target.value='';if(!selected.length)return;if(selected.length+(draft.files[name]?.length??0)>max){toast.error('超出附件数量上限');return;}setBusy(true);try{const added=await Promise.all(selected.map(upload));setDraft(d=>({...d,files:{...d.files,[name]:[...(d.files[name]??[]),...added]}}));markDirty();}catch(err){toast.error(getErrorMessage(err,'上传失败'));}finally{setBusy(false);}}}/>}</section>;
+ const files=(name:string,label:string,min=0,max=30,hint='')=><section key={name} className="space-y-2 rounded-lg border p-3"><div className="flex justify-between text-sm"><span>{label}</span><span>已上传 {draft.files[name]?.length??0} 份</span></div>{min>0&&<p className="text-xs text-muted-foreground">需上传 {min}–{max} 份</p>}{hint&&<p className="text-xs text-muted-foreground">{hint}</p>}<div className="ticket-attachment-grid grid grid-cols-2 gap-2">{(draft.files[name]??[]).map((f,i)=><div className="min-w-0 rounded-md border bg-muted/20 p-2" key={f.filePath}><TicketAttachment name={f.name} url={f.url}/>{editable&&<Button variant="ghost" disabled={locked} onClick={()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));markDirty();}}>移除</Button>}</div>)}</div>{editable&&<Input aria-label={label} type="file" multiple disabled={locked} onChange={async e=>{const selected=Array.from(e.target.files??[]);e.target.value='';if(!selected.length)return;if(selected.length+(draft.files[name]?.length??0)>max){toast.error('超出附件数量上限');return;}setBusy(true);try{const added=await Promise.all(selected.map(upload));setDraft(d=>({...d,files:{...d.files,[name]:[...(d.files[name]??[]),...added]}}));markDirty();}catch(err){toast.error(getErrorMessage(err,'上传失败'));}finally{setBusy(false);}}}/>}</section>;
  const saveVisit=async(checkout=false)=>{
   if(locked||sending.current)return;
   if(checkout&&!requirePreparation())return;
@@ -219,13 +220,14 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const managerReview=readOnly&&!reviewAccess&&doc.status==='pending_internal_acceptance'&&<div className="space-y-2"><Textarea aria-label="审核意见或退回原因" value={note} onChange={e=>setNote(e.target.value)}/><Button disabled={mutation.isPending} onClick={()=>command({action:'review',approve:true,note})}>审核通过</Button><Button variant="outline" disabled={mutation.isPending||!note.trim()} onClick={()=>command({action:'review',approve:false,note})}>退回整改</Button></div>;
  return <section className="min-w-0 space-y-4 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
   <h3 className="font-semibold">调试执行情况</h3>
+  {doc.parallelConstruction&&<p className="rounded bg-blue-50 p-3 text-sm text-blue-800">施工与调试可并行办理，施工进度不会锁定调试任务。</p>}
   {state.receiptAt ? <p className="text-sm text-emerald-700">调试回单已提交</p> :
-    doc.currentNode==='construction' ? <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">当前为施工环节，调试待施工完成后办理。</p> :
+    doc.currentNode==='construction'&&!doc.parallelConstruction ? <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">当前为施工环节，调试待施工完成后办理。</p> :
     !editable && <p className="text-sm text-muted-foreground">{doc.assistHoursStaffId&&!readOnly?'协助调试人员无需填写调试执行资料，请在客户端协助任务中登记执行工时。':'当前调试资料仅可查看。'}</p>}
   {(busy || mutation.isPending) && <p role="status" className="text-sm">{mutation.isPending ? '正在保存操作结果…' : '正在处理，请稍候…'}</p>}
   {mutation.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(mutation.error,'操作失败，请重试')}</p>}
   {doc.currentNode!=='construction'&&!state.receiptAt&&<p className="text-sm">节点状态：{getTicketStatusLabel(doc.status,'delivery','debugging')}</p>}
-  {readinessBlocked && doc.currentNode !== 'construction' && !state.receiptAt &&
+  {readinessBlocked && (doc.parallelConstruction || doc.currentNode !== 'construction') && !state.receiptAt &&
     <DebuggingReadinessNotice readiness={doc.readiness} busy={processing||query.isFetching} refresh={()=>void query.refetch()}/>}
   {missingPreparation.length>0 && editable && <section aria-label="调试准备待补项" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
     <p>调试准备待补齐：{missingPreparation.join('、')}。</p>
@@ -353,6 +355,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     </div>
    </DialogContent>
   </Dialog>
+  <DebuggingSaveHistory document={doc} />
   {beforeHistory}
+  <DebuggingSaveHistory document={doc} />
  </section>;
 }

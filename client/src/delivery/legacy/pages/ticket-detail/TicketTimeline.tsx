@@ -294,7 +294,7 @@ export const TicketTimeline = ({
                       key={`${item.happenedAt}-${index}`}
                       className="rounded-lg border bg-background p-4 text-sm"
                     >
-                      <p>{item.date} {item.startTime}—{item.endTime}</p>
+                      <p>{item.spanText}</p>
                       <p className="mt-1 text-muted-foreground">
                         {[item.staffName || '协助调试人员', `工时 ${item.hours} 分钟`]
                           .filter(Boolean)

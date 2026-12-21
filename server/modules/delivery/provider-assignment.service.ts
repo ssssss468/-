@@ -5,6 +5,7 @@ import { DeliveryBotService } from './delivery-bot.service';
 import { DebugTaskNotificationService } from './debug-task-notification.service';
 import { ConstructionTaskNotificationService } from './construction-task-notification.service';
 import { DEFAULT_PROVIDER_ASSIGNMENT_GROUP, PROVIDER_ASSIGNMENT_CONFIG } from './provider-assignment-group';
+import { ProjectManagerNotificationService } from './project-manager-notification.service';
 import {
   SEARCH_PAGE_SIZE,
   boundedFuzzySearch,
@@ -155,6 +156,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     private readonly fields: DeliveryFieldsService,
     private readonly debugNotifications: DebugTaskNotificationService,
     private readonly constructionNotifications: ConstructionTaskNotificationService,
+    private readonly managerNotifications: ProjectManagerNotificationService,
     private readonly surveyApprovals: DeliverySurveyApprovalService,
     private readonly directory: DeliveryDirectoryService,
   ) {}
@@ -668,6 +670,10 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         body.revision + 1,
       );
       await this.constructionNotifications.enqueue(tx, id, body.constructionStaffId, user);
+      await this.managerNotifications.progress(tx, row, 'provider-assignment-completed',
+        row.dispatchMode !== 'none' && existingValues.debugStaffId
+          ? `施工派单完成，调试负责人已同步：${existingValues.debugStaffId}。`
+          : '施工派单完成，施工路线进入待施工。', user);
       await tx
         .insert(ticketLog)
         .values({
@@ -684,6 +690,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     });
     await this.debugNotifications.deliver(id);
     await this.constructionNotifications.deliver(id);
+    await this.managerNotifications.deliver(id);
     await this.refreshCard(id);
     return { success: true };
   }

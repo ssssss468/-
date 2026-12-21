@@ -24,7 +24,7 @@ export const workStatuses: Record<WorkStatus, string> = {
 };
 
 export interface WorkPerson { id: string; name: string; phone?: string }
-export interface WorkTransferProvider { id: string; name: string; staff: Pick<WorkPerson, 'id' | 'name'>[] }
+export interface WorkTransferProvider { id: string; name: string; staff: WorkPerson[] }
 export interface WorkPhoto { id: string; name: string; url: string }
 export interface WorkCommunication {
   situation: string;
@@ -65,7 +65,12 @@ export interface WorkListItem {
   updatedAt: string;
 }
 
+export type WorkRatingScores = Record<'attitude' | 'technical' | 'timeliness' | 'clarity', number>;
+export type WorkRating = { score: number; comment: string; ratedAt?: string } &
+  ({ resolved: boolean; scores: WorkRatingScores } | { resolved?: never; scores?: never });
+
 export interface WorkOrderDetail extends WorkListItem {
+  rating?: WorkRating;
   address: string;
   projectId: string;
   serviceResponsibility?: string;

@@ -1,7 +1,9 @@
 import { appendArrival } from '@shared/delivery-source/arrival-time';
 import {Optional,ForbiddenException} from '@nestjs/common';
 import {z} from 'zod';
+import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import {ConstructionReviewNotificationsService} from './construction-review-notifications.service';
+import {ProjectManagerNotificationService} from '../../../project-manager-notification.service';
 import {resolveCheckinAddress} from './amap-checkin-address';
 import {constructionSubmitErrors} from '@shared/delivery-source/task-submit-validation';
 import { AcceptanceExecutionService } from './acceptance-execution.service';
@@ -25,7 +27,9 @@ import {
   type ConstructionDocument,
   type ConstructionState,
   type CustomerAcceptanceView,
+  type ConstructionCustomerEvaluation,
 } from '@shared/delivery-source/api.interface';
+import { debuggingState } from '@shared/delivery-source/debugging-execution';
 import { ticket, ticketExecRecord, ticketLog, sysParam } from '../../database/schema';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
@@ -58,6 +62,7 @@ export class ConstructionExecutionService {
     private readonly briefing: BriefingService,
     private readonly acceptance: AcceptanceExecutionService,
     private readonly budget: ConstructionBudgetService,
+    private readonly managerNotifications: ProjectManagerNotificationService,
     @Optional() private readonly reviews?:ConstructionReviewNotificationsService,
     @Optional() private readonly readiness?: DebugReadinessService,
   ) {}
@@ -67,11 +72,31 @@ export class ConstructionExecutionService {
     if (!parsed.success) throw new BadRequestException('施工执行资料格式不正确，请联系管理员');
     return parsed.data;
   }
+  private async debuggingCompleted(id: string, fields: Awaited<ReturnType<DeliveryFieldsService['get']>>): Promise<boolean> {
+    if (!['onsite', 'remote'].includes(normalizeDebugMode(fields.debugMode) ?? '')) return true;
+    const rows = await this.db.select({ payload: ticketExecRecord.executionPayload })
+      .from(ticketExecRecord)
+      .where(and(eq(ticketExecRecord.ticketId, id), eq(ticketExecRecord.procedureName, '调试执行快照')))
+      .orderBy(sql`${ticketExecRecord.happenedAt} desc`, sql`${ticketExecRecord.id} desc`)
+      .limit(1);
+    const state = debuggingState.safeParse((rows[0]?.payload as Record<string, unknown> | undefined)?.debugging ?? {});
+    if (!state.success || !state.data.receiptAt || (state.data.reviewRequired && state.data.reviewResult !== 'approved')) return false;
+    return !!state.data.customerAt || ['offline_ours', 'none'].includes(fields.source.acceptanceRequirement ?? '');
+  }
   async get(id: string): Promise<ConstructionDocument> {
     const row = await this.support.getTicketOrThrow(id);
     if (row.ticketType !== 'delivery') throw new BadRequestException('仅交付工单支持施工执行');
     const fields = await this.fields.get(id);
     const state = this.state(row);
+    // Issue the customer credential as soon as a construction work order exists.
+    // Approval only changes readiness; it no longer controls QR creation.
+    if (row.needConstruction !== false && !state.customerToken) {
+      state.customerToken = randomBytes(32).toString('hex');
+      await this.db.update(ticket)
+        .set({ constructionExecution: state })
+        .where(and(eq(ticket.id, id), sql`(${ticket.constructionExecution}->>'customerToken') IS NULL`))
+        .returning({ id: ticket.id });
+    }
     const budget = state.submittedAt
       ? { items: state.submittedBudget ?? [], error: undefined }
       : await this.budget.parse(fields.values.constructionChecklistUrl);
@@ -122,7 +147,11 @@ export class ConstructionExecutionService {
     if(acceptancePlan)await this.acceptance.enqueue(tx,row.id,acceptancePlan,patch.updatedBy||row.createdBy||'');
     if(patch.status==='pending_internal_acceptance')await this.reviews?.enqueue(tx,row,'submit');
     if(state.review?.result==='rejected'&&patch.status==='in_progress'&&(row.status==='pending_internal_acceptance'||this.state(row).review?.result==='approved'))await this.reviews?.enqueue(tx,row,'reject',state.review.reason);
+    if(patch.status==='pending_internal_acceptance')await this.managerNotifications.progress(tx,{...row,deliveryRevision:revision+1},'construction-submitted','施工资料已提交，等待施工审核。',patch.updatedBy||row.createdBy||'');
+    if(patch.status==='pending_customer_acceptance')await this.managerNotifications.progress(tx,{...row,deliveryRevision:revision+1},'construction-customer-waiting','施工审核已通过，等待客户扫码确认施工验收。',patch.updatedBy||row.createdBy||'');
+    if(patch.currentNode==='acceptance')await this.managerNotifications.progress(tx,{...row,deliveryRevision:revision+1,handlerStaffId:acceptancePlan?.staffId??row.handlerStaffId},'construction-completed','施工路线已完成，验收路线已启动。',patch.updatedBy||row.createdBy||'');
     });
+    if(patch.status==='pending_internal_acceptance'||patch.status==='pending_customer_acceptance'||patch.currentNode==='acceptance')await this.managerNotifications.deliver(row.id);
     if(acceptancePlan)await this.acceptance.notify(row.id);
     if(this.reviews && flushReviews)void this.reviews.flush().catch(()=>{});
   }
@@ -198,6 +227,7 @@ export class ConstructionExecutionService {
         state.draftSaves.push({
           savedAt: now.toISOString(),
           revision: body.revision + 1,
+          appointmentAt: row.appointmentAt?.toISOString() ?? null,
           draft: structuredClone(body.draft),
         });
       }
@@ -369,7 +399,7 @@ export class ConstructionExecutionService {
       ...row, currentNode: 'debugging', status: 'pending_subsystem',
       constructionExecution: { ...(row.constructionExecution as object ?? {}), completedAt: new Date().toISOString() },
     }) : fields.values.subsystemIds.length ? 'pending_debugging' : 'pending_subsystem';
-    return fields.debugMode !== 'none'
+    return fields.debugMode !== 'none' && !(await this.debuggingCompleted(id, fields))
       ? {
           currentNode: 'debugging',
           status: debugStatus,
@@ -400,17 +430,15 @@ export class ConstructionExecutionService {
       ticketNo: row.ticketNo,
       projectName: fields.projectName,
       receivedAt: state.customerReceivedAt,
-      ready: !!state.submittedAt && row.currentNode === 'construction' && row.status==='pending_customer_acceptance' && state.review?.result === 'approved',
+      ready: true,
       includesAcceptance: fields.debugMode === 'none' && fields.source.acceptanceRequirement === 'offline_ours',
       evaluation: state.customerEvaluation,
     };
   }
-  async confirmCustomer(id: string, token: string, input?: unknown): Promise<CustomerAcceptanceView> {
+  async confirmCustomer(id: string, token: string, input?: unknown, submitter?: Pick<ConstructionCustomerEvaluation, 'submitterAccount' | 'submitterPhone' | 'submitterLoginProvider'>): Promise<CustomerAcceptanceView> {
     const { row, state } = await this.customerRow(id, token);
     if (state.customerReceivedAt) return this.customerView(id, token);
-    if (row.currentNode !== 'construction' || row.status !== 'pending_customer_acceptance' || !state.submittedAt || state.review?.result !== 'approved')
-      throw new BadRequestException('当前不能确认客户评价，请等待施工资料提交并审核通过');
-    const parsed = constructionCustomerEvaluationSchema.safeParse(input ?? {});
+    const parsed = constructionCustomerEvaluationSchema.safeParse({ ...(input && typeof input === 'object' ? input : {}), ...(submitter ?? {}) });
     if (!parsed.success) throw new BadRequestException('客户评价内容格式不正确或超出长度要求');
     const fields = await this.fields.get(id);
     const includesAcceptance = fields.debugMode === 'none' && fields.source.acceptanceRequirement === 'offline_ours';
@@ -421,10 +449,21 @@ export class ConstructionExecutionService {
       if (!Number.isFinite(Date.parse(parsed.data.acceptanceAt))) throw new BadRequestException('请填写有效验收时间');
       if (!Number.isFinite(Number(parsed.data.acceptanceMinutes)) || !(Number(parsed.data.acceptanceMinutes) > 0)) throw new BadRequestException('客户评价时长须为大于0的有效数字');
     }
-    state.customerEvaluation = includesAcceptance ? parsed.data : constructionCustomerEvaluationSchema.parse({ comment: parsed.data.comment });
+    state.customerEvaluation = includesAcceptance
+      ? parsed.data
+      : constructionCustomerEvaluationSchema.parse({
+        ...parsed.data,
+        acceptanceNormal: '',
+        acceptor: '',
+        acceptanceAt: '',
+        acceptanceResult: '',
+        handoverNote: '',
+        acceptanceMinutes: '',
+      });
     state.customerReceivedAt = new Date().toISOString();
-    state.completedAt = state.customerReceivedAt;
-    await this.persist(row, state, await this.nextNode(id), row.deliveryRevision ?? 0);
+    const canAdvance = !!state.submittedAt && row.currentNode === 'construction' && row.status === 'pending_customer_acceptance' && state.review?.result === 'approved';
+    if (canAdvance) state.completedAt = state.customerReceivedAt;
+    await this.persist(row, state, canAdvance ? await this.nextNode(id) : {}, row.deliveryRevision ?? 0);
     // 客户身份由持有本次验收凭据证明，不伪造内部员工操作人。
     await this.support.writeLog(
       id,

@@ -49,15 +49,15 @@ export function ConstructionSaveHistory({ document: doc }: { document: Construct
   return (
     <section aria-label="施工暂存历史" className="min-w-0 space-y-3 border-t pt-4 text-sm">
       <h3 className="font-medium">施工暂存历史</h3>
-      {saves.length === 0 && <p className="text-muted-foreground">暂无逐次暂存记录。之前保存的资料可在当前资料区和执行记录中查看。</p>}
+      {saves.length === 0 && <p className="text-muted-foreground">暂无逐次暂存记录。已保存内容会在再次进入时继续显示。</p>}
       {saves.map((save, index) => {
         const groups = Object.entries(save.draft.files).filter(([, files]) => files.length > 0);
+        const hasAppointment = Boolean(save.appointmentAt);
         return (
           <details key={`${save.revision}-${index}`} className="space-y-3 rounded-lg border p-3">
-            <summary className="cursor-pointer">
-              第 {index + 1} 次暂存 · {save.savedAt ? formatDateTime(save.savedAt) : '保存时间未记录'}
-            </summary>
-            <p className="text-xs text-muted-foreground">本次保存的资料，包含此前保留的附件。</p>
+            <summary className="cursor-pointer">{`第 ${index + 1} 次暂存 · ${save.savedAt ? formatDateTime(save.savedAt) : '保存时间未记录'}`}</summary>
+            <p className="text-xs text-muted-foreground">本次暂存包含当时已填写内容和此前保留的附件。</p>
+            {hasAppointment && <p>预约上门时间：{formatDateTime(save.appointmentAt)}</p>}
             {groups.map(([category, files]) => (
               <section key={category} className="space-y-2">
                 <h4 className="font-medium">{categoryLabel(category)}</h4>
@@ -69,7 +69,7 @@ export function ConstructionSaveHistory({ document: doc }: { document: Construct
               </section>
             ))}
             {hasLegacyContent(save.draft) && <LegacyDraftContent draft={save.draft} />}
-            {!groups.length && !hasLegacyContent(save.draft) && <p className="text-muted-foreground">本次保存时尚未填写施工资料。</p>}
+            {!hasAppointment && !groups.length && !hasLegacyContent(save.draft) && <p className="text-muted-foreground">本次保存时尚未填写施工资料或预约时间。</p>}
           </details>
         );
       })}

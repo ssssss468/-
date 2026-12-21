@@ -12,11 +12,23 @@ import type {
   TicketType,
   WorkbenchStats,
 } from '@shared/delivery-source/api.interface';
-import { ticket } from '../../database/schema';
+import { staff, ticket } from '../../database/schema';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { ticketColumnConditions } from './ticket-column-filters';
 import { monthStart } from './ticket-utils';
 import type { TicketListQueryDto } from './ticket.dto';
+import {
+  isExternalDebugTicket,
+  providerDebugStaffIds,
+  ticketDebugStaffIds,
+} from './external-debug-ticket';
+
+export interface DeliveryTicketAccess {
+  all: boolean;
+  construction: boolean;
+  debugging: boolean;
+  externalDebugging: boolean;
+}
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_PAGE_SIZE = 10;
@@ -60,11 +72,50 @@ export class TicketService {
     @Optional()private readonly directory?:DeliveryDirectoryService,
   ) {}
 
-  async listTickets(query: TicketListQueryDto): Promise<PageResponse<TicketItem>> {
+  async listTickets(
+    query: TicketListQueryDto,
+    access: DeliveryTicketAccess = {
+      all: true,
+      construction: true,
+      debugging: true,
+      externalDebugging: true,
+    },
+  ): Promise<PageResponse<TicketItem>> {
     if(query.ticketType==='delivery')await this.directory?.refreshGridReferences();
     const page = query.page ?? DEFAULT_PAGE;
     const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
     const conditions: SQL[] = ticketColumnConditions(query);
+    if (!access.all) {
+      if (query.ticketType && query.ticketType !== 'delivery') {
+        return { items: [], total: 0, page, pageSize };
+      }
+      const scope: SQL[] = [];
+      if (access.construction) {
+        scope.push(sql`${ticket.needConstruction} = true`);
+      }
+      if (access.debugging) {
+        scope.push(sql`${ticket.dispatchMode} <> 'none' AND NOT EXISTS (
+          SELECT 1 FROM ${staff}
+          WHERE ${staff.staffType} = 'provider_engineer'
+            AND (
+              ${staff.id}::text = ${ticket.deliveryFields}->>'debugStaffId'
+              OR ${staff.id}::text = ${ticket.deliveryFields}->>'assistDebugStaffId'
+            )
+        )`);
+      }
+      if (access.externalDebugging) {
+        scope.push(sql`EXISTS (
+          SELECT 1 FROM ${staff}
+          WHERE ${staff.staffType} = 'provider_engineer'
+            AND (
+              ${staff.id}::text = ${ticket.deliveryFields}->>'debugStaffId'
+              OR ${staff.id}::text = ${ticket.deliveryFields}->>'assistDebugStaffId'
+            )
+        )`);
+      }
+      conditions.push(eq(ticket.ticketType, 'delivery'));
+      conditions.push(scope.length ? or(...scope)! : sql`false`);
+    }
     const readinessFilter = query.ticketType === 'delivery' &&
       ['pending_subsystem', 'pending_debug_approval', 'pending_debugging'].includes(query.status ?? '');
 
@@ -129,6 +180,30 @@ export class TicketService {
 
   async getTicketDetail(id: string): Promise<TicketDetail> {
     return this.support.getTicketDetail(id);
+  }
+
+  async canReadTicket(id: string, access: DeliveryTicketAccess): Promise<boolean> {
+    if (access.all) return true;
+    const rows = await this.db
+      .select({
+        ticketType: ticket.ticketType,
+        needConstruction: ticket.needConstruction,
+        currentNode: ticket.currentNode,
+        dispatchMode: ticket.dispatchMode,
+        deliveryFields: ticket.deliveryFields,
+      })
+      .from(ticket)
+      .where(eq(ticket.id, id))
+      .limit(1);
+    const row = rows[0];
+    if (!row || row.ticketType !== 'delivery') return false;
+    if (access.construction && row.needConstruction) return true;
+    const staffIds = ticketDebugStaffIds(row.deliveryFields);
+    const providerIds = await providerDebugStaffIds(this.db, staffIds);
+    const external = isExternalDebugTicket(row.deliveryFields, providerIds);
+    if (access.debugging && row.dispatchMode && row.dispatchMode !== 'none' && !external) return true;
+    if (access.externalDebugging && external) return true;
+    return false;
   }
 
   async getWorkbenchStats(): Promise<WorkbenchStats> {

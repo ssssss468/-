@@ -1,5 +1,5 @@
-import { Body, Controller, ForbiddenException, Get, Header, Param, Post, Put, Req, Query } from '@nestjs/common';
-import { CanRole, NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
+import { Body, Controller, ForbiddenException, Get, Header, Inject, Param, Post, Put, Req, Query } from '@nestjs/common';
+import { CanRole, DRIZZLE_DATABASE, NeedLogin, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import type { DeliveryFieldDocument, DeliverySubsystem } from '@shared/delivery-source/api.interface';
 import { DeliveryFieldsService } from './delivery-fields.service';
@@ -8,11 +8,15 @@ import { ErpContractService } from '../../../erp-contract.service';
 import { SaveContractDeliverySourceDto, SaveDeliveryFieldsDto } from './delivery-fields.dto';
 import { SubsystemAssociationService } from './subsystem-association.service';
 import { DeliveryPermissionService } from '../settings/delivery-permission.service';
+import { eq } from 'drizzle-orm';
+import { ticket } from '../../database/schema';
+import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
+import { isExternalDebugTicketById } from './external-debug-ticket';
 
 @Controller(['api/delivery-migrated/delivery', 'openapi/employee/delivery-migrated/delivery'])
 @NeedLogin()
 export class DeliveryFieldsController {
-  constructor(private readonly fields: DeliveryFieldsService, private readonly surveyApprovals: DeliverySurveyApprovalService, private readonly erpContracts: ErpContractService, private readonly associations: SubsystemAssociationService, private readonly permission: DeliveryPermissionService) {}
+  constructor(private readonly fields: DeliveryFieldsService, private readonly surveyApprovals: DeliverySurveyApprovalService, private readonly erpContracts: ErpContractService, private readonly associations: SubsystemAssociationService, private readonly permission: DeliveryPermissionService, @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
 
   @Get('tickets/:id/subsystem-association')
   association(@Param('id') id: string, @Req() req: Request, @Query() query: { search?: string; cursor?: string; pageSize?: string }) {
@@ -69,9 +73,67 @@ export class DeliveryFieldsController {
 
   @Get('tickets/:id/fields')
   @Header('Cache-Control', 'private, no-store')
-  @CanRole(['aiservice_admin','delivery_manager'])
-  get(@Param('id') id: string): Promise<DeliveryFieldDocument> {
-    return this.fields.get(id);
+  async get(@Param('id') id: string, @Req() req: Request): Promise<DeliveryFieldDocument> {
+    const doc = await this.fields.get(id);
+    const actions = await this.actionsFor(id, req);
+    return { ...doc, availableActions: actions };
+  }
+
+  private async actionsFor(id: string, req: Request): Promise<string[]> {
+    const staffId = await this.permission.resolveStaffIdByUserId(req.userContext.userId);
+    const roles = req.userContext.roles;
+    const manager = !!roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
+    const perms = await this.permission.permissionsForStaff(staffId, roles);
+    const [row] = await this.db.select({
+      ticketType: ticket.ticketType,
+      currentNode: ticket.currentNode,
+      status: ticket.status,
+      needConstruction: ticket.needConstruction,
+      dispatchMode: ticket.dispatchMode,
+      handlerStaffId: ticket.handlerStaffId,
+      deliveryFields: ticket.deliveryFields,
+    }).from(ticket).where(eq(ticket.id, id)).limit(1);
+    if (!row) throw new ForbiddenException('工单不存在或无权查看');
+    const staffType = staffId ? await this.permission.staffType(staffId) : null;
+    const internal = !!staffId && staffType !== 'provider_engineer' && !!staffType;
+    const values = readDeliveryFieldValues(row.deliveryFields ?? {});
+    const isProjectManager = internal && values.projectManagerStaffId === staffId;
+    const isAssignedDebugger = internal && values.debugStaffId === staffId;
+    const canRead = manager ||
+      perms.has('delivery_construction:view_all') ||
+      perms.has('delivery_debugging:view_all') ||
+      perms.has('delivery_construction:review') ||
+      perms.has('delivery_debugging:external_review') ||
+      perms.has('delivery_construction:transfer') ||
+      perms.has('delivery_debugging:transfer') ||
+      isProjectManager ||
+      isAssignedDebugger ||
+      row.handlerStaffId === staffId;
+    if (!canRead) throw new ForbiddenException('无权查看本工单服务商信息');
+    if (row.ticketType !== 'delivery') return [];
+    const transferable = ['pending_dispatch', 'pending_construction', 'pending_subsystem', 'pending_debug_approval', 'pending_debugging', 'pending_accept', 'accepted', 'appointed', 'in_progress'].includes(row.status);
+    const actions: string[] = [];
+    if (row.currentNode === 'construction' &&
+      (manager || perms.has('delivery_construction:review'))) {
+      actions.push('construction:review');
+    }
+    if (row.needConstruction && row.currentNode === 'construction' && transferable &&
+      internal && (manager || perms.has('delivery_construction:transfer'))) {
+      actions.push('construction:transfer');
+    }
+    const external = await isExternalDebugTicketById(this.db, id);
+    if (external && row.currentNode === 'debugging' &&
+      row.status === 'pending_internal_acceptance' &&
+      (manager || perms.has('delivery_debugging:external_review'))) {
+      actions.push('debugging:review');
+    }
+    if (row.dispatchMode !== 'none' && transferable && internal &&
+      (manager || perms.has('delivery_debugging:transfer') ||
+        (external && perms.has('delivery_debugging:external_transfer')) ||
+        isProjectManager || isAssignedDebugger)) {
+      actions.push('debugging:transfer');
+    }
+    return actions;
   }
 
   @Get('contracts/:id/create-context')
@@ -107,6 +169,12 @@ export class DeliveryFieldsController {
     const manages = !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
     if (!manages) {
       const actorStaffId = await this.permission.resolveStaffIdByUserId(req.userContext.userId);
+      const actor = actorStaffId
+        ? await this.permission.staffType(actorStaffId)
+        : null;
+      if (actor === 'provider_engineer') {
+        throw new ForbiddenException('外部服务商不可转派施工任务');
+      }
       const perms = await this.permission.permissionsForStaff(actorStaffId, req.userContext.roles);
       if (!perms.has('delivery_construction:transfer')) {
         throw new ForbiddenException('仅管理员或具备施工工单转派权限的人员可转派');
