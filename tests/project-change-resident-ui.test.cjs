@@ -215,12 +215,12 @@ projectOptions = {
   next: null,
 };
 
-test('PC 与 H5 项目名称旁按钮常驻且文案随关联状态切换', async () => {
+test('PC 项目名称按关联状态直接展示，H5 项目操作按钮文案随关联状态切换', async () => {
   for (const projectName of [null, '旧项目']) {
     deliveryDocumentFixture = deliveryDocument(projectName);
     const pc = (await render(DeliveryFieldsPanel, { ticket, document: deliveryDocumentFixture })).outerHTML;
     assert.match(pc, /data-delivery-readonly-fields/);
-    assert.match(pc, new RegExp(projectName ? '变更项目' : '关联项目'));
+    assert.match(pc, new RegExp(projectName ? `>${projectName}<` : '尚未关联项目'));
 
     const h5 = (await render(WorkInfoDetails, {
       work: {
