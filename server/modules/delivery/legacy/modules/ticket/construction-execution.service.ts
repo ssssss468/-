@@ -198,6 +198,7 @@ export class ConstructionExecutionService {
         state.draftSaves.push({
           savedAt: now.toISOString(),
           revision: body.revision + 1,
+          appointmentAt: row.appointmentAt?.toISOString() ?? null,
           draft: structuredClone(body.draft),
         });
       }
