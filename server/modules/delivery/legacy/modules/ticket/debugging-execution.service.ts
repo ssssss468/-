@@ -12,7 +12,7 @@ import {z} from 'zod';
 import {DeliveryDirectoryService} from '../../../directory.service';
 import {ProjectManagerNotificationService} from '../../../project-manager-notification.service';
 import { deliveryFieldValuesSchema,contractDeliverySourceSchema,readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
-import { Injectable,Inject,BadRequestException,ForbiddenException,ConflictException } from '@nestjs/common';
+import { Injectable,Inject,BadRequestException,ForbiddenException,ConflictException,NotFoundException } from '@nestjs/common';
 import { DRIZZLE_DATABASE,type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and,desc,eq,inArray,sql } from 'drizzle-orm';
 import { createHash,randomBytes,randomUUID,timingSafeEqual } from 'node:crypto';
@@ -20,7 +20,7 @@ import { hoursInput,hoursRecord,makeupInput,visitPoints,pointTime,lockedVisits,t
 import { subsystemPhotoRules } from '@shared/delivery-source/subsystem-association';
 import { debuggingPhotoErrors } from '@shared/delivery-source/task-submit-validation';
 import { applyDeviceTemplateView, captureDeviceTemplates, legacyDeviceFiles } from '@shared/delivery-source/debug-template-state';
-import { staff,ticket,ticketExecRecord,ticketLog } from '../../database/schema';
+import { device,serviceProject,staff,ticket,ticketExecRecord,ticketLog } from '../../database/schema';
 import { TicketSupportService,type TicketRow } from './ticket-support.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import {resolveCheckinAddress} from './amap-checkin-address';
@@ -102,6 +102,41 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    await tx.insert(ticketLog).values({ticketId:id,operator:userId,action:'debugging_operator_info',content:'运营/使用方：'+(previous?previous.slice(0,1000):'未填写')+' → '+(value?value.slice(0,1000):'未填写')});
   });
   return this.get(id,userId);
+ }
+ private async requireDeviceEditor(id:string,userId:string){
+  const row=await this.support.getTicketOrThrow(id),actor=await this.actor(userId),fields=await this.fields.get(id);
+  const assigned=fields.values.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null);
+  if(!actor||actor.id!==assigned)throw new ForbiddenException('仅本工单调试人员可办理项目设备');
+  if(!row.projectId)throw new BadRequestException('当前工单尚未关联项目');
+  if(!['debugging','construction'].includes(row.currentNode??''))throw new BadRequestException('当前节点不可办理项目设备');
+  if(['completed','closed','cancelled'].includes(row.status))throw new BadRequestException('工单已结束，项目设备仅可查看');
+  return {row,actor};
+ }
+ async projectDevices(id:string,userId:string){
+  const {row}=await this.requireDeviceEditor(id,userId);
+  const project=await this.db.select({name:serviceProject.name}).from(serviceProject).where(eq(serviceProject.id,row.projectId!)).limit(1);
+  const rows=await this.db.select().from(device).where(eq(device.projectId,row.projectId!)).orderBy(desc(device.createdAt)).limit(200);
+  return rows.map(item=>({id:item.id,sn:item.sn,name:item.name,model:item.model??null,projectId:item.projectId??null,projectName:project[0]?.name??null,contractId:item.contractId??null,status:item.status,warrantyStart:item.warrantyStart??null,warrantyEnd:item.warrantyEnd??null,warrantyState:item.warrantyState??null,maintenanceEnd:item.maintenanceEnd??null,lastRepairAt:item.lastRepairAt?.toISOString()??null,installedAt:item.installedAt??null,partsBom:item.partsBom??null,createdAt:item.createdAt.toISOString()}));
+ }
+ async bindProjectDevice(id:string,input:unknown,userId:string){
+  const {row,actor}=await this.requireDeviceEditor(id,userId);
+  const body=z.object({sn:z.string().trim().min(1).max(200)}).strict().safeParse(input);
+  if(!body.success)throw new BadRequestException('请输入设备产品唯一编码');
+  const item=(await this.db.select().from(device).where(eq(device.sn,body.data.sn)).limit(1))[0];
+  if(!item)throw new NotFoundException('未找到该设备，请核对产品唯一编码');
+  if(item.projectId===row.projectId)return this.projectDevices(id,userId);
+  if(item.projectId)throw new ConflictException('该设备已绑定其他项目，无法重复绑定');
+  await this.db.update(device).set({projectId:row.projectId,updatedAt:new Date(),updatedBy:userId}).where(eq(device.id,item.id));
+  await this.support.writeLog(id,'debugging_device_bind',`绑定项目设备：${item.name}（${item.sn}）`,userId);
+  return this.projectDevices(id,userId);
+ }
+ async unbindProjectDevice(id:string,deviceId:string,userId:string){
+  const {row}=await this.requireDeviceEditor(id,userId);
+  const item=(await this.db.select().from(device).where(eq(device.id,deviceId)).limit(1))[0];
+  if(!item||item.projectId!==row.projectId)throw new NotFoundException('项目设备不存在');
+  await this.db.update(device).set({projectId:null,updatedAt:new Date(),updatedBy:userId}).where(eq(device.id,deviceId));
+  await this.support.writeLog(id,'debugging_device_unbind',`解绑项目设备：${item.name}（${item.sn}）`,userId);
+  return this.projectDevices(id,userId);
  }
  private async readHours(id:string,staffId?:string):Promise<AssistHours[]>{
   const rows=await this.db.select({hoursPayload:sql<unknown>`${ticketExecRecord.executionPayload}->'assistHours'`}).from(ticketExecRecord)
