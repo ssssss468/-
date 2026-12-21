@@ -6,7 +6,9 @@ import type { ReactNode } from 'react';
 export function DebuggingVisitHistory({doc,arrival,onSaved}:{onSaved?:(doc:DebuggingDocument)=>void;doc:DebuggingDocument;arrival:(index:number)=>ReactNode}) {
  const {state,saves=[]}=doc;
  const stamp=(at:string)=>new Date(at).toLocaleString();
+
  if(!state.visits.length&&!state.pendingDeparture&&!state.returnPunch)return null;
+
  const point=(label:string,punch?:TravelPunch,legacyTime?:string|null)=><p>{label}：{punch ? `${stamp(punch.at)} · 定位 ${punch.longitude}，${punch.latitude} ${punch.address??''}` : legacyTime ? `${stamp(legacyTime)} · 位置未记录` : '未记录'}</p>;
  return <details className="rounded-lg border p-3"><summary>到访记录（{state.visits.length+(state.pendingDeparture?1:0)}）</summary>
   {state.visits.map((visit,index)=>{
