@@ -43,7 +43,7 @@ export function licenseSubmissionError(values: Record<string, unknown>): string 
     const end = Date.parse(String(range[1]));
     if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return '起始时间无效或结束早于开始';
   }
-  if (apply === 0 && number('resign_type') === 1) {
+  if (apply === 0 && software === 7 && number('resign_type') === 1) {
     if (Array.isArray(values.extension_projects) && values.extension_projects.some(project =>
       project && typeof project === 'object' && String(project.pro_name ?? '').trim() === text('pro_name')))
       return '其他延期项目不能包含主项目';

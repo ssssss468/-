@@ -27,7 +27,7 @@ import { ArrivalRecord } from '../../ticket-detail/ArrivalRecord';
 import { CheckinAction } from '../../ticket-detail/CheckinAction';
 import { Link, useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { DebuggingSaveHistory } from './DebuggingSaveHistory';
+import { DebuggingVisitHistory } from './DebuggingVisitHistory';
 const templateLabels:Record<string,string>={'0':'出入口','1':'车位引导','2':'路边停车','3':'人行门禁'};
 export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewSceneId,reviewAccess=false,externalDebug=false,onGuardChange,beforeHistory}:{onGuardChange?:(value:ExecutionGuard)=>void;ticketId:string;readOnly?:boolean;reviewSceneId?:string;reviewAccess?:boolean;externalDebug?:boolean;beforeHistory?:ReactNode}){
  // reviewAccess：审核群成员经调试审核页进入，数据与审核均走群成员校验的 review 接口，不再使用管理人员接口。
@@ -355,8 +355,20 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     </div>
    </DialogContent>
   </Dialog>
-  <DebuggingSaveHistory document={doc} />
+  <DebuggingVisitHistory
+    doc={doc}
+    arrival={arrival}
+    onSaved={(updated) => {
+      cache.setQueryData(key, updated);
+      void Promise.all([
+        cache.invalidateQueries({ queryKey: ['ticket', ticketId] }),
+        cache.invalidateQueries({ queryKey: ['m-ticket', ticketId] }),
+        cache.invalidateQueries({ queryKey: ['m-delivery-list'] }),
+        cache.invalidateQueries({ queryKey: ['m-tickets'] }),
+        cache.invalidateQueries({ queryKey: ['my-work'] }),
+      ]);
+    }}
+  />
   {beforeHistory}
-  <DebuggingSaveHistory document={doc} />
  </section>;
 }

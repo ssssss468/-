@@ -4,9 +4,11 @@ export interface LicenseItem {
   apply_type: string;
   apply_user: string;
   apply_time: string;
+  update_time?: string;
   remark: string;
   apply_status: string;
   license_code?: string;
+  is_applicant?: boolean;
   /** 9527: audit_status 驱动审核/授权按钮 */
   audit_status?: number;
   /** 9527: apply_status 数字态：0待审批 1审批中 3完成 4重新提交 5拒绝 6撤回 */

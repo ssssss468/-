@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AutoComplete, Form, Input, Select, Button, DatePicker, Modal, Skeleton } from 'antd';
+import { Alert, AutoComplete, Form, Input, Select, Button, DatePicker, Modal, Skeleton, Checkbox } from 'antd';
 import dayjs from 'dayjs';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
@@ -45,6 +45,7 @@ interface ErpContractOption {
 }
 
 interface CloudChannel { id: string; name: string; code: string }
+interface LicenseChannel extends CloudChannel { channel_mac: string }
 interface ExtensionProject {
   subsystem_id: string;
   subsystem_ref: { source: 'base'; id: string };
@@ -104,6 +105,9 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const [cloudReady, setCloudReady] = useState(false);
   const [cloudRevision, setCloudRevision] = useState(0);
   const cloudContext = useRef('');
+  const [licenseChannels, setLicenseChannels] = useState<CloudChannel[]>([]);
+  const [licenseChannelLoading, setLicenseChannelLoading] = useState(false);
+  const [licenseChannelError, setLicenseChannelError] = useState('');
   const submissionRequest = useRef<string>(crypto.randomUUID());
   const loadedApplication = useRef<string | undefined>(undefined);
   const [dict, setDict] = useState<LicenseOptionData | null>(null),
@@ -133,6 +137,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const watchedValues = Form.useWatch([], form) ?? restored;
   const extensions = Form.useWatch('extension_projects', form) as ExtensionProject[] | undefined;
   const selectedCloudIds = Form.useWatch('cloud_channel_ids', form) as string[] | undefined;
+  const selectedLicenseChannels = Form.useWatch('channel_result', form) as LicenseChannel[] | undefined;
   const cloudField = approvalDefinition?.fields.find(field => field.name === '云车场通道明细');
   let cloudRequired = false;
   let cloudConditionError = '';
@@ -168,6 +173,27 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     }).finally(() => { if (!cancelled) setCloudLoading(false); });
     return () => { cancelled = true; };
   }, [cloudRequired, selectedSubsystem?.id, software, cloudRevision, form]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLicenseChannels([]);
+    setLicenseChannelError('');
+    if (!show.channels || !selectedSubsystem?.id) {
+      setLicenseChannelLoading(false);
+      return;
+    }
+    setLicenseChannelLoading(true);
+    http.get<{ channels: CloudChannel[] }>('/api/delivery-migrated/software-licenses/channels', {
+      params: { subsystem_id: selectedSubsystem.id, software_type: software },
+    }).then(response => {
+      if (cancelled) return;
+      if (!Array.isArray(response.data.channels)) throw new Error('申请通道目录数据不完整');
+      setLicenseChannels(response.data.channels);
+    }).catch(failure => {
+      if (!cancelled) setLicenseChannelError(getErrorMessage(failure, '申请通道读取失败，请重试'));
+    }).finally(() => { if (!cancelled) setLicenseChannelLoading(false); });
+    return () => { cancelled = true; };
+  }, [show.channels, selectedSubsystem?.id, software]);
 
   useEffect(() => {
     form.resetFields();
@@ -274,6 +300,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
       approval_fields: undefined,
       extension_projects: [],
       cloud_channel_ids: [],
+      channel_result: [],
     });
   }
 
@@ -348,12 +375,13 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
       software_type: softwareType?.id,
       extension_projects: (Array.isArray(extensions) ? extensions : []).filter(row => row.subsystem_id !== id),
       cloud_channel_ids: [],
+      channel_result: [],
     });
     setError(softwareType ? '' : '所选子系统的软件类型缺少授权字典映射，请先补齐映射');
   }
   /** 9527 changeSoftwareType：非 MQTT 清空通道 */
   function changeSoftwareType(val: number) {
-    if (val !== 2) form.setFieldsValue({ channel_result: [] });
+    if (![2, 11].includes(val)) form.setFieldsValue({ channel_result: [] });
   }
   /** 9527 changeDaysFunc */
   function changeDays(days: number) {
@@ -434,7 +462,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
       setError(msg);
       return;
     }
-    if (apply === 0 && registration === 1 && v.extension_projects !== undefined &&
+    if (apply === 0 && software === 7 && registration === 1 && v.extension_projects !== undefined &&
       (!Array.isArray(v.extension_projects) || v.extension_projects.some(row =>
         !row || row.subsystem_ref?.source !== 'base' || row.subsystem_id !== row.subsystem_ref.id ||
         row.subsystem_id === selectedSubsystem?.id) ||
@@ -475,7 +503,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
       for (const alias of ['approval_channel_rows', 'channel_rows', 'approval_extension_projects']) delete safeValues[alias];
       const payload = {
         ...safeValues, id: initialValues?.id, subsystem_ref: selectedSubsystem, request_id: submissionRequest.current,
-        extension_projects: apply === 0 && registration === 1 ? v.extension_projects : [],
+        extension_projects: apply === 0 && software === 7 && registration === 1 ? v.extension_projects : [],
         cloud_channel_ids: cloudRequired ? v.cloud_channel_ids : [],
         approval_fields: Object.fromEntries(Object.entries(licenseApprovalSubmissionFields(approvalDefinition?.fields ?? [], v))
           .filter(([id]) => !trustedFields.has(id))),
@@ -585,7 +613,15 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
         {!devEnvTest && <Form.Item name="pro_name" hidden><Input /></Form.Item>}
         {show.proNameTestEnv && input('pro_name', '子系统名称', false, true)}
         {show.relatedProject && input('related_project_name', '关联项目', true)}
-        {show.software && select('software_type', '软件类型', softwareOptions, true, false)}
+        {show.software && <Form.Item
+          name="software_type"
+          label="软件类型"
+          required
+          rules={[{ required: true, message: '请选择软件类型' }]}
+        >
+          <Select options={softwareOptions} disabled={false} loading={loading}
+            placeholder="请选择" onChange={changeSoftwareType} />
+        </Form.Item>}
         {show.mpgs && select('mpgsType', 'MPGS类型', LICENSE_MPGS_OPTIONS)}
         {show.cloud && select('cloudAccesstype', '云门禁类型', LICENSE_CLOUD_OPTIONS)}
         {show.seller && input('seller_user', '销售负责人', true, true)}
@@ -613,7 +649,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
             <Input value="特殊注册" disabled />
           </Form.Item>
         )}
-        {apply === 0 && registration === 1 && <div>
+        {show.extensionProjects && registration === 1 && <div>
           <Form.Item name="extension_projects" label="其他申请延期子系统"
             getValueProps={value => ({ value: Array.isArray(value) ? value.map(row => row.subsystem_id) : [] })}
             getValueFromEvent={() => form.getFieldValue('extension_projects')}>
@@ -800,11 +836,35 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
         )}
         {show.proUser && input('pro_user', '项目负责人', false, true)}
         {show.operatorName && input('operator_name', '车场运营商名称', false, true)}
-        {show.channels && (
-          <Form.Item label="申请通道" required>
-            <Alert message="通道明细接口尚未接通（9527 按 get_channel_by_pro_id 拉取并勾选填 MAC）" />
-          </Form.Item>
-        )}
+        {show.channels && <Form.Item label="申请通道" required>
+          {licenseChannelError && <Alert type="warning" message={licenseChannelError}
+            action={<Button type="link" size="small" onClick={() => setCloudRevision(value => value + 1)}>重试</Button>} />}
+          {licenseChannelLoading && <p className="text-sm text-muted-foreground">正在读取项目通道</p>}
+          {!licenseChannelLoading && !licenseChannelError && !licenseChannels.length &&
+            <Alert type="warning" message="当前正式车场暂无可申请通道，请先在源系统维护通道" />}
+          <div className="space-y-2">
+            {licenseChannels.map(channel => {
+              const selected = (selectedLicenseChannels ?? []).find(row => row.id === channel.id);
+              return <div key={channel.id} className="flex items-center gap-3 rounded border p-2">
+                <Checkbox checked={Boolean(selected)} disabled={licenseChannelLoading}
+                  onChange={event => {
+                    const current = selectedLicenseChannels ?? [];
+                    const next = event.target.checked
+                      ? [...current.filter(row => row.id !== channel.id), { ...channel, channel_mac: '' }]
+                      : current.filter(row => row.id !== channel.id);
+                    form.setFieldValue('channel_result', next);
+                  }}>
+                  {channel.name || '未命名通道'}{channel.code ? `（${channel.code}）` : ''}
+                </Checkbox>
+                {selected && <Input value={selected.channel_mac} placeholder="填写通道MAC地址"
+                  onChange={event => form.setFieldValue('channel_result',
+                    (selectedLicenseChannels ?? []).map(row => row.id === channel.id
+                      ? { ...row, channel_mac: event.target.value } : row))}
+                  className="max-w-xs" />}
+              </div>;
+            })}
+          </div>
+        </Form.Item>}
         <Form.Item name="remark" label="备注">
           <Input.TextArea />
         </Form.Item>
