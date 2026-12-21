@@ -24,7 +24,7 @@ import { Textarea } from '@client/src/delivery/legacy/components/ui/textarea';
 import { CustomerEvaluationQr } from '../../ticket-detail/CustomerEvaluationQr';
 import { isImageAttachment, TicketAttachment } from '../../ticket-detail/TicketAttachment';import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { ArrivalRecord } from '../../ticket-detail/ArrivalRecord';
-import { CheckinAction } from '../../ticket-detail/CheckinAction';
+import { DebuggingPunchField } from './DebuggingPunchField';
 import { Link, useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { DebuggingVisitHistory } from './DebuggingVisitHistory';
@@ -144,19 +144,31 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   if (needsCheckin) issues.push({label:'现场签到',go:()=>setStep('checkin')});
   missingPreparation.forEach(label=>issues.push({label:'关联页补齐'+label,go:()=>navigate(associationPath)}));
   issues.push(...associationErrors.map(label=>({label,go:()=>navigate(associationPath)})));
-  for (const [id,label] of taskNames) {
+   for (const [id,label] of taskNames) {
    const missing = debuggingSubmitErrors(id,draft,doc.fields,doc.fields.source.acceptanceRequirement,doc.inspectionContext);
    for (const detail of missing) issues.push({label:label+'：'+detail,go:()=>goToTask(id)});
-   if (!missing.length && !state.done.includes(id)) issues.push({label:'完成'+label,go:()=>goToTask(id)});
   }
-  if (dirty) issues.push({label:'保存当前修改并完成对应任务',go:()=>goToTask(task==='acceptance'?'inspection':task)});
   return issues;
  };
- const submitReceipt = () => {
+ const submitReceipt = async () => {
   if (!editable || mutation.isPending || busy) return;
   const issues = receiptIssues();
   setSubmitMissing(issues);
-  if(!issues.length)command({action:'receipt'});
+  if (issues.length) return;
+  try {
+   if (dirty) {
+    const saved = await mutation.mutateAsync({
+     action:'save',
+     draft,
+     summary,
+     requestId:pendingSave.current?.requestId ?? crypto.randomUUID(),
+     revision:editRevision.current ?? doc.revision,
+    });
+    await mutation.mutateAsync({action:'receipt',revision:saved.revision});
+   } else {
+    command({action:'receipt'});
+   }
+  } catch {}
  };
  const completeTask = () => {
   if (executionLocked) return;
@@ -238,7 +250,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   }
   finally{sending.current=false;setBusy(false);}
  };
- const punch=async(action:'depart'|'return')=>{
+ const punch=async(action:'depart'|'sign'|'return')=>{
   if(processing||sending.current||(action==='depart'&&readinessBlocked))return;
   setLocationError('');setBusy(true);sending.current=true;
   try{
@@ -246,6 +258,9 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    await mutation.mutateAsync({action,revision:doc.revision,longitude,latitude,...(action==='return'?{visitId:visitIdAt(state,state.visits.length-1)}:{})});
   }catch(error){setLocationError(getErrorMessage(error,error instanceof Error?error.message:'定位失败，请重试'));}
   finally{setBusy(false);sending.current=false;}
+ };
+ const correctPunch=async(point:'departure'|'arrival',visitIndex:number,recordedAt:string,value:{actualAt:string;longitude:number;latitude:number;address:string})=>{
+  await mutation.mutateAsync({action:'correctPunch',point,visitIndex,recordedAt,...value});
  };
  const taskNames=DEBUGGING_TASKS.filter(([id])=>id!=='acceptance');
  const unfinished = taskNames.filter(([id]) => !state.done.includes(id)
@@ -269,17 +284,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   ...DEBUGGING_TASKS.filter(([id])=>id==='acceptance').map(([id,label])=>({id,label,task:id})),
   ...(requiresDebugging?[{id:'return',label:'回程打卡'}]:[]),
  ];
- const receiptContent=(
-  <div className="space-y-2">
-   {!state.receiptAt && !state.customerToken && editable && <>
-    {unfinished.map(([id,label])=>
-     <Button key={id} variant="outline" className="w-full" disabled={processing}
-      onClick={()=>goToTask(id)}>前往完成{label}</Button>
-    )}
-    {dirty && <p className="text-sm">请在任务步骤保存修改，再提交回单。</p>}
-    {needsCheckin && <Button variant="outline" disabled={processing} onClick={()=>setStep('checkin')}>前往签到</Button>}
-   </>}
-  </div>);
  const managerReview=readOnly&&!reviewAccess&&doc.status==='pending_internal_acceptance'&&<div className="space-y-2"><Textarea aria-label="审核意见或退回原因" value={note} onChange={e=>setNote(e.target.value)}/><Button disabled={mutation.isPending} onClick={()=>command({action:'review',approve:true,note})}>审核通过</Button><Button variant="outline" disabled={mutation.isPending||!note.trim()} onClick={()=>command({action:'review',approve:false,note})}>退回整改</Button></div>;
  return <section className="min-w-0 space-y-4 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
   <h3 className="font-semibold">调试执行情况</h3>
@@ -328,22 +332,51 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     />:
   step==='checkin'&&requiresDebugging?<div className="space-y-3">
     <p className="font-medium">{active?.outAt ? `第 ${state.visits.length + 1} 次到访` : active ? `第 ${state.visits.length} 次到访` : '首次到访'}</p>
-    {editable&&!readinessBlocked&&needsCheckin&&state.appointmentAt&&!state.departedAt&&<Button disabled={processing} onClick={()=>void punch('depart')}>出发打卡</Button>}
+    {(() => {
+      const departure = state.pendingDeparture?.point ?? active?.departure ?? (active?.departedAt ? {
+        at: active.departedAt,
+        longitude: active.longitude,
+        latitude: active.latitude,
+        address: active.address,
+      } : null);
+      const arrivalPunch = active ? {
+        at: pointTime(active, 'arrival') ?? active.at,
+        longitude: active.longitude,
+        latitude: active.latitude,
+        address: active.address,
+      } : null;
+      const canDepart = editable && !readinessBlocked && needsCheckin && !!state.appointmentAt && !state.departedAt;
+      const canArrive = editable && !readinessBlocked && needsCheckin && !!state.appointmentAt && !!state.departedAt;
+      return <>
+        <DebuggingPunchField
+          label="出发打卡"
+          recordedAt={departure?.at}
+          address={departure?.address}
+          longitude={departure?.longitude}
+          latitude={departure?.latitude}
+          disabled={processing || (!departure && !canDepart)}
+          onPunch={() => void punch('depart')}
+          onCorrect={value => correctPunch('departure', state.visits.length, departure!.at, value)}
+        />
+        <DebuggingPunchField
+          label="到场打卡"
+          recordedAt={arrivalPunch?.at}
+          address={arrivalPunch?.address}
+          longitude={arrivalPunch?.longitude}
+          latitude={arrivalPunch?.latitude}
+          disabled={processing || (!arrivalPunch && !canArrive)}
+          onPunch={() => void punch('sign')}
+          onCorrect={value => correctPunch('arrival', state.visits.length - 1, arrivalPunch!.at, value)}
+        />
+      </>;
+    })()}
     {active && !active.outAt ? <>
       <p role="status" className="text-emerald-700">已签到</p>
-      {arrival(state.visits.length - 1)}
       {active.signFile && <TicketAttachment name={active.signFile.name} url={active.signFile.url}/> }
     </> : !editable ? <p>{active?.outAt ? '上次到访已暂存签退，当前仅可查看' : '尚未签到，当前仅可查看'}</p>
       : !state.appointmentAt ? <Button className="w-full" disabled={processing} onClick={() => setStep('appointment')}>去预约</Button>
       : readinessBlocked ? <p className="text-sm text-amber-800">审批及正式ParkCode尚未就绪，暂不能出发或签到。</p>
-      : <div className="space-y-2">
-        {associationErrors.length > 0 && <div className="text-sm text-amber-700">{associationErrors.map(error=><p key={error}>{error}</p>)}</div>}
-        <CheckinAction key={ticketId} photo={false} busy={processing} submit={async getPoint => {
-          const { longitude, latitude } = getPoint();
-          await mutation.mutateAsync({ action:'sign', revision:doc.revision, longitude, latitude });
-        }} />
-      </div>}
-    {state.departedAt && <p className="text-sm text-muted-foreground">出发打卡：{new Date(state.departedAt).toLocaleString()}</p>}
+      : associationErrors.length > 0 && <div className="text-sm text-amber-700">{associationErrors.map(error=><p key={error}>{error}</p>)}</div>}
     {active?.outAt && <p className="text-sm text-muted-foreground">{active.makeups?.some(r=>r.point==='checkout')?'上次签退（人工补录）':'上次暂存签退'}：{new Date(active.outAt).toLocaleString()}。再次到访需重新定位签到。</p>}
   </div>:step==='return'&&requiresDebugging?(
     <div className="space-y-3">
@@ -400,24 +433,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     {doc.fields.subsystems.map(s=>{const description=debuggingSubsystemDescription(s.productType),photoRules=subsystemPhotoRules(s);return <section key={s.id} className="space-y-3 rounded-lg border p-3"><strong>{subsystemIdentity(s)}</strong>{s.name&&s.name!==s.number&&<p className="text-xs text-muted-foreground">历史记录名称　{s.name}</p>}<p className="text-sm">正式 parkcode：{s.parkcode||'未取得'} · {s.systemSoftware}</p><p className="text-xs text-muted-foreground">来源 parkcode（待核实）：{s.sourceParkcode||'未提供'}</p>{photoRules.errors.map(error=><p key={error} className="text-sm text-amber-700">资料缺失：{error}，请联系档案维护人员。</p>)}{field('subsystem:'+s.id,description.label,description.placeholder)}{photoRules.rules.map(r=>files('sub:'+s.id+':'+r.key,r.name,r.required?r.min:0,r.max,r.requirement??r.description??''))}</section>;})}
    </div>}
    {task==='training'&&<div className="space-y-3">{field('trainingStart')}{field('trainingEnd')}<p className="text-sm">培训时长：{Date.parse(value('trainingEnd'))>Date.parse(value('trainingStart'))?((Date.parse(value('trainingEnd'))-Date.parse(value('trainingStart')))/60000)+' 分钟':'待填写时间'}</p>{files('training','客户签字培训记录',1,1)}</div>}
-   {task==='acceptance'&&<div className="space-y-3">{state.receiptAt&&!state.customerAt&&<p className="text-sm">回单已提交，请出示二维码并等待客户扫码评价。</p>}{qr?<div className="space-y-2"><CustomerEvaluationQr key={qr} src={qr} label="调试客户评价二维码"/><p className="text-xs text-muted-foreground">客户填写入口目前要求飞书平台登录与应用访问权限。</p></div>:<p className="text-sm text-muted-foreground">{state.customerToken?'客户评价二维码正在准备，若长时间未显示，请刷新页面。':state.receiptAt?'正在准备客户评价二维码，若长时间未显示，请刷新页面。':'完成现场核查、设备调试、客户培训并提交回单后，生成客户评价二维码。'}</p>}<p className="text-sm">客户评价：{state.customerAt?'已提交':'尚未提交'}</p>{receiptContent}{state.receiptAt&&requiresDebugging&&state.visits.length>0&&doc.canEdit&&!readOnly&&!returnedAt&&doc.status!=='cancelled'&&<Button variant="outline" disabled={processing} onClick={()=>setStep('return')}>前往回程打卡</Button>}</div>}
-   {editable && task!=='acceptance' && (
-    <footer className="space-y-3 border-t pt-4">
-     {needsCheckin&&!preparation ? <Button className="w-full" variant="outline" disabled={processing} onClick={()=>setStep('checkin')}>前往签到后填写资料</Button> : <>
-      <p role="status" className="text-sm text-muted-foreground">
-       {dirty ? '修改尚未保存' : state.done.includes(task) ? currentLabel+'已完成' :
-         mutation.isSuccess && mutation.variables?.action==='save' ? '进度已保存' : '保存进度后可稍后继续填写'}
-      </p>
-      {submitErrors.length>0 && <p className="text-sm">待补资料：{submitErrors.join('、')}</p>}
-      <div className="flex flex-wrap gap-2">
-       <Button className="min-h-11 flex-1" variant="outline" disabled={locked} onClick={()=>void saveVisit()}>保存进度</Button>
-       {state.done.includes(task) && !dirty && !submitErrors.length
-         ? <Button className="min-h-11 flex-1" disabled={locked} onClick={()=>goToTask(unfinished[0]?.[0]??'acceptance')}>{unfinished.length?'继续下一项':'前往回单'}</Button>
-         : <Button className="min-h-11 flex-1" disabled={executionLocked} onClick={completeTask}>完成{currentLabel}</Button>}
-      </div>
-     </>}
-    </footer>
-   )}
+     {task==='acceptance'&&<div className="space-y-3">{state.receiptAt&&!state.customerAt&&<p className="text-sm">回单已提交，请出示二维码并等待客户扫码评价。</p>}{qr?<div className="space-y-2"><CustomerEvaluationQr key={qr} src={qr} label="调试客户评价二维码"/><p className="text-xs text-muted-foreground">客户填写入口目前要求飞书平台登录与应用访问权限。</p></div>:<p className="text-sm text-muted-foreground">{state.customerToken?'客户评价二维码正在准备，若长时间未显示，请刷新页面。':state.receiptAt?'正在准备客户评价二维码，若长时间未显示，请刷新页面。':'完成现场核查、设备调试、客户培训并提交回单后，生成客户评价二维码。'}</p>}<p className="text-sm">客户评价：{state.customerAt?'已提交':'尚未提交'}</p></div>}
+   {submitErrors.length>0 && <p className="text-sm">待补资料：{submitErrors.join('、')}</p>}
   </>:managerReview}
   {locationError&&<p role="alert">{locationError}</p>}
   {checkoutError&&!checkoutOpen&&<p role="alert">{checkoutError}</p>}
@@ -426,7 +443,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    <div className="flex flex-wrap justify-center gap-3">
     <Button className="min-h-11 w-full sm:w-36" variant="outline" disabled={locked} onClick={()=>void saveVisit()}>暂存</Button>
     <Button className="min-h-11 w-full sm:w-36" disabled={busy || mutation.isPending} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>
-    {requiresDebugging && !needsCheckin && <Button className="min-h-11 w-full sm:w-36" variant="outline" disabled={locked} onClick={()=>void saveVisit(true)}>暂存签退</Button>}
    </div>
   </footer>}
   <SubmissionFeedback title="调试任务" issues={submitMissing} close={()=>setSubmitMissing([])} />

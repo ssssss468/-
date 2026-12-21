@@ -34,7 +34,7 @@ type SaveMetadata={fields?:VisitSave['fields'];summary:string;name?:string;reque
 const SNAPSHOT='调试执行快照';
 const operatorInfoInput=z.object({revision:z.number().int().nonnegative(),value:z.string().trim().max(2000,'运营/使用方最多2000字')}).strict();
 const DEBUG_PREPARATION_ACTIONS=new Set(['task','receipt','temporary']);
-export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登记协助工时",correctArrival:'更正调试到场时间',appointment:'填写调试预约上门时间',depart:'调试出发打卡',sign:'调试到场打卡',return:'回程打卡（回到驻点）',save:'保存调试草稿',temporary:'暂存签退',task:'保存调试阶段结果',receipt:'提交验收回单',review:'调试内部审核',customer:'客户提交评价'};
+export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登记协助工时",correctArrival:'更正调试到场时间',correctPunch:'修改调试打卡',appointment:'填写调试预约上门时间',depart:'调试出发打卡',sign:'调试到场打卡',return:'回程打卡（回到驻点）',save:'保存调试草稿',temporary:'暂存签退',task:'保存调试阶段结果',receipt:'提交验收回单',review:'调试内部审核',customer:'客户提交评价'};
 const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,string>>={appointment:'调试负责人已预约上门时间。',depart:'调试负责人已出发打卡。',sign:'调试负责人已现场签到。',temporary:'调试负责人暂存签退，调试路线继续推进。',task:'调试负责人已完成一个调试任务节点。',receipt:'调试回单已提交，等待客户评价或审核。',review:'调试审核已完成。',customer:'客户已提交调试评价。'};
 @Injectable() export class DebuggingExecutionService {
  constructor(@Inject(DRIZZLE_DATABASE)private readonly db:PostgresJsDatabase,private readonly support:TicketSupportService,private readonly fields:DeliveryFieldsService,@Optional()private readonly managerNotifications?:ProjectManagerNotificationService,@Optional()private readonly directory?:DeliveryDirectoryService,@Optional()private readonly acceptance?:AcceptanceExecutionService,@Optional()private readonly reviews?:DebuggingReviewNotificationsService,@Optional()private readonly debugNotifications?:DebugTaskNotificationService,@Optional()private readonly readinessService?:DebugReadinessService){}
@@ -234,7 +234,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   });
   if(acceptancePlan)await this.acceptance!.notify(row.id);
   if(managerNotice)await this.managerNotifications?.deliver(row.id);
-  if(this.reviews && !['correctArrival','makeup','assistHours'].includes(action))void this.reviews.flush().catch(()=>{});
+  if(this.reviews && !['correctArrival','correctPunch','makeup','assistHours'].includes(action))void this.reviews.flush().catch(()=>{});
  }
  async command(id:string,input:unknown,userId:string,manager=false,canReview=false){
   const parsed=debuggingCommand.safeParse(input);if(!parsed.success)throw new BadRequestException('调试资料格式不正确');const cmd=parsed.data,doc=await this.get(id,userId,manager),row=await this.support.getTicketOrThrow(id),actor=await this.actor(userId),state=debuggingState.parse(doc.state),parallelConstruction=!!doc.parallelConstruction;
@@ -308,6 +308,26 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    await this.persist(row,state,userId,actor!.id,'correctArrival');
    return this.get(id,userId,manager);
   }
+  if(cmd.action==='correctPunch'){
+   if(normalizeDebugMode(doc.fields.debugMode)!=='onsite')throw new BadRequestException('当前工单无需现场调试');
+   const visit=state.visits[cmd.visitIndex];
+   const current=cmd.point==='departure'
+    ? (state.pendingDeparture?.point && cmd.visitIndex===state.visits.length ? state.pendingDeparture.point : visit?.departure ?? (visit?.departedAt ? {at:visit.departedAt,longitude:visit.longitude,latitude:visit.latitude,address:visit.address,staffId:visit.staffId,userId:visit.userId} : null))
+    : visit ? {at:pointTime(visit,'arrival') ?? visit.at,longitude:visit.longitude,latitude:visit.latitude,address:visit.address,staffId:visit.staffId,userId:visit.userId} : null;
+   if(!current||current.at!==cmd.recordedAt)throw new BadRequestException('打卡记录已更新，请刷新后重试');
+   if(current.staffId!==actor!.id)throw new ForbiddenException('只能修改本人打卡记录');
+   const point={source:'location' as const,at:new Date(cmd.actualAt).toISOString(),longitude:cmd.longitude,latitude:cmd.latitude,address:cmd.address,staffId:current.staffId,userId:current.userId};
+   if(cmd.point==='departure'&&state.pendingDeparture&&cmd.visitIndex===state.visits.length){
+    state.pendingDeparture.point=point;state.departedAt=point.at;
+   }else if(cmd.point==='departure'&&visit){
+    visit.departure=point;visit.departedAt=point.at;
+   }else if(visit){
+    visit.arrivalHistory=appendArrival(visit.arrivalHistory,{action:'correctArrival',revision:cmd.revision,visitIndex:cmd.visitIndex,recordedAt:cmd.recordedAt,arrivalAt:point.at},userId);
+    visit.at=point.at;visit.longitude=point.longitude;visit.latitude=point.latitude;visit.address=point.address;
+   }
+   await this.persist(row,state,userId,actor!.id,'correctPunch');
+   return this.get(id,userId,manager);
+  }
   if(cmd.action==='appointment'){
    if(Number.isFinite(Date.parse(cmd.appointmentAt))===false)throw new BadRequestException('预约上门时间格式不正确');
    if(state.receiptAt)throw new BadRequestException('调试资料已提交，当前只可查看');
@@ -326,7 +346,8 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    if(doc.templateChanges?.length)throw new BadRequestException('设备调试资料模板已更新，请核对后重新提交设备调试');
    // 客户评价（acceptance）不再人工提交，由客户扫码提交后自动完成；回单校验只看前三项任务。
    const missing=DEBUGGING_TASKS.filter(([task])=>task!=='acceptance').flatMap(([task])=>debuggingTaskErrors(task,state.draft,doc.fields.values.subsystemIds,doc.fields.source.acceptanceRequirement,doc.inspectionContext));
-   if(missing.length||!DEBUGGING_TASKS.every(([task])=>task==='acceptance'||state.done.includes(task)))throw new BadRequestException('请完成任务：'+[...new Set(missing)].join('、'));
+   if(missing.length)throw new BadRequestException('请完成任务：'+[...new Set(missing)].join('、'));
+   state.done=[...new Set([...state.done,...DEBUGGING_TASKS.filter(([task])=>task!=='acceptance').map(([task])=>task)])];
    this.photoErrors(doc,state);state.deviceTemplates=captureDeviceTemplates(doc.fields.subsystems);state.submittedVisitCount=state.visits.length;state.receiptAt=now;state.customerToken??=randomBytes(24).toString('hex');
    // 内部/外派身份取现有人员档案，不由执行人选择或自行改变审核分支。
    if(['provider_engineer','provider_dispatcher','dealer_service'].includes(actor!.staffType))state.reviewRequired=true;
