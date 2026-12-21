@@ -74,8 +74,12 @@ export class DeliveryFieldsController {
   @Get('tickets/:id/fields')
   @Header('Cache-Control', 'private, no-store')
   async get(@Param('id') id: string, @Req() req: Request): Promise<DeliveryFieldDocument> {
-    const doc = await this.fields.get(id);
     const actions = await this.actionsFor(id, req);
+    const { row } = await this.fields.context(id);
+    const surveyApproval = row.contractId
+      ? await this.surveyApprovals.safeForContract(row.contractId)
+      : null;
+    const doc = await this.fields.get(id, { approval: surveyApproval });
     return { ...doc, availableActions: actions };
   }
 

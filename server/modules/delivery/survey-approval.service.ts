@@ -37,6 +37,11 @@ export class DeliverySurveyApprovalService {
     if(!row)throw new NotFoundException('销售合同不存在');
     return this.lookup(row.docNo);
   }
+  async safeForContract(id:string):Promise<SurveyApprovalResult>{
+    try{return await this.forContract(id);}catch{
+      return {contractNo:'',state:'unavailable',message:'源数据暂不可读取',approvals:[]};
+    }
+  }
   private async all(key:'crmOrders'|'crmOpportunities'|'surveyApprovals',fields:string[],filter:BaseFilter):Promise<BaseRow[]>{
     const rows:BaseRow[]=[],seen=new Set<string>();let cursor:string|undefined;
     for(let page=0;page<25;page++){
@@ -62,26 +67,22 @@ export class DeliverySurveyApprovalService {
       for(let i=0;i<opportunityIds.length;i+=100)opportunities.push(...await this.base.batchGet('crmOpportunities',opportunityIds.slice(i,i+100)));
       const named=opportunities.filter(r=>text(r.fields['商机名称']).trim());
       if(named.length!==opportunityIds.length)return this.remember(no,result('opportunity_missing','CRM关联商机缺失或商机名称为空，请核对来源'));
-      stage='勘察工单审批表';const found=new Map<string,SurveyApprovalReference>();let ambiguous=false;
-      for(const name of [...new Set(named.map(r=>text(r.fields['商机名称']).trim()))]){
-        const sameName=named.filter(r=>text(r.fields['商机名称']).trim()===name);
-        const approvals=await this.all('surveyApprovals',['申请编号','申请状态','审批流程','商机名称','商机编号'],{conjunction:'and',conditions:[{field_name:'商机名称',operator:'is',value:[name]}]});
-        let globallyUnique=true;
-        if(approvals.some(r=>!text(r.fields['商机编号']).trim())){
-          const global=await this.all('crmOpportunities',['商机名称','商机编号'],{conjunction:'and',conditions:[{field_name:'商机名称',operator:'is',value:[name]}]});
-          globallyUnique=global.filter(r=>text(r.fields['商机名称']).trim()===name).length===1;
-        }
+      stage='勘察工单审批表';const found=new Map<string,SurveyApprovalReference>();
+      const opportunitiesByCode=new Map<string,BaseRow>();
+      for(const opportunity of named){
+        const code=text(opportunity.fields['商机编号']).trim();
+        if(!code)return this.remember(no,result('opportunity_missing','CRM商机编号缺失，无法精确匹配勘察工单'));
+        opportunitiesByCode.set(code,opportunity);
+      }
+      for(const [code,opportunity] of opportunitiesByCode){
+        const approvals=await this.all('surveyApprovals',['申请编号','申请状态','审批流程','商机名称','商机编号'],{conjunction:'and',conditions:[{field_name:'商机编号',operator:'is',value:[code]}]});
         for(const row of approvals){
-          if(text(row.fields['商机名称']).trim()!==name||!row.record_id)continue;
-          const code=text(row.fields['商机编号']).trim();
-          if(!code&&!globallyUnique){ambiguous=true;continue;}
-          const candidates=code?sameName.filter(o=>text(o.fields['商机编号']).trim()===code):sameName;
-          if(candidates.length!==1){if(candidates.length>1)ambiguous=true;continue;}
-          const opportunity=candidates[0],link=approvalLink(row.fields['申请编号']);
-          found.set(row.record_id,{recordId:row.record_id,applicationNo:link.label,url:link.url,flowName:text(row.fields['审批流程']),status:text(row.fields['申请状态']),opportunityId:opportunity.record_id!,opportunityName:name,opportunityNo:text(opportunity.fields['商机编号'])});
+          if(!row.record_id)continue;
+          if(text(row.fields['商机编号']).trim()!==code)continue;
+          const link=approvalLink(row.fields['申请编号']);
+          found.set(row.record_id,{recordId:row.record_id,applicationNo:link.label,url:link.url,flowName:text(row.fields['审批流程']),status:text(row.fields['申请状态']),opportunityId:opportunity.record_id!,opportunityName:text(opportunity.fields['商机名称']),opportunityNo:code});
         }
       }
-      if(ambiguous)return this.remember(no,result('ambiguous','存在同名商机且审批记录未能用商机编号唯一对应，请先核对来源'));
       const approvals=[...found.values()].sort((a,b)=>a.applicationNo.localeCompare(b.applicationNo,'zh-CN'));
       return this.remember(no,approvals.length?result('matched','',approvals):result('not_found','该合同对应商机暂无勘察工单审批流'));
     }catch(error){

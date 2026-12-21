@@ -109,7 +109,7 @@ export class DeliveryFieldsService {
     };
   }
 
-  async get(id: string): Promise<DeliveryFieldDocument> {
+  async get(id: string, survey?: { approval: import('@shared/delivery-source/survey-approvals').SurveyApprovalResult | null }): Promise<DeliveryFieldDocument> {
     const { row, sourceContract, project, projectId } = await this.context(id);
     const values: DeliveryFieldValues =
       row.deliveryFields === null
@@ -274,7 +274,7 @@ export class DeliveryFieldsService {
       salesPhone: sourceContract
         ? readContractDeliverySource(sourceContract.deliverySource).salesPhone
         : null,
-    });
+    }, { surveyApproval: survey?.approval });
     return doc;
   }
 

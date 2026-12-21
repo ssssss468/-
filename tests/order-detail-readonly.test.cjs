@@ -8,6 +8,7 @@ Module._resolveFilename=function(name,parent,...rest){
 const {getTableName}=require('drizzle-orm'),{PgDialect}=require('drizzle-orm/pg-core');
 const {readDeliveryFieldValues}=require('../dist/shared/delivery-source/delivery-fields');
 const {buildDeliveryReadonlyDetails,detailDate,detailLink}=require('../dist/shared/delivery-source/readonly-details');
+const {relatedSurveyApprovalDetail,relatedSurveyApprovalItems}=require('../dist/shared/delivery-source/survey-approvals');
 const {DeliveryFieldsService}=require('../dist/server/modules/delivery/legacy/modules/ticket/delivery-fields.service');
 const {ProjectAssociationService}=require('../dist/server/modules/delivery/project-association.service');
 const ticketId='11111111-1111-4111-8111-111111111111';
@@ -38,7 +39,7 @@ function fixture(salesName='',people=[{id:'manager',name:'本人',platformUserId
   const chain={where:p=>(predicate=p,chain),limit:n=>(limit=n,chain),then:(yes,no)=>Promise.resolve(result()).then(yes,no)};
   return chain;
  }}),update(){throw Error('只读详情不得写业务数据')},insert(){throw Error('只读详情不得写日志或通知')}};
- const service=new DeliveryFieldsService(db,{},undefined,undefined,{
+ const service=new DeliveryFieldsService(db,{},undefined,undefined,undefined,{
   selected:async()=>[{id:'base:recOnly1',name:'正式子系统',parkcode:'PARK-CURRENT',sourceParkcode:'OLD-NOT-USE'}],
   projectReference:()=> 'recProject',
  });
@@ -100,7 +101,7 @@ test('服务信息顺序、空值及无需分支一致，不显示项目主档�
  const f=fixture(),doc=await f.service.get(ticketId);
  doc.values=readDeliveryFieldValues({});doc.projectId=null;doc.projectName=null;doc.needConstruction=false;doc.debugMode='none';doc.materialRows=[];doc.subsystems=[];
  const result=buildDeliveryReadonlyDetails(doc),fields=rows(result);
- assert.deepEqual(result.sections.find(s=>s.key==='service').fields.map(f=>f.label),['服务地址','项目负责人','运营方/管理方','现场联系人','现场联系人联系方式']);
+ assert.deepEqual(result.sections.find(s=>s.key==='service').fields.map(f=>f.label),['服务地址','项目负责人','运营/使用方','现场联系人','现场联系人联系方式']);
  assert.equal(fields.serviceAddress.value,'—');assert.equal(fields.projectName.value,'尚未关联项目');
  assert.equal(fields.constructionRequirement.value,'无需施工');assert.equal(fields.debugBriefing,undefined);
  assert.equal(fields.plannedConstructionEnd,undefined);
@@ -111,9 +112,29 @@ test('资料只允许http(s)，非法时间/非web协议不会生成有效链接
  assert.equal(detailDate('2026-12-16T23:59:00Z'),'2026-12-17 07:59');
  assert.equal(detailLink('https://example.com/a.pdf'),'https://example.com/a.pdf');
 });
+test('关联勘察单投影显示多记录，无链接不生成伪链接',async()=>{
+ const link='https://applink.feishu.cn/client/mini_program/open?instanceId=abc';
+ const result={contractNo:'DOC-TEST',state:'matched',message:'',approvals:[
+  {recordId:'recA',applicationNo:'KC-001',url:link,flowName:'勘察审批',status:'已通过',opportunityId:'recOpportunity',opportunityName:'项目商机',opportunityNo:'SJ-1'},
+  {recordId:'recB',applicationNo:'KC-002',url:null,flowName:'勘察审批',status:'审批中',opportunityId:'recOpportunity',opportunityName:'项目商机',opportunityNo:'SJ-1'},
+ ]};
+ assert.equal(relatedSurveyApprovalDetail(result),'KC-001、KC-002');
+ assert.deepEqual(relatedSurveyApprovalItems(result),[
+  {text:'KC-001 · 已通过 · 勘察审批',url:link},
+  {text:'KC-002 · 审批中 · 勘察审批',url:undefined},
+ ]);
+ const f=fixture();
+ const doc=await f.service.get(ticketId);
+ assert.equal('relatedSurvey' in rows(buildDeliveryReadonlyDetails({...doc, readonlyDetails:undefined})),false);
+ assert.equal('relatedSurvey' in rows(doc.readonlyDetails),false);
+ const empty={...result,state:'not_found',approvals:[]};
+ const projected=buildDeliveryReadonlyDetails({...doc, readonlyDetails:undefined},{},{surveyApproval:empty});
+ assert.equal(rows(projected).relatedSurvey.value,'暂无关联勘察单');
+ assert.equal(rows(projected).relatedSurvey.items,undefined);
+});
 test('项目关联授权先于整单投影，拒绝后不读字段；管理员/任务成员仍读相同模型',async()=>{
  const f=fixture(),doc=await f.service.get(ticketId);let calls=0;
- const service=new ProjectAssociationService(f.db,{}, {},{}, {},{}, {},{get:async()=>{calls++;return doc}});
+ const service=new ProjectAssociationService(f.db,{}, {},{}, {},{}, {},{},{get:async()=>{calls++;return doc}});
  service.job=async()=>({state:'complete'});service.member=async()=>false;
  await assert.rejects(service.ticketView(ticketId,'other',[]),e=>e.getStatus()===403);assert.equal(calls,0);
  const admin=await service.ticketView(ticketId,'admin',['delivery_manager']);

@@ -55,6 +55,7 @@ export class MobileWorkController {
     private readonly debugging: DebuggingExecutionService,
     private readonly permission: DeliveryPermissionService,
     @Optional() private readonly readiness?: DebugReadinessService,
+    @Optional() private readonly surveyApprovals?: import('../../../survey-approval.service').DeliverySurveyApprovalService,
   ) {}
 
   private viewScopeFor(row: TicketRow, perms: Set<string>, external = false): boolean {
@@ -254,6 +255,11 @@ export class MobileWorkController {
     const availableActions = await this.availableActions(row, perms, external, actor, manages);
 
     const doc = await this.fields.get(id);
+    const actorType = actor ? (await this.db.select({ staffType: staff.staffType }).from(staff).where(eq(staff.id, actor)).limit(1))[0]?.staffType ?? null : null;
+    const internal = manages || ['internal_engineer', 'internal_service', 'grid_staff', 'construction_manager', 'hq_dispatcher'].includes(actorType ?? '');
+    const surveyApproval = internal && row.contractId && this.surveyApprovals
+      ? await this.surveyApprovals.safeForContract(row.contractId)
+      : internal ? null : undefined;
     const readiness = this.readiness && row.currentNode === 'debugging' ? await this.readiness.inspect(row) : null;
     const ids = mobileWorkStaffIds(row, doc.values);
     const [staffNames, debugging] = await Promise.all([
@@ -272,6 +278,7 @@ export class MobileWorkController {
       info: mobileWorkInfo(row, doc, staffNames, {
         debugging,
         canViewAcceptanceFiles: tasks.some(({ id }) => id === 'acceptance'),
+        surveyApproval,
       }),
       context: {
         id: row.id,

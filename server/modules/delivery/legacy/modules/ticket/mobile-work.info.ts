@@ -7,6 +7,8 @@ import {
   type DeliveryFieldDocument,
 } from '@shared/delivery-source/delivery-fields';
 import type { DebuggingState } from '@shared/delivery-source/debugging-execution';
+import { relatedSurveyApprovalDetail, relatedSurveyApprovalItems, type SurveyApprovalResult } from '@shared/delivery-source/survey-approvals';
+import type { DeliveryDetailField } from '@shared/delivery-source/readonly-details';
 import type { MobileWorkInfo, MobileWorkRecord } from '@shared/delivery-source/mobile-work-info';
 import type { TicketRow } from './ticket-support.service';
 
@@ -27,7 +29,7 @@ export function mobileWorkInfo(
   row: TicketRow,
   doc: DeliveryFieldDocument,
   staffNames: ReadonlyMap<string, string>,
-  submissions: { debugging?: DebuggingState; canViewAcceptanceFiles: boolean },
+  submissions: { debugging?: DebuggingState; canViewAcceptanceFiles: boolean; surveyApproval?: SurveyApprovalResult | null },
 ): MobileWorkInfo {
   const { values } = doc;
   const ids = mobileWorkStaffIds(row, values);
@@ -69,8 +71,25 @@ export function mobileWorkInfo(
     addRecord('验收提交', row.acceptAt.toISOString(), canViewAcceptanceFiles ? values.acceptanceFiles : []);
   }
 
+  const surveyField: DeliveryDetailField | null = submissions.surveyApproval === undefined ? null : {
+    key: 'relatedSurvey',
+    label: '关联勘察单',
+    value: relatedSurveyApprovalDetail(submissions.surveyApproval),
+    ...(relatedSurveyApprovalItems(submissions.surveyApproval).length ? {
+      items: relatedSurveyApprovalItems(submissions.surveyApproval),
+    } : {}),
+  };
   return {
-    readonlyDetails: doc.readonlyDetails,
+    readonlyDetails: doc.readonlyDetails ? {
+      ...doc.readonlyDetails,
+      sections: doc.readonlyDetails.sections.map(section => section.key === 'base' ? {
+        ...section,
+        fields: surveyField ? [
+          ...section.fields.filter(field => field.key !== surveyField.key),
+          surveyField,
+        ] : section.fields,
+      } : section),
+    } : undefined,
     contractNo: doc.contractNo,
     contractName: doc.contractName ?? null,
     salesName: doc.salesDisplayName || doc.source.salesName || null,
