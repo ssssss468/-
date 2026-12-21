@@ -37,8 +37,8 @@ test('formal actions, foreign files, readonly actors and stale versions remain r
   for (const body of [
     { action: 'task', task: 'inspection', draft },
     { action: 'receipt' },
-    { action: 'sign', longitude: 113, latitude: 23 },
   ]) await assert.rejects(f.send(body), /补齐关联子系统/);
+  await assert.rejects(f.send({ action: 'sign', longitude: 113, latitude: 23 }), /预约上门时间/);
   await assert.rejects(f.send({ action: 'save', draft }, 'assistant'), /权限|无权|只读|仅/);
   await assert.rejects(f.send({ action: 'save', draft: { values: {}, files: { debugInspection: [{ ...debugFile, filePath: 'debugging/other/file' }] } } }), /当前工单/);
   await f.send({ action: 'save', draft });
@@ -59,6 +59,7 @@ test('parallel debugging appointment and preparation save remain available durin
     assert.equal(f.row.currentNode, 'construction');
     assert.equal(f.row.status, status);
     assert.equal(saved.state.visits.length, 0);
-    await assert.rejects(f.send({ action: 'sign', longitude: 113, latitude: 23 }), /关联子系统/);
+    const signed = await f.send({ action: 'sign', longitude: 113, latitude: 23 });
+    assert.equal(signed.state.visits.length, 1);
   }
 });

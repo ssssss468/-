@@ -296,12 +296,10 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
       <p role="status" className="text-emerald-700">已签到</p>
       {arrival(state.visits.length - 1)}
       {active.signFile && <TicketAttachment name={active.signFile.name} url={active.signFile.url}/> }
-      {editable && <Button className="w-full" variant="outline" disabled={processing} onClick={()=>goToTask('inspection')}>继续现场核查</Button>}
     </> : !editable ? <p>{active?.outAt ? '上次到访已暂存签退，当前仅可查看' : '尚未签到，当前仅可查看'}</p>
       : !state.appointmentAt ? <Button className="w-full" disabled={processing} onClick={() => setStep('appointment')}>去预约</Button>
       : readinessBlocked ? <p className="text-sm text-amber-800">审批及正式ParkCode尚未就绪，暂不能出发或签到。</p>
       : <div className="space-y-2">
-        {missingPreparation.length > 0 && <p role="status" className="text-sm text-amber-700">调试资料仍缺少{missingPreparation.join('、')}，签到后请继续在关联页补齐。</p>}
         {associationErrors.length > 0 && <div className="text-sm text-amber-700">{associationErrors.map(error=><p key={error}>{error}</p>)}</div>}
         <CheckinAction key={ticketId} photo={false} busy={processing} submit={async getPoint => {
           const { longitude, latitude } = getPoint();
@@ -368,7 +366,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    )}
   </>:managerReview}
   {locationError&&<p role="alert">{locationError}</p>}
-  {editable&&(!needsCheckin||preparation)&&<label className="block text-sm">本次完成情况<Textarea value={summary} maxLength={4000} disabled={processing} onChange={e=>{editRevision.current??=doc.revision;setSummary(e.target.value);setCheckoutError('');}}/></label>}
   {checkoutError&&!checkoutOpen&&<p role="alert">{checkoutError}</p>}
   {(stale||mutation.isError)&&editable&&<Button variant="outline" onClick={async()=>{const latest=await query.refetch();if(latest.data&&!latest.isError){editRevision.current=null;pendingSave.current=null;setDraft(latest.data.state.draft);setDirty(false);mutation.reset();}}}>重新载入已保存资料</Button>}
   {editable && <footer aria-label="调试全局操作" className="sticky bottom-0 z-10 space-y-2 border-t bg-background py-3">
