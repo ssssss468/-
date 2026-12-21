@@ -4,6 +4,7 @@ require('reflect-metadata');
 const resolve = Module._resolveFilename;
 Module._resolveFilename = function (name, parent, ...rest) {
   if (name.startsWith('@shared/')) name = path.join(root, 'shared', name.slice(8));
+  if (name.startsWith('@shared/') && !fs.existsSync(name + '.ts')) name += '.ts';
   if (name.startsWith('@server/')) name = path.join(root, 'server', name.slice(8));
   return resolve.call(this, name, parent, ...rest);
 };

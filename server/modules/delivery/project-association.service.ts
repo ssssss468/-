@@ -1052,6 +1052,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const hash = createHash('sha256').update('delivery:projects:' + body.data.projectRecordId).digest('hex');
     const projectId = hash.slice(0, 8) + '-' + hash.slice(8, 12) + '-4' + hash.slice(13, 16) +
       '-8' + hash.slice(17, 20) + '-' + hash.slice(20, 32);
+    let changeSequence = 0;
+    let oldAssociationStaffId: string | undefined;
     let result: { success: boolean; projectId: string; revision: number } | null = null;
     await this.db.transaction(async tx => {
       const [row] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
@@ -1095,6 +1097,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       if (jobRecord) {
         const latest = JSON.parse(jobRecord.paramValue) as Job;
         if (latest.state !== 'complete') throw new ConflictException('关联待办状态已变化，请刷新后重试');
+        oldAssociationStaffId = latest.gridStaffId;
+        changeSequence = (latest.changeSequence ?? 0) + 1;
         const changed: Job = {
           ...latest,
           projectRecordId: body.data.projectRecordId,
@@ -1119,6 +1123,13 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         }),
       });
       result = { success: true, projectId, revision: body.data.revision + 1 };
+    });
+    await this.debugNotifications.notifyProjectChanged(id, user, {
+      changeSequence,
+      changeReason: body.data.reason,
+      oldProjectName: currentProject?.name ?? '',
+      newProjectName: projectName,
+      oldStaffId: oldAssociationStaffId,
     });
     return result;
   }
