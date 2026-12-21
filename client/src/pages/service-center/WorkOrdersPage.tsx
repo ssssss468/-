@@ -13,6 +13,7 @@ import ProjectDetailPage from './ProjectDetailPage';
 import './service-center.css';
 import './work-orders.css';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+import { SearchableOptionSelect } from '@client/src/delivery/SearchableOptionSelect';
 
 const format = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -436,10 +437,15 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
           }}>
             {ticket.candidates.length ? <>
               <label htmlFor="target">接手人员<WorkRequiredMark /></label>
-              <select id="target" required value={target} disabled={!!busy} onChange={(event) => setTarget(event.target.value)}>
-                <option value="">请选择</option>
-                {ticket.candidates.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-              </select>
+              <SearchableOptionSelect
+                value={target}
+                disabled={!!busy}
+                ariaLabel="接手人员"
+                placeholder="请选择接手人员"
+                emptyText="暂无可指派的在岗服务人员"
+                options={ticket.candidates}
+                onChange={setTarget}
+              />
               <label htmlFor="reason">派单原因<WorkRequiredMark /></label>
               <textarea id="reason" rows={2} required maxLength={300} disabled={!!busy} value={reason} onChange={(event) => setReason(event.target.value)} />
               <Button type="submit" disabled={!!busy || !target || !reason.trim()}>确认派单</Button>
@@ -538,18 +544,28 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
               '转派后由新处理人接单，并和客户预约上门时间。'}</p>
             {providers.length ? <>
               {coordinating ? <><label htmlFor="visit-provider">外派服务商<WorkRequiredMark /></label>
-              <select id="visit-provider" required value={visitProvider} disabled={!!busy} onChange={(event) => {
-                setVisitProvider(event.target.value);
-                setVisitTarget('');
-              }}>
-                <option value="">请选择服务商</option>
-                {providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
-              </select></> : <p className="work-muted">所属服务商 · {selectedProvider?.name}</p>}
+              <SearchableOptionSelect
+                value={visitProvider}
+                disabled={!!busy}
+                ariaLabel="外派服务商"
+                placeholder="请选择服务商"
+                emptyText="暂无可选服务商"
+                options={providers}
+                onChange={(value) => {
+                  setVisitProvider(value);
+                  setVisitTarget('');
+                }}
+              /></> : <p className="work-muted">所属服务商 · {selectedProvider?.name}</p>}
               <label htmlFor="visit-target">上门人员<WorkRequiredMark /></label>
-              <select id="visit-target" required value={visitTarget} disabled={!!busy || !selectedProvider} onChange={(event) => setVisitTarget(event.target.value)}>
-                <option value="">{selectedProvider ? '请选择上门人员' : '请先选择服务商'}</option>
-                {transferPeople.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-              </select>
+              <SearchableOptionSelect
+                value={visitTarget}
+                disabled={!!busy || !selectedProvider}
+                ariaLabel="上门人员"
+                placeholder={selectedProvider ? '请选择上门人员' : '请先选择服务商'}
+                emptyText="暂无可选上门人员"
+                options={transferPeople}
+                onChange={setVisitTarget}
+              />
               <label htmlFor="visit-note">{coordinating ? '派单留言（选填）' : <>转派说明<WorkRequiredMark /></>}</label>
               <textarea id="visit-note" required={!coordinating} maxLength={300} rows={3} disabled={!!busy} value={visitNote}
                 placeholder="给接单人留言，例如现场情况、待处理事项或注意事项"

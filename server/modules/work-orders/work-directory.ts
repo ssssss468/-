@@ -224,7 +224,7 @@ export class WorkDirectory {
       const id = row.record_id;
       const name = text(row.fields['服务商名称']);
       return id && name ? [{ id, name, staff: candidates.filter((person) => person.providerId === id)
-        .map(({ id, name }) => ({ id, name })) }] : [];
+        .map(({ id, name, phone }) => ({ id, name, phone })) }] : [];
     }).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
   }
 

@@ -31,6 +31,7 @@ import {
 import { dispatchTicket, listStaffs } from '../../api';
 import { useTicketAction } from '../../hooks';
 import { readErrorMessage } from '../../utils';
+import { SearchableOptionSelect } from '@client/src/delivery/SearchableOptionSelect';
 
 interface ActionFormProps {
   ticketId: string;
@@ -129,34 +130,18 @@ export const TransferForm = ({ ticketId, staffId, onDone }: ActionFormProps) => 
                   暂无可转派的其他执行人
                 </p>
               ) : (
-                <Select
-                  value={field.value === '' ? undefined : field.value}
-                  onValueChange={field.onChange}
-                >
-                  <FormControl>
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="请选择新执行人" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {staffs.map((item: Staff) => (
-                      <SelectItem
-                        key={item.id}
-                        value={item.id}
-                        disabled={!!staffUnavailableReason(item)}
-                      >
-                        <span className="block min-w-0">
-                          <span className="block whitespace-normal break-words">{item.name}</span>
-                          {staffUnavailableReason(item) && (
-                            <span className="block text-xs text-muted-foreground">
-                              {staffUnavailableReason(item)}
-                            </span>
-                          )}
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <SearchableOptionSelect
+                  value={field.value}
+                  onChange={field.onChange}
+                  ariaLabel="新执行人"
+                  placeholder="请选择新执行人"
+                  emptyText="暂无可转派的其他执行人"
+                  options={staffs.map((item: Staff) => ({
+                    id: item.id,
+                    name: item.name,
+                    unavailableReason: staffUnavailableReason(item) ?? undefined,
+                  }))}
+                />
               )}
               <FormDescription>
                 转派后工单回到待接单，由新执行人继续处理。
