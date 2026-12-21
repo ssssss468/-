@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import {
@@ -32,6 +32,8 @@ export default function PermissionsPage() {
   const [creating, setCreating] = useState(false);
   const [roleName, setRoleName] = useState('');
   const [grants, setGrants] = useState<Partial<Record<AdminSection, 'read' | 'write'>>>({});
+  const [editingGrants, setEditingGrants] = useState<Partial<Record<AdminSection, 'read' | 'write'>>>({});
+  const [editingDeliveryPermissions, setEditingDeliveryPermissions] = useState<string[]>([]);
   const roles = useQuery({
     queryKey: ['access-roles'], queryFn: () => request<ConfigurableRole[]>('/roles'), retry: false,
   });
@@ -49,6 +51,16 @@ export default function PermissionsPage() {
   const search = useQuery({
     queryKey: ['access-search', query], queryFn: () => request<User[]>('/users', { query }), enabled: !!query, retry: false,
   });
+  const selectedRole = roles.data?.find((item) => item.id === role);
+  useEffect(() => {
+    if (!selectedRole) return;
+    const next: Partial<Record<AdminSection, 'read' | 'write'>> = {};
+    selectedRole.read.forEach((section) => {
+      next[section] = selectedRole.write.includes(section) ? 'write' : 'read';
+    });
+    setEditingGrants(next);
+    setEditingDeliveryPermissions(selectedRole.deliveryPermissions ?? []);
+  }, [selectedRole]);
 
   async function change(user: User, operation: 'add' | 'remove') {
     setBusy(true);
@@ -92,6 +104,27 @@ export default function PermissionsPage() {
     }
   }
 
+  async function saveRolePermissions() {
+    if (!selectedRole || selectedRole.id === administratorRole) return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const updated = await request<ConfigurableRole>('/roles/' + encodeURIComponent(selectedRole.id), undefined, {
+        read: adminSections.filter((section) => editingGrants[section]),
+        write: adminSections.filter((section) => editingGrants[section] === 'write'),
+        deliveryPermissions: editingDeliveryPermissions,
+      });
+      await roles.refetch();
+      setRole(updated.id);
+      setMessage('已保存 ' + updated.label + ' 的权限');
+    } catch (failure) {
+      setError(getApiErrorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function find(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setQuery(name.trim());
@@ -109,19 +142,55 @@ export default function PermissionsPage() {
       </div>
       {roles.error && <p role="alert">{getApiErrorMessage(roles.error)}</p>}
       <p>{role === administratorRole ? '管理员可访问全部后台模块，并维护支持编辑的数据。' :
-        '已授权模块：' + (roles.data?.find((item) => item.id === role)?.read.map((section) => adminSectionNames[section]).join('、') ?? '')}</p>
-      {deliveryBuiltinRoles.some((item) => item.id === role) && (
+        '当前角色可以直接编辑后台模块权限和交付工单权限。'}</p>
+      {!creating && selectedRole && (
         <div className="after-table-wrap">
           <table className="after-table">
-            <thead><tr><th>交付工单权限</th><th>权限说明</th></tr></thead>
-            <tbody>{DELIVERY_PERMISSIONS.map((permission) => {
-              const granted = roles.data?.find((item) => item.id === role)?.deliveryPermissions?.includes(permission.code);
-              return <tr key={permission.code}>
-                <td>{permission.label}</td>
-                <td>{granted ? permission.description : '无权限'}</td>
-              </tr>;
-            })}</tbody>
+            <thead><tr><th>后台模块</th><th>权限</th></tr></thead>
+            <tbody>{adminSections.map((section) => <tr key={'edit-' + section}>
+              <td>{adminSectionNames[section]}</td>
+              <td><select
+                disabled={busy || selectedRole.id === administratorRole}
+                value={editingGrants[section] ?? ''}
+                onChange={(event) => {
+                  const level = event.target.value;
+                  setEditingGrants({
+                    ...editingGrants,
+                    [section]: level === 'read' || level === 'write' ? level : undefined,
+                  });
+                }}
+              >
+                <option value="">无权限</option>
+                <option value="read">查看</option>
+                {editableAdminSections.includes(section) && <option value="write">查看和维护</option>}
+              </select></td>
+            </tr>)}</tbody>
           </table>
+          {deliveryBuiltinRoles.some((item) => item.id === selectedRole.id || selectedRole.id.startsWith('aiservice_delivery_')) && (
+            <table className="after-table">
+              <thead><tr><th>交付工单权限</th><th>权限</th></tr></thead>
+              <tbody>{DELIVERY_PERMISSIONS.map((permission) => <tr key={'edit-' + permission.code}>
+                <td>{permission.label}</td>
+                <td><select
+                  disabled={busy || selectedRole.id === administratorRole}
+                  value={editingDeliveryPermissions.includes(permission.code) ? 'enabled' : ''}
+                  onChange={(event) => {
+                    setEditingDeliveryPermissions(event.target.value === 'enabled'
+                      ? [...new Set([...editingDeliveryPermissions, permission.code])]
+                      : editingDeliveryPermissions.filter((code) => code !== permission.code));
+                  }}
+                >
+                  <option value="">无权限</option>
+                  <option value="enabled">允许</option>
+                </select></td>
+              </tr>)}</tbody>
+            </table>
+          )}
+          {selectedRole.id !== administratorRole && (
+            <Button type="button" disabled={busy || !Object.values(editingGrants).some(Boolean)} onClick={saveRolePermissions}>
+              保存角色权限
+            </Button>
+          )}
         </div>
       )}
       {creating && <form className="permission-form" onSubmit={createRole}>
