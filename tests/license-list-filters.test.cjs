@@ -31,6 +31,12 @@ function fixture(rows) {
               assert.match(query.sql, /"_created_at" < /);
               filtered = filtered.filter(row => row.createdAt >= from && row.createdAt < to);
             }
+            if (query.sql.includes('"_updated_at" >=')) {
+              const from = new Date(query.params[index++]);
+              const to = new Date(query.params[index++]);
+              assert.match(query.sql, /"_updated_at" < /);
+              filtered = filtered.filter(row => row.updatedAt >= from && row.updatedAt < to);
+            }
             assert.equal(index, query.params.length);
             return selection ? Promise.resolve([{ count: filtered.length }]) : chain;
           },
@@ -89,6 +95,34 @@ test('跨月和闰日范围正确，服务器本地时区不会改变北京时�
     if (previous === undefined) delete process.env.TZ;
     else process.env.TZ = previous;
   }
+});
+
+test('更新时间以北京时间过滤，申请日可以与更新日不同', async () => {
+  const records = [
+    { ...row('match', '2026-12-15T00:00:00Z'), updatedAt: new Date('2026-12-16T15:59:59.999Z') },
+    { ...row('outside', '2026-12-15T00:00:00Z'), updatedAt: new Date('2026-12-16T16:00:00.000Z') },
+  ];
+  const { controller } = fixture(records);
+  const result = await controller.list({ update_time: ['2026-12-16', '2026-12-16'] });
+  assert.deepEqual(result.data.items.map(item => item.id), ['match']);
+  assert.equal(result.data.total, 1);
+});
+
+test('历史申请按正式子系统档案分组，即使旧版子系统 ID 为空', async () => {
+  const dialect = new PgDialect();
+  const reference = { source: 'base', id: 'recExample' };
+  const anchor = { ...row('anchor', '2026-12-15T00:00:00Z'), subsystemId: null,
+    applyPayload: { subsystem_ref: { ...reference, projectIds: ['recProject'] } } };
+  const queries = [];
+  const database = { select: () => ({ from: () => ({ where(predicate) {
+    queries.push(dialect.sqlToQuery(predicate));
+    return { limit: async () => [anchor], orderBy: async () => [anchor] };
+  } }) }) };
+  const controller = new LicenseController(database, {});
+  const result = await controller.history({ id: anchor.id, apply_type: 0, apply_status: 3 });
+  assert.match(queries[1].sql, /'subsystem_ref' @>/);
+  assert.deepEqual(queries[1].params, [JSON.stringify(reference), 0, 3]);
+  assert.equal(result.data.total, 1);
 });
 
 test('无日期仍兼容旧调用，非法或倒置范围明确报400且不执行查询', async () => {
