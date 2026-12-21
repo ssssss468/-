@@ -3,7 +3,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
 const root = path.resolve(__dirname, '..');
-const ts = require(root + '/node_modules/typescript');
+const ts = require(fs.existsSync(root + '/node_modules/typescript')
+  ? root + '/node_modules/typescript'
+  : root + '/node_modules/.pnpm/typescript@5.9.3/node_modules/typescript');
 const tables = Object.fromEntries(['ticket', 'ticketExecRecord', 'ticketLog', 'sysParam'].map(name => [
   name, new Proxy({table:name},{get:(target,key)=>key==='table'?name:{table:name,key}}),
 ]));
@@ -64,6 +66,7 @@ function fixture(options={}) {
       let condition;
       const query={
         where:next=>{condition=next;return query;},
+        orderBy:()=>query,
         limit:async count=>data[table.table].filter(record=>matches(record,condition)).slice(0,count).map(record=>Object.fromEntries(Object.entries(selection).map(([name,column])=>[name,record[column.key]]))),
       };
       return query;
@@ -94,18 +97,20 @@ function fixture(options={}) {
     plan:async()=>{effects.acceptancePlans++;return {userId:'acceptor',staffId:'acceptor',requirement:options.acceptance??'offline_customer'};},
     enqueue:async()=>{effects.acceptanceEnqueues++;},
     notify:async()=>{effects.acceptanceNotifies++;},
-  },{parse:async()=>({items:[]})},{
-    requireReviewer:async user=>{if(user!==actor)throw new BusinessError('仅施工审核群成员可审核');},
-    enqueue:async(database,original,kind,reason)=>effects.reviewEnqueues.push({kind,reason,handlerStaffId:original.handlerStaffId}),
-    flush:async()=>{},
-  });
+  },{parse:async()=>({items:[]})},{progress:async()=>{},deliver:async()=>{}});
+  // Keep the fixture aligned with the optional review notifier injection.
+  service.reviews = {
+    requireReviewer: async user => { if (user !== actor) throw new BusinessError('仅施工审核群成员可审核'); },
+    enqueue: async (database, original, kind, reason) => effects.reviewEnqueues.push({kind, reason, handlerStaffId: original.handlerStaffId}),
+    flush: async () => {},
+  };
   const review=(approve,reason='',revision=row.deliveryRevision,user=actor)=>service.review(row.id,{approve,reason,revision},user);
   const info=()=>service.reviewInfo(row.id,actor);
   return {row,data,effects,service,review,info};
 }
 let checks=0;
 async function check(name,action){await action();checks++;console.log('PASS '+name);}
-const template={comment:'服务周到',acceptanceNormal:'是',acceptor:'隔离客户',acceptanceAt:'2026-12-16T10:20:00+08:00',acceptanceResult:'验收合格',handoverNote:'已移交使用说明',acceptanceMinutes:'10'};
+const template={submitterAccount:'隔离客户',submitterPhone:'13800000000',submitterLoginProvider:'wechat',contactName:'隔离客户',contactPhone:'13800000000',qualityRating:5,serviceRating:5,efficiencyRating:4,comment:'服务周到',additionalComment:'',signatureData:'data:image/png;base64,fixture',evaluationDate:'2026-12-16',acceptanceNormal:'是',acceptor:'隔离客户',acceptanceAt:'2026-12-16T10:20:00+08:00',acceptanceResult:'验收合格',handoverNote:'已移交使用说明',acceptanceMinutes:'10'};
 (async()=>{
  for(const debugMode of ['none','onsite']) for(const acceptance of ['online','offline_customer','offline_ours','none']) await check(debugMode+'/'+acceptance+' has independent evaluation and only advances on actual customer submission',async()=>{
   const test=fixture({debugMode,acceptance});
@@ -134,32 +139,45 @@ const template={comment:'服务周到',acceptanceNormal:'是',acceptor:'隔离�
   }
   const view=await test.service.confirmCustomer(test.row.id,token,template);assert.deepEqual(view.evaluation,template);
  });
- await check('fixed QR survives reject and reapproval; customer cannot submit in returned or unapproved phase',async()=>{
+ await check('fixed QR survives reject and customer can submit without approval gating',async()=>{
   const test=fixture();await test.review(true);const token=test.row.constructionExecution.customerToken;
   await test.review(false,'施工影像整改');assert.equal(test.row.constructionExecution.customerToken,token);
-  assert.equal((await test.service.customerView(test.row.id,token)).ready,false);
-  await assert.rejects(test.service.confirmCustomer(test.row.id,token,{}),/当前不能确认/);
-  await test.review(true,'原提交重新核验');assert.equal(test.row.constructionExecution.customerToken,token);
+  assert.equal((await test.service.customerView(test.row.id,token)).ready,true);
+  await test.service.confirmCustomer(test.row.id,token,{contactName:'提前填写'});
+  assert.equal(test.row.constructionExecution.customerToken,token);
   await test.service.confirmCustomer(test.row.id,token,{});assert(test.row.constructionExecution.customerReceivedAt);
  });
  await check('early QR is stable and does not submit or advance, while legacy completed rows remain untouched',async()=>{
   const test=fixture();test.service.briefing={requireWorker:async()=>{}};
   test.row.status='in_progress';test.row.constructionExecution.submittedAt=null;test.row.constructionExecution.review=null;
   const send=()=>test.service.command(test.row.id,{action:'qr',revision:test.row.deliveryRevision},'worker');await send();const token=test.row.constructionExecution.customerToken;await send();assert.equal(test.row.constructionExecution.customerToken,token);assert.equal(test.row.status,'in_progress');assert.equal(test.row.constructionExecution.submittedAt,null);
-  assert.equal((await test.service.customerView(test.row.id,token)).ready,false);await assert.rejects(test.service.confirmCustomer(test.row.id,token,{}));
+  assert.equal((await test.service.customerView(test.row.id,token)).ready,true);
   test.row.currentNode='acceptance';test.row.status='completed';test.row.constructionExecution.completedAt=submittedAt;
   const before=structuredClone(test.row),writes=test.effects.writes;const doc=await test.service.get(test.row.id);assert.equal(doc.needsCustomer,true);assert.equal(doc.state.customerReceivedAt,null);assert.deepEqual(test.row,before);assert.equal(test.effects.writes,writes);
   await assert.rejects(send(),/当前不能办理/);
  });
- await check('cross-node token misuse, invalid token, unapproved state and cancelled orders cannot evaluate',async()=>{
-  for(const currentNode of ['debugging','acceptance']) {const test=fixture();await test.review(true);const token=test.row.constructionExecution.customerToken;test.row.currentNode=currentNode;assert.equal((await test.service.customerView(test.row.id,token)).ready,false);await assert.rejects(test.service.confirmCustomer(test.row.id,token,{}));}
+ await check('cross-node and unapproved customer evaluation remain accepted; invalid token and cancelled order stay blocked',async()=>{
+  for(const currentNode of ['debugging','acceptance']) {const test=fixture();await test.review(true);const token=test.row.constructionExecution.customerToken;test.row.currentNode=currentNode;assert.equal((await test.service.customerView(test.row.id,token)).ready,true);await test.service.confirmCustomer(test.row.id,token,{contactName:'跨节点客户'});}
   const test=fixture();await test.review(true);const token=test.row.constructionExecution.customerToken;
   await assert.rejects(test.service.confirmCustomer(test.row.id,'0'.repeat(64),{}),/链接无效/);
-  test.row.constructionExecution.review.result='pending';await assert.rejects(test.service.confirmCustomer(test.row.id,token,{}));
+  test.row.constructionExecution.review.result='pending';await test.service.confirmCustomer(test.row.id,token,{contactName:'未审核客户'});
   test.row.status='cancelled';await assert.rejects(test.service.customerView(test.row.id,token),/链接无效/);
  });
  await check('atomic revision conflict leaves customer result, flow and notifications untouched',async()=>{
   const test=fixture({debugMode:'none',acceptance:'offline_customer'});await test.review(true);const token=test.row.constructionExecution.customerToken;const before=structuredClone(test.row);test.effects.casConflict=true;await assert.rejects(test.service.confirmCustomer(test.row.id,token,{}),error=>error.getStatus?.()===409);assert.deepEqual(test.row,before);assert.equal(test.effects.acceptanceEnqueues,0);assert.equal(test.effects.acceptanceNotifies,0);
+ });
+ await check('QR scan submission is anonymous and wired to the customer page',async()=>{
+  const controller=fs.readFileSync(root+'/server/modules/delivery/legacy/modules/ticket/construction-execution.controller.ts','utf8');
+  const page=fs.readFileSync(root+'/client/src/app.tsx','utf8');
+  assert.match(controller,/@Post\(':id\/:token'\)\s*\n\s*confirm/);
+  assert.doesNotMatch(controller,/@Post\(':id\/:token'\)\s*\n\s*@NeedLogin/);
+  assert.match(page,/delivery\/construction-acceptance\/:id\/:token/);
+ });
+ await check('微信/企业微信身份快照字段接入评价记录',async()=>{
+  const controller=fs.readFileSync(root+'/server/modules/delivery/legacy/modules/ticket/construction-execution.controller.ts','utf8');
+  const schema=fs.readFileSync(root+'/shared/delivery-source/construction-execution.ts','utf8');
+  assert.match(controller,/submitterAccount/); assert.match(controller,/submitterPhone/); assert.match(controller,/submitterLoginProvider/);
+  assert.match(schema,/submitterAccount/); assert.match(schema,/submitterPhone/); assert.match(schema,/submitterLoginProvider/);
  });
  console.log('PASS '+checks+' construction customer evaluation service scenarios');
 })().catch(error=>{console.error(error);process.exitCode=1;});

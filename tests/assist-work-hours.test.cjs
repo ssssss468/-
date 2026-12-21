@@ -51,8 +51,8 @@ const worker = 'bd000000-0000-4000-8000-000000000003';
 const row = () => ({
   id: ticketId,
   ticketType: 'delivery',
-  currentNode: 'debugging',
-  status: 'pending_debugging',
+  currentNode: 'pending_project',
+  status: 'pending_project',
   deliveryRevision: 3,
   deliveryFields: readDeliveryFieldValues({assistDebugStaffId: actor, debugStaffId: worker}),
 });
@@ -153,7 +153,7 @@ await run('assist tasks show pending or completed based on the assistant own sav
 async function saveHours(data) {
   const environment = database();
   const response = await saveAssistWork(environment.db, ticketId, actor, 'assistant-user', {
-    date:'2026-12-17', startTime:'09:00', endTime:'10:30', revision:3, requestId:'bd000000-0000-4000-8000-000000000004',
+    startAt:'2026-12-17T09:00', endAt:'2026-12-17T10:30', revision:3, requestId:'bd000000-0000-4000-8000-000000000004',
     ...data,
   }, async() => 'R-001');
   return {environment, response};
@@ -162,19 +162,32 @@ async function saveHours(data) {
 await run('assist hours require the assigned assistant and persist one normalized record', async() => {
   await assert.rejects(getAssistWork(database().db, {...row(), deliveryFields:readDeliveryFieldValues({debugStaffId:worker})}, actor), /仅本单指定/);
   await assert.rejects(saveAssistWork(database().db, ticketId, worker, 'worker-user', {
-    date:'2026-12-17', startTime:'09:00', endTime:'10:30', revision:3, requestId:'bd000000-0000-4000-8000-000000000005',
+    startAt:'2026-12-17T09:00', endAt:'2026-12-17T10:30', revision:3, requestId:'bd000000-0000-4000-8000-000000000005',
   }, async() => 'R-001'), /仅本单指定/);
-  await assert.rejects(saveHours({endTime:'09:00'}), /结束时刻/);
+  await assert.rejects(saveHours({endAt:'2026-12-17T09:00'}), /结束时间/);
+  await assert.rejects(saveHours({date:'2026-12-17', startTime:'09:00', endTime:'10:30', startAt:undefined, endAt:undefined}), /有效时间|Unrecognized|invalid/i);
   const {environment} = await saveHours();
   assert.equal(environment.state.rows[0].deliveryRevision, 4);
   assert.equal(environment.state.records.length, 1);
   const record = environment.state.records[0];
   assert.equal(record.procedureName, '协助调试执行工时');
   assert.equal(record.workMinutes, 90);
-  assert.deepEqual(record.executionPayload.assistWorkHours, {date:'2026-12-17', startTime:'09:00', endTime:'10:30'});
+  assert.deepEqual(record.executionPayload.assistWorkHours, {startAt:'2026-12-17T09:00', endAt:'2026-12-17T10:30'});
   const document = await getAssistWork(environment.db, environment.state.rows[0], actor);
   assert.equal(document.revision, 4);
-  assert.deepEqual(document.value, {date:'2026-12-17', startTime:'09:00', endTime:'10:30'});
+  assert.deepEqual(document.value, {startAt:'2026-12-17T09:00', endAt:'2026-12-17T10:30'});
+});
+
+await run('assist hours support overnight spans and still read legacy same-day values', async() => {
+  const {environment} = await saveHours({startAt:'2026-12-17T22:00', endAt:'2026-12-18T02:00'});
+  const record = environment.state.records[0];
+  assert.equal(record.workMinutes, 240);
+  assert.equal(record.executionPayload.hours, 4);
+  const document = await getAssistWork(environment.db, environment.state.rows[0], actor);
+  assert.deepEqual(document.value, {startAt:'2026-12-17T22:00', endAt:'2026-12-18T02:00'});
+  const legacy = {ticketId, staffId:actor, procedureName:'协助调试执行工时', executionPayload:{assistWorkHours:{date:'2026-12-16', startTime:'08:00', endTime:'09:30'}}};
+  const legacyDocument = await getAssistWork(database([legacy]).db, row(), actor);
+  assert.deepEqual(legacyDocument.value, {date:'2026-12-16', startTime:'08:00', endTime:'09:30'});
 });
 
 const assistRecord = (executionPayload, overrides = {}) => ({
@@ -191,7 +204,11 @@ await run('PC debugging grouping separates main and assist work records', () => 
   assert.equal(isAssistWorkRecord(legacy), true);
   assert.equal(isAssistWorkRecord(main), false);
   assert.deepEqual(readAssistWorkRecord(assist), {
-    date:'2026-12-17', startTime:'09:00', endTime:'10:30', staffName:'协助人员', happenedAt:assist.happenedAt, hours:90,
+    date:'2026-12-17', startTime:'09:00', endTime:'10:30', staffName:'协助人员', happenedAt:assist.happenedAt, hours:90, spanText:'2026-12-17 09:00—10:30',
+  });
+  const span = assistRecord({assistWorkHours:{startAt:'2026-12-17T22:00', endAt:'2026-12-18T02:00'}}, {workMinutes:240});
+  assert.deepEqual(readAssistWorkRecord(span), {
+    startAt:'2026-12-17T22:00', endAt:'2026-12-18T02:00', staffName:'协助人员', happenedAt:span.happenedAt, hours:240, spanText:'2026-12-17 22:00—2026-12-18 02:00',
   });
 });
 })().catch(error => {

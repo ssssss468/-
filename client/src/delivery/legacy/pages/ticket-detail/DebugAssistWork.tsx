@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { assistWorkRange } from '@shared/delivery-source/assist-work-hours';
+import { assistWorkRange, formatAssistWorkSpan } from '@shared/delivery-source/assist-work-hours';
 import type { ExecRecord } from '@shared/delivery-source/api.interface';
 
 type AssistWorkValue = z.infer<typeof assistWorkRange>;
@@ -8,6 +8,7 @@ export type AssistWorkDisplay = AssistWorkValue & {
   staffName: string | null;
   happenedAt: string;
   hours: number;
+  spanText: string;
 };
 
 const readAssistWork = (payload: Record<string, unknown> | null): AssistWorkValue | null => {
@@ -23,5 +24,5 @@ export const isAssistWorkRecord = (record: ExecRecord) =>
 export const readAssistWorkRecord = (record: ExecRecord): AssistWorkDisplay | null => {
   const value = readAssistWork(record.executionPayload);
   if (!value) return null;
-  return { ...value, staffName: record.staffName, happenedAt: record.happenedAt, hours: record.workMinutes ?? 0 };
+  return { ...value, staffName: record.staffName, happenedAt: record.happenedAt, hours: record.workMinutes ?? 0, spanText: formatAssistWorkSpan(value) };
 };

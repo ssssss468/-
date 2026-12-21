@@ -249,7 +249,6 @@ export default function ConstructionExecutionPanel({
         {doc.state.customerEvaluation?.acceptanceResult && <p>验收结果 {doc.state.customerEvaluation.acceptanceResult}</p>}
         {doc.state.customerEvaluation?.handoverNote && <p>移交内容说明 {doc.state.customerEvaluation.handoverNote}</p>}
         {doc.state.customerEvaluation?.acceptanceMinutes && <p>客户评价时长 {doc.state.customerEvaluation.acceptanceMinutes} 分钟</p>}
-        <p className="text-muted-foreground">施工执行已完成，后续按工单要求进入调试或交付验收。</p>
       </>:<>
         <p>请客户扫码提交施工客户评价。</p>
         {doc.customerIncludesAcceptance && <p>本单无需调试，客户评价中包含我方模板的验收结果和移交内容说明。</p>}

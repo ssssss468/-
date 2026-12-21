@@ -1,6 +1,7 @@
 import { appendArrival } from '@shared/delivery-source/arrival-time';
 import {Optional,ForbiddenException} from '@nestjs/common';
 import {z} from 'zod';
+import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import {ConstructionReviewNotificationsService} from './construction-review-notifications.service';
 import {ProjectManagerNotificationService} from '../../../project-manager-notification.service';
 import {resolveCheckinAddress} from './amap-checkin-address';
@@ -72,7 +73,7 @@ export class ConstructionExecutionService {
     return parsed.data;
   }
   private async debuggingCompleted(id: string, fields: Awaited<ReturnType<DeliveryFieldsService['get']>>): Promise<boolean> {
-    if (!['onsite', 'remote'].includes(fields.debugMode ?? '')) return true;
+    if (!['onsite', 'remote'].includes(normalizeDebugMode(fields.debugMode) ?? '')) return true;
     const rows = await this.db.select({ payload: ticketExecRecord.executionPayload })
       .from(ticketExecRecord)
       .where(and(eq(ticketExecRecord.ticketId, id), eq(ticketExecRecord.procedureName, '调试执行快照')))
