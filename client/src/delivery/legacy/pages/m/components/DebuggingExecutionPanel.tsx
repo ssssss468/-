@@ -219,6 +219,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const managerReview=readOnly&&!reviewAccess&&doc.status==='pending_internal_acceptance'&&<div className="space-y-2"><Textarea aria-label="审核意见或退回原因" value={note} onChange={e=>setNote(e.target.value)}/><Button disabled={mutation.isPending} onClick={()=>command({action:'review',approve:true,note})}>审核通过</Button><Button variant="outline" disabled={mutation.isPending||!note.trim()} onClick={()=>command({action:'review',approve:false,note})}>退回整改</Button></div>;
  return <section className="min-w-0 space-y-4 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
   <h3 className="font-semibold">调试执行情况</h3>
+  {doc.parallelConstruction&&<p className="rounded bg-blue-50 p-3 text-sm text-blue-800">施工与调试可并行办理，施工进度不会锁定调试任务。</p>}
   {state.receiptAt ? <p className="text-sm text-emerald-700">调试回单已提交</p> :
     doc.currentNode==='construction' ? <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">当前为施工环节，调试待施工完成后办理。</p> :
     !editable && <p className="text-sm text-muted-foreground">{doc.assistHoursStaffId&&!readOnly?'协助调试人员无需填写调试执行资料，请在客户端协助任务中登记执行工时。':'当前调试资料仅可查看。'}</p>}
