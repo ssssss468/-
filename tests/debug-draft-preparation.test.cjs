@@ -45,3 +45,20 @@ test('formal actions, foreign files, readonly actors and stale versions remain r
   await assert.rejects(f.send({ action: 'save', revision: 0, draft }), /刷新/);
   assert.equal(f.snapshots.length, 1);
 });
+test('parallel debugging appointment and preparation save remain available during construction review', async () => {
+  for (const status of ['pending_construction', 'in_review', 'pending_customer_acceptance']) {
+    const f = make();
+    f.row.currentNode = 'construction';
+    f.row.needConstruction = true;
+    f.fieldDoc.needConstruction = true;
+    f.row.status = status;
+    await f.send({ action: 'appointment', appointmentAt: now });
+    const saved = await f.send({ action: 'save', requestId: randomUUID(), summary: '施工审核期间准备调试', draft });
+    assert.equal(saved.state.appointmentAt, now);
+    assert.deepEqual(saved.state.draft, draft);
+    assert.equal(f.row.currentNode, 'construction');
+    assert.equal(f.row.status, status);
+    assert.equal(saved.state.visits.length, 0);
+    await assert.rejects(f.send({ action: 'sign', longitude: 113, latitude: 23 }), /关联子系统/);
+  }
+});
