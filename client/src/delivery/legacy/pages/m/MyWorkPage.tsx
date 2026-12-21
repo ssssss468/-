@@ -141,7 +141,9 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
  const roles=groups.filter(([group])=>work?.tasks.some(t=>belongs(t.id,group)));
  const availableActions:string[]=work?.availableActions??[];
  const canReviewConstruction=availableActions.includes('construction:review');
- const canTransfer=availableActions.includes('construction:transfer')||availableActions.includes('debugging:transfer');
+ const canReviewExternalDebugging=availableActions.includes('debugging:review');
+ const canTransferConstruction=availableActions.includes('construction:transfer');
+ const canTransferDebugging=availableActions.includes('debugging:transfer');
  const canExecuteDebugging=availableActions.includes('debugging:execute');
  const debuggingPanelShown=!info&&selected?.id==='debugging'&&!selected.label.startsWith('协助调试');
  const summary=(w:Work)=><>
@@ -235,11 +237,16 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
          <WorkInfoDetails work={work} compact showRecords={false}/>
        </details>}
      </section>
-     {(canReviewConstruction||canTransfer)&&<nav aria-label="可办理操作" className="flex flex-wrap items-start gap-2">
+     {(canReviewConstruction||canReviewExternalDebugging||canTransferConstruction||canTransferDebugging)&&<nav aria-label="可办理操作" className="flex flex-wrap items-start gap-2">
        {canReviewConstruction&&<Button variant="outline" asChild><Link to={'/delivery/construction-review/'+work.id}>施工审核</Link></Button>}
-       {canTransfer&&<div className="space-y-1">
-         <Button variant="outline" onClick={()=>toast.info('请联系管理员在 PC 端转派')}>转派</Button>
-         <p className="text-xs text-muted-foreground">请联系管理员在 PC 端转派</p>
+       {canReviewExternalDebugging&&<Button variant="outline" asChild><Link to={'/delivery/debugging-review/'+work.id}>外部调试审核</Link></Button>}
+       {canTransferConstruction&&<div className="space-y-1">
+         <Button variant="outline" onClick={()=>toast.info('请联系管理员在 PC 端办理施工派单')}>施工派单</Button>
+         <p className="text-xs text-muted-foreground">请联系管理员在 PC 端办理</p>
+       </div>}
+       {canTransferDebugging&&<div className="space-y-1">
+         <Button variant="outline" onClick={()=>toast.info('请联系管理员在 PC 端办理调试派单')}>调试派单</Button>
+         <p className="text-xs text-muted-foreground">请联系管理员在 PC 端办理</p>
        </div>}
      </nav>}
      {canExecuteDebugging&&!debuggingPanelShown&&<DebuggingExecutionPanel key={work.id} onGuardChange={setGuard} ticketId={work.id} readOnly={!!work.viewOnly} reviewSceneId={work.sceneId??review?.sceneId}/>}

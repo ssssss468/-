@@ -4,6 +4,7 @@ import { deliveryRequirementVisibility } from '@shared/delivery-source/requireme
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { toast } from 'sonner';
+import { Link } from 'react-router-dom';
 import type { DeliveryFieldDocument } from '@shared/delivery-source/api.interface';
 import type { DebugTransferDocument } from '@shared/delivery-source/debugging-transfer';
 import { Button } from '@/components/ui/button';
@@ -343,16 +344,35 @@ export default function DeliveryProviderTransferFields({ document, refresh }: {
   const [dialog, setDialog] = useState<'construction' | 'debug' | 'assist' | null>(null);
   const { providerStaffNames: names, constructionTransferState: construction } = document;
   const visible = deliveryRequirementVisibility(document);
+  const canReviewConstruction = document.availableActions?.includes('construction:review') ?? false;
+  const canReviewDebugging = document.availableActions?.includes('debugging:review') ?? false;
+  const canTransferConstruction = document.availableActions?.includes('construction:transfer') ?? false;
+  const canTransferDebugging = document.availableActions?.includes('debugging:transfer') ?? false;
   const close = () => setDialog(null);
   if (!visible.construction && !visible.debugging) return null;
   return (
-    <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
+    <div className="space-y-5">
+      {(canReviewConstruction || canReviewDebugging) && (
+        <nav aria-label="审核操作" className="flex flex-wrap gap-2">
+          {canReviewConstruction && (
+            <Button variant="outline" size="sm" asChild>
+              <Link to={'/delivery/construction-review/' + document.ticketId}>施工审核</Link>
+            </Button>
+          )}
+          {canReviewDebugging && (
+            <Button variant="outline" size="sm" asChild>
+              <Link to={'/delivery/debugging-review/' + document.ticketId}>外部调试审核</Link>
+            </Button>
+          )}
+        </nav>
+      )}
+      <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
       {visible.construction && <FieldRow
         label="施工服务商"
         value={names.constructionStaffName || (construction.reason === '无需施工' ? '无需施工' : '未指定')}
-        action={
+        action={canTransferConstruction && (
           <TransferButton open={dialog === 'construction'} onClick={() => setDialog('construction')} />
-        }
+        )}
       />}
       {visible.construction && <FieldRow
         label="施工队"
@@ -365,7 +385,7 @@ export default function DeliveryProviderTransferFields({ document, refresh }: {
       {visible.debugging && <FieldRow
         label="调试服务商"
         value={names.debugStaffName || '未指定'}
-        action={document.debugMode !== 'none' && (
+        action={canTransferDebugging && document.debugMode !== 'none' && (
           <TransferButton open={dialog === 'debug'} onClick={() => setDialog('debug')} />
         )}
       />}
@@ -380,7 +400,7 @@ export default function DeliveryProviderTransferFields({ document, refresh }: {
       {visible.debugging && <FieldRow
         label="协助调试服务商"
         value={names.assistDebugStaffName || '未指定'}
-        action={document.debugMode !== 'none' && (
+        action={canTransferDebugging && document.debugMode !== 'none' && (
           <TransferButton open={dialog === 'assist'} onClick={() => setDialog('assist')} />
         )}
       />}
@@ -399,6 +419,7 @@ export default function DeliveryProviderTransferFields({ document, refresh }: {
           <AssistTransferDialog document={document} refresh={async () => { close(); await refresh(); }} />
         </Dialog>
       )}
+      </div>
     </div>
   );
 }

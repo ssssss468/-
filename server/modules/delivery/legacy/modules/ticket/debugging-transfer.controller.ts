@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Inject, Param, Post, Req } from '@nestjs/common';
+import { deliveryActionGrants } from '@shared/delivery-source/ticket-actions';
+import { Body, Controller, ForbiddenException, Get, Inject, Param, Post, Req } from '@nestjs/common';
 import { DRIZZLE_DATABASE, NeedLogin, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq } from 'drizzle-orm';
 import type { Request } from 'express';
@@ -20,27 +21,15 @@ export class DebuggingTransferController {
   ) {}
 
   private async isManager(id: string, req: Request): Promise<boolean> {
-    if (req.userContext.roles?.some(role => MANAGER_ROLES.includes(role))) return true;
-    const staffId = await this.permission.resolveStaffIdByUserId(req.userContext.userId);
-    if (!staffId) return false;
-    const perms = await this.permission.permissionsForStaff(staffId, req.userContext.roles);
-    if (perms.has('delivery_debugging:transfer')) return true;
-    const rows = await this.db
-      .select({ handlerStaffId: ticket.handlerStaffId, deliveryFields: ticket.deliveryFields })
-      .from(ticket)
-      .where(eq(ticket.id, id))
-      .limit(1);
-    const row = rows[0];
+    const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id)).limit(1);
     if (!row) return false;
-    if (perms.has('delivery_debugging:external_transfer')) {
-      if (await isExternalDebugTicketById(this.db, id)) return true;
-    }
-    const values = readDeliveryFieldValues(row.deliveryFields ?? {});
-    return (
-      row.handlerStaffId === staffId ||
-      values.debugStaffId === staffId ||
-      values.assistDebugStaffId === staffId
-    );
+    return (await this.permission.ticketActions(row, req.userContext.userId, req.userContext.roles))
+      .includes('debugging:transfer');
+  }
+
+  private async requireExternalDispatcher(req:Request){
+    const actor=await this.permission.actionActor(req.userContext.userId,req.userContext.roles);
+    if(!deliveryActionGrants(actor,{}).construction)throw new ForbiddenException('仅施工组或管理员可办理外部调试派单');
   }
 
   @Get('transfer')
@@ -59,17 +48,20 @@ export class DebuggingTransferController {
   }
 
   @Get('transfer/external/:requestId')
-  externalInfo(@Param('id') id: string, @Param('requestId') requestId: string, @Req() req: Request) {
+  async externalInfo(@Param('id') id: string, @Param('requestId') requestId: string, @Req() req: Request) {
+    await this.requireExternalDispatcher(req);
     return this.service.externalInfo(id, requestId, req.userContext.userId);
   }
 
   @Get('transfer/external/:requestId/details')
-  externalDetails(@Param('id') id: string, @Param('requestId') requestId: string, @Req() req: Request) {
+  async externalDetails(@Param('id') id: string, @Param('requestId') requestId: string, @Req() req: Request) {
+    await this.requireExternalDispatcher(req);
     return this.service.externalDetails(id, requestId, req.userContext.userId);
   }
 
   @Post('transfer/external/:requestId')
-  externalComplete(@Param('id') id: string, @Param('requestId') requestId: string, @Body() body: unknown, @Req() req: Request) {
+  async externalComplete(@Param('id') id: string, @Param('requestId') requestId: string, @Body() body: unknown, @Req() req: Request) {
+    await this.requireExternalDispatcher(req);
     return this.service.completeExternal(id, requestId, body, req.userContext.userId);
   }
 }

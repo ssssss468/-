@@ -65,14 +65,9 @@ export class DebuggingTransferService {
     return !this.blockedReason(row);
   }
 
-  private async permission(row: TicketRow, user: string, manager: boolean) {
-    if (manager) return true;
-    const actor = await this.debugging.actor(user);
-    if (!actor) return false;
-    const values = readDeliveryFieldValues(row.deliveryFields);
-    const constructionStaff = values.constructionStaffId || (row.currentNode === 'construction' ? row.handlerStaffId : '');
-    return actor.id === constructionStaff ||
-      (actor.id === values.debugStaffId && internalTypes.includes(actor.staffType));
+  private async permission(_row: TicketRow, _user: string, authorized: boolean) {
+    // Authorization is computed by the same policy as PC/H5 availableActions.
+    return authorized;
   }
 
   private async targetOptions(types: string[], requiresAccount: boolean) {
