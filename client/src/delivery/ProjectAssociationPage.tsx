@@ -81,8 +81,6 @@ export default function ProjectAssociationPage() {
   const [operatorSaving, setOperatorSaving] = useState(false);
   const [operatorError, setOperatorError] = useState('');
   const [ticketInfoOpen, setTicketInfoOpen] = useState(false);
-  const [reason, setReason] = useState('');
-  const [reasonTouched, setReasonTouched] = useState(false);
   const sending = useRef(false);
   const chosen = useRef(false);
   const [creating, setCreating] = useState<'project' | 'subsystem' | null>(null);
@@ -95,8 +93,6 @@ export default function ProjectAssociationPage() {
     setOperatorInput('');
     setOperatorTouched(false);
     setOperatorError('');
-    setReason('');
-    setReasonTouched(false);
     chosen.current = false;
   }, [id]);
   const q = useQuery({
@@ -203,9 +199,6 @@ export default function ProjectAssociationPage() {
   const showOperatorField = operatorEditable && (!detail.data?.parkingContactId || !savedOperator);
   const changeMode = !!q.data?.projectName;
   const changeEditable = changeMode && q.data?.canChange === true;
-  const reasonTrimmed = reason.trim();
-  const reasonValid = reasonTrimmed.length >= 1 && reasonTrimmed.length <= 500;
-  const sameProject = !!q.data?.job?.projectRecordId && !!choice && choice.id === q.data.job.projectRecordId;
   const saveOperator = async () => {
     if (!q.data || !canEditOperator || operatorSaving || sending.current) return;
     sending.current = true;
@@ -295,7 +288,7 @@ export default function ProjectAssociationPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5 bg-background p-4 sm:p-6">
-            {(q.data.canComplete || changeEditable || (q.data.gridAssociation && q.data.projectRecordId)) && (
+            {(q.data.canComplete || (q.data.gridAssociation && q.data.projectRecordId)) && (
               <section aria-label="选择项目档案" className="rounded-xl border border-primary/15 bg-primary/[0.025] p-4 sm:p-5">
                 <SectionHeading
                   icon={FolderKanban}
@@ -304,39 +297,7 @@ export default function ProjectAssociationPage() {
                     ? '当前项目和后续操作集中展示在这里。'
                     : '选择后将把项目和合同信息回填到当前交付工单。'}
                 />
-                {changeMode && (
-                  <div className="mb-4 rounded-lg border bg-background/70 p-3 text-sm">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">当前项目</span>
-                      <Badge className={changeEditable
-                        ? 'border-transparent bg-emerald-100 text-emerald-700'
-                        : 'border-transparent bg-muted text-muted-foreground'}>
-                        {changeEditable ? '可变更' : '不可变更'}
-                      </Badge>
-                    </div>
-                    <p className="mt-2 break-words">{q.data.projectName}</p>
-                    {!changeEditable && (
-                      <p className="mt-2 text-muted-foreground">
-                        {q.data.changeLockedReason || '当前身份不可变更项目，请联系有权限的人员办理。'}
-                      </p>
-                    )}
-                  </div>
-                )}
-                {changeEditable && (
-                  <div className="mb-4 space-y-2 rounded-lg border bg-background/70 p-3 text-sm">
-                    <Label htmlFor="project-change-reason">变更原因（必填，1–500字）</Label>
-                    <Textarea id="project-change-reason" value={reason} maxLength={500}
-                      aria-invalid={reasonTouched && !reasonValid}
-                      placeholder="请填写本次项目变更原因"
-                      onChange={event => {
-                        setReason(event.target.value);
-                        setReasonTouched(true);
-                      }} />
-                    {reasonTouched && !reasonValid && <p role="alert" className="text-destructive">请填写变更原因，最多500字。</p>}
-                    {sameProject && <p role="alert" className="text-destructive">新项目不能与当前项目相同。</p>}
-                  </div>
-                )}
-                {(q.data.canComplete || changeEditable) && (
+                {q.data.canComplete && (
                 <div className="space-y-2">
                 {!!list.data?.suggestions?.length && (
                   <div aria-label="关联项目建议" className="space-y-2 rounded-lg border p-3">
@@ -596,38 +557,8 @@ export default function ProjectAssociationPage() {
                 </div>
               </>
             ) : changeEditable ? (
-              <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
-                <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9"
-                  disabled={!choice || sameProject || !reasonValid || busy || creating !== null}
-                  onClick={async () => {
-                    if (!choice || sameProject || !reasonValid || sending.current) return;
-                    sending.current = true;
-                    setBusy(true);
-                    setMessage('');
-                    try {
-                      await http.post(api + '/' + id + '/change', {
-                        projectRecordId: choice.id,
-                        revision: q.data.revision,
-                        reason: reasonTrimmed,
-                      });
-                      setMessage('项目已变更，工单资料已同步');
-                      await refreshAssociation();
-                    } catch (error) {
-                      const status = (error as { response?: { status?: number } }).response?.status;
-                      if (status === 409) {
-                        await refreshAssociation();
-                        setMessage('工单已更新，已读取最新资料并保留你的选择，请核对后重新提交。');
-                      } else {
-                        setMessage(getApiErrorMessage(error));
-                      }
-                    } finally {
-                      sending.current = false;
-                      setBusy(false);
-                    }
-                  }}>
-                  确认变更项目
-                </Button>
-                <p role="status" className="text-sm text-muted-foreground">{message}</p>
+              <div className="rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+                项目已关联，项目和子系统信息由系统自动维护。
               </div>
             ) : (
               <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
