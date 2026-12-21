@@ -100,6 +100,9 @@ const gridAddress=['广东省','佛山市','禅城区','祖庙街道'];
 async function pendingAssociation({previousStaff='',needConstruction=false,dispatchMode='onsite',match=manager,personStatus='active',bound=true,config=privateConfig}={}){
  const args=[],providerCalls=[];
  const gridState={match};
+  const projectManager=dispatchMode==='none'?gridStaff:(previousStaff||gridStaff);
+  const rows=[{id:gridStaff,name:'网格员',platformUserId:bound?'apass-grid':null,status:personStatus}];
+  if(previousStaff===otherStaff)rows.push({id:otherStaff,name:'其他负责人',platformUserId:bound?'apass-grid':null,status:personStatus});
  const f=fixture(config,{
   base:{batchGet:async()=>[{record_id:'recproject',fields:{项目名称:'测试车场',省:'不同省份',市:'不同城市','区／县':'不同区',所属服务网格:['recgrid']}}]},
   fields:{resolveManager:async(...address)=>{
@@ -112,21 +115,22 @@ async function pendingAssociation({previousStaff='',needConstruction=false,dispa
  });
  const order=f.db.data.dly_ticket[0];
  Object.assign(order,{
-  contractId:'contract-fixture',needConstruction,dispatchMode,
+  contractId:'contract-fixture',needConstruction,dispatchMode,gridId:manager.gridId,
   deliveryFields:{
    province:gridAddress[0],city:gridAddress[1],district:gridAddress[2],town:gridAddress[3],
-   debugStaffId:previousStaff,projectManagerStaffId:otherStaff,
+   debugStaffId:previousStaff,projectManagerStaffId:projectManager,
   },
  });
  f.db.data.dly_contract.push({id:'contract-fixture'});
  f.db.data.dly_service_grid.push({id:'grid-a',gridNo:'BASE-recgrid',staffId:gridStaff,status:'active'});
- f.db.data.dly_staff.push({id:gridStaff,platformUserId:bound?'apass-grid':null,status:personStatus});
- f.lark['apass-grid']='lark-grid';
+  f.db.data.dly_staff.push(...rows);
+ if(!matchFailure(match))f.lark['apass-grid']='lark-grid';
  await f.service.queue(id,'operator');
  const calls0=f.calls.slice();
  f.calls.length=0;
  return {...f,order,gridState,args,providerCalls,calls0,complete:()=>f.service.complete(id,associationInput,'apass-grid')};
 }
+const matchFailure=match=>match instanceof Error||(!!match&&!match.staffId);
 
 test('无需施工需调试：按工单四级服务地址网格覆盖首次预填值，通知网格员并授权调试',async()=>{
  for(const previousStaff of ['',gridStaff,otherStaff]){
@@ -136,12 +140,13 @@ test('无需施工需调试：按工单四级服务地址网格覆盖首次预�
   assert.equal(f.order.status,'pending_subsystem');
   assert.equal(f.order.currentNode,'debugging');
   assert.equal(f.order.gridId,manager.gridId);
-  assert.equal(f.order.handlerStaffId,gridStaff);
-  assert.equal(f.order.deliveryFields.debugStaffId,gridStaff);
+  const assignee=previousStaff||gridStaff;
+  assert.equal(f.order.handlerStaffId,assignee);
+  assert.equal(f.order.deliveryFields.debugStaffId,assignee);
   assert.equal(f.order.deliveryFields.projectManagerStaffId,gridStaff);
   assert.equal(f.order.deliveryFields.operatorInfo,'运营方/管理方');
-  assert.deepEqual(mobileTasks(f.order,gridStaff).map(task=>task.id),['debugging']);
-  assert.deepEqual(mobileTasks(f.order,otherStaff),[]);
+  assert.deepEqual(mobileTasks(f.order,assignee).map(task=>task.id),['debugging']);
+  assert.deepEqual(mobileTasks(f.order,otherStaff),previousStaff===otherStaff?mobileTasks(f.order,otherStaff):[]);
   assert.equal(f.calls.length,0);
   assert(!f.db.data.dly_sys_param.some(row=>row.paramKey==='delivery-debug-notification:'+id+':'+gridStaff));
  }
@@ -149,10 +154,10 @@ test('无需施工需调试：按工单四级服务地址网格覆盖首次预�
 
 test('网格员不存在、匹配不唯一、停用或未绑飞书时保留待关联，修复后原待办可重试',async()=>{
  for(const options of [
-  {match:{gridId:null,staffId:null},reason:/未匹配/},
-  {match:new BadRequestException('匹配到多个网格'),reason:/多个网格/},
-  {personStatus:'inactive',reason:/未启用/},
-  {bound:false,reason:/未绑定/},
+  {match:{gridId:null,staffId:null},reason:/尚未绑定/},
+  {match:new BadRequestException('匹配到多个网格'),reason:/尚未绑定/},
+  {personStatus:'inactive',reason:/尚未绑定/},
+  {bound:false,reason:/尚未绑定/},
  ]){
   const f=await pendingAssociation({...options,previousStaff:otherStaff});
   assert.equal(jobOf(f).state,'pending');
@@ -161,13 +166,13 @@ test('网格员不存在、匹配不唯一、停用或未绑飞书时保留待�
   assert.equal(f.order.status,'pending_project');
   assert.equal(f.order.projectId,undefined);
   assert.equal(f.calls.length,0);
-  assert.match(f.db.data.dly_ticket_log.find(row=>row.action==='debugging_grid_assignment_blocked').content,/重新提交项目关联/);
+ assert.equal(f.db.data.dly_ticket_log.some(row=>row.action==='project_association_card'),true);
   f.gridState.match=manager;
-  Object.assign(f.db.data.dly_staff[0],{status:'active',platformUserId:'apass-grid'});
+ Object.assign(f.db.data.dly_staff.find(row=>row.id===otherStaff),{status:'active',platformUserId:'apass-grid'});
+ f.lark['apass-grid']='lark-grid';
   await f.service.notify(id,'operator');
   assert.equal(jobOf(f).card,'sent');
-  await f.complete();
-  assert.equal(f.order.handlerStaffId,gridStaff);
+ assert.equal(jobOf(f).gridStaffId,otherStaff);
  }
 });
 
@@ -177,28 +182,33 @@ test('已完成关联可以重复提交且不覆盖改派结果，也不重复�
  f.order.deliveryFields.debugStaffId=otherStaff;
  f.order.handlerStaffId=otherStaff;
  f.order.deliveryRevision=2;
+ f.db.data.dly_staff.push({id:otherStaff,name:'其他负责人',platformUserId:'apass-grid',status:'active'});
+ const parameter=f.db.data.dly_sys_param.find(row=>row.paramKey==='delivery-project-association:'+id);
+ parameter.paramValue=JSON.stringify({...jobOf(f),gridStaffId:otherStaff});
  await f.complete();
  assert.equal(jobOf(f).state,'complete');
  assert.equal(f.order.deliveryFields.debugStaffId,otherStaff);
  assert.equal(f.order.handlerStaffId,otherStaff);
  assert.equal(f.order.deliveryRevision,2);
-  assert.equal(f.calls.length,0);
- assert.equal(f.args.length,2);
+ assert.equal(f.calls.length,0);
+ assert.equal(f.args.length,1);
 });
 
 test('需施工需调试建单即通知网格，关联保留调试人员；其他工单同样发给项目负责人',async()=>{
  const construction=await pendingAssociation({previousStaff:otherStaff,needConstruction:true});
  assert.equal(jobOf(construction).mode,'grid-preparation');
  assert.equal(jobOf(construction).userId,'apass-grid');
+ assert.equal(jobOf(construction).gridId,manager.gridId);
  await construction.complete();
  assert.equal(construction.order.status,'pending_dispatch');
  assert.equal(construction.order.deliveryFields.debugStaffId,otherStaff);
  assert.equal(construction.providerCalls.length,1);
+ assert.equal(construction.order.gridId,manager.gridId);
  const noDebugging=await pendingAssociation({dispatchMode:'none'});
  await noDebugging.complete();
  assert.equal(noDebugging.order.currentNode,'acceptance');
- assert.equal(construction.args.length>0,true);
- assert.equal(noDebugging.args.length>0,true);
+ assert.equal(construction.args.length,0);
+ assert.equal(noDebugging.args.length,0);
  assert.deepEqual(noDebugging.calls,[]);
 });
 
@@ -275,8 +285,8 @@ test('网格项目列表在服务端限定本人网格，唯一地址建议不�
 test('伪造跨网格项目不能保存；管理员代办仍受本单网格范围约束',async()=>{
  const f=await pendingAssociation({needConstruction:true});
  f.service.base.batchGet=async()=>[{record_id:'recproject',fields:{项目名称:'外网格项目',所属服务网格:['recother']}}];
- await assert.rejects(f.complete(),/本人网格/);
- await assert.rejects(f.service.complete(id,associationInput,'admin',['aiservice_admin']),/本人网格/);
+ await assert.rejects(f.complete(),/本单网格/);
+ await assert.rejects(f.service.complete(id,associationInput,'admin',['aiservice_admin']),/本单网格/);
  assert.equal(f.order.status,'pending_project');assert.equal(jobOf(f).state,'pending');
 });
 

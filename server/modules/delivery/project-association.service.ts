@@ -7,6 +7,7 @@ import { DeliveryFieldsService } from './legacy/modules/ticket/delivery-fields.s
 import {
   associationGroupConfigSchema,
   type AssociationGroupConfig,
+  projectChangeSchema,
 } from '@shared/delivery-association';
 import { DeliveryBotService } from './delivery-bot.service';
 import {
@@ -37,6 +38,7 @@ import {
   ACCEPTANCE_REQUIREMENT_LABELS,
   type DeliveryFieldValues,
 } from '@shared/delivery-source/delivery-fields';
+import { debuggingState, debuggingDraftPreparation } from '@shared/delivery-source/debugging-execution';
 import { TICKET_STATUS_LABELS, getTicketStatusLabel, type TicketStatus, type DeliveryNode } from '@shared/delivery-source/api.interface';
 import { SubsystemAssociationService } from './legacy/modules/ticket/subsystem-association.service';
 import { debugPreparationMissing, isDebugPreparationComplete, isExternalDebugStaff } from './debug-preparation';
@@ -75,6 +77,8 @@ type Job = {
   cardError?: string;
   addressSeq?: number;
   projectRecordId?: string;
+  changeSequence?: number;
+  changeReason?: string;
   completedAt?: string;
   completedBy?: string;
 };
@@ -320,6 +324,29 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       return ['checkin', 'checkout', 'procedure'].includes(record.recordType);
     });
   }
+
+  private async hasDebugExecutionData(db: Pick<PostgresJsDatabase, 'select'>, row: typeof ticket.$inferSelect) {
+    const records = await db.select({
+      payload: ticketExecRecord.executionPayload,
+      recordType: ticketExecRecord.recordType,
+    }).from(ticketExecRecord)
+      .where(and(eq(ticketExecRecord.ticketId, row.id), eq(ticketExecRecord.deliveryNode, 'debugging')));
+    for (const record of records) {
+      const payload = record.payload as Record<string, unknown> | null;
+      if (payload?.debugging) {
+        const state = debuggingState.safeParse(payload.debugging);
+        if (!state.success) return true;
+        if (payload.preparation === true && debuggingDraftPreparation(state.data)) continue;
+        if (state.data.visits.length || state.data.done.length || state.data.receiptAt || state.data.customerAt ||
+          Object.values(state.data.draft.values).some(value => value.trim()) ||
+          Object.entries(state.data.draft.files).some(([field, files]) => field !== 'constructionInspection' && files.length))
+          return true;
+      } else if (['checkin', 'checkout', 'procedure'].includes(record.recordType)) {
+        return true;
+      }
+    }
+    return false;
+  }
   private async canEditOperator(row: typeof ticket.$inferSelect, user: string, manager: boolean) {
     const values = readDeliveryFieldValues(row.deliveryFields);
     if (!debugPreparationMissing(row).includes('运营/使用方') ||
@@ -409,6 +436,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const [project] = r?.projectId
       ? await this.db.select().from(serviceProject).where(eq(serviceProject.id, r.projectId))
       : [];
+    const changePermission = r.projectId ? await this.changePermission(r, user, roles) : null;
+    const canChange = !!changePermission?.permitted;
     const liveGridTask = job?.mode === 'grid-preparation' && ['pending', 'complete'].includes(job.state ?? '') &&
       !!r && !['cancelled', 'completed', 'closed'].includes(r.status);
     // 子系统关联权限始终按工单状态计算：网格准备期、待办缺失或待办完成后，项目负责人都能在本页办理子系统。
@@ -442,6 +471,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       projectId: r?.projectId,
       projectName: project?.name ?? null,
       projectRecordId: job?.projectRecordId ?? null,
+      canChange,
+      changeLockedReason: changePermission?.reason ?? '',
       gridPreparation: job?.mode === 'grid-preparation',
       gridAssociation: job?.mode === 'grid-preparation',
       gridStaffId: job?.gridStaffId ?? null,
@@ -462,6 +493,39 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       canComplete: canAssociateProject,
     };
   }
+
+  private async changePermission(
+    row: typeof ticket.$inferSelect,
+    user: string,
+    roles: string[],
+  ): Promise<{ permitted: boolean; reason: string }> {
+    const terminal = ['completed', 'closed', 'cancelled'].includes(row.status);
+    if (terminal) {
+      const admin = roles.includes('aiservice_admin');
+      return { permitted: admin, reason: admin ? '' : '终态工单仅管理员可变更项目' };
+    }
+    const manager = roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
+    if (manager) return { permitted: true, reason: '' };
+    const values = readDeliveryFieldValues(row.deliveryFields);
+    const [actor] = await this.db.select().from(staff)
+      .where(and(staffForEmployee(user), eq(staff.status, 'active'))).limit(1);
+    if (!actor) return { permitted: false, reason: '仅管理人员、本单项目负责人或当前内部调试人员可变更项目' };
+    if (actor.id === values.projectManagerStaffId) return { permitted: true, reason: '' };
+    if (row.ticketType !== 'delivery' || row.dispatchMode === 'none') {
+      return { permitted: false, reason: '仅管理人员或本单项目负责人可变更项目' };
+    }
+    const assigned = values.debugStaffId || (row.currentNode === 'debugging' ? row.handlerStaffId : '');
+    if (!assigned || actor.id !== assigned) {
+      return { permitted: false, reason: '仅管理人员、本单项目负责人或当前内部调试人员可变更项目' };
+    }
+    const [assignedPerson] = await this.db.select().from(staff)
+      .where(eq(staff.id, assigned)).limit(1);
+    if (isExternalDebugStaff(assignedPerson)) {
+      return { permitted: false, reason: '外部调试人员暂不可变更项目，请联系项目负责人代办' };
+    }
+    return { permitted: true, reason: '' };
+  }
+
   async saveOperator(id: string, input: unknown, user: string, manager: boolean) {
     const parsed = operatorInfoInput.safeParse(input);
     if (!parsed.success)
@@ -506,13 +570,14 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         sql`COALESCE(${ticket.deliveryRevision},0)=${command.revision}`,
       )).returning({ id: ticket.id });
       if (!updated.length) throw new ConflictException('工单已被其他人修改，请刷新后重试');
-      await tx.insert(ticketLog).values({
+      const audit = await tx.insert(ticketLog).values({
         ticketId: id,
         action: 'association_operator_info_saved',
         operator: user,
         content: '运营/使用方：' + (previousValues.operatorInfo ? previousValues.operatorInfo.slice(0, 1000) : '未填写') +
           ' → ' + command.operatorInfo.slice(0, 1000),
-      });
+      }).returning({ id: ticketLog.id });
+      if (!audit.length) throw new ConflictException('项目变更日志写入失败，请重试');
     });
     const [saved] = await this.db.select()
       .from(ticket).where(eq(ticket.id, id)).limit(1);
@@ -962,6 +1027,100 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       /* 通知留在 outbox，由重试机制补偿 */
     }
     return { success: true, projectId, revision: p.data.revision + 1 };
+  }
+
+  async change(id: string, input: unknown, user: string, roles: string[] = []) {
+    const body = projectChangeSchema.safeParse(input);
+    if (!body.success) throw new BadRequestException(body.error.issues[0]?.message ?? '变更参数不正确');
+    const [before] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    if (!before) throw new NotFoundException('工单不存在或已删除');
+    if (!before.projectId) throw new BadRequestException('本工单尚未关联项目，请先完成首次关联');
+    if ((before.deliveryRevision ?? 0) !== body.data.revision) throw new ConflictException('工单已更新，请刷新');
+    const permission = await this.changePermission(before, user, roles);
+    if (!permission.permitted) throw new ForbiddenException(permission.reason || '无项目变更权限');
+    if (await this.hasDebugExecutionData(this.db, before)) {
+      throw new BadRequestException('已有实际调试执行资料，不能变更项目');
+    }
+    const [project] = await this.base.batchGet('projects', [body.data.projectRecordId]);
+    const projectName = text(project?.fields['项目名称']);
+    if (!project || !projectName) throw new BadRequestException('项目档案不存在，请重新选择');
+    const [currentProject] = await this.db.select().from(serviceProject)
+      .where(eq(serviceProject.id, before.projectId));
+    if (currentProject?.source === 'target_base:' + body.data.projectRecordId) {
+      throw new BadRequestException('新项目不能与当前项目相同');
+    }
+    const hash = createHash('sha256').update('delivery:projects:' + body.data.projectRecordId).digest('hex');
+    const projectId = hash.slice(0, 8) + '-' + hash.slice(8, 12) + '-4' + hash.slice(13, 16) +
+      '-8' + hash.slice(17, 20) + '-' + hash.slice(20, 32);
+    let result: { success: boolean; projectId: string; revision: number } | null = null;
+    await this.db.transaction(async tx => {
+      const [row] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
+      if (!row || !row.projectId || (row.deliveryRevision ?? 0) !== body.data.revision) {
+        throw new ConflictException('工单已更新，请刷新');
+      }
+      const locked = await this.changePermission(row, user, roles);
+      if (!locked.permitted) throw new ForbiddenException(locked.reason || '无项目变更权限');
+      if (row.projectId === projectId) throw new BadRequestException('新项目不能与当前项目相同');
+      if (await this.hasDebugExecutionData(tx, row)) {
+        throw new BadRequestException('已有实际调试执行资料，不能变更项目');
+      }
+      const values = readDeliveryFieldValues(row.deliveryFields);
+      await tx.insert(serviceProject).values({
+        id: projectId,
+        projectNo: 'BASE-' + body.data.projectRecordId,
+        name: projectName,
+        address: text(project.fields['详细地址']),
+        province: text(project.fields['省']),
+        city: text(project.fields['市']),
+        district: text(project.fields['区／县']),
+        source: 'target_base:' + body.data.projectRecordId,
+        status: 'active',
+      }).onConflictDoUpdate({
+        target: serviceProject.id,
+        set: { name: projectName, address: text(project.fields['详细地址']), updatedAt: new Date() },
+      });
+      await tx.update(ticket).set({
+        projectId,
+        title: projectName + ' 交付服务',
+        deliveryFields: { ...values, subsystemIds: [], subsystemCounts: [] },
+        deliveryRevision: body.data.revision + 1,
+        updatedBy: user,
+        updatedAt: new Date(),
+      }).where(and(eq(ticket.id, id), eq(ticket.projectId, row.projectId), sql`COALESCE(${ticket.deliveryRevision}, 0) = ${body.data.revision}`));
+      const changedTickets = await tx.select({ id: ticket.id }).from(ticket)
+        .where(and(eq(ticket.id, id), eq(ticket.projectId, projectId)));
+      if (!changedTickets.length) throw new ConflictException('工单已更新，请刷新');
+      const [jobRecord] = await tx.select().from(sysParam)
+        .where(eq(sysParam.paramKey, key(id))).for('update');
+      if (jobRecord) {
+        const latest = JSON.parse(jobRecord.paramValue) as Job;
+        if (latest.state !== 'complete') throw new ConflictException('关联待办状态已变化，请刷新后重试');
+        const changed: Job = {
+          ...latest,
+          projectRecordId: body.data.projectRecordId,
+          changeSequence: (latest.changeSequence ?? 0) + 1,
+          changeReason: body.data.reason,
+        };
+        await tx.update(sysParam).set({
+          paramValue: JSON.stringify(changed), updatedBy: user, updatedAt: new Date(),
+        }).where(eq(sysParam.paramKey, key(id)));
+      }
+      await tx.insert(ticketLog).values({
+        ticketId: id,
+        action: 'project_association_changed',
+        operator: user,
+        content: JSON.stringify({
+          from: currentProject?.name ?? row.projectId,
+          to: projectName,
+          fromRecordId: currentProject?.source?.slice('target_base:'.length) ?? null,
+          toRecordId: body.data.projectRecordId,
+          reason: body.data.reason,
+          revision: body.data.revision + 1,
+        }),
+      });
+      result = { success: true, projectId, revision: body.data.revision + 1 };
+    });
+    return result;
   }
 
   /** 调试转派时若工单还未关联项目且待办仍由原办理人持有，把关联项目待办改派给新调试人员，
