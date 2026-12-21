@@ -137,7 +137,7 @@ export default function ProjectAssociationPage() {
           uniqueMatch?: ProjectChoice | null;
         }>(api + '/' + id + '/projects', { params: { keyword, cursor } })
       ).data,
-    enabled: !!q.data?.canComplete || (q.data?.canChange === true && !!q.data?.projectName),
+    enabled: !!q.data?.canComplete,
     retry: false,
   });
   useEffect(() => {
@@ -197,8 +197,6 @@ export default function ProjectAssociationPage() {
   const operatorRequired = q.data?.operatorRequired === true;
   const operatorEditable = (q.data?.canComplete === true && operatorRequired) || canEditOperator;
   const showOperatorField = operatorEditable && (!detail.data?.parkingContactId || !savedOperator);
-  const changeMode = !!q.data?.projectName;
-  const changeEditable = changeMode && q.data?.canChange === true;
   const saveOperator = async () => {
     if (!q.data || !canEditOperator || operatorSaving || sending.current) return;
     sending.current = true;
@@ -260,7 +258,7 @@ export default function ProjectAssociationPage() {
               <div className="flex min-w-0 flex-wrap items-center gap-2">
               <CardTitle className="min-w-0 text-xl leading-snug">
                 {q.data.gridAssociation
-                  ? operatorRequired ? '关联项目和调试准备' : '关联项目和子系统'
+                  ? operatorRequired ? '关联项目和调试准备' : '关联项目'
                   : '关联合同与项目'}
               </CardTitle>
               {!q.data.job ? (
@@ -288,14 +286,12 @@ export default function ProjectAssociationPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5 bg-background p-4 sm:p-6">
-            {(q.data.canComplete || (q.data.gridAssociation && q.data.projectRecordId)) && (
+            {q.data.canComplete && (
               <section aria-label="选择项目档案" className="rounded-xl border border-primary/15 bg-primary/[0.025] p-4 sm:p-5">
                 <SectionHeading
                   icon={FolderKanban}
                   title="项目档案"
-                  description={changeMode
-                    ? '当前项目和后续操作集中展示在这里。'
-                    : '选择后将把项目和合同信息回填到当前交付工单。'}
+                  description="选择后将把项目和合同信息回填到当前交付工单。"
                 />
                 {q.data.canComplete && (
                 <div className="space-y-2">
@@ -512,11 +508,11 @@ export default function ProjectAssociationPage() {
                 </Button>
               </div>
             ) : null}
-            {q.data.job?.state === 'complete' && !changeEditable ? (
+            {q.data.job?.state === 'complete' ? (
               <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <p>
-                {q.data.gridAssociation ? '项目已自动回填工单，请继续核对并保存子系统关联。' : '已关联并自动回填工单。'}
+                {q.data.gridAssociation ? '项目已关联，项目下的正式子系统已自动关联到工单。' : '已关联并自动回填工单。'}
                 </p>
               </div>
             ) : q.data.job?.state === 'voided' ? null : q.data.job == null ? null : q.data.canComplete ? (
@@ -556,10 +552,6 @@ export default function ProjectAssociationPage() {
                   </p>
                 </div>
               </>
-            ) : changeEditable ? (
-              <div className="rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
-                项目已关联，项目和子系统信息由系统自动维护。
-              </div>
             ) : (
               <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
                 <Users className="h-4 w-4 shrink-0" />
