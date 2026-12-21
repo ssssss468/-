@@ -27,7 +27,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardList,
-  FolderKanban,
   RefreshCw,
   Users,
   Wrench,
@@ -151,10 +150,14 @@ export default function ProjectAssociationPage() {
     retry: false,
   });
   useEffect(() => {
-    if (!chosen.current && list.data?.uniqueMatch && !choice) {
-      setChoice(list.data.uniqueMatch);
+    if (!chosen.current && !choice) {
+      if (q.data?.projectRecordId && q.data.projectName) {
+        setChoice({ id: q.data.projectRecordId, name: q.data.projectName });
+      } else if (list.data?.uniqueMatch) {
+        setChoice(list.data.uniqueMatch);
+      }
     }
-  }, [list.data?.uniqueMatch, choice]);
+  }, [list.data?.uniqueMatch, q.data?.projectName, q.data?.projectRecordId, choice]);
   const refreshAssociation = async () => {
     await Promise.all([
       cache.invalidateQueries({ queryKey: ['project-association', id] }),
@@ -209,6 +212,7 @@ export default function ProjectAssociationPage() {
   const showOperatorField = operatorEditable && (!detail.data?.parkingContactId || !savedOperator);
   const changeMode = !!q.data?.projectName;
   const changeEditable = changeMode && q.data?.canChange === true;
+  const projectEditable = q.data?.canComplete === true || changeEditable;
   const reasonTrimmed = reason.trim();
   const reasonValid = reasonTrimmed.length >= 1 && reasonTrimmed.length <= 500;
   const sameProject = !!q.data?.job?.projectRecordId && !!choice && choice.id === q.data.job.projectRecordId;
@@ -301,50 +305,24 @@ export default function ProjectAssociationPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5 bg-background p-4 sm:p-6">
-            {(q.data.canComplete || changeEditable || (q.data.gridAssociation && q.data.projectRecordId)) && (
-              <section aria-label="选择项目档案" className="rounded-xl border border-primary/15 bg-primary/[0.025] p-4 sm:p-5">
-                <SectionHeading
-                  icon={FolderKanban}
-                  title="项目档案"
-                  description={changeMode
-                    ? '当前项目和后续操作集中展示在这里。'
-                    : '选择后将把项目和合同信息回填到当前交付工单。'}
-                />
-                {changeMode && (
-                  <div className="mb-4 rounded-lg border bg-background/70 p-3 text-sm">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">当前项目</span>
-                      <Badge className={changeEditable
-                        ? 'border-transparent bg-emerald-100 text-emerald-700'
-                        : 'border-transparent bg-muted text-muted-foreground'}>
-                        {changeEditable ? '可变更' : '不可变更'}
-                      </Badge>
-                    </div>
-                    <p className="mt-2 break-words">{q.data.projectName}</p>
-                    {!changeEditable && (
-                      <p className="mt-2 text-muted-foreground">
-                        {q.data.changeLockedReason || '当前身份不可变更项目，请联系有权限的人员办理。'}
-                      </p>
-                    )}
-                  </div>
-                )}
-                {changeEditable && (
-                  <div className="mb-4 space-y-2 rounded-lg border bg-background/70 p-3 text-sm">
-                    <Label htmlFor="project-change-reason">变更原因（必填，1–500字）</Label>
-                    <Textarea id="project-change-reason" value={reason} maxLength={500}
-                      aria-invalid={reasonTouched && !reasonValid}
-                      placeholder="请填写本次项目变更原因"
-                      onChange={event => {
-                        setReason(event.target.value);
-                        setReasonTouched(true);
-                      }} />
-                    {reasonTouched && !reasonValid && <p role="alert" className="text-destructive">请填写变更原因，最多500字。</p>}
-                    {sameProject && <p role="alert" className="text-destructive">新项目不能与当前项目相同。</p>}
-                  </div>
-                )}
-                {(q.data.canComplete || changeEditable) && (
+            {changeEditable && (
+              <section aria-label="变更项目" className="rounded-xl border p-4 text-sm">
+                <Label htmlFor="project-change-reason">变更原因（必填，1–500字）</Label>
+                <Textarea id="project-change-reason" value={reason} maxLength={500}
+                  aria-invalid={reasonTouched && !reasonValid}
+                  placeholder="请填写本次项目变更原因"
+                  onChange={event => {
+                    setReason(event.target.value);
+                    setReasonTouched(true);
+                  }} />
+                {reasonTouched && !reasonValid && <p role="alert" className="text-destructive">请填写变更原因，最多500字。</p>}
+                {sameProject && <p role="alert" className="text-destructive">新项目不能与当前项目相同。</p>}
+              </section>
+            )}
+            {(q.data.projectName || projectEditable) && (
+              <section aria-label="项目名称" className="rounded-xl border border-primary/15 bg-primary/[0.025] p-4 sm:p-5">
                 <div className="space-y-2">
-                {!!list.data?.suggestions?.length && (
+                {projectEditable && !!list.data?.suggestions?.length && (
                   <div aria-label="关联项目建议" className="space-y-2 rounded-lg border p-3">
                     <p className="text-sm font-medium">
                       {list.data.suggestions.length === 1 ? '服务地址匹配到一个项目，已默认选中，请确认。' : '服务地址匹配到多个项目，请选择。'}
@@ -358,17 +336,18 @@ export default function ProjectAssociationPage() {
                     ))}
                   </div>
                 )}
-                <Label aria-label="项目档案项目名称">项目名称</Label>
+                <Label aria-label="项目名称">项目名称</Label>
                 <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
                   <PopoverTrigger asChild>
                     <Button
                       type="button"
                       variant="outline"
+                      disabled={!projectEditable}
                       className="h-auto min-h-11 w-full min-w-0 justify-between whitespace-normal text-left font-normal sm:min-h-9"
-                      aria-label="项目档案项目名称"
+                      aria-label="项目名称"
                     >
                       <span className="min-w-0 [overflow-wrap:anywhere]">
-                        {choice ? choice.name : '请选择项目档案中的项目'}
+                        {choice ? choice.name : '请选择关联项目'}
                       </span>
                       <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
                     </Button>
@@ -444,7 +423,7 @@ export default function ProjectAssociationPage() {
                   </PopoverContent>
                 </Popover>
                 {list.isError && <p role="alert">{getApiErrorMessage(list.error)}</p>}
-                <div className="flex flex-wrap gap-2 pt-1">
+                {projectEditable && <div className="flex flex-wrap gap-2 pt-1">
                   {q.data.gridAssociation ? (
                     <Button variant="outline" size="sm" disabled={busy || creating !== null}
                       onClick={() => setCreating('project')}>新建项目</Button>
@@ -457,8 +436,8 @@ export default function ProjectAssociationPage() {
                     <RefreshCw className="mr-1 h-3.5 w-3.5" />
                     刷新
                   </Button>
-                </div>
-                {q.data.gridAssociation && creating === 'project' && (
+                </div>}
+                {projectEditable && q.data.gridAssociation && creating === 'project' && (
                   <GridAssociationCreate key={`project-${id}`} ticketId={id!} revision={q.data.revision}
                     kind="project" serviceAddress={detail.data?.serviceAddress}
                     onCancel={() => setCreating(null)} onCreated={record => {
@@ -470,7 +449,6 @@ export default function ProjectAssociationPage() {
                     }} />
                 )}
                 </div>
-                )}
               </section>
             )}
             {showOperatorField && (
