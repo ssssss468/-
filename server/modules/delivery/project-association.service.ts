@@ -424,6 +424,11 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const [assignedPerson] = assigned ? await this.db.select().from(staff)
       .where(eq(staff.id, assigned)).limit(1) : [];
     const operatorRequired = !!r && r.dispatchMode !== 'none';
+    const canAssociateProject = !!job && job.state === 'pending' &&
+      (r?.status === 'pending_project' || (job.mode === 'grid-preparation' && r?.status === 'pending_dispatch')) &&
+      ((await this.member(job, user)) ||
+      (job.mode === 'grid-preparation' && roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role))) ||
+      await this.debugAssociationAccess(r, user));
     return {
       job,
       contractNo: c?.docNo,
@@ -449,10 +454,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       externalDebugProviderMode: isExternalDebugStaff(assignedPerson),
       canEditOperator: !!r && await this.canEditOperator(r, user,
         roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role))),
-      canComplete: !!job && job.state === 'pending' &&
-        (r?.status === 'pending_project' || (job.mode === 'grid-preparation' && r?.status === 'pending_dispatch')) &&
-        ((await this.member(job, user)) ||
-        (job.mode === 'grid-preparation' && roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)))),
+      canComplete: canAssociateProject,
     };
   }
   async saveOperator(id: string, input: unknown, user: string, manager: boolean) {

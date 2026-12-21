@@ -222,12 +222,12 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   <h3 className="font-semibold">调试执行情况</h3>
   {doc.parallelConstruction&&<p className="rounded bg-blue-50 p-3 text-sm text-blue-800">施工与调试可并行办理，施工进度不会锁定调试任务。</p>}
   {state.receiptAt ? <p className="text-sm text-emerald-700">调试回单已提交</p> :
-    doc.currentNode==='construction' ? <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">当前为施工环节，调试待施工完成后办理。</p> :
+    doc.currentNode==='construction'&&!doc.parallelConstruction ? <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">当前为施工环节，调试待施工完成后办理。</p> :
     !editable && <p className="text-sm text-muted-foreground">{doc.assistHoursStaffId&&!readOnly?'协助调试人员无需填写调试执行资料，请在客户端协助任务中登记执行工时。':'当前调试资料仅可查看。'}</p>}
   {(busy || mutation.isPending) && <p role="status" className="text-sm">{mutation.isPending ? '正在保存操作结果…' : '正在处理，请稍候…'}</p>}
   {mutation.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(mutation.error,'操作失败，请重试')}</p>}
   {doc.currentNode!=='construction'&&!state.receiptAt&&<p className="text-sm">节点状态：{getTicketStatusLabel(doc.status,'delivery','debugging')}</p>}
-  {readinessBlocked && doc.currentNode !== 'construction' && !state.receiptAt &&
+  {readinessBlocked && (doc.parallelConstruction || doc.currentNode !== 'construction') && !state.receiptAt &&
     <DebuggingReadinessNotice readiness={doc.readiness} busy={processing||query.isFetching} refresh={()=>void query.refetch()}/>}
   {missingPreparation.length>0 && editable && <section aria-label="调试准备待补项" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
     <p>调试准备待补齐：{missingPreparation.join('、')}。</p>

@@ -21,7 +21,7 @@ import DeliveryDebugAcceptance from './delivery/legacy/pages/m/DebuggingAcceptan
 import DeliveryArchives from './delivery/legacy/pages/archives/ArchivesPage';
 import DeliverySubsystems from './delivery/legacy/pages/subsystems/SubsystemsPage';
 import DeliveryLicenses from './delivery/legacy/pages/licenses/LicensePage';
-import { lazy, Suspense, type ReactElement } from 'react';
+import { Suspense, type ReactElement } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import NotFound from './pages/NotFound/NotFound';
 import ServiceCenterApp from './pages/service-center/ServiceCenterApp';
@@ -36,8 +36,6 @@ import DirectoryDetailPage from './pages/service-center/DirectoryDetailPage';
 import ProviderDetailPage from './pages/service-center/ProviderDetailPage';
 import { Navigate } from 'react-router-dom';
 import { Skeleton } from '@client/src/components/ui/skeleton';
-
-const PermissionAdminPage = lazy(() => import('@client/src/pages/service-center/PermissionAdminPage'));
 
 function PageFallback() {
   return (
@@ -90,7 +88,6 @@ const RoutesComponent = () => {
         <Route path="work-archive" element={<WorkArchivePage />} />
         <Route path="work-archive/:id" element={<WorkArchivePage />} />
         <Route path="permissions" element={<PermissionsPage />} />
-        <Route path="delivery/permission-admin" element={page(<PermissionAdminPage />)} />
         <Route path="projects" element={<RecordsPage projects />} />
         <Route path="projects/:id" element={<ProjectDetailPage />} />
         <Route path="responsibilities" element={<ResponsibilityLedgerPage />} />

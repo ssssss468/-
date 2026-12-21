@@ -16,6 +16,7 @@ import { useService } from './service-context';
 import { clauseValue, ContractResponsibilityCard, Fact, ResponsibilityBatchCard } from './ContractResponsibilityCards';
 import { useResponsibilityBatches, useResponsibilityClause, useResponsibilityContracts } from './use-contract-responsibilities';
 import './contract-responsibilities.css';
+import { OutboundDetails } from './ResponsibilityOutbounds';
 import CreateResponsibilityBatchDialog from './CreateResponsibilityBatchDialog';
 
 export default function ContractResponsibilitiesPanel({ projectId }: { projectId?: string }) {
@@ -38,6 +39,8 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
     .find((row: ContractResponsibilityGroup) => row.contractNo === selectedNo) ?? contracts.data?.items[0];
   const isUnassigned: boolean = Boolean((unassigned || !active) && contracts.data?.unassignedCount);
   const contractNo: string | undefined = isUnassigned ? undefined : active?.contractNo;
+  const [outbound, setOutbound] = useState<{ contractNo: string; number: string } | null>(null);
+  const openOutbound = (number: string) => { if (contractNo) setOutbound({ contractNo, number }); };
   const batches = useResponsibilityBatches({ ...query, projectId, contractNo,
     unassigned: isUnassigned, cursor: batchCursor, pageSize: 20 }, Boolean(contractNo || isUnassigned));
   const originalData = useResponsibilityClause(original?.id, projectId);
@@ -152,7 +155,7 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
             : <>
           <div className="responsibility-batch-list" data-ai-section-type="card-list">
             {batches.data?.items.map((row: BusinessRecord) =>
-              <ResponsibilityBatchCard key={row.id} row={row} />)}
+              <ResponsibilityBatchCard key={row.id} row={row} showContract={!contractNo} onOpenOutbound={contractNo ? openOutbound : undefined} />)}
           </div>
           {!batches.data?.items.length && <div className="empty-state">
             <ShieldCheck /><h3>{filtered ? '未查到符合条件的批次责任' : '该合同暂无批次服务责任'}</h3>
@@ -168,6 +171,7 @@ export default function ContractResponsibilitiesPanel({ projectId }: { projectId
           </>}
       </div>
     </div>}
+    {outbound && contractNo === outbound.contractNo && <OutboundDetails outboundNo={outbound.number} onClose={() => setOutbound(null)} />}
     {creating && <CreateResponsibilityBatchDialog group={creating} projectId={projectId}
       onClose={() => setCreating(null)} onSaved={() => { setCreating(null); setSaved(true); resetBatches(); }} />}
     <Dialog open={Boolean(original)} onOpenChange={(open: boolean) => { if (!open) setOriginal(null); }}>

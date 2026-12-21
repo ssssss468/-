@@ -5,7 +5,8 @@ import {Global, Module} from '@nestjs/common';
 import {ServiceCenterModule} from '../service-center/service-center.module';
 import {DeliveryDirectoryService} from './directory.service';
 import {DeliveryBaseReader} from './base-reader.service';
+import {ProjectManagerNotificationService} from './project-manager-notification.service';
 
 @Global()
-@Module({imports: [ServiceCenterModule], providers: [DebugTaskNotificationService, ConstructionTaskNotificationService, DeliveryBotService, DeliveryBaseReader, DeliveryDirectoryService], exports: [DebugTaskNotificationService, ConstructionTaskNotificationService, DeliveryBotService, DeliveryDirectoryService, DeliveryBaseReader]})
+@Module({imports: [ServiceCenterModule], providers: [DebugTaskNotificationService, ConstructionTaskNotificationService, DeliveryBotService, DeliveryBaseReader, DeliveryDirectoryService, ProjectManagerNotificationService], exports: [DebugTaskNotificationService, ConstructionTaskNotificationService, DeliveryBotService, DeliveryDirectoryService, DeliveryBaseReader, ProjectManagerNotificationService]})
 export class DeliveryDirectoryModule {}

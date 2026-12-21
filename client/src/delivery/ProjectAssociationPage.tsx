@@ -22,7 +22,16 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import { ChevronDown, RefreshCw } from 'lucide-react';
+import {
+  CheckCircle2,
+  ChevronDown,
+  ClipboardList,
+  FolderKanban,
+  Link2,
+  RefreshCw,
+  Users,
+  Wrench,
+} from 'lucide-react';
 import { getApiErrorMessage } from '@/lib/api-error';
 import SubsystemAssociationPanel from './legacy/components/SubsystemAssociationPanel';
 import { GridAssociationCreate } from './GridAssociationCreate';
@@ -30,6 +39,25 @@ import DeliveryArchivePicker from './DeliveryArchivePicker';
 import { type DeliveryNode } from '@shared/delivery-source/api.interface';
 type ProjectChoice = { id: string; name: string; address?: string };
 const api = '/api/delivery-migrated/project-association';
+const SectionHeading = ({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: typeof ClipboardList;
+  title: string;
+  description?: string;
+}) => (
+  <div className="mb-4 flex items-start gap-3">
+    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+      <Icon className="h-4 w-4" />
+    </div>
+    <div>
+      <h2 className="text-base font-semibold">{title}</h2>
+      {description ? <p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p> : null}
+    </div>
+  </div>
+);
 export function AssociationSettings() {
   return (
     <main className="space-y-4 p-4 [overflow-wrap:anywhere] sm:p-8">
@@ -201,8 +229,9 @@ export default function ProjectAssociationPage() {
     if (!operatorTouched) setOperatorInput(savedOperator);
   }, [operatorTouched, savedOperator]);
   return (
-    <main className="mx-auto min-w-0 max-w-3xl space-y-4 p-3 [overflow-wrap:anywhere] sm:p-6">
-      <Link className="text-primary text-sm" to="/delivery/tickets/delivery">
+    <main className="min-h-screen bg-muted/20">
+      <div className="mx-auto min-w-0 max-w-5xl space-y-5 p-3 [overflow-wrap:anywhere] sm:p-6 lg:p-8">
+      <Link className="inline-flex text-sm text-muted-foreground transition-colors hover:text-primary" to="/delivery/tickets/delivery">
         返回交付工单
       </Link>
       {q.isLoading ? (
@@ -219,8 +248,8 @@ export default function ProjectAssociationPage() {
           <Button variant="outline" onClick={() => void q.refetch()}>重试读取关联任务</Button>
         </div>
       ) : q.data ? (
-        <Card>
-          <CardHeader className="p-4 sm:p-6">
+        <Card className="overflow-hidden border-primary/15">
+          <CardHeader className="border-b border-card-border/70 bg-background p-4 sm:p-6">
             {q.data.gridAssociation && (
               <div className="mb-3 rounded-lg border bg-muted/40 p-4">
                 <p className="text-sm text-muted-foreground">服务地址</p>
@@ -229,8 +258,9 @@ export default function ProjectAssociationPage() {
                 </p>
               </div>
             )}
-            <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="min-w-0 text-lg leading-snug">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <CardTitle className="min-w-0 text-xl leading-snug">
                 {q.data.gridAssociation
                   ? operatorRequired ? '关联项目和调试准备' : '关联项目和子系统'
                   : '关联合同与项目'}
@@ -246,12 +276,28 @@ export default function ProjectAssociationPage() {
               ) : (
                 <Badge className="border-transparent bg-amber-100 text-amber-700">待关联项目</Badge>
               )}
+              </div>
+              {q.data.job?.state === 'complete' ? (
+                <div className="flex shrink-0 items-center gap-2 text-sm text-emerald-700">
+                  <CheckCircle2 className="h-4 w-4" />
+                  已完成回填
+                </div>
+              ) : null}
             </div>
-            <CardDescription>{q.data.ticketNo}</CardDescription>
+            <CardDescription className="flex flex-wrap gap-x-2 gap-y-1">
+              <span>工单号 {q.data.ticketNo}</span>
+              {q.data.job?.name ? <span>· 办理人 {q.data.job.name}</span> : null}
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-5 p-4 pt-0 sm:p-6 sm:pt-0">
+          <CardContent className="space-y-5 bg-background p-4 sm:p-6">
             {q.data.canComplete && (
-              <div className="space-y-2">
+              <section aria-label="选择项目档案" className="rounded-xl border border-primary/15 bg-primary/[0.025] p-4 sm:p-5">
+                <SectionHeading
+                  icon={FolderKanban}
+                  title="选择项目档案"
+                  description="选择后将把项目和合同信息回填到当前交付工单。"
+                />
+                <div className="space-y-2">
                 {!!list.data?.suggestions?.length && (
                   <div aria-label="关联项目建议" className="space-y-2 rounded-lg border p-3">
                     <p className="text-sm font-medium">
@@ -352,10 +398,11 @@ export default function ProjectAssociationPage() {
                   </PopoverContent>
                 </Popover>
                 {list.isError && <p role="alert">{getApiErrorMessage(list.error)}</p>}
-              </div>
+                </div>
+              </section>
             )}
             {q.data.canComplete && (
-              <div className="flex flex-wrap gap-2">
+              <div className="-mt-2 flex flex-wrap gap-2">
                 {q.data.gridAssociation ? (
                   <Button variant="outline" size="sm" disabled={busy || creating !== null}
                     onClick={() => setCreating('project')}>新建项目</Button>
@@ -382,7 +429,13 @@ export default function ProjectAssociationPage() {
                 }} />
             )}
             {operatorEditable && (
-              <section aria-label="运营/使用方" className="space-y-3 rounded-lg border p-4 text-sm">
+              <section aria-label="运营/使用方" className="rounded-xl border p-4 text-sm sm:p-5">
+                <SectionHeading
+                  icon={Users}
+                  title="运营 / 使用方"
+                  description={operatorRequired ? '这是当前关联流程的必填信息。' : '补充后会同步到项目关联资料。'}
+                />
+                <div className="space-y-3">
                 <>
                   <Label>
                     {q.data.canComplete && operatorRequired ? '运营/使用方（必填）' : '运营/使用方'}
@@ -424,6 +477,7 @@ export default function ProjectAssociationPage() {
                     {operatorError}
                   </p>
                 )}
+                </div>
               </section>
             )}
             <Collapsible open={ticketInfoOpen} onOpenChange={setTicketInfoOpen} className="rounded-lg border">
@@ -433,7 +487,10 @@ export default function ProjectAssociationPage() {
                   variant="ghost"
                   className="h-auto min-h-11 w-full justify-between whitespace-normal px-4 py-3 text-left"
                 >
-                  <span className="font-medium">工单信息</span>
+                  <span className="flex items-center gap-2 font-medium">
+                    <ClipboardList className="h-4 w-4 text-primary" />
+                    工单信息
+                  </span>
                   <ChevronDown
                     className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${ticketInfoOpen ? 'rotate-180' : ''}`}
                   />
@@ -451,14 +508,17 @@ export default function ProjectAssociationPage() {
               </CollapsibleContent>
             </Collapsible>
             {q.data.gridAssociation && q.data.projectRecordId && (
-              <section aria-label="已关联项目" className="space-y-2 rounded-lg border p-4 text-sm">
-                <h2 className="font-medium">已关联项目</h2>
-                <p>{q.data.projectName || q.data.projectRecordId}</p>
+              <section aria-label="已关联项目" className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-sm sm:p-5">
+                <SectionHeading icon={Link2} title="已关联项目" description="项目已写入当前工单，可继续核对子系统关联。" />
+                <p className="rounded-lg bg-background/80 px-3 py-2 font-medium">
+                  {q.data.projectName || q.data.projectRecordId}
+                </p>
               </section>
             )}
             {(q.data.job == null || q.data.gridAssociation || q.data.canAssociateSubsystems || q.data.subsystemLockedReason) && (
-              <section aria-label="关联子系统" className="space-y-3 rounded-lg border p-4 text-sm">
-                <h2 className="font-medium">关联子系统</h2>
+              <section aria-label="关联子系统" className="rounded-xl border p-4 text-sm sm:p-5">
+                <SectionHeading icon={Wrench} title="关联子系统" description="将项目档案中的子系统补充到当前交付范围。" />
+                <div className="space-y-3">
                 {!q.data.canAssociateSubsystems && q.data.subsystemLockedReason && (
                   <p className="text-muted-foreground">{q.data.subsystemLockedReason}</p>
                 )}
@@ -481,6 +541,7 @@ export default function ProjectAssociationPage() {
                 )}
                 <SubsystemAssociationPanel ticketId={id!} readOnly={!q.data.canAssociateSubsystems}
                   prepareMode createdReference={createdSubsystemId} createdName={createdSubsystemName} />
+                </div>
               </section>
             )}
             {q.data.job?.state === 'voided' ? (
@@ -516,9 +577,12 @@ export default function ProjectAssociationPage() {
               </div>
             ) : null}
             {q.data.job?.state === 'complete' ? (
-              <p className="text-sm text-muted-foreground">
+              <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <p>
                 {q.data.gridAssociation ? '项目已自动回填工单，请继续核对并保存子系统关联。' : '已关联并自动回填工单。'}
-              </p>
+                </p>
+              </div>
             ) : q.data.job?.state === 'voided' ? null : q.data.job == null ? null : q.data.canComplete ? (
               <>
                 <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
@@ -561,11 +625,15 @@ export default function ProjectAssociationPage() {
                 </div>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">请由指定办理人登录后完成关联。</p>
+              <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+                <Users className="h-4 w-4 shrink-0" />
+                请由指定办理人登录后完成关联。
+              </div>
             )}
           </CardContent>
         </Card>
       ) : null}
+      </div>
     </main>
   );
 }

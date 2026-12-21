@@ -37,6 +37,7 @@ import type {
 import { useService } from './service-context';
 import { LinkPicker } from './LinkPicker';
 import { ProjectCreationFields } from './ProjectCreationFields';
+import { fetchStaffRoleNames } from './delivery-permissions-api';
 export { LinkPicker } from './LinkPicker';
 
 export function display(record: BusinessRecord, field: string): string {
@@ -159,6 +160,12 @@ export default function RecordEditor({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [requestId] = useState(() => crypto.randomUUID());
+  const deliveryRoles = useQuery({
+    queryKey: ['staff-delivery-roles', record?.id],
+    queryFn: () => fetchStaffRoleNames(record!.id),
+    enabled: entity === 'staff' && Boolean(record?.id),
+    retry: false,
+  });
   const readOnly: boolean = Boolean(def.readOnly || !metadata.writesEnabled);
   const contactId = Array.isArray(values['联系人']) ? values['联系人'][0] : undefined;
   const originalContactId = Array.isArray(record?.values['联系人']) ? record.values['联系人'][0] : undefined;
@@ -357,6 +364,24 @@ export default function RecordEditor({
                 {def.fields.filter((f) => f.secondary).map(render)}
               </div>
             </details>
+          )}
+          {entity === 'staff' && record && (
+            <section className="editor-secondary-section" aria-label="交付角色">
+              <Label>交付角色</Label>
+              {deliveryRoles.isPending ? (
+                <div className="readonly-value">正在读取角色…</div>
+              ) : deliveryRoles.error ? (
+                <div className="readonly-value">角色暂时无法读取</div>
+              ) : deliveryRoles.data?.length ? (
+                <div className="flex flex-wrap gap-2">
+                  {deliveryRoles.data.map((role) => (
+                    <span key={role} className="status-pill active">{role}</span>
+                  ))}
+                </div>
+              ) : (
+                <div className="readonly-value">未分配交付角色</div>
+              )}
+            </section>
           )}
         </div>
         {error && (

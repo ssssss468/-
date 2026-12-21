@@ -12,7 +12,7 @@ const id='11111111-1111-4111-8111-111111111111',GROUP='oc_e105600e958196ceaf8395
 const privateConfig={userId:'1879439246345450',name:'苏柳方',email:'suliufang@akeparking.cn'},groupConfig={target:'group',chatId:GROUP,name:'艾服务｜项目关联群'};
 // In-memory fixture: conditions are compiled from the actual Drizzle predicates (equality only).
 function database(seed={}){
- const data={dly_ticket:[],dly_sys_param:[],dly_ticket_log:[],dly_contract:[],dly_service_project:[],dly_service_grid:[],dly_staff:[],...seed};let sequence=0;
+ const data={dly_ticket:[],dly_sys_param:[],dly_ticket_log:[],dly_contract:[],dly_service_project:[],dly_service_grid:[],dly_staff:[],dly_ticket_exec_record:[],...seed};let sequence=0;
  const dialect=new PgDialect();
  const matches=(row,predicate)=>{
   if(!predicate)return true;const q=dialect.sqlToQuery(predicate);
@@ -214,6 +214,22 @@ test('需施工需调试建单个人卡片不等施工派单，群配置不授�
  f.order.status='in_progress';f.order.currentNode='construction';
  await f.service.notify(id,'operator');
  assert.notEqual(jobOf(f).state,'voided');
+});
+
+test('项目负责人或内部调试人员进入关联页时可看到并办理项目和运营方字段',async()=>{
+ const f=await pendingAssociation({previousStaff:gridStaff,needConstruction:true});
+ const assigned={id:gridStaff,platformUserId:'debug-user',status:'active',employeeId:'debug-user'};
+ f.db.data.dly_staff[0]=assigned;
+ f.order.currentNode='debugging';
+ f.order.deliveryFields.projectManagerStaffId=otherStaff;
+ const parameter=f.db.data.dly_sys_param.find(row=>row.paramKey==='delivery-project-association:'+id);
+ const job=JSON.parse(parameter.paramValue);
+ job.gridStaffId=otherStaff;
+ parameter.paramValue=JSON.stringify(job);
+ const doc=await f.service.get(id,'debug-user',[]);
+ assert.equal(doc.canComplete,true);
+ assert.equal(doc.operatorRequired,true);
+ assert.equal(doc.canEditOperator,true);
 });
 
 test('网格项目列表在服务端限定本人网格，唯一地址建议不自动关联，多项不给默认项',async()=>{

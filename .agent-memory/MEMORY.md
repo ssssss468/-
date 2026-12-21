@@ -5,6 +5,7 @@
 - 现象：+release-create 报 400002552「分支落后于主分支，请先 Rebase」；且线上某轮发布的 commit 在本地分支历史里查不到（git cat-file 不存在）
 - 根因：仓库多 worktree 并发，同事改动在 origin/main 上；另一会话已把 main 合入 sprint/default 并提前 push 了 merge commit，但工作区还遗留 5 个未提交文件（新页面未 add、合并结果未落树），origin/sprint/default 与本地 HEAD 引用可能未同步刷新
 - 修复：`git fetch origin main` → 查 `git status` 找遗留 M/?? 文件 → 确认无冲突标记（grep <<<<<<<）→ type:check → git add 补齐提交 push → 重新 +release-create；线上发布 commit 不在分支历史时先查 `git ls-remote --heads origin` 找它实际所在分支
+- 补充（2026-12-21）：git merge 自动成功、无冲突标记 ≠ 合并正确，仍会有语义冲突——①两个并行分支向同一 interface 加同名字段（TS2300 Duplicate identifier，删无注释版）；②一侧重构 service 删了方法、另一侧仍调用（改迁移到新权限模型 resolveStaffIdByUserId+permissionsForStaff）；③同一 Injectable 被注册进两个 module（oxlint injectable-should-be-provided，留 @Global 的 DeliveryDirectoryModule 那份、删 TicketModule 本地重复，否则双实例双定时器）。合并后 type:check server+client 与 precommit lint 都要过再 push
 
 ## 飞书应用读 Base 报 91403 Forbidden
 

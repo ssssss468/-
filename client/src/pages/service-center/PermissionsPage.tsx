@@ -1,7 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import { administratorRole, adminSections, adminSectionNames, editableAdminSections, type AdminSection, type ConfigurableRole } from '../../../../shared/admin-access';
+import {
+  administratorRole,
+  adminSections,
+  adminSectionNames,
+  deliveryBuiltinRoles,
+  editableAdminSections,
+  type AdminSection,
+  type ConfigurableRole,
+} from '../../../../shared/admin-access';
+import { DELIVERY_PERMISSIONS } from '../../../../shared/delivery-source/permissions';
 import { Button } from '@/components/ui/button';
 import { getApiErrorMessage } from '@/lib/api-error';
 import './after-sales.css';
@@ -101,6 +110,20 @@ export default function PermissionsPage() {
       {roles.error && <p role="alert">{getApiErrorMessage(roles.error)}</p>}
       <p>{role === administratorRole ? '管理员可访问全部后台模块，并维护支持编辑的数据。' :
         '已授权模块：' + (roles.data?.find((item) => item.id === role)?.read.map((section) => adminSectionNames[section]).join('、') ?? '')}</p>
+      {deliveryBuiltinRoles.some((item) => item.id === role) && (
+        <div className="after-table-wrap">
+          <table className="after-table">
+            <thead><tr><th>交付工单权限</th><th>权限说明</th></tr></thead>
+            <tbody>{DELIVERY_PERMISSIONS.map((permission) => {
+              const granted = roles.data?.find((item) => item.id === role)?.deliveryPermissions?.includes(permission.code);
+              return <tr key={permission.code}>
+                <td>{permission.label}</td>
+                <td>{granted ? permission.description : '无权限'}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>
+      )}
       {creating && <form className="permission-form" onSubmit={createRole}>
         <label htmlFor="new-role-name">角色名称</label>
         <input id="new-role-name" value={roleName} maxLength={40} onChange={(event) => setRoleName(event.target.value)} />

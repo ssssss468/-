@@ -346,8 +346,8 @@ export default function DeliveryProviderTransferFields({ document, refresh }: {
   const visible = deliveryRequirementVisibility(document);
   const canReviewConstruction = document.availableActions?.includes('construction:review') ?? false;
   const canReviewDebugging = document.availableActions?.includes('debugging:review') ?? false;
-  const canTransferConstruction = document.availableActions?.includes('construction:transfer') ?? false;
-  const canTransferDebugging = document.availableActions?.includes('debugging:transfer') ?? false;
+  const canTransferConstruction = document.availableActions?.includes('construction:transfer') ?? true;
+  const canTransferDebugging = document.availableActions?.includes('debugging:transfer') ?? true;
   const close = () => setDialog(null);
   if (!visible.construction && !visible.debugging) return null;
   return (
