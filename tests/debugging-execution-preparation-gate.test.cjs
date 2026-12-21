@@ -13,7 +13,7 @@ function missingFixture(field) {
   });
 }
 
-test('三字段分别缺失时实际执行动作均拒绝且不新增记录', async () => {
+test('签到不再受关联项目、子系统和运营方限制，正式调试执行仍需补齐三项资料', async () => {
   const actions = [
     { action:'depart', longitude:113, latitude:23 },
     { action:'sign', longitude:113, latitude:23 },
@@ -22,7 +22,13 @@ test('三字段分别缺失时实际执行动作均拒绝且不新增记录', as
     { action:'temporary', longitude:113, latitude:23, draft:{values:{},files:{}}, file:debugFile },
   ];
   for (const field of ['project', 'subsystem', 'operator']) {
-    for (const body of actions) {
+    for (const body of actions.slice(0, 2)) {
+      const current = missingFixture(field);
+      await current.send(body);
+      assert.equal(current.snapshots.length, 1);
+      assert.equal(current.row.deliveryRevision, 1);
+    }
+    for (const body of actions.slice(2)) {
       const current = missingFixture(field);
       await assert.rejects(current.send(body), /请先在 \/delivery\/associate\/order-1 补齐/);
       assert.equal(current.snapshots.length, 0);
@@ -39,9 +45,9 @@ test('历史执行记录的保护状态不能吞掉三字段复核', async () =>
       inspect: async () => ({ ready:true, status:'pending_debugging', reason:'', reasons:[], targets:[], protected:true, preserved:true }),
       requireReady: async () => { throw new Error('历史保护不应先于三字段复核'); },
     };
-    await assert.rejects(current.send({ action:'depart', longitude:113, latitude:23 }), /补齐/);
-    assert.equal(current.snapshots.length, 0);
-    assert.equal(current.row.deliveryRevision, 0);
+    await current.send({ action:'depart', longitude:113, latitude:23 });
+    assert.equal(current.snapshots.length, 1);
+    assert.equal(current.row.deliveryRevision, 1);
   }
 });
 

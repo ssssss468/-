@@ -7,3 +7,9 @@ export const associationGroupConfigSchema = z
   })
   .strict();
 export type AssociationGroupConfig = z.infer<typeof associationGroupConfigSchema>;
+export const projectChangeSchema = z.object({
+  projectRecordId: z.string().regex(/^rec[a-zA-Z0-9]+$/, '请选择项目档案中的项目'),
+  revision: z.number().int().nonnegative(),
+  reason: z.string().trim().min(1, '请填写变更原因').max(500, '变更原因最多500字'),
+}).strict();
+export type ProjectChangeInput = z.infer<typeof projectChangeSchema>;

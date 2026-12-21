@@ -44,11 +44,18 @@ export type ExternalDebugTransfer = {
 type Job = {
   ticketId: string; staffId: string; operator: string;
   /** 缺省为调试服务商任务通知；assist = 协助调试服务商通知（同一张卡片通道，仅文案不同）。 */
-  kind?: 'assist' | 'reassign' | 'external-transfer' | 'assist-dispatch' | 'construction-transfer' | 'debug-info';
+  kind?: 'assist' | 'reassign' | 'external-transfer' | 'assist-dispatch' | 'construction-transfer' | 'debug-info' | 'project-change';
   dispatch?: { requestId: string; assigneeName?: string };
   transfer?: ExternalDebugTransfer;
   /** 补发序号：首次通知缺省（视为 0），转派通知每次补发加 1；参与消息 uuid 计算，保证补发卡片不被飞书按 uuid 去重吞掉。 */
   seq?: number;
+  /** 项目变更通知：oldStaffId 为待作废的旧责任人；changeSequence 来自关联待办，保证 A→B→A 不重复轰炸。 */
+  oldStaffId?: string;
+  changeSequence?: number;
+  changeReason?: string;
+  oldProjectName?: string;
+  newProjectName?: string;
+  changeVoided?: boolean;
   state: 'pending' | 'sending' | 'sent' | 'failed' | 'cancelled' | 'completed';
   target?: 'personal' | 'group';
   attempts: number; nextAttemptAt?: string; messageId?: string; error?: string;
@@ -148,6 +155,48 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     const staffId = values.debugStaffId || (row.currentNode === 'debugging' ? row.handlerStaffId ?? '' : '');
     if (!staffId) return false;
     await this.enqueueExecution(this.db, id, staffId, operator, row.deliveryRevision ?? 0);
+    await this.deliver(id);
+    return true;
+  }
+
+  async notifyProjectChanged(id: string, operator: string, change: {
+    changeSequence: number; changeReason: string;
+    oldProjectName: string; newProjectName: string; oldStaffId?: string;
+  }) {
+    const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    if (!row || row.ticketType !== 'delivery') return false;
+    const values = readDeliveryFieldValues(row.deliveryFields);
+    const needsDebug = row.dispatchMode !== 'none';
+    const expectedStaffId = needsDebug ? values.debugStaffId || values.projectManagerStaffId : values.projectManagerStaffId;
+    const [person] = expectedStaffId
+      ? await this.db.select().from(staff).where(eq(staff.id, expectedStaffId))
+      : [];
+    const currentAssociationStaffId = needsDebug
+      ? values.debugStaffId || values.projectManagerStaffId
+      : values.projectManagerStaffId;
+    const oldPerson = change.oldStaffId && change.oldStaffId !== currentAssociationStaffId
+      ? (await this.db.select().from(staff).where(eq(staff.id, change.oldStaffId)))[0]
+      : undefined;
+    const externalNewReceiver = !!(person && isExternalDebugStaff(person));
+    const oldStaffId = oldPerson?.id;
+    const job: Job = {
+      ticketId: id,
+      staffId: externalNewReceiver ? values.projectManagerStaffId : expectedStaffId ?? '',
+      oldStaffId,
+      operator,
+      kind: 'project-change',
+      changeSequence: change.changeSequence,
+      changeReason: change.changeReason,
+      oldProjectName: change.oldProjectName,
+      newProjectName: change.newProjectName,
+      state: 'pending',
+      attempts: 0,
+      target: 'personal',
+    };
+    const paramKey = this.projectChangeKey(id, change.changeSequence);
+    const paramValue = JSON.stringify(job);
+    await this.db.insert(sysParam).values({ paramKey, paramValue, createdBy: operator })
+      .onConflictDoNothing();
     await this.deliver(id);
     return true;
   }
@@ -333,6 +382,9 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
   async deliver(id: string) {
     try { await this.deliverPending(id); } catch { /* The transactional outbox remains retryable. */ }
   }
+  private projectChangeKey(id: string, changeSequence: number) {
+    return prefix + id + ':project-change:' + changeSequence;
+  }
   private async deliverPending(id: string) {
     const rows = await this.db.select().from(sysParam).where(
       sql`${sysParam.paramKey} LIKE ${prefix + id + ':%'}`,
@@ -369,6 +421,47 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     if (target) await this.enqueuePreparation(this.db, row.id, target, job.operator, (row.deliveryRevision ?? 0) + 1);
     await this.deliver(row.id);
   }
+  private async voidOldPreparationCard(row: typeof ticket.$inferSelect, job: Job) {
+    const paramKey = 'delivery-project-association:' + row.id;
+    const [association] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, paramKey));
+    if (!association) return;
+    const originalParamValue = association.paramValue;
+    const oldJob = JSON.parse(association.paramValue) as {
+      messageId?: string; state?: string; changeVoided?: boolean;
+    };
+    if (!oldJob.messageId || oldJob.state === 'voided' || oldJob.changeVoided) return;
+    await this.bot.updateCard(oldJob.messageId, {
+      header: { template: 'grey', title: { tag: 'plain_text', content: '交付工单：关联/准备待办已作废' } },
+      elements: [
+        { tag: 'div', text: { tag: 'plain_text', content:
+          '工单号：' + row.ticketNo + '\n项目已由「' + (job.oldProjectName ?? '') + '」变更为「' +
+          (job.newProjectName ?? '') + '」，原待办不再适用。' } },
+      ],
+    });
+    const voided = { ...oldJob, changeVoided: true };
+    association.paramValue = JSON.stringify(voided);
+    const saved = await this.db.update(sysParam).set({ paramValue: association.paramValue, updatedAt: new Date() })
+      .where(and(eq(sysParam.paramKey, paramKey), eq(sysParam.paramValue, originalParamValue))).returning({ id: sysParam.id });
+    if (!saved.length) association.paramValue = JSON.stringify(oldJob);
+  }
+  private async refreshSentCards(row: typeof ticket.$inferSelect) {
+    const rows = await this.db.select().from(sysParam).where(
+      sql`${sysParam.paramKey} LIKE ${'delivery-debug-notification:' + row.id + ':%'} OR ${sysParam.paramKey} LIKE ${'delivery-construction-notification:' + row.id + ':%'}`,
+    );
+    for (const record of rows) {
+      const job = JSON.parse(record.paramValue) as Job;
+      if (job.state !== 'sent' || !job.messageId) continue;
+      const preparation = job.kind === 'debug-info';
+      await this.bot.updateCard(job.messageId, {
+        config: { wide_screen_mode: true },
+        header: { template: 'blue', title: { tag: 'plain_text', content: preparation ? '交付工单：请补齐调试准备信息' : '交付工单：任务信息已更新' } },
+        elements: [
+          { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + '\n项目已变更，请以最新项目信息办理。' } },
+          cardEntry(preparation ? '继续关联' : '查看执行工单', preparation ? debugAssociationUrl(row.id) : debugExecutionUrl(row.id)),
+        ],
+      });
+    }
+  }
   /** 飞书按 uuid 对消息去重：首次通知（seq 缺省）的 uuid 与历史完全一致，补发（seq>0）把序号拼入计算，保证每次补发都是新消息。 */
   private uuid(prefix: string, job: Job, paramKey: string) {
     const identity = job.dispatch?.requestId ?? job.transfer?.requestId ?? job.seq;
@@ -385,8 +478,23 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     try {
       const [row] = await this.db.select().from(ticket).where(eq(ticket.id, job.ticketId));
       const current = readDeliveryFieldValues(row?.deliveryFields);
+      if (job.kind === 'project-change' && row) {
+        const [association] = await this.db.select().from(sysParam)
+          .where(eq(sysParam.paramKey, 'delivery-project-association:' + row.id));
+        const associationJob = association ? JSON.parse(association.paramValue) as Job : null;
+        if (!associationJob || associationJob.changeSequence !== job.changeSequence) {
+          job.state = 'cancelled';
+        }
+      }
       const isConstructionTransfer = job.kind === 'construction-transfer';
-      const expectedStaffId = job.kind === 'assist'
+      if (job.kind === 'project-change' && job.state === 'cancelled') {
+        await this.db.update(sysParam).set({ paramValue: JSON.stringify(job), updatedAt: new Date() })
+          .where(and(eq(sysParam.paramKey, paramKey), eq(sysParam.paramValue, leased)));
+        return;
+      }
+      const expectedStaffId = job.kind === 'project-change'
+        ? job.staffId
+        : job.kind === 'assist'
         ? current.assistDebugStaffId
         : isConstructionTransfer
           ? current.constructionStaffId
@@ -395,11 +503,12 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
       const pendingProjectTransfer = row?.ticketType === 'delivery' && row.status === 'pending_project' &&
         row.dispatchMode !== 'none' && (job.kind === 'reassign' || job.kind === 'external-transfer');
       const pendingPreparationCard = job.kind === 'debug-info';
+      const projectChangeCard = job.kind === 'project-change';
       // 协助调试任务只认工单当前的协助调试服务商；改派后旧任务取消。
       const isAssist = job.kind === 'assist' || job.kind === 'assist-dispatch';
       const invalid = isAssist
         ? (!row || !!assistBlockedReason(row))
-          : (!row || (!(pendingProjectTransfer || pendingPreparationCard) && (row.ticketType !== 'delivery' ||
+          : (!row || (!(pendingProjectTransfer || pendingPreparationCard || projectChangeCard) && (row.ticketType !== 'delivery' ||
           (isConstructionTransfer
             ? (row.currentNode !== 'construction' ||
               !['pending_dispatch','pending_construction','pending_accept','accepted','appointed','in_progress'].includes(row.status))
@@ -479,6 +588,31 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
           job.messageId = result.message_id;
           delete job.error;
         }
+      } else if (job.kind === 'project-change') {
+        const [person] = job.staffId
+          ? await this.db.select().from(staff).where(eq(staff.id, job.staffId))
+          : [];
+        if (!person || person.status !== 'active' || !person.platformUserId) {
+          throw new Error('项目变更通知责任人飞书账号未绑定，通知待重试');
+        }
+        const [receiver] = await this.auth.getBatchLarkUserIds([person.platformUserId]);
+        if (!receiver) throw new Error('项目变更通知责任人飞书身份未匹配，通知待重试');
+        const result = await this.bot.associationCard(receiver, {
+          config: { wide_screen_mode: true },
+          header: { template: 'blue', title: { tag: 'plain_text', content: '交付工单：项目已变更' } },
+          elements: [
+            { tag: 'div', text: { tag: 'plain_text', content:
+              '工单号：' + row.ticketNo +
+              '\n新项目：' + (job.newProjectName ?? row.projectId) +
+              '\n原项目：' + (job.oldProjectName ?? '') +
+              '\n变更原因：' + (job.changeReason ?? '') +
+              '\n请按新项目办理后续事项。' } },
+            cardEntry('办理入口', isConstructionTransfer ? constructionExecutionUrl(row.id) : debugExecutionUrl(row.id)),
+          ],
+        }, this.uuid('project-change-', job, paramKey), 'user_id');
+        if (job.oldStaffId) await this.voidOldPreparationCard(row, job);
+        await this.refreshSentCards(row);
+        job.state = 'sent'; job.target = 'personal'; job.messageId = result.message_id; delete job.error;
       } else {
         const [person] = await this.db.select().from(staff).where(eq(staff.id, job.staffId));
         if (!person || person.status !== 'active') {

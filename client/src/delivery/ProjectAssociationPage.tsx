@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
+import { Textarea } from '@/components/ui/textarea';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
   Card,
@@ -83,6 +84,8 @@ export default function ProjectAssociationPage() {
   const [operatorSaving, setOperatorSaving] = useState(false);
   const [operatorError, setOperatorError] = useState('');
   const [ticketInfoOpen, setTicketInfoOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [reasonTouched, setReasonTouched] = useState(false);
   const sending = useRef(false);
   const chosen = useRef(false);
   const [creating, setCreating] = useState<'project' | 'subsystem' | null>(null);
@@ -99,6 +102,8 @@ export default function ProjectAssociationPage() {
     setOperatorInput('');
     setOperatorTouched(false);
     setOperatorError('');
+    setReason('');
+    setReasonTouched(false);
     chosen.current = false;
   }, [id]);
   const q = useQuery({
@@ -106,12 +111,14 @@ export default function ProjectAssociationPage() {
     queryFn: async () =>
       (
         await http.get<{
-          job: { state: string; name: string; card: string; cardError?: string; voidReason?: string } | null;
+          job: { state: string; name: string; card: string; cardError?: string; voidReason?: string; projectRecordId?: string | null } | null;
           contractNo?: string;
           contractName?: string;
           ticketNo: string;
           revision: number;
           canComplete: boolean;
+          canChange?: boolean;
+          changeLockedReason?: string;
           canRetry: boolean;
           gridAssociation?: boolean;
           projectRecordId?: string;
@@ -141,7 +148,7 @@ export default function ProjectAssociationPage() {
           uniqueMatch?: ProjectChoice | null;
         }>(api + '/' + id + '/projects', { params: { keyword, cursor } })
       ).data,
-    enabled: !!q.data?.canComplete,
+    enabled: !!q.data?.canComplete || (q.data?.canChange === true && !!q.data?.projectName),
     retry: false,
   });
   useEffect(() => {
@@ -199,6 +206,11 @@ export default function ProjectAssociationPage() {
   const externalDebugProviderMode = q.data?.externalDebugProviderMode === true;
   const operatorRequired = q.data?.operatorRequired === true;
   const operatorEditable = (q.data?.canComplete === true && operatorRequired) || canEditOperator;
+  const changeMode = !!q.data?.projectName;
+  const changeEditable = changeMode && q.data?.canChange === true;
+  const reasonTrimmed = reason.trim();
+  const reasonValid = reasonTrimmed.length >= 1 && reasonTrimmed.length <= 500;
+  const sameProject = !!q.data?.job?.projectRecordId && !!choice && choice.id === q.data.job.projectRecordId;
   const saveOperator = async () => {
     if (!q.data || !canEditOperator || operatorSaving || sending.current) return;
     sending.current = true;
@@ -250,14 +262,12 @@ export default function ProjectAssociationPage() {
       ) : q.data ? (
         <Card className="overflow-hidden border-primary/15">
           <CardHeader className="border-b border-card-border/70 bg-background p-4 sm:p-6">
-            {q.data.gridAssociation && (
-              <div className="mb-3 rounded-lg border bg-muted/40 p-4">
+            <div aria-label="服务地址" className="mb-3 rounded-lg border bg-muted/40 p-4">
                 <p className="text-sm text-muted-foreground">服务地址</p>
                 <p className="mt-1 break-words font-medium">
                   {detail.isLoading ? '正在读取服务地址…' : detail.data?.serviceAddress || '服务地址暂不可用'}
                 </p>
-              </div>
-            )}
+            </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
               <CardTitle className="min-w-0 text-xl leading-snug">
@@ -290,7 +300,39 @@ export default function ProjectAssociationPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5 bg-background p-4 sm:p-6">
-            {q.data.canComplete && (
+            {changeMode && (
+              <section aria-label="项目变更状态" className="rounded-xl border p-4 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-medium">当前项目</h2>
+                  <Badge className={changeEditable
+                    ? 'border-transparent bg-emerald-100 text-emerald-700'
+                    : 'border-transparent bg-muted text-muted-foreground'}>
+                    {changeEditable ? '可变更' : '不可变更'}
+                  </Badge>
+                </div>
+                <p className="mt-2">{q.data.projectName}</p>
+                <p className="mt-2 text-muted-foreground">
+                  {changeEditable
+                    ? '你可以选择新的项目档案并填写变更原因。'
+                    : (q.data.changeLockedReason || '当前身份不可变更项目，请联系有权限的人员办理。')}
+                </p>
+              </section>
+            )}
+            {changeEditable && (
+              <section aria-label="变更项目" className="rounded-xl border p-4 text-sm">
+                <Label htmlFor="project-change-reason">变更原因（必填，1–500字）</Label>
+                <Textarea id="project-change-reason" value={reason} maxLength={500}
+                  aria-invalid={reasonTouched && !reasonValid}
+                  placeholder="请填写本次项目变更原因"
+                  onChange={event => {
+                    setReason(event.target.value);
+                    setReasonTouched(true);
+                  }} />
+                {reasonTouched && !reasonValid && <p role="alert" className="text-destructive">请填写变更原因，最多500字。</p>}
+                {sameProject && <p role="alert" className="text-destructive">新项目不能与当前项目相同。</p>}
+              </section>
+            )}
+            {(q.data.canComplete || changeEditable) && (
               <section aria-label="选择项目档案" className="rounded-xl border border-primary/15 bg-primary/[0.025] p-4 sm:p-5">
                 <SectionHeading
                   icon={FolderKanban}
@@ -401,7 +443,7 @@ export default function ProjectAssociationPage() {
                 </div>
               </section>
             )}
-            {q.data.canComplete && (
+            {(q.data.canComplete || changeEditable) && (
               <div className="-mt-2 flex flex-wrap gap-2">
                 {q.data.gridAssociation ? (
                   <Button variant="outline" size="sm" disabled={busy || creating !== null}
@@ -417,7 +459,7 @@ export default function ProjectAssociationPage() {
                 </Button>
               </div>
             )}
-            {q.data.gridAssociation && creating === 'project' && (
+            {q.data.gridAssociation && (q.data.canComplete || changeEditable) && creating === 'project' && (
               <GridAssociationCreate key={`project-${id}`} ticketId={id!} revision={q.data.revision}
                 kind="project" serviceAddress={detail.data?.serviceAddress}
                 onCancel={() => setCreating(null)} onCreated={record => {
@@ -576,7 +618,7 @@ export default function ProjectAssociationPage() {
                 </Button>
               </div>
             ) : null}
-            {q.data.job?.state === 'complete' ? (
+            {q.data.job?.state === 'complete' && !changeEditable ? (
               <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <p>
@@ -624,6 +666,40 @@ export default function ProjectAssociationPage() {
                   </p>
                 </div>
               </>
+            ) : changeEditable ? (
+              <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
+                <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9"
+                  disabled={!choice || sameProject || !reasonValid || busy || creating !== null}
+                  onClick={async () => {
+                    if (!choice || sameProject || !reasonValid || sending.current) return;
+                    sending.current = true;
+                    setBusy(true);
+                    setMessage('');
+                    try {
+                      await http.post(api + '/' + id + '/change', {
+                        projectRecordId: choice.id,
+                        revision: q.data.revision,
+                        reason: reasonTrimmed,
+                      });
+                      setMessage('项目已变更，工单资料已同步');
+                      await refreshAssociation();
+                    } catch (error) {
+                      const status = (error as { response?: { status?: number } }).response?.status;
+                      if (status === 409) {
+                        await refreshAssociation();
+                        setMessage('工单已更新，已读取最新资料并保留你的选择，请核对后重新提交。');
+                      } else {
+                        setMessage(getApiErrorMessage(error));
+                      }
+                    } finally {
+                      sending.current = false;
+                      setBusy(false);
+                    }
+                  }}>
+                  确认变更项目
+                </Button>
+                <p role="status" className="text-sm text-muted-foreground">{message}</p>
+              </div>
             ) : (
               <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
                 <Users className="h-4 w-4 shrink-0" />

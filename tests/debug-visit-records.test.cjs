@@ -65,6 +65,13 @@ test('review return retains past saves; receipt only permits travel, reviewer an
  await assert.rejects(f.get('other'),/仅本工单/);assert.equal(f.state.visits[0].staffId,worker);
 });
 
+test('已有客户评价二维码时可跳过前置调试任务直接提交客户评价',async()=>{
+ const f=fixture({debugMode:'onsite',needConstruction:false,state:{appointmentAt:now,customerToken:'prebuilt-token'}});
+ const result=await f.service.customer(f.row.id,'prebuilt-token','customer');
+ assert.ok(result.receivedAt);
+ assert.ok(f.state.customerAt);
+});
+
 test('concurrent matching deliveries append once; two distinct saves on one revision preserve the winner',async()=>{
  const f=fixture({needConstruction:false}),command={...save('同次'),revision:0};
  await Promise.all([f.send(command),f.send(command)]);
