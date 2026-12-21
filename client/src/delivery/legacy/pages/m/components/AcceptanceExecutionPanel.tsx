@@ -109,11 +109,11 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
       {doc.hasDraft && '当前显示的是已暂存的修改。'}
     </p>}
     <div className="acceptance-files space-y-3"><h4 className="acceptance-label">验收附件 <span className="text-destructive">*</span></h4>
-      {files.map((file, index) => <div className="acceptance-file" key={file.filePath}>
+      <div className="acceptance-file-grid">{files.map((file, index) => <div className="acceptance-file" key={file.filePath}>
         <span className="acceptance-file-icon"><FileText size={20} aria-hidden/></span>
         <div className="acceptance-file-content"><TicketAttachment url={file.url} name={file.name}/></div>
         {editable && <Button type="button" variant="ghost" className="acceptance-remove" aria-label={'移除附件 ' + file.name} disabled={disabled} onClick={() => setFiles(old => old.filter((_, position) => position !== index))}>移除</Button>}
-      </div>)}
+      </div>)}</div>
       {editable && <label className="acceptance-upload">
       <Upload size={20} aria-hidden/><span>{uploading ? '正在上传…' : '上传验收附件'}</span><span className="acceptance-upload-hint">支持多选，最多30份</span>
       <Input aria-label="上传验收附件" type="file" multiple disabled={disabled} onChange={async event => {

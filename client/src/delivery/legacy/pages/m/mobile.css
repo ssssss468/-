@@ -30,6 +30,47 @@
   gap: 8px;
 }
 
+.delivery-mobile .ticket-attachment-grid {
+  align-items: stretch;
+}
+
+.delivery-mobile .ticket-attachment-grid > * {
+  min-width: 0;
+}
+
+.delivery-mobile .ticket-attachment {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.delivery-mobile .ticket-attachment-preview {
+  width: 100%;
+  height: 112px;
+  object-fit: cover;
+}
+
+.delivery-mobile .ticket-attachment-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.delivery-mobile .ticket-attachment-file {
+  min-height: 44px;
+  justify-content: center;
+  padding: 6px 4px;
+  border-radius: 6px;
+  background: #f5f8fc;
+}
+
 .delivery-mobile input[type="file"] {
   width: 100%;
   min-width: 0;
@@ -48,6 +89,65 @@
   background: #f4f6f9;
   min-height: 100dvh;
   padding-top: 8px;
+}
+
+.delivery-review-header {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: linear-gradient(135deg, #eff6ff, #f8fafc);
+}
+
+.delivery-review-header h1 {
+  margin-top: 4px;
+}
+
+.delivery-review-header p:first-child {
+  margin-bottom: 0;
+}
+
+.delivery-review-header p:last-child {
+  margin-bottom: 0;
+}
+
+.construction-review-card {
+  padding: 16px;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  background: #f8fbff;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+}
+
+.construction-review-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.construction-review-status {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.construction-review-status.pending {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.construction-review-status.approved {
+  color: #047857;
+  background: #d1fae5;
+}
+
+.construction-review-status.rejected {
+  color: #b91c1c;
+  background: #fee2e2;
 }
 
 .work-page {

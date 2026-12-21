@@ -2,6 +2,7 @@ import { appendArrival } from '@shared/delivery-source/arrival-time';
 import {Optional,ForbiddenException} from '@nestjs/common';
 import {z} from 'zod';
 import {ConstructionReviewNotificationsService} from './construction-review-notifications.service';
+import {ProjectManagerNotificationService} from '../../../project-manager-notification.service';
 import {resolveCheckinAddress} from './amap-checkin-address';
 import {constructionSubmitErrors} from '@shared/delivery-source/task-submit-validation';
 import { AcceptanceExecutionService } from './acceptance-execution.service';
@@ -26,6 +27,7 @@ import {
   type ConstructionState,
   type CustomerAcceptanceView,
 } from '@shared/delivery-source/api.interface';
+import { debuggingState } from '@shared/delivery-source/debugging-execution';
 import { ticket, ticketExecRecord, ticketLog, sysParam } from '../../database/schema';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
@@ -58,6 +60,7 @@ export class ConstructionExecutionService {
     private readonly briefing: BriefingService,
     private readonly acceptance: AcceptanceExecutionService,
     private readonly budget: ConstructionBudgetService,
+    private readonly managerNotifications: ProjectManagerNotificationService,
     @Optional() private readonly reviews?:ConstructionReviewNotificationsService,
     @Optional() private readonly readiness?: DebugReadinessService,
   ) {}
@@ -66,6 +69,17 @@ export class ConstructionExecutionService {
     const parsed = constructionStateSchema.safeParse(row.constructionExecution ?? {});
     if (!parsed.success) throw new BadRequestException('施工执行资料格式不正确，请联系管理员');
     return parsed.data;
+  }
+  private async debuggingCompleted(id: string, fields: Awaited<ReturnType<DeliveryFieldsService['get']>>): Promise<boolean> {
+    if (!['onsite', 'remote'].includes(fields.debugMode ?? '')) return true;
+    const rows = await this.db.select({ payload: ticketExecRecord.executionPayload })
+      .from(ticketExecRecord)
+      .where(and(eq(ticketExecRecord.ticketId, id), eq(ticketExecRecord.procedureName, '调试执行快照')))
+      .orderBy(sql`${ticketExecRecord.happenedAt} desc`, sql`${ticketExecRecord.id} desc`)
+      .limit(1);
+    const state = debuggingState.safeParse((rows[0]?.payload as Record<string, unknown> | undefined)?.debugging ?? {});
+    if (!state.success || !state.data.receiptAt || (state.data.reviewRequired && state.data.reviewResult !== 'approved')) return false;
+    return !!state.data.customerAt || ['offline_ours', 'none'].includes(fields.source.acceptanceRequirement ?? '');
   }
   async get(id: string): Promise<ConstructionDocument> {
     const row = await this.support.getTicketOrThrow(id);
@@ -122,7 +136,11 @@ export class ConstructionExecutionService {
     if(acceptancePlan)await this.acceptance.enqueue(tx,row.id,acceptancePlan,patch.updatedBy||row.createdBy||'');
     if(patch.status==='pending_internal_acceptance')await this.reviews?.enqueue(tx,row,'submit');
     if(state.review?.result==='rejected'&&patch.status==='in_progress'&&(row.status==='pending_internal_acceptance'||this.state(row).review?.result==='approved'))await this.reviews?.enqueue(tx,row,'reject',state.review.reason);
+    if(patch.status==='pending_internal_acceptance')await this.managerNotifications.progress(tx,{...row,deliveryRevision:revision+1},'construction-submitted','施工资料已提交，等待施工审核。',patch.updatedBy||row.createdBy||'');
+    if(patch.status==='pending_customer_acceptance')await this.managerNotifications.progress(tx,{...row,deliveryRevision:revision+1},'construction-customer-waiting','施工审核已通过，等待客户扫码确认施工验收。',patch.updatedBy||row.createdBy||'');
+    if(patch.currentNode==='acceptance')await this.managerNotifications.progress(tx,{...row,deliveryRevision:revision+1,handlerStaffId:acceptancePlan?.staffId??row.handlerStaffId},'construction-completed','施工路线已完成，验收路线已启动。',patch.updatedBy||row.createdBy||'');
     });
+    if(patch.status==='pending_internal_acceptance'||patch.status==='pending_customer_acceptance'||patch.currentNode==='acceptance')await this.managerNotifications.deliver(row.id);
     if(acceptancePlan)await this.acceptance.notify(row.id);
     if(this.reviews && flushReviews)void this.reviews.flush().catch(()=>{});
   }
@@ -370,7 +388,7 @@ export class ConstructionExecutionService {
       ...row, currentNode: 'debugging', status: 'pending_subsystem',
       constructionExecution: { ...(row.constructionExecution as object ?? {}), completedAt: new Date().toISOString() },
     }) : fields.values.subsystemIds.length ? 'pending_debugging' : 'pending_subsystem';
-    return fields.debugMode !== 'none'
+    return fields.debugMode !== 'none' && !(await this.debuggingCompleted(id, fields))
       ? {
           currentNode: 'debugging',
           status: debugStatus,

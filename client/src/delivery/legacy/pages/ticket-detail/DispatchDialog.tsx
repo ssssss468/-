@@ -42,6 +42,7 @@ import {
 } from '@client/src/delivery/legacy/components/ui/select';
 import { Textarea } from '@client/src/delivery/legacy/components/ui/textarea';
 import { useDispatchTicket } from './useTicketDetail';
+import { SearchableOptionSelect } from '@client/src/delivery/SearchableOptionSelect';
 
 const TARGET_TYPES = ['staff', 'provider'] as const;
 
@@ -197,39 +198,22 @@ const DispatchDialog = ({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>选择网格员</FormLabel>
-                    <Select
-                      value={field.value === '' ? undefined : field.value}
-                      onValueChange={field.onChange}
+                    <SearchableOptionSelect
+                      value={field.value}
+                      onChange={field.onChange}
                       disabled={staffsLoading}
-                    >
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue
-                            placeholder={staffsLoading ? '人员加载中…' : '请选择网格员'}
-                          />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {activeStaffs.map((staff: Staff) => (
-                          <SelectItem
-                            key={staff.id}
-                            value={staff.id}
-                            disabled={isTransfer && !staff.platformUserId}
-                          >
-                            <span className="block min-w-0">
-                              <span className="block whitespace-normal break-words">
-                                {staff.name}（{STAFF_TYPE_LABELS[staff.staffType]}）
-                              </span>
-                              {isTransfer && !staff.platformUserId && (
-                                <span className="block text-xs text-muted-foreground">
-                                  该人员尚未绑定飞书账号，转派后无法接收通知
-                                </span>
-                              )}
-                            </span>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      ariaLabel="选择网格员"
+                      placeholder={staffsLoading ? '人员加载中…' : '请选择网格员'}
+                      emptyText="暂无可选网格员"
+                      options={activeStaffs.map((staff: Staff) => ({
+                        id: staff.id,
+                        name: `${staff.name}（${STAFF_TYPE_LABELS[staff.staffType]}）`,
+                        phone: staff.phone,
+                        unavailableReason: isTransfer && !staff.platformUserId
+                          ? '该人员尚未绑定飞书账号，转派后无法接收通知'
+                          : undefined,
+                      }))}
+                    />
                     <FormMessage />
                   </FormItem>
                 )}
@@ -241,28 +225,18 @@ const DispatchDialog = ({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>选择服务商</FormLabel>
-                    <Select
-                      value={field.value === '' ? undefined : field.value}
-                      onValueChange={field.onChange}
+                    <SearchableOptionSelect
+                      value={field.value}
+                      onChange={field.onChange}
                       disabled={providersLoading}
-                    >
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue
-                            placeholder={
-                              providersLoading ? '服务商加载中…' : '请选择服务商'
-                            }
-                          />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {activeProviders.map((provider: Provider) => (
-                          <SelectItem key={provider.id} value={provider.id}>
-                            {provider.name}（{PROVIDER_TYPE_LABELS[provider.providerType]}）
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      ariaLabel="选择服务商"
+                      placeholder={providersLoading ? '服务商加载中…' : '请选择服务商'}
+                      emptyText="暂无可选服务商"
+                      options={activeProviders.map((provider: Provider) => ({
+                        id: provider.id,
+                        name: `${provider.name}（${PROVIDER_TYPE_LABELS[provider.providerType]}）`,
+                      }))}
+                    />
                     <FormMessage />
                   </FormItem>
                 )}
