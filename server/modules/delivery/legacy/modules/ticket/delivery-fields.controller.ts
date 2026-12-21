@@ -132,9 +132,12 @@ export class DeliveryFieldsController {
       actions.push('debugging:review');
     }
     if (row.dispatchMode !== 'none' && transferable && internal &&
-      (manager || perms.has('delivery_debugging:transfer') ||
-        (external && perms.has('delivery_debugging:external_transfer')) ||
-        isProjectManager || isAssignedDebugger)) {
+      (manager || (
+        !(external && isProjectManager) &&
+        (perms.has('delivery_debugging:transfer') ||
+          (external && perms.has('delivery_debugging:external_transfer')) ||
+          isProjectManager || isAssignedDebugger)
+      ))) {
       actions.push('debugging:transfer');
     }
     return actions;

@@ -34,16 +34,21 @@ export const INTERNAL_DELIVERY_STAFF = [
   'internal_engineer', 'internal_service', 'grid_staff', 'construction_manager', 'hq_dispatcher',
 ] as const;
 
-export function deliveryActionGrants(actor: DeliveryActionActor, values: unknown) {
+export function deliveryActionGrants(
+  actor: DeliveryActionActor,
+  values: unknown,
+  externalDebugging = false,
+) {
   const internal = !!actor.staffId && INTERNAL_DELIVERY_STAFF.some(type => type === actor.staffType);
   const denied = actor.staffType === 'provider_engineer' || (!internal && !actor.admin);
   const fields = readDeliveryFieldValues(values);
   const group = internal && (actor.permissions.has('delivery_construction:review') ||
     actor.permissions.has('delivery_construction:transfer'));
+  const projectManagerBlocked = externalDebugging && actor.staffId === fields.projectManagerStaffId;
   return {
     construction: !denied && (actor.admin || group),
     externalReview: !denied && (actor.admin || group),
-    debugging: !denied && (actor.admin || group ||
+    debugging: !denied && !projectManagerBlocked && (actor.admin || group ||
       actor.permissions.has('delivery_debugging:transfer') ||
       (internal && (actor.staffId === fields.projectManagerStaffId || actor.staffId === fields.debugStaffId))),
   };
@@ -68,7 +73,7 @@ export function deliveryTicketActions(
   row: DeliveryActionTicket, actor: DeliveryActionActor, externalDebugging: boolean,
 ): DeliveryAction[] {
   if (row.ticketType !== 'delivery') return [];
-  const grants = deliveryActionGrants(actor, row.deliveryFields);
+  const grants = deliveryActionGrants(actor, row.deliveryFields, externalDebugging);
   const actions: DeliveryAction[] = [];
   if (grants.construction && row.needConstruction &&
     row.constructionExecution?.submittedAt &&
