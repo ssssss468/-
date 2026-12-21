@@ -5,6 +5,7 @@ import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxi
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import {
   LICENSE_APPROVAL_EXISTING_FIELDS,
+  LICENSE_APPROVAL_HIDDEN_FIELDS,
   licenseApprovalFieldVisible,
   licenseApprovalMappedValues,
   type LicenseApprovalDefinition,
@@ -165,13 +166,15 @@ export default function LicenseApprovalFields({ form, definition, loading, error
   const fields = definition?.fields ?? [];
   const values = licenseApprovalMappedValues(fields, payload);
   const supplements = fields.filter(field => !LICENSE_APPROVAL_EXISTING_FIELDS.has(field.name) &&
+    !LICENSE_APPROVAL_HIDDEN_FIELDS.has(field.name) &&
     !['项目信息及车场编码', '云车场通道明细',
       '艾服务申请人联系方式', '艾服务申请人所属部门/单位信息', '部门'].includes(field.name));
   return <section className="mb-4">
     <Form.Item name="approval_field_labels" hidden><ApprovalLabelMetadata /></Form.Item>
     {error && <Alert type="warning" message={error} className="mb-3" />}
     {loading && <p role="status">正在读取当前审批所需资料</p>}
-    {definition && <p className="mb-3 text-sm text-muted-foreground">{definition.approvalName}</p>}
+    {definition && supplements.length > 0 &&
+      <p className="mb-3 text-sm text-muted-foreground">{definition.approvalName}</p>}
     {definition?.warnings?.map((warning, index) => <Alert key={index} type="info" message={warning} className="mb-2" />)}
     <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
       {supplements.map(field => <ApprovalField key={field.id} field={field}
