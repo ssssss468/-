@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { briefingFile } from '../../../../BriefingFile';
 import { resolveConstructionBriefingFiles, resolveDebugBriefingFiles } from '@shared/delivery-source/delivery-fields';
 import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source/api.interface';
@@ -11,6 +12,7 @@ import { UserDisplay } from '../../../components/business-ui/user-display';
 import DeliveryReadonlyDetails from '../../../../DeliveryReadonlyDetails';
 
 interface WorkDetails {
+  id: string;
   ticketNo: string;
   createdAt?: string;
   projectName: string | null;
@@ -19,7 +21,7 @@ interface WorkDetails {
   context: { title: string; status: string; currentNode: DeliveryNode | null };
 }
 
-export default function WorkInfoDetails({ work, compact = false, showRecords = true }: { work: WorkDetails; compact?: boolean; showRecords?: boolean }) {
+export default function WorkInfoDetails({ work, compact = false, showRecords = true, allowProjectAction = false }: { work: WorkDetails; compact?: boolean; showRecords?: boolean; allowProjectAction?: boolean }) {
   const { info, context } = work;
   const constructionBriefings = resolveConstructionBriefingFiles({
     constructionProjectLists: info?.constructionProjectLists,
@@ -93,8 +95,17 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
     <section className={compact ? 'work-details min-w-0 space-y-4' : 'work-details min-w-0 space-y-4 rounded-xl border bg-background p-4'}>
       {!compact && <h2 className="font-semibold">工单详情</h2>}
       {info?.readonlyDetails ? (
-        <DeliveryReadonlyDetails details={info.readonlyDetails} hideKeys={compact ? ['ticketNo', 'projectName', 'serviceAddress', 'plannedConstructionStart'] : []}
-          hideEmptyKeys={['contractNo', 'contractName', 'salesName', 'operatorInfo', 'serviceLevel', 'createdAt', 'plannedConstructionStart', 'plannedConstructionEnd', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName', 'constructionChecklist', 'constructionBriefing', 'debugBriefing', 'subsystems']} />
+        <div className="space-y-3">
+          <DeliveryReadonlyDetails details={info.readonlyDetails} hideKeys={compact ? ['ticketNo', 'projectName', 'serviceAddress', 'plannedConstructionStart'] : []}
+            hideEmptyKeys={['contractNo', 'contractName', 'salesName', 'operatorInfo', 'serviceLevel', 'createdAt', 'plannedConstructionStart', 'plannedConstructionEnd', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName', 'constructionChecklist', 'constructionBriefing', 'debugBriefing', 'subsystems']} />
+          {allowProjectAction && !compact && (
+            <nav aria-label="项目关联操作" className="border-t pt-3">
+              <Link className="text-primary underline" to={`/delivery/associate/${work.id}`}>
+                {work.projectName ? '变更项目' : '关联项目'}
+              </Link>
+            </nav>
+          )}
+        </div>
       ) : <dl className="divide-y">
         {displayedRows.map(([label, value]) => (
           <div key={label} data-detail-field={label} className="grid gap-1 py-3 text-sm min-[360px]:grid-cols-[120px_minmax(0,1fr)]">

@@ -42,6 +42,7 @@ import { debuggingState, debuggingDraftPreparation } from '@shared/delivery-sour
 import { TICKET_STATUS_LABELS, getTicketStatusLabel, type TicketStatus, type DeliveryNode } from '@shared/delivery-source/api.interface';
 import { SubsystemAssociationService } from './legacy/modules/ticket/subsystem-association.service';
 import { debugPreparationMissing, isDebugPreparationComplete, isExternalDebugStaff } from './debug-preparation';
+import { DebugReadinessService } from './debug-readiness.service';
 import { staffForEmployee } from '../employee-auth/employee-actor';
 import { hasDebugExecution } from './debug-readiness.service';
 const CONFIG = 'delivery-project-associator',
@@ -158,6 +159,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     private readonly acceptance: AcceptanceExecutionService,
     private readonly deliveryFields: DeliveryFieldsService,
     @Optional() private readonly subsystems?: SubsystemAssociationService,
+    @Optional() private readonly readiness?: DebugReadinessService,
   ) {}
   async config() {
     const [r] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, CONFIG));
@@ -1131,6 +1133,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       newProjectName: projectName,
       oldStaffId: oldAssociationStaffId,
     });
+    await this.readiness?.reconcileTicket(id);
+    await this.acceptance.reassignUnsubmitted?.(id, user);
     return result;
   }
 
