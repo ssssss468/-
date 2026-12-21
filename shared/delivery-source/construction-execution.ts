@@ -36,7 +36,18 @@ export const constructionDraftSchema = z
   .strict();
 export type ConstructionDraft = z.infer<typeof constructionDraftSchema>;
 export const constructionCustomerEvaluationSchema = z.object({
+  submitterAccount: z.string().trim().max(255).default(''),
+  submitterPhone: z.string().trim().max(50).default(''),
+  submitterLoginProvider: z.string().trim().max(50).default(''),
+  contactName: z.string().trim().max(255).default(''),
+  contactPhone: z.string().trim().max(50).default(''),
+  qualityRating: z.number().int().min(1).max(5).nullable().default(null),
+  serviceRating: z.number().int().min(1).max(5).nullable().default(null),
+  efficiencyRating: z.number().int().min(1).max(5).nullable().default(null),
   comment: z.string().trim().max(4000).default(''),
+  additionalComment: z.string().trim().max(4000).default(''),
+  signatureData: z.string().max(2000000).default(''),
+  evaluationDate: z.string().trim().max(100).default(''),
   acceptanceNormal: z.enum(['', '是', '否']).default(''),
   acceptor: z.string().trim().max(255).default(''),
   acceptanceAt: z.string().trim().max(100).default(''),
@@ -166,6 +177,9 @@ export const CONSTRUCTION_BASE_REQUIREMENTS: ConstructionRequirement[] = [
 export interface CustomerAcceptanceView {
   ticketNo: string;
   projectName: string | null;
+  serviceAddress?: string | null;
+  parkingContact?: string | null;
+  parkingContactPhone?: string | null;
   receivedAt: string | null;
   ready?: boolean;
   includesAcceptance?: boolean;

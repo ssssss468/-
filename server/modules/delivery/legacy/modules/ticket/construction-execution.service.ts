@@ -26,6 +26,7 @@ import {
   type ConstructionDocument,
   type ConstructionState,
   type CustomerAcceptanceView,
+  type ConstructionCustomerEvaluation,
 } from '@shared/delivery-source/api.interface';
 import { debuggingState } from '@shared/delivery-source/debugging-execution';
 import { ticket, ticketExecRecord, ticketLog, sysParam } from '../../database/schema';
@@ -86,6 +87,15 @@ export class ConstructionExecutionService {
     if (row.ticketType !== 'delivery') throw new BadRequestException('仅交付工单支持施工执行');
     const fields = await this.fields.get(id);
     const state = this.state(row);
+    // Issue the customer credential as soon as a construction work order exists.
+    // Approval only changes readiness; it no longer controls QR creation.
+    if (row.needConstruction !== false && !state.customerToken) {
+      state.customerToken = randomBytes(32).toString('hex');
+      await this.db.update(ticket)
+        .set({ constructionExecution: state })
+        .where(and(eq(ticket.id, id), sql`(${ticket.constructionExecution}->>'customerToken') IS NULL`))
+        .returning({ id: ticket.id });
+    }
     const budget = state.submittedAt
       ? { items: state.submittedBudget ?? [], error: undefined }
       : await this.budget.parse(fields.values.constructionChecklistUrl);
@@ -419,17 +429,15 @@ export class ConstructionExecutionService {
       ticketNo: row.ticketNo,
       projectName: fields.projectName,
       receivedAt: state.customerReceivedAt,
-      ready: !!state.submittedAt && row.currentNode === 'construction' && row.status==='pending_customer_acceptance' && state.review?.result === 'approved',
+      ready: true,
       includesAcceptance: fields.debugMode === 'none' && fields.source.acceptanceRequirement === 'offline_ours',
       evaluation: state.customerEvaluation,
     };
   }
-  async confirmCustomer(id: string, token: string, input?: unknown): Promise<CustomerAcceptanceView> {
+  async confirmCustomer(id: string, token: string, input?: unknown, submitter?: Pick<ConstructionCustomerEvaluation, 'submitterAccount' | 'submitterPhone' | 'submitterLoginProvider'>): Promise<CustomerAcceptanceView> {
     const { row, state } = await this.customerRow(id, token);
     if (state.customerReceivedAt) return this.customerView(id, token);
-    if (row.currentNode !== 'construction' || row.status !== 'pending_customer_acceptance' || !state.submittedAt || state.review?.result !== 'approved')
-      throw new BadRequestException('当前不能确认客户评价，请等待施工资料提交并审核通过');
-    const parsed = constructionCustomerEvaluationSchema.safeParse(input ?? {});
+    const parsed = constructionCustomerEvaluationSchema.safeParse({ ...(input && typeof input === 'object' ? input : {}), ...(submitter ?? {}) });
     if (!parsed.success) throw new BadRequestException('客户评价内容格式不正确或超出长度要求');
     const fields = await this.fields.get(id);
     const includesAcceptance = fields.debugMode === 'none' && fields.source.acceptanceRequirement === 'offline_ours';
@@ -440,10 +448,21 @@ export class ConstructionExecutionService {
       if (!Number.isFinite(Date.parse(parsed.data.acceptanceAt))) throw new BadRequestException('请填写有效验收时间');
       if (!Number.isFinite(Number(parsed.data.acceptanceMinutes)) || !(Number(parsed.data.acceptanceMinutes) > 0)) throw new BadRequestException('客户评价时长须为大于0的有效数字');
     }
-    state.customerEvaluation = includesAcceptance ? parsed.data : constructionCustomerEvaluationSchema.parse({ comment: parsed.data.comment });
+    state.customerEvaluation = includesAcceptance
+      ? parsed.data
+      : constructionCustomerEvaluationSchema.parse({
+        ...parsed.data,
+        acceptanceNormal: '',
+        acceptor: '',
+        acceptanceAt: '',
+        acceptanceResult: '',
+        handoverNote: '',
+        acceptanceMinutes: '',
+      });
     state.customerReceivedAt = new Date().toISOString();
-    state.completedAt = state.customerReceivedAt;
-    await this.persist(row, state, await this.nextNode(id), row.deliveryRevision ?? 0);
+    const canAdvance = !!state.submittedAt && row.currentNode === 'construction' && row.status === 'pending_customer_acceptance' && state.review?.result === 'approved';
+    if (canAdvance) state.completedAt = state.customerReceivedAt;
+    await this.persist(row, state, canAdvance ? await this.nextNode(id) : {}, row.deliveryRevision ?? 0);
     // 客户身份由持有本次验收凭据证明，不伪造内部员工操作人。
     await this.support.writeLog(
       id,

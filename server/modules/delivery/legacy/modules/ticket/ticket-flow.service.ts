@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { randomBytes } from 'node:crypto';
 
 import {
   DELIVERY_NODE_LABELS,
@@ -307,6 +308,7 @@ export class TicketFlowService {
           handlerStaffId: output==='record'&&currentNode === 'debugging' ? values.debugStaffId || null : null,
           gridId: manager.gridId,
           deliveryFields: values,
+          ...(value.needConstruction ? { constructionExecution: { customerToken: randomBytes(32).toString('hex') } } : {}),
           deliveryRevision: 0,
           priority: 'P3',
           isDirect: true,
