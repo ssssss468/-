@@ -24,7 +24,7 @@ import { Textarea } from '@client/src/delivery/legacy/components/ui/textarea';
 import { CustomerEvaluationQr } from '../../ticket-detail/CustomerEvaluationQr';
 import { isImageAttachment, TicketAttachment } from '../../ticket-detail/TicketAttachment';import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { ArrivalRecord } from '../../ticket-detail/ArrivalRecord';
-import { CheckinAction } from '../../ticket-detail/CheckinAction';
+import { DebuggingPunchField } from './DebuggingPunchField';
 import { Link, useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { DebuggingVisitHistory } from './DebuggingVisitHistory';
@@ -211,7 +211,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   }
   finally{sending.current=false;setBusy(false);}
  };
- const punch=async(action:'depart'|'return')=>{
+ const punch=async(action:'depart'|'sign'|'return')=>{
   if(processing||sending.current||(action==='depart'&&readinessBlocked))return;
   setLocationError('');setBusy(true);sending.current=true;
   try{
@@ -219,6 +219,9 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    await mutation.mutateAsync({action,revision:doc.revision,longitude,latitude,...(action==='return'?{visitId:visitIdAt(state,state.visits.length-1)}:{})});
   }catch(error){setLocationError(getErrorMessage(error,error instanceof Error?error.message:'定位失败，请重试'));}
   finally{setBusy(false);sending.current=false;}
+ };
+ const correctPunch=async(point:'departure'|'arrival',visitIndex:number,recordedAt:string,value:{actualAt:string;longitude:number;latitude:number;address:string})=>{
+  await mutation.mutateAsync({action:'correctPunch',point,visitIndex,recordedAt,...value});
  };
  const taskNames=DEBUGGING_TASKS.filter(([id])=>id!=='acceptance');
  const unfinished = taskNames.filter(([id]) => !state.done.includes(id)
@@ -301,22 +304,51 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     />:
   step==='checkin'&&requiresDebugging?<div className="space-y-3">
     <p className="font-medium">{active?.outAt ? `第 ${state.visits.length + 1} 次到访` : active ? `第 ${state.visits.length} 次到访` : '首次到访'}</p>
-    {editable&&!readinessBlocked&&needsCheckin&&state.appointmentAt&&!state.departedAt&&<Button disabled={processing} onClick={()=>void punch('depart')}>出发打卡</Button>}
+    {(() => {
+      const departure = state.pendingDeparture?.point ?? active?.departure ?? (active?.departedAt ? {
+        at: active.departedAt,
+        longitude: active.longitude,
+        latitude: active.latitude,
+        address: active.address,
+      } : null);
+      const arrivalPunch = active ? {
+        at: pointTime(active, 'arrival') ?? active.at,
+        longitude: active.longitude,
+        latitude: active.latitude,
+        address: active.address,
+      } : null;
+      const canDepart = editable && !readinessBlocked && needsCheckin && !!state.appointmentAt && !state.departedAt;
+      const canArrive = editable && !readinessBlocked && needsCheckin && !!state.appointmentAt && !!state.departedAt;
+      return <>
+        <DebuggingPunchField
+          label="出发打卡"
+          recordedAt={departure?.at}
+          address={departure?.address}
+          longitude={departure?.longitude}
+          latitude={departure?.latitude}
+          disabled={processing || (!departure && !canDepart)}
+          onPunch={() => void punch('depart')}
+          onCorrect={value => correctPunch('departure', state.visits.length, departure!.at, value)}
+        />
+        <DebuggingPunchField
+          label="到场打卡"
+          recordedAt={arrivalPunch?.at}
+          address={arrivalPunch?.address}
+          longitude={arrivalPunch?.longitude}
+          latitude={arrivalPunch?.latitude}
+          disabled={processing || (!arrivalPunch && !canArrive)}
+          onPunch={() => void punch('sign')}
+          onCorrect={value => correctPunch('arrival', state.visits.length - 1, arrivalPunch!.at, value)}
+        />
+      </>;
+    })()}
     {active && !active.outAt ? <>
       <p role="status" className="text-emerald-700">已签到</p>
-      {arrival(state.visits.length - 1)}
       {active.signFile && <TicketAttachment name={active.signFile.name} url={active.signFile.url}/> }
     </> : !editable ? <p>{active?.outAt ? '上次到访已暂存签退，当前仅可查看' : '尚未签到，当前仅可查看'}</p>
       : !state.appointmentAt ? <Button className="w-full" disabled={processing} onClick={() => setStep('appointment')}>去预约</Button>
       : readinessBlocked ? <p className="text-sm text-amber-800">审批及正式ParkCode尚未就绪，暂不能出发或签到。</p>
-      : <div className="space-y-2">
-        {associationErrors.length > 0 && <div className="text-sm text-amber-700">{associationErrors.map(error=><p key={error}>{error}</p>)}</div>}
-        <CheckinAction key={ticketId} photo={false} busy={processing} submit={async getPoint => {
-          const { longitude, latitude } = getPoint();
-          await mutation.mutateAsync({ action:'sign', revision:doc.revision, longitude, latitude });
-        }} />
-      </div>}
-    {state.departedAt && <p className="text-sm text-muted-foreground">出发打卡：{new Date(state.departedAt).toLocaleString()}</p>}
+      : associationErrors.length > 0 && <div className="text-sm text-amber-700">{associationErrors.map(error=><p key={error}>{error}</p>)}</div>}
     {active?.outAt && <p className="text-sm text-muted-foreground">{active.makeups?.some(r=>r.point==='checkout')?'上次签退（人工补录）':'上次暂存签退'}：{new Date(active.outAt).toLocaleString()}。再次到访需重新定位签到。</p>}
   </div>:step==='return'&&requiresDebugging?(
     <div className="space-y-3">
