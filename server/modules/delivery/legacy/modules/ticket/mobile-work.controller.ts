@@ -12,6 +12,7 @@ import { mobileWorkInfo, mobileWorkStaffIds } from './mobile-work.info';
 import { mobileTasks } from './mobile-work.tasks';
 import { completedAssistTickets } from './mobile-work.assist';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
+import { DeliverySurveyApprovalService } from '../../../survey-approval.service';
 import { DebugReadinessService } from '../../../debug-readiness.service';
 import { mapConcurrent } from '../../../map-concurrent';
 import { DeliveryPermissionService } from '../settings/delivery-permission.service';
@@ -55,7 +56,7 @@ export class MobileWorkController {
     private readonly debugging: DebuggingExecutionService,
     private readonly permission: DeliveryPermissionService,
     @Optional() private readonly readiness?: DebugReadinessService,
-    @Optional() private readonly surveyApprovals?: import('../../../survey-approval.service').DeliverySurveyApprovalService,
+    @Optional() private readonly surveyApprovals?: DeliverySurveyApprovalService,
   ) {}
 
   private viewScopeFor(row: TicketRow, perms: Set<string>, external = false): boolean {
