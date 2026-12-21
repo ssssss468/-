@@ -27,6 +27,14 @@ export const deliveryBuiltinRoles = [
   { id: deliveryRoleIds.debuggingStaff, label: '调试人员' },
 ] as const;
 
+const deliveryRoleKeys = {
+  [deliveryRoleIds.constructionGroup]: 'construction',
+  [deliveryRoleIds.debuggingSupervisor]: 'debugging-supervisor',
+  [deliveryRoleIds.debuggingStaff]: 'debugging-staff',
+} as const;
+
+type DeliveryRoleKey = typeof deliveryRoleKeys[keyof typeof deliveryRoleKeys];
+
 export const deliveryRolePermissionCodes: Record<DeliveryBuiltinRoleId, readonly string[]> = {
   [deliveryRoleIds.administrator]: [
     'delivery_construction:view_all',
@@ -61,11 +69,40 @@ export const deliveryRolePermissionCodes: Record<DeliveryBuiltinRoleId, readonly
 };
 
 export function deliveryPermissionsForRole(role: string): readonly string[] {
-  return deliveryRolePermissionCodes[role as DeliveryBuiltinRoleId] ?? [];
+  const builtinRole = Object.values(deliveryRoleIds).includes(role as DeliveryBuiltinRoleId)
+    ? role
+    : deliveryRoleKey(role)
+      ? deliveryBuiltinRoles.find((item) => item.id !== deliveryRoleIds.administrator &&
+        deliveryRoleKeys[item.id as keyof typeof deliveryRoleKeys] === deliveryRoleKey(role))?.id
+      : undefined;
+  return builtinRole ? deliveryRolePermissionCodes[builtinRole] ?? [] : [];
 }
 
 export function isDeliveryBuiltinRole(role: string): role is DeliveryBuiltinRoleId {
-  return Object.values(deliveryRoleIds).includes(role as DeliveryBuiltinRoleId);
+  return Object.values(deliveryRoleIds).includes(role as DeliveryBuiltinRoleId) || Boolean(deliveryRoleIdKey(role));
+}
+
+export function deliveryRoleIdKey(role: string): DeliveryRoleKey | undefined {
+  const match = /^aiservice_delivery_(construction|debugging-supervisor|debugging-staff)_[a-f0-9]{2}_[a-f0-9]{2}_[a-f0-9]{16}$/.exec(role);
+  return match?.[1] as DeliveryRoleKey | undefined;
+}
+
+export function deliveryRoleKey(role: string): DeliveryRoleKey | undefined {
+  return deliveryRoleIdKey(role) ?? deliveryRoleKeys[role as keyof typeof deliveryRoleKeys];
+}
+
+export function deliveryRoleKeyForBuiltinRole(role: DeliveryBuiltinRoleId): DeliveryRoleKey | undefined {
+  return deliveryRoleKeys[role as keyof typeof deliveryRoleKeys];
+}
+
+export function deliveryRoleId(
+  role: DeliveryRoleKey,
+  permissions: RolePermissions,
+  suffix: string,
+) {
+  const mask = (sections: AdminSection[]) => adminSections.reduce((value, section, index) =>
+    sections.includes(section) ? value | (1 << index) : value, 0).toString(16).padStart(2, '0');
+  return `aiservice_delivery_${role}_${mask(permissions.read)}_${mask(permissions.write)}_${suffix}`;
 }
 
 export interface RolePermissions {
@@ -84,7 +121,7 @@ export interface ConfigurableRole extends RolePermissions {
 }
 
 export function customRolePermissions(role: string): RolePermissions | undefined {
-  const match = /^aiservice_custom_([a-f0-9]{2})_([a-f0-9]{2})_[a-f0-9]{16}$/.exec(role);
+  const match = /^(?:aiservice_custom|aiservice_delivery_(?:construction|debugging-supervisor|debugging-staff))_([a-f0-9]{2})_([a-f0-9]{2})_[a-f0-9]{16}$/.exec(role);
   if (!match) return undefined;
   const read = Number.parseInt(match[1], 16);
   const write = Number.parseInt(match[2], 16);

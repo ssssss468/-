@@ -31,7 +31,7 @@ import { debuggingDraftPreparation,hasDebugExecutionState } from '@shared/delive
 type SaveMetadata={summary:string;name?:string;requestId?:string;requestRevision:number;requestHash:string;inspectionFiles?:DebuggingState['draft']['files'][string]};
 const SNAPSHOT='调试执行快照';
 const operatorInfoInput=z.object({revision:z.number().int().nonnegative(),value:z.string().trim().max(2000,'运营/使用方最多2000字')}).strict();
-const DEBUG_PREPARATION_ACTIONS=new Set(['depart','sign','task','receipt','temporary']);
+const DEBUG_PREPARATION_ACTIONS=new Set(['task','receipt','temporary']);
 export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登记协助工时",correctArrival:'更正调试到场时间',appointment:'填写调试预约上门时间',depart:'调试出发打卡',sign:'调试到场打卡',return:'回程打卡（回到驻点）',save:'保存调试草稿',temporary:'暂存签退',task:'保存调试阶段结果',receipt:'提交验收回单',review:'调试内部审核',customer:'客户提交评价'};
 const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,string>>={appointment:'调试负责人已预约上门时间。',depart:'调试负责人已出发打卡。',sign:'调试负责人已现场签到。',temporary:'调试负责人暂存签退，调试路线继续推进。',task:'调试负责人已完成一个调试任务节点。',receipt:'调试回单已提交，等待客户评价或审核。',review:'调试审核已完成。',customer:'客户已提交调试评价。'};
 @Injectable() export class DebuggingExecutionService {
@@ -52,13 +52,17 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
     summary:payload.save?.summary??'',draft:snapshot.draft,done:snapshot.done,requestId:payload.save?.requestId,requestRevision:payload.save?.requestRevision}];
   });
  }
- async get(id:string,userId:string,manager=false):Promise<DebuggingDocument>{const row=await this.support.getTicketOrThrow(id);if(row.ticketType!=='delivery')throw new BadRequestException('仅交付工单支持调试执行');const fields=await this.fields.get(id);fields.debugMode=normalizeDebugMode(fields.debugMode);const actor=await this.actor(userId),assigned=fields.values.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null);const parallelConstruction=isParallelConstructionDebugging(row.currentNode,row.needConstruction,fields.debugMode);const assignedActor=!!actor&&actor.id===assigned,canEdit=assignedActor&&(row.currentNode!=='construction'||parallelConstruction)&&!!row.projectId&&!['pending_project','pending_dispatch'].includes(row.status);
+ async get(id:string,userId:string,manager=false):Promise<DebuggingDocument>{const row=await this.support.getTicketOrThrow(id);if(row.ticketType!=='delivery')throw new BadRequestException('仅交付工单支持调试执行');const fields=await this.fields.get(id);fields.debugMode=normalizeDebugMode(fields.debugMode);const actor=await this.actor(userId),assigned=fields.values.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null);const parallelConstruction=isParallelConstructionDebugging(row.currentNode,row.needConstruction,fields.debugMode);const assignedActor=!!actor&&actor.id===assigned,canEdit=assignedActor&&(row.currentNode!=='construction'||parallelConstruction)&&!['pending_project','pending_dispatch'].includes(row.status);
  // 协助调试服务商仅可查看执行工单（canEdit 仍只属于调试服务商本人）。
  const assistant=!!actor&&!!fields.values.assistDebugStaffId&&actor.id===fields.values.assistDebugStaffId;
  if(!manager&&!assignedActor&&!assistant)throw new ForbiddenException('仅本工单调试人员可查看和办理调试任务');
  const constructionStaffId=fields.values.constructionStaffId;
  const constructionActor=constructionStaffId?(await this.db.select({staffType:staff.staffType}).from(staff).where(eq(staff.id,constructionStaffId)).limit(1))[0]:null;
- const inspectionContext=debuggingInspectionContext({ticketId:id,needConstruction:fields.needConstruction,constructionStaffType:constructionActor?.staffType,constructionExecution:row.constructionExecution});
+ const inspectionContext=debuggingInspectionContext({
+  needConstruction:fields.needConstruction,
+  constructionStaffType:constructionActor?.staffType,
+  constructionChecklistUrl:fields.values.constructionChecklistUrl,
+ });
  const [state,saves]=await Promise.all([this.state(id),this.saves(id)]);
  if(state.returnPunch&&!state.visits.some(visit=>visit.returned?.at===state.returnPunch?.at)){
   let index=state.visits.length===1?0:-1;
@@ -161,7 +165,11 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
  }
  private requireDebugPreparation(id:string,fields:DebuggingDocument['fields'],action:string){
   if(!DEBUG_PREPARATION_ACTIONS.has(action))return;
-  const missing=[!fields.projectId?.trim()?'关联项目':'',!fields.values.subsystemIds.length?'关联子系统':'',!fields.values.operatorInfo?.trim()?'运营/使用方':''].filter(Boolean);
+  const missing=[
+   !fields.projectId?.trim()?'关联项目':'',
+   !fields.values.subsystemIds.length?'关联子系统':'',
+   !fields.values.operatorInfo?.trim()?'运营/使用方':'',
+  ].filter(Boolean);
   if(missing.length)throw new BadRequestException('请先在 /delivery/associate/'+id+' 补齐'+missing.join('、')+'，再执行调试操作');
  }
  private async persist(row:TicketRow,state:DebuggingState,userId:string,staffId:string|null,action:keyof typeof DEBUG_ACTION_LABELS,patch:Partial<typeof ticket.$inferInsert>={},save?:SaveMetadata,hours?:AssistHours){
@@ -235,7 +243,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   if(['completed','closed','cancelled'].includes(row.status))throw new BadRequestException('工单已结束，调试资料仅可查看');
   const resubmissionAllowed=!state.receiptAt||['save','task','receipt'].includes(cmd.action);
   if((!parallelConstruction&&!['pending_debugging','pending_debug_approval','pending_subsystem','pending_accept','accepted','appointed','in_progress','pending_internal_acceptance','pending_customer_acceptance'].includes(row.status))||!resubmissionAllowed)throw new BadRequestException('调试资料已提交，当前只可查看');
-  if(!preparationSave&&['depart','sign','save','temporary','task','receipt'].includes(cmd.action)){
+  if(!preparationSave&&['save','temporary','task','receipt'].includes(cmd.action)){
    await this.readinessService?.requireReady(row);
    if(!doc.fields.values.subsystemIds.length)throw new BadRequestException('请先在当前调试任务中关联子系统，再开始调试执行');
    const errors=doc.fields.values.subsystemIds.flatMap(id=>{const subsystem=doc.fields.subsystems.find(s=>s.id===id);return subsystem?subsystemPhotoRules(subsystem).errors.map(error=>subsystemIdentity(subsystem)+'：'+error):['子系统档案不可用：'+id];});
@@ -264,7 +272,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   if(cmd.action==='depart'){if(!state.appointmentAt)throw new BadRequestException('请先填写预约上门时间');if(active&&!active.outAt)throw new BadRequestException('本次已到场打卡');if(state.departedAt)throw new BadRequestException('已出发打卡，请勿重复提交');state.pendingDeparture={visitId:randomUUID(),point:await locate(cmd)};state.departedAt=now;}
   else if(cmd.action==='sign'){
    if(active&&!active.outAt)throw new BadRequestException('已签到，请勿重复签到');
-   if(doc.fields.debugMode==='none'||!doc.fields.values.subsystemIds.length)throw new BadRequestException('请先在当前调试任务中关联子系统');
+   if(doc.fields.debugMode==='none')throw new BadRequestException('当前工单无需调试或调试要求不正确');
    if(!state.appointmentAt)throw new BadRequestException('请先填写预约上门时间');
    if(cmd.file)this.file(id,cmd.file.filePath);const address=await resolveCheckinAddress(cmd.longitude,cmd.latitude);state.visits.push({arrivalSource:'location',id:state.pendingDeparture?.visitId??randomUUID(),departure:state.pendingDeparture?.point,departedAt:state.departedAt,at:now,longitude:cmd.longitude,latitude:cmd.latitude,address,staffId:actor!.id,userId,outAt:null,outFile:null,signFile:cmd.file??null});delete state.pendingDeparture;
   }  else if(cmd.action==='receipt'){

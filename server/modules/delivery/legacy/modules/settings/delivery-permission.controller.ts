@@ -18,7 +18,7 @@ import {
   isDeliveryPermissionCode,
 } from '@shared/delivery-source/permissions';
 import { AuthorizationSDK } from '@lark-apaas/fullstack-nestjs-core';
-import { deliveryBuiltinRoles } from '@shared/admin-access';
+import { deliveryBuiltinRoles, deliveryRoleKey } from '@shared/admin-access';
 import {
   CreateDeliveryRoleDto,
   MutateDeliveryRoleMemberDto,
@@ -154,13 +154,16 @@ export class InternalStaffRolesController {
     for (const role of deliveryBuiltinRoles) roleMap.set(role.id, role.label);
     const staffIds = await this.deliveryPermissionService.platformUserIdsForStaff(ids);
     const usersByPlatformId = new Map(staffIds.map((item) => [item.staffId, item.platformUserId]));
-    for (const role of deliveryBuiltinRoles) {
-      const members = await this.platform.members.list(role.id, { type: 'User', page: 1, pageSize: 500 }).catch(() => undefined);
+    const deliveryRoles = roleEntries.filter((role) =>
+      role.bizID && (role.bizID === 'aiservice_admin' || deliveryRoleKey(role.bizID)),
+    );
+    for (const role of deliveryRoles) {
+      const members = await this.platform.members.list(role.bizID, { type: 'User', page: 1, pageSize: 500 }).catch(() => undefined);
       for (const member of members?.members.userList ?? []) {
         const userId = member.userID ?? member.user_id ?? member.miaodaUserID;
         if (!userId) continue;
         for (const [staffId, platformUserId] of usersByPlatformId) {
-          if (platformUserId === userId && !result[staffId].includes(role.label)) result[staffId].push(role.label);
+          if (platformUserId === userId && !result[staffId].includes(role.name)) result[staffId].push(role.name);
         }
       }
     }
