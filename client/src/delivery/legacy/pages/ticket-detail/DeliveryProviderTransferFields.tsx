@@ -95,7 +95,7 @@ function providerPageParam(lastPage: ProviderOptionPage, allPages: ProviderOptio
   return lastPage.hasMore ? allPages.length + 1 : undefined;
 }
 
-function ConstructionTransferDialog({ document, refresh }: {
+export function ConstructionTransferDialog({ document, refresh }: {
   document: DeliveryFieldDocument;
   refresh: () => Promise<void>;
 }) {
