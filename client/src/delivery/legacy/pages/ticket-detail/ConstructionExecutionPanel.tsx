@@ -264,6 +264,7 @@ export default function ConstructionExecutionPanel({
     <section ref={panel} className="min-w-0 space-y-5 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
       {!reviewAccess&&doc.state.review&&<p>施工审核：{doc.state.review.result==='pending'?'待审核':doc.state.review.result==='approved'?'已通过':'不通过：'+doc.state.review.reason}</p>}
       {dirty&&<p role="status" className="text-sm text-amber-700">当前修改尚未保存，请暂存或提交。</p>}
+      {token&&!doc.state.customerReceivedAt&&!doc.state.submittedAt&&<div className="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm"><p className="font-medium text-blue-900">客户评价二维码已生成</p><p className="text-blue-800">可先交给客户扫码填写；施工资料提交并审核通过后即可正式提交评价。</p>{qr?<CustomerEvaluationQr key={qr} src={qr} label="施工客户评价二维码"/>:<p className="text-blue-800">二维码生成中…</p>}</div>}
       <nav aria-label="施工服务进度" className="work-steps construction-node-grid grid grid-cols-3 gap-2 scroll-mt-16">
         {CONSTRUCTION_STEPS.map(([value, label], index) => {
           const complete = constructionNodeComplete(doc, draft, value, signed);
