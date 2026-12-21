@@ -46,7 +46,7 @@ export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登�
    const payload=row.payload as {debugging?:unknown;save?:SaveMetadata};
    const snapshot=debuggingState.parse(payload.debugging),index=snapshot.visits.length-1;
    if(payload.save?.inspectionFiles?.length)snapshot.draft.files.constructionInspection=payload.save.inspectionFiles;
-   return [{savedByUserId:row.user??'',requestHash:payload.save?.requestHash,id:row.id,visitId:index<0?'preparation':visitIdAt(snapshot,index),at:row.at.toISOString(),savedBy:payload.save?.name||row.user||snapshot.visits[index]?.userId||'',
+   return [{savedByUserId:row.user??'',requestHash:payload.save?.requestHash,id:row.id,visitId:index<0?'preparation':visitIdAt(snapshot,index),at:row.at.toISOString(),savedBy:payload.save?.name||row.user||snapshot.visits[index]?.userId||'',appointmentAt:snapshot.appointmentAt,
     summary:payload.save?.summary??'',draft:snapshot.draft,done:snapshot.done,requestId:payload.save?.requestId,requestRevision:payload.save?.requestRevision}];
   });
  }

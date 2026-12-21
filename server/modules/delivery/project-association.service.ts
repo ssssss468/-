@@ -1,5 +1,6 @@
 import { debugModeLabel } from '@shared/delivery-source/debug-mode';
 import { ProviderAssignmentService } from './provider-assignment.service';
+import { ProjectManagerNotificationService } from './project-manager-notification.service';
 import { DebugTaskNotificationService } from './debug-task-notification.service';
 import { AcceptanceExecutionService } from './legacy/modules/ticket/acceptance-execution.service';
 import { DeliveryFieldsService } from './legacy/modules/ticket/delivery-fields.service';
@@ -147,6 +148,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     private readonly bot: DeliveryBotService,
     private readonly auth: AuthNPaasService,
     private readonly providers: ProviderAssignmentService,
+    private readonly managerNotifications: ProjectManagerNotificationService,
     private readonly debugNotifications: DebugTaskNotificationService,
     private readonly acceptance: AcceptanceExecutionService,
     private readonly deliveryFields: DeliveryFieldsService,
@@ -927,7 +929,13 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         content: '办理人员完成合同与项目关联，已回填项目和运营/使用方：' + text(f['项目名称']),
         operator: user,
       });
+      await this.managerNotifications.progress(tx, { ...r, projectId, currentNode: node, status }, 'parallel-route-started',
+        r.needConstruction && r.dispatchMode !== 'none'
+          ? '项目已关联，施工派单与调试路线并行启动；待施工派单回填后分配调试负责人。'
+          : '项目已关联，适用路线已启动。', user);
     });
+    await this.debugNotifications.deliver(id);
+    await this.managerNotifications.deliver(id);
     if (acceptancePlan) await this.acceptance.notify(id);
     await this.refreshCard(id);
     try {

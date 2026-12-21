@@ -47,11 +47,13 @@ export default function ConstructionExecutionPanel({
   readOnly = false,
   reviewSceneId,reviewGps,reviewAccess=false,
   beforeHistory,
+  beforeContent,
 }: {
   ticket: TicketDetail;
   onGuardChange?: (value: ExecutionGuard) => void;
   readOnly?: boolean;reviewAccess?:boolean;reviewSceneId?:string;reviewGps?:string;
   beforeHistory?: ReactNode;
+  beforeContent?: ReactNode;
 }) {
   const endpoint=reviewAccess?'/api/delivery-migrated/construction/tickets/'+ticket.id+'/review-execution':reviewSceneId?'/api/delivery-migrated/review-scenes/'+reviewSceneId+'/task/construction?role=worker':`/api/delivery-migrated/construction/tickets/${ticket.id}`;
   const cache = useQueryClient(),
@@ -252,8 +254,7 @@ export default function ConstructionExecutionPanel({
         <p>请客户扫码提交施工客户评价。</p>
         {doc.customerIncludesAcceptance && <p>本单无需调试，客户评价中包含我方模板的验收结果和移交内容说明。</p>}
         {!qr && <p>{token?'二维码生成中…':mutation.isPending?'二维码生成中…':ticket.currentNode !== 'construction' || doc.state.completedAt ? '历史施工任务未记录客户评价。' : '客户评价二维码暂未取得，请重试生成。'}</p>}
-        {!doc.state.completedAt && <p className="text-muted-foreground">{doc.state.review?.result === 'approved' && doc.state.submittedAt ? '施工审核已通过，等待客户扫码提交。' : '施工资料提交并审核通过后，客户方可提交评价。'}</p>}
-        <p>客户评价结果：尚未提交</p>
+        <p className="font-medium text-amber-700">客户评价结果：尚未提交</p>
       </>}
       {qr && <CustomerEvaluationQr key={qr} src={qr} label="施工客户评价二维码" />}
       {!token&&!readOnly&&!reviewAccess&&ticket.currentNode==='construction'&&!doc.state.completedAt&&!['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)?<Button variant="outline" disabled={mutation.isPending} onClick={()=>mutation.mutate({action:'qr',revision:doc.revision})}>生成客户评价二维码</Button>:<Button variant="outline" onClick={()=>void query.refetch()}>刷新结果</Button>}
@@ -261,7 +262,7 @@ export default function ConstructionExecutionPanel({
   );
   return (
     <section ref={panel} className="min-w-0 space-y-5 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
-      {doc.state.review&&<p>施工审核：{doc.state.review.result==='pending'?'待审核':doc.state.review.result==='approved'?'已通过':'不通过：'+doc.state.review.reason}</p>}
+      {!reviewAccess&&doc.state.review&&<p>施工审核：{doc.state.review.result==='pending'?'待审核':doc.state.review.result==='approved'?'已通过':'不通过：'+doc.state.review.reason}</p>}
       {dirty&&<p role="status" className="text-sm text-amber-700">当前修改尚未保存，请暂存或提交。</p>}
       <nav aria-label="施工服务进度" className="work-steps construction-node-grid grid grid-cols-3 gap-2 scroll-mt-16">
         {CONSTRUCTION_STEPS.map(([value, label], index) => {
@@ -284,6 +285,7 @@ export default function ConstructionExecutionPanel({
           );
         })}
       </nav>
+      {beforeContent}
       {stage === 'appointment' && (
         <AppointmentStep key={ticket.id} appointmentAt={doc.appointmentAt} revision={doc.revision} busy={busy}
           lockedReason={locked || doc.state.completedAt || ['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)
@@ -340,8 +342,9 @@ export default function ConstructionExecutionPanel({
                     <Button size="sm" variant="outline" disabled={busy} onClick={() => upload.mutate(upload.variables!)}>重试上传</Button>
                   </div>
                 )}
+                {(draft.files[rule.key] ?? []).length > 0 && <div className="ticket-attachment-grid grid grid-cols-2 gap-2">
                 {(draft.files[rule.key] ?? []).map((file, index) => (
-                  <div key={file.filePath}>
+                  <div className="min-w-0 rounded-md border bg-muted/20 p-2" key={file.filePath}>
                     <TicketAttachment url={file.url} name={file.name} />
                     {!locked ? (
                       <Button
@@ -365,16 +368,26 @@ export default function ConstructionExecutionPanel({
                     ) : null}
                   </div>
                 ))}
+                </div>}
                 {!locked ? (
                   <Input
                     type="file" className="text-transparent file:text-foreground"
                     aria-label={rule.label}
                     accept={rule.key === 'checklist' ? 'image/*,.pdf,.doc,.docx,.xls,.xlsx' : 'image/*'}
+                    multiple
                     disabled={busy || (draft.files[rule.key]?.length ?? 0) >= rule.max}
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      if (file) upload.mutate({ category: rule.key, file });
-                      event.target.value = '';
+                    onChange={async (event) => {
+                      const input = event.currentTarget;
+                      const selected = Array.from(input.files ?? []);
+                      input.value = '';
+                      if (!selected.length) return;
+                      const remaining = rule.max - (draft.files[rule.key]?.length ?? 0);
+                      if (selected.length > remaining) {
+                        toast.error(`最多上传 ${rule.max} ${rule.key === 'checklist' ? '份' : '张'}，本次仅保留前 ${remaining} 个`);
+                      }
+                      for (const file of selected.slice(0, Math.max(remaining, 0))) {
+                        await upload.mutateAsync({ category: rule.key, file });
+                      }
                     }}
                   />
                 ) : null}

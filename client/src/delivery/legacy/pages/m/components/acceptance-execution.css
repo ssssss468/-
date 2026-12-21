@@ -24,6 +24,12 @@
   background: #f8fafc;
 }
 
+.acceptance-editor .acceptance-file-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
 .acceptance-file-icon {
   display: flex;
   flex-shrink: 0;
@@ -142,6 +148,10 @@
 }
 
 @media (width >= 640px) {
+  .acceptance-editor .acceptance-file-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   .acceptance-actions {
     grid-template-columns: repeat(2, minmax(0, 144px));
     justify-content: end;
