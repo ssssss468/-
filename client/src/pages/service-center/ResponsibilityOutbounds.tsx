@@ -30,7 +30,7 @@ export function ContractOutbounds({ contractNo, registered = [], onSelect }: {
     {outbounds.isError && <div className="flex flex-wrap items-center gap-x-2 text-xs text-slate-600" role="status">
       <span>{numbers.length > 0 ? '已显示艾服务登记的单号。' : ''}{outbounds.error.message}。</span>
       <Button variant="ghost" size="sm" className="h-7 px-2" disabled={outbounds.isFetching} onClick={() => void outbounds.refetch()}>重试</Button>
-      <a href={contractDetailUrl(contractNo)} target="_blank" rel="noreferrer" className="underline">打开合同管理系统</a>
+      <UniversalLink to={contractDetailUrl(contractNo)} target="_blank" rel="noreferrer" className="underline">打开合同管理系统</UniversalLink>
     </div>}
     {outbounds.isSuccess && (numbers.length === 0 ? <p>暂无销售出库记录</p> :
       onlyRegistered && <p>含艾服务已登记、合同系统本次未返回的单号。</p>)}
