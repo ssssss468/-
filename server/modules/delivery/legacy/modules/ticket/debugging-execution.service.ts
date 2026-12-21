@@ -16,7 +16,7 @@ import { Injectable,Inject,BadRequestException,ForbiddenException,ConflictExcept
 import { DRIZZLE_DATABASE,type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and,desc,eq,inArray,sql } from 'drizzle-orm';
 import { createHash,randomBytes,randomUUID,timingSafeEqual } from 'node:crypto';
-import { hoursInput,hoursRecord,makeupInput,visitPoints,pointTime,lockedVisits,type DebugVisit,type VisitPoint,type AssistHours,visitIdAt,type VisitSave,debuggingCommand,debuggingState,debuggingTaskErrors,DEBUGGING_TASKS,DEBUGGING_VALUE_FIELDS,debugTaskData,isParallelConstructionDebugging,type DebuggingState,type DebuggingTask,type DebuggingDocument } from '@shared/delivery-source/debugging-execution';
+import { confirmationImagePattern,hoursInput,hoursRecord,makeupInput,visitPoints,pointTime,lockedVisits,type DebugVisit,type VisitPoint,type AssistHours,visitIdAt,type VisitSave,debuggingCommand,debuggingState,debuggingTaskErrors,DEBUGGING_TASKS,DEBUGGING_VALUE_FIELDS,debugTaskData,isParallelConstructionDebugging,type DebuggingState,type DebuggingTask,type DebuggingDocument } from '@shared/delivery-source/debugging-execution';
 import { subsystemPhotoRules } from '@shared/delivery-source/subsystem-association';
 import { debuggingPhotoErrors } from '@shared/delivery-source/task-submit-validation';
 import { applyDeviceTemplateView, captureDeviceTemplates, legacyDeviceFiles } from '@shared/delivery-source/debug-template-state';
@@ -28,7 +28,9 @@ import {debuggingInspectionContext} from './debugging-inspection-context';
 import {mobileWorkInfo,mobileWorkStaffIds} from './mobile-work.info';
 import { DebugReadinessService } from '../../../debug-readiness.service';
 import { debuggingDraftPreparation,hasDebugExecutionState } from '@shared/delivery-source/debugging-execution';
-type SaveMetadata={summary:string;name?:string;requestId?:string;requestRevision:number;requestHash:string;inspectionFiles?:DebuggingState['draft']['files'][string]};
+
+import { debuggingSaveFields } from '@shared/delivery-source/debugging-save-fields';
+type SaveMetadata={fields?:VisitSave['fields'];summary:string;name?:string;requestId?:string;requestRevision:number;requestHash:string;confirmationFiles?:DebuggingState['draft']['files'][string];inspectionFiles?:DebuggingState['draft']['files'][string]};
 const SNAPSHOT='调试执行快照';
 const operatorInfoInput=z.object({revision:z.number().int().nonnegative(),value:z.string().trim().max(2000,'运营/使用方最多2000字')}).strict();
 const DEBUG_PREPARATION_ACTIONS=new Set(['task','receipt','temporary']);
@@ -47,9 +49,10 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   return rows.flatMap(row=>{
    const payload=row.payload as {debugging?:unknown;save?:SaveMetadata};
    const snapshot=debuggingState.parse(payload.debugging),index=snapshot.visits.length-1;
+   if(payload.save?.confirmationFiles?.length)snapshot.draft.files.constructionConfirmation=payload.save.confirmationFiles;
    if(payload.save?.inspectionFiles?.length)snapshot.draft.files.constructionInspection=payload.save.inspectionFiles;
    return [{savedByUserId:row.user??'',requestHash:payload.save?.requestHash,id:row.id,visitId:index<0?'preparation':visitIdAt(snapshot,index),at:row.at.toISOString(),savedBy:payload.save?.name||row.user||snapshot.visits[index]?.userId||'',appointmentAt:snapshot.appointmentAt,
-    summary:payload.save?.summary??'',draft:snapshot.draft,done:snapshot.done,requestId:payload.save?.requestId,requestRevision:payload.save?.requestRevision}];
+    fields:payload.save?.fields,summary:payload.save?.summary??'',draft:snapshot.draft,done:snapshot.done,requestId:payload.save?.requestId,requestRevision:payload.save?.requestRevision}];
   });
  }
  async get(id:string,userId:string,manager=false):Promise<DebuggingDocument>{const row=await this.support.getTicketOrThrow(id);if(row.ticketType!=='delivery')throw new BadRequestException('仅交付工单支持调试执行');const fields=await this.fields.get(id);fields.debugMode=normalizeDebugMode(fields.debugMode);const actor=await this.actor(userId),assigned=fields.values.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null);const parallelConstruction=isParallelConstructionDebugging(row.currentNode,row.needConstruction,fields.debugMode);const assignedActor=!!actor&&actor.id===assigned,canEdit=assignedActor&&(row.currentNode!=='construction'||parallelConstruction)&&!['pending_project','pending_dispatch'].includes(row.status);
@@ -358,7 +361,23 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    const allowed=new Set([...Object.keys(DEBUGGING_VALUE_FIELDS),...doc.fields.values.subsystemIds.map(v=>'subsystem:'+v)]);
    if(Object.keys(cmd.draft.values).some(k=>!allowed.has(k)))throw new BadRequestException('调试字段与当前工单不符');
    if(JSON.stringify(cmd.draft.files.constructionInspection??[])!==JSON.stringify(state.draft.files.constructionInspection??[]))throw new BadRequestException('施工检查清单自动引用施工资料，不可上传或修改');
-   const fileKeys=new Set(['constructionInspection','debugInspection','training','acceptance',...doc.fields.subsystems.flatMap(s=>subsystemPhotoRules(s).rules.map(r=>'sub:'+s.id+':'+r.key))]);
+   const photos=cmd.draft.files.constructionConfirmation??[];
+   if(cmd.action==='save'&&doc.inspectionContext?.checklistStatus!=='not_applicable'&&!photos.length)
+    throw new BadRequestException('请在现场核查上传本次施工确认表图片');
+   if(photos.length){
+    if(doc.inspectionContext?.checklistStatus==='not_applicable')throw new BadRequestException('当前工单无需施工确认表');
+    const archived=[...(doc.saves??[]).flatMap(item=>item.draft.files.constructionConfirmation??[]),...(state.receiptConfirmations??[]).flatMap(item=>item.files)];
+    const paths=new Set(archived.map(file=>file.filePath));
+    const urls=new Set(archived.map(file=>file.url.split(/[?#]/)[0]));
+    for(const photo of photos){
+     this.file(id,photo.filePath);
+     if(!confirmationImagePattern.test(photo.name)||!confirmationImagePattern.test(photo.filePath)||photo.filePath.split('/').length!==3)throw new BadRequestException('施工确认表仅支持图片');
+     const url=photo.url.split(/[?#]/)[0];
+     if(paths.has(photo.filePath)||urls.has(url))throw new BadRequestException('施工确认表图片重复，请上传本次新图片');
+     paths.add(photo.filePath);urls.add(url);
+    }
+   }
+   const fileKeys=new Set(['constructionConfirmation','constructionInspection','debugInspection','training','acceptance',...doc.fields.subsystems.flatMap(s=>subsystemPhotoRules(s).rules.map(r=>'sub:'+s.id+':'+r.key))]);
    for(const [key,files] of legacyDeviceFiles(state.draft,doc.fields.subsystems,fileKeys)){
     if(JSON.stringify(cmd.draft.files[key]??[])!==JSON.stringify(files))throw new BadRequestException('旧模板附件须保留原记录，请刷新核对');
     fileKeys.add(key);
@@ -371,9 +390,19 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    state.done=state.done.filter(t=>debugTaskData(t,state.draft,doc.fields.source.acceptanceRequirement)===debugTaskData(t,cmd.draft,doc.fields.source.acceptanceRequirement));state.draft=cmd.draft;
    if(cmd.action==='task'){if(cmd.task==='acceptance')throw new BadRequestException('客户评价由客户扫码提交后自动完成，无需人工提交');const errors=debuggingTaskErrors(cmd.task,state.draft,doc.fields.values.subsystemIds,doc.fields.source.acceptanceRequirement,doc.inspectionContext);if(errors.length)throw new BadRequestException('请补齐：'+errors.join('、'));if(cmd.task==='devices'){this.photoErrors(doc,state);state.deviceTemplates=captureDeviceTemplates(doc.fields.subsystems);}state.done=[...new Set([...state.done,cmd.task])];if(state.submittedVisitCount!==undefined)state.submittedVisitCount=Math.min(state.submittedVisitCount,state.visits.length);}
   }
+  if(cmd.action==='receipt'&&state.draft.files.constructionConfirmation?.length){
+   state.receiptConfirmations=[...(state.receiptConfirmations??[]),{at:now,files:state.draft.files.constructionConfirmation}];
+   delete state.draft.files.constructionConfirmation;
+  }
   if(cmd.action==='save'){
+   const confirmationFiles=state.draft.files.constructionConfirmation;
+   if(confirmationFiles?.length){
+    delete state.draft.files.constructionConfirmation;
+    state.done=state.done.filter(task=>task!=='inspection');
+   }
    try{
-    await this.persist(row,state,userId,actor!.id,'save',{}, {summary:cmd.summary??'',name:actor!.name,inspectionFiles:doc.inspectionContext?.files,requestHash,requestId:cmd.requestId,requestRevision:cmd.revision});
+
+    await this.persist(row,state,userId,actor!.id,'save',{}, {fields:debuggingSaveFields(doc,state.draft),confirmationFiles,summary:cmd.summary??'',name:actor!.name,inspectionFiles:doc.inspectionContext?.files,requestHash,requestId:cmd.requestId,requestRevision:cmd.revision});
    }catch(error){
     if(error instanceof ConflictException && cmd.requestId){
      const latest=await this.get(id,userId,manager);

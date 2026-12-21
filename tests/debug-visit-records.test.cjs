@@ -51,6 +51,11 @@ test('a regular temporary save with an empty explanation creates a visible histo
  assert.equal(saved.saves.length,1);
  assert.equal(saved.saves[0].summary,'');
  assert.deepEqual(saved.saves[0].draft,draft);
+ assert.ok(saved.saves[0].fields.files.some(field=>field.key==='debugInspection'));
+ assert.ok(!saved.saves[0].fields.values.some(field=>field.key==='inconsistentNote'));
+ const next=await f.send(save('',{values:{equipmentConsistent:'不一致'},files:{}}));
+ assert.ok(next.saves[1].fields.values.some(field=>field.key==='inconsistentNote'));
+ assert.deepEqual(next.saves[0],saved.saves[0]);
 });
 test('review return retains past saves; receipt only permits travel, reviewer and assistant cannot write',async()=>{
  const f=fixture({debugMode:'onsite',executionStaffType:'provider_engineer',needConstruction:false,state:completed()});

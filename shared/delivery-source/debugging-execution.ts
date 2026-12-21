@@ -11,6 +11,7 @@ export const debuggingDraft = z.object({
   files:z.record(z.string().max(150),z.array(debugFile).max(100)).default({}),
 }).strict();
 export type DebuggingDraft=z.infer<typeof debuggingDraft>;
+export const confirmationImagePattern = /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i;
 export interface DebuggingInspectionContext {
   constructionInternal: boolean;
   checklistStatus: 'available' | 'missing' | 'legacy' | 'not_applicable' | 'unavailable';
@@ -30,13 +31,14 @@ export function debuggingSubsystemDescription(productType: string) {
 export function debugTaskData(task:DebuggingTask,draft:DebuggingDraft,acceptanceRequirement?:string|null):string {
  const skipAcceptance=task==='acceptance'&&acceptanceRequirement==='none';
  const keys=task==='inspection'?['equipmentConsistent',...(draft.values.equipmentConsistent==='不一致'?['inconsistentNote']:[]),'constructionResult',...(['非我司施工不合格','我司施工不合格'].includes(draft.values.constructionResult)?['abnormalNote']:[])]:task==='devices'?Object.keys(draft.values).filter(k=>k.startsWith('subsystem:')):task==='training'?['trainingStart','trainingEnd']:skipAcceptance?[]:['acceptanceNormal','acceptor','acceptanceAt','acceptanceResult','handoverNote','acceptanceMinutes'];
- const fileKeys=task==='inspection'?['constructionInspection']:task==='training'?['training']:skipAcceptance?[]:task==='acceptance'?['acceptance']:Object.keys(draft.files).filter(k=>k==='debugInspection'||k.startsWith('sub:'));
+ const fileKeys=task==='inspection'?['constructionInspection','constructionConfirmation']:task==='training'?['training']:skipAcceptance?[]:task==='acceptance'?['acceptance']:Object.keys(draft.files).filter(k=>k==='debugInspection'||k.startsWith('sub:'));
  return JSON.stringify({values:keys.sort().map(k=>[k,draft.values[k]??'']),files:fileKeys.sort().map(k=>[k,draft.files[k]??[]])});
 }
 const coordinates = {longitude:z.number().min(-180).max(180),latitude:z.number().min(-90).max(90)};
 const travelPunch = z.object({...coordinates,at:z.string(),address:z.string().optional(),source:z.literal('location').optional(),staffId:z.string(),userId:z.string()});
 export type TravelPunch = z.infer<typeof travelPunch>;
 export interface VisitSave {
+  fields?: { values: { key: string; label: string }[]; files: { key: string; label: string }[] };
   id:string; visitId:string; at:string; savedBy:string; summary:string; draft:DebuggingDraft; done:DebuggingTask[];
   appointmentAt:string|null;
   requestId?:string; requestRevision?:number; savedByUserId:string; requestHash?:string;
@@ -52,6 +54,7 @@ const makeupRecord = makeupInput.extend({...author, source:z.literal('manual'), 
 export const hoursRecord = hoursInput.extend(author);
 export type AssistHours = z.infer<typeof hoursRecord>;
 export const debuggingState=z.object({
+  receiptConfirmations:z.array(z.object({at:z.string(),files:z.array(debugFile)})).optional(),
   deviceTemplates:z.record(z.string(),z.object({softwareSystem:z.string(),photoCategories:z.array(z.string())})).optional(),
   draft:debuggingDraft.default({values:{},files:{}}),
   done:z.array(z.enum(['inspection','devices','training','acceptance'])).default([]),
@@ -122,6 +125,7 @@ export function debuggingTaskErrors(task:DebuggingTask,draft:DebuggingDraft,subs
     if(!['一致','不一致'].includes(v.equipmentConsistent))errors.push('设备清单是否一致选项');
     if(v.equipmentConsistent==='不一致')required(['inconsistentNote']);
     if(context?.checklistStatus!=='not_applicable'){
+      file('constructionConfirmation','本次施工确认表图片');
       required(['constructionResult']);
       if(!(context?debuggingConstructionResults(context):['合格','非我司施工不合格','我司施工不合格']).includes(v.constructionResult))errors.push('施工结果选项');
       if(['非我司施工不合格','我司施工不合格'].includes(v.constructionResult))required(['abnormalNote']);

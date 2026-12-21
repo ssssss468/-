@@ -53,7 +53,11 @@ test('parallel debugging appointment and preparation save remain available durin
     f.fieldDoc.needConstruction = true;
     f.row.status = status;
     await f.send({ action: 'appointment', appointmentAt: now });
-    const saved = await f.send({ action: 'save', requestId: randomUUID(), summary: '施工审核期间准备调试', draft });
+    const preparation = { ...draft, files: { ...draft.files, constructionConfirmation: [
+      { name: '确认表.png', filePath: 'debugging/order-1/form.png', url: 'https://files.example.test/form.png' },
+    ] } };
+    const saved = await f.send({ action: 'save', requestId: randomUUID(), summary: '施工审核期间准备调试', draft: preparation });
+    assert.deepEqual(saved.saves[0].draft.files.constructionConfirmation, preparation.files.constructionConfirmation);
     assert.equal(saved.state.appointmentAt, now);
     assert.deepEqual(saved.state.draft, draft);
     assert.equal(f.row.currentNode, 'construction');
