@@ -34,8 +34,8 @@ type SaveMetadata={fields?:VisitSave['fields'];summary:string;name?:string;reque
 const SNAPSHOT='调试执行快照';
 const operatorInfoInput=z.object({revision:z.number().int().nonnegative(),value:z.string().trim().max(2000,'运营/使用方最多2000字')}).strict();
 const DEBUG_PREPARATION_ACTIONS=new Set(['task','receipt','temporary']);
-export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登记协助工时",correctArrival:'更正调试到场时间',correctPunch:'修改调试打卡',appointment:'填写调试预约上门时间',depart:'调试出发打卡',sign:'调试到场打卡',return:'回程打卡（回到驻点）',save:'保存调试草稿',temporary:'暂存签退',task:'保存调试阶段结果',receipt:'提交验收回单',review:'调试内部审核',customer:'客户提交评价'};
-const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,string>>={appointment:'调试负责人已预约上门时间。',depart:'调试负责人已出发打卡。',sign:'调试负责人已现场签到。',temporary:'调试负责人暂存签退，调试路线继续推进。',task:'调试负责人已完成一个调试任务节点。',receipt:'调试回单已提交，等待客户评价或审核。',review:'调试审核已完成。',customer:'客户已提交调试评价。'};
+export const DEBUG_ACTION_LABELS={makeup:"登记调试补卡",assistHours:"登记协助工时",correctArrival:'更正调试到场时间',correctPunch:'修改调试打卡',appointment:'填写调试预约上门时间',depart:'调试出发打卡',sign:'调试到场打卡',checkout:'调试签退',return:'回程打卡（回到驻点）',save:'保存调试草稿',temporary:'暂存签退',task:'保存调试阶段结果',receipt:'提交验收回单',review:'调试内部审核',customer:'客户提交评价'};
+const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,string>>={appointment:'调试负责人已预约上门时间。',depart:'调试负责人已出发打卡。',sign:'调试负责人已现场签到。',checkout:'调试负责人已签退。',temporary:'调试负责人暂存签退，调试路线继续推进。',task:'调试负责人已完成一个调试任务节点。',receipt:'调试回单已提交，等待客户评价或审核。',review:'调试审核已完成。',customer:'客户已提交调试评价。'};
 @Injectable() export class DebuggingExecutionService {
  constructor(@Inject(DRIZZLE_DATABASE)private readonly db:PostgresJsDatabase,private readonly support:TicketSupportService,private readonly fields:DeliveryFieldsService,@Optional()private readonly managerNotifications?:ProjectManagerNotificationService,@Optional()private readonly directory?:DeliveryDirectoryService,@Optional()private readonly acceptance?:AcceptanceExecutionService,@Optional()private readonly reviews?:DebuggingReviewNotificationsService,@Optional()private readonly debugNotifications?:DebugTaskNotificationService,@Optional()private readonly readinessService?:DebugReadinessService){}
  async actor(userId:string){if(this.directory&&!employeeStaffId(userId))await this.directory.syncIdentity(userId);return (await this.db.select().from(staff).where(and(staffForEmployee(userId),eq(staff.status,'active'))).limit(1))[0]??null;}
@@ -226,7 +226,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    const updated=await tx.update(ticket).set({...patch,...(acceptancePlan?{handlerStaffId:acceptancePlan.staffId}:{}),deliveryRevision:revision+1,updatedAt:at,updatedBy:userId}).where(and(eq(ticket.id,row.id),sql`COALESCE(${ticket.deliveryRevision},0)=${revision}`)).returning({id:ticket.id});
    if(!updated.length)throw new ConflictException('工单资料已更新，请刷新后再办理');
    if(managerNotice)await this.managerNotifications?.progress(tx,{...row,deliveryRevision:revision+1},action,managerNotice,userId);
-   await tx.insert(ticketExecRecord).values({ticketId:row.id,staffId,recordNo,recordType:action==='sign'?'checkin':(action==='temporary'||action==='return')?'checkout':'procedure',deliveryNode:'debugging',procedureName:SNAPSHOT,actionName:DEBUG_ACTION_LABELS[action],happenedAt:at,executionPayload:{debugging:state,...(debuggingDraftPreparation(state)?{preparation:true}:{}),...(save?{save}:{}),...(hours?{assistHours:hours}:{})},createdBy:userId});
+   await tx.insert(ticketExecRecord).values({ticketId:row.id,staffId,recordNo,recordType:action==='sign'?'checkin':(action==='checkout'||action==='temporary'||action==='return')?'checkout':'procedure',deliveryNode:'debugging',procedureName:SNAPSHOT,actionName:DEBUG_ACTION_LABELS[action],happenedAt:at,executionPayload:{debugging:state,...(debuggingDraftPreparation(state)?{preparation:true}:{}),...(save?{save}:{}),...(hours?{assistHours:hours}:{})},createdBy:userId});
    if(acceptancePlan)await this.acceptance!.enqueue(tx,row.id,acceptancePlan,userId);
    if(patch.status==='pending_internal_acceptance'||(action==='customer'&&row.currentNode==='construction'))await this.reviews?.enqueue(tx,row,'submit');
    if(row.status==='pending_internal_acceptance'&&state.reviewResult==='returned'&&patch.status==='pending_debugging')await this.reviews?.enqueue(tx,row,'reject',state.reviewNote);
@@ -256,7 +256,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   if(!state.deviceTemplates&&!doc.templateChanges?.length)state.deviceTemplates=captureDeviceTemplates(doc.fields.subsystems);
   const preparationSave=cmd.action==='save'&&debuggingDraftPreparation(state);
   const locate=async(point:{longitude:number;latitude:number})=>({source:'location' as const,longitude:point.longitude,latitude:point.latitude,address:await resolveCheckinAddress(point.longitude,point.latitude),at:now,staffId:actor!.id,userId});
-  if(cmd.action==='return'||cmd.action==='temporary'&&state.receiptAt){
+  if(cmd.action==='checkout'||cmd.action==='return'||cmd.action==='temporary'&&state.receiptAt){
    if(!doc.canEdit)throw new ForbiddenException('仅本工单调试人员可打卡');
    if(normalizeDebugMode(doc.fields.debugMode)!=='onsite'||row.status==='cancelled')throw new BadRequestException('当前工单不可打卡');
    if(!state.receiptAt&&(row.currentNode!=='debugging'||['completed','closed'].includes(row.status)))throw new BadRequestException('当前节点不可办理调试');
@@ -266,6 +266,10 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
     if(pointTime(active,'returned') || (!active.id && state.receiptAt && state.returnPunch && !state.visits.some(v=>v.returned?.at===state.returnPunch?.at)))throw new BadRequestException('已完成回程打卡，请勿重复提交');
     if(!active.outAt && !(state.receiptAt&&!active.id))throw new BadRequestException('请先完成本次签退');
     active.returned=await locate(cmd);
+   }else if(cmd.action==='checkout'){
+    if(cmd.visitId && cmd.visitId!==visitIdAt(state,state.visits.length-1))throw new ConflictException('当前到访已更新，请刷新');
+    if(!state.receiptAt)throw new BadRequestException('请先提交调试回单');
+    active.checkout=await locate(cmd);active.outAt=active.checkout.at;state.departedAt=null;
    }else{
     if(active.outAt||!active.id)throw new BadRequestException('当前到访不可签退');
     this.file(id,cmd.file.filePath);active.checkout=await locate(cmd);active.outAt=now;active.outFile=cmd.file;state.departedAt=null;

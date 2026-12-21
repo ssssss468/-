@@ -51,6 +51,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const [submitMissing,setSubmitMissing]=useState<SubmissionIssue[]>([]);
  const stepNav=useRef<HTMLElement>(null);
  const doc=query.data,state=doc?.state,active=state?.visits.at(-1);
+ const checkoutAt=active?pointTime(active,'checkout'):null;
  const returnedAt=active?pointTime(active,'returned'):null;
  const requiresDebugging=normalizeDebugMode(doc?.fields.debugMode)==='onsite';
  useEffect(()=>{
@@ -90,7 +91,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   if(body.action==='temporary'){setCheckoutOpen(false);setCheckoutFile(null);setStep('checkin');}
   cache.setQueryData(key,d);
   if(body.action==='save')await query.refetch();
-  await Promise.all([cache.invalidateQueries({queryKey:['ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-delivery-list']}),cache.invalidateQueries({queryKey:['m-tickets']}),cache.invalidateQueries({queryKey:['my-work']})]);if(body.action!=='appointment')toast.success(body.action==='save'?'进度已保存':body.action==='task'?'当前任务已完成':body.action==='receipt'?'回单已提交':body.action==='temporary'?'暂存签退成功':body.action==='sign'?'已签到':body.action==='depart'?'已出发打卡':body.action==='return'?'已回程打卡':'操作成功');},onError:(e,body)=>{if(body.action==='sign'||body.action==='correctArrival')void query.refetch();if(body.action!=='appointment')toast.error(getErrorMessage(e,'调试操作失败'));}});
+  await Promise.all([cache.invalidateQueries({queryKey:['ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-delivery-list']}),cache.invalidateQueries({queryKey:['m-tickets']}),cache.invalidateQueries({queryKey:['my-work']})]);if(body.action!=='appointment')toast.success(body.action==='save'?'进度已保存':body.action==='task'?'当前任务已完成':body.action==='receipt'?'回单已提交':body.action==='temporary'?'暂存签退成功':body.action==='checkout'?'签退成功':body.action==='sign'?'已签到':body.action==='depart'?'已出发打卡':body.action==='return'?'已回到驻点':'操作成功');},onError:(e,body)=>{if(body.action==='sign'||body.action==='correctArrival'||body.action==='checkout'||body.action==='return')void query.refetch();if(body.action!=='appointment')toast.error(getErrorMessage(e,'调试操作失败'));}});
  useExecutionGuard(!!summary || dirty, busy || mutation.isPending, onGuardChange);
  if(query.isLoading)return <p>正在读取调试资料…</p>;
  if(!doc||!state)return <div className="rounded-xl border p-4"><p>{getErrorMessage(query.error,'调试资料读取失败')}</p><Button onClick={()=>void query.refetch()}>重试</Button></div>;
@@ -249,7 +250,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   }
   finally{sending.current=false;setBusy(false);}
  };
- const punch=async(action:'depart'|'sign'|'return')=>{
+ const punch=async(action:'depart'|'sign'|'checkout'|'return')=>{
   if(processing||sending.current||(action==='depart'&&readinessBlocked))return;
   setLocationError('');setBusy(true);sending.current=true;
   try{
@@ -279,7 +280,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   ...DEBUGGING_STEPS.filter(([id])=>id==='checkin'&&requiresDebugging).map(([id,label])=>({id,label})),
   ...DEBUGGING_TASKS.filter(([id])=>id!=='acceptance').map(([id,label])=>({id,label,task:id})),
   ...DEBUGGING_TASKS.filter(([id])=>id==='acceptance').map(([id,label])=>({id,label,task:id})),
-  ...(requiresDebugging?[{id:'return',label:'回程打卡'}]:[]),
+  ...(requiresDebugging?[{id:'return',label:'签退'}]:[]),
  ];
  const managerReview=readOnly&&!reviewAccess&&doc.status==='pending_internal_acceptance'&&<div className="space-y-2"><Textarea aria-label="审核意见或退回原因" value={note} onChange={e=>setNote(e.target.value)}/><Button disabled={mutation.isPending} onClick={()=>command({action:'review',approve:true,note})}>审核通过</Button><Button variant="outline" disabled={mutation.isPending||!note.trim()} onClick={()=>command({action:'review',approve:false,note})}>退回整改</Button></div>;
  return <section className="min-w-0 space-y-4 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
@@ -376,10 +377,22 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
       : associationErrors.length > 0 && <div className="text-sm text-amber-700">{associationErrors.map(error=><p key={error}>{error}</p>)}</div>}
     {active?.outAt && <p className="text-sm text-muted-foreground">{active.makeups?.some(r=>r.point==='checkout')?'上次签退（人工补录）':'上次暂存签退'}：{new Date(active.outAt).toLocaleString()}。再次到访需重新定位签到。</p>}
   </div>:step==='return'&&requiresDebugging?(
-    <div className="space-y-3">
-     <p className="font-medium">回程打卡（回到驻点）</p>
-    {returnedAt&&!state.pendingDeparture?<p>已回到驻点：{new Date(returnedAt).toLocaleString()}</p>:!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&(active.outAt||state.receiptAt&&!active.id)?<Button disabled={processing} onClick={()=>void punch('return')}>回程打卡</Button>:<p>本次签退后可登记回到驻点。</p>}
-    {!readOnly&&doc.canEdit&&doc.status!=='cancelled'&&state.receiptAt&&active?.id&&!active.outAt&&<Button disabled={processing} onClick={()=>{checkoutRevision.current=doc.revision;setCheckoutError('');setCheckoutOpen(true);}}>本次到访签退</Button>}
+    <div className="space-y-4">
+     <p className="font-medium">签退</p>
+     <div className="space-y-2 rounded-lg border p-3">
+      <div className="flex items-center justify-between gap-3">
+       <span>签退打卡</span>
+       {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&state.receiptAt&&<Button disabled={processing} onClick={()=>void punch('checkout')}>{checkoutAt?'修改签退':'签退打卡'}</Button>}
+      </div>
+      {checkoutAt?<p className="text-sm text-muted-foreground">{new Date(checkoutAt).toLocaleString()} · {active.checkout?.address||'地址读取失败'}</p>:<p className="text-sm text-muted-foreground">点击按钮自动同步当前时间和地址。</p>}
+     </div>
+     <div className="space-y-2 rounded-lg border p-3">
+      <div className="flex items-center justify-between gap-3">
+       <span>回到驻点打卡</span>
+       {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&checkoutAt&&<Button disabled={processing} onClick={()=>void punch('return')}>{returnedAt?'修改回到驻点':'回到驻点打卡'}</Button>}
+      </div>
+      {returnedAt?<p className="text-sm text-muted-foreground">{new Date(returnedAt).toLocaleString()} · {active.returned?.address||'地址读取失败'}</p>:<p className="text-sm text-muted-foreground">完成签退后点击按钮自动同步当前时间和地址。</p>}
+     </div>
     </div>
    ):step==='service'?<>
 
@@ -430,7 +443,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     {doc.fields.subsystems.map(s=>{const description=debuggingSubsystemDescription(s.productType),photoRules=subsystemPhotoRules(s);return <section key={s.id} className="space-y-3 rounded-lg border p-3"><strong>{subsystemIdentity(s)}</strong>{s.name&&s.name!==s.number&&<p className="text-xs text-muted-foreground">历史记录名称　{s.name}</p>}<p className="text-sm">正式 parkcode：{s.parkcode||'未取得'} · {s.systemSoftware}</p><p className="text-xs text-muted-foreground">来源 parkcode（待核实）：{s.sourceParkcode||'未提供'}</p>{photoRules.errors.map(error=><p key={error} className="text-sm text-amber-700">资料缺失：{error}，请联系档案维护人员。</p>)}{field('subsystem:'+s.id,description.label,description.placeholder)}{photoRules.rules.map(r=>files('sub:'+s.id+':'+r.key,r.name,r.required?r.min:0,r.max,r.requirement??r.description??''))}</section>;})}
    </div>}
    {task==='training'&&<div className="space-y-3">{field('trainingStart')}{field('trainingEnd')}<p className="text-sm">培训时长：{Date.parse(value('trainingEnd'))>Date.parse(value('trainingStart'))?((Date.parse(value('trainingEnd'))-Date.parse(value('trainingStart')))/60000)+' 分钟':'待填写时间'}</p>{files('training','客户签字培训记录',1,1)}</div>}
-   {task==='acceptance'&&<div className="space-y-3">{state.receiptAt&&!state.customerAt&&<p className="text-sm">回单已提交，请出示二维码并等待客户扫码评价。</p>}{qr?<div className="space-y-2"><CustomerEvaluationQr key={qr} src={qr} label="调试客户评价二维码"/><p className="text-xs text-muted-foreground">客户填写入口目前要求飞书平台登录与应用访问权限。</p></div>:<p className="text-sm text-muted-foreground">{state.customerToken?'客户评价二维码正在准备，若长时间未显示，请刷新页面。':state.receiptAt?'正在准备客户评价二维码，若长时间未显示，请刷新页面。':'完成现场核查、设备调试、客户培训并提交回单后，生成客户评价二维码。'}</p>}<p className="text-sm">客户评价：{state.customerAt?'已提交':'尚未提交'}</p>{state.receiptAt&&requiresDebugging&&state.visits.length>0&&doc.canEdit&&!readOnly&&!returnedAt&&doc.status!=='cancelled'&&<Button variant="outline" disabled={processing} onClick={()=>setStep('return')}>前往回程打卡</Button>}</div>}
+   {task==='acceptance'&&<div className="space-y-3">{state.receiptAt&&!state.customerAt&&<p className="text-sm">回单已提交，请出示二维码并等待客户扫码评价。</p>}{qr?<div className="space-y-2"><CustomerEvaluationQr key={qr} src={qr} label="调试客户评价二维码"/><p className="text-xs text-muted-foreground">客户填写入口目前要求飞书平台登录与应用访问权限。</p></div>:<p className="text-sm text-muted-foreground">{state.customerToken?'客户评价二维码正在准备，若长时间未显示，请刷新页面。':state.receiptAt?'正在准备客户评价二维码，若长时间未显示，请刷新页面。':'完成现场核查、设备调试、客户培训并提交回单后，生成客户评价二维码。'}</p>}<p className="text-sm">客户评价：{state.customerAt?'已提交':'尚未提交'}</p>{state.receiptAt&&requiresDebugging&&state.visits.length>0&&doc.canEdit&&!readOnly&&!returnedAt&&doc.status!=='cancelled'&&<Button variant="outline" disabled={processing} onClick={()=>setStep('return')}>前往签退</Button>}</div>}
   </>:managerReview}
   {locationError&&<p role="alert">{locationError}</p>}
   {checkoutError&&!checkoutOpen&&<p role="alert">{checkoutError}</p>}
