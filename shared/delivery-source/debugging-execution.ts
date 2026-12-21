@@ -97,6 +97,7 @@ export const debuggingCommand=z.discriminatedUnion('action',[
   z.object({action:z.literal('correctPunch'),revision,point:z.enum(['departure','arrival']),visitIndex:z.number().int().nonnegative(),recordedAt:z.iso.datetime({offset:true}),actualAt:z.iso.datetime({offset:true}),...coordinates,address:z.string().trim().min(1).max(500)}).strict(),
   z.object({action:z.literal('appointment'),revision,appointmentAt:z.string().min(1)}).strict(),
   z.object({action:z.literal('depart'),revision,...coordinates}).strict(),
+  z.object({action:z.literal('checkout'),revision,...coordinates,visitId:z.string().optional()}).strict(),
   z.object({action:z.literal('return'),revision,...coordinates,visitId:z.string().optional()}).strict(),
   z.object({action:z.literal('sign'),revision,longitude:z.number().min(-180).max(180),latitude:z.number().min(-90).max(90),file:debugFile.optional()}).strict(),
   z.object({action:z.literal('save'),revision,draft:debuggingDraft,summary:z.string().trim().max(4000).optional(),requestId:z.uuid().optional()}).strict(),
