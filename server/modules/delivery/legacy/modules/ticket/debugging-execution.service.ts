@@ -299,7 +299,6 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    const submittedCount = state.submittedVisitCount ?? (state.reviewResult ? state.visits.length : 0);
    if(cmd.visitIndex < submittedCount)throw new BadRequestException('已提交的到场记录不可更正');
    if(visit.arrivalSource==='manual')throw new BadRequestException('请通过补卡记录更正人工到场时间');
-   this.checkVisitTime(state,cmd.visitIndex,'arrival',cmd.arrivalAt);
    const history = appendArrival(visit.arrivalHistory, cmd, userId);
    if(history === visit.arrivalHistory)return doc;
    visit.arrivalHistory = history;

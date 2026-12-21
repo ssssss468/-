@@ -101,21 +101,19 @@ export default function ServiceCenterApp() {
               {delivery.data && <NavLink to={delivery.data.canManage ? '/delivery/tickets/delivery' : '/delivery/m'} className="service-nav" title="交付工单" aria-label="交付工单"><ClipboardList size={18}/><span>交付工单</span></NavLink>}
               {allowed.includes('workArchive') && <NavLink to="/work-archive" className="service-nav" title="售后工单" aria-label="售后工单"><ClipboardList size={18}/><span>售后工单</span></NavLink>}
             </SidebarGroup>
-            {navigation.some((item) => allowed.includes(sectionByPath(item.to)!)) && (
-              <SidebarGroup title="档案管理" icon={Archive} active={location.pathname.startsWith('/directory/')}>
+            {(navigation.some((item) => allowed.includes(sectionByPath(item.to)!)) || managePermissions) && (
+              <SidebarGroup title="档案管理" icon={Archive} active={location.pathname.startsWith('/directory/') || location.pathname.startsWith('/permissions')}>
                 {navigation.filter((item) => allowed.includes(sectionByPath(item.to)!)).map((item) => (
                   <NavLink key={item.to} to={item.to} className="service-nav" aria-label={item.title} title={item.title}>
                     <item.icon size={18}/><span>{item.title}</span>
                   </NavLink>
                 ))}
+                {managePermissions && <NavLink to="/permissions" className="service-nav" aria-label="权限配置" title="权限配置">
+                  <Settings2 size={18} /><span>权限配置</span>
+                </NavLink>}
               </SidebarGroup>
             )}
           </nav>
-          {managePermissions && <>
-            <NavLink to="/permissions" className="service-nav" aria-label="权限配置" title="权限配置">
-              <Settings2 size={18} /><span>权限配置</span>
-            </NavLink>
-          </>}
           <div className="sidebar-bottom">
             <Button
               variant="ghost"
