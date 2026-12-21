@@ -77,6 +77,8 @@ export function EntityCombobox<
   // 选择逻辑
   const handleSelect = useCallback(
     (itemValue: TValue) => {
+      // 选中正式选项后清空模糊搜索词，输入框只保留选项值。
+      setSearchValue('');
       if (!multiple) {
         setSelectedValue(itemValue);
         setOpen(false);
@@ -96,7 +98,7 @@ export function EntityCombobox<
         }
       }
     },
-    [multiple, selectedValue, setSelectedValue, setOpen, onSelect, onDeselect],
+    [multiple, selectedValue, setSelectedValue, setOpen, setSearchValue, onSelect, onDeselect],
   );
 
   const handleDeselect = useCallback(
@@ -111,9 +113,10 @@ export function EntityCombobox<
   );
 
   const handleClear = useCallback(() => {
+    setSearchValue('');
     setSelectedValue(!multiple ? null : []);
     onClear?.();
-  }, [multiple, setSelectedValue, onClear]);
+  }, [multiple, setSelectedValue, setSearchValue, onClear]);
 
   // Context 值
   const contextValue = {
