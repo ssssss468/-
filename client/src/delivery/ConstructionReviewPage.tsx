@@ -9,6 +9,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { toast } from 'sonner';
 import { getErrorMessage } from './legacy/utils/api-error';
+import { ChevronDown } from 'lucide-react';
 
 interface ReviewInfo {
   ticket: TicketDetail;
@@ -29,6 +30,11 @@ function ReviewForm({ document, url }: { document: ReviewInfo; url: string }) {
   const [result, setResult] = useState<string>(savedResult);
   const [reason, setReason] = useState(current?.reason ?? '');
   const canChangeResult = document.canChangeResult ?? document.canReview;
+  const awaitingSubmission = !document.canReview && !document.execution.state.submittedAt
+    && !document.execution.state.submissions.length && (!current || current.result === 'pending');
+  const blockReason = awaitingSubmission ? '施工任务未提交，无法审核'
+    : document.reviewBlockReason || '当前无法审核，请刷新后重试';
+  const statusLabel = awaitingSubmission ? '待施工提交' : reviewLabel(current?.result);
   const changed = result !== savedResult || reason.trim() !== (current?.reason ?? '').trim();
   const action = useMutation({
     mutationFn: async () => (await http.post<ReviewInfo>(url, {
@@ -46,33 +52,44 @@ function ReviewForm({ document, url }: { document: ReviewInfo; url: string }) {
     <div className="construction-review-card-head">
       <div className="min-w-0 space-y-1">
         <h2 className="font-semibold">施工审核</h2>
-        <p className="text-sm text-muted-foreground">当前审核结果：{reviewLabel(current?.result)}</p>
+        <p className="text-sm text-muted-foreground">当前审核结果：{statusLabel}</p>
       </div>
       <span className={'construction-review-status ' + (current?.result === 'approved' ? 'approved' : current?.result === 'rejected' ? 'rejected' : 'pending')}>
-        {reviewLabel(current?.result)}
+        {statusLabel}
       </span>
     </div>
     {current?.at && <p className="text-sm text-muted-foreground">
       最近审核时间：{new Date(current.at).toLocaleString('zh-CN', { hour12: false })}
     </p>}
-    {document.reviewBlockReason && <p role="status" className="text-sm text-muted-foreground">{document.reviewBlockReason}</p>}
+    {(awaitingSubmission || document.reviewBlockReason) && <p role="status" className="text-sm text-muted-foreground">{blockReason}</p>}
     <label className="block space-y-2">
       <span>审核结果</span>
-      <select aria-label="审核结果" className="block min-h-11 w-full rounded border bg-background p-2"
-        value={result} disabled={!document.canReview || action.isPending}
+      {!document.canReview ? <Button aria-label="审核结果" variant="outline"
+        className="min-h-11 w-full justify-between bg-background px-3 font-normal"
+        disabled={action.isPending} onClick={() => toast.warning(blockReason)}>
+        {savedResult ? reviewLabel(savedResult) : '请选择'}
+        <ChevronDown aria-hidden="true" className="size-4 opacity-50" />
+      </Button> : <select aria-label="审核结果" className="block min-h-11 w-full rounded border bg-background p-2"
+        value={result} disabled={action.isPending}
         onChange={event => setResult(event.target.value)}>
         <option value="" disabled={!!savedResult}>请选择</option>
         <option value="approved" disabled={!canChangeResult && savedResult !== 'approved'}>通过</option>
         <option value="rejected" disabled={!canChangeResult && savedResult !== 'rejected'}>不通过</option>
-      </select>
+      </select>}
     </label>
     <label className="block space-y-2">
       <span>{result === 'rejected' ? '不通过原因（必填）' : '审核说明（选填）'}</span>
       <Textarea aria-label={result === 'rejected' ? '不通过原因' : '审核说明'} value={reason} maxLength={4000}
         disabled={!document.canReview || action.isPending} onChange={event => setReason(event.target.value)} />
     </label>
-    <Button disabled={!document.canReview || action.isPending || !changed || !result || (result === 'rejected' && !reason.trim())}
-      onClick={() => action.mutate()}>
+    <Button disabled={action.isPending || (document.canReview && (!changed || !result || (result === 'rejected' && !reason.trim())))}
+      onClick={() => {
+        if (!document.canReview) {
+          toast.warning(blockReason);
+          return;
+        }
+        action.mutate();
+      }}>
       {action.isPending ? '正在保存…' : savedResult ? '保存审核结果' : '提交审核结果'}
     </Button>
     {!!document.execution.state.reviewHistory?.length && <details className="border-t pt-3">
