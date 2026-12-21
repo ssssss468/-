@@ -71,8 +71,13 @@ export class DeliverySurveyApprovalService {
       const opportunitiesByCode=new Map<string,BaseRow>();
       for(const opportunity of named){
         const code=text(opportunity.fields['商机编号']).trim();
-        if(!code)return this.remember(no,result('opportunity_missing','CRM商机编号缺失，无法精确匹配勘察工单'));
-        opportunitiesByCode.set(code,opportunity);
+        // The approval table stores CRM record IDs in recent records and business numbers in older records.
+        for(const key of [code,opportunity.record_id].filter((value):value is string=>!!value)){
+          const existing=opportunitiesByCode.get(key);
+          if(existing&&existing.record_id!==opportunity.record_id)
+            return this.remember(no,result('ambiguous','关联商机编号重复，请核对来源'));
+          opportunitiesByCode.set(key,opportunity);
+        }
       }
       for(const [code,opportunity] of opportunitiesByCode){
         const approvals=await this.all('surveyApprovals',['申请编号','申请状态','审批流程','商机名称','商机编号'],{conjunction:'and',conditions:[{field_name:'商机编号',operator:'is',value:[code]}]});

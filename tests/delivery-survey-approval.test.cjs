@@ -34,6 +34,13 @@ test('一商机多审批全部展示并按源recordId去重，不任取第一条
  const f=fixture({approvals:[approval('recA'),approval('recA'),{...approval('recB'),fields:{...approval('recB').fields,'申请编号':'[KC-SECOND]('+link.replaceAll('123','456')+')'}}]});
  const r=await f.service.lookup('AKE-EXACT');assert.equal(r.approvals.length,2);assert(new Set(r.approvals.map(a=>a.applicationNo)).size===2);
 });
+test('真实底表商机记录ID与历史业务编号均可精确匹配且合并去重',async()=>{
+ const f=fixture({approvals:[approval('recNew','recOpportunity'),approval('recOld','SJ-EXACT')]});
+ const result=await f.service.lookup('AKE-EXACT');
+ assert.equal(result.state,'matched');
+ assert.deepEqual(result.approvals.map(a=>a.recordId).sort(),['recNew','recOld']);
+ assert(f.calls.some(c=>c.filter?.conditions?.[0]?.value?.[0]==='recOpportunity'));
+});
 test('同名商机编号不符或缺失不串单',async()=>{
  assert.equal((await fixture({approvals:[approval('recWrong','SJ-OTHER')]}).service.lookup('AKE-EXACT')).state,'not_found');
  const f=fixture({approvals:[approval('recAmbiguous','')],global:[opportunity(),opportunity('recOther','SJ-OTHER')]});
