@@ -126,11 +126,11 @@ function SavedApprovalField({ field, value, path, labels }: {
   return <Descriptions size="small" column={1} items={[{ key: path, label, children: format() }]} />;
 }
 
-/** 9527 license_apply 列表页完整复刻：筛选区、状态枚举、操作列条件按钮、双审批引擎进度、业务/财务审核 */
 export default function LicensePage() {
   const [rows, setRows] = useState<LicenseItem[]>([]),
     [total, setTotal] = useState(0),
     [page, setPage] = useState(1),
+    [pageSize, setPageSize] = useState(50),
     [config, setConfig] = useState<LicenseConfiguration | null>(null),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(false),
@@ -147,9 +147,17 @@ export default function LicensePage() {
   const [detailDefinition, setDetailDefinition] = useState<LicenseApprovalDefinition | null>(null);
   const [detailDefinitionError, setDetailDefinitionError] = useState('');
   const [retryingParkCodeId, setRetryingParkCodeId] = useState<string | null>(null);
+  const [historyRows, setHistoryRows] = useState<LicenseItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyAnchor, setHistoryAnchor] = useState<LicenseItem | null>(null);
+  const [historyError, setHistoryError] = useState('');
+  const [historyFilters] = Form.useForm<{ apply_type?: number; apply_status?: number }>();
+  const historyRequest = useRef(0);
+  const [advancedFilters, setAdvancedFilters] = useState(false);
   const detailRequest = useRef(0);
   const listRequest = useRef(0);
   const currentPage = useRef(page);
+  const currentPageSize = useRef(pageSize);
   useEffect(() => () => { listRequest.current += 1; }, []);
   useEffect(() => {
     let cancelled = false;
@@ -168,14 +176,15 @@ export default function LicensePage() {
     const request = ++listRequest.current;
     setLoading(true);
     try {
-      const fv = filters.getFieldsValue();
+      const fv = filters.getFieldsValue(true);
       const r = await http.post<{
         data: LicenseList;
       }>('/api/delivery-migrated/software-licenses/list', {
         page: current,
-        page_size: 50,
         ...fv,
+        page_size: currentPageSize.current,
         create_time: fv?.create_time?.map((date: Dayjs) => date.format('YYYY-MM-DD')) ?? undefined,
+        update_time: fv?.update_time?.map((date: Dayjs) => date.format('YYYY-MM-DD')) ?? undefined,
       });
       if (request !== listRequest.current) return;
       if (!Array.isArray(r.data.data?.items)) throw Error();
@@ -233,6 +242,44 @@ export default function LicensePage() {
     detailRequest.current++;
     setMode('');
   }
+  async function loadHistory(row: LicenseItem, options = {}) {
+    const request = ++historyRequest.current;
+    setHistoryError('');
+    setHistoryRows([]);
+    setHistoryLoading(true);
+    try {
+      const response = await http.post<{ data: { items: LicenseItem[] } }>(
+        '/api/delivery-migrated/software-licenses/history',
+        { ...options, id: row.id },
+      );
+      if (request === historyRequest.current) setHistoryRows(response.data.data.items);
+    } catch (failure) {
+      if (request === historyRequest.current) setHistoryError(getErrorMessage(failure, '历史申请读取失败'));
+    } finally {
+      if (request === historyRequest.current) setHistoryLoading(false);
+    }
+  }
+  function showHistory(row: LicenseItem) {
+    historyFilters.resetFields();
+    setHistoryAnchor(row);
+    void loadHistory(row);
+  }
+  function runApplicationAction(row: LicenseItem, endpoint: 'cancel' | 'relaunch' | 'sync', label: string) {
+    const dialog = Modal.confirm({
+      title: `确认${label}？`,
+      okText: label,
+      cancelText: '关闭',
+      onOk: async () => {
+        try {
+          await http.post(`/api/delivery-migrated/software-licenses/${endpoint}`, { id: row.id });
+          await load();
+        } catch (failure) {
+          dialog.update({ content: <Alert type="error" message={getErrorMessage(failure, `${label}失败`)} /> });
+          return Promise.reject(failure);
+        }
+      },
+    });
+  }
   async function retryParkCode(id: string) {
     if (retryingParkCodeId) return;
     setRetryingParkCodeId(id);
@@ -246,101 +293,46 @@ export default function LicensePage() {
       setRetryingParkCodeId(null);
     }
   }
-  /** 撤回：仅审批中（apply_status_code=1）且由申请人本人操作 */
-  async function cancelApply(row: LicenseItem) {
-    try {
-      await http.post('/api/delivery-migrated/software-licenses/cancel', { id: row.id });
-      Modal.success({ content: '已撤回飞书审批' });
-      void load();
-    } catch {
-      setError('撤回失败：' + '仅申请人可在审批中撤回');
-    }
-  }
-  /** 重新发起：仅未发起/拒绝/撤回状态 */
-  async function relaunchApply(row: LicenseItem) {
-    try {
-      await http.post('/api/delivery-migrated/software-licenses/relaunch', { id: row.id });
-      Modal.success({ content: '飞书审批已重新发起' });
-      void load();
-    } catch (failure) {
-      setError(getErrorMessage(failure, '重新发起失败，请稍后重试'));
-    }
-  }
-
   const columns: TableColumnsType<LicenseItem> = [
-    { title: '子系统名称', dataIndex: 'project_name', fixed: 'left', width: 220 },
     {
-      title: '当前ParkCode',
-      dataIndex: 'park_code',
-      width: 140,
-      render: (_, row) => row.park_code || '未取得',
+      title: '序号',
+      width: 70,
+      render: (_value, _row, index) => (page - 1) * pageSize + index + 1,
     },
-    {
-      title: 'ParkCode回填',
-      dataIndex: 'parkcode_backfill',
-      width: 150,
-      render: (_, row) => {
-        const state = row.parkcode_backfill as LicenseParkCodeBackfillState | null | undefined;
-        return state ? LICENSE_PARK_CODE_STATUS_LABELS[state.status] ?? state.status
-          : row.feishu_status === 'APPROVED' ? '待回填' : '待审批通过';
-      },
-    },
-    { title: '编号', dataIndex: 'license_code', width: 170 },
+    { title: '编号', dataIndex: 'license_code', width: 150 },
+    { title: '子系统名称', dataIndex: 'project_name', width: 220 },
     { title: '申请类型', dataIndex: 'apply_type', width: 160 },
     { title: '申请人', dataIndex: 'apply_user', width: 130 },
-    { title: '申请时间', dataIndex: 'apply_time', width: 190 },
-    { title: '备注', dataIndex: 'remark', width: 230, ellipsis: true },
+    { title: '申请时间', dataIndex: 'apply_time', width: 190, render: savedDateTime },
     {
       title: '申请状态',
       dataIndex: 'apply_status',
       width: 130,
-      render: (_, r) => {
-        const code = r.apply_status_code;
-        return code !== undefined && LICENSE_STATUS_LABEL[code] ? LICENSE_STATUS_LABEL[code] : r.apply_status;
-      },
+      render: (_, row) => row.apply_status || LICENSE_STATUS_LABEL[row.apply_status_code ?? -1],
     },
+    { title: '备注', dataIndex: 'remark', width: 230, ellipsis: true },
     {
       title: '操作',
       fixed: 'right',
-      width: 260,
+      width: 330,
       render: (_, r) => {
-        const canHandle = r.handel_license_status !== false;
-        const stCode = r.apply_status_code;
-        const audit = Number(r.audit_status);
-        const showAuthorization = canHandle && stCode === 1 && audit === 3;
-        const showCancelBtn = stCode === 1 && audit !== 3;
-        const showRelaunchBtn = stCode === 0 || stCode === 5 || stCode === 6;
+        const status = r.apply_status_code;
+        const showModify = r.is_applicant && [5, 6].includes(status ?? -1);
         return (
           <>
-            {showAuthorization && (
-              <Button type="link" onClick={() => showView(r, '授权')}>
-                办理授权
-              </Button>
-            )}
-            {showCancelBtn && (
-              <Button type="link" onClick={() => cancelApply(r)}>
-                撤回
-              </Button>
-            )}
-            {showRelaunchBtn && (
-              <Button type="link" onClick={() => relaunchApply(r)}>
-                重新发起
-              </Button>
-            )}
-            {[5, 6].includes(stCode) && <Button type="link" onClick={() => showView(r, '修改')}>
-              修改后重提
-            </Button>}
-            {stCode === 1 && <Button type="link" onClick={async () => {
-              try {
-                await http.post('/api/delivery-migrated/software-licenses/sync', { id: r.id });
-                await load();
-              } catch (failure) { setError(getErrorMessage(failure, '审批状态刷新失败')); }
-            }}>刷新状态</Button>}
-            {canRetryParkCode(r.feishu_status, r.parkcode_backfill as LicenseParkCodeBackfillState | null | undefined)
-              && <Button type="link" loading={retryingParkCodeId === r.id}
-                disabled={retryingParkCodeId !== null} onClick={() => void retryParkCode(r.id)}>重试回填</Button>}
+            {showModify && <Button type="link" onClick={() => showView(r, '修改')}>修改</Button>}
+            {r.handel_license_status && <Button type="link" onClick={() => showView(r, '授权')}>授权</Button>}
+            {r.is_applicant && status === 1 && r.feishu_status === 'PENDING' &&
+              <Button type="link" onClick={() => runApplicationAction(r, 'cancel', '撤回')}>撤回</Button>}
+            {r.is_applicant && [0, 5, 6].includes(status ?? -1) &&
+              <Button type="link" onClick={() => runApplicationAction(r, 'relaunch', '重新发起')}>重新发起</Button>}
+            {status === 1 && r.feishu_flow_id &&
+              <Button type="link" onClick={() => runApplicationAction(r, 'sync', '刷新状态')}>刷新状态</Button>}
             <Button type="link" onClick={() => showView(r)}>
               查看
+            </Button>
+            <Button type="link" onClick={() => void showHistory(r)}>
+              历史申请
             </Button>
             <Button type="link" onClick={() => showProcess(r)}>
               进度
@@ -375,27 +367,36 @@ export default function LicensePage() {
           void load(1);
         }}
       >
-        <Form.Item name="park_code" label="车场编码">
-          <Input placeholder="请输入车场编码" />
-        </Form.Item>
         <Form.Item name="pro_name" label="子系统名称">
           <Input placeholder="请输入子系统名称" />
         </Form.Item>
         <Form.Item name="license_code" label="编号">
           <Input placeholder="请输入编号" />
         </Form.Item>
-        <Form.Item name="apply_type" label="申请类型">
+        {advancedFilters && <Form.Item name="apply_user" label="申请人">
+          <Input placeholder="请输入申请人名称" />
+        </Form.Item>}
+        {advancedFilters && <Form.Item name="park_code" label="车场编码">
+          <Input placeholder="请输入车场编码" />
+        </Form.Item>}
+        {advancedFilters && <Form.Item name="apply_type" label="申请类型">
           <Select allowClear placeholder="全部" style={{ width: 160 }}
             options={LICENSE_APPLY_TYPE_FILTER.map(option => ({ label: option.name, value: option.id }))} />
-        </Form.Item>
+        </Form.Item>}
         <Form.Item name="apply_status" label="申请状态">
           <Select allowClear placeholder="全部" style={{ width: 160 }} options={LICENSE_APPLY_STATUS_OPTIONS} />
         </Form.Item>
-        <Form.Item name="create_time" label="申请时间">
+        {advancedFilters && <Form.Item name="create_time" label="申请时间">
           <DatePicker.RangePicker />
-        </Form.Item>
+        </Form.Item>}
+        {advancedFilters && <Form.Item name="update_time" label="更新时间">
+          <DatePicker.RangePicker />
+        </Form.Item>}
         <Button type="primary" htmlType="submit" disabled={!config?.readConfigured}>
           查询
+        </Button>
+        <Button type="link" onClick={() => setAdvancedFilters(value => !value)}>
+          {advancedFilters ? '收起高级查询' : '高级查询'}
         </Button>
       </Form>
       <Table
@@ -406,12 +407,17 @@ export default function LicensePage() {
         scroll={{ x: 1500 }}
         pagination={{
           current: page,
-          pageSize: 50,
+          pageSize,
+          showSizeChanger: true,
+          pageSizeOptions: [20, 30, 50, 100],
           total,
-          onChange: (n) => {
-            currentPage.current = n;
-            setPage(n);
-            void load(n);
+          onChange: (nextPage, nextSize) => {
+            const destination = nextSize === pageSize ? nextPage : 1;
+            currentPageSize.current = nextSize;
+            currentPage.current = destination;
+            setPageSize(nextSize);
+            setPage(destination);
+            void load(destination);
           },
         }}
         locale={{
@@ -423,6 +429,7 @@ export default function LicensePage() {
         title={mode + '软件授权申请'}
         width={960}
         onCancel={closeDetail}
+        footer={null}
       >
         {mode === '授权' ? (
           detail.id
@@ -573,6 +580,38 @@ export default function LicensePage() {
             )}
           </>
         )}
+      </Modal>
+      <Modal
+        open={!!historyAnchor}
+        title={historyAnchor ? `${historyAnchor.project_name} · 软件授权历史申请` : undefined}
+        width={900}
+        onCancel={() => { historyRequest.current++; setHistoryAnchor(null); }}
+        footer={null}
+      >
+        <Form form={historyFilters} layout="inline" className="mb-4"
+          onFinish={values => { if (historyAnchor) void loadHistory(historyAnchor, values); }}>
+          <Form.Item name="apply_type" label="申请类型">
+            <Select allowClear placeholder="全部" style={{ width: 160 }}
+              options={LICENSE_APPLY_TYPE_FILTER.map(option => ({ label: option.name, value: option.id }))} />
+          </Form.Item>
+          <Form.Item name="apply_status" label="状态">
+            <Select allowClear placeholder="全部" style={{ width: 130 }} options={LICENSE_APPLY_STATUS_OPTIONS} />
+          </Form.Item>
+          <Button type="primary" htmlType="submit">查询</Button>
+        </Form>
+        {historyError && <Alert type="error" message={historyError} />}
+        <Table<LicenseItem>
+          rowKey="id"
+          loading={historyLoading}
+          dataSource={historyRows}
+          pagination={false}
+          columns={[
+            { title: '序号', render: (_value, _row, index) => index + 1 },
+            { title: '申请类型', dataIndex: 'apply_type' },
+            { title: '时间', dataIndex: 'apply_time', render: savedDateTime },
+            { title: '状态', dataIndex: 'apply_status' },
+          ]}
+        />
       </Modal>
     </div>
   );
