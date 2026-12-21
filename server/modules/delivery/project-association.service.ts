@@ -87,6 +87,7 @@ const operatorEditableStatuses = [
   'pending_project', 'pending_dispatch', 'pending_construction', 'pending_subsystem',
   'pending_debug_approval', 'pending_debugging', 'pending_accept', 'accepted', 'appointed', 'in_progress',
 ];
+const gridAssociationStatuses = ['pending_dispatch', 'pending_construction', 'pending_debug_approval'] as const;
 @Injectable()
 export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy {
   private timer?: ReturnType<typeof setInterval>;
@@ -348,7 +349,9 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       ['cancelled', 'completed', 'closed'].includes(row.status))
       throw new ConflictException('工单当前不可办理网格关联');
     if ((job.state === 'pending' && (row.projectId ||
-        !['pending_project', 'pending_dispatch'].includes(row.status))) ||
+        (row.status !== 'pending_project' &&
+          !(job.mode === 'grid-preparation' &&
+            gridAssociationStatuses.includes(row.status as typeof gridAssociationStatuses[number]))))) ||
       (job.state === 'complete' && (!row.projectId || !job.projectRecordId)))
       throw new ConflictException('网格关联待办与工单进度不一致，请核实后重试');
     if (job.state === 'complete') {
@@ -425,7 +428,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       .where(eq(staff.id, assigned)).limit(1) : [];
     const operatorRequired = !!r && r.dispatchMode !== 'none';
     const canAssociateProject = !!job && job.state === 'pending' &&
-      (r?.status === 'pending_project' || (job.mode === 'grid-preparation' && r?.status === 'pending_dispatch')) &&
+      (r?.status === 'pending_project' || (job.mode === 'grid-preparation' &&
+        gridAssociationStatuses.includes(r?.status as typeof gridAssociationStatuses[number]))) &&
       ((await this.member(job, user)) ||
       (job.mode === 'grid-preparation' && roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role))) ||
       await this.debugAssociationAccess(r, user));
@@ -445,7 +449,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       canAssociateSubsystems: associationPermission.canEdit,
       subsystemLockedReason: associationPermission.lockedReason,
       canCreateProject: liveGridTask && job?.state === 'pending' &&
-        (r?.status === 'pending_project' || (job?.mode === 'grid-preparation' && r?.status === 'pending_dispatch')),
+        (r?.status === 'pending_project' || (job?.mode === 'grid-preparation' &&
+          gridAssociationStatuses.includes(r?.status as typeof gridAssociationStatuses[number]))),
       canCreateSubsystem: associationPermission.canEdit,
       canRetry: roles.includes('aiservice_admin'),
       missingFields,
@@ -815,7 +820,10 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         hash.slice(20, 32);
     const f = project.fields;
     const [pending] = await this.db.select().from(ticket).where(eq(ticket.id, id));
-    if (!pending || pending.status !== 'pending_project' || pending.deliveryRevision !== p.data.revision)
+    const canCompleteCurrentNode = job.mode === 'grid-preparation'
+      ? gridAssociationStatuses.includes(pending?.status as typeof gridAssociationStatuses[number])
+      : pending?.status === 'pending_project';
+    if (!pending || !canCompleteCurrentNode || pending.deliveryRevision !== p.data.revision)
       throw new ConflictException('工单已更新，请刷新');
     const needsDirectDebugging = !pending.needConstruction && pending.dispatchMode !== 'none';
     const operatorRequired = pending.dispatchMode !== 'none';
@@ -827,7 +835,10 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       : null;
     await this.db.transaction(async (tx) => {
       const [r] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
-      if (!r || r.status !== 'pending_project' || r.deliveryRevision !== p.data.revision)
+      const canCompleteCurrentNode = job.mode === 'grid-preparation'
+        ? gridAssociationStatuses.includes(r?.status as typeof gridAssociationStatuses[number])
+        : r?.status === 'pending_project';
+      if (!r || !canCompleteCurrentNode || r.deliveryRevision !== p.data.revision)
         throw new ConflictException('工单已更新，请刷新');
       const [c] = await tx.select().from(contract).where(eq(contract.id, r.contractId!));
       if (!c) throw new BadRequestException('销售合同不存在');

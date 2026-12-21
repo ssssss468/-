@@ -232,6 +232,26 @@ test('项目负责人或内部调试人员进入关联页时可看到并办理�
  assert.equal(doc.canEditOperator,true);
 });
 
+test('网格准备已进入施工或审批等待时仍可关联项目，且保留当前节点与处理人',async()=>{
+ const f=await pendingAssociation({needConstruction:true,previousStaff:gridStaff});
+ f.order.currentNode='construction';
+ f.order.status='pending_construction';
+ const parameter=f.db.data.dly_sys_param.find(row=>row.paramKey==='delivery-project-association:'+id);
+ const job=JSON.parse(parameter.paramValue);
+ job.gridId=manager.gridId;
+ parameter.paramValue=JSON.stringify(job);
+ f.service.managerNotifications.progress=async()=>{};
+ f.service.debugNotifications.deliver=async()=>{};
+ const beforeHandler=f.order.handlerStaffId;
+ const doc=await f.service.get(id,'apass-grid',[]);
+ assert.equal(doc.canComplete,true);
+ await f.complete();
+ assert.equal(f.order.projectId!==undefined,true);
+ assert.equal(f.order.currentNode,'construction');
+ assert.equal(f.order.status,'pending_construction');
+ assert.equal(f.order.handlerStaffId,beforeHandler);
+});
+
 test('网格项目列表在服务端限定本人网格，唯一地址建议不自动关联，多项不给默认项',async()=>{
  const f=await pendingAssociation({needConstruction:true});
  f.order.deliveryFields.serviceAddress='广东省佛山市禅城区祖庙路1号';
