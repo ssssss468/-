@@ -188,7 +188,7 @@ function fixture({ node = 'debugging', status = 'pending_debugging', acceptanceJ
   const acceptance = new AcceptanceExecutionService(db, fields, bot, auth);
   const readiness = new DebugReadinessService(db, {});
   const service = new ProjectAssociationService(
-    db, base, bot, auth, {}, { notifyProjectChanged: async () => true },
+    db, base, bot, auth, {}, {}, { notifyProjectChanged: async () => true },
     acceptance, fields, undefined, readiness,
   );
   return { db, row, calls, service, readiness };

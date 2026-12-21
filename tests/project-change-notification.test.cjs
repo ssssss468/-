@@ -158,7 +158,7 @@ function fixture({ debugStaffId = DEBUGGER, managerPlatformUserId = 'manager' } 
   };
   const auth = { async getBatchLarkUserIds([user]) { return [lark[user] ?? null]; } };
   const notifications = new DebugTaskNotificationService(db, bot, auth);
-  const service = new ProjectAssociationService(db, base, bot, auth, {}, notifications, {}, {});
+  const service = new ProjectAssociationService(db, base, bot, auth, {}, {}, notifications, {}, {});
   return { db, row, calls, service, notifications };
 }
 

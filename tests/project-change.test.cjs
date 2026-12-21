@@ -143,7 +143,7 @@ function fixture() {
   };
   const support = { async getTicketOrThrow(id) { return row; } };
   const fields = new DeliveryFieldsService(db, support);
-  const service = new ProjectAssociationService(db, base, {}, {}, {}, {
+  const service = new ProjectAssociationService(db, base, {}, {}, {}, {}, {
     notifyProjectChanged: async () => true,
   }, {}, fields);
   return {

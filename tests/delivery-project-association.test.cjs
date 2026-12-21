@@ -35,7 +35,7 @@ function fixture(config, flow={}){
  const bot={associationCard:async(...args)=>{calls.push(args);return{message_id:'om_fixture'};},groupMember:async(c,u)=>members.has(u),updateCard:async()=>{}};
  const auth={getBatchLarkUserIds:async([u])=>[lark[u]||null]};
  const notices=new DebugTaskNotificationService(db,bot,auth);
- return {db,calls,bot,members,lark,service:new ProjectAssociationService(db,flow.base??{},bot,auth,flow.providers??{},notices,flow.acceptance??{},flow.fields??{})};
+ return {db,calls,bot,members,lark,service:new ProjectAssociationService(db,flow.base??{},bot,auth,flow.providers??{}, {}, notices,flow.acceptance??{},flow.fields??{})};
 }
 const stored=f=>f.db.data.dly_sys_param.find(r=>r.paramKey===CONFIG);
 const jobOf=f=>JSON.parse(f.db.data.dly_sys_param.find(r=>r.paramKey==='delivery-project-association:'+id).paramValue);
