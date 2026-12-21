@@ -422,9 +422,9 @@ export default function ConstructionExecutionPanel({
               : mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') ? materialsFailureMessage(mutation.error)
               : dirty ? '资料有变更，尚未暂存' : mutation.isSuccess && mutation.variables.action === 'save' ? '资料已暂存，可次日继续填写；完成后仍需正式提交' : '暂存后可次日继续填写，完成后仍需正式提交'}
         </p>
-        <div className="grid grid-cols-2 gap-3">
-          <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy || locked} onClick={() => saveMaterials('save')}>暂存</Button>
-          <Button type="button" aria-label="提交施工资料" className="min-h-11 w-full" disabled={busy || locked} onClick={() => saveMaterials('submit')}>
+        <div className="flex flex-wrap justify-end gap-3">
+          <Button type="button" variant="outline" className="min-h-11 w-full sm:w-36" disabled={busy || locked} onClick={() => saveMaterials('save')}>暂存</Button>
+          <Button type="button" aria-label="提交施工资料" className="min-h-11 w-full sm:w-36" disabled={busy || locked} onClick={() => saveMaterials('submit')}>
             {mutation.isPending && mutation.variables?.action === 'submit' ? '正在提交…' : '提交'}
           </Button>
         </div>
