@@ -25,6 +25,8 @@ import {
 import { serviceProvider, staff } from '../../database/schema';
 import { isUniqueViolation } from '../ticket/ticket-utils';
 import { employeeStaffId } from '../../../../employee-auth/employee-actor';
+import { deliveryTicketActions, type DeliveryActionActor, type DeliveryActionTicket } from '@shared/delivery-source/ticket-actions';
+import { loadExternalDebugTicketFlag } from '../ticket/external-debug-ticket';
 
 /** 视为管理员/管理者的平台角色，直接放行全部交付权限点。 */
 export const DELIVERY_MANAGER_ROLES: readonly string[] = [
@@ -94,6 +96,30 @@ export class DeliveryPermissionService {
       .where(and(match, eq(staff.status, 'active')))
       .limit(1);
     return rows[0]?.id ?? null;
+  }
+
+  async actionActor(userId: string, roles?: string[]): Promise<DeliveryActionActor> {
+    const staffId = await this.resolveStaffIdByUserId(userId);
+    const person = staffId ? await this.findStaff(staffId) : null;
+    const memberships = staffId ? await this.db.select({ code: dlyDeliveryRole.code })
+      .from(dlyDeliveryRoleMember).innerJoin(dlyDeliveryRole,
+        eq(dlyDeliveryRoleMember.roleId, dlyDeliveryRole.id))
+      .where(eq(dlyDeliveryRoleMember.staffId, staffId)) : [];
+    return {
+      staffId, staffType: person?.staffType ?? null,
+      admin: !!roles?.some(role => DELIVERY_MANAGER_ROLES.includes(role)) ||
+        memberships.some(role => role.code === 'delivery_admin'),
+      permissions: await this.permissionsForStaff(staffId, roles),
+    };
+  }
+
+  async ticketActions(row: DeliveryActionTicket, userId: string, roles?: string[]) {
+    return deliveryTicketActions(row, await this.actionActor(userId, roles),
+      await loadExternalDebugTicketFlag(this.db, row.deliveryFields));
+  }
+
+  async externalDebugging(values: unknown): Promise<boolean> {
+    return loadExternalDebugTicketFlag(this.db, values);
   }
 
   async permissionsForStaff(

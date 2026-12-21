@@ -7,12 +7,14 @@ import { DeliverySurveyApprovalService } from '../../../survey-approval.service'
 import { ErpContractService } from '../../../erp-contract.service';
 import { SaveContractDeliverySourceDto, SaveDeliveryFieldsDto } from './delivery-fields.dto';
 import { SubsystemAssociationService } from './subsystem-association.service';
+import { TicketSupportService } from './ticket-support.service';
+import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { DeliveryPermissionService } from '../settings/delivery-permission.service';
 
 @Controller(['api/delivery-migrated/delivery', 'openapi/employee/delivery-migrated/delivery'])
 @NeedLogin()
 export class DeliveryFieldsController {
-  constructor(private readonly fields: DeliveryFieldsService, private readonly surveyApprovals: DeliverySurveyApprovalService, private readonly erpContracts: ErpContractService, private readonly associations: SubsystemAssociationService, private readonly permission: DeliveryPermissionService) {}
+  constructor(private readonly fields: DeliveryFieldsService, private readonly surveyApprovals: DeliverySurveyApprovalService, private readonly erpContracts: ErpContractService, private readonly associations: SubsystemAssociationService, private readonly permission: DeliveryPermissionService, private readonly support: TicketSupportService) {}
 
   @Get('tickets/:id/subsystem-association')
   association(@Param('id') id: string, @Req() req: Request, @Query() query: { search?: string; cursor?: string; pageSize?: string }) {
@@ -69,9 +71,20 @@ export class DeliveryFieldsController {
 
   @Get('tickets/:id/fields')
   @Header('Cache-Control', 'private, no-store')
-  @CanRole(['aiservice_admin','delivery_manager'])
-  get(@Param('id') id: string): Promise<DeliveryFieldDocument> {
-    return this.fields.get(id);
+  async get(@Param('id') id: string, @Req() req: Request): Promise<DeliveryFieldDocument> {
+    const row = await this.support.getTicketOrThrow(id);
+    const actor = await this.permission.actionActor(req.userContext.userId, req.userContext.roles);
+    const values = readDeliveryFieldValues(row.deliveryFields);
+    const external = await this.permission.externalDebugging(row.deliveryFields);
+    const own = !!actor.staffId && [values.projectManagerStaffId, values.constructionStaffId,
+      values.debugStaffId, values.assistDebugStaffId, row.handlerStaffId].includes(actor.staffId);
+    const canRead = actor.admin || own ||
+      (row.needConstruction && actor.permissions.has('delivery_construction:view_all')) ||
+      actor.permissions.has('delivery_debugging:view_all') ||
+      (external && actor.permissions.has('delivery_debugging:external_view'));
+    if (!canRead) throw new ForbiddenException('无权查看本工单');
+    return { ...await this.fields.get(id),
+      availableActions: await this.permission.ticketActions(row, req.userContext.userId, req.userContext.roles) };
   }
 
   @Get('contracts/:id/create-context')
@@ -104,14 +117,9 @@ export class DeliveryFieldsController {
     @Body('revision') revision: number,
     @Req() req: Request,
   ) {
-    const manages = !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
-    if (!manages) {
-      const actorStaffId = await this.permission.resolveStaffIdByUserId(req.userContext.userId);
-      const perms = await this.permission.permissionsForStaff(actorStaffId, req.userContext.roles);
-      if (!perms.has('delivery_construction:transfer')) {
-        throw new ForbiddenException('仅管理员或具备施工工单转派权限的人员可转派');
-      }
-    }
+    const row = await this.support.getTicketOrThrow(id);
+    const actions = await this.permission.ticketActions(row, req.userContext.userId, req.userContext.roles);
+    if (!actions.includes('construction:transfer')) throw new ForbiddenException('无权转派当前施工任务');
     return this.fields.transferConstruction(id, String(staffId ?? ''), Number(revision), req.userContext.userId);
   }
 

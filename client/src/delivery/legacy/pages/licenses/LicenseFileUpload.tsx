@@ -25,10 +25,10 @@ export default function LicenseFileUpload({ value = [], onChange, disabled = fal
   };
   return <section className="space-y-2">
     <p className="text-xs text-muted-foreground">单个文件不超过40MB，不能上传空文件。移除仅从本次申请中移除。</p>
-    {value.map(file => <div key={file.filePath} className="flex items-center justify-between gap-2">
+    <div className="ticket-attachment-grid grid grid-cols-2 gap-2">{value.map(file => <div key={file.filePath} className="min-w-0 rounded-md border bg-muted/20 p-2">
       <TicketAttachment name={file.name} url={file.url} />
       <Button type="button" variant="ghost" disabled={disabled || uploading} onClick={() => update(current.current.filter(item => item.filePath !== file.filePath))}>移除</Button>
-    </div>)}
+    </div>)}</div>
     <Input type="file" multiple aria-label="上传申请文件" disabled={disabled || uploading} onChange={async event => {
       const input = event.currentTarget;
       const selected = Array.from(input.files ?? []);

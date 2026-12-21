@@ -119,8 +119,9 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .file-pick { position: relative; display: inline-flex; gap: 7px; align-items: center; min-height: 44px; padding: 7px 12px; color: #2457ae; background: #edf3fd; border: 1px dashed #9cb5df; border-radius: 10px; }
 .file-pick input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .file-pick:focus-within { outline: 3px solid #5484e6; outline-offset: 2px; }
-.file-list { padding: 0; list-style: none; display: grid; gap: 5px; margin-top: 8px; font-size: 13px; }
+.file-list { padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 8px; font-size: 13px; }
 .file-list li { display: flex; align-items: center; gap: 7px; padding: 3px 8px; border-radius: 8px; background: #f2f6fd; overflow-wrap: anywhere; }
+.file-list li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-list .icon-button { margin-left: auto; min-height: 36px; padding: 3px 9px; }
 .submit { margin-top: 18px; width: 100%; }
 .loading, .empty { padding: 28px; margin: 20px 0; text-align: center; }
@@ -184,6 +185,9 @@ fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
   .home-progress, .home-services { padding: 15px; border-radius: 16px; }
   .row-arrow { display: none; }
   .contact-fields { grid-template-columns: 1fr; gap: 10px; }
+}
+@media (max-width: 420px) {
+  .file-list { grid-template-columns: 1fr; }
 }
 @media (max-width: 360px) {
   .shell { padding-inline: 12px; }
