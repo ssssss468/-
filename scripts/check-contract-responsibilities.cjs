@@ -24,11 +24,11 @@ async function unit() {
   const clauses = [row('recClause1', { 合同号: 'A1', 条款名称: 'A1条款', 合同类型: '销售合同' }),
     row('recClause10', { 合同号: 'A10', 条款名称: 'A10条款', 合同类型: '延保合同' }),
     row('recClauseOnly', { 合同号: 'B2', 条款名称: '仅有条款' })];
-  const responsibilities = [row('recBatch1', { 合同号: 'A1', 责任状态: '服务中', 服务结束日期: Date.parse('2026-12-11T00:00:00+08:00') }),
-    row('recBatch2', { 合同服务条款: ['recClause1'], 责任状态: '服务中' }),
+  const responsibilities = [row('recBatch1', { 合同号: 'A1', 出库单号: 'OUT-1', 责任状态: '服务中', 服务结束日期: Date.parse('2026-12-11T00:00:00+08:00') }),
+    row('recBatch2', { 合同服务条款: ['recClause1'], 出库单号: ' OUT-2 ', 责任状态: '已到期' }),
     row('recBatch10', { 合同号: 'A10' }),
     row('recUnknown', { 合同号: 'A1、A10', 历史来源项目: ['recProject1'] }),
-    row('recConflict', { 合同号: 'A10', 合同服务条款: ['recClause1'], 历史来源项目: ['recProject1'] })];
+    row('recConflict', { 合同号: 'A10', 出库单号: 'UNASSIGNED', 合同服务条款: ['recClause1'], 历史来源项目: ['recProject1'] })];
   const tables = { responsibilityClauses: clauses, responsibilities,
     projects: [row('recProject1', { 项目合同关联: ['recRel1', 'recRel2', 'recRel3'] })],
     contracts: [row('recRel1', { 合同号: 'A1', 关联项目: ['recProject1'] }),
@@ -47,6 +47,11 @@ async function unit() {
   const project = await service.list({ projectId: 'recProject1' });
   assert.deepEqual(project.items.map(r => r.contractNo), ['A1', 'C3']);
   assert.equal(project.unassignedCount, 2);
+  assert.deepEqual(project.items[0].registeredOutboundNumbers, ['OUT-1', 'OUT-2']);
+  assert.deepEqual(project.items[1].registeredOutboundNumbers, []);
+  const filtered = await service.list({ projectId: 'recProject1', status: '服务中', pageSize: 1 });
+  assert.equal(filtered.items[0].batchCount, 1);
+  assert.deepEqual(filtered.items[0].registeredOutboundNumbers, ['OUT-1', 'OUT-2']);
   const batches = await service.batches({ contractNo: 'A1', pageSize: 1 });
   assert.equal(batches.total, 2); assert.equal(batches.items.length, 1); assert.equal(batches.hasMore, true);
   assert.deepEqual(Object.keys(batches.items[0].values).sort(), ['合同号','起算规则','出库单号','服务开始日期','服务结束日期','记录来源'].sort());

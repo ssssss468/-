@@ -294,7 +294,8 @@ export class ContractResponsibilitiesService implements OnModuleInit, OnModuleDe
     for (const contractNo of scope.contracts) {
       const clauses: BaseRow[] = clauseMap.get(contractNo) ?? [];
       if (!this.matchesContract(contractNo, clauses, query)) continue;
-      const batches: BaseRow[] = this.matchingRows(contractNo, clauses, batchMap.get(contractNo) ?? [], query);
+      const contractBatches: BaseRow[] = batchMap.get(contractNo) ?? [];
+      const batches: BaseRow[] = this.matchingRows(contractNo, clauses, contractBatches, query);
       const search: string = query.search?.trim().toLocaleLowerCase() || '';
       const contractHit: boolean = !search || contractNo.toLocaleLowerCase().includes(search)
         || clauses.some((row: BaseRow) => text(row.fields['条款名称']).toLocaleLowerCase().includes(search));
@@ -304,6 +305,7 @@ export class ContractResponsibilitiesService implements OnModuleInit, OnModuleDe
           nameField: '条款名称', fields: RESPONSIBILITY_CLAUSE_FIELDS.filter((f) => CLAUSE_INDEX_FIELDS.includes(f.key)),
         }) : undefined,
         batchCount: batches.length,
+        registeredOutboundNumbers: [...new Set(contractBatches.map(row => text(row.fields['出库单号']).trim()).filter(Boolean))],
         activeCount: batches.filter((row: BaseRow) => text(row.fields['责任状态']) === '服务中').length,
         pendingCount: batches.filter((row: BaseRow) => !text(row.fields['责任状态']) || text(row.fields['责任状态']).includes('核实')
           || text(row.fields['资料核实状态']) === '待核实').length,
