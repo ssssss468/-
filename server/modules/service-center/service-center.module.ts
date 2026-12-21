@@ -13,6 +13,7 @@ import { SubsystemCatalogService } from './subsystem-catalog.service';
 import { ContractResponsibilitiesService } from './contract-responsibilities.service';
 import { ResponsibilityBatchCreateService } from './responsibility-batch-create.service';
 import { ProjectSetupService } from './project-setup.service';
+import { ProjectDirectoryIndexService } from './project-directory-index.service';
 import { SubsystemCreateService } from './subsystem-create.service';
 import { SubsystemManageService } from './subsystem-manage.service';
 import { SubsystemNumberService } from './subsystem-number.service';
@@ -35,6 +36,7 @@ import { SubsystemNumberService } from './subsystem-number.service';
     StaffAccountsService,
     PgDirectoryService,
     ProjectSetupService,
+    ProjectDirectoryIndexService,
   ],
 })
 export class ServiceCenterModule {}

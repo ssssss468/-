@@ -18,6 +18,7 @@ import type {
   HandoverResult,
   ListQuery,
   ListResult,
+  ProjectAreaCounts,
   SaveRecordRequest,
 } from '@shared/api.interface';
 import { BaseRepository, type BaseFilter } from './base.repository';
@@ -27,6 +28,7 @@ import { StaffAccountsService } from './staff-accounts.service';
 import { PgDirectoryService } from './pg-directory.service';
 import { ContractResponsibilitiesService } from './contract-responsibilities.service';
 import { ProjectSetupService } from './project-setup.service';
+import { ProjectDirectoryIndexService } from './project-directory-index.service';
 import { PROJECT_SERVICE_STATES } from '@shared/api.interface';
 import {
   date,
@@ -51,8 +53,16 @@ export class ServiceCenterService {
     private readonly staffAccounts: StaffAccountsService,
     private readonly projectSetup: ProjectSetupService,
     private readonly responsibilityIndex: ContractResponsibilitiesService,
-  ) { this.reads = base.reads ?? new ReadCache(); }
+    projectDirectory?: ProjectDirectoryIndexService,
+  ) {
+    this.reads = base.reads ?? new ReadCache();
+    this.projectDirectory = projectDirectory ?? new ProjectDirectoryIndexService(base, pgDirectory);
+  }
   private readonly reads: ReadCache;
+  private readonly projectDirectory: ProjectDirectoryIndexService;
+  projectAreaCounts(demo = false): Promise<ProjectAreaCounts> {
+    return this.projectDirectory.areaCounts(demo);
+  }
   metadata(): AppMetadata {
     return {
       entities: ENTITIES,
@@ -82,7 +92,7 @@ export class ServiceCenterService {
     if (key === 'grids') return this.pgDirectory.listGrids(query);
     if (!['projects', 'contacts', 'contactRelations', 'parties', 'partyRelations'].includes(key))
       return this.loadList(key, query);
-    return this.reads.read([key === 'projects' ? 'project-lifecycle-v2' : 'archive-v1', today(), key, query], 60, () => this.loadList(key, query));
+    return this.reads.read([key === 'projects' ? 'project-lifecycle-v3-contract-search' : 'archive-v1', today(), key, query], 60, () => this.loadList(key, query));
   }
   private async loadList(key: EntityKey, query: ListQuery): Promise<ListResult> {
     if (query.providerId && key !== 'staff' && key !== 'projects')
@@ -94,6 +104,8 @@ export class ServiceCenterService {
       throw new BadRequestException('联系人筛选仅用于项目联系资料');
     if (query.gridIds !== undefined && key !== 'projects')
       throw new BadRequestException('行政区域筛选仅用于项目档案');
+    if (key === 'projects' && query.gridIds !== undefined && !query.gridIds.trim())
+      return { items: [], total: 0, hasMore: false };
     if (this.isRelation(key) && !query.projectId && !query.partyId && !query.contactId)
       throw new BadRequestException('请先选择项目或档案');
     if (query.projectId) recordId(query.projectId);
@@ -182,13 +194,18 @@ export class ServiceCenterService {
           : key === 'contacts'
             ? ['姓名', '电话']
             : [definition(key).nameField];
+      const searchConditions: typeof conditions = searchFields.map((name: string) => ({
+        field_name: name, operator: 'contains', value: [query.search.trim()],
+      }));
+      if (key === 'projects') {
+        const relations = await this.projectDirectory.contractRelations(query.search, query.demo);
+        if (relations.length > 400) throw new BadRequestException('合同号关联记录过多，请核对完整合同号');
+        for (let offset = 0; offset < relations.length; offset += 10)
+          searchConditions.push({ field_name: '项目合同关联', operator: 'contains', value: relations.slice(offset, offset + 10) });
+      }
       (filter.children ??= []).push({
           conjunction: 'or',
-          conditions: searchFields.map((name: string) => ({
-            field_name: name,
-            operator: 'contains',
-            value: [query.search.trim()],
-          })),
+          conditions: searchConditions,
       });
     }
     if (key === 'projects' && query.status) {

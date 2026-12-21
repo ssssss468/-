@@ -20,6 +20,7 @@ import type {
   ContractResponsibilityResult,
   CreateResponsibilityBatchRequest,
   ProjectAddressResolution,
+  ProjectAreaCounts,
 } from '@shared/api.interface';
 async function request<T>(
   url: string,
@@ -38,6 +39,8 @@ async function request<T>(
   return response.data;
 }
 export const metadata = (): Promise<AppMetadata & { access: AdminAccess }> => request('/metadata', 'GET');
+export const projectAreaCounts = (demo = false): Promise<ProjectAreaCounts> =>
+  request('/projects/area-counts', 'GET', undefined, { demo });
 export const resolveProjectAddress = (address: string, demo = false): Promise<ProjectAddressResolution> =>
   request('/projects/resolve-address', 'GET', undefined, { address, demo });
 export const responsibilities = (

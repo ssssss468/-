@@ -31,6 +31,7 @@ import { getApiErrorMessage } from '@/lib/api-error';
 import {
   isEntityKey,
   AFTER_SALES_OWNER_LABELS,
+  projectGridSourceId,
   type BusinessRecord,
   type EntityKey,
   type FieldDefinition,
@@ -73,7 +74,7 @@ export default function RecordsPage({
   const [editing, setEditing] = useState<BusinessRecord | 'new' | null>(null);
   const canViewGridSidebar = projects && metadata.access?.read.includes('grids');
   const showGridSidebar = canViewGridSidebar && gridSidebarOpen;
-  const areaGridIds = canViewGridSidebar ? gridArea?.grids.map((row) => row.id).join(',') : undefined;
+  const areaGridIds = canViewGridSidebar ? gridArea?.grids.map(projectGridSourceId).filter(Boolean).join(',') : undefined;
   const selectGridArea = (node: GridTreeNode | undefined) => {
     setGridArea(node);
     setCursor(undefined);
@@ -192,10 +193,10 @@ export default function RecordsPage({
           <div className="search-box">
             <Search size={17} />
             <Input
-              aria-label={projects ? '搜索项目名称或地址' : key === 'contacts' ? '搜索联系人姓名或手机号' : '搜索' + def.label}
+              aria-label={projects ? '搜索项目名称、地址或合同号' : key === 'contacts' ? '搜索联系人姓名或手机号' : '搜索' + def.label}
               placeholder={
                 projects
-                  ? '搜索项目名称、详细地址…'
+                  ? '搜索项目名称、地址或完整合同号…'
                   : key === 'contacts' ? '搜索姓名或手机号…' : '搜索' + def.label + '名称…'
               }
               value={input}
