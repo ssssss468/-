@@ -28,8 +28,8 @@ export function CustomerEvaluationQr({ src, label }: { src: string; label: strin
 
   return (
     <div className="flex min-w-0 flex-col items-start gap-3">
-      <a
-        href={src}
+      <UniversalLink
+        to={src}
         download={`${label}.png`}
         aria-label={`点击保存${label}`}
         className="block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
@@ -41,7 +41,7 @@ export function CustomerEvaluationQr({ src, label }: { src: string; label: strin
           height={240}
           className="h-auto max-w-full cursor-pointer rounded-lg border bg-white transition-opacity hover:opacity-90"
         />
-      </a>
+      </UniversalLink>
       <p className="text-xs text-muted-foreground">点击二维码可保存到手机，也可长按图片保存。</p>
       <Button type="button" variant="outline" className="min-h-11"
         disabled={copying} onClick={() => void copy()}>

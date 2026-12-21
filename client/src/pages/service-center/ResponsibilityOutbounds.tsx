@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { contractDetailUrl, loadContractOutbounds, plmpOutboundUrl } from './contract-outbounds';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 export function ContractOutbounds({ contractNo, onSelect }: {
   contractNo: string;
@@ -20,7 +21,7 @@ export function ContractOutbounds({ contractNo, onSelect }: {
         <span>{outbounds.error.message}</span>
         <Button variant="outline" size="sm" disabled={outbounds.isFetching} onClick={() => void outbounds.refetch()}>重试</Button>
         <Button asChild variant="ghost" size="sm">
-          <a href={contractDetailUrl(contractNo)} target="_blank" rel="noreferrer">打开合同管理系统</a>
+          <UniversalLink to={contractDetailUrl(contractNo)} target="_blank" rel="noreferrer">打开合同管理系统</UniversalLink>
         </Button>
       </div> : outbounds.data.length === 0 ? <p>该合同暂无销售出库记录</p> :
         <ul className="mt-2 flex flex-wrap gap-2" aria-label="出库单号">
@@ -38,7 +39,7 @@ export function OutboundDetails({ outboundNo, onClose }: { outboundNo: string; o
       <DialogHeader className="pr-8">
         <DialogTitle>出库记录 · {outboundNo}</DialogTitle>
         <DialogDescription className="sr-only">PLMP 出库记录详细</DialogDescription>
-        <a href={src} target="_blank" rel="noreferrer" className="w-fit text-sm text-primary underline">在 PLMP 中打开</a>
+        <UniversalLink to={src} target="_blank" rel="noreferrer" className="w-fit text-sm text-primary underline">在 PLMP 中打开</UniversalLink>
       </DialogHeader>
       <iframe key={src} title={'出库记录详细 ' + outboundNo} src={src} className="min-h-0 w-full flex-1 border-0" />
     </DialogContent>
