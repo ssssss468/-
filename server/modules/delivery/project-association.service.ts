@@ -1035,6 +1035,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           ? '项目已关联，施工派单与调试路线并行启动；待施工派单回填后分配调试负责人。'
           : '项目已关联，适用路线已启动。', user);
     });
+    await this.subsystems?.autoAssociateProjectSubsystems(id, user);
     if (operatorRequired && p.data.operatorInfo)
       await this.syncContactParty(pendingValues.parkingContactId, p.data.operatorInfo);
     await this.debugNotifications.deliver(id);
@@ -1149,6 +1150,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       });
       result = { success: true, projectId, revision: body.data.revision + 1 };
     });
+    await this.subsystems?.autoAssociateProjectSubsystems(id, user);
     await this.debugNotifications.notifyProjectChanged(id, user, {
       changeSequence,
       changeReason: body.data.reason,

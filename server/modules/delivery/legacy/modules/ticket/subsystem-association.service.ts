@@ -173,4 +173,36 @@ export class SubsystemAssociationService {
     }
     return response;
   }
+
+  async autoAssociateProjectSubsystems(id: string, user: string) {
+    const { row, project } = await this.fields.context(id);
+    if (!project) return false;
+    if (!this.reader.projectReference(project, false)) return false;
+    const candidates = await this.reader.candidates(project, { pageSize: 100 });
+    const valid = candidates.items.filter(item => !item.missingFields?.length).map(item => item.id);
+    if (!valid.length) return false;
+    const current = readDeliveryFieldValues(row.deliveryFields ?? {});
+    const subsystemIds = [...new Set([...current.subsystemIds, ...valid])];
+    if (subsystemIds.length === current.subsystemIds.length) return false;
+    await this.db.transaction(async tx => {
+      const [locked] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
+      if (!locked || (locked.deliveryRevision ?? 0) !== (row.deliveryRevision ?? 0)) return;
+      const values = readDeliveryFieldValues(locked.deliveryFields ?? {});
+      values.subsystemIds = subsystemIds;
+      values.subsystemCounts = values.subsystemCounts.filter(item => subsystemIds.includes(item.subsystemId));
+      await tx.update(ticket).set({
+        deliveryFields: values,
+        deliveryRevision: (locked.deliveryRevision ?? 0) + 1,
+        updatedAt: new Date(),
+        updatedBy: user,
+      }).where(eq(ticket.id, id));
+      await tx.insert(ticketLog).values({
+        ticketId: id,
+        action: 'subsystem_association',
+        operator: user,
+        content: JSON.stringify({ before: current.subsystemIds, after: subsystemIds, automatic: true, summary: '项目提交后自动关联项目子系统' }),
+      });
+    });
+    return true;
+  }
 }
