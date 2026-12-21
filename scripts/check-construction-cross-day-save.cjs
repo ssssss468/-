@@ -26,7 +26,8 @@ async function run() {
   const f = harness(false);
   // Existing records with no new field must remain readable.
   delete f.row.constructionExecution.draftSaves;
-  assert.deepEqual((await f.service.get(f.row.id)).state.draftSaves, []);
+  const initial = await f.service.get(f.row.id);
+  assert.deepEqual(initial.state.draftSaves, []);
   const first = construction.constructionDraftSchema.parse({
     files: { before: [{ name: '第一天现场.png', url: 'https://example.test/day-one.png',
       filePath: 'construction/construction-test/day-one.png' }] },
@@ -42,7 +43,8 @@ async function run() {
   assert.equal(f.row.status, 'in_progress');
   assert.equal(reopened.state.submittedAt, null);
   assert.equal(reopened.state.review, null);
-  assert.equal(reopened.state.customerToken, null);
+  assert.equal(reopened.state.customerToken, initial.state.customerToken);
+  assert.deepEqual(reopened.state.draftSaves[0].requirements, initial.requirements.map(({key,label}) => ({key,label})));
   checks.push('未填齐且清单不可读仍可暂存；草稿、历史和revision同次持久化，不推进流程');
   const next = structuredClone(reopened.state.draft);
   next.files.before.push({ name: '第二天现场.png', url: 'https://example.test/day-two.png',
