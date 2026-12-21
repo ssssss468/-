@@ -122,8 +122,8 @@ export default function SubsystemAssociationPanel({
   return <section aria-label="子系统关联" className="min-w-0 space-y-4 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
     <h3 className="font-semibold">关联子系统</h3>
     <p className="text-sm text-muted-foreground">{prepareMode
-      ? '可创建本项目子系统，或从下拉列表选择已有子系统。保存后，子系统和正式 ParkCode 会回填到工单详情。'
-      : '从下拉列表选择本项目已有正式子系统。选择后需保存才会生效，本页不修改子系统档案。'}</p>
+      ? '可创建当前关联项目的子系统，或从下拉列表选择该项目已有子系统。保存后，子系统和正式 ParkCode 会回填到工单详情。'
+      : '下拉列表仅展示当前关联项目已有的正式子系统。选择后需保存才会生效，本页不修改子系统档案。'}</p>
     {query.isLoading && <p role="status">正在查询子系统资料…</p>}
     {query.isError && <div role="alert" className="space-y-2 text-sm">
       <p className="text-destructive">{getErrorMessage(query.error, '子系统资料查询失败，请重试。查询故障不代表没有档案。')}</p>
@@ -133,7 +133,7 @@ export default function SubsystemAssociationPanel({
       {(!editable || doc.lockedReason) && <p className="text-sm text-muted-foreground">{doc.lockedReason || '当前仅可查看子系统关联。'}</p>}
       {editable && <>
         <div className="space-y-2">
-          <label className="block space-y-1 text-sm font-medium" htmlFor={`subsystem-picker-${ticketId}`}>关联项目的子系统</label>
+          <label className="block space-y-1 text-sm font-medium" htmlFor={`subsystem-picker-${ticketId}`}>当前关联项目的子系统</label>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <select
               id={`subsystem-picker-${ticketId}`}
