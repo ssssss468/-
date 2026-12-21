@@ -119,7 +119,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const preservedTemplateFiles=Object.entries(draft.files).filter(([key])=>key.startsWith('sub:')&&!currentDeviceFileKeys.has(key)).flatMap(([,files])=>files);
  const processing = mutation.isPending || busy;
  const preparation = debuggingDraftPreparation(state);
- const executionLocked = !editable || needsCheckin || !preparationComplete || readinessBlocked || processing;
  const locked=!editable||processing||(!preparation&&(needsCheckin||!preparationComplete||readinessBlocked));
  const associationPath='/delivery/associate/'+ticketId;
  const requirePreparation=()=>{
@@ -151,30 +150,30 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   return issues;
  };
  const submitReceipt = async () => {
-  if (!editable || mutation.isPending || busy) return;
+  if (!editable || mutation.isPending || busy || sending.current) return;
   const issues = receiptIssues();
   setSubmitMissing(issues);
   if (issues.length) return;
+  sending.current=true;
+  setBusy(true);
   try {
-   if (dirty) {
-    const saved = await mutation.mutateAsync({
-     action:'save',
-     draft,
-     summary,
-     requestId:pendingSave.current?.requestId ?? crypto.randomUUID(),
-     revision:editRevision.current ?? doc.revision,
+   let latest=doc;
+   if(dirty||summary.trim())latest=await mutation.mutateAsync({
+    action:'save',draft,summary,requestId:crypto.randomUUID(),revision:editRevision.current??doc.revision,
+   });
+   for(const [id] of taskNames){
+    if(!latest.state.done.includes(id))latest=await mutation.mutateAsync({
+     action:'task',task:id,draft:latest.state.draft,revision:latest.revision,
     });
-    await mutation.mutateAsync({action:'receipt',revision:saved.revision});
-   } else {
-    command({action:'receipt'});
    }
-  } catch {}
- };
- const completeTask = () => {
-  if (executionLocked) return;
-  const issues = debuggingSubmitErrors(task,draft,doc.fields,doc.fields.source.acceptanceRequirement,doc.inspectionContext);
-  if (issues.length) { setSubmitMissing(issues.map(label=>({label,go:()=>goToTask(task)}))); return; }
-  command({action:'task',task,draft});
+   await mutation.mutateAsync({action:'receipt',revision:latest.revision});
+  } catch {
+   // 统一由 mutation 展示错误；失败后停止后续步骤，保留已经保存的资料。
+  } finally {
+   sending.current=false;
+   setBusy(false);
+  }
+>>>>>>> fe9aed3 (fix: remove duplicate debugging action block)
  };
  const value=(name:string)=>draft.values[name]??'';
  const update=(name:string,v:string)=>{setDraft(d=>({...d,values:{...d.values,[name]:v}}));markDirty();};
@@ -263,7 +262,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const taskNames=DEBUGGING_TASKS.filter(([id])=>id!=='acceptance');
  const unfinished = taskNames.filter(([id]) => !state.done.includes(id)
    || debuggingSubmitErrors(id, draft, doc.fields, doc.fields.source.acceptanceRequirement,doc.inspectionContext).length > 0);
- const currentLabel = taskNames.find(([id]) => id===task)?.[1];
  function goToTask(id: DebuggingTask){
    setStep('service');
    setTask(id);
@@ -274,7 +272,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    return <ArrivalRecord key={ticketId + visit.at} recordedAt={visit.at} visitIndex={index} revision={doc.revision}
      history={visit.arrivalHistory} address={visit.address} />;
  };
- const submitErrors=debuggingSubmitErrors(task,draft,doc.fields,doc.fields.source.acceptanceRequirement,doc.inspectionContext);
  const progressNodes:Array<{id:string;label:string;task?:DebuggingTask}>=[
   {id:'appointment',label:'预约上门'},
   ...DEBUGGING_STEPS.filter(([id])=>id==='checkin'&&requiresDebugging).map(([id,label])=>({id,label})),
@@ -431,14 +428,15 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     {doc.fields.subsystems.map(s=>{const description=debuggingSubsystemDescription(s.productType),photoRules=subsystemPhotoRules(s);return <section key={s.id} className="space-y-3 rounded-lg border p-3"><strong>{subsystemIdentity(s)}</strong>{s.name&&s.name!==s.number&&<p className="text-xs text-muted-foreground">历史记录名称　{s.name}</p>}<p className="text-sm">正式 parkcode：{s.parkcode||'未取得'} · {s.systemSoftware}</p><p className="text-xs text-muted-foreground">来源 parkcode（待核实）：{s.sourceParkcode||'未提供'}</p>{photoRules.errors.map(error=><p key={error} className="text-sm text-amber-700">资料缺失：{error}，请联系档案维护人员。</p>)}{field('subsystem:'+s.id,description.label,description.placeholder)}{photoRules.rules.map(r=>files('sub:'+s.id+':'+r.key,r.name,r.required?r.min:0,r.max,r.requirement??r.description??''))}</section>;})}
    </div>}
    {task==='training'&&<div className="space-y-3">{field('trainingStart')}{field('trainingEnd')}<p className="text-sm">培训时长：{Date.parse(value('trainingEnd'))>Date.parse(value('trainingStart'))?((Date.parse(value('trainingEnd'))-Date.parse(value('trainingStart')))/60000)+' 分钟':'待填写时间'}</p>{files('training','客户签字培训记录',1,1)}</div>}
-     {task==='acceptance'&&<div className="space-y-3">{state.receiptAt&&!state.customerAt&&<p className="text-sm">回单已提交，请出示二维码并等待客户扫码评价。</p>}{qr?<div className="space-y-2"><CustomerEvaluationQr key={qr} src={qr} label="调试客户评价二维码"/><p className="text-xs text-muted-foreground">客户填写入口目前要求飞书平台登录与应用访问权限。</p></div>:<p className="text-sm text-muted-foreground">{state.customerToken?'客户评价二维码正在准备，若长时间未显示，请刷新页面。':state.receiptAt?'正在准备客户评价二维码，若长时间未显示，请刷新页面。':'完成现场核查、设备调试、客户培训并提交回单后，生成客户评价二维码。'}</p>}<p className="text-sm">客户评价：{state.customerAt?'已提交':'尚未提交'}</p></div>}
-   {submitErrors.length>0 && <p className="text-sm">待补资料：{submitErrors.join('、')}</p>}
+   {task==='acceptance'&&<div className="space-y-3">{state.receiptAt&&!state.customerAt&&<p className="text-sm">回单已提交，请出示二维码并等待客户扫码评价。</p>}{qr?<div className="space-y-2"><CustomerEvaluationQr key={qr} src={qr} label="调试客户评价二维码"/><p className="text-xs text-muted-foreground">客户填写入口目前要求飞书平台登录与应用访问权限。</p></div>:<p className="text-sm text-muted-foreground">{state.customerToken?'客户评价二维码正在准备，若长时间未显示，请刷新页面。':state.receiptAt?'正在准备客户评价二维码，若长时间未显示，请刷新页面。':'完成现场核查、设备调试、客户培训并提交回单后，生成客户评价二维码。'}</p>}<p className="text-sm">客户评价：{state.customerAt?'已提交':'尚未提交'}</p>{receiptContent}{state.receiptAt&&requiresDebugging&&state.visits.length>0&&doc.canEdit&&!readOnly&&!returnedAt&&doc.status!=='cancelled'&&<Button variant="outline" disabled={processing} onClick={()=>setStep('return')}>前往回程打卡</Button>}</div>}
   </>:managerReview}
   {locationError&&<p role="alert">{locationError}</p>}
   {checkoutError&&!checkoutOpen&&<p role="alert">{checkoutError}</p>}
   {(stale||mutation.isError)&&editable&&<Button variant="outline" onClick={async()=>{const latest=await query.refetch();if(latest.data&&!latest.isError){editRevision.current=null;pendingSave.current=null;setDraft(latest.data.state.draft);setDirty(false);mutation.reset();}}}>重新载入已保存资料</Button>}
   {editable && <footer aria-label="调试全局操作" className="sticky bottom-0 z-10 space-y-2 border-t bg-background py-3">
-   <div className="flex flex-wrap justify-center gap-3">
+   {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
+   <p className="text-xs text-muted-foreground">“暂存”只保存填写内容；“暂存签退”会结束本次到访，下次办理需重新签到。</p>
+   <div className="flex flex-wrap justify-end gap-3">
     <Button className="min-h-11 w-full sm:w-36" variant="outline" disabled={locked} onClick={()=>void saveVisit()}>暂存</Button>
     <Button className="min-h-11 w-full sm:w-36" disabled={busy || mutation.isPending} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>
    </div>
