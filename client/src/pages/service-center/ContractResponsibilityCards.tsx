@@ -44,10 +44,11 @@ export function Fact({ label, value, wide = false }: { label: string; value: str
   return value ? <div className={wide ? 'wide' : undefined}><dt>{label}</dt><dd>{value}</dd></div> : null;
 }
 
-export function ResponsibilityBatchCard({ row }: { row: BusinessRecord }) {
+export function ResponsibilityBatchCard({ row, onOpenOutbound }: { row: BusinessRecord; onOpenOutbound?: (number: string) => void }) {
   const start: string = clauseValue(row, '服务开始日期');
   const end: string = clauseValue(row, '服务结束日期');
   const source: string = clauseValue(row, '记录来源');
+  const outboundNo = clauseValue(row, '出库单号').trim();
   return <article className="responsibility-batch-card" aria-label="批次服务责任">
     <div className="responsibility-batch-heading"><div>
       <h3>批次服务责任</h3>
@@ -58,7 +59,10 @@ export function ResponsibilityBatchCard({ row }: { row: BusinessRecord }) {
     <dl className="responsibility-batch-facts">
       <Fact label="合同号" value={clauseValue(row, '合同号') || '待确认'} />
       <Fact label="起算规则" value={clauseValue(row, '起算规则') || '待核实'} />
-      <Fact label="出库单号" value={clauseValue(row, '出库单号')} wide />
+      {outboundNo && onOpenOutbound ? <div className="wide">
+        <dt>出库单号</dt>
+        <dd><button type="button" className="text-blue-700 underline" onClick={() => onOpenOutbound(outboundNo)}>{outboundNo}</button></dd>
+      </div> : <Fact label="出库单号" value={outboundNo} wide />}
       <Fact label="开始时间" value={start || '待补充'} />
       <Fact label="结束时间" value={end || '待补充'} />
     </dl>
