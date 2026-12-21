@@ -9,6 +9,7 @@ Module._resolveFilename = function (name, parent, ...rest) {
     ? path.resolve(__dirname, '../dist/shared', name.slice(8)) : name, parent, ...rest);
 };
 const { MobileWorkController } = require('../dist/server/modules/delivery/legacy/modules/ticket/mobile-work.controller.js');
+const { relatedSurveyApprovalDetail, relatedSurveyApprovalItems } = require('../dist/shared/delivery-source/survey-approvals');
 const { PgDialect } = require('drizzle-orm/pg-core');
 const { TicketSupportService } = require('../dist/server/modules/delivery/legacy/modules/ticket/ticket-support.service.js');
 
@@ -67,6 +68,7 @@ test('本人任务列表给手机卡片提供实际施工时间和联系人，�
     { get: async () => { throw Error('List should not fetch full project/Base document'); } },
     { candidateIds: async () => [], plannedTasks: async () => new Map() },
     {},
+    { permissionsForStaff: async () => new Set(), ticketActions: async () => [] },
   );
   const request = { userContext: { userId: 'test-user' } };
   const [current] = await controller.list(request);
@@ -94,6 +96,7 @@ test('验收候选工单使用逐个 UUID 参数，空候选不扩大列表范�
   const controller = new MobileWorkController(
     db, {actor: async () => null}, {}, {},
     {candidateIds: async () => candidates}, {},
+    {permissionsForStaff: async () => new Set(), ticketActions: async () => []},
   );
   assert.deepEqual(await controller.list({userContext: {userId: 'owner'}}), []);
   assert(!query.sql.includes('ANY(('));
@@ -114,7 +117,7 @@ test('本人列表批量投影名称和验收任务，不逐单读取完整工�
  }})})};
  const support={mapTicketItems:async input=>{nameBatches++;return input.map(row=>({id:row.id,projectName:'项目'+row.id}));}};
  const acceptance={candidateIds:async()=>rows.map(r=>r.id),plannedTask:async()=>{throw Error('逐单验收读取导致列表变慢');},plannedTasks:async input=>{taskBatches++;return new Map(input.map(r=>[r.id,{id:'acceptance',label:'验收任务',complete:false,progress:'待验收'}]));}};
- const controller=new MobileWorkController(db,{actor:async()=>actor},support,{},acceptance,{});
+ const controller=new MobileWorkController(db,{actor:async()=>actor},support,{},acceptance,{},{permissionsForStaff:async()=>new Set(),ticketActions:async()=>[]});
  const result=await controller.list({userContext:{userId:'user'}});
  assert.equal(result.length,12);assert.equal(nameBatches,1);assert.equal(taskBatches,1);
  assert.deepEqual(result.map(r=>r.id),rows.map(r=>r.id));assert(result.every(r=>r.tasks.length===3));
@@ -126,4 +129,42 @@ test('列表并发投影限制同时读取数量并保留输入顺序',async()=>
  const result=await mapConcurrent(input,4,async i=>{active++;peak=Math.max(peak,active);await new Promise(resolve=>setTimeout(resolve,(i%3)*2));active--;return i;});
  assert.deepEqual(result,input);assert.equal(peak,4);
  assert.deepEqual(await mapConcurrent([],4,async()=>{throw Error('empty callback')}),[]);
+});
+
+test('H5内部人员详情注入关联勘察单；外部人员响应不含审批数据',async()=>{
+ const staffId='22222222-2222-4222-8222-222222222222';
+ const providerId='33333333-3333-4333-8333-333333333333';
+ const row={id:'ticket',ticketType:'delivery',ticketNo:'SC-SURVEY',projectId:'project',currentNode:'construction',status:'pending_construction',needConstruction:true,dispatchMode:'none',handlerStaffId:staffId,deliveryFields:{constructionStaffId:staffId,debugStaffId:providerId},createdAt:new Date('2026-12-21T00:00:00Z'),contactName:'',contactPhone:'',serviceAddress:''};
+ const readonlyDetails={version:1,sections:[{key:'base',title:'基础信息',fields:[{key:'contractNo',label:'销售合同',value:'DOC-1'}]}],materialRows:[]};
+ const doc={values:{constructionStaffId:staffId,debugStaffId:providerId,assistDebugStaffId:''},readonlyDetails,source:{},subsystems:[],materialRows:[],missingFields:[],providerStaffNames:{debugExternal:true}};
+ const approval={contractNo:'DOC-1',state:'matched',message:'',approvals:[{recordId:'recA',applicationNo:'KC-1',url:'https://feishu.cn/approval',flowName:'勘察审批',status:'已通过',opportunityId:'recOpportunity',opportunityName:'项目商机',opportunityNo:'SJ-1'}]};
+ let queriedProvider=false;
+ const providerRows=[{staffType:'provider_engineer'}];
+ const db={select:()=>({from:()=>({where:()=>{
+  const chain={limit:async()=>{queriedProvider=true;return providerRows;},then:(resolve,reject)=>Promise.resolve(providerRows).then(resolve,reject)};
+  return chain;
+ }})})};
+ const surveyApprovals={safeForContract:async()=>{throw Error('external must not query approvals');}};
+ const briefing={actor:async()=>staffId};
+ const support={getTicketOrThrow:async()=>row,loadStaffNames:async()=>new Map()};
+ const permission={permissionsForStaff:async()=>new Set(['delivery_debugging:external_view']),ticketActions:async()=>[]};
+ const controller=new MobileWorkController(db,briefing,support,{get:async()=>doc},{plannedTask:async()=>null},{},permission,undefined,surveyApprovals);
+ const result=await controller.detail('ticket',{userContext:{userId:'external-user',roles:[]}});
+ assert.equal(queriedProvider,true);
+ assert.equal('relatedSurvey' in result.info.readonlyDetails.sections[0].fields,false);
+ assert.equal(result.info.contractNo,undefined);
+ assert.equal(result.info.readonlyDetails.sections[0].fields[0].value,'DOC-1');
+
+ const internalRows=[{staffType:'internal_engineer'}];
+ const internalDb={select:()=>({from:()=>({where:()=>{
+  const chain={limit:async()=>internalRows,then:(resolve,reject)=>Promise.resolve(internalRows).then(resolve,reject)};
+  return chain;
+ }})})};
+ const internalSurvey={safeForContract:async id=>{assert.equal(id,'contract');return approval;}};
+ const internal=new MobileWorkController(internalDb,briefing,support,{get:async()=>({...doc,contractId:'contract'})},{plannedTask:async()=>null},{},permission,undefined,internalSurvey);
+ row.contractId='contract';
+ const internalResult=await internal.detail('ticket',{userContext:{userId:'internal-user',roles:[]}});
+ const field=internalResult.info.readonlyDetails.sections[0].fields.find(item=>item.key==='relatedSurvey');
+ assert.equal(field.value,relatedSurveyApprovalDetail(approval));
+ assert.deepEqual(field.items,relatedSurveyApprovalItems(approval));
 });

@@ -83,7 +83,10 @@ export class DeliveryFieldsController {
       actor.permissions.has('delivery_debugging:view_all') ||
       (external && actor.permissions.has('delivery_debugging:external_view'));
     if (!canRead) throw new ForbiddenException('无权查看本工单');
-    return { ...await this.fields.get(id),
+    const surveyApproval = canRead && row.contractId
+      ? await this.surveyApprovals.safeForContract(row.contractId)
+      : null;
+    return { ...await this.fields.get(id, { approval: surveyApproval }),
       availableActions: await this.permission.ticketActions(row, req.userContext.userId, req.userContext.roles) };
   }
 

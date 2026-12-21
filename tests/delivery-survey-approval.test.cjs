@@ -18,20 +18,26 @@ test('申请编号原始Markdown/富文本链接完整保留，拒绝脚本、�
  assert.deepEqual(approvalLink([{text:'KC-TEST',link}]),{label:'KC-TEST',url:link});
  for(const url of ['javascript:alert(1)','http://applink.feishu.cn/a','https://feishu.cn.evil.test/a','https://evil.test/a','https://user@applink.feishu.cn/a','KC-123'])assert.equal(approvalLink(url).url,null,url);
 });
-test('合同严格等于ERP单据号→关联记录ID读取商机→按名称查审批且用编号复核',async()=>{
+test('合同严格等于ERP单据号→关联记录ID读取商机→按商机编号精确匹配审批',async()=>{
  const f=fixture({orders:[order(),order('recDuplicate'),order('recWrong','recOther','AKE-EXACT-OTHER')]});
  const r=await f.service.lookup('AKE-EXACT');assert.equal(r.state,'matched');assert.equal(r.approvals.length,1);assert.equal(r.approvals[0].url,link);assert.equal(r.approvals[0].opportunityId,'recOpportunity');
  assert.deepEqual(f.calls[0].filter.conditions,[{field_name:'ERP单据号',operator:'is',value:['AKE-EXACT']}]);
- assert.deepEqual(f.calls[1].ids,['recOpportunity']);assert.deepEqual(f.calls[2].filter.conditions,[{field_name:'商机名称',operator:'is',value:['同一项目商机']}]);
+ assert.deepEqual(f.calls[1].ids,['recOpportunity']);assert.deepEqual(f.calls[2].filter.conditions,[{field_name:'商机编号',operator:'is',value:['SJ-EXACT']}]);
+});
+test('审批商机编号必须精确对应CRM商机；缺失编号按无匹配处理',async()=>{
+ const wrong=fixture({approvals:[approval('recWrong','SJ-OTHER')]});
+ assert.equal((await wrong.service.lookup('AKE-EXACT')).state,'not_found');
+ const missing=fixture({approvals:[approval('recMissing','')]});
+ assert.equal((await missing.service.lookup('AKE-EXACT')).state,'not_found');
 });
 test('一商机多审批全部展示并按源recordId去重，不任取第一条',async()=>{
  const f=fixture({approvals:[approval('recA'),approval('recA'),{...approval('recB'),fields:{...approval('recB').fields,'申请编号':'[KC-SECOND]('+link.replaceAll('123','456')+')'}}]});
  const r=await f.service.lookup('AKE-EXACT');assert.equal(r.approvals.length,2);assert(new Set(r.approvals.map(a=>a.applicationNo)).size===2);
 });
-test('同名商机编号不符不串单；无编号且CRM存在其他同名商机时明确歧义',async()=>{
+test('同名商机编号不符或缺失不串单',async()=>{
  assert.equal((await fixture({approvals:[approval('recWrong','SJ-OTHER')]}).service.lookup('AKE-EXACT')).state,'not_found');
  const f=fixture({approvals:[approval('recAmbiguous','')],global:[opportunity(),opportunity('recOther','SJ-OTHER')]});
- const r=await f.service.lookup('AKE-EXACT');assert.equal(r.state,'ambiguous');assert.equal(r.approvals.length,0);
+ const r=await f.service.lookup('AKE-EXACT');assert.equal(r.state,'not_found');assert.equal(r.approvals.length,0);
 });
 test('无订单、无商机、空审批与无链接分别如实展示，不生成替代审批',async()=>{
  assert.equal((await fixture({orders:[]}).service.lookup('AKE')).state,'order_not_found');

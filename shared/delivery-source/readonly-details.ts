@@ -3,6 +3,7 @@ import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from '.
 import { debugModeLabel } from './debug-mode';
 import { subsystemIdentity } from '../subsystem-display';
 import { isDeliveryFieldVisible } from './requirement-visibility';
+import { relatedSurveyApprovalDetail, relatedSurveyApprovalItems, type SurveyApprovalResult } from './survey-approvals';
 
 export interface DeliveryDetailItem { text: string; url?: string; route?: string }
 export interface DeliveryDetailField {
@@ -22,6 +23,9 @@ export interface DeliveryDetailSummary {
   salesName?: string | null;
   /** 工单快照缺失时，从关联合同行快照兜底展示的销售员电话。 */
   salesPhone?: string | null;
+}
+export interface DeliveryDetailSurveyOptions {
+  surveyApproval?: SurveyApprovalResult | null;
 }
 export function detailDate(value?: string | Date | null): string {
   if (!value) return '—';
@@ -43,7 +47,7 @@ export function detailLink(value?: string | null): string | undefined {
 export function detailRoute(value?: string | null): string | undefined {
   return value && /^\/delivery\/projects\/[A-Za-z0-9:-]+$/.test(value) ? value : undefined;
 }
-export function buildDeliveryReadonlyDetails(d: DeliveryFieldDocument, summary: DeliveryDetailSummary = {}): DeliveryReadonlyDetails {
+export function buildDeliveryReadonlyDetails(d: DeliveryFieldDocument, summary: DeliveryDetailSummary = {}, surveyOptions: DeliveryDetailSurveyOptions = {}): DeliveryReadonlyDetails {
   const v = d.values;
   const field = (key: string, label: string, value?: string | null): DeliveryDetailField =>
     ({ key, label, value: value?.trim() || '—' });
@@ -85,6 +89,14 @@ export function buildDeliveryReadonlyDetails(d: DeliveryFieldDocument, summary: 
         field('constructionRequirement', '施工要求', d.needConstruction === null ? null : d.needConstruction ? '需施工' : '无需施工'),
         field('debugRequirement', '调试要求', debugModeLabel(d.debugMode)),
         field('acceptanceRequirement', '验收要求', d.source.acceptanceRequirement ? ACCEPTANCE_REQUIREMENT_LABELS[d.source.acceptanceRequirement] : null),
+        ...(surveyOptions.surveyApproval === undefined ? [] : [{
+          key: 'relatedSurvey',
+          label: '关联勘察单',
+          value: relatedSurveyApprovalDetail(surveyOptions.surveyApproval),
+          ...(relatedSurveyApprovalItems(surveyOptions.surveyApproval).length ? {
+            items: relatedSurveyApprovalItems(surveyOptions.surveyApproval),
+          } : {}),
+        }]),
         field('plannedConstructionStart', '预期施工开始时间', detailDate(v.plannedConstructionStart)),
         field('plannedConstructionEnd', '预期施工结束时间', detailDate(v.plannedConstructionEnd)),
       ] },
