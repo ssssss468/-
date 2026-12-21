@@ -101,7 +101,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const markDirty=()=>{editRevision.current??=doc.revision;setDirty(true);};
  const stale=editRevision.current!==null&&editRevision.current!==doc.revision;
  const command=(body:Record<string,unknown>)=>{
-  const preparationAction=['depart','sign','task','receipt','temporary'].includes(String(body.action));
+  const preparationAction=['task','receipt','temporary'].includes(String(body.action));
   if(preparationAction&&!preparationComplete){toast.error('请在 '+associationPath+' 补齐'+missingPreparation.join('、')+'。');return;}
   if(!(preparation&&body.action==='save')&&readinessBlocked&&['depart','sign','save','task','receipt','temporary'].includes(String(body.action))){toast.error(doc.readiness?.reasons.join('；')||'请等待审批通过及正式ParkCode回填成功。');return;}
   if(sending.current || mutation.isPending)return;
@@ -174,7 +174,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  };
  const punch=async(action:'depart'|'return')=>{
   if(processing||sending.current||(action==='depart'&&readinessBlocked))return;
-  if(action==='depart'&&!requirePreparation())return;
   setLocationError('');setBusy(true);sending.current=true;
   try{
    const {longitude,latitude}=await locateForCheckin();
@@ -266,7 +265,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     />:
   step==='checkin'&&requiresDebugging?<div className="space-y-3">
     <p className="font-medium">{active?.outAt ? `第 ${state.visits.length + 1} 次到访` : active ? `第 ${state.visits.length} 次到访` : '首次到访'}</p>
-    {editable&&!readinessBlocked&&needsCheckin&&state.appointmentAt&&preparationComplete&&!associationErrors.length&&!state.departedAt&&<Button disabled={processing} onClick={()=>void punch('depart')}>出发打卡</Button>}
+    {editable&&!readinessBlocked&&needsCheckin&&state.appointmentAt&&!state.departedAt&&<Button disabled={processing} onClick={()=>void punch('depart')}>出发打卡</Button>}
     {active && !active.outAt ? <>
       <p role="status" className="text-emerald-700">已签到</p>
       {arrival(state.visits.length - 1)}
@@ -274,13 +273,15 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
       {editable && <Button className="w-full" variant="outline" disabled={processing} onClick={()=>goToTask('inspection')}>继续现场核查</Button>}
     </> : !editable ? <p>{active?.outAt ? '上次到访已暂存签退，当前仅可查看' : '尚未签到，当前仅可查看'}</p>
       : !state.appointmentAt ? <Button className="w-full" disabled={processing} onClick={() => setStep('appointment')}>去预约</Button>
-      : missingPreparation.length ? <div className="space-y-2"><p role="status" className="text-sm text-amber-700">请在关联页补齐{missingPreparation.join('、')}，之后即可定位签到。</p><Button asChild className="w-full min-h-11"><Link to={associationPath}>前往关联页补齐</Link></Button></div>
       : readinessBlocked ? <p className="text-sm text-amber-800">审批及正式ParkCode尚未就绪，暂不能出发或签到。</p>
-      : associationErrors.length ? <div className="space-y-2"><p role="alert" className="text-sm text-amber-700">关联子系统资料缺失，请联系档案维护人员补齐后刷新。</p>{associationErrors.map(error=><p key={error} className="text-sm text-amber-700">{error}</p>)}<Button asChild className="w-full" variant="outline"><Link to={associationPath}>查看关联子系统</Link></Button></div>
-      : <CheckinAction key={ticketId} photo={false} busy={processing} submit={async getPoint => {
+      : <div className="space-y-2">
+        {missingPreparation.length > 0 && <p role="status" className="text-sm text-amber-700">调试资料仍缺少{missingPreparation.join('、')}，签到后请继续在关联页补齐。</p>}
+        {associationErrors.length > 0 && <div className="text-sm text-amber-700">{associationErrors.map(error=><p key={error}>{error}</p>)}</div>}
+        <CheckinAction key={ticketId} photo={false} busy={processing} submit={async getPoint => {
           const { longitude, latitude } = getPoint();
           await mutation.mutateAsync({ action:'sign', revision:doc.revision, longitude, latitude });
-        }} />}
+        }} />
+      </div>}
     {state.departedAt && <p className="text-sm text-muted-foreground">出发打卡：{new Date(state.departedAt).toLocaleString()}</p>}
     {active?.outAt && <p className="text-sm text-muted-foreground">{active.makeups?.some(r=>r.point==='checkout')?'上次签退（人工补录）':'上次暂存签退'}：{new Date(active.outAt).toLocaleString()}。再次到访需重新定位签到。</p>}
   </div>:step==='return'&&requiresDebugging?(
