@@ -264,7 +264,7 @@ export default function LicensePage() {
     setHistoryAnchor(row);
     void loadHistory(row);
   }
-  function runApplicationAction(row: LicenseItem, endpoint: 'cancel' | 'relaunch' | 'sync', label: string) {
+  function runApplicationAction(row: LicenseItem, endpoint: 'cancel' | 'relaunch' | 'sync' | 'delete', label: string) {
     const dialog = Modal.confirm({
       title: `确认${label}？`,
       okText: label,
@@ -279,6 +279,20 @@ export default function LicensePage() {
         }
       },
     });
+  }
+  function exportRows() {
+    const header = ['序号', '编号', '子系统名称', '申请类型', '申请人', '申请时间', '申请状态', '备注'];
+    const values = rows.map((row, index) => [
+      String((page - 1) * pageSize + index + 1), row.license_code ?? '', row.project_name, row.apply_type,
+      row.apply_user, savedDateTime(row.apply_time), row.apply_status, row.remark,
+    ]);
+    const csv = [header, ...values].map(line => line.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `软件授权申请-${new Date().toISOString().slice(0, 10)}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
   async function retryParkCode(id: string) {
     if (retryingParkCodeId) return;
@@ -328,6 +342,8 @@ export default function LicensePage() {
               <Button type="link" onClick={() => runApplicationAction(r, 'relaunch', '重新发起')}>重新发起</Button>}
             {status === 1 && r.feishu_flow_id &&
               <Button type="link" onClick={() => runApplicationAction(r, 'sync', '刷新状态')}>刷新状态</Button>}
+            {[0, 5, 6].includes(status ?? -1) &&
+              <Button type="link" danger onClick={() => runApplicationAction(r, 'delete', '删除')}>删除</Button>}
             <Button type="link" onClick={() => showView(r)}>
               查看
             </Button>
@@ -395,6 +411,7 @@ export default function LicensePage() {
         <Button type="primary" htmlType="submit" disabled={!config?.readConfigured}>
           查询
         </Button>
+        <Button onClick={exportRows} disabled={!rows.length}>导出</Button>
         <Button type="link" onClick={() => setAdvancedFilters(value => !value)}>
           {advancedFilters ? '收起高级查询' : '高级查询'}
         </Button>

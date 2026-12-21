@@ -150,6 +150,15 @@ export class LicenseController {
   }
 
   @CanRole(['aiservice_admin'])
+  @Get('channels')
+  async channelOptions(@Query('subsystem_id') subsystemId: string, @Query('software_type') softwareType: string) {
+    const source = await this.subsystemSource.resolve({
+      subsystem_id: subsystemId, subsystem_ref: { source: 'base', id: subsystemId }, software_type: Number(softwareType),
+    });
+    if (!this.cloudChannels) throw new ConflictException('申请通道读取服务尚未就绪');
+    return this.cloudChannels.list(source.payload.park_code);
+  }
+  @CanRole(['aiservice_admin'])
   @Get('approval-fields')
   approvalFields(@Query('apply_type') type: string) {
     const applyType = Number(type);
@@ -305,6 +314,21 @@ export class LicenseController {
         total: count,
       },
     };
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Post('delete')
+  async remove(@Body() body: { id?: string }, @Req() req: OperatorRequest) {
+    if (!body?.id) throw new BadRequestException('缺少申请 ID');
+    const [row] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, body.id)).limit(1);
+    if (!row) throw new BadRequestException('授权申请不存在');
+    if (![0, 5, 6].includes(row.applyStatus))
+      throw new ConflictException('审批中或已完成的申请不能删除');
+    await this.db.delete(licenseApply).where(and(
+      eq(licenseApply.id, row.id),
+      eq(licenseApply.applyStatus, row.applyStatus),
+    ));
+    return { code: 0, data: { id: row.id } };
   }
 
   @CanRole(['aiservice_admin'])
@@ -823,7 +847,7 @@ export class LicenseController {
       ? { legacyId: historicalId, payload: { ...body, pro_name: historical.proName, park_code: historical.parkCode } }
       : await this.subsystemSource.resolve(body);
     let payload: Record<string, unknown> = { ...source.payload };
-    if (Number(body.apply_type) === 0 && Number(body.resign_type) === 1) {
+    if (Number(body.apply_type) === 0 && Number(body.software_type) === 7 && Number(body.resign_type) === 1) {
       const rows = body.extension_projects ?? [];
       if (!Array.isArray(rows)) throw new BadRequestException('请选择正式需延期子系统，不能手填延期项目');
       const seen = new Set<string>();
@@ -857,6 +881,37 @@ export class LicenseController {
       payload = { ...payload, cloud_channel_ids: channels.map(channel => channel.id), channel_rows: rows, approval_channel_rows: rows };
     } else {
       payload = { ...payload, cloud_channel_ids: [], channel_rows: [], approval_channel_rows: [] };
+    }
+    if (Number(body.apply_type) !== 2 && [2, 11].includes(Number(body.software_type))) {
+      if (!this.cloudChannels) throw new ConflictException('申请通道读取服务尚未就绪');
+      if (!Array.isArray(body.channel_result) || !body.channel_result.length)
+        throw new BadRequestException('请选择申请通道并填写MAC地址');
+      const requested = body.channel_result.map(value => {
+        if (!value || typeof value !== 'object' || Array.isArray(value))
+          throw new BadRequestException('申请通道格式不正确，请重新选择');
+        const row = value as Record<string, unknown>;
+        const id = String(row.id ?? row.channel_id ?? '').trim();
+        const mac = String(row.channel_mac ?? '').trim();
+        if (!id || !mac) throw new BadRequestException('所选通道MAC地址不能为空');
+        return { id, mac };
+      });
+      if (new Set(requested.map(row => row.id)).size !== requested.length)
+        throw new BadRequestException('申请通道不能重复选择');
+      const directory = await this.cloudChannels.validateSelected(
+        payload.park_code,
+        requested.map(row => row.id),
+      );
+      const byId = new Map(requested.map(row => [row.id, row.mac]));
+      payload.channel_result = directory.map(channel => ({
+        id: channel.id,
+        channel_id: channel.id,
+        channel_name: channel.name,
+        channel_code: channel.code,
+        channel_mac: byId.get(channel.id) ?? '',
+        file_list: [],
+      }));
+    } else if (Number(body.apply_type) !== 2) {
+      payload.channel_result = [];
     }
     return { ...source, payload };
   }
