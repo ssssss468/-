@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/delivery/legacy/components/ui/dialog';
 import { toast } from 'sonner';
-import { TicketAttachment } from '../../ticket-detail/TicketAttachment';
+import { isImageAttachment, TicketAttachment } from '../../ticket-detail/TicketAttachment';
 import { useExecutionGuard, type ExecutionGuard } from '../../ticket-detail/useExecutionGuard';
 import { getErrorMessage } from '../../../utils/api-error';
 import { FileText, Upload } from 'lucide-react';
@@ -111,8 +111,8 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
     <div className="acceptance-files space-y-3"><h4 className="acceptance-label">验收附件 <span className="text-destructive">*</span></h4>
       <div className="acceptance-file-grid">{files.map((file, index) => <div className="acceptance-file" key={file.filePath}>
         <span className="acceptance-file-icon"><FileText size={20} aria-hidden/></span>
-        <div className="acceptance-file-content"><TicketAttachment url={file.url} name={file.name}/></div>
-        {editable && <Button type="button" variant="ghost" className="acceptance-remove" aria-label={'移除附件 ' + file.name} disabled={disabled} onClick={() => setFiles(old => old.filter((_, position) => position !== index))}>移除</Button>}
+        <div className="acceptance-file-content"><TicketAttachment url={file.url} name={file.name} removeDisabled={disabled} onRemove={editable && isImageAttachment(file.name, file.filePath) ? () => setFiles(old => old.filter((_, position) => position !== index)) : undefined}/></div>
+        {editable && !isImageAttachment(file.name, file.filePath) && <Button type="button" variant="ghost" className="acceptance-remove" aria-label={'移除附件 ' + file.name} disabled={disabled} onClick={() => setFiles(old => old.filter((_, position) => position !== index))}>移除</Button>}
       </div>)}</div>
       {editable && <label className="acceptance-upload">
       <Upload size={20} aria-hidden/><span>{uploading ? '正在上传…' : '上传验收附件'}</span><span className="acceptance-upload-hint">支持多选，最多30份</span>
