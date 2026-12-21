@@ -252,8 +252,7 @@ export default function ConstructionExecutionPanel({
         <p>请客户扫码提交施工客户评价。</p>
         {doc.customerIncludesAcceptance && <p>本单无需调试，客户评价中包含我方模板的验收结果和移交内容说明。</p>}
         {!qr && <p>{token?'二维码生成中…':mutation.isPending?'二维码生成中…':ticket.currentNode !== 'construction' || doc.state.completedAt ? '历史施工任务未记录客户评价。' : '客户评价二维码暂未取得，请重试生成。'}</p>}
-        {!doc.state.completedAt && <p className="text-muted-foreground">{doc.state.review?.result === 'approved' && doc.state.submittedAt ? '施工审核已通过，等待客户扫码提交。' : '施工资料提交并审核通过后，客户方可提交评价。'}</p>}
-        <p>客户评价结果：尚未提交</p>
+        <p className="font-medium text-amber-700">客户评价结果：尚未提交</p>
       </>}
       {qr && <CustomerEvaluationQr key={qr} src={qr} label="施工客户评价二维码" />}
       {!token&&!readOnly&&!reviewAccess&&ticket.currentNode==='construction'&&!doc.state.completedAt&&!['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)?<Button variant="outline" disabled={mutation.isPending} onClick={()=>mutation.mutate({action:'qr',revision:doc.revision})}>生成客户评价二维码</Button>:<Button variant="outline" onClick={()=>void query.refetch()}>刷新结果</Button>}
