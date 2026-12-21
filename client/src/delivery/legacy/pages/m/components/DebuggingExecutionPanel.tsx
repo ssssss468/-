@@ -369,9 +369,11 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   {editable && <footer aria-label="调试全局操作" className="sticky bottom-0 z-10 space-y-2 border-t bg-background py-3">
    {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
    <p className="text-xs text-muted-foreground">“保存进度”只保存填写内容；“暂存签退”会结束本次到访，下次办理需重新签到。</p>
-   <Button className="min-h-11 w-full" variant="outline" disabled={locked} onClick={()=>void saveVisit()}>暂存</Button>
-   {!state.customerToken&&<Button className="min-h-11 w-full" disabled={busy || mutation.isPending} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>}
-   {requiresDebugging && !needsCheckin && <Button className="min-h-11 w-full" variant="outline" disabled={locked} onClick={()=>void saveVisit(true)}>暂存签退</Button>}
+   <div className="flex flex-wrap justify-end gap-3">
+    <Button className="min-h-11 w-full sm:w-36" variant="outline" disabled={locked} onClick={()=>void saveVisit()}>暂存</Button>
+    <Button className="min-h-11 w-full sm:w-36" disabled={busy || mutation.isPending} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>
+    {requiresDebugging && !needsCheckin && <Button className="min-h-11 w-full sm:w-36" variant="outline" disabled={locked} onClick={()=>void saveVisit(true)}>暂存签退</Button>}
+   </div>
   </footer>}
   <SubmissionFeedback title="调试任务" issues={submitMissing} close={()=>setSubmitMissing([])} />
   <Dialog open={deviceDialog!==null} onOpenChange={open=>{if(!open&&!deviceBusy)setDeviceDialog(null);}}>
