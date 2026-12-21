@@ -1,4 +1,4 @@
-import type { VisitContact, WorkCommunication, WorkHistory, WorkMode, WorkPerson, WorkProjectProfile, WorkStage, WorkStatus } from '../../../shared/work-orders';
+import type { VisitContact, WorkCommunication, WorkHistory, WorkMode, WorkPerson, WorkProjectProfile, WorkRating, WorkStage, WorkStatus } from '../../../shared/work-orders';
 import type { DispatchSource } from '@shared/api.interface';
 import type { DispatchDelivery, ExternalDispatch } from './external-dispatch';
 
@@ -22,9 +22,6 @@ export interface WorkTask {
   messageId?: string;
   acceptedCardPending?: boolean;
 }
-export type WorkRatingScores = Record<'attitude' | 'technical' | 'timeliness' | 'clarity', number>;
-export type WorkRating = { score: number; comment: string; ratedAt?: string } &
-  ({ resolved: boolean; scores: WorkRatingScores } | { resolved?: never; scores?: never });
 export interface SiteCheckIn {
   taskId: string;
   at: string;
