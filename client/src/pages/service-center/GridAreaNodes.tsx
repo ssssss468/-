@@ -9,6 +9,8 @@ export function GridAreaNodes({
   searching,
   select,
   toggle,
+  projectCounts,
+  countProjects = false,
 }: {
   nodes: GridTreeNode[];
   selected: string;
@@ -16,6 +18,8 @@ export function GridAreaNodes({
   searching: boolean;
   select: (id: string) => void;
   toggle: (id: string) => void;
+  projectCounts?: Record<string, number>;
+  countProjects?: boolean;
 }) {
   return (
     <ul className="grid-area-branches">
@@ -55,7 +59,10 @@ export function GridAreaNodes({
               >
                 {node.grid ? <MapPin size={15} /> : <Folder size={15} />}
                 <span>{node.label}</span>
-                <small>{node.grid ? '' : node.grids.length}</small>
+                <small title={countProjects ? '项目数量' : undefined}>
+                  {countProjects ? projectCounts ? (projectCounts[node.id] ?? 0).toLocaleString() : '—'
+                    : node.grid ? '' : node.grids.length}
+                </small>
               </button>
             </div>
             {node.children.length > 0 && open && (
@@ -66,6 +73,8 @@ export function GridAreaNodes({
                 searching={searching}
                 select={select}
                 toggle={toggle}
+                projectCounts={projectCounts}
+                countProjects={countProjects}
               />
             )}
           </li>
