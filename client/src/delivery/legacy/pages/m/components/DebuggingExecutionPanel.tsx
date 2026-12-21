@@ -92,6 +92,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const preparation = debuggingDraftPreparation(state);
  const executionLocked = !editable || needsCheckin || !preparationComplete || readinessBlocked || processing;
  const locked=!editable||processing||(!preparation&&(needsCheckin||!preparationComplete||readinessBlocked));
+ const lockedReason = !editable ? '当前记录仅可查看' : processing ? '正在处理，请稍候' : needsCheckin ? '请先完成现场签到' : !preparationComplete ? '请先在关联页补齐关联项目、关联子系统和运营/使用方' : readinessBlocked ? (doc.readiness?.reasons.join('；') || '当前资料尚未满足办理条件') : '';
  const associationPath='/delivery/associate/'+ticketId;
  const requirePreparation=()=>{
   if(preparationComplete)return true;
@@ -191,12 +192,9 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  }
  const arrival = (index: number) => {
    const visit = state.visits[index];
-   const submittedCount = state.submittedVisitCount ?? (state.reviewResult ? state.visits.length : 0);
    if(visit.arrivalSource==='manual')return <p>人工补录到场 · {new Date(visit.at).toLocaleString()} · 无当时定位</p>;
    return <ArrivalRecord key={ticketId + visit.at} recordedAt={visit.at} visitIndex={index} revision={doc.revision}
-     history={visit.arrivalHistory} address={visit.address} disabled={processing}
-     correct={editable && requiresDebugging && index >= submittedCount
-       ? body => mutation.mutateAsync(body) : undefined} />;
+     history={visit.arrivalHistory} address={visit.address} />;
  };
  const submitErrors=debuggingSubmitErrors(task,draft,doc.fields,doc.fields.source.acceptanceRequirement,doc.inspectionContext);
  const progressNodes:Array<{id:string;label:string;task?:DebuggingTask}>=[
@@ -337,7 +335,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   {checkoutError&&!checkoutOpen&&<p role="alert">{checkoutError}</p>}
   {(stale||mutation.isError)&&editable&&<Button variant="outline" onClick={async()=>{const latest=await query.refetch();if(latest.data&&!latest.isError){editRevision.current=null;pendingSave.current=null;setDraft(latest.data.state.draft);setDirty(false);mutation.reset();}}}>重新载入已保存资料</Button>}
   {editable && <footer aria-label="调试全局操作" className="sticky bottom-0 z-10 space-y-2 border-t bg-background py-3">
-   <Button className="min-h-11 w-full" variant="outline" disabled={locked} onClick={()=>void saveVisit()}>暂存</Button>
+   {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
+   <p className="text-xs text-muted-foreground">“保存进度”只保存填写内容；“暂存签退”会结束本次到访，下次办理需重新签到。</p>
    <Button className="min-h-11 w-full" disabled={busy || mutation.isPending} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>
    {requiresDebugging && !needsCheckin && <Button className="min-h-11 w-full" variant="outline" disabled={locked} onClick={()=>void saveVisit(true)}>暂存签退</Button>}
   </footer>}

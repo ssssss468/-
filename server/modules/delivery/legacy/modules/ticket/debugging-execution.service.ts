@@ -155,9 +155,17 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
  }
  private checkVisitTime(state:DebuggingState,index:number,point:VisitPoint,at:string){
   const keys=Object.keys(visitPoints) as VisitPoint[], target=index*keys.length+keys.indexOf(point), timestamp=Date.parse(at);
-  const times=state.visits.flatMap((v:DebugVisit)=>keys.map(key=>pointTime(v,key)));
-  if(state.pendingDeparture)times.push(state.pendingDeparture.point.at);
-  if(timestamp>Date.now()||times.some((time,i)=>time && (i<target?Date.parse(time)>timestamp:i>target&&Date.parse(time)<timestamp)))throw new BadRequestException('打卡时间须符合到访先后顺序且不能晚于当前时间');
+  if(!Number.isFinite(timestamp))throw new BadRequestException('打卡时间格式不正确');
+  if(timestamp>Date.now())throw new BadRequestException('打卡时间不能晚于当前时间');
+  const points=state.visits.flatMap((visit:DebugVisit,visitIndex)=>keys.map(key=>({time:pointTime(visit,key),visitIndex,point:key})));
+  if(state.pendingDeparture)points.push({time:state.pendingDeparture.point.at,visitIndex:state.visits.length,point:'departure'});
+  const prior=points.find((entry,i)=>i<target&&entry.time&&Date.parse(entry.time)>timestamp);
+  if(prior){
+   if(index===prior.visitIndex&&point==='arrival'&&prior.point==='departure')throw new BadRequestException('到场时间不能早于本次出发打卡时间，请按到访顺序填写');
+   throw new BadRequestException('打卡时间不能早于前一个打卡节点，请按到访顺序填写');
+  }
+  const later=points.find((entry,i)=>i>target&&entry.time&&Date.parse(entry.time)<timestamp);
+  if(later)throw new BadRequestException('打卡时间不能晚于后一个打卡节点，请按到访顺序填写');
  }
  private normalizeInspectionNotes(values:Record<string,string>,constructionApplicable=true){
   if(values.equipmentConsistent!=='不一致')delete values.inconsistentNote;
