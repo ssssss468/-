@@ -40,6 +40,14 @@ export class ServiceCenterController {
     return this.projectSetup.resolve(query.address, query.demo);
   }
 
+  @Get('projects/area-counts')
+  @Header('Cache-Control', 'private, no-store')
+  projectAreaCounts(@Req() req: Request, @Query() query: ListQueryDto) {
+    requireAdminAccess(req, 'projects');
+    requireAdminAccess(req, 'grids');
+    return this.service.projectAreaCounts(query.demo);
+  }
+
   @Get('staff/feishu-users')
   @Header('Cache-Control', 'private, no-store')
   searchStaffAccounts(@Req() req: Request, @Query('query') query?: string) {

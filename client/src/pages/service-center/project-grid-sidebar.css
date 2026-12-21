@@ -1,0 +1,17 @@
+.project-grid-sidebar > .search-box {
+  width: calc(100% - 8px);
+  max-width: none;
+  min-height: 42px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  flex: none;
+}
+.project-grid-sidebar > .search-box input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+}
+.project-grid-sidebar > .search-box svg {
+  flex-shrink: 0;
+}
