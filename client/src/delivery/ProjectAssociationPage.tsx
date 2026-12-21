@@ -440,35 +440,33 @@ export default function ProjectAssociationPage() {
                   </PopoverContent>
                 </Popover>
                 {list.isError && <p role="alert">{getApiErrorMessage(list.error)}</p>}
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {q.data.gridAssociation ? (
+                    <Button variant="outline" size="sm" disabled={busy || creating !== null}
+                      onClick={() => setCreating('project')}>新建项目</Button>
+                  ) : <Button asChild variant="outline" size="sm">
+                    <Link to="/projects" target="_blank" rel="noreferrer">
+                      新建项目
+                    </Link>
+                  </Button>}
+                  <Button variant="outline" size="sm" onClick={() => void list.refetch()}>
+                    <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                    刷新
+                  </Button>
+                </div>
+                {q.data.gridAssociation && creating === 'project' && (
+                  <GridAssociationCreate key={`project-${id}`} ticketId={id!} revision={q.data.revision}
+                    kind="project" serviceAddress={detail.data?.serviceAddress}
+                    onCancel={() => setCreating(null)} onCreated={record => {
+                      chosen.current = true;
+                      setChoice(record);
+                      setCreating(null);
+                      setMessage('正式项目已创建并选中，请确认关联。');
+                      void cache.invalidateQueries({ queryKey: ['association-projects', id] });
+                    }} />
+                )}
                 </div>
               </section>
-            )}
-            {(q.data.canComplete || changeEditable) && (
-              <div className="-mt-2 flex flex-wrap gap-2">
-                {q.data.gridAssociation ? (
-                  <Button variant="outline" size="sm" disabled={busy || creating !== null}
-                    onClick={() => setCreating('project')}>新建项目</Button>
-                ) : <Button asChild variant="outline" size="sm">
-                  <Link to="/projects" target="_blank" rel="noreferrer">
-                    新建项目
-                  </Link>
-                </Button>}
-                <Button variant="outline" size="sm" onClick={() => void list.refetch()}>
-                  <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                  刷新
-                </Button>
-              </div>
-            )}
-            {q.data.gridAssociation && (q.data.canComplete || changeEditable) && creating === 'project' && (
-              <GridAssociationCreate key={`project-${id}`} ticketId={id!} revision={q.data.revision}
-                kind="project" serviceAddress={detail.data?.serviceAddress}
-                onCancel={() => setCreating(null)} onCreated={record => {
-                  chosen.current = true;
-                  setChoice(record);
-                  setCreating(null);
-                  setMessage('正式项目已创建并选中，请确认关联。');
-                  void cache.invalidateQueries({ queryKey: ['association-projects', id] });
-                }} />
             )}
             {operatorEditable && (
               <section aria-label="运营/使用方" className="rounded-xl border p-4 text-sm sm:p-5">
