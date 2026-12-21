@@ -45,6 +45,13 @@ test('legacy saves show an empty explanation, a stable ordinal, and the actual t
  assert.equal(d.saves[0].summary,'');assert.equal(d.saves[0].visitId,'visit-1');assert.equal(d.saves[1].visitId,'visit-1');
  assert.equal(d.state.visits[0].departure,undefined);
 });
+test('a regular temporary save with an empty explanation creates a visible history record',async()=>{
+ const f=make(),body={action:'save',requestId:randomUUID(),summary:'',draft};
+ const saved=await f.send(body);
+ assert.equal(saved.saves.length,1);
+ assert.equal(saved.saves[0].summary,'');
+ assert.deepEqual(saved.saves[0].draft,draft);
+});
 test('review return retains past saves; receipt only permits travel, reviewer and assistant cannot write',async()=>{
  const f=fixture({debugMode:'onsite',executionStaffType:'provider_engineer',needConstruction:false,state:completed()});
  const worker='11111111-1111-4111-8111-111111111111';

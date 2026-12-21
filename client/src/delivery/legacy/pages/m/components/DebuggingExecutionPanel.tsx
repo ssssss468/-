@@ -63,7 +63,9 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   if ('draft' in body) { editRevision.current=null;setDirty(false); setDraft(d.state.draft); }
   if(body.action==='save'){pendingSave.current=null;setSummary('');}
   if(body.action==='temporary'){setCheckoutOpen(false);setCheckoutFile(null);setStep('checkin');}
-  cache.setQueryData(key,d);await Promise.all([cache.invalidateQueries({queryKey:['ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-delivery-list']}),cache.invalidateQueries({queryKey:['m-tickets']}),cache.invalidateQueries({queryKey:['my-work']})]);if(body.action!=='appointment')toast.success(body.action==='save'?'进度已保存':body.action==='task'?'当前任务已完成':body.action==='receipt'?'回单已提交':body.action==='temporary'?'暂存签退成功':body.action==='sign'?'已签到':body.action==='depart'?'已出发打卡':body.action==='return'?'已回程打卡':'操作成功');},onError:(e,body)=>{if(body.action==='sign'||body.action==='correctArrival')void query.refetch();if(body.action!=='appointment')toast.error(getErrorMessage(e,'调试操作失败'));}});
+  cache.setQueryData(key,d);
+  if(body.action==='save')await query.refetch();
+  await Promise.all([cache.invalidateQueries({queryKey:['ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-delivery-list']}),cache.invalidateQueries({queryKey:['m-tickets']}),cache.invalidateQueries({queryKey:['my-work']})]);if(body.action!=='appointment')toast.success(body.action==='save'?'进度已保存':body.action==='task'?'当前任务已完成':body.action==='receipt'?'回单已提交':body.action==='temporary'?'暂存签退成功':body.action==='sign'?'已签到':body.action==='depart'?'已出发打卡':body.action==='return'?'已回程打卡':'操作成功');},onError:(e,body)=>{if(body.action==='sign'||body.action==='correctArrival')void query.refetch();if(body.action!=='appointment')toast.error(getErrorMessage(e,'调试操作失败'));}});
  useExecutionGuard(!!summary || dirty, busy || mutation.isPending, onGuardChange);
  if(query.isLoading)return <p>正在读取调试资料…</p>;
  if(!doc||!state)return <div className="rounded-xl border p-4"><p>{getErrorMessage(query.error,'调试资料读取失败')}</p><Button onClick={()=>void query.refetch()}>重试</Button></div>;
@@ -145,7 +147,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   if(checkout&&!dirty&&!summary.trim()&&lastSave?.visitId===visitIdAt(state,state.visits.length-1)&&lastSave.requestRevision===doc.revision-1){
    checkoutRevision.current=doc.revision;setCheckoutError('');setCheckoutFile(null);setCheckoutOpen(true);return;
   }
-  if(!summary.trim()){setCheckoutError('请填写本次完成情况');return;}
   const revision=editRevision.current??doc.revision;
   const key=JSON.stringify([ticketId,summary,draft,revision]);
   if(pendingSave.current?.key!==key)pendingSave.current={key,requestId:crypto.randomUUID(),revision};
