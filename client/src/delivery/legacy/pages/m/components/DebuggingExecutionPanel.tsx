@@ -27,6 +27,7 @@ import { ArrivalRecord } from '../../ticket-detail/ArrivalRecord';
 import { CheckinAction } from '../../ticket-detail/CheckinAction';
 import { Link, useNavigate } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { DebuggingSaveHistory } from './DebuggingSaveHistory';
 const templateLabels:Record<string,string>={'0':'出入口','1':'车位引导','2':'路边停车','3':'人行门禁'};
 export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewSceneId,reviewAccess=false,onGuardChange,beforeHistory}:{onGuardChange?:(value:ExecutionGuard)=>void;ticketId:string;readOnly?:boolean;reviewSceneId?:string;reviewAccess?:boolean;beforeHistory?:ReactNode}){
  // reviewAccess：审核群成员经调试审核页进入，数据与审核均走群成员校验的 review 接口，不再使用管理人员接口。
@@ -355,5 +356,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    </DialogContent>
   </Dialog>
   {beforeHistory}
+  <DebuggingSaveHistory document={doc} />
  </section>;
 }

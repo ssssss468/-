@@ -67,6 +67,7 @@ export const constructionStateSchema = z
     draftSaves: z.array(z.object({
       savedAt: z.string(),
       revision: z.number().int().nonnegative(),
+      appointmentAt: z.string().nullable().default(null),
       draft: constructionDraftSchema,
     })).default([]),
     arrivalHistory,

@@ -38,6 +38,7 @@ const travelPunch = z.object({...coordinates,at:z.string(),address:z.string().op
 export type TravelPunch = z.infer<typeof travelPunch>;
 export interface VisitSave {
   id:string; visitId:string; at:string; savedBy:string; summary:string; draft:DebuggingDraft; done:DebuggingTask[];
+  appointmentAt:string|null;
   requestId?:string; requestRevision?:number; savedByUserId:string; requestHash?:string;
 }
 export const visitPoints = {departure:'出发', arrival:'到场', checkout:'签退', returned:'回到驻点'} as const;
