@@ -218,6 +218,27 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
       createdBy: operator,
     }).onConflictDoNothing();
   }
+  /** 作废某个已不再负责本单的调试通知，避免旧外派人员继续保留可办理任务。 */
+  async cancelForStaff(tx: PostgresJsDatabase, ticketId: string, staffId: string, operator: string) {
+    if (!staffId) return;
+    const rows = await tx.select().from(sysParam).where(
+      sql`${sysParam.paramKey} LIKE ${prefix + ticketId + ':%'}`,
+    );
+    for (const row of rows) {
+      let job: Job;
+      try {
+        job = JSON.parse(row.paramValue) as Job;
+      } catch {
+        continue;
+      }
+      if (job.staffId !== staffId || ['cancelled', 'completed'].includes(job.state)) continue;
+      await tx.update(sysParam).set({
+        paramValue: JSON.stringify({ ...job, state: 'cancelled' }),
+        updatedBy: operator,
+        updatedAt: new Date(),
+      }).where(and(eq(sysParam.id, row.id), eq(sysParam.paramValue, row.paramValue)));
+    }
+  }
 
   async resendAssociationAddress(
     ticketId: string,

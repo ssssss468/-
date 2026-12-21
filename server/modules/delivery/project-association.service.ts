@@ -30,6 +30,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { DeliveryBaseReader } from './base-reader.service';
+import { BaseRepository } from '../service-center/base.repository';
 import { text, ids, type BaseRow } from '../service-center/base-value';
 import { ticket, contract, sysParam, serviceProject, ticketExecRecord, ticketLog, staff, serviceGrid } from './legacy/database/schema';
 import {
@@ -160,6 +161,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     private readonly deliveryFields: DeliveryFieldsService,
     @Optional() private readonly subsystems?: SubsystemAssociationService,
     @Optional() private readonly readiness?: DebugReadinessService,
+    @Optional() private readonly archiveBase?: BaseRepository,
   ) {}
   async config() {
     const [r] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, CONFIG));
@@ -588,6 +590,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       isDebugPreparationComplete(saved)) {
       await this.debugNotifications.notifyExecutionReady(id, user);
     }
+    await this.syncContactParty(previousValues.parkingContactId, command.operatorInfo);
     return {
       success: true,
       ticketId: id,
@@ -599,6 +602,22 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       }),
     };
   }
+
+  private async syncContactParty(contactId: string | undefined, operatorInfo: string) {
+    if (!this.archiveBase || !contactId || !operatorInfo.trim()) return;
+    const page = await this.archiveBase.search('parties', ['主体名称', '状态', '演示数据'], {
+      conjunction: 'and',
+      conditions: [
+        { field_name: '主体名称', operator: 'is', value: [operatorInfo.trim()] },
+        { field_name: '状态', operator: 'is', value: ['有效'] },
+        { field_name: '演示数据', operator: 'is', value: ['false'] },
+      ],
+    }, undefined, 5);
+    const party = page.items?.find(row => row.record_id && row.fields['演示数据'] !== true);
+    if (!party?.record_id) throw new BadRequestException('请选择有效的运营/使用方档案');
+    await this.archiveBase.write('contacts', { 所属单位: [party.record_id] }, contactId);
+  }
+
   /** 整单查看：办理人（目标群成员/私聊收件人）与管理员可在关联页查看工单全量字段。 */
   async ticketView(id: string, user: string, roles: string[]) {
     const job = await this.job(id);
@@ -639,6 +658,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         : '',
       orderNo: values.orderNo,
       serviceAddress: (values.serviceAddress || row.serviceAddress) ?? '',
+      parkingContactId: values.parkingContactId,
       parkingContact: values.parkingContact,
       parkingContactPhone: values.parkingContactPhone,
       operatorInfo: values.operatorInfo,
@@ -896,6 +916,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const operatorRequired = pending.dispatchMode !== 'none';
     if (operatorRequired && !p.data.operatorInfo?.trim())
       throw new BadRequestException('请填写运营/使用方');
+    const pendingValues = readDeliveryFieldValues(pending.deliveryFields);
     const debugGrid = needsDirectDebugging ? await this.resolveDebuggingGrid(pending, user) : null;
     const acceptancePlan = !pending.needConstruction && pending.dispatchMode === 'none'
       ? await this.acceptance.plan(id)
@@ -1014,6 +1035,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           ? '项目已关联，施工派单与调试路线并行启动；待施工派单回填后分配调试负责人。'
           : '项目已关联，适用路线已启动。', user);
     });
+    if (operatorRequired && p.data.operatorInfo)
+      await this.syncContactParty(pendingValues.parkingContactId, p.data.operatorInfo);
     await this.debugNotifications.deliver(id);
     await this.managerNotifications.deliver(id);
     if (acceptancePlan) await this.acceptance.notify(id);

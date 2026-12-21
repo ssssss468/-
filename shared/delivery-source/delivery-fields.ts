@@ -81,6 +81,7 @@ export const deliveryFieldValuesSchema = z
     latitude: z.number().finite().min(-90).max(90).nullable().default(null),
     operatorInfo: z.string().trim().max(2000).default(''),
     operatorPhone: z.string().trim().max(100).default(''),
+    parkingContactId: optionalId.default(''),
     parkingContact: z.string().trim().max(100).default(''),
     parkingContactPhone: z.string().trim().max(100).default(''),
     plannedConstructionStart: optionalTime.default(''),
@@ -289,7 +290,16 @@ export const manualDeliveryCreateSchema = z
         path: ['values', 'subsystemIds'],
         message: '请创建工单后再填写节点执行资料',
       });
-  }).transform(body => ({ ...body, values: { ...body.values, operatorInfo: '' } }));
+  })
+  .transform(body => ({
+    ...body,
+    values: {
+      ...body.values,
+      // 运营/使用方只有在现场联系人来自后台联系人档案时才可随联系人带入；
+      // 新建联系人先落联系人档案，运营/使用方在关联项目页填写后再回写所属单位。
+      operatorInfo: body.values.parkingContactId ? body.values.operatorInfo : '',
+    },
+  }));
 export type ManualDeliveryCreate = z.infer<typeof manualDeliveryCreateSchema>;
 export interface DeliveryCreateContext {
   contractId: string;

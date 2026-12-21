@@ -74,6 +74,9 @@ export class ProviderAssignmentController {
   @Post(':id/complete') complete(@Param('id') id: string, @Body() b: unknown, @Req() r: Request) {
     return this.service.complete(id, b, r.userContext.userId);
   }
+  @Post(':id/cancel-external-debug') cancelExternalDebug(@Param('id') id: string, @Req() r: Request) {
+    return this.service.cancelExternalDebug(id, r.userContext.userId, r.userContext.roles ?? []);
+  }
   @Post(':id/notify') @CanRole(['aiservice_admin']) notify(
     @Param('id') id: string,
     @Req() r: Request,

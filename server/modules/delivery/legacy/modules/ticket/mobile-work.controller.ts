@@ -123,10 +123,15 @@ export class MobileWorkController {
       canTransfer &&
       (
         manager ||
-        perms.has('delivery_debugging:transfer') ||
-        (external && perms.has('delivery_debugging:external_transfer')) ||
-        isProjectManager ||
-        isAssignedInternalDebugger
+        (
+          !(external && isProjectManager) &&
+          (
+            perms.has('delivery_debugging:transfer') ||
+            (external && perms.has('delivery_debugging:external_transfer')) ||
+            isProjectManager ||
+            isAssignedInternalDebugger
+          )
+        )
       )
     ) {
       actions.push('debugging:transfer');

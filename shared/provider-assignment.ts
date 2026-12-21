@@ -31,6 +31,7 @@ export const providerAssignmentSchema = z
     /** 调试交底资料（页面字段名 2026-12-15 由「调试项目清单」改名；存储键不变。需调试时必填，未选调试服务商必须为空）。 */
     debugProjectListUrl: z.url({ protocol: /^https?$/ }).max(3000).optional(),
     debugProjectList: z.union([z.string().trim().max(200), z.literal('')]).default(''),
+    debugProjectListIds: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
     revision: z.number().int().nonnegative(),
   })
   .strict()
@@ -52,7 +53,13 @@ export interface ProviderBriefingFile {
 
 export interface ProviderAssignmentDocument {
   needConstruction?: boolean | null;
-  selectedStaff: {id:string;name:string}[];
+  selectedStaff: {
+    id: string;
+    name: string;
+    staffType?: string | null;
+    providerId?: string | null;
+    providerName?: string | null;
+  }[];
   ticketNo: string;
   projectName: string;
   revision: number;
@@ -65,6 +72,8 @@ export interface ProviderAssignmentDocument {
   constructionProjectLists: ProviderBriefingFile[];
   debugProjectListUrl?: string;
   debugProjectList: string;
+  debugProjectLists?: ProviderBriefingFile[];
+  debugExternal?: boolean;
   canComplete: boolean;
   job: { state: string; card: string; cardError?: string; name: string };
 }

@@ -3,7 +3,7 @@ import {
   type ConstructionDocument,
   type ConstructionDraft,
 } from '@shared/delivery-source/api.interface';
-import { TicketAttachment } from './TicketAttachment';
+import { SaveFields } from './SaveFields';
 import { formatDateTime } from '../tickets/format';
 
 function hasLegacyContent(draft: ConstructionDraft) {
@@ -50,29 +50,14 @@ export function ConstructionSaveHistory({ document: doc }: { document: Construct
     <section aria-label="施工暂存历史" className="min-w-0 space-y-3 border-t pt-4 text-sm">
       <h3 className="font-medium">施工暂存历史</h3>
       {saves.length === 0 && <p className="text-muted-foreground">暂无逐次暂存记录。已保存内容会在再次进入时继续显示。</p>}
-      {saves.map((save, index) => {
-        const groups = Object.entries(save.draft.files).filter(([, files]) => files.length > 0);
-        const hasAppointment = Boolean(save.appointmentAt);
-        return (
-          <details key={`${save.revision}-${index}`} className="space-y-3 rounded-lg border p-3">
-            <summary className="cursor-pointer">{`第 ${index + 1} 次暂存 · ${save.savedAt ? formatDateTime(save.savedAt) : '保存时间未记录'}`}</summary>
-            <p className="text-xs text-muted-foreground">本次暂存包含当时已填写内容和此前保留的附件。</p>
-            {hasAppointment && <p>预约上门时间：{formatDateTime(save.appointmentAt)}</p>}
-            {groups.map(([category, files]) => (
-              <section key={category} className="space-y-2">
-                <h4 className="font-medium">{categoryLabel(category)}</h4>
-                <div className="flex flex-wrap gap-3">
-                  {files.map((file, fileIndex) => (
-                    <TicketAttachment key={`${file.filePath}-${fileIndex}`} url={file.url} name={file.name} />
-                  ))}
-                </div>
-              </section>
-            ))}
-            {hasLegacyContent(save.draft) && <LegacyDraftContent draft={save.draft} />}
-            {!hasAppointment && !groups.length && !hasLegacyContent(save.draft) && <p className="text-muted-foreground">本次保存时尚未填写施工资料或预约时间。</p>}
-          </details>
-        );
-      })}
+      {saves.map((save, index) => (
+        <SaveFields key={`${save.revision}-${index}`}
+          title={`第 ${index + 1} 次暂存 · ${save.savedAt ? formatDateTime(save.savedAt) : '保存时间未记录'}`}
+          appointmentAt={save.appointmentAt} files={save.draft.files} fileLabel={categoryLabel}
+          fileFields={save.requirements ?? doc.requirements} inferred={!save.requirements}>
+          {hasLegacyContent(save.draft) && <LegacyDraftContent draft={save.draft} />}
+        </SaveFields>
+      ))}
       {hasLegacyContent(doc.state.draft) && (
         <details className="space-y-3 rounded-lg border p-3">
           <summary className="cursor-pointer">当前已保存草稿中的旧字段（只读）</summary>

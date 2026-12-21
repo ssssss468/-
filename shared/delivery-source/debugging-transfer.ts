@@ -44,6 +44,8 @@ export type ExternalDebugTransferDocument = {
   projectListOptions: readonly DebugTransferBriefing[];
   /** 待办已登记的调试交底资料在有效目录中匹配到的 id（多选回显）。 */
   selectedDebugProjectListIds: string[];
+  /** 兼容旧客户端的单选回显字段。 */
+  selectedDebugProjectListId?: string | null;
   briefingReselectRequired: boolean;
   state: 'pending' | 'completed' | 'expired';
   options: DebugTransferPerson[];
