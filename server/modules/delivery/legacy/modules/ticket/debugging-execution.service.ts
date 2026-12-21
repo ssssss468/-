@@ -58,7 +58,11 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
  if(!manager&&!assignedActor&&!assistant)throw new ForbiddenException('仅本工单调试人员可查看和办理调试任务');
  const constructionStaffId=fields.values.constructionStaffId;
  const constructionActor=constructionStaffId?(await this.db.select({staffType:staff.staffType}).from(staff).where(eq(staff.id,constructionStaffId)).limit(1))[0]:null;
- const inspectionContext=debuggingInspectionContext({ticketId:id,needConstruction:fields.needConstruction,constructionStaffType:constructionActor?.staffType,constructionExecution:row.constructionExecution});
+ const inspectionContext=debuggingInspectionContext({
+  needConstruction:fields.needConstruction,
+  constructionStaffType:constructionActor?.staffType,
+  constructionChecklistUrl:fields.values.constructionChecklistUrl,
+ });
  const [state,saves]=await Promise.all([this.state(id),this.saves(id)]);
  if(state.returnPunch&&!state.visits.some(visit=>visit.returned?.at===state.returnPunch?.at)){
   let index=state.visits.length===1?0:-1;

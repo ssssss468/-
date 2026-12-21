@@ -297,14 +297,14 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     {value('equipmentConsistent')==='不一致'&&field('inconsistentNote')}
     {constructionApplicable&&<>
      <section className="space-y-2 rounded-lg border p-3">
-      <p className="text-sm">施工检查清单</p>
+      <p className="text-sm">施工清单</p>
       {doc.inspectionContext?.checklistStatus==='available'
        ? doc.inspectionContext.files.map(file=><div key={file.filePath}><TicketAttachment name={file.name} url={file.url}/></div>)
        : <p className="text-sm text-muted-foreground">{doc.inspectionContext?.checklistStatus==='legacy'
-        ? '历史工单未同步施工检查清单'
+        ? '历史工单未同步施工清单'
         : doc.inspectionContext?.checklistStatus==='missing'
-         ? '请先由施工服务商在施工节点上传施工检查清单'
-         : '施工检查清单读取失败，请刷新重试'}</p>}
+         ? '工单未配置施工清单'
+         : '施工清单读取失败，请刷新重试'}</p>}
       {(!doc.inspectionContext||doc.inspectionContext.checklistStatus==='unavailable')&&<Button variant="outline" disabled={processing} onClick={()=>void query.refetch()}>重新读取清单</Button>}
      </section>
      {field('constructionResult')}
