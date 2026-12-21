@@ -45,6 +45,13 @@ test('legacy saves show an empty explanation, a stable ordinal, and the actual t
  assert.equal(d.saves[0].summary,'');assert.equal(d.saves[0].visitId,'visit-1');assert.equal(d.saves[1].visitId,'visit-1');
  assert.equal(d.state.visits[0].departure,undefined);
 });
+test('a regular temporary save with an empty explanation creates a visible history record',async()=>{
+ const f=make(),body={action:'save',requestId:randomUUID(),summary:'',draft};
+ const saved=await f.send(body);
+ assert.equal(saved.saves.length,1);
+ assert.equal(saved.saves[0].summary,'');
+ assert.deepEqual(saved.saves[0].draft,draft);
+});
 test('review return retains past saves; receipt only permits travel, reviewer and assistant cannot write',async()=>{
  const f=fixture({debugMode:'onsite',executionStaffType:'provider_engineer',needConstruction:false,state:completed()});
  const worker='11111111-1111-4111-8111-111111111111';
@@ -56,6 +63,13 @@ test('review return retains past saves; receipt only permits travel, reviewer an
  assert.deepEqual((await f.get('reviewer',true)).saves.map(s=>s.summary),['退回前']);
  assert.equal((await f.get('assistant')).canEdit,false);await assert.rejects(f.send(save('他人'),'assistant'),/仅本工单/);
  await assert.rejects(f.get('other'),/仅本工单/);assert.equal(f.state.visits[0].staffId,worker);
+});
+
+test('已有客户评价二维码时可跳过前置调试任务直接提交客户评价',async()=>{
+ const f=fixture({debugMode:'onsite',needConstruction:false,state:{appointmentAt:now,customerToken:'prebuilt-token'}});
+ const result=await f.service.customer(f.row.id,'prebuilt-token','customer');
+ assert.ok(result.receivedAt);
+ assert.ok(f.state.customerAt);
 });
 
 test('concurrent matching deliveries append once; two distinct saves on one revision preserve the winner',async()=>{

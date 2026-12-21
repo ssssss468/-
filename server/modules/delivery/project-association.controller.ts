@@ -13,4 +13,5 @@ export class ProjectAssociationController {
  @Put(':id/operator-info') saveOperator(@Param('id')id:string,@Body()b:unknown,@Req()r:Request){return this.service.saveOperator(id,b,r.userContext.userId,!!r.userContext.roles?.some(role=>['aiservice_admin','delivery_manager'].includes(role)));}
  @Post(':id/notify') @CanRole(['aiservice_admin']) notify(@Param('id')id:string,@Req()r:Request){return this.service.notify(id,r.userContext.userId);}
  @Post(':id/complete') complete(@Param('id')id:string,@Body()b:unknown,@Req()r:Request){return this.service.complete(id,b,r.userContext.userId,r.userContext.roles??[]);}
+ @Post(':id/change') change(@Param('id')id:string,@Body()b:unknown,@Req()r:Request){return this.service.change(id,b,r.userContext.userId,r.userContext.roles??[]);}
 }

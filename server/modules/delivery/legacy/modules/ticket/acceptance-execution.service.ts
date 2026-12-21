@@ -200,6 +200,33 @@ export class AcceptanceExecutionService {
     return this.get(id,user);
   }
   async notify(id:string){try{await this.sendNotification(id);}catch{/* Preserve committed workflow state; the durable task is retried independently. */}}
+  async reassignUnsubmitted(id:string,operator:string){
+    const [row]=await this.db.select().from(ticket).where(eq(ticket.id,id));
+    if(!row||row.ticketType!=='delivery'||row.currentNode!=='acceptance'||row.status!=='pending_acceptance')return {reassigned:false};
+    const [saved]=await this.db.select().from(sysParam).where(eq(sysParam.paramKey,key(id)));
+    if(!saved)return {reassigned:false};
+    const oldJob=JSON.parse(saved.paramValue) as Job;
+    if(oldJob.state!=='pending')return {reassigned:false};
+    const plan=await this.plan(id);
+    if(!plan)return {reassigned:false};
+    const changed=plan.userId!==oldJob.userId||plan.staffId!==oldJob.staffId;
+    if(!changed)return {reassigned:false};
+    const nextJob:Job={...plan,state:'pending',card:'pending',attempts:0,note:oldJob.note};
+    const claimed=await this.db.update(sysParam).set({paramValue:JSON.stringify(nextJob),updatedAt:new Date(),updatedBy:operator})
+      .where(and(eq(sysParam.paramKey,key(id)),eq(sysParam.paramValue,saved.paramValue))).returning({id:sysParam.id});
+    if(!claimed.length)return {reassigned:false};
+    if(oldJob.messageId){
+      try{await this.bot.updateCard(oldJob.messageId,{
+        header:{template:'grey',title:{tag:'plain_text',content:'交付工单：验收待办已作废'}},
+        elements:[{tag:'div',text:{tag:'plain_text',content:'工单号：'+row.ticketNo+'\n项目已变更，原验收待办不再适用。'}}],
+      });}catch{/* The new acceptance task remains retryable even if old-card closure fails. */}}
+    await this.db.update(ticket).set({handlerStaffId:plan.staffId,updatedBy:operator,updatedAt:new Date()})
+      .where(and(eq(ticket.id,id),eq(ticket.currentNode,'acceptance'),eq(ticket.status,'pending_acceptance')));
+    await this.db.insert(ticketLog).values({ticketId:id,operator,action:'delivery_acceptance_reassigned',
+      content:JSON.stringify({from:oldJob.name,to:plan.name,fromStaffId:oldJob.staffId??null,toStaffId:plan.staffId,submitted:false})});
+    await this.notify(id);
+    return {reassigned:true};
+  }
   private async sendNotification(id:string){
     const {row,job}=await this.job(id);
     if(job.requirement==='online')return;

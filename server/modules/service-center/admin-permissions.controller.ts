@@ -7,6 +7,8 @@ import {
   adminSections,
   customRoleId,
   customRolePermissions,
+  deliveryRoleId,
+  deliveryRoleKey,
   deliveryBuiltinRoles,
   deliveryPermissionsForRole,
   editableAdminSections,
@@ -46,7 +48,15 @@ export class AdminPermissionsController {
     const existing = await this.platform.roles.list();
     const existingIds = new Set(existing.map((role) => role.bizID).filter(Boolean));
     for (const role of deliveryBuiltinRoles) {
-      if (!existingIds.has(role.id)) {
+      const hasRole = existingIds.has(role.id) ||
+        (role.id !== administratorRole && existing.some((entry) =>
+          entry.bizID && deliveryRoleKey(entry.bizID) ===
+          (role.id === 'aiservice_delivery_construction_group'
+            ? 'construction'
+            : role.id === 'aiservice_delivery_debugging_supervisor'
+              ? 'debugging-supervisor'
+              : 'debugging-staff')));
+      if (role.id !== administratorRole && !hasRole) {
         await this.platform.roles.create({ role: { name: role.label, bizID: role.id } });
       }
     }
@@ -79,19 +89,21 @@ export class AdminPermissionsController {
     requireManager(req);
     await this.ensureDeliveryRoles();
     const entries = await this.platform.roles.list();
-    const builtins = deliveryBuiltinRoles.map(({ id, label }) => ({
-      id,
-      label,
-      read: adminSections,
-      write: editableAdminSections,
-      deliveryPermissions: deliveryPermissionsForRole(id),
-    }));
     return [
-      ...builtins,
+      { id: administratorRole, label: '管理员', read: adminSections, write: editableAdminSections, deliveryPermissions: deliveryPermissionsForRole(administratorRole) },
       ...entries.flatMap(({ bizID, name }) => {
-        if (!bizID || isDeliveryBuiltinRole(bizID)) return [];
+        if (!bizID || bizID === administratorRole) return [];
         const allowed = bizID && customRolePermissions(bizID);
-        return allowed && name ? [{ id: bizID, label: name, ...allowed, deliveryPermissions: [] }] : [];
+        const deliveryRole = isDeliveryBuiltinRole(bizID);
+        return name && (allowed || deliveryRole)
+          ? [{
+            id: bizID,
+            label: name,
+            read: allowed?.read ?? adminSections,
+            write: allowed?.write ?? editableAdminSections,
+            deliveryPermissions: deliveryPermissionsForRole(bizID),
+          }]
+          : [];
       }),
     ];
   }
@@ -111,6 +123,43 @@ export class AdminPermissionsController {
     const id = customRoleId(permissions, randomUUID().replace(/-/g, '').slice(0, 16));
     await this.platform.roles.create({ role: { name, bizID: id } });
     return { id, label: name, ...permissions, deliveryPermissions: [] };
+  }
+
+  @Post('roles/:role')
+  async update(
+    @Req() req: Request,
+    @Param('role') role: string,
+    @Body() body: { read?: AdminSection[]; write?: AdminSection[]; deliveryPermissions?: string[] },
+  ) {
+    requireManager(req);
+    const id = roleId(role);
+    if (id === administratorRole) throw new BadRequestException('管理员权限固定为全部权限。');
+    if (!Array.isArray(body.read) || !Array.isArray(body.write) ||
+      body.read.some((section) => !adminSections.includes(section)) ||
+      body.write.some((section) => !editableAdminSections.includes(section)) ||
+      !body.read.length && !body.write.length) {
+      throw new BadRequestException('请至少保留一项后台模块权限。');
+    }
+    const deliveryPermissions = Array.isArray(body.deliveryPermissions)
+      ? [...new Set(body.deliveryPermissions.filter((code) => DELIVERY_PERMISSIONS.some((item) => item.code === code)))]
+      : [];
+    const permissions = {
+      read: [...new Set([...body.read, ...body.write])],
+      write: [...new Set(body.write)],
+    };
+    const entries = await this.platform.roles.list();
+    const current = entries.find((entry) => entry.bizID === id);
+    if (!current?.name) throw new BadRequestException('角色不存在。');
+    const suffix = randomUUID().replace(/-/g, '').slice(0, 16);
+    const deliveryKey = deliveryRoleKey(id);
+    const nextId = deliveryKey
+      ? deliveryRoleId(deliveryKey, permissions, suffix)
+      : customRoleId(permissions, suffix);
+    if (nextId === id) return { id, label: current.name, ...permissions, deliveryPermissions };
+    await this.platform.roles.create({ role: { name: current.name, bizID: nextId } });
+    await this.migrateMembers(id, nextId);
+    await this.platform.roles.delete(id);
+    return { id: nextId, label: current.name, ...permissions, deliveryPermissions };
   }
 
   @Get('users')
@@ -152,5 +201,26 @@ export class AdminPermissionsController {
     if (body.operation === 'add') await this.platform.members.add(id, request);
     else await this.platform.members.remove(id, request);
     return { ok: true };
+  }
+
+  private async migrateMembers(from: string, to: string) {
+    let page = 1;
+    for (;;) {
+      const result = await this.platform.members.list(from, { type: 'User', page, pageSize: 500 });
+      const members = result.members.userList ?? [];
+      if (members.length) {
+        await this.platform.members.add(to, { members: { userList: members.map((member) => ({ userID: member.userID })) } });
+      }
+      if (!result.hasMore || !members.length) break;
+      page += 1;
+    }
+    for (;;) {
+      const result = await this.platform.members.list(from, { type: 'User', page: 1, pageSize: 500 });
+      const members = result.members.userList ?? [];
+      if (members.length) {
+        await this.platform.members.remove(from, { members: { userList: members.map((member) => ({ userID: member.userID })) } });
+      }
+      if (!members.length) break;
+    }
   }
 }
