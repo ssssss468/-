@@ -10,7 +10,7 @@ export function DebuggingVisitHistory({doc,arrival,onSaved}:{onSaved?:(doc:Debug
   <p className="whitespace-pre-wrap">本次完成情况：{save.summary||'未记录'}</p>
   <p>当时已完成任务：{DEBUGGING_TASKS.filter(([task])=>save.done.includes(task)).map(([,name])=>name).join('、')||'无'}</p>
   {Object.entries(save.draft.values).map(([key,value])=><p key={key}>{DEBUGGING_VALUE_FIELDS[key]?.label??key}：{value||'未填写'}</p>)}
-  {Object.entries(save.draft.files).flatMap(([category,files])=>files.map(file=><div key={category+file.filePath}><TicketAttachment {...file}/></div>))}
+  {Object.entries(save.draft.files).flatMap(([category,files])=>files.map(file=><div key={category+file.filePath}>{category==='constructionConfirmation'&&<span>施工确认表</span>}<TicketAttachment {...file}/></div>))}
  </details>;
  const preparations=saves.filter(save=>save.visitId==='preparation');
  const point=(label:string,punch?:TravelPunch,legacyTime?:string|null)=><p>{label}：{punch ? `${stamp(punch.at)} · 定位 ${punch.longitude}，${punch.latitude} ${punch.address??''}` : legacyTime ? `${stamp(legacyTime)} · 位置未记录` : '未记录'}</p>;

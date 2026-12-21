@@ -2,7 +2,7 @@ import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-uplo
 import { subsystemIdentity } from '@shared/subsystem-display';
 import { DebuggingReadinessNotice } from './DebuggingReadinessNotice';
 import { debuggingReadinessBlocked } from '@shared/delivery-source/debugging-readiness';
-import { pointTime, visitIdAt, debuggingDraftPreparation } from '@shared/delivery-source/debugging-execution';
+import { confirmationImagePattern, pointTime, visitIdAt, debuggingDraftPreparation } from '@shared/delivery-source/debugging-execution';
 import { locateForCheckin } from '../../ticket-detail/amap-checkin';
 import { SubmissionFeedback, type SubmissionIssue } from '../../ticket-detail/SubmissionFeedback';
 import { useExecutionGuard, type ExecutionGuard } from '../../ticket-detail/useExecutionGuard';
@@ -97,6 +97,10 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const editable=!readOnly&&doc.canEdit&&!['completed','closed','cancelled'].includes(doc.status)&&['pending_debugging','pending_subsystem','pending_debug_approval','pending_accept','accepted','appointed','in_progress','pending_internal_acceptance','pending_customer_acceptance'].includes(doc.status);
  const readinessBlocked = debuggingReadinessBlocked(doc);
  const constructionApplicable = doc.inspectionContext?.checklistStatus !== 'not_applicable';
+ const confirmations=[
+  ...(doc.saves??[]).map(save=>({at:save.at,files:save.draft.files.constructionConfirmation??[],kind:'暂存'})),
+  ...(state.receiptConfirmations??[]).map(entry=>({...entry,kind:'回单'})),
+ ].filter(entry=>entry.files.length).sort((a,b)=>b.at.localeCompare(a.at));
  const needsCheckin = requiresDebugging&&(!active||!!active.outAt);
  const subsystemIds=doc.fields.values.subsystemIds;
  const operatorInfo=(doc.fields.values.operatorInfo??'').trim();
@@ -152,7 +156,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   if (!editable || mutation.isPending || busy) return;
   const issues = receiptIssues();
   setSubmitMissing(issues);
-  command({action:'receipt'});
+  if(!issues.length)command({action:'receipt'});
  };
  const completeTask = () => {
   if (executionLocked) return;
@@ -168,12 +172,29 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const bindProjectDevice=async()=>{const sn=deviceSn.trim();if(!sn)return;setDeviceBusy(true);try{await http.post(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices`,{sn});await refreshProjectDevices();setDeviceSn('');setDeviceDialog(null);toast.success('设备绑定成功');}catch(error){toast.error(getErrorMessage(error,'设备绑定失败'));}finally{setDeviceBusy(false);}};
  const unbindProjectDevice=async(deviceId:string)=>{if(!await showConfirm('确定解绑这台项目设备吗？'))return;setDeviceBusy(true);try{await http.post(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices/${deviceId}/unbind`);await refreshProjectDevices();toast.success('设备解绑成功');}catch(error){toast.error(getErrorMessage(error,'设备解绑失败'));}finally{setDeviceBusy(false);}};
  const files=(name:string,label:string,min=0,max=30,hint='')=><section key={name} className="space-y-2 rounded-lg border p-3"><div className="flex justify-between text-sm"><span>{label}</span><span>已上传 {draft.files[name]?.length??0} 份</span></div>{min>0&&<p className="text-xs text-muted-foreground">需上传 {min}–{max} 份</p>}{hint&&<p className="text-xs text-muted-foreground">{hint}</p>}<div className="ticket-attachment-grid grid grid-cols-2 gap-2">{(draft.files[name]??[]).map((f,i)=><div className="min-w-0 rounded-md border bg-muted/20 p-2" key={f.filePath}><TicketAttachment name={f.name} url={f.url} removeDisabled={locked} onRemove={editable&&isImageAttachment(f.name,f.filePath)?()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));markDirty();}:undefined}/>{editable&&!isImageAttachment(f.name,f.filePath)&&<Button variant="ghost" disabled={locked} onClick={()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));markDirty();}}>移除</Button>}</div>)}</div>{editable&&<Input aria-label={label} type="file" multiple disabled={locked} onChange={async e=>{const selected=Array.from(e.target.files??[]);e.target.value='';if(!selected.length)return;if(selected.length+(draft.files[name]?.length??0)>max){toast.error('超出附件数量上限');return;}setBusy(true);try{const added=await Promise.all(selected.map(upload));setDraft(d=>({...d,files:{...d.files,[name]:[...(d.files[name]??[]),...added]}}));markDirty();}catch(err){toast.error(getErrorMessage(err,'上传失败'));}finally{setBusy(false);}}}/>}</section>;
+ const currentPhotos=draft.files.constructionConfirmation??[];
+ const addConfirmationPhotos=async(selected:File[])=>{
+  if(!selected.length||locked)return;
+  if(selected.some(file=>!confirmationImagePattern.test(file.name)||(file.type&&!file.type.startsWith('image/')))){
+   toast.error('施工确认表仅支持图片');return;
+  }
+  if(currentPhotos.length+selected.length>100){toast.error('本次最多上传100张图片');return;}
+  setBusy(true);
+  try{
+   const added=await Promise.all(selected.map(upload));
+   setDraft(d=>({...d,files:{...d.files,constructionConfirmation:[...(d.files.constructionConfirmation??[]),...added]}}));
+   markDirty();
+  }catch(err){toast.error(getErrorMessage(err,'施工确认表上传失败'));}finally{setBusy(false);}
+ };
  const saveVisit=async(checkout=false)=>{
   if(locked||sending.current)return;
   if(checkout&&!requirePreparation())return;
   const lastSave=doc.saves?.at(-1);
   if(checkout&&!dirty&&!summary.trim()&&lastSave?.visitId===visitIdAt(state,state.visits.length-1)&&lastSave.requestRevision===doc.revision-1){
    checkoutRevision.current=doc.revision;setCheckoutError('');setCheckoutFile(null);setCheckoutOpen(true);return;
+  }
+  if(constructionApplicable&&!draft.files.constructionConfirmation?.length){
+   goToTask('inspection');toast.error('请在现场核查上传本次施工确认表图片');return;
   }
   const revision=editRevision.current??doc.revision;
   const key=JSON.stringify([ticketId,summary,draft,revision]);
@@ -330,9 +351,26 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
          : '施工清单读取失败，请刷新重试'}</p>}
       {(!doc.inspectionContext||doc.inspectionContext.checklistStatus==='unavailable')&&<Button variant="outline" disabled={processing} onClick={()=>void query.refetch()}>重新读取清单</Button>}
      </section>
+     {(editable||currentPhotos.length>0||!confirmations.length)&&<section className="space-y-2 rounded-lg border p-3">
+      <div className="flex justify-between text-sm"><span>施工确认表{editable&&<span className="text-destructive"> *</span>}</span><span>本次 {currentPhotos.length} 张</span></div>
+      {editable&&<p className="text-xs text-muted-foreground">每次暂存或提交回单需新上传至少 1 张图片，可多选。历史图片仅可查看。</p>}
+      <div className="ticket-attachment-grid grid grid-cols-2 gap-2">{currentPhotos.map(file=><TicketAttachment key={file.filePath} {...file} removeDisabled={locked} onRemove={editable?()=>{
+       setDraft(d=>({...d,files:{...d.files,constructionConfirmation:currentPhotos.filter(item=>item.filePath!==file.filePath)}}));markDirty();
+      }:undefined}/>)}</div>
+      {editable&&<Input type="file" aria-label="施工确认表" accept="image/*" multiple disabled={locked} onChange={e=>{
+       const selected=Array.from(e.target.files??[]);e.target.value='';void addConfirmationPhotos(selected);
+      }}/>}
+     </section>}
      {field('constructionResult')}
      {['非我司施工不合格','我司施工不合格'].includes(value('constructionResult'))&&field('abnormalNote')}
     </>}
+    {confirmations.length>0&&<section aria-label="历史施工确认表" className="space-y-3 rounded-lg border p-3">
+     <h4 className="text-sm font-medium">历史施工确认表（仅查看）</h4>
+     {confirmations.map(({at,files,kind})=><div key={files[0].filePath} className="space-y-2">
+      <p className="text-xs text-muted-foreground">{new Date(at).toLocaleString()} · {kind} · {files.length} 张</p>
+      <div className="ticket-attachment-grid grid grid-cols-2 gap-2">{files.map(file=><TicketAttachment key={file.filePath} {...file}/>)}</div>
+     </div>)}
+    </section>}
    </div>}
    {task==='devices'&&<div className="space-y-3">
     <section className="space-y-3 rounded-lg border p-3" aria-label="项目设备">
