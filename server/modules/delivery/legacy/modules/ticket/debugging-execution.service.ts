@@ -313,7 +313,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    const visit=state.visits[cmd.visitIndex];
    const current=cmd.point==='departure'
     ? (state.pendingDeparture?.point && cmd.visitIndex===state.visits.length ? state.pendingDeparture.point : visit?.departure ?? (visit?.departedAt ? {at:visit.departedAt,longitude:visit.longitude,latitude:visit.latitude,address:visit.address,staffId:visit.staffId,userId:visit.userId} : null))
-    : visit ? {at:visit.at,longitude:visit.longitude,latitude:visit.latitude,address:visit.address,staffId:visit.staffId,userId:visit.userId} : null;
+    : visit ? {at:pointTime(visit,'arrival') ?? visit.at,longitude:visit.longitude,latitude:visit.latitude,address:visit.address,staffId:visit.staffId,userId:visit.userId} : null;
    if(!current||current.at!==cmd.recordedAt)throw new BadRequestException('打卡记录已更新，请刷新后重试');
    if(current.staffId!==actor!.id)throw new ForbiddenException('只能修改本人打卡记录');
    const point={source:'location' as const,at:new Date(cmd.actualAt).toISOString(),longitude:cmd.longitude,latitude:cmd.latitude,address:cmd.address,staffId:current.staffId,userId:current.userId};
@@ -322,6 +322,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    }else if(cmd.point==='departure'&&visit){
     visit.departure=point;visit.departedAt=point.at;
    }else if(visit){
+    visit.arrivalHistory=appendArrival(visit.arrivalHistory,{action:'correctArrival',revision:cmd.revision,visitIndex:cmd.visitIndex,recordedAt:cmd.recordedAt,arrivalAt:point.at},userId);
     visit.at=point.at;visit.longitude=point.longitude;visit.latitude=point.latitude;visit.address=point.address;
    }
    await this.persist(row,state,userId,actor!.id,'correctPunch');
@@ -345,7 +346,8 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    if(doc.templateChanges?.length)throw new BadRequestException('设备调试资料模板已更新，请核对后重新提交设备调试');
    // 客户评价（acceptance）不再人工提交，由客户扫码提交后自动完成；回单校验只看前三项任务。
    const missing=DEBUGGING_TASKS.filter(([task])=>task!=='acceptance').flatMap(([task])=>debuggingTaskErrors(task,state.draft,doc.fields.values.subsystemIds,doc.fields.source.acceptanceRequirement,doc.inspectionContext));
-   if(missing.length||!DEBUGGING_TASKS.every(([task])=>task==='acceptance'||state.done.includes(task)))throw new BadRequestException('请完成任务：'+[...new Set(missing)].join('、'));
+   if(missing.length)throw new BadRequestException('请完成任务：'+[...new Set(missing)].join('、'));
+   state.done=[...new Set([...state.done,...DEBUGGING_TASKS.filter(([task])=>task!=='acceptance').map(([task])=>task)])];
    this.photoErrors(doc,state);state.deviceTemplates=captureDeviceTemplates(doc.fields.subsystems);state.submittedVisitCount=state.visits.length;state.receiptAt=now;state.customerToken??=randomBytes(24).toString('hex');
    // 内部/外派身份取现有人员档案，不由执行人选择或自行改变审核分支。
    if(['provider_engineer','provider_dispatcher','dealer_service'].includes(actor!.staffType))state.reviewRequired=true;
