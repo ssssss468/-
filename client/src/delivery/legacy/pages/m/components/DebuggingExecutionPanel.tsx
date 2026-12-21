@@ -120,6 +120,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const preservedTemplateFiles=Object.entries(draft.files).filter(([key])=>key.startsWith('sub:')&&!currentDeviceFileKeys.has(key)).flatMap(([,files])=>files);
  const processing = mutation.isPending || busy;
  const preparation = debuggingDraftPreparation(state);
+ const executionLocked = !editable || needsCheckin || !preparationComplete || readinessBlocked || processing;
  const locked=!editable||processing||(!preparation&&(needsCheckin||!preparationComplete||readinessBlocked));
  const lockedReason = !editable ? '当前记录仅可查看' : processing ? '正在处理，请稍候' : !preparationComplete ? '请先在关联页补齐关联项目、关联子系统和运营/使用方' : readinessBlocked ? (doc.readiness?.reasons.join('；') || '当前资料尚未满足办理条件') : '';
  const associationPath='/delivery/associate/'+ticketId;
@@ -175,6 +176,12 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    sending.current=false;
    setBusy(false);
   }
+ };
+ const completeTask = () => {
+  if (executionLocked) return;
+  const issues = debuggingSubmitErrors(task,draft,doc.fields,doc.fields.source.acceptanceRequirement,doc.inspectionContext);
+  if (issues.length) { setSubmitMissing(issues.map(label=>({label,go:()=>goToTask(task)}))); return; }
+  command({action:'task',task,draft});
  };
  const value=(name:string)=>draft.values[name]??'';
  const update=(name:string,v:string)=>{setDraft(d=>({...d,values:{...d.values,[name]:v}}));markDirty();};
@@ -265,6 +272,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const taskNames=DEBUGGING_TASKS.filter(([id])=>id!=='acceptance');
  const unfinished = taskNames.filter(([id]) => !state.done.includes(id)
    || debuggingSubmitErrors(id, draft, doc.fields, doc.fields.source.acceptanceRequirement,doc.inspectionContext).length > 0);
+ const currentLabel = taskNames.find(([id]) => id===task)?.[1];
+ const submitErrors=debuggingSubmitErrors(task,draft,doc.fields,doc.fields.source.acceptanceRequirement,doc.inspectionContext);
  function goToTask(id: DebuggingTask){
    setStep('service');
    setTask(id);
