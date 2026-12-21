@@ -107,7 +107,7 @@ export const deliveryFieldValuesSchema = z
       )
       .max(20)
       .default([]),
-    /** 服务商确认页填写的「调试交底资料」（2026-12-15 由「调试项目清单」改名，存储键不变；选了调试服务商才填写，单选）。 */
+    /** 服务商确认页/调试转派填写的「调试交底资料」（历史单值字段保留兼容；当前使用下方多选清单）。 */
     debugProjectList: z.string().trim().max(200).default(''),
     debugProjectListUrl: z.union([z.url({ protocol: /^https?$/ }).max(3000), z.literal('')]).default(''),
     /** 外部调试转派填写的「调试交底资料」多选清单（2026-12-18 起支持多选；旧单值字段保留读取历史工单）。 */
@@ -342,7 +342,6 @@ export const createDeliverySubsystemSchema = z
 export type CreateDeliverySubsystemRequest = z.infer<typeof createDeliverySubsystemSchema>;
 
 export interface DeliveryFieldDocument {
-  availableActions?: string[];
   /** Shared read-only projection; existing clients remain compatible. */
   readonlyDetails?: import('./readonly-details').DeliveryReadonlyDetails;
   ticketId: string;
@@ -378,6 +377,8 @@ export interface DeliveryFieldDocument {
     canTransfer: boolean;
     reason: string;
   };
+  /** PC detail action visibility calculated by the backend for the current operator. */
+  availableActions?: string[];
   subsystems: DeliverySubsystem[];
   missingFields: string[];
 }

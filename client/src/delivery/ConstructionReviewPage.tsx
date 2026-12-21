@@ -42,9 +42,16 @@ function ReviewForm({ document, url }: { document: ReviewInfo; url: string }) {
     },
     onError: error => toast.error(getErrorMessage(error, '审核保存失败，修改内容已保留')),
   });
-  return <section aria-label="施工审核结果" className="space-y-3 rounded border bg-background p-4">
-    <h2 className="font-semibold">施工审核</h2>
-    <p>当前审核结果：{reviewLabel(current?.result)}</p>
+  return <section aria-label="施工审核结果" className="construction-review-card space-y-3">
+    <div className="construction-review-card-head">
+      <div className="min-w-0 space-y-1">
+        <h2 className="font-semibold">施工审核</h2>
+        <p className="text-sm text-muted-foreground">当前审核结果：{reviewLabel(current?.result)}</p>
+      </div>
+      <span className={'construction-review-status ' + (current?.result === 'approved' ? 'approved' : current?.result === 'rejected' ? 'rejected' : 'pending')}>
+        {reviewLabel(current?.result)}
+      </span>
+    </div>
     {current?.at && <p className="text-sm text-muted-foreground">
       最近审核时间：{new Date(current.at).toLocaleString('zh-CN', { hour12: false })}
     </p>}
@@ -97,9 +104,12 @@ export default function ConstructionReviewPage() {
   </div>;
   const document = query.data;
   return <main className="delivery-mobile delivery-review mx-auto max-w-4xl space-y-5 p-4">
-    <h1 className="text-xl font-semibold">施工执行工单审核</h1>
-    <p>{document.ticket.ticketNo} · {document.ticket.title}</p>
+    <header className="delivery-review-header">
+      <p className="text-sm text-muted-foreground">施工执行工单审核</p>
+      <h1 className="text-xl font-semibold">{document.ticket.title}</h1>
+      <p className="text-sm text-muted-foreground">{document.ticket.ticketNo}</p>
+    </header>
     <ConstructionExecutionPanel ticket={document.ticket} readOnly reviewAccess
-      beforeHistory={<ReviewForm key={`${id}:${document.revision}`} document={document} url={url} />} />
+      beforeContent={<ReviewForm key={`${id}:${document.revision}`} document={document} url={url} />} />
   </main>;
 }

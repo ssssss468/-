@@ -9,21 +9,53 @@ import type {
 import { NeedLogin,CanRole } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import { TicketListQueryDto } from './ticket.dto';
+import { DeliveryPermissionService } from '../settings/delivery-permission.service';
 import { TicketService } from './ticket.service';
+import type { DeliveryTicketAccess } from './ticket.service';
 
 /** 工单读取接口：列表、工作台、详情（写接口见 TicketFlowController） */
 @Controller(['api/delivery-migrated/tickets', 'openapi/employee/delivery-migrated/tickets'])
 @NeedLogin()
 export class TicketController {
-  constructor(private readonly ticketService: TicketService) {}
+  constructor(
+    private readonly ticketService: TicketService,
+    private readonly permission: DeliveryPermissionService,
+  ) {}
+
+  private async access(req: Request): Promise<DeliveryTicketAccess> {
+    const manager = !!req.userContext.roles?.some(role =>
+      ['aiservice_admin', 'delivery_manager'].includes(role),
+    );
+    if (manager) {
+      return { all: true, construction: true, debugging: true, externalDebugging: true };
+    }
+    const staffId = await this.permission.resolveStaffIdByUserId(req.userContext.userId);
+    const permissions = await this.permission.permissionsForStaff(staffId, req.userContext.roles);
+    return {
+      all: false,
+      construction: permissions.has('delivery_construction:view_all'),
+      debugging: permissions.has('delivery_debugging:view_all'),
+      externalDebugging: permissions.has('delivery_debugging:external_view'),
+    };
+  }
 
   @Get()
   @Header('Cache-Control', 'private, no-store')
   listTickets(
     @Query() query: TicketListQueryDto, @Req() req:Request,
   ): Promise<PageResponse<TicketItem>> {
-    if(!req.userContext.roles?.some(r=>['aiservice_admin','delivery_manager'].includes(r)))throw new ForbiddenException('请通过我的工单查询本人任务');
-    return this.ticketService.listTickets(query);
+    return this.listTicketsWithAccess(query, req);
+  }
+
+  private async listTicketsWithAccess(
+    query: TicketListQueryDto,
+    req: Request,
+  ): Promise<PageResponse<TicketItem>> {
+    const access = await this.access(req);
+    if (!access.all && !access.construction && !access.debugging && !access.externalDebugging) {
+      throw new ForbiddenException('当前角色没有可查看的交付工单范围');
+    }
+    return this.ticketService.listTickets(query, access);
   }
 
   @Get('workbench/stats')
@@ -34,8 +66,11 @@ export class TicketController {
 
   @Get(':id')
   @Header('Cache-Control', 'private, no-store')
-  getTicket(@Param('id') id: string,@Req() req:Request): Promise<TicketDetail> {
-    if(!req.userContext.roles?.some(r=>['aiservice_admin','delivery_manager'].includes(r)))throw new ForbiddenException('请通过我的工单查看本人任务');
+  async getTicket(@Param('id') id: string,@Req() req:Request): Promise<TicketDetail> {
+    const access = await this.access(req);
+    if (!await this.ticketService.canReadTicket(id, access)) {
+      throw new ForbiddenException('当前角色没有查看此交付工单的权限');
+    }
     return this.ticketService.getTicketDetail(id);
   }
 }

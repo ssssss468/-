@@ -25,7 +25,7 @@ import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import { CustomerEvaluationQr } from './CustomerEvaluationQr';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@client/src/delivery/legacy/components/ui/dialog';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
-import { TicketAttachment } from './TicketAttachment';
+import { isImageAttachment, TicketAttachment } from './TicketAttachment';
 import { formatDateTime } from '../tickets/format';
 import AppointmentStep from './AppointmentStep';
 import { NodeCompletionStatus } from './NodeCompletionStatus';
@@ -249,7 +249,6 @@ export default function ConstructionExecutionPanel({
         {doc.state.customerEvaluation?.acceptanceResult && <p>验收结果 {doc.state.customerEvaluation.acceptanceResult}</p>}
         {doc.state.customerEvaluation?.handoverNote && <p>移交内容说明 {doc.state.customerEvaluation.handoverNote}</p>}
         {doc.state.customerEvaluation?.acceptanceMinutes && <p>客户评价时长 {doc.state.customerEvaluation.acceptanceMinutes} 分钟</p>}
-        <p className="text-muted-foreground">施工执行已完成，后续按工单要求进入调试或交付验收。</p>
       </>:<>
         <p>请客户扫码提交施工客户评价。</p>
         {doc.customerIncludesAcceptance && <p>本单无需调试，客户评价中包含我方模板的验收结果和移交内容说明。</p>}
@@ -346,8 +345,19 @@ export default function ConstructionExecutionPanel({
                 {(draft.files[rule.key] ?? []).length > 0 && <div className="ticket-attachment-grid grid grid-cols-2 gap-2">
                 {(draft.files[rule.key] ?? []).map((file, index) => (
                   <div className="min-w-0 rounded-md border bg-muted/20 p-2" key={file.filePath}>
-                    <TicketAttachment url={file.url} name={file.name} />
-                    {!locked ? (
+                    <TicketAttachment
+                      url={file.url}
+                      name={file.name}
+                      removeDisabled={busy}
+                      onRemove={!locked && isImageAttachment(file.name, file.filePath) ? () => update({
+                        ...draft,
+                        files: {
+                          ...draft.files,
+                          [rule.key]: (draft.files[rule.key] ?? []).filter((_, i) => i !== index),
+                        },
+                      }) : undefined}
+                    />
+                    {!locked && !isImageAttachment(file.name, file.filePath) ? (
                       <Button
                         size="sm"
                         variant="ghost"

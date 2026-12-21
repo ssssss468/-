@@ -72,6 +72,17 @@ export function fetchDeliveryRoles(): Promise<DeliveryRole[]> {
   return request<DeliveryRole[]>('/roles');
 }
 
+export async function fetchStaffRoleNames(staffId: string): Promise<string[]> {
+  const response = await axiosForBackend<Record<string, string[]>>(
+    '/api/delivery-migrated/internal-staff/roles',
+    { params: { staffIds: staffId } },
+  );
+  if (response.status >= 400) {
+    throw Object.assign(new Error('角色读取失败'), { response });
+  }
+  return response.data?.[staffId] ?? [];
+}
+
 export function createDeliveryRole(body: DeliveryRolePayload): Promise<DeliveryRole | undefined> {
   return request<DeliveryRole | undefined>('/roles', { method: 'POST', data: body });
 }
