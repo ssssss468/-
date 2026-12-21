@@ -28,13 +28,10 @@ import {
   ChevronDown,
   ClipboardList,
   FolderKanban,
-  Link2,
   RefreshCw,
   Users,
-  Wrench,
 } from 'lucide-react';
 import { getApiErrorMessage } from '@/lib/api-error';
-import SubsystemAssociationPanel from './legacy/components/SubsystemAssociationPanel';
 import { GridAssociationCreate } from './GridAssociationCreate';
 import DeliveryArchivePicker from './DeliveryArchivePicker';
 import { type DeliveryNode } from '@shared/delivery-source/api.interface';
@@ -84,26 +81,18 @@ export default function ProjectAssociationPage() {
   const [operatorSaving, setOperatorSaving] = useState(false);
   const [operatorError, setOperatorError] = useState('');
   const [ticketInfoOpen, setTicketInfoOpen] = useState(false);
-  const [reason, setReason] = useState('');
-  const [reasonTouched, setReasonTouched] = useState(false);
   const sending = useRef(false);
   const chosen = useRef(false);
   const [creating, setCreating] = useState<'project' | 'subsystem' | null>(null);
-  const [createdSubsystemId, setCreatedSubsystemId] = useState<string>();
-  const [createdSubsystemName, setCreatedSubsystemName] = useState<string>();
   useEffect(() => {
     setChoice(null);
     setKeyword('');
     setCursor(undefined);
     setMessage('');
     setCreating(null);
-    setCreatedSubsystemId(undefined);
-    setCreatedSubsystemName(undefined);
     setOperatorInput('');
     setOperatorTouched(false);
     setOperatorError('');
-    setReason('');
-    setReasonTouched(false);
     chosen.current = false;
   }, [id]);
   const q = useQuery({
@@ -210,9 +199,6 @@ export default function ProjectAssociationPage() {
   const showOperatorField = operatorEditable && (!detail.data?.parkingContactId || !savedOperator);
   const changeMode = !!q.data?.projectName;
   const changeEditable = changeMode && q.data?.canChange === true;
-  const reasonTrimmed = reason.trim();
-  const reasonValid = reasonTrimmed.length >= 1 && reasonTrimmed.length <= 500;
-  const sameProject = !!q.data?.job?.projectRecordId && !!choice && choice.id === q.data.job.projectRecordId;
   const saveOperator = async () => {
     if (!q.data || !canEditOperator || operatorSaving || sending.current) return;
     sending.current = true;
@@ -302,45 +288,16 @@ export default function ProjectAssociationPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5 bg-background p-4 sm:p-6">
-            {changeMode && (
-              <section aria-label="项目变更状态" className="rounded-xl border p-4 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-medium">当前项目</h2>
-                  <Badge className={changeEditable
-                    ? 'border-transparent bg-emerald-100 text-emerald-700'
-                    : 'border-transparent bg-muted text-muted-foreground'}>
-                    {changeEditable ? '可变更' : '不可变更'}
-                  </Badge>
-                </div>
-                <p className="mt-2">{q.data.projectName}</p>
-                <p className="mt-2 text-muted-foreground">
-                  {changeEditable
-                    ? '你可以选择新的项目档案并填写变更原因。'
-                    : (q.data.changeLockedReason || '当前身份不可变更项目，请联系有权限的人员办理。')}
-                </p>
-              </section>
-            )}
-            {changeEditable && (
-              <section aria-label="变更项目" className="rounded-xl border p-4 text-sm">
-                <Label htmlFor="project-change-reason">变更原因（必填，1–500字）</Label>
-                <Textarea id="project-change-reason" value={reason} maxLength={500}
-                  aria-invalid={reasonTouched && !reasonValid}
-                  placeholder="请填写本次项目变更原因"
-                  onChange={event => {
-                    setReason(event.target.value);
-                    setReasonTouched(true);
-                  }} />
-                {reasonTouched && !reasonValid && <p role="alert" className="text-destructive">请填写变更原因，最多500字。</p>}
-                {sameProject && <p role="alert" className="text-destructive">新项目不能与当前项目相同。</p>}
-              </section>
-            )}
-            {(q.data.canComplete || changeEditable) && (
+            {(q.data.canComplete || (q.data.gridAssociation && q.data.projectRecordId)) && (
               <section aria-label="选择项目档案" className="rounded-xl border border-primary/15 bg-primary/[0.025] p-4 sm:p-5">
                 <SectionHeading
                   icon={FolderKanban}
-                  title="选择项目档案"
-                  description="选择后将把项目和合同信息回填到当前交付工单。"
+                  title="项目档案"
+                  description={changeMode
+                    ? '当前项目和后续操作集中展示在这里。'
+                    : '选择后将把项目和合同信息回填到当前交付工单。'}
                 />
+                {q.data.canComplete && (
                 <div className="space-y-2">
                 {!!list.data?.suggestions?.length && (
                   <div aria-label="关联项目建议" className="space-y-2 rounded-lg border p-3">
@@ -468,6 +425,7 @@ export default function ProjectAssociationPage() {
                     }} />
                 )}
                 </div>
+                )}
               </section>
             )}
             {showOperatorField && (
@@ -519,70 +477,6 @@ export default function ProjectAssociationPage() {
                     {operatorError}
                   </p>
                 )}
-                </div>
-              </section>
-            )}
-            <Collapsible open={ticketInfoOpen} onOpenChange={setTicketInfoOpen} className="rounded-lg border">
-              <CollapsibleTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-auto min-h-11 w-full justify-between whitespace-normal px-4 py-3 text-left"
-                >
-                  <span className="flex items-center gap-2 font-medium">
-                    <ClipboardList className="h-4 w-4 text-primary" />
-                    工单信息
-                  </span>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${ticketInfoOpen ? 'rotate-180' : ''}`}
-                  />
-                </Button>
-              </CollapsibleTrigger>
-              <CollapsibleContent className="space-y-3 border-t p-4">
-                {detail.isFetching ? <Skeleton className="h-64 w-full" /> : detail.isError ? (
-                  <div role="alert" className="space-y-2 rounded border p-4 text-sm">
-                    <p>工单详情加载失败：{getApiErrorMessage(detail.error)}</p>
-                    <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>重试读取整单信息</Button>
-                  </div>
-                ) : detail.data?.readonlyDetails ? (
-                  <section aria-label="工单整单信息"><DeliveryReadonlyDetails details={detail.data.readonlyDetails}/></section>
-                ) : <p role="alert">工单详情格式不完整，请刷新后重试。</p>}
-              </CollapsibleContent>
-            </Collapsible>
-            {q.data.gridAssociation && q.data.projectRecordId && (
-              <section aria-label="已关联项目" className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-sm sm:p-5">
-                <SectionHeading icon={Link2} title="已关联项目" description="项目已写入当前工单，可继续核对子系统关联。" />
-                <p className="rounded-lg bg-background/80 px-3 py-2 font-medium">
-                  {q.data.projectName || q.data.projectRecordId}
-                </p>
-              </section>
-            )}
-            {(q.data.job == null || q.data.gridAssociation || q.data.canAssociateSubsystems || q.data.subsystemLockedReason) && (
-              <section aria-label="关联子系统" className="rounded-xl border p-4 text-sm sm:p-5">
-                <SectionHeading icon={Wrench} title="关联子系统" description="将项目档案中的子系统补充到当前交付范围。" />
-                <div className="space-y-3">
-                {!q.data.canAssociateSubsystems && q.data.subsystemLockedReason && (
-                  <p className="text-muted-foreground">{q.data.subsystemLockedReason}</p>
-                )}
-                {q.data.gridAssociation && q.data.projectRecordId && q.data.canAssociateSubsystems && (
-                  <Button variant="outline" disabled={creating !== null} onClick={() => setCreating('subsystem')}>新建子系统</Button>
-                )}
-                {creating === 'subsystem' && q.data.gridAssociation && q.data.projectRecordId && (
-                  <GridAssociationCreate key={`subsystem-${id}`} ticketId={id!} revision={q.data.revision}
-                    kind="subsystem" projectRecordId={q.data.projectRecordId}
-                    onCancel={() => setCreating(null)} onCreated={record => {
-                      setCreatedSubsystemId(record.id);
-                      setCreatedSubsystemName(record.name);
-                      setCreating(null);
-                      void Promise.all([
-                        cache.invalidateQueries({ queryKey: ['subsystem-association', id] }),
-                        cache.invalidateQueries({ queryKey: ['base-subsystem-catalog'] }),
-                        cache.invalidateQueries({ queryKey: ['project-resources'] }),
-                      ]);
-                    }} />
-                )}
-                <SubsystemAssociationPanel ticketId={id!} readOnly={!q.data.canAssociateSubsystems}
-                  prepareMode createdReference={createdSubsystemId} createdName={createdSubsystemName} />
                 </div>
               </section>
             )}
@@ -641,11 +535,7 @@ export default function ProjectAssociationPage() {
                       });
                       setMessage('关联成功，项目已自动回填工单');
                       await refreshAssociation();
-                      const latest = await http.get<{ missingFields?: string[]; operatorRequired?: boolean; }>(api + '/' + id);
-                      if ((latest.data.operatorRequired === true) &&
-                        (latest.data.missingFields ?? []).includes('关联子系统')) {
-                        setMessage('项目已回填，请继续关联子系统。');
-                      }
+                      setMessage('项目已关联，项目下的正式子系统已自动关联到工单。');
                     } catch (e) {
                       const status = (e as { response?: { status?: number } }).response?.status;
                       if (status === 409) {
@@ -667,38 +557,8 @@ export default function ProjectAssociationPage() {
                 </div>
               </>
             ) : changeEditable ? (
-              <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
-                <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9"
-                  disabled={!choice || sameProject || !reasonValid || busy || creating !== null}
-                  onClick={async () => {
-                    if (!choice || sameProject || !reasonValid || sending.current) return;
-                    sending.current = true;
-                    setBusy(true);
-                    setMessage('');
-                    try {
-                      await http.post(api + '/' + id + '/change', {
-                        projectRecordId: choice.id,
-                        revision: q.data.revision,
-                        reason: reasonTrimmed,
-                      });
-                      setMessage('项目已变更，工单资料已同步');
-                      await refreshAssociation();
-                    } catch (error) {
-                      const status = (error as { response?: { status?: number } }).response?.status;
-                      if (status === 409) {
-                        await refreshAssociation();
-                        setMessage('工单已更新，已读取最新资料并保留你的选择，请核对后重新提交。');
-                      } else {
-                        setMessage(getApiErrorMessage(error));
-                      }
-                    } finally {
-                      sending.current = false;
-                      setBusy(false);
-                    }
-                  }}>
-                  确认变更项目
-                </Button>
-                <p role="status" className="text-sm text-muted-foreground">{message}</p>
+              <div className="rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+                项目已关联，项目和子系统信息由系统自动维护。
               </div>
             ) : (
               <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
@@ -709,6 +569,27 @@ export default function ProjectAssociationPage() {
           </CardContent>
         </Card>
       ) : null}
+      <Collapsible open={ticketInfoOpen} onOpenChange={setTicketInfoOpen} className="rounded-lg border">
+        <CollapsibleTrigger asChild>
+          <Button type="button" variant="ghost" className="h-auto min-h-11 w-full justify-between whitespace-normal px-4 py-3 text-left">
+            <span className="flex items-center gap-2 font-medium">
+              <ClipboardList className="h-4 w-4 text-primary" />
+              工单信息
+            </span>
+            <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${ticketInfoOpen ? 'rotate-180' : ''}`} />
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="space-y-3 border-t p-4">
+          {detail.isFetching ? <Skeleton className="h-64 w-full" /> : detail.isError ? (
+            <div role="alert" className="space-y-2 rounded border p-4 text-sm">
+              <p>工单详情加载失败：{getApiErrorMessage(detail.error)}</p>
+              <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>重试读取整单信息</Button>
+            </div>
+          ) : detail.data?.readonlyDetails ? (
+            <section aria-label="工单整单信息"><DeliveryReadonlyDetails details={detail.data.readonlyDetails}/></section>
+          ) : <p role="alert">工单详情格式不完整，请刷新后重试。</p>}
+        </CollapsibleContent>
+      </Collapsible>
       </div>
     </main>
   );

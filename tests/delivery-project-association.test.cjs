@@ -282,12 +282,34 @@ test('网格项目列表在服务端限定本人网格，唯一地址建议不�
  await assert.rejects(f.service.projects(id,'stranger',[],''),ForbiddenException);
 });
 
-test('伪造跨网格项目不能保存；管理员代办仍受本单网格范围约束',async()=>{
+test('普通网格员仍不能保存跨网格项目；管理员可查看全部正式项目并保存跨网格项目',async()=>{
  const f=await pendingAssociation({needConstruction:true});
- f.service.base.batchGet=async()=>[{record_id:'recproject',fields:{项目名称:'外网格项目',所属服务网格:['recother']}}];
+ const projects=[
+  {record_id:'recproject',fields:{项目名称:'外网格项目',详细地址:'广东省佛山市禅城区祖庙路1号',所属服务网格:['recother']}},
+  {record_id:'recadmin',fields:{项目名称:'管理项目',详细地址:'广东省佛山市南海区桂城街道1号',所属服务网格:['recadmin-grid']}},
+  {record_id:'recDemoAdmin',fields:{项目名称:'演示项目',详细地址:'广东省佛山市禅城区祖庙路1号',所属服务网格:['recother'],演示数据:true}},
+ ];
+ f.order.deliveryFields.serviceAddress='广东省佛山市禅城区祖庙路1号';
+ f.service.base.search=async()=>({items:projects,has_more:false});
+ const adminProjects=await f.service.projects(id,'admin',['aiservice_admin'],'');
+ assert.deepEqual(adminProjects.items.map(item=>item.id),['recproject','recadmin']);
+ assert.equal(adminProjects.suggestions.length,1);
+ assert.equal(adminProjects.suggestedProjectId,'recproject');
+ assert.equal(adminProjects.items.some(item=>item.id==='recDemoAdmin'),false);
+ const regularProjects=await f.service.projects(id,'apass-grid',[],'');
+ assert.deepEqual(regularProjects.items,[]);
+ f.order.status='pending_dispatch';
+ f.service.managerNotifications.progress=async()=>{};
+ f.service.managerNotifications.deliver=async()=>{};
+ f.service.debugNotifications.deliver=async()=>{};
+ f.service.base.batchGet=async()=>[projects[0]];
  await assert.rejects(f.complete(),/本单网格/);
- await assert.rejects(f.service.complete(id,associationInput,'admin',['aiservice_admin']),/本单网格/);
- assert.equal(f.order.status,'pending_project');assert.equal(jobOf(f).state,'pending');
+ assert.equal(f.order.deliveryRevision,0);
+ await f.service.complete(id,associationInput,'admin',['aiservice_admin']);
+ assert.ok(f.order.projectId);
+ assert.equal(f.db.data.dly_service_project[0].source,'target_base:recproject');
+ assert.equal(f.order.status,'pending_dispatch');
+ assert.equal(jobOf(f).state,'complete');
 });
 
 test('项目保存后网格员仍能进入子系统准备入口且施工派单节点不回退',async()=>{

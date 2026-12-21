@@ -34,6 +34,7 @@ import { ticket, ticketExecRecord, ticketLog, sysParam } from '../../database/sc
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { ConstructionBudgetService } from '../../../construction-budget.service';
+import type { BudgetChecklistResult } from '@shared/delivery-source/construction-budget-checklist';
 import { DebugReadinessService } from '../../../debug-readiness.service';
 
 const reviewAcceptanceJobSchema = z.object({
@@ -52,6 +53,8 @@ const reviewAcceptanceJobSchema = z.object({
     filePath: z.string().max(2000),
   })).optional(),
 }).passthrough();
+
+type ChecklistSnapshot = { url: string; budget: BudgetChecklistResult };
 
 @Injectable()
 export class ConstructionExecutionService {
@@ -83,7 +86,7 @@ export class ConstructionExecutionService {
     if (!state.success || !state.data.receiptAt || (state.data.reviewRequired && state.data.reviewResult !== 'approved')) return false;
     return !!state.data.customerAt || ['offline_ours', 'none'].includes(fields.source.acceptanceRequirement ?? '');
   }
-  async get(id: string): Promise<ConstructionDocument> {
+  async get(id: string, snapshot?: ChecklistSnapshot): Promise<ConstructionDocument> {
     const row = await this.support.getTicketOrThrow(id);
     if (row.ticketType !== 'delivery') throw new BadRequestException('仅交付工单支持施工执行');
     const fields = await this.fields.get(id);
@@ -97,18 +100,11 @@ export class ConstructionExecutionService {
         .where(and(eq(ticket.id, id), sql`(${ticket.constructionExecution}->>'customerToken') IS NULL`))
         .returning({ id: ticket.id });
     }
+    const url = fields.values.constructionChecklistUrl;
     const budget = state.submittedAt
       ? { items: state.submittedBudget ?? [], error: undefined }
-      : await this.budget.parse(fields.values.constructionChecklistUrl);
-    const photos = budget.items
-      .filter(item => item.photo && item.photo !== '公司发货无需拍照')
-      .map(item => ({
-        key: item.key,
-        label: item.name + '（第 ' + item.row + ' 行，合计 ' + item.quantity + '）· ' + item.photo,
-        min: 1,
-        max: 100,
-        stage: 'process' as const,
-      }));
+      : snapshot && snapshot.url === url ? snapshot.budget : await this.budget.parse(url);
+    const requirements = this.requirements(budget.items);
     return {
       ticketId: id,
       revision: row.deliveryRevision ?? 0,
@@ -118,10 +114,22 @@ export class ConstructionExecutionService {
       customerIncludesAcceptance:
         fields.debugMode === 'none' && fields.source.acceptanceRequirement === 'offline_ours',
       requirementsReady: !budget.error,
-      requirements: [...CONSTRUCTION_BASE_REQUIREMENTS, ...photos],
+      requirements,
       budgetItems: budget.items,
       budgetError: budget.error,
     };
+  }
+  private requirements(items: ConstructionDocument['budgetItems']) {
+    const photos = items
+      .filter(item => item.photo && item.photo !== '公司发货无需拍照')
+      .map(item => ({
+        key: item.key,
+        label: item.name + '（第 ' + item.row + ' 行，合计 ' + item.quantity + '）· ' + item.photo,
+        min: 1,
+        max: 100,
+        stage: 'process' as const,
+      }));
+    return [...CONSTRUCTION_BASE_REQUIREMENTS, ...photos];
   }
   private async persist(
     row: TicketRow,
@@ -183,6 +191,7 @@ export class ConstructionExecutionService {
       throw new BadRequestException('施工资料已提交，不能重复修改');
     const now = new Date(),
       patch: Partial<typeof ticket.$inferInsert> = { updatedBy: operatorId };
+    let snapshot: ChecklistSnapshot | undefined;
     let content = '',
       recordType: 'checkin' | 'procedure' = 'procedure';
     if (body.action === 'correctArrival') {
@@ -224,7 +233,12 @@ export class ConstructionExecutionService {
       state.draft = body.draft;
       content = body.action === 'save' ? '保存施工执行资料（未提交）' : '保存当日进度';
       if (body.action === 'save' || body.action === 'progress') {
+        const fields = await this.fields.get(id);
+        const url = fields.values.constructionChecklistUrl;
+        snapshot = { url, budget: await this.budget.parse(url) };
+        const requirements = this.requirements(snapshot.budget.items);
         state.draftSaves.push({
+          requirements: requirements.map(({ key, label }) => ({ key, label })),
           savedAt: now.toISOString(),
           revision: body.revision + 1,
           appointmentAt: row.appointmentAt?.toISOString() ?? null,
@@ -294,7 +308,7 @@ export class ConstructionExecutionService {
       // 验收令牌不写入日志或执行记录。
     });
     await this.support.writeLog(id, 'construction_' + body.action, content, operatorId);
-    return this.get(id);
+    return this.get(id, snapshot);
   }
   private async reviewCapability(row: TicketRow, state: ConstructionState) {
     const pending = row.currentNode === 'construction' && row.status === 'pending_internal_acceptance' && state.review?.result === 'pending';

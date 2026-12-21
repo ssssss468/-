@@ -90,6 +90,7 @@ function harness(ready = false) {
     } },
     {},
     { parse: async () => budgetResult },
+    { progress: async () => {}, deliver: async () => {} },
   );
   if (ready) {
     const realGet = service.get.bind(service);

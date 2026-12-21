@@ -79,6 +79,7 @@ export const constructionStateSchema = z
       savedAt: z.string(),
       revision: z.number().int().nonnegative(),
       appointmentAt: z.string().nullable().default(null),
+      requirements: z.array(z.object({ key: z.string(), label: z.string() })).optional(),
       draft: constructionDraftSchema,
     })).default([]),
     arrivalHistory,

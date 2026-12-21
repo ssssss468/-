@@ -405,6 +405,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
   }
   async assertGridProject(id: string, user: string, roles: string[], project: BaseRow) {
     const context = await this.authorizeGridTask(id, user, roles);
+    if (roles.includes('aiservice_admin')) return context;
     const references = await this.gridReferences(id, user, roles);
     const projectGrids = ids(project.fields['所属服务网格']);
     if (project.fields['演示数据'] === true || projectGrids.length !== 1 ||
@@ -672,6 +673,38 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const context = await this.get(id, user, roles);
     if (keyword.length > 200) throw new BadRequestException('搜索内容过长');
     if (context.gridPreparation) {
+      const isAdmin = roles.includes('aiservice_admin');
+      if (isAdmin) {
+        if (cursor && !/^all:\d+$/.test(cursor)) throw new BadRequestException('项目分页参数无效，请重新查询');
+        const all: BaseRow[] = [];
+        let next: string | undefined;
+        const seen = new Set<string>();
+        do {
+          const page = await this.base.search('projects', ['项目名称', '详细地址', '所属服务网格', '演示数据'],
+            { conjunction: 'and', conditions: [{ field_name: '演示数据', operator: 'is', value: ['false'] }] },
+            next, 500);
+          all.push(...(page.items ?? []).filter(project => project.fields['演示数据'] !== true));
+          if (!page.has_more) break;
+          if (!page.page_token || seen.has(page.page_token) || all.length >= 5000 || seen.size >= 10)
+            throw new ConflictException('项目档案读取不完整，请缩小范围后重试');
+          seen.add(page.page_token);
+          next = page.page_token;
+        } while (next);
+        const mapped = all.map(project => ({ id: project.record_id!, name: text(project.fields['项目名称']),
+          address: text(project.fields['详细地址']) }));
+        const normalize = (address: string) => address.normalize('NFKC').replace(/[\s，,。.;；、]/g, '').toLowerCase();
+        const serviceAddress = normalize(context.serviceAddress);
+        const suggestions = serviceAddress ? mapped.filter(project => normalize(project.address) === serviceAddress) : [];
+        const filtered = mapped.filter(project => project.name.toLowerCase().includes(keyword.trim().toLowerCase()));
+        const offset = cursor ? Number(cursor.slice(4)) : 0;
+        return {
+          items: filtered.slice(offset, offset + 30),
+          next: offset + 30 < filtered.length ? 'all:' + (offset + 30) : null,
+          suggestions,
+          suggestedProjectId: suggestions.length === 1 ? suggestions[0].id : null,
+          uniqueMatch: suggestions.length === 1 ? suggestions[0] : null,
+        };
+      }
       const references = await this.gridReferences(id, user, roles);
       if (cursor && !/^grid:\d+$/.test(cursor)) throw new BadRequestException('项目分页参数无效，请重新查询');
       const all: BaseRow[] = [];
@@ -1035,6 +1068,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           ? '项目已关联，施工派单与调试路线并行启动；待施工派单回填后分配调试负责人。'
           : '项目已关联，适用路线已启动。', user);
     });
+    await this.subsystems?.autoAssociateProjectSubsystems(id, user);
     if (operatorRequired && p.data.operatorInfo)
       await this.syncContactParty(pendingValues.parkingContactId, p.data.operatorInfo);
     await this.debugNotifications.deliver(id);
@@ -1149,6 +1183,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       });
       result = { success: true, projectId, revision: body.data.revision + 1 };
     });
+    await this.subsystems?.autoAssociateProjectSubsystems(id, user);
     await this.debugNotifications.notifyProjectChanged(id, user, {
       changeSequence,
       changeReason: body.data.reason,
