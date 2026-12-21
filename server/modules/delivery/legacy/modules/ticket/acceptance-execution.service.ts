@@ -3,6 +3,7 @@ import { Injectable, Inject, BadRequestException, ForbiddenException, ConflictEx
 import { AuthNPaasService, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, eq, inArray, like, or, sql } from 'drizzle-orm';
 import { DeliveryBotService } from '../../../delivery-bot.service';
+import { ProjectManagerNotificationService } from '../../../project-manager-notification.service';
 import { staff, sysParam, ticket, ticketLog, contract } from '../../database/schema';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { acceptanceCommand, type AcceptanceDocument } from '@shared/delivery-source/acceptance-execution';
@@ -25,7 +26,7 @@ export class AcceptanceExecutionService {
   onModuleDestroy(){if(this.timer)clearInterval(this.timer);}
   constructor(@Inject(DRIZZLE_DATABASE) private readonly db:PostgresJsDatabase,
     private readonly fields:DeliveryFieldsService, private readonly bot:DeliveryBotService,
-    private readonly auth:AuthNPaasService){}
+    private readonly auth:AuthNPaasService, private readonly managerNotifications:ProjectManagerNotificationService){}
   async plan(id:string,context?:Pick<DeliveryFieldDocument,'source'|'values'>):Promise<Plan|null>{
     const doc=context??await this.fields.get(id),requirement=doc.source.acceptanceRequirement;
     if(requirement!=='online'&&requirement!=='offline_customer')return null;
@@ -149,8 +150,10 @@ export class AcceptanceExecutionService {
         if(!updated.length)throw new ConflictException('工单已更新，请刷新后再暂存');
         await tx.insert(sysParam).values({paramKey:draftKey(id),paramValue:JSON.stringify({note:body.note}),createdBy:user}).onConflictDoNothing();
         await tx.update(sysParam).set({paramValue:JSON.stringify({note:body.note}),updatedAt:new Date(),updatedBy:user}).where(eq(sysParam.paramKey,draftKey(id)));
+        await this.managerNotifications.progress(tx,{...row,deliveryRevision:doc.revision+1},'acceptance-draft-saved','验收资料已暂存，尚未提交。',user);
         await tx.insert(ticketLog).values({ticketId:id,operator:user,action:'delivery_acceptance_save',content:'调试期间提前暂存验收资料（不启动验收，不推进节点）'});
       });
+      await this.managerNotifications.deliver(id);
       return this.get(id,user);
     }
     const initial=await this.job(id);
@@ -180,6 +183,8 @@ export class AcceptanceExecutionService {
         ...(body.action==='submit'?{state:'complete',submittedAt:now.toISOString(),submittedFiles:body.files,submissionHistory:history}:{})}),updatedAt:now,updatedBy:user})
         .where(and(eq(sysParam.paramKey,key(id)),eq(sysParam.paramValue,initial.row.paramValue))).returning({id:sysParam.id});
       if(!saved.length)throw new ConflictException('验收任务已更新，请刷新');
+      if(body.action==='submit')await this.managerNotifications.progress(tx,{...row,deliveryRevision:doc.revision+1},'acceptance-completed','验收资料已提交，验收路线已完成。',user);
+      else await this.managerNotifications.progress(tx,{...row,deliveryRevision:doc.revision+1},'acceptance-draft-saved','验收资料已暂存，尚未提交。',user);
       if(amending&&body.action==='save'){
         const draftValue=JSON.stringify({files:body.files,note:body.note});
         await tx.insert(sysParam).values({paramKey:amendmentKey(id),paramValue:draftValue,createdBy:user}).onConflictDoNothing();
@@ -191,6 +196,7 @@ export class AcceptanceExecutionService {
         content:amending?(body.action==='submit'?'验收资料再次提交成功，历史提交已保留，工单保持已完成':'暂存验收修改（未再次提交，原提交资料保留）'):
           body.action==='submit'?'验收资料提交成功，验收节点已完成':'保存验收资料（未提交，不推进节点）'});
     });
+    await this.managerNotifications.deliver(id);
     return this.get(id,user);
   }
   async notify(id:string){try{await this.sendNotification(id);}catch{/* Preserve committed workflow state; the durable task is retried independently. */}}

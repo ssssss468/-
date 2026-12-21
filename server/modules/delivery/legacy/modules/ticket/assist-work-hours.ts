@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, desc, eq } from 'drizzle-orm';
-import { assistWorkCommand, assistWorkRange, type AssistWorkDocument } from '@shared/delivery-source/assist-work-hours';
+import { assistWorkCommand, assistWorkRange, assistWorkSpanMinutes, formatAssistWorkSpan, type AssistWorkDocument } from '@shared/delivery-source/assist-work-hours';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { ticket, ticketExecRecord, ticketLog } from '../../database/schema';
 import type { TicketRow } from './ticket-support.service';
@@ -39,10 +39,10 @@ export async function saveAssistWork(db: PostgresJsDatabase, id: string, actor: 
     }
     if (!editable(row)) throw new BadRequestException('当前工单仅可查看');
     if ((row.deliveryRevision ?? 0) !== revision) throw new ConflictException('工单已更新，请刷新后重试');
-    const minutes = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3));
-    const hours = (minutes(value.endTime) - minutes(value.startTime)) / 60;
+    const workMinutes = assistWorkSpanMinutes(value);
+    const hours = workMinutes / 60;
     await tx.update(ticket).set({deliveryRevision: revision + 1, updatedAt: new Date(), updatedBy: user}).where(eq(ticket.id, id));
-    await tx.insert(ticketExecRecord).values({ticketId: id, staffId: actor, recordNo: await nextNo(), recordType: 'procedure', deliveryNode: 'debugging', procedureName: ASSIST_WORK_PROCEDURE, actionName: '填写协助执行工时', happenedAt: new Date(), workMinutes: minutes(value.endTime) - minutes(value.startTime), executionPayload: {assistWorkHours: value, hours, requestId, revision}, createdBy: user});
-    await tx.insert(ticketLog).values({ticketId: id, action: 'assist_work_hours', content: '协助调试执行工时：' + value.date + ' ' + value.startTime + '—' + value.endTime, operator: user});
+    await tx.insert(ticketExecRecord).values({ticketId: id, staffId: actor, recordNo: await nextNo(), recordType: 'procedure', deliveryNode: 'debugging', procedureName: ASSIST_WORK_PROCEDURE, actionName: '填写协助执行工时', happenedAt: new Date(), workMinutes, executionPayload: {assistWorkHours: value, hours, requestId, revision}, createdBy: user});
+    await tx.insert(ticketLog).values({ticketId: id, action: 'assist_work_hours', content: '协助调试执行工时：' + formatAssistWorkSpan(value), operator: user});
   });
 }
