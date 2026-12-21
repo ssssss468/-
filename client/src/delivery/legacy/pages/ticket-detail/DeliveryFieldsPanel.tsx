@@ -70,6 +70,12 @@ type FormInput = z.input<typeof deliveryFieldValuesSchema>;
 type TextName =
   | 'parkingContact'
   | 'parkingContactPhone';
+const PROJECT_ASSOCIATION_STATUSES = new Set([
+  'pending_project',
+  'pending_dispatch',
+  'pending_construction',
+  'pending_debug_approval',
+]);
 
 function ReadField({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -284,7 +290,7 @@ function DeliveryFieldsForm({
   const visible = deliveryRequirementVisibility(document);
   const constructionBriefings = resolveConstructionBriefingFiles(document.values);
   const debugBriefings = resolveDebugBriefingFiles(document.values);
-  if (!editing) return <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo} allowProjectNavigation hideKeys={['ticketNo', 'title', 'createdAt', 'status', 'currentNode', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName']} projectAction={ticket.status === 'pending_project' ? (
+  if (!editing) return <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo} allowProjectNavigation hideKeys={['ticketNo', 'title', 'createdAt', 'status', 'currentNode', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName']} projectAction={!document.projectId && PROJECT_ASSOCIATION_STATUSES.has(ticket.status) ? (
     <Button asChild size="sm" variant="outline"><Link to={'/delivery/associate/' + ticket.id}>关联项目</Link></Button>
   ) : undefined}/>;
   return (
