@@ -38,6 +38,7 @@ const coordinates = {longitude:z.number().min(-180).max(180),latitude:z.number()
 const travelPunch = z.object({...coordinates,at:z.string(),address:z.string().optional(),source:z.literal('location').optional(),staffId:z.string(),userId:z.string()});
 export type TravelPunch = z.infer<typeof travelPunch>;
 export interface VisitSave {
+  fields?: { values: { key: string; label: string }[]; files: { key: string; label: string }[] };
   id:string; visitId:string; at:string; savedBy:string; summary:string; draft:DebuggingDraft; done:DebuggingTask[];
   appointmentAt:string|null;
   requestId?:string; requestRevision?:number; savedByUserId:string; requestHash?:string;

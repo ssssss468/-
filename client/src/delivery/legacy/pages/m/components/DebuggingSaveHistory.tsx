@@ -1,61 +1,39 @@
-import { DEBUGGING_VALUE_FIELDS, type DebuggingDocument, type VisitSave } from '@shared/delivery-source/debugging-execution';
+import { DEBUGGING_TASKS, DEBUGGING_VALUE_FIELDS, visitIdAt, type DebuggingDocument } from '@shared/delivery-source/debugging-execution';
+import { debuggingSaveFields } from '@shared/delivery-source/debugging-save-fields';
+import { SaveFields } from '../../ticket-detail/SaveFields';
 import { TicketAttachment } from '../../ticket-detail/TicketAttachment';
 import { formatDateTime } from '../../tickets/format';
-
-function valueLabel(key: string) {
-  return DEBUGGING_VALUE_FIELDS[key]?.label ?? (key.startsWith('subsystem:') ? '子系统调试说明' : key);
-}
-
-function SaveSnapshot({ save, index }: { save: VisitSave; index: number }) {
-  const values = Object.entries(save.draft.values).filter(([, value]) => value.trim());
-  const files = Object.entries(save.draft.files).filter(([, entries]) => entries.length > 0);
-  return (
-    <details className="space-y-3 rounded-lg border p-3">
-      <summary className="cursor-pointer">
-        第 {index + 1} 次暂存 · {formatDateTime(save.at)}{save.savedBy ? ` · ${save.savedBy}` : ''}
-      </summary>
-      <p className="text-xs text-muted-foreground">本次暂存包含当时已填写内容和此前保留的附件。</p>
-      <p className={save.appointmentAt ? '' : 'text-muted-foreground'}>
-        预约上门时间：{save.appointmentAt ? formatDateTime(save.appointmentAt) : '未填写'}
-      </p>
-      {save.summary && <p className="whitespace-pre-wrap">本次完成情况：{save.summary}</p>}
-      {values.length > 0 && (
-        <div className="space-y-2">
-          <h4 className="font-medium">已填写字段</h4>
-          {values.map(([key, value]) => (
-            <p key={key} className="whitespace-pre-wrap break-words">{valueLabel(key)}：{value}</p>
-          ))}
-        </div>
-      )}
-      {files.length > 0 && (
-        <div className="space-y-2">
-          <h4 className="font-medium">已保存附件</h4>
-          {files.map(([key, entries]) => (
-            <section key={key} className="space-y-2">
-              <h5 className="font-medium">{key === 'debugInspection' ? '调试检查清单' : key === 'training' ? '客户签字培训记录' : key}</h5>
-              <div className="flex flex-wrap gap-2">
-                {entries.map((file, index) => (
-                  <TicketAttachment key={`${file.filePath}-${index}`} name={file.name} url={file.url} />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
-      )}
-      {!save.summary && values.length === 0 && files.length === 0 &&
-        <p className="text-muted-foreground">本次暂存时尚未填写字段或附件。</p>}
-    </details>
-  );
-}
 
 export function DebuggingSaveHistory({ document: doc }: { document: DebuggingDocument }) {
   const saves = doc.saves ?? [];
   return (
     <section aria-label="调试暂存历史" className="min-w-0 space-y-3 border-t pt-4 text-sm">
-      <h3 className="font-medium">调试暂存历史</h3>
-      {saves.length === 0
-        ? <p className="text-muted-foreground">暂无逐次暂存记录。已保存内容会在再次进入时继续显示。</p>
-        : saves.map((save, index) => <SaveSnapshot key={save.id} save={save} index={index} />)}
+      <h3 className="font-medium">调试暂存历史（{saves.length}）</h3>
+      {!saves.length && <p className="text-muted-foreground">暂无调试暂存记录。</p>}
+      {saves.map((save, index) => {
+        const fields = save.fields ?? debuggingSaveFields(doc, save.draft);
+        const values = new Map(fields.values.map(field => [field.key, field.label]));
+        for (const [key, value] of Object.entries(save.draft.values)) {
+          if (value.trim() && !values.has(key)) values.set(key, DEBUGGING_VALUE_FIELDS[key]?.label ?? '历史子系统调试说明');
+        }
+        const { constructionInspection, ...files } = save.draft.files;
+        const visit = doc.state.visits.findIndex((_, ordinal) => visitIdAt(doc.state, ordinal) === save.visitId);
+        const stage = save.visitId === 'preparation' ? '到访前准备' : visit >= 0 ? `第 ${visit + 1} 次到访` : '';
+        return (
+          <SaveFields key={save.id}
+            title={[`第 ${index + 1} 次暂存`, formatDateTime(save.at), save.savedBy, stage].filter(Boolean).join(' · ')}
+            appointmentAt={save.appointmentAt} values={save.draft.values}
+            valueFields={Array.from(values, ([key, label]) => ({ key, label }))}
+            files={files} fileFields={fields.files} inferred={!save.fields}
+            fileLabel={key => key === 'acceptance' ? '验收附件' : '历史设备调试附件'}>
+            {save.summary && <p className="whitespace-pre-wrap">本次完成情况：{save.summary}</p>}
+            <p>当时已完成任务：{DEBUGGING_TASKS.filter(([task]) => save.done.includes(task)).map(([, name]) => name).join('、') || '无'}</p>
+            {!!constructionInspection?.length && <section>施工检查清单（参考）
+              {constructionInspection.map(file => <TicketAttachment key={file.filePath} {...file} />)}
+            </section>}
+          </SaveFields>
+        );
+      })}
     </section>
   );
 }
