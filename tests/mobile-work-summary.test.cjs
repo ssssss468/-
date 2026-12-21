@@ -12,6 +12,10 @@ const { MobileWorkController } = require('../dist/server/modules/delivery/legacy
 const { relatedSurveyApprovalDetail, relatedSurveyApprovalItems } = require('../dist/shared/delivery-source/survey-approvals');
 const { PgDialect } = require('drizzle-orm/pg-core');
 const { TicketSupportService } = require('../dist/server/modules/delivery/legacy/modules/ticket/ticket-support.service.js');
+test('H5审批服务保留运行时依赖注入类型',()=>{
+ const {DeliverySurveyApprovalService}=require('../dist/server/modules/delivery/survey-approval.service.js');
+ assert.equal(Reflect.getMetadata('design:paramtypes',MobileWorkController)[8],DeliverySurveyApprovalService);
+});
 
 test('管理列表直接返回本单服务地址，历史或异常字段回退已有地址且不阻塞读取', async () => {
   let fields = {serviceAddress: '本单最新服务地址'};
