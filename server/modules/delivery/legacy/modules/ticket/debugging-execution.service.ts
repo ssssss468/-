@@ -235,7 +235,6 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   if(['completed','closed','cancelled'].includes(row.status))throw new BadRequestException('工单已结束，调试资料仅可查看');
   const resubmissionAllowed=!state.receiptAt||['save','task','receipt'].includes(cmd.action);
   if((!parallelConstruction&&!['pending_debugging','pending_debug_approval','pending_subsystem','pending_accept','accepted','appointed','in_progress','pending_internal_acceptance','pending_customer_acceptance'].includes(row.status))||!resubmissionAllowed)throw new BadRequestException('调试资料已提交，当前只可查看');
-  if(parallelConstruction&&!['pending_construction','pending_dispatch'].includes(row.status))throw new BadRequestException('当前施工节点不可办理调试');
   if(!preparationSave&&['depart','sign','save','temporary','task','receipt'].includes(cmd.action)){
    await this.readinessService?.requireReady(row);
    if(!doc.fields.values.subsystemIds.length)throw new BadRequestException('请先在当前调试任务中关联子系统，再开始调试执行');

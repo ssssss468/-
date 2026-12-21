@@ -89,7 +89,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const processing = mutation.isPending || busy;
  const preparation = debuggingDraftPreparation(state);
  const executionLocked = !editable || needsCheckin || !preparationComplete || readinessBlocked || processing;
- const locked=!editable||processing||needsCheckin||!preparationComplete||readinessBlocked;
+ const locked=!editable||processing||(!preparation&&(needsCheckin||!preparationComplete||readinessBlocked));
  const associationPath='/delivery/associate/'+ticketId;
  const requirePreparation=()=>{
   if(preparationComplete)return true;
@@ -220,9 +220,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const managerReview=readOnly&&!reviewAccess&&doc.status==='pending_internal_acceptance'&&<div className="space-y-2"><Textarea aria-label="审核意见或退回原因" value={note} onChange={e=>setNote(e.target.value)}/><Button disabled={mutation.isPending} onClick={()=>command({action:'review',approve:true,note})}>审核通过</Button><Button variant="outline" disabled={mutation.isPending||!note.trim()} onClick={()=>command({action:'review',approve:false,note})}>退回整改</Button></div>;
  return <section className="min-w-0 space-y-4 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
   <h3 className="font-semibold">调试执行情况</h3>
-  {doc.parallelConstruction&&<p className="rounded bg-blue-50 p-3 text-sm text-blue-800">施工与调试可并行办理，施工进度不会锁定调试任务。</p>}
   {state.receiptAt ? <p className="text-sm text-emerald-700">调试回单已提交</p> :
-    doc.currentNode==='construction'&&!doc.parallelConstruction ? <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">当前为施工环节，调试待施工完成后办理。</p> :
     !editable && <p className="text-sm text-muted-foreground">{doc.assistHoursStaffId&&!readOnly?'协助调试人员无需填写调试执行资料，请在客户端协助任务中登记执行工时。':'当前调试资料仅可查看。'}</p>}
   {(busy || mutation.isPending) && <p role="status" className="text-sm">{mutation.isPending ? '正在保存操作结果…' : '正在处理，请稍候…'}</p>}
   {mutation.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(mutation.error,'操作失败，请重试')}</p>}
@@ -336,6 +334,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   {checkoutError&&!checkoutOpen&&<p role="alert">{checkoutError}</p>}
   {(stale||mutation.isError)&&editable&&<Button variant="outline" onClick={async()=>{const latest=await query.refetch();if(latest.data&&!latest.isError){editRevision.current=null;pendingSave.current=null;setDraft(latest.data.state.draft);setDirty(false);mutation.reset();}}}>重新载入已保存资料</Button>}
   {editable && <footer aria-label="调试全局操作" className="sticky bottom-0 z-10 space-y-2 border-t bg-background py-3">
+   <Button className="min-h-11 w-full" variant="outline" disabled={locked} onClick={()=>void saveVisit()}>暂存</Button>
    <Button className="min-h-11 w-full" disabled={busy || mutation.isPending} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>
    {requiresDebugging && !needsCheckin && <Button className="min-h-11 w-full" variant="outline" disabled={locked} onClick={()=>void saveVisit(true)}>暂存签退</Button>}
   </footer>}
