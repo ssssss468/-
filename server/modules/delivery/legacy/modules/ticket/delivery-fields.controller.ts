@@ -122,7 +122,7 @@ export class DeliveryFieldsController {
       actions.push('construction:review');
     }
     if (row.needConstruction && row.currentNode === 'construction' && transferable &&
-      internal && (manager || perms.has('delivery_construction:transfer'))) {
+      (manager || (internal && perms.has('delivery_construction:transfer')))) {
       actions.push('construction:transfer');
     }
     const external = await isExternalDebugTicketById(this.db, id);
@@ -131,8 +131,9 @@ export class DeliveryFieldsController {
       (manager || perms.has('delivery_debugging:external_review'))) {
       actions.push('debugging:review');
     }
-    if (row.dispatchMode !== 'none' && transferable && internal &&
+    if (row.dispatchMode !== 'none' && transferable &&
       (manager || (
+        internal &&
         !(external && isProjectManager) &&
         (perms.has('delivery_debugging:transfer') ||
           (external && perms.has('delivery_debugging:external_transfer')) ||

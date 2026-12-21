@@ -1,5 +1,6 @@
 import './mobile.css';
 import AssistWorkHoursPanel from './components/AssistWorkHoursPanel';
+import MobileProviderDispatchDialog from './components/MobileProviderDispatchDialog';
 import {ChevronLeft, ChevronDown, Clock3, MapPin, RefreshCw, SlidersHorizontal} from 'lucide-react';
 import type { ExecutionGuard } from '../ticket-detail/useExecutionGuard';
 import { toast } from 'sonner';
@@ -26,6 +27,7 @@ export interface ReviewPreview {sceneId:string;role:'worker'|'trainer';gps:strin
 export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={}){
  const scrollPage=useRef<HTMLElement>(null);
  const [guard,setGuard]=useState<ExecutionGuard>();
+ const [dispatch,setDispatch]=useState<'construction'|'debugging'|null>(null);
  const navigate=useNavigate();
  const [leave,setLeave]=useState<(()=>void)|null>(null);
  function requestLeave(next:()=>void){
@@ -243,15 +245,17 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
      {((showConstructionActions&&(canReviewConstruction||canTransferConstruction))||(showDebuggingActions&&(canReviewExternalDebugging||canTransferDebugging)))&&<nav aria-label="可办理操作" className="flex flex-wrap items-start gap-2">
        {showConstructionActions&&canReviewConstruction&&<Button variant="outline" asChild><Link to={'/delivery/construction-review/'+work.id}>施工审核</Link></Button>}
        {showDebuggingActions&&canReviewExternalDebugging&&<Button variant="outline" asChild><Link to={'/delivery/debugging-review/'+work.id}>调试审核</Link></Button>}
-       {showConstructionActions&&canTransferConstruction&&<div className="space-y-1">
-         <Button variant="outline" onClick={()=>toast.info('请联系管理员在 PC 端办理施工派单')}>施工派单</Button>
-         <p className="text-xs text-muted-foreground">请联系管理员在 PC 端办理</p>
-       </div>}
-       {showDebuggingActions&&canTransferDebugging&&<div className="space-y-1">
-         <Button variant="outline" onClick={()=>toast.info('请联系管理员在 PC 端办理调试派单')}>调试派单</Button>
-         <p className="text-xs text-muted-foreground">请联系管理员在 PC 端办理</p>
-       </div>}
+       {showConstructionActions&&canTransferConstruction&&<Button variant="outline" onClick={()=>requestLeave(()=>setDispatch('construction'))}>施工派单</Button>}
+       {showDebuggingActions&&canTransferDebugging&&<Button variant="outline" onClick={()=>requestLeave(()=>setDispatch('debugging'))}>调试派单</Button>}
      </nav>}
+     {dispatch&&<MobileProviderDispatchDialog key={work.id+dispatch} ticketId={work.id} kind={dispatch} onClose={()=>setDispatch(null)} refresh={async()=>{
+       await Promise.all([
+         cache.invalidateQueries({queryKey:['my-work']}),
+         cache.invalidateQueries({queryKey:['delivery-fields',work.id]}),
+         cache.invalidateQueries({queryKey:['debugging-execution',work.id]}),
+         cache.invalidateQueries({queryKey:['ticket',work.id]}),
+       ]);
+     }}/>}
      {canExecuteDebugging&&!debuggingPanelShown&&<DebuggingExecutionPanel key={work.id} onGuardChange={setGuard} ticketId={work.id} readOnly={!!work.viewOnly} reviewSceneId={work.sceneId??review?.sceneId} externalDebug={!!work.info?.debugExternal}/>}
      {roles.length>1&&<Tabs value={groups.find(([group])=>belongs(selected?.id??'',group))?.[0]||''} onValueChange={group=>requestLeave(()=>setTask((work.tasks.find(t=>belongs(t.id,group)&&!t.complete)??work.tasks.find(t=>belongs(t.id,group)))?.id||''))}><TabsList aria-label="本工单本人负责的任务" className="flex h-auto flex-wrap gap-1">{roles.map(([group,label])=><TabsTrigger key={group} value={group}>{label}</TabsTrigger>)}</TabsList></Tabs>}{belongs(selected?.id??'','construction')&&work.tasks.filter(t=>belongs(t.id,'construction')).length>1&&<nav className="flex flex-wrap gap-2" aria-label="本人施工环节">{work.tasks.filter(t=>belongs(t.id,'construction')).map(t=><Button key={t.id} size="sm" variant={selected?.id===t.id?'default':'outline'} onClick={()=>t.id!==selected?.id&&requestLeave(()=>setTask(t.id))}>{t.label}</Button>)}</nav>}{['briefing','signature'].includes(selected?.id??'')&&<BriefingPanel key={selected?.id} purpose={selected?.id==='signature'?'signature':'briefing'} ticketId={work.id} reviewSceneId={work.sceneId??review?.sceneId} reviewRole={review?.role}/>} {selected?.id==='construction'&&<ConstructionExecutionPanel key={work.id} onGuardChange={setGuard} ticket={work.context} reviewSceneId={work.sceneId??review?.sceneId} reviewGps={review?.gps}/>} {selected?.id==='acceptance'&&<AcceptanceExecutionPanel key={work.id} onGuardChange={setGuard} ticketId={work.id} managerView={!!review} readOnly={!!review}/>} {selected?.id==='debugging'&&selected.label.startsWith('协助调试')?<AssistWorkHoursPanel ticketId={work.id}/>:selected?.id==='debugging'&&<DebuggingExecutionPanel key={work.id} onGuardChange={setGuard} ticketId={work.id} reviewSceneId={work.sceneId??review?.sceneId}/>}</>}{selected?.id!=='construction'&&<WorkSubmissionRecords info={work.info}/>}</>}</>}</main>;}
 
