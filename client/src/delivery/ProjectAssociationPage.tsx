@@ -188,6 +188,7 @@ export default function ProjectAssociationPage() {
           acceptanceText: string;
           orderNo: string;
           serviceAddress: string;
+          parkingContactId: string;
           parkingContact: string;
           parkingContactPhone: string;
           operatorInfo: string;
@@ -206,6 +207,7 @@ export default function ProjectAssociationPage() {
   const externalDebugProviderMode = q.data?.externalDebugProviderMode === true;
   const operatorRequired = q.data?.operatorRequired === true;
   const operatorEditable = (q.data?.canComplete === true && operatorRequired) || canEditOperator;
+  const showOperatorField = operatorEditable && (!detail.data?.parkingContactId || !savedOperator);
   const changeMode = !!q.data?.projectName;
   const changeEditable = changeMode && q.data?.canChange === true;
   const reasonTrimmed = reason.trim();
@@ -468,7 +470,7 @@ export default function ProjectAssociationPage() {
                 </div>
               </section>
             )}
-            {operatorEditable && (
+            {showOperatorField && (
               <section aria-label="运营/使用方" className="rounded-xl border p-4 text-sm sm:p-5">
                 <SectionHeading
                   icon={Users}

@@ -10,7 +10,7 @@ import type { ArchivePickerItem } from '@shared/delivery-source/archive-options'
 import { callLarkJson } from '../../common/lark-openapi';
 import { BaseRepository, type BaseFilter } from '../service-center/base.repository';
 import { BASE_TOKEN, TABLES } from '../service-center/service-center.config';
-import { text, type BaseRow } from '../service-center/base-value';
+import { ids, text, type BaseRow } from '../service-center/base-value';
 
 interface LarkCreateResult {
   code?: number;
@@ -31,6 +31,11 @@ export class DeliveryArchiveService {
     if (!trimmed) throw new BadRequestException('请填写' + label);
     if (trimmed.length > max) throw new BadRequestException(label + '不能超过' + max + '个字');
     return trimmed;
+  }
+
+  private optionalText(value: unknown, label: string, max: number): string {
+    if (value === undefined || value === null || String(value).trim() === '') return '';
+    return this.requiredText(value, label, max);
   }
 
   private isCurrent(row: BaseRow): boolean {
@@ -79,14 +84,24 @@ export class DeliveryArchiveService {
         ],
       });
     }
-    const page = await this.base.search('contacts', ['姓名', '电话', '状态', '演示数据'], filter, undefined, 30);
+    const page = await this.base.search('contacts', ['姓名', '电话', '所属单位', '状态', '演示数据'], filter, undefined, 30);
+    const partyIds = [...new Set((page.items ?? []).flatMap((row: BaseRow) => ids(row.fields['所属单位'])))];
+    const parties = new Map((await this.base.batchGet('parties', partyIds)).map((row: BaseRow) => [
+      row.record_id ?? '',
+      text(row.fields['主体名称']),
+    ]));
     return (page.items ?? [])
       .filter((row: BaseRow) => this.isCurrent(row))
-      .map((row: BaseRow): ArchivePickerItem => ({
-        id: row.record_id ?? '',
-        name: text(row.fields['姓名']),
-        phone: text(row.fields['电话']),
-      }));
+      .map((row: BaseRow): ArchivePickerItem => {
+        const partyId = ids(row.fields['所属单位'])[0];
+        return {
+          id: row.record_id ?? '',
+          name: text(row.fields['姓名']),
+          phone: text(row.fields['电话']),
+          ...(partyId ? { partyId } : {}),
+          ...(partyId && parties.get(partyId) ? { organization: parties.get(partyId) } : {}),
+        };
+      });
   }
 
   private async findParty(name: string): Promise<ArchivePickerItem | undefined> {
@@ -105,7 +120,7 @@ export class DeliveryArchiveService {
   }
 
   private async findContact(name: string, phone: string): Promise<ArchivePickerItem | undefined> {
-    const page = await this.base.search('contacts', ['姓名', '电话', '演示数据'], {
+    const page = await this.base.search('contacts', ['姓名', '电话', '所属单位', '演示数据'], {
       conjunction: 'and',
       conditions: [
         { field_name: '演示数据', operator: 'is', value: ['false'] },
@@ -116,12 +131,20 @@ export class DeliveryArchiveService {
       item.record_id && item.fields['演示数据'] !== true &&
       text(item.fields['姓名']) === name && text(item.fields['电话']) === phone);
     if (!row?.record_id) return undefined;
-    return { id: row.record_id, name, phone };
+    const partyId = ids(row.fields['所属单位'])[0];
+    const party = partyId ? await this.base.get('parties', partyId) : undefined;
+    return {
+      id: row.record_id,
+      name,
+      phone,
+      ...(partyId ? { partyId } : {}),
+      ...(party ? { organization: text(party.fields['主体名称']) } : {}),
+    };
   }
 
   private async insertRecord(
     kind: 'parties' | 'contacts',
-    fields: Record<string, string | boolean>,
+    fields: Record<string, unknown>,
     seed: string,
   ): Promise<BaseRow> {
     if (!this.base.configured()) throw new ServiceUnavailableException('档案数据访问尚未连接，请联系管理员');
@@ -144,26 +167,59 @@ export class DeliveryArchiveService {
   }
 
   async createParty(body: unknown): Promise<ArchivePickerItem> {
-    const input = (body ?? {}) as { name?: unknown };
+    const input = (body ?? {}) as {
+      name?: unknown;
+      creditCode?: unknown;
+      address?: unknown;
+      status?: unknown;
+      note?: unknown;
+    };
     const name = this.requiredText(input.name, '运营/使用方名称', 100);
+    const creditCode = this.optionalText(input.creditCode, '统一社会信用代码', 100);
+    const address = this.optionalText(input.address, '地址', 500);
+    const status = input.status === undefined ? '有效' : this.requiredText(input.status, '状态', 10);
+    if (!['有效', '停用'].includes(status)) {
+      throw new BadRequestException('状态只能是有效或停用');
+    }
+    const note = this.optionalText(input.note, '备注', 8000);
     const existing = await this.findParty(name);
     if (existing) return existing;
-    const row = await this.insertRecord('parties', { 主体名称: name, 状态: '有效', 演示数据: false }, name);
-    return { id: row.record_id ?? '', name };
+    const row = await this.insertRecord('parties', {
+      主体名称: name,
+      '统一社会信用代码': creditCode,
+      地址: address,
+      状态: status,
+      备注: note,
+      演示数据: false,
+    }, name);
+    return { id: row.record_id ?? '', name, ...(address ? { address } : {}) };
   }
 
   async createContact(body: unknown): Promise<ArchivePickerItem> {
-    const input = (body ?? {}) as { name?: unknown; phone?: unknown };
+    const input = (body ?? {}) as { name?: unknown; phone?: unknown; partyId?: unknown };
     const name = this.requiredText(input.name, '联系人姓名', 50);
     const phone = this.requiredText(input.phone, '联系电话', 40);
+    const partyId = input.partyId === undefined || input.partyId === ''
+      ? ''
+      : this.requiredText(input.partyId, '运营/使用方', 100);
     const existing = await this.findContact(name, phone);
     if (existing) return existing;
+    const party = partyId ? await this.base.get('parties', partyId) : undefined;
+    if (partyId && (!party || party.fields['演示数据'] === true || text(party.fields['状态']) !== '有效'))
+      throw new BadRequestException('请选择有效的运营/使用方');
     const row = await this.insertRecord('contacts', {
       姓名: name,
       电话: phone,
+      ...(partyId ? { 所属单位: [partyId] } : {}),
       状态: '有效',
       演示数据: false,
     }, name + ':' + phone);
-    return { id: row.record_id ?? '', name, phone };
+    return {
+      id: row.record_id ?? '',
+      name,
+      phone,
+      ...(partyId ? { partyId } : {}),
+      ...(party ? { organization: text(party.fields['主体名称']) } : {}),
+    };
   }
 }
