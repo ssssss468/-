@@ -95,6 +95,17 @@ export const LICENSE_APPROVAL_EXISTING_FIELDS = new Set([
   '授权时间', '有效天数', 'mac地址', 'MAC地址', '项目序列号', '项目编号', '销售员',
 ]);
 
+/** 9527 软件授权申请页不展示的审批流程字段。它们仍保留在审批定义和服务端映射中。 */
+export const LICENSE_APPROVAL_HIDDEN_FIELDS = new Set([
+  '项目负责人',
+  '发货总金额',
+  '合同累计收款金额',
+  '累计合同收款金额',
+  '合同总金额',
+  '验收时间',
+  '付款方式',
+]);
+
 /** 与审批定义AND/OR及is/is_not保持一致，未知条件不猜测为已满足。 */
 export function licenseApprovalFieldVisible(condition: unknown, values: Record<string, unknown>): boolean {
   if (condition === null || condition === undefined) return true;
