@@ -118,3 +118,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-22 补充：关联项目页新建项目统一为页内弹窗（GridAssociationCreate），非网格关联流程不再跳转 /projects；后端 GridAssociationCreateService 经 ProjectAssociationService.archiveCreationContext 支持非网格待办授权与新建项目（不校验网格归属，仅要求地址可识别到已配置服务网格），网格准备期原逻辑不变。其余新建项目入口（项目列表、子系统管理、软件授权申请、子系统关联弹窗）已是弹窗无需调整。
 
 2026-12-22 补充：工单状态/节点流转写入操作日志并由筛选与清晰样式展示——shared/delivery-source/ticket-audit.ts 新增 buildTransitionChanges（按 getTicketStatusLabel 与 DELIVERY_NODE_LABELS 生成「工单状态」「当前节点」前后值），各流转点把状态/节点变更合并进同一次操作日志的 changes（避免重复日志）：ticket-flow updateTicket 返回变更并并入派单/接单/签到/勘察/工序/验收/回访/作废等日志；关联项目完成、关联子系统、施工执行（含审核/客户评价/二维码）、调试各操作、验收提交、调试准备状态更新、施工派单回填、服务商确认回填均在原日志内容中附带 changes。操作日志页签改用新组件 client/src/delivery/legacy/pages/ticket-detail/OperationLogPanel.tsx：支持按操作类型、操作人、操作时间（DateRangeFilter）筛选与重置、显示总数/筛选数；每条日志以操作类型徽标+时间+操作人+摘要展示，字段变更以「字段 / 变更前 → 变更后」表格样式（前值灰底、后值主色底）呈现；TicketTimeline 仅在 view='operations' 时委托该组件，其余执行记录样式不变。
+
+2026-12-22 补充：交付工单详情「调试」页签的执行记录时间线不再展示「调试执行快照」记录（每次调试操作写入的状态快照，已同步记入操作日志），该页签只保留调试执行面板与协助调试工时区块；协助调试区块仅展示协助工时记录，调试执行动作统一在操作日志查看。

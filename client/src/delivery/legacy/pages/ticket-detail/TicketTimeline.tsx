@@ -223,7 +223,8 @@ export const TicketTimeline = ({
     .filter((value): value is NonNullable<typeof value> => value !== null)
     .sort((a, b) => dayjs(a.happenedAt).valueOf() - dayjs(b.happenedAt).valueOf());
   const debugRecords = !operations && filter === 'debugging'
-    ? ticket.execRecords.filter((record) => record.deliveryNode === 'debugging' && !isAssistWorkRecord(record))
+    ? ticket.execRecords.filter((record) => record.deliveryNode === 'debugging'
+      && !isAssistWorkRecord(record) && record.procedureName !== '调试执行快照')
     : [];
   const events = useMemo<TimelineEvent[]>(() => {
     const records = operations
@@ -328,9 +329,9 @@ export const TicketTimeline = ({
         {!operations && (filter === 'construction' || filter === 'acceptance') ? (
           <DeliveryExecutionPanels ticket={ticket} filter={filter} />
         ) : null}
-        {events.length === 0 ? (
+        {!operations && filter !== 'debugging' && (events.length === 0 ? (
           <div className="rounded-lg bg-muted/20 py-12 text-center text-sm text-muted-foreground">
-            {operations ? '暂无操作日志' : '暂无对应的执行记录'}
+            暂无对应的执行记录
           </div>
         ) : (
           <ol className="relative ml-1 space-y-0 border-l pl-6">
@@ -415,7 +416,7 @@ export const TicketTimeline = ({
               </li>
             ))}
           </ol>
-        )}
+        ))}
       </CardContent>
     </Card>
   );
