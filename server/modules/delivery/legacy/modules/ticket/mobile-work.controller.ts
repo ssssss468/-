@@ -23,15 +23,9 @@ import {
   ticketDebugStaffIds,
 } from './external-debug-ticket';
 import { deliveryProviderButtons } from '@shared/delivery-source/ticket-actions';
+import { INTERNAL_STAFF_TYPES } from './ticket-create-access';
 
 const MANAGER_ROLES = ['aiservice_admin', 'delivery_manager'];
-const INTERNAL_STAFF_TYPES = new Set([
-  'internal_engineer',
-  'internal_service',
-  'grid_staff',
-  'construction_manager',
-  'hq_dispatcher',
-]);
 export { mobileTasks } from './mobile-work.tasks';
 
 @Controller(['api/delivery-migrated/mobile-work', 'openapi/employee/delivery-migrated/mobile-work'])
@@ -122,13 +116,15 @@ export class MobileWorkController {
     const userId = req.userContext.userId;
     const staffId = await this.briefing.actor(userId);
     const person = staffId
-      ? (await this.db.select({ name: staff.name }).from(staff).where(eq(staff.id, staffId)).limit(1))[0]
+      ? (await this.db.select({ name: staff.name, staffType: staff.staffType }).from(staff).where(eq(staff.id, staffId)).limit(1))[0]
       : undefined;
+    const manager = !!req.userContext.roles?.some(role => MANAGER_ROLES.includes(role));
     return {
       userId,
       staffId: staffId ?? null,
       staffName: person?.name ?? null,
-      canManage: !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)),
+      canManage: manager,
+      canCreate: manager || (!!person && INTERNAL_STAFF_TYPES.has(person.staffType)),
     };
   }
 

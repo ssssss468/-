@@ -74,3 +74,7 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-22 补充：调试「暂存」不再把已上传的施工确认表从草稿中归档移除（否则暂存后现场核查节点回落为未完成、提交回单被拦「本次施工确认表图片」），仅提交回单时归档到 receiptConfirmations；重复图片校验只对比历次回单归档图片；读取历史工单时若草稿无确认表且尚未提交回单，回填最近一次暂存中的确认表。
 
 2026-12-22 补充：调试提交回单（提交调试回单按钮已移至【签退】节点页面，暂存按钮保持全局不变）前必须完成除客户评价外所有节点：预约上门、签到、现场核查、设备调试、客户培训、签退（签退打卡+回到驻点打卡）；后端 receipt 与前端提交共用 shared/delivery-source/task-submit-validation.ts 的 debuggingReceiptBlockers 校验并列出缺项。外部调试提交即转 pending_internal_acceptance 并推「调试工单待审核」群卡；客户评价提交后再次推审核通知；提前在施工节点提交客户评价不再触发审核通知。调试进度节点顺序调整为：预约上门→签到→现场核查→设备调试→客户培训→签退→客户评价（最后一个节点）。
+
+2026-12-22 补充：外部人员（staffType 非内部类型，如 provider_engineer / provider_dispatcher / dealer_service）不再允许创建交付工单。`/api/delivery-migrated/mobile-work/context` 新增 `canCreate`（管理角色或内部人员类型为 true）；`/delivery/m` 顶部返回客户端入口箭头仅 `canCreate=true` 显示；`/delivery/m/start` 入口页对 `canCreate=false` 隐藏「创建工单」卡片；`/delivery/m/create` 对 `canCreate=false` 重定向到 `/delivery/m`。后端 intake 提单接口（`POST /tickets/delivery/intake`、`GET/POST delivery/intake/contracts*`）统一经 `ticket-create-access.ts` 的 `assertCanCreateDeliveryTicket` 校验，非内部人员返回 403；管理员（aiservice_admin/delivery_manager）与内部人员类型不受影响。
+
+2026-12-22 补充：施工提交按钮移至【完工影像】节点内容下方（仅完工影像节点显示，不再全局展示），全局操作栏仅保留暂存；调试提交回单按钮移至【签退】节点内容下方，全局操作栏仅保留暂存。
