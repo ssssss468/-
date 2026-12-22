@@ -2,6 +2,7 @@ import { Steps, Tag } from 'antd';
 import './LicenseApprovalProgress.css';
 import type {
   LicenseApprovalNodeStatus,
+  LicenseApprovalProgressComment,
   LicenseApprovalProgressNode,
   LicenseApprovalProgressTask,
   LicenseApprovalTaskStatus,
@@ -73,6 +74,42 @@ function taskTimeText(task: LicenseApprovalProgressTask): string {
   return task.status === 'WAITING' ? '尚未流转到该节点' : '';
 }
 
+function nodeComments(node: LicenseApprovalProgressNode) {
+  if (!node.comments?.length) return null;
+  return (
+    <div className="mt-2 space-y-1.5">
+      {node.comments.map((comment: LicenseApprovalProgressComment) => (
+        <div
+          key={comment.id}
+          className="rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-xs leading-5"
+        >
+          <div className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
+            <span className="font-medium text-foreground">{comment.name || '—'}</span>
+            <Tag color={comment.kind === 'approval' ? 'purple' : 'blue'}>
+              {comment.kind === 'approval' ? '审批意见' : '评论'}
+            </Tag>
+            {comment.createTime && <span>{formatDateTime(comment.createTime)}</span>}
+          </div>
+          <div className="mt-1 whitespace-pre-wrap break-words text-foreground">{comment.content}</div>
+          {comment.replies?.length > 0 && (
+            <div className="mt-1 space-y-1 border-l-2 border-border pl-2">
+              {comment.replies.map((reply) => (
+                <div key={reply.id} className="leading-5">
+                  <span className="font-medium text-foreground">{reply.name || '—'}</span>
+                  {reply.createTime && (
+                    <span className="ml-1.5 text-muted-foreground">{formatDateTime(reply.createTime)}</span>
+                  )}
+                  <div className="whitespace-pre-wrap break-words text-foreground">{reply.content}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function nodeDescription(node: LicenseApprovalProgressNode) {
   if (node.kind === 'submit') {
     const submitter = node.tasks.map((task) => task.name).filter(Boolean).join('、');
@@ -80,6 +117,7 @@ function nodeDescription(node: LicenseApprovalProgressNode) {
       <div className="space-y-1 text-sm break-words">
         <div>提交人：{submitter || '—'}</div>
         {node.startTime && <div className="text-muted-foreground">提交时间：{formatDateTime(node.startTime)}</div>}
+        {nodeComments(node)}
       </div>
     );
   }
@@ -110,6 +148,7 @@ function nodeDescription(node: LicenseApprovalProgressNode) {
           )}
         </div>
       )) : <div className="text-muted-foreground">暂无审批人信息</div>}
+      {nodeComments(node)}
     </div>
   );
 }

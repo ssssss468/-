@@ -168,3 +168,8 @@
 - 实现：ticket-create-access.ts assertCanCreateDeliveryTicket 校验 intake 提单接口（返回 403）；/delivery/m 返回箭头、/delivery/m/start 创建卡片仅 canCreate 显示，/delivery/m/create 重定向 /delivery/m
 
 - 补充（2026-12-22）：canCreate 只认人员档案类型（内部 staffType），管理角色不直通——外部联调账号（provider_engineer）即使被授 aiservice_admin 也不能创建；`POST /tickets/delivery` 与 intake 接口均校验；HTML 列表页创建卡片按 canCreate 控制；若外部账号仍有管理角色，PC 后台仍可见管理内容，需收回角色
+
+## 软件授权审批进度同步评论/审批意见（2026-12-22）
+
+- 飞书审批意见在 instance.get 的 timeline[].comment（带 task_id 可映射 task.node_id）与 comment_list；实例评论区走 SDK `client.approval.v4.instanceComment.list`（资源名 instanceComment，不是 instance.comment；params 需 user_id_type=user_id + user_id=实例发起人 lark id）
+- 进度节点 comments 归集：task_id 精确匹配 → 同审批人任务时间区间 → 评论时间匹配已到达节点 → 兜底最后审批节点；审批意见与 timeline 按 user|content 去重

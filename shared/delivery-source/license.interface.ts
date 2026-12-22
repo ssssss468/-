@@ -82,6 +82,24 @@ export interface LicenseApprovalProgressTask {
   endTime: string | null;
 }
 
+export interface LicenseApprovalProgressCommentReply {
+  id: string;
+  userId: string;
+  name: string;
+  content: string;
+  createTime: string | null;
+}
+
+export interface LicenseApprovalProgressComment {
+  id: string;
+  userId: string;
+  name: string;
+  kind: 'approval' | 'comment';
+  content: string;
+  createTime: string | null;
+  replies: LicenseApprovalProgressCommentReply[];
+}
+
 export interface LicenseApprovalProgressNode {
   nodeId: string;
   name: string;
@@ -92,6 +110,7 @@ export interface LicenseApprovalProgressNode {
   endTime: string | null;
   tasks: LicenseApprovalProgressTask[];
   ccUsers: LicenseApprovalProgressPerson[];
+  comments: LicenseApprovalProgressComment[];
 }
 
 export interface LicenseApprovalProgress {

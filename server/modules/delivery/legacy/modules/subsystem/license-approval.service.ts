@@ -12,6 +12,7 @@ import { licenseAttachmentsError, licenseUploadPrefix, type LicenseAttachment } 
 import type {
   LicenseApprovalNodeStatus,
   LicenseApprovalProgress,
+  LicenseApprovalProgressComment,
   LicenseApprovalProgressNode,
   LicenseApprovalProgressTask,
   LicenseApprovalTaskStatus,
@@ -59,6 +60,37 @@ interface FeishuPreviewNode {
   end_cc_id_list?: string[];
 }
 
+interface FeishuApprovalComment {
+  id?: string;
+  user_id?: string;
+  comment?: string;
+  create_time?: string;
+}
+
+interface FeishuApprovalTimelineItem {
+  type?: string;
+  create_time?: string;
+  user_id?: string;
+  task_id?: string;
+  node_key?: string;
+  comment?: string;
+}
+
+interface FeishuInstanceCommentItem {
+  id?: string;
+  content?: string;
+  create_time?: string;
+  is_delete?: number;
+  commentator?: string;
+  replies?: Array<{
+    id?: string;
+    content?: string;
+    create_time?: string;
+    is_delete?: number;
+    commentator?: string;
+  }>;
+}
+
 interface FeishuInstanceProgressData {
   approval_code?: string;
   approval_name?: string;
@@ -68,6 +100,8 @@ interface FeishuInstanceProgressData {
   end_time?: string;
   status?: string;
   task_list?: FeishuApprovalTask[];
+  comment_list?: FeishuApprovalComment[];
+  timeline?: FeishuApprovalTimelineItem[];
 }
 
 export interface LicenseFormValues {
@@ -326,6 +360,22 @@ export class LicenseApprovalService {
         this.logger.warn(`读取飞书审批流程节点失败：apply=${applyId}`);
       }
     }
+    let instanceComments: FeishuInstanceCommentItem[] = [];
+    if (data.user_id) {
+      try {
+        const commentsResult = await callLarkJson<{ code?: number; data?: { comments?: FeishuInstanceCommentItem[] } }>(
+          { operation: 'approval.v4.instanceComment.list', requiredScopes: ['approval:instance:readonly'] },
+          (client) =>
+            client.approval.v4.instanceComment.list({
+              path: { instance_id: row.feishuInstanceCode as string },
+              params: { user_id_type: 'user_id', user_id: data.user_id as string, page_size: 100 },
+            }),
+        );
+        instanceComments = commentsResult.data?.comments ?? [];
+      } catch {
+        this.logger.warn(`读取飞书审批评论失败：apply=${applyId}`);
+      }
+    }
     const actualTasks = data.task_list ?? [];
     const larkIds: string[] = [];
     if (data.user_id) larkIds.push(data.user_id);
@@ -333,6 +383,12 @@ export class LicenseApprovalService {
     previewNodes.forEach((node) => {
       (node.user_id_list ?? []).forEach((id) => larkIds.push(id));
       (node.end_cc_id_list ?? []).forEach((id) => larkIds.push(id));
+    });
+    (data.comment_list ?? []).forEach((item) => { if (item.user_id) larkIds.push(item.user_id); });
+    (data.timeline ?? []).forEach((item) => { if (item.user_id) larkIds.push(item.user_id); });
+    instanceComments.forEach((item) => {
+      if (item.commentator) larkIds.push(item.commentator);
+      (item.replies ?? []).forEach((reply) => { if (reply.commentator) larkIds.push(reply.commentator); });
     });
     const names = await this.resolveLarkUserNames(larkIds);
     const displayName = (id: string): string => names.get(id) ?? id;
@@ -391,6 +447,7 @@ export class LicenseApprovalService {
             endTime: submitAt,
           }],
           ccUsers: [],
+          comments: [],
         };
       }
       if (nodeType === 'CC_NODE' || (name.includes('抄送') && !tasksByNode.has(nodeId))) {
@@ -405,6 +462,7 @@ export class LicenseApprovalService {
           endTime: null,
           tasks: [],
           ccUsers: ccIds.map((id) => ({ userId: id, name: displayName(id) })),
+          comments: [],
         };
       }
       if (name === '结束') {
@@ -418,6 +476,7 @@ export class LicenseApprovalService {
           endTime: toIso(data.end_time),
           tasks: [],
           ccUsers: [],
+          comments: [],
         };
       }
       const actual = tasksByNode.get(nodeId) ?? [];
@@ -439,6 +498,7 @@ export class LicenseApprovalService {
         ...withNodeTimes(nodeTasks),
         tasks: nodeTasks,
         ccUsers: [],
+        comments: [],
       };
     });
     const knownNodeIds = new Set(previewNodes.map((node) => node.node_id).filter(Boolean));
@@ -453,6 +513,7 @@ export class LicenseApprovalService {
         ...withNodeTimes(nodeTasks),
         tasks: nodeTasks,
         ccUsers: [],
+        comments: [],
       });
     }
     const pendingIndex = nodes.findIndex((node) => node.status === 'PENDING');
@@ -462,6 +523,101 @@ export class LicenseApprovalService {
       if (data.status === 'APPROVED') node.status = 'APPROVED';
       else if (pendingIndex >= 0 && index < pendingIndex) node.status = 'APPROVED';
       else if (rejectedIndex >= 0 && index < rejectedIndex) node.status = 'APPROVED';
+    });
+    const taskById = new Map<string, FeishuApprovalTask>();
+    actualTasks.forEach((task) => { if (task.id) taskById.set(task.id, task); });
+    const nodeIdForComment = (userId: string, createTime: string | null, taskId?: string): string => {
+      if (taskId) {
+        const taskNodeId = taskById.get(taskId)?.node_id;
+        if (taskNodeId) return taskNodeId;
+      }
+      const millis = createTime ? Date.parse(createTime) : NaN;
+      if (userId && Number.isFinite(millis)) {
+        const matched = actualTasks.find((task) => {
+          if (task.user_id !== userId || !task.node_id) return false;
+          const start = Number(task.start_time);
+          const end = Number(task.end_time);
+          return Number.isFinite(start) && start <= millis && (!Number.isFinite(end) || millis <= end + 60000);
+        });
+        if (matched?.node_id) return matched.node_id;
+      }
+      if (Number.isFinite(millis)) {
+        const reached = nodes.filter((node) => node.startTime && Date.parse(node.startTime) <= millis);
+        if (reached.length) return reached[reached.length - 1].nodeId;
+        const upcoming = nodes.find((node) => node.startTime && Date.parse(node.startTime) > millis);
+        if (upcoming) return upcoming.nodeId;
+      }
+      const fallback = [...nodes].reverse().find((node) => node.kind === 'approval') ?? nodes[0];
+      return fallback?.nodeId ?? '';
+    };
+    const nodeById = new Map(nodes.map((node) => [node.nodeId, node]));
+    const seenApprovalComments = new Set<string>();
+    const pushComment = (comment: LicenseApprovalProgressComment, nodeId: string): void => {
+      nodeById.get(nodeId)?.comments.push(comment);
+    };
+    (data.timeline ?? []).forEach((item, index) => {
+      const content = (item.comment ?? '').trim();
+      if (!content) return;
+      const userId = item.user_id ?? '';
+      const key = `${userId}|${content}`;
+      if (seenApprovalComments.has(key)) return;
+      seenApprovalComments.add(key);
+      const createTime = toIso(item.create_time);
+      pushComment({
+        id: `approval-timeline-${index}`,
+        userId,
+        name: displayName(userId),
+        kind: 'approval',
+        content,
+        createTime,
+        replies: [],
+      }, nodeIdForComment(userId, createTime, item.task_id));
+    });
+    (data.comment_list ?? []).forEach((item, index) => {
+      const content = (item.comment ?? '').trim();
+      if (!content) return;
+      const userId = item.user_id ?? '';
+      const key = `${userId}|${content}`;
+      if (seenApprovalComments.has(key)) return;
+      seenApprovalComments.add(key);
+      const createTime = toIso(item.create_time);
+      pushComment({
+        id: item.id ?? `approval-comment-${index}`,
+        userId,
+        name: displayName(userId),
+        kind: 'approval',
+        content,
+        createTime,
+        replies: [],
+      }, nodeIdForComment(userId, createTime));
+    });
+    instanceComments.forEach((item, index) => {
+      if (item.is_delete) return;
+      const content = (item.content ?? '').trim();
+      if (!content) return;
+      const userId = item.commentator ?? '';
+      const createTime = toIso(item.create_time);
+      const replies = (item.replies ?? [])
+        .filter((reply) => !reply.is_delete && (reply.content ?? '').trim())
+        .map((reply, replyIndex) => ({
+          id: reply.id ?? `instance-comment-reply-${index}-${replyIndex}`,
+          userId: reply.commentator ?? '',
+          name: displayName(reply.commentator ?? ''),
+          content: (reply.content ?? '').trim(),
+          createTime: toIso(reply.create_time),
+        }));
+      pushComment({
+        id: item.id ?? `instance-comment-${index}`,
+        userId,
+        name: displayName(userId),
+        kind: 'comment',
+        content,
+        createTime,
+        replies,
+      }, nodeIdForComment(userId, createTime));
+    });
+    nodes.forEach((node) => {
+      node.comments.sort((a, b) => (a.createTime ?? '').localeCompare(b.createTime ?? ''));
     });
     return {
       approvalName: data.approval_name ?? '',
