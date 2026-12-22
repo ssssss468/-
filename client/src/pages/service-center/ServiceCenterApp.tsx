@@ -73,7 +73,7 @@ export default function ServiceCenterApp() {
   const canOpenPage = location.pathname === '/delivery/licenses' ? delivery.data?.canManageLicenses === true :
     location.pathname === '/delivery/subsystems' ? delivery.data?.canManage === true :
     isGlobalDeliveryTicketPage ? delivery.data?.canManage === true :
-    location.pathname.startsWith('/delivery') ||
+    location.pathname === '/common-entries' || location.pathname.startsWith('/delivery') ||
     (location.pathname === '/permissions' ? managePermissions : current && allowed.includes(current));
   const home = [
     '/projects', '/work-archive', '/responsibilities', ...navigation.map((item) => item.to),
@@ -96,8 +96,8 @@ export default function ServiceCenterApp() {
               </SidebarGroup>
             )}
             {allowed.includes('responsibilities') && <NavLink to="/responsibilities" className="service-nav" aria-label="服务责任台账" title="服务责任台账"><ShieldCheck size={18}/><span>服务责任台账</span></NavLink>}
-            <SidebarGroup title="工单管理" icon={ClipboardList} active={location.pathname.startsWith('/work-archive') || location.pathname.startsWith('/delivery/tickets')}>
-              <NavLink to="/my-work-orders" className="service-nav" title="我的工单" aria-label="我的工单"><ClipboardList size={18}/><span>我的工单</span></NavLink>
+            <SidebarGroup title="工单管理" icon={ClipboardList} active={location.pathname === '/common-entries' || location.pathname.startsWith('/work-archive') || location.pathname.startsWith('/delivery/tickets')}>
+              <NavLink to="/common-entries" className="service-nav" title="常用入口" aria-label="常用入口"><Grid2X2 size={18}/><span>常用入口</span></NavLink>
               {delivery.data && <NavLink to={delivery.data.canManage ? '/delivery/tickets/delivery' : '/delivery/m'} className="service-nav" title="交付工单" aria-label="交付工单"><ClipboardList size={18}/><span>交付工单</span></NavLink>}
               {allowed.includes('workArchive') && <NavLink to="/work-archive" className="service-nav" title="售后工单" aria-label="售后工单"><ClipboardList size={18}/><span>售后工单</span></NavLink>}
             </SidebarGroup>

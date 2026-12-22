@@ -75,8 +75,8 @@ export class ErpContractService {
   ) {}
 
   /** 关键字搜索合同（合同号/项目名），透传分页。下拉展示 = docNo + title（合同号+工程项目）。 */
-  async search(keyword: string, page: number, pageSize: number) {
-    const data = await this.queryLedger(keyword, page, pageSize);
+  async search(keyword: string, page: number, pageSize: number, exactContractNo = false) {
+    const data = await this.queryLedger(keyword, page, pageSize, exactContractNo);
     const items: ErpContractItem[] = data.items
       .filter((row) => Boolean(row.crmContractNo) && /^\d+$/.test(row.id))
       .map((row) => ({
@@ -241,12 +241,15 @@ export class ErpContractService {
    * 工程项目名 F_ora_Assistant3 存辅助资料条目内码，批量到 BOS_ASSISTANTDATA_DETAIL 反查 FDATAVALUE。
    * keyword：AKE 开头按合同号前缀查，否则按项目名（辅助资料）反查内码集合过滤。
    */
-  private async queryLedger(keyword: string, page: number, pageSize: number): Promise<LedgerQueryResult> {
+  private async queryLedger(keyword: string, page: number, pageSize: number, exactContractNo: boolean): Promise<LedgerQueryResult> {
     const keywordTrimmed = keyword.trim();
     const filters: string[] = [
       `FBillNo like '${CONTRACT_K3CLOUD_SOURCE.docNoPrefix}%'`,
     ];
-    if (keywordTrimmed) {
+    if (exactContractNo) {
+      if (!/^AKE./i.test(keywordTrimmed) || keywordTrimmed.length > 200) return { items: [], total: 0 };
+      filters.push("FBillNo='" + keywordTrimmed.toUpperCase().replace(/'/g, "''") + "'");
+    } else if (keywordTrimmed) {
       const escaped = keywordTrimmed.replace(/'/g, "''");
       if (/^ake/i.test(keywordTrimmed)) {
         filters.push(`FBillNo like '${escaped}%'`);

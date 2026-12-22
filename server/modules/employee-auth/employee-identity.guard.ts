@@ -10,6 +10,8 @@ export const isFeishuContainer = (agent: string) => /(?:Lark|Feishu)\//i.test(ag
 export function employeeTaskApi(path: string, method: string) {
   if (/^\/api\/(?:employee-files|work-orders)(?:\/|$)/.test(path)) return true;
   if (/^\/api\/delivery-migrated\/(?:mobile-work|briefing|construction|debugging|acceptance|project-association|provider-assignment|maps)(?:\/|$)/.test(path)) return true;
+  if (method === 'GET' && /^\/api\/delivery-migrated\/delivery\/(?:project-manager|intake\/contracts(?:\/[^/]+\/create-context)?)$/.test(path)) return true;
+  if (method === 'POST' && ['/api/delivery-migrated/tickets/delivery/intake', '/api/delivery-migrated/delivery/intake/contracts/ensure'].includes(path)) return true;
   if (['GET', 'PUT'].includes(method) && /^\/api\/delivery-migrated\/delivery\/tickets\/[^/]+\/subsystem-association$/.test(path)) return true;
   return method === 'GET' && [
     '/api/service-center/metadata', '/api/delivery-migrated/access', '/api/delivery-migrated/delivery/map-config',

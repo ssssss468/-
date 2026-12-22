@@ -66,6 +66,12 @@ export class TicketFlowController {
     return this.ticketFlowService.createDelivery(dto, req.userContext.userId);
   }
 
+  @Post('delivery/intake')
+  async submitDeliveryIntake(@Body() dto: CreateDeliveryTicketDto, @Req() req: TicketOperatorRequest) {
+    const { id, ticketNo } = await this.ticketFlowService.createDelivery(dto, req.userContext.userId);
+    return { id, ticketNo };
+  }
+
   @Post('aftersales')
   @CanRole(['aiservice_admin','delivery_manager'])
   createAftersales(
