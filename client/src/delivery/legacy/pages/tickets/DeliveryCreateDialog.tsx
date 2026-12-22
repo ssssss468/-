@@ -68,10 +68,12 @@ interface PickProps {
   valueLabel?: string;
   children: ReactNode;
   disabled?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
-function Picker({ label, valueLabel, children, disabled }: PickProps) {
+function Picker({ label, valueLabel, children, disabled, open, onOpenChange }: PickProps) {
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -107,9 +109,11 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
   const [mapOpen, setMapOpen] = useState(false);
   useEffect(() => {
     if (!open) setMapOpen(false);
+    if (!open) setContractOpen(false);
   }, [open]);
   const [contractSearch, setContractSearch] = useState(''),
-    [contractPage, setContractPage] = useState(1);
+    [contractPage, setContractPage] = useState(1),
+    [contractOpen, setContractOpen] = useState(false);
   const [selectedContract, setSelectedContract] = useState<ErpContractItem | null>(null);
   /* 服务地址单字段识别状态：识别中、错误信息、已识别结果、序列号（忽略乱序返回）。 */
   const [resolving, setResolving] = useState(false),
@@ -362,6 +366,8 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                       <FormLabel>销售合同 *</FormLabel>
                       <Picker
                         label="销售合同"
+                        open={contractOpen}
+                        onOpenChange={setContractOpen}
                         valueLabel={
                           selectedContract
                             ? selectedContract.docNo + ' · ' + selectedContract.title
@@ -407,6 +413,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                                     ).data;
                                     if (!ensured.contractId) throw new Error(ensured.error || '合同同步失败，请重试');
                                     setSelectedContract(item);
+                                    setContractOpen(false);
                                     contextApplied.current = '';
                                     form.setValue('contractId', ensured.contractId, { shouldValidate: true });
                                     form.setValue('values.serviceMaterialCode', '');
