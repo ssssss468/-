@@ -451,6 +451,7 @@ export default function LicensePage() {
       />
       <Modal
         open={!!mode}
+        zIndex={40}
         title={mode + '软件授权申请'}
         className={mode === '进度' ? 'license-progress-modal' : undefined}
         width={960}
