@@ -88,6 +88,10 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   constructionChecklistUrl:fields.values.constructionChecklistUrl,
  });
  const [state,saves]=await Promise.all([this.state(id),this.saves(id)]);
+ if(!state.draft.files.constructionConfirmation?.length&&!state.receiptConfirmations?.length){
+  const saved= saves.at(-1)?.draft.files.constructionConfirmation;
+  if(saved?.length)state.draft.files.constructionConfirmation=saved;
+ }
  const canEdit=assignedActor&&!state.receiptAt&&!['closed','cancelled'].includes(row.status);
  if(state.returnPunch&&!state.visits.some(visit=>visit.returned?.at===state.returnPunch?.at)){
   let index=state.visits.length===1?0:-1;
@@ -414,7 +418,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    const photos=cmd.draft.files.constructionConfirmation??[];
    if(photos.length){
     if(doc.inspectionContext?.checklistStatus==='not_applicable')throw new BadRequestException('当前工单无需施工确认表');
-    const archived=[...(doc.saves??[]).flatMap(item=>item.draft.files.constructionConfirmation??[]),...(state.receiptConfirmations??[]).flatMap(item=>item.files)];
+    const archived=[...(state.receiptConfirmations??[]).flatMap(item=>item.files)];
     const paths=new Set(archived.map(file=>file.filePath));
     const urls=new Set(archived.map(file=>file.url.split(/[?#]/)[0]));
     for(const photo of photos){
@@ -443,14 +447,8 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    delete state.draft.files.constructionConfirmation;
   }
   if(cmd.action==='save'){
-   const confirmationFiles=state.draft.files.constructionConfirmation;
-   if(confirmationFiles?.length){
-    delete state.draft.files.constructionConfirmation;
-    state.done=state.done.filter(task=>task!=='inspection');
-   }
    try{
-
-    await this.persist(row,state,userId,actor!.id,'save',{}, {fields:debuggingSaveFields(doc,state.draft),confirmationFiles,summary:cmd.summary??'',name:actor!.name,inspectionFiles:doc.inspectionContext?.files,requestHash,requestId:cmd.requestId,requestRevision:cmd.revision});
+    await this.persist(row,state,userId,actor!.id,'save',{}, {fields:debuggingSaveFields(doc,state.draft),summary:cmd.summary??'',name:actor!.name,inspectionFiles:doc.inspectionContext?.files,requestHash,requestId:cmd.requestId,requestRevision:cmd.revision});
    }catch(error){
     if(error instanceof ConflictException && cmd.requestId){
      const latest=await this.get(id,userId,manager);

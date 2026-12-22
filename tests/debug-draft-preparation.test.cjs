@@ -59,7 +59,7 @@ test('parallel debugging appointment and preparation save remain available durin
     const saved = await f.send({ action: 'save', requestId: randomUUID(), summary: '施工审核期间准备调试', draft: preparation });
     assert.deepEqual(saved.saves[0].draft.files.constructionConfirmation, preparation.files.constructionConfirmation);
     assert.equal(saved.state.appointmentAt, now);
-    assert.deepEqual(saved.state.draft, draft);
+    assert.deepEqual(saved.state.draft, preparation);
     assert.equal(f.row.currentNode, 'construction');
     assert.equal(f.row.status, status);
     assert.equal(saved.state.visits.length, 0);
