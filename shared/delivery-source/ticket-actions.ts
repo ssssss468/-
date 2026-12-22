@@ -104,7 +104,7 @@ export function deliveryProviderButtons(
     constructionTransfer: management && !!row.needConstruction,
     debuggingTransfer: debuggingEnabled && (
       constructionGroup ||
-      (actor.manager && externalDebugging) ||
+      actor.manager ||
       (projectManager && !externalDebugging) ||
       internalDebugger
     ),
