@@ -52,3 +52,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-22 补充：软件授权申请创建新增「开放平台接口申请」类型（开发环境、项目合作模式、车场运营商名称、测试环境子系统名称/项目负责人、正式环境关联项目/子系统/软件类型/销售合同、开放平台申请资料申请文件链接），提交路由至开放平台接口申请审批流程；平台功能申请恢复服务单位填写并按平台功能审批定义读取申请功能选项与条件字段，付费支付服务同步客户私人账号字段。
 
 2026-12-22 补充：软件授权「申请通道」仅常规软件授权(0)/特批授权(1)（含历史隐藏分支4）且软件类型为 MQTT/嵌入式(2) 或 TCP对接三方系统(11) 时显示并校验（shared/delivery-source/license.interface.ts 的 licenseChannelsVisible）；平台功能申请走云车场通道，开放平台接口申请(3)不显示申请通道，授权结果按普通单文件登记。提交与授权结果办理共用该判断。
+
+2026-12-22 补充：新建交付工单（PC DeliveryCreateDialog、H5 mobile-delivery-home.html）选中销售合同后，服务地址默认填入 ERP 订单交货地点（金蝶 CRM_Contract.F_ora_Remarks1，经 erp-contract.service 写入合同 deliverySource.deliveryAddress，create-context 返回），并立即触发地址识别；用户可继续编辑或地图选址。项目关联页新建项目默认取工单服务地址，子系统创建默认取项目档案详细地址。

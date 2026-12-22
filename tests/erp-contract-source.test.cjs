@@ -56,7 +56,7 @@ function fixture({ values = ['1', '1', '2'], existing, responses, conflictInsert
   service.k3Call = async (_api, payload) => {
     const body = JSON.parse(payload.data);
     calls.push(body);
-    if (body.FormId === 'CRM_Contract') return responses ?? [[Number(recordId), docNo, '123', 'C', '456', '789', ...values]];
+    if (body.FormId === 'CRM_Contract') return responses ?? [[Number(recordId), docNo, '123', 'C', '456', '789', ...values, '佛山市高明区新城市场']];
     if (body.FormId === 'BOS_ASSISTANTDATA_DETAIL') return [['123', 'ERP真实项目']];
     if (body.FormId === 'BD_Saler') return [['456', 'ERP真实销售']];
     if (body.FormId === 'BD_Customer') return [['789', 'ERP真实客户']];
@@ -85,15 +85,18 @@ test('ensure只采信服务端真实ERP记录，保存原始三项并贯通无�
   assert.equal(row.needConstruction, false);
   assert.equal(row.debugMode, 'none');
   assert.equal(row.deliverySource.salesName, 'ERP真实销售');
+  assert.equal(row.deliverySource.deliveryAddress, '佛山市高明区新城市场');
   assert.equal(row.deliverySource.acceptanceRequirement, 'none');
   assert.deepEqual(Object.fromEntries(['constructionValue', 'debuggingValue', 'acceptanceValue']
     .map(key => [key, row.deliverySource.erpSource[key]])), { constructionValue: '1', debuggingValue: '1', acceptanceValue: '2' });
   assert.equal(row.deliverySource.erpSource.recordId, recordId);
   assert(state.calls[0].FieldKeys.includes('F_QWZE_Combo_8ls,F_QWZE_Combo_izf,F_QWZE_Combo_fmu'));
+  assert(state.calls[0].FieldKeys.includes('F_ora_Remarks1'));
   assert.match(state.calls[0].FilterString, /FDocumentStatus='C'/);
   const context = await state.fields.createContext(contractId);
   assert.equal(context.needConstruction, false);
   assert.equal(context.debugMode, 'none');
+  assert.equal(context.source.deliveryAddress, '佛山市高明区新城市场');
   const flow = new TicketFlowService({}, {
     runWithTicketNo: async (_kind, work) => work('SC-TEST'),
     writeLog: async () => {},

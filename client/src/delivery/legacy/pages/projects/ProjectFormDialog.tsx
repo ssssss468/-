@@ -125,13 +125,12 @@ const ProjectFormDialog = ({
     }
   }, [open, project, form]);
 
-  const customerId = form.watch('customerId');
-  const contacts = optionsQuery.data?.contacts ?? [];
-
-  const contactOptions = useMemo(() => {
-    if (!customerId) return contacts;
-    return contacts.filter((contact) => contact.customerId === customerId);
-  }, [contacts, customerId]);
+  const contactOptions = useMemo(
+    () => optionsQuery.data?.contacts ?? [],
+    [optionsQuery.data?.contacts],
+  );
+  const contactLabel = (contact: { name: string; phone?: string }): string =>
+    contact.phone ? `${contact.name}（${contact.phone}）` : contact.name;
 
   const customers = optionsQuery.data?.customers ?? [];
   const grids = optionsQuery.data?.grids ?? [];
@@ -172,7 +171,7 @@ const ProjectFormDialog = ({
         <DialogHeader>
           <DialogTitle>{isEdit ? '编辑项目' : '新建项目'}</DialogTitle>
           <DialogDescription>
-            项目编号由系统按 PRJ-年月-序号 自动生成，联系人可按所选客户过滤。
+            项目编号由系统按 PRJ-年月-序号 自动生成，联系人取自后台联系人档案。
           </DialogDescription>
         </DialogHeader>
 
@@ -273,14 +272,9 @@ const ProjectFormDialog = ({
                     <FormLabel>管理方客户</FormLabel>
                     <Select
                       value={field.value || SELECT_NONE}
-                      onValueChange={(value) => {
-                        const next = value === SELECT_NONE ? '' : value;
-                        field.onChange(next);
-                        if (next !== customerId) {
-                          form.setValue('managerContactId', '');
-                          form.setValue('siteContactId', '');
-                        }
-                      }}
+                      onValueChange={(value) =>
+                        field.onChange(value === SELECT_NONE ? '' : value)
+                      }
                     >
                       <FormControl>
                         <SelectTrigger onBlur={field.onBlur} ref={field.ref}>
@@ -355,7 +349,7 @@ const ProjectFormDialog = ({
                         <SelectItem value={SELECT_NONE}>暂不关联</SelectItem>
                         {contactOptions.map((contact) => (
                           <SelectItem key={contact.id} value={contact.id}>
-                            {`${contact.name}（${contact.phone}）`}
+                            {contactLabel(contact)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -386,7 +380,7 @@ const ProjectFormDialog = ({
                         <SelectItem value={SELECT_NONE}>暂不关联</SelectItem>
                         {contactOptions.map((contact) => (
                           <SelectItem key={contact.id} value={contact.id}>
-                            {`${contact.name}（${contact.phone}）`}
+                            {contactLabel(contact)}
                           </SelectItem>
                         ))}
                       </SelectContent>

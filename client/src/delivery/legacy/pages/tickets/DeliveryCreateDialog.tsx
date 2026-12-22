@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -97,6 +97,8 @@ interface ErpContractItem {
   approvalStatus: string;
   owner: string | null;
   salesName?: string | null;
+  /** ERP 订单交货地点（CRM_Contract.F_ora_Remarks1）。 */
+  deliveryAddress?: string | null;
 }
 
 export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
@@ -161,7 +163,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
    * 修改地址立即失效旧结果并清空行政区坐标；乱序响应按序列号丢弃。
    * 输入框保留用户原文（serviceAddress 不回写识别结果），识别只回填行政区与坐标。
    */
-  const resolveAddress = (rawAddress: string, immediate = false) => {
+  const resolveAddress = useCallback((rawAddress: string, immediate = false) => {
     const address = rawAddress.trim();
     if (resolveTimer.current) clearTimeout(resolveTimer.current);
     const request = ++resolveSequence.current;
@@ -196,7 +198,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     };
     if (immediate) void run();
     else resolveTimer.current = setTimeout(() => void run(), 600);
-  };
+  }, [form]);
   const selectLocation = (location: PickedLocation) => {
     if (resolveTimer.current) clearTimeout(resolveTimer.current);
     ++resolveSequence.current;
@@ -240,6 +242,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     retry: false,
   });
   const contextApplied = useRef('');
+  const autoAddress = useRef('');
   useEffect(() => {
     const data = context.data;
     if (!data || data.contractId !== contractId || contextApplied.current === data.contractId)
@@ -254,7 +257,17 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
       acceptanceRequirement: data.source.acceptanceRequirement,
     });
     form.setValue('projectId', '');
-  }, [context.data, contractId, form]);
+    const deliveryAddress = (data.source.deliveryAddress ?? '').trim();
+    if (deliveryAddress) {
+      autoAddress.current = deliveryAddress;
+      form.setValue('values.serviceAddress', deliveryAddress, { shouldDirty: true, shouldValidate: true });
+      resolveAddress(deliveryAddress, true);
+    } else if (autoAddress.current && (form.getValues('values.serviceAddress') ?? '').trim() === autoAddress.current) {
+      autoAddress.current = '';
+      form.setValue('values.serviceAddress', '', { shouldDirty: true });
+      resolveAddress('', true);
+    }
+  }, [context.data, contractId, form, resolveAddress]);
   type TextName =
     | 'values.parkingContact'
     | 'values.parkingContactPhone';

@@ -6,6 +6,7 @@ import { DeliveryPermissionService } from '../settings/delivery-permission.servi
 import { gridAddressCondition } from './grid-manager';
 import { DebugTaskNotificationService } from '../../../debug-task-notification.service';
 import { ConstructionTaskNotificationService } from '../../../construction-task-notification.service';
+import { ProviderContactDirectoryService } from '../../../provider-contact-directory.service';
 import { erpContractRequirementIssues } from '@shared/delivery-source/erp-contract-source';
 import { Optional } from '@nestjs/common';
 import { DeliveryDirectoryService } from '../../../directory.service';
@@ -76,6 +77,7 @@ export class DeliveryFieldsService {
     @Optional() private readonly readiness?: DebugReadinessService,
     @Optional() private readonly deliveryPermissions?: DeliveryPermissionService,
     @Optional() private readonly base?: DeliveryBaseReader,
+    @Optional() private readonly providerContacts?: ProviderContactDirectoryService,
   ) {}
 
   async context(id: string) {
@@ -385,11 +387,12 @@ export class DeliveryFieldsService {
     if (!state.canTransfer) throw new BadRequestException(state.reason || '当前施工阶段不可转派');
     if ((row.deliveryRevision ?? 0) !== revision)
       throw new ConflictException('工单已被其他人修改，请刷新后重试');
-    const [person] = await this.db.select().from(staff)
-      .where(eq(staff.id, staffId)).limit(1);
-    if (!person || person.status !== 'active')
-      throw new BadRequestException('请选择启用中的施工服务商');
+    const contacts = this.providerContacts;
+    if (!contacts)
+      throw new ServiceUnavailableException('服务商联系人校验暂不可用，请稍后重试');
+    const candidate = await contacts.resolveExternalStaff(staffId);
     await this.db.transaction(async tx => {
+      const person = await contacts.materializeExternalStaff(candidate, tx);
       const updated = await tx
         .update(ticket)
         .set({

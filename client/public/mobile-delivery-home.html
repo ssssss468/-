@@ -604,6 +604,7 @@ function mapErpContract(it){
     ctxLoaded: false,
     debugMode: '', needConstruction: false,
     projectName: it.title || '',
+    deliveryAddress: it.deliveryAddress || '',
     live: true, erp: true,
     contractId: '' /* ensure 落地后回填本地合同 UUID */
   };
@@ -647,6 +648,9 @@ function loadContractContext(c){
         $('fBuildReq').value = c.needConstruction ? '需施工' : '无需施工';
         $('fDebugReq').value = ({none:'无需调试',onsite:'需调试'})[c.debugMode] || '';
         if (s.salesUserId || s.salesName) setTriggerVal($('fSalesman'), s.salesName || c.salesman, true);
+        /* 服务地址默认 ERP 订单交货地点（列表已带出时不重复识别），用户可编辑 */
+        if (String(s.deliveryAddress || '').trim() && String(s.deliveryAddress || '').trim() !== state.autoAddress)
+          applyDefaultAddress(s.deliveryAddress);
       }
       /* 映射表：枚举 → 中文展示（与 PC 端 i2 映射一致） */
       var AR_MAP = {online:'线上验收', offline_customer:'线下验收-客户模板', offline_ours:'线下验收-我方模板', none:'无需验收'};
@@ -712,7 +716,7 @@ var clientCreateEntry = document.body.dataset.clientCreate === 'true';
 var listSequence = 0, listRequest = null, detailSequence = 0, detailRequest = null;
 
 var state = {
-  contract:null, sla:null,
+  contract:null, sla:null, autoAddress:'',
   province:null, city:null, district:null, town:'', resolved:null,
   /* 项目负责人：按省/市/区/镇街调 project-manager 接口匹配（与 PC 端一致，无网格员禁止提交） */
   manager:{ staffId:null, staffName:'' }, managerLoading:false, managerError:'',
@@ -1254,6 +1258,7 @@ function applyContract(c){
   /* 施工/调试要求只读：合同上下文返回前留空（与 PC 端一致，取空则展示空） */
   $('fBuildReq').value = ''; $('fDebugReq').value = '';
   $('constructionDates').hidden = true;
+  applyDefaultAddress(c.deliveryAddress);
   showToast('已选择合同，请补充现场信息');
   /* 实时合同：异步拉 create-context 补全 source（提交真实接口必需） */
   loadContractContext(c);
@@ -1275,14 +1280,27 @@ function clearResolvedAddress(){
   $('fAddressResolved').hidden = true;
   resetManager();
 }
-function resolveAddress(){
+/* 服务地址默认 ERP 订单交货地点，用户可编辑；无交货地点且未被用户改动时清空上次自动值 */
+function applyDefaultAddress(raw){
+  var deliveryAddress = String(raw || '').trim();
+  if (deliveryAddress) {
+    state.autoAddress = deliveryAddress;
+    $('fAddress').value = deliveryAddress;
+    resolveAddress(true);
+  } else if (state.autoAddress && $('fAddress').value.trim() === state.autoAddress) {
+    state.autoAddress = '';
+    $('fAddress').value = '';
+    resolveAddress(true);
+  }
+}
+function resolveAddress(immediate){
   var address = $('fAddress').value.trim();
   clearTimeout(resolveTimer);
   var seq = ++resolveSeq;
   clearResolvedAddress();
   setAddressError('');
   if (!address) return;
-  resolveTimer = setTimeout(function(){
+  var run = function(){
     var hint = $('fAddressResolved');
     hint.hidden = false; hint.textContent = '正在识别地址…';
     var base = MIAODA_APP_BASE; /* dev(vite) 与线上同挂 /app/app_17jva2s4uvj 前缀，统一走前缀 */
@@ -1305,15 +1323,17 @@ function resolveAddress(){
         hint.textContent = '';
         setAddressError(String(err && err.message || err) + ' 请修改地址后自动重新识别，或点击此提示重试。');
       });
-  }, 600);
+  };
+  if (immediate === true) run();
+  else resolveTimer = setTimeout(run, 600);
 }
-$('fAddress').addEventListener('input', resolveAddress);
+$('fAddress').addEventListener('input', function(){ resolveAddress(); });
 $('fAddressResolved').addEventListener('click', function(){
   /* 识别失败时点击提示行 = 重新识别 */
-  if ($('fAddressError') && !$('fAddressError').hidden) resolveAddress();
+  if ($('fAddressError') && !$('fAddressError').hidden) resolveAddress(true);
 });
 /* 重新识别按钮跟随错误提示显示 */
-$('fAddressError').addEventListener('click', resolveAddress);
+$('fAddressError').addEventListener('click', function(){ resolveAddress(true); });
 
 /* ---------- H5 地图选址：候选独立于业务表单，沿用 GCJ-02 与现有接口 ---------- */
 var addressMap = {open:false, session:0, seq:0, ready:false, busy:false, map:null, marker:null, selected:null, retry:null, timer:null};
@@ -1841,7 +1861,7 @@ window.addEventListener('pageshow',function(event){
 function resetForm(){
   clearTimeout(resolveTimer); ++resolveSeq; closeAddressMap();
   state.addressSource = 'text';
-  state.contract = null; state.sla = null;
+  state.contract = null; state.sla = null; state.autoAddress = '';
   state.province = null; state.city = null; state.district = null; state.town = ''; state.resolved = null;
   $('ticketForm').reset();
   setTriggerVal($('fContract'), ''); clearTrigger($('fContract'), '请选择销售合同');

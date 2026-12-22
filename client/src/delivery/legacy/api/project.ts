@@ -1,7 +1,7 @@
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 
+import type { ArchivePickerItem, ArchivePickerList } from '@shared/delivery-source/archive-options';
 import type {
-  Contact,
   Contract,
   Customer,
   Device,
@@ -92,11 +92,11 @@ export const listCustomerOptions = async (): Promise<Customer[]> => {
   return unwrapList<Customer>(response.data);
 };
 
-export const listContactOptions = async (): Promise<Contact[]> => {
-  const response = await axiosForBackend.get('/api/delivery-migrated/archive/contacts', {
-    params: { page: 1, pageSize: 100 },
-  });
-  return unwrapList<Contact>(response.data);
+export const listContactOptions = async (): Promise<ArchivePickerItem[]> => {
+  const response = await ensureOk<ArchivePickerList>(
+    await axiosForBackend.get('/api/delivery-migrated/delivery-archives/contacts'),
+  );
+  return Array.isArray(response?.items) ? response.items : [];
 };
 
 export const listGridOptions = async (): Promise<Grid[]> => {

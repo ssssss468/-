@@ -142,3 +142,15 @@
 - 现象：新增项目档案选好经销商与售后接单负责人后，报「项目指定接单负责人请选择一条有效档案」
 - 根因：staff 已切 PG（列表返回 dly_staff 的 uuid），但 project 仍存 Base 且 validateValues 只认 rec 记录 ID；下游 project-setup/service-center/grid-association-create 还按 base.get('staff') 回查
 - 修复：dly_staff.staff_no='BASE-'+Base recId 做双向桥接；PgDirectoryService.resolveStaffLinks 接受 uuid 或 rec 并返回 active/providerId/baseLinkId，service-center save 先把 staff 链接字段（项目指定接单负责人、服务商默认接单负责人）归一化成 Base rec 再校验写库，prepare/经销商与所属服务商校验统一查 PG（providerIdByLink 映射经销商 rec→PG provider uuid）；无 BASE- 映射的新建本地人员（STF-…）无法写入 Base 关联字段会明确报错
+
+## 新建交付工单服务地址默认 ERP 交货地点（2026-12-22）
+
+- 金蝶 CRM_Contract 交货地点字段是 `F_ora_Remarks1`（文本，表头字段，字段名不直观）；erp-contract.service 查询 FieldKeys 末尾追加，解析进 ErpContractItem.deliveryAddress 并写入合同 deliverySource.deliveryAddress（shared contractDeliverySourceSchema，旧数据默认 ''）
+- 新建工单默认链路：PC DeliveryCreateDialog / H5 mobile-delivery-home.html 选中合同后取 create-context.source.deliveryAddress（H5 列表 item 也带 deliveryAddress）填入服务地址并立即触发 geocode 识别，用户可编辑；H5 需用列表字段立即填，create-context 有 ctxLoaded 缓存切回同合同不会重拉
+- 其它服务地址入口：项目关联页新建项目默认取工单服务地址（已随）；子系统创建默认取项目档案详细地址；项目档案/软件授权无合同带出。高德对部分交货地点（如「佛山市高明区新城市场」）只识别到村庄级会提示定位过粗，需用户补充地址后重新识别
+
+## 施工转派校验改按 Base 服务商联系人（2026-12-22）
+
+- 现象：转派弹窗选得到 Base 启用联系人（如粤智建/江泽二），提交却报「请选择启用中的施工服务商」
+- 根因：下拉选项来自 Base 服务商档案（准入=通过）+ 服务商联系人（角色状态=启用），但 transferConstruction 只查 PG dly_staff 且要求 status=active，Base 联系人未物化到 PG 即被拒
+- 修复：抽出 ProviderContactDirectoryService（provider-assignment.service.ts 原方法，ProviderAssignmentService 保留转发），DeliveryFieldsService 注入 providerContacts；转派先 resolveExternalStaff（Base 联系人校验）再 materializeExternalStaff 物化到 PG dly_staff（staffNo=BASE-<联系人record_id>）后回填 constructionStaffId/handlerStaffId；TicketModule 注册新 service

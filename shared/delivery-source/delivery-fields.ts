@@ -27,6 +27,8 @@ const optionalTime = z
 export const contractDeliverySourceSchema = z
   .object({
     erpSource: erpContractSourceSchema.optional(),
+    /** ERP 订单交货地点（CRM_Contract.F_ora_Remarks1），新建工单服务地址默认值。 */
+    deliveryAddress: z.string().trim().max(500).default(''),
     salesUserId: z.string().trim().max(100).default(''),
     /** ERP 订单的销售员姓名（无平台账号，仅有姓名；展示优先于 salesUserId）。 */
     salesName: z.string().trim().max(100).default(''),
