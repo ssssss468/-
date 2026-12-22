@@ -92,3 +92,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-22 补充：取消「已有实际调试执行资料/历史调试执行记录」对关联锁定的限制——项目关联页（/delivery/associate/:id）的关联子系统在调试节点允许状态（或施工节点网格准备期）内即使已有调试执行资料也可调整，变更项目（/change）同步取消该限制（仍受 changePermission 与状态限制）。调整关联后调试草稿按当前关联子系统投影（shared/delivery-source/debug-template-state.ts 的 pruneRemovedSubsystemDraft，调试 get/command 过滤已移除子系统的 values/files 键），保存关联不会回退已开始工单的状态；运营/使用方（hasDebugExecutionRecord）锁定仍保留。
 
 2026-12-22 补充：常用入口页「交付」区块删除「外派人员交付工单入口」卡片（外派应用 app_17m3k7g91jy），保留本应用「交付工单入口」（app_17jva2s4uvj /delivery/m）。
+
+2026-12-22 补充：关联项目页（/delivery/associate/:id）统一为一个页面与一个底部提交按钮：未关联项目时标题为关联项目、按钮「确认关联并回填工单」走关联；已关联项目后标题为「变更项目」、按钮「确认变更项目」，页面上调整项目或子系统即按变更提交并同步工单标题/项目/地址/子系统及各页面缓存。不再常驻红色「新项目不能与当前项目相同」提示（改为未改动时的中性提示「选择其他项目或调整关联子系统后提交」），无变更权限时展示 changeLockedReason；运营/使用方有未保存修改时提示先保存。
