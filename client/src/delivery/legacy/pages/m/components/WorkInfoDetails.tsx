@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { briefingFile } from '../../../../BriefingFile';
 import { resolveConstructionBriefingFiles, resolveDebugBriefingFiles } from '@shared/delivery-source/delivery-fields';
 import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source/api.interface';
@@ -20,7 +21,7 @@ interface WorkDetails {
   context: { title: string; status: string; currentNode: DeliveryNode | null };
 }
 
-export default function WorkInfoDetails({ work, compact = false, showRecords = true }: { work: WorkDetails; compact?: boolean; showRecords?: boolean }) {
+export default function WorkInfoDetails({ work, compact = false, showRecords = true, allowProjectAction = false }: { work: WorkDetails; compact?: boolean; showRecords?: boolean; allowProjectAction?: boolean }) {
   const { info, context } = work;
   const constructionBriefings = resolveConstructionBriefingFiles({
     constructionProjectLists: info?.constructionProjectLists,
@@ -100,6 +101,13 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
             ...(info.debugExternal ? ['subsystems'] : []),
           ]}
             hideEmptyKeys={['contractNo', 'contractName', 'salesName', 'operatorInfo', 'serviceLevel', 'createdAt', 'plannedConstructionStart', 'plannedConstructionEnd', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName', 'constructionChecklist', 'constructionBriefing', 'debugBriefing', 'subsystems']} />
+          {allowProjectAction && !compact && (
+            <nav aria-label="项目关联操作" className="border-t pt-3">
+              <Link className="text-primary underline" to={`/delivery/associate/${work.id}`}>
+                {work.projectName ? '变更项目' : '关联项目'}
+              </Link>
+            </nav>
+          )}
         </div>
       ) : <dl className="divide-y">
         {displayedRows.map(([label, value]) => (

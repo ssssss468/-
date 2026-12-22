@@ -233,7 +233,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
      </article>)}
      {filtered.length>visibleList.length&&<Button variant="outline" className="w-full" disabled={query.isFetching} onClick={()=>setListLimit(n=>n+LIST_PAGE_SIZE)}>加载更多（已显示 {visibleList.length} / {filtered.length}）</Button>}
    </>}
-   {work&&<>{!info&&selected?.label.startsWith('协助调试')?<AssistWorkHoursPanel ticketId={work.id}/>:<>{info?<><WorkInfoDetails work={work} showRecords={false}/><Button asChild className="w-full"><Link to={workLink(work.id)}>查看任务</Link></Button></>:<>
+   {work&&<>{!info&&selected?.label.startsWith('协助调试')?<AssistWorkHoursPanel ticketId={work.id}/>:<>{info?<><WorkInfoDetails work={work} showRecords={false} allowProjectAction/><Button asChild className="w-full"><Link to={workLink(work.id)}>查看任务</Link></Button></>:<>
      <section className="work-summary space-y-1">
        {summary(work)}
        {work.tasks.length===0&&work.viewOnly&&<p className="text-sm text-muted-foreground">组内可见：仅可查看工单信息，办理面板仅对任务经办人开放</p>}
