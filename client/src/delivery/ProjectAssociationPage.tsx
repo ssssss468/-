@@ -9,7 +9,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
-import { Textarea } from '@/components/ui/textarea';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
   Card,
@@ -27,6 +26,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardList,
+  FolderKanban,
   RefreshCw,
   Users,
 } from 'lucide-react';
@@ -140,7 +140,7 @@ export default function ProjectAssociationPage() {
           uniqueMatch?: ProjectChoice | null;
         }>(api + '/' + id + '/projects', { params: { keyword, cursor } })
       ).data,
-    enabled: !!q.data?.canComplete || (q.data?.canChange === true && !!q.data?.projectName),
+    enabled: !!q.data?.canComplete,
     retry: false,
   });
   useEffect(() => {
@@ -204,12 +204,7 @@ export default function ProjectAssociationPage() {
   const operatorRequired = q.data?.operatorRequired === true;
   const operatorEditable = (q.data?.canComplete === true && operatorRequired) || canEditOperator;
   const showOperatorField = operatorEditable && (!detail.data?.parkingContactId || !savedOperator);
-  const changeMode = !!q.data?.projectName;
-  const changeEditable = changeMode && q.data?.canChange === true;
-  const projectEditable = q.data?.canComplete === true || changeEditable;
-  const reasonTrimmed = reason.trim();
-  const reasonValid = reasonTrimmed.length >= 1 && reasonTrimmed.length <= 500;
-  const sameProject = !!q.data?.job?.projectRecordId && !!choice && choice.id === q.data.job.projectRecordId;
+
   const saveOperator = async () => {
     if (!q.data || !canEditOperator || operatorSaving || sending.current) return;
     sending.current = true;
@@ -271,7 +266,7 @@ export default function ProjectAssociationPage() {
               <div className="flex min-w-0 flex-wrap items-center gap-2">
               <CardTitle className="min-w-0 text-xl leading-snug">
                 {q.data.gridAssociation
-                  ? operatorRequired ? '关联项目和调试准备' : '关联项目和子系统'
+                  ? operatorRequired ? '关联项目和调试准备' : '关联项目'
                   : '关联合同与项目'}
               </CardTitle>
               {!q.data.job ? (
@@ -299,24 +294,16 @@ export default function ProjectAssociationPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5 bg-background p-4 sm:p-6">
-            {changeEditable && (
-              <section aria-label="变更项目" className="rounded-xl border p-4 text-sm">
-                <Label htmlFor="project-change-reason">变更原因（必填，1–500字）</Label>
-                <Textarea id="project-change-reason" value={reason} maxLength={500}
-                  aria-invalid={reasonTouched && !reasonValid}
-                  placeholder="请填写本次项目变更原因"
-                  onChange={event => {
-                    setReason(event.target.value);
-                    setReasonTouched(true);
-                  }} />
-                {reasonTouched && !reasonValid && <p role="alert" className="text-destructive">请填写变更原因，最多500字。</p>}
-                {sameProject && <p role="alert" className="text-destructive">新项目不能与当前项目相同。</p>}
-              </section>
-            )}
-            {(q.data.projectName || projectEditable) && (
-              <section aria-label="项目名称" className="rounded-xl border border-primary/15 bg-primary/[0.025] p-4 sm:p-5">
+            {q.data.canComplete && (
+              <section aria-label="选择项目档案" className="rounded-xl border border-primary/15 bg-primary/[0.025] p-4 sm:p-5">
+                <SectionHeading
+                  icon={FolderKanban}
+                  title="项目档案"
+                  description="选择后将把项目和合同信息回填到当前交付工单。"
+                />
+                {q.data.canComplete && (
                 <div className="space-y-2">
-                {projectEditable && !!list.data?.suggestions?.length && (
+                {!!list.data?.suggestions?.length && (
                   <div aria-label="关联项目建议" className="space-y-2 rounded-lg border p-3">
                     <p className="text-sm font-medium">
                       {list.data.suggestions.length === 1 ? '服务地址匹配到一个项目，已默认选中，请确认。' : '服务地址匹配到多个项目，请选择。'}
@@ -330,18 +317,17 @@ export default function ProjectAssociationPage() {
                     ))}
                   </div>
                 )}
-                <Label aria-label="项目名称">项目名称</Label>
+                <Label aria-label="项目档案项目名称">项目名称</Label>
                 <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
                   <PopoverTrigger asChild>
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={!projectEditable}
                       className="h-auto min-h-11 w-full min-w-0 justify-between whitespace-normal text-left font-normal sm:min-h-9"
-                      aria-label="项目名称"
+                      aria-label="项目档案项目名称"
                     >
                       <span className="min-w-0 [overflow-wrap:anywhere]">
-                        {choice ? choice.name : '请选择关联项目'}
+                        {choice ? choice.name : '请选择项目档案中的项目'}
                       </span>
                       <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
                     </Button>
@@ -417,7 +403,7 @@ export default function ProjectAssociationPage() {
                   </PopoverContent>
                 </Popover>
                 {list.isError && <p role="alert">{getApiErrorMessage(list.error)}</p>}
-                {projectEditable && <div className="flex flex-wrap gap-2 pt-1">
+                <div className="flex flex-wrap gap-2 pt-1">
                   {q.data.gridAssociation ? (
                     <Button variant="outline" size="sm" disabled={busy || creating !== null}
                       onClick={() => setCreating('project')}>新建项目</Button>
@@ -430,8 +416,8 @@ export default function ProjectAssociationPage() {
                     <RefreshCw className="mr-1 h-3.5 w-3.5" />
                     刷新
                   </Button>
-                </div>}
-                {projectEditable && q.data.gridAssociation && creating === 'project' && (
+                </div>
+                {q.data.gridAssociation && creating === 'project' && (
                   <GridAssociationCreate key={`project-${id}`} ticketId={id!} revision={q.data.revision}
                     kind="project" serviceAddress={detail.data?.serviceAddress}
                     onCancel={() => setCreating(null)} onCreated={record => {
@@ -443,6 +429,7 @@ export default function ProjectAssociationPage() {
                     }} />
                 )}
                 </div>
+                )}
               </section>
             )}
             {showOperatorField && (
@@ -509,11 +496,11 @@ export default function ProjectAssociationPage() {
                 </p>
               </div>
             ) : null}
-            {q.data.job?.state === 'complete' && !changeEditable ? (
+            {q.data.job?.state === 'complete' ? (
               <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <p>
-                {q.data.gridAssociation ? '项目已自动回填工单，请继续核对并保存子系统关联。' : '已关联并自动回填工单。'}
+                {q.data.gridAssociation ? '项目已关联，项目下的正式子系统已自动关联到工单。' : '已关联并自动回填工单。'}
                 </p>
               </div>
             ) : q.data.job?.state === 'voided' ? null : q.data.job == null ? null : q.data.canComplete ? (
@@ -553,40 +540,7 @@ export default function ProjectAssociationPage() {
                   </p>
                 </div>
               </>
-            ) : changeEditable ? (
-              <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
-                <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9"
-                  disabled={!choice || sameProject || !reasonValid || busy || creating !== null}
-                  onClick={async () => {
-                    if (!choice || sameProject || !reasonValid || sending.current) return;
-                    sending.current = true;
-                    setBusy(true);
-                    setMessage('');
-                    try {
-                      await http.post(api + '/' + id + '/change', {
-                        projectRecordId: choice.id,
-                        revision: q.data.revision,
-                        reason: reasonTrimmed,
-                      });
-                      setMessage('项目已变更，工单资料已同步');
-                      await refreshAssociation();
-                    } catch (error) {
-                      const status = (error as { response?: { status?: number } }).response?.status;
-                      if (status === 409) {
-                        await refreshAssociation();
-                        setMessage('工单已更新，已读取最新资料并保留你的选择，请核对后重新提交。');
-                      } else {
-                        setMessage(getApiErrorMessage(error));
-                      }
-                    } finally {
-                      sending.current = false;
-                      setBusy(false);
-                    }
-                  }}>
-                  确认变更项目
-                </Button>
-                <p role="status" className="text-sm text-muted-foreground">{message}</p>
-              </div>
+
             ) : (
               <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
                 <Users className="h-4 w-4 shrink-0" />
