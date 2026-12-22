@@ -506,7 +506,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       (r?.status === 'pending_project' || (job.mode === 'grid-preparation' &&
         gridAssociationStatuses.includes(r?.status as typeof gridAssociationStatuses[number]))) &&
       ((await this.member(job, user)) ||
-      (job.mode === 'grid-preparation' && roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role))) ||
+      isManager ||
       await this.debugAssociationAccess(r, user));
     return {
       job,
