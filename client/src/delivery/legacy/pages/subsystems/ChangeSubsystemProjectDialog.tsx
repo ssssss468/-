@@ -104,6 +104,10 @@ export default function ChangeSubsystemProjectDialog({ record, open, onOpenChang
             <div className="space-y-2">
               <Label htmlFor="change-project-select">关联项目 *</Label>
               <Select value={projectId} disabled={change.isPending} onValueChange={value => {
+                if (value === '__create_project__') {
+                  if (canCreateProject) setCreatingProject(true);
+                  return;
+                }
                 const project = projects.find(item => item.id === value);
                 setProjectId(value);
                 setProjectName(project?.name || '');
@@ -112,6 +116,7 @@ export default function ChangeSubsystemProjectDialog({ record, open, onOpenChang
                 <SelectContent className="max-w-[calc(100vw-2rem)]">
                   {projectId && !projects.some(project => project.id === projectId) && <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" value={projectId}>{projectName || '当前关联项目'}</SelectItem>}
                   {projects.map(project => <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" key={project.id} value={project.id}>{project.name}{project.number ? ' · ' + project.number : ''}</SelectItem>)}
+                  {canCreateProject && <SelectItem className="min-h-11 font-medium text-primary" value="__create_project__"><Plus size={15} className="mr-1 inline" />新增项目</SelectItem>}
                 </SelectContent>
               </Select>
             </div>
@@ -129,7 +134,6 @@ export default function ChangeSubsystemProjectDialog({ record, open, onOpenChang
           </div>
         </div>
         <DialogFooter className="shrink-0 border-t bg-muted/20 px-5 py-4 sm:px-6 [&_button]:min-h-11">
-          {canCreateProject && <Button type="button" variant="outline" className="sm:mr-auto" disabled={change.isPending} onClick={() => setCreatingProject(true)}><Plus size={15} />创建项目</Button>}
           <Button variant="outline" disabled={change.isPending} onClick={() => changeOpen(false)}>取消</Button>
           <Button type="button" disabled={change.isPending || !projectId || projectId === currentProjectId} onClick={submit}>{change.isPending ? '正在变更…' : '确认变更项目'}</Button>
         </DialogFooter>

@@ -27,6 +27,7 @@ import {
   ChevronDown,
   ClipboardList,
   FolderKanban,
+  Plus,
   RefreshCw,
   Users,
   Wrench,
@@ -513,6 +514,21 @@ export default function ProjectAssociationPage() {
                         下一页
                       </Button>
                     </div>
+                    {projectEditable && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-9 w-full justify-center gap-1"
+                        disabled={busy || creating !== null}
+                        onClick={() => {
+                          setPickerOpen(false);
+                          setCreating('project');
+                        }}
+                      >
+                        <Plus className="h-4 w-4" />
+                        新增项目
+                      </Button>
+                    )}
                   </PopoverContent>
                 </Popover>
                 {changeMode && !changeEditable && q.data.changeLockedReason && (
@@ -520,8 +536,6 @@ export default function ProjectAssociationPage() {
                 )}
                 {projectEditable && (
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <Button variant="outline" size="sm" disabled={busy || creating !== null}
-                    onClick={() => setCreating('project')}>新建项目</Button>
                   <Button variant="outline" size="sm" onClick={() => void list.refetch()}>
                     <RefreshCw className="mr-1 h-3.5 w-3.5" />
                     刷新

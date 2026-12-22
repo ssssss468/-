@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronDown, LoaderCircle, Search } from 'lucide-react';
+import { Check, ChevronDown, LoaderCircle, Plus, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -15,6 +15,8 @@ interface ProjectSearchSelectProps {
   onKeywordChange: (keyword: string) => void;
   onSelect: (projectId: string) => void;
   onLoadMore?: () => void;
+  onCreate?: () => void;
+  createLabel?: string;
 }
 
 export default function ProjectSearchSelect({
@@ -27,6 +29,8 @@ export default function ProjectSearchSelect({
   onKeywordChange,
   onSelect,
   onLoadMore,
+  onCreate,
+  createLabel = '新增项目',
 }: ProjectSearchSelectProps) {
   const [open, setOpen] = useState(false);
   const label = currentLabel || '请选择关联项目';
@@ -96,6 +100,21 @@ export default function ProjectSearchSelect({
             onClick={() => onLoadMore?.()}
           >
             加载更多项目
+          </Button>
+        )}
+        {onCreate && (
+          <Button
+            type="button"
+            variant="outline"
+            className="mt-2 h-9 w-full justify-center gap-1"
+            disabled={disabled}
+            onClick={() => {
+              setOpen(false);
+              onCreate();
+            }}
+          >
+            <Plus className="h-4 w-4" />
+            {createLabel}
           </Button>
         )}
       </PopoverContent>

@@ -103,6 +103,8 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 
 2026-12-22 补充：PC 工单详情对已完成/已关闭/已取消工单仍保留服务商「转派」按钮（仅转派按钮，不显示施工审核/外部调试审核）：actionsFor 传入 includeEnded 计算交付角色可见性并只返回 construction:transfer/debugging:transfer；点击后弹窗展示不可派单原因（调试转派取 DebuggingTransferService.blockedReason，协助调试取 assistBlockedReason，施工转派由 delivery-fields.service constructionTransferState 返回「工单已完成/已关闭/已取消，不能转派施工服务商」并同步拦截实际转派）。H5 deliveryProviderButtons 默认仍隐藏结束工单按钮。
 
+2026-12-22 补充：项目/子系统/档案选择下拉的新增入口统一为下拉底部内嵌的「+ 新增项目 / 新增子系统 / 新增运营/使用方 / 新增联系人」按钮（全宽描边），不再在控件外单独放新建按钮：关联项目页项目下拉与子系统下拉（SubsystemAssociationPanel，工单详情子系统弹窗同步）、DeliveryArchivePicker（运营/使用方、联系人，关联页/工单编辑/新建工单同步）、子系统创建弹窗 ProjectSearchSelect、变更项目弹窗（SelectItem 特殊项）、软件授权申请关联项目下拉（antd dropdownRender）；列表页顶部新建项目/创建子系统按钮与项目联系人新增不受影响。
+
 2026-12-22 补充：关联项目页「关联子系统」不再要求网格准备任务（grid-preparation job）——子系统关联服务（subsystem-association.service.ts）在施工节点且状态为 pending_dispatch/pending_construction/pending_accept/accepted/appointed/in_progress/pending_internal_acceptance 时直接允许调整子系统与新建子系统（调试准备补齐路径可见选项），本单项目负责人与当前内部调试服务商在施工阶段也可编辑；验收节点、结束工单及其他状态仍锁定，提示「仅调试准备期或施工阶段允许调整子系统」。
 
 2026-12-22 补充：工单详情「资料与子系统」卡片标题右侧新增「关联子系统」按钮（DeliveryFieldsPanel 只读区 → DeliveryReadonlyFields/DeliveryReadonlyDetails 的 documentsAction），点击打开 SubsystemAssociationDialog 弹窗：复用 SubsystemAssociationPanel（选择本项目子系统、填写车位数/通道数、创建子系统 — 创建后自动加入候选并回填），点击「确定关联」调用 PUT /api/delivery-migrated/delivery/tickets/:id/subsystem-association 保存，成功后刷新 delivery-fields/ticket 等查询，页面「关联子系统」列表随新关联更新。SubsystemAssociationDocument 增加 projectRecordId（服务端 get/save 返回，弹窗用于新建子系统时向 SubsystemCreateDialog 传入项目档案并校验项目归属）；不可编辑时沿用服务端 canEdit/lockedReason 只读展示。

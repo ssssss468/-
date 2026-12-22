@@ -793,12 +793,22 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
         </div>}
         {!devEnvTest && <Form.Item name="pro_name" hidden><Input /></Form.Item>}
         {show.proNameTestEnv && input('pro_name', '子系统名称', false, true)}
-        {show.relatedProject && <div className="flex items-end gap-2">
-          <Form.Item name="related_project_id" label="关联项目" required className="mb-5 min-w-0 flex-1"
+        {show.relatedProject && (
+          <Form.Item name="related_project_id" label="关联项目" required className="mb-5 min-w-0"
             rules={[{ required: true, message: '请选择关联项目' }]}>
             <Select showSearch filterOption={false} loading={projectLoading}
               placeholder="搜索并选择关联项目"
               onOpenChange={open => { if (open && !projectOptions.length) void searchProjects(''); }}
+              dropdownRender={menu => (
+                <>
+                  {menu}
+                  <div className="p-1 pt-2">
+                    <Button block disabled={loading} onClick={() => setCreatingProject(true)}>
+                      <Plus size={14} />新增项目
+                    </Button>
+                  </div>
+                </>
+              )}
               onSearch={search => { setProjectSearch(search); void searchProjects(search); }}
               onPopupScroll={event => {
                 const element = event.currentTarget;
@@ -816,9 +826,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
                 })),
               ]} />
           </Form.Item>
-          <Button className="mb-5 shrink-0" disabled={loading}
-            onClick={() => setCreatingProject(true)}><Plus size={14} />创建项目</Button>
-        </div>}
+        )}
         {show.softwareSystem && <Form.Item name="software_system" label="软件系统" required
           rules={[{ required: true, message: '所选子系统缺少软件系统，请先编辑子系统补齐' }]}>
           <Select options={SOFTWARE_SYSTEM_OPTIONS.map(system => ({ label: system, value: system }))}
