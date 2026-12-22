@@ -249,7 +249,7 @@ function ProjectResourceListing({
                             <strong>{subsystemRecordIdentity(row)}</strong>
                             <small>{display(row, '软件系统')}</small>
                             <small>{display(row, '软件类型')}</small>
-                            {row.name && row.name !== row.values['子系统编号'] && <small>历史记录名称　{row.name}</small>}
+                            {row.name && row.name !== row.values['子系统编号'] && <small>子系统名称　{row.name}</small>}
                           </div>
                           <div role="cell" className="resource-code">
                             {display(row, '业务系统parkcode')}

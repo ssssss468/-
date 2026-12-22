@@ -99,7 +99,7 @@ export default function ChangeSubsystemProjectDialog({ record, open, onOpenChang
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
           <div className="space-y-4">
             <div className="space-y-1 rounded-md bg-muted/60 px-3 py-2 text-sm [overflow-wrap:anywhere]">
-              <p>子系统：{String(record?.values['子系统名称'] ?? '') || record?.name || '—'}</p>
+              <p>子系统名称：{String(record?.values['子系统名称'] ?? '') || record?.name || '—'}</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="change-project-select">关联项目 *</Label>

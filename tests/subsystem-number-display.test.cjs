@@ -53,7 +53,7 @@ test('整单和手机共用ParkCode展示同时保留编号、软件分类和历
     { id: 'base:recSecond', number: 'SYS-202612-000002', name: '历史名称',
       softwareSystem: '停车收费系统', systemSoftware: 'ACMS', parkcode: null },
   ] }));
-  for (const expected of ['SYS-202612-000001', 'SYS-202612-000002', '停车收费系统', 'ACMS', 'FORMAL-A', 'OLD-A', '待核实', '未取得', '历史记录名称']) {
+  for (const expected of ['SYS-202612-000001', 'SYS-202612-000002', '停车收费系统', 'ACMS', 'FORMAL-A', 'OLD-A', '待核实', '未取得', '子系统名称']) {
     assert.ok(html.includes(expected), expected);
   }
   assert.equal((html.match(/<li /g) ?? []).length, 2);
