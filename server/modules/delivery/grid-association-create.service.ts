@@ -17,6 +17,7 @@ import {
 } from '@shared/subsystem-management';
 import { callLarkJson } from '../../common/lark-openapi';
 import { BaseRepository } from '../service-center/base.repository';
+import { PgDirectoryService } from '../service-center/pg-directory.service';
 import { ProjectSetupService } from '../service-center/project-setup.service';
 import { SubsystemCreateService } from '../service-center/subsystem-create.service';
 import { projectAddressInfo } from '../service-center/subsystem-project';
@@ -38,6 +39,7 @@ export class GridAssociationCreateService {
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
     private readonly base: BaseRepository,
+    private readonly directory: PgDirectoryService,
     private readonly projectSetup: ProjectSetupService,
     private readonly association: ProjectAssociationService,
     private readonly subsystems: SubsystemAssociationService,
@@ -220,9 +222,11 @@ export class GridAssociationCreateService {
     await this.projectSetup.prepare(values, undefined, false);
     if (values['接单责任归属'] === '服务商负责') {
       const personId = ids(values['项目指定接单负责人'])[0], providerId = ids(values['售后负责经销商'])[0];
-      const person = personId ? await this.base.get('staff', personId) : undefined;
-      if (!person || text(person.fields['状态']) !== '在岗' || person.fields['演示数据'] === true ||
-        ids(person.fields['所属服务商']).length !== 1 || ids(person.fields['所属服务商'])[0] !== providerId)
+      const person = personId
+        ? (await this.directory.resolveStaffLinks([personId])).get(personId) : undefined;
+      const providerPgId: string | undefined = providerId
+        ? await this.directory.providerIdByLink(providerId) : undefined;
+      if (!person || !person.active || !providerPgId || person.providerId !== providerPgId)
         throw new BadRequestException('项目指定接单负责人必须是在岗且属于该经销商的人员');
     }
     if (ids(values['所属服务网格']).length !== 1 || !context.gridIds.includes(ids(values['所属服务网格'])[0]))

@@ -1,4 +1,5 @@
 import { licenseAttachmentsError, type LicenseAttachment } from './license-attachments';
+import { licenseChannelsVisible } from './license.interface';
 
 export interface LicenseAuthorizationChannel {
   id?: string;
@@ -34,7 +35,7 @@ export function licenseAuthorizationError(
   if (String(result.explain ?? '').length > 2000) return '授权说明不能超过2000字';
   if (String(result.activation_code ?? '').length > 4000) return '授权激活码过长';
   if (applyType === 2) return result.confirm_opened === true ? null : '请确认已完成本次申请的平台功能开通';
-  if (softwareType === 2 || softwareType === 11) {
+  if (licenseChannelsVisible(applyType, softwareType)) {
     const channels = result.channel_result;
     const original = requested.channel_result;
     if (!Array.isArray(original) || !original.length) return '原申请缺少通道，无法登记授权结果';

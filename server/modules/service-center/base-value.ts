@@ -45,6 +45,26 @@ export function ids(value: unknown): string[] {
     return [];
   });
 }
+const LINK_ID_PATTERN =
+  /^(rec[a-zA-Z0-9]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+export function linkIds(value: unknown): string[] {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    if ('link_record_ids' in value) return linkIds(value.link_record_ids);
+    if ('record_ids' in value) return linkIds(value.record_ids);
+  }
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item: unknown): string[] => {
+    if (typeof item === 'string' && LINK_ID_PATTERN.test(item)) return [item];
+    if (typeof item === 'object' && item !== null) {
+      if ('record_ids' in item && Array.isArray(item.record_ids))
+        return linkIds(item.record_ids);
+      if ('id' in item && typeof item.id === 'string') return [item.id];
+      if ('record_id' in item && typeof item.record_id === 'string')
+        return [item.record_id];
+    }
+    return [];
+  });
+}
 const dayFormat = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
 });

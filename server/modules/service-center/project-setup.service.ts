@@ -2,11 +2,15 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import { matchProjectGrid, type ProjectAddressResolution, type ProjectGridCandidate, type FieldValue } from '@shared/api.interface';
 import { resolveServiceAddress, hasAmbiguousPoi } from '../delivery/legacy/modules/ticket/amap-geocode';
 import { BaseRepository } from './base.repository';
+import { PgDirectoryService } from './pg-directory.service';
 import { ids, text, type BaseRow } from './base-value';
 
 @Injectable()
 export class ProjectSetupService {
-  constructor(private readonly base: BaseRepository) {}
+  constructor(
+    private readonly base: BaseRepository,
+    private readonly directory: PgDirectoryService,
+  ) {}
 
   async resolve(address: string, demo = false): Promise<ProjectAddressResolution> {
     if (typeof address !== 'string' || !address.trim() || address.length > 200)
@@ -65,10 +69,10 @@ export class ProjectSetupService {
         const designated = ids({ ...merged, ...values }['项目指定接单负责人']);
         if (designated.length > 1) throw new BadRequestException('项目只能指定一名接单人');
         if (designated.length) {
-          const person = await this.base.get('staff', designated[0]);
-          if (!person || text(person.fields['状态']) !== '在岗'
-            || (person.fields['演示数据'] === true) !== demo)
-            throw new BadRequestException('项目指定接单人不可用，请选择当前环境的在岗服务人员');
+          const resolved = await this.directory.resolveStaffLinks(designated.slice(0, 1));
+          const person = resolved.get(designated[0]);
+          if (!person || !person.active)
+            throw new BadRequestException('项目指定接单人不可用，请选择在岗服务人员');
         }
       } else {
         const dealers = ids(merged['售后负责经销商']);

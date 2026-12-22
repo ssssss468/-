@@ -210,6 +210,13 @@ export const LICENSE_STATUS_LABEL: Record<number, string> = {
 };
 
 /**
+ * 申请通道：仅常规软件授权(0)、特批授权(1)（含历史隐藏分支4）且软件为 MQTT/嵌入式(2) 或 TCP对接三方系统(11)。
+ * 平台功能申请走云车场通道，开放平台接口申请(3)独立入口无此字段。
+ */
+export const licenseChannelsVisible = (apply: number, software?: number | null) =>
+  [0, 1, 4].includes(apply) && [2, 11].includes(software ?? -1);
+
+/**
  * 9527 字段显隐精确谓词（逐条对照 app.js render 三元条件，不是推断）。
  * apply: 申请类型 id；software: 软件类型 id；expiry: 授权时间；brand: 设备品牌；devEnvTest: 开发环境==='测试环境'
  */
@@ -269,8 +276,8 @@ export function licenseVisibility(
     proUser: apply === 3 && devEnvTest,
     /** 车场运营商名称：apply=3 */
     operatorName: apply === 3,
-    /** 申请通道：apply != 2 && software∈{2,11} */
-    channels: apply !== 2 && [2, 11].includes(software ?? -1),
+    /** 申请通道：apply∈{0,1,4} && software∈{2,11} */
+    channels: licenseChannelsVisible(apply, software),
     /** 申请文件：apply != 3；apply=4 必传 */
     file: apply !== 3,
   };

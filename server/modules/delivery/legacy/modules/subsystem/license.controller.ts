@@ -17,7 +17,7 @@ import { licenseApply, licenseFlowLog, staff } from '../../database/schema';
 import { LicenseApprovalService } from './license-approval.service';
 import { LicenseParkCodeBackfillService } from './license-parkcode-backfill.service';
 import { licenseSubmissionError } from '@shared/delivery-source/license-validation';
-import { LICENSE_REG_TYPE_FALLBACK, LICENSE_SOFTWARE_TYPE_KNOWN } from '@shared/delivery-source/license.interface';
+import { LICENSE_REG_TYPE_FALLBACK, LICENSE_SOFTWARE_TYPE_KNOWN, licenseChannelsVisible } from '@shared/delivery-source/license.interface';
 import { licenseAttachmentsError, licenseUploadPrefix } from '@shared/delivery-source/license-attachments';
 import { LicenseSubsystemSourceService } from './license-subsystem-source.service';
 import { ListQueryDto } from '../../../../service-center/service-center.dto';
@@ -694,7 +694,7 @@ export class LicenseController {
     const userId = req.userContext.userId;
     const channels: LicenseAuthorizationChannel[] = [];
     let files: Awaited<ReturnType<LicenseFilesService['verify']>> = [];
-    if (row.applyTypeCode !== 2 && (row.softwareTypeCode === 2 || row.softwareTypeCode === 11)) {
+    if (licenseChannelsVisible(row.applyTypeCode, row.softwareTypeCode)) {
       for (const channel of body.channel_result as LicenseAuthorizationChannel[]) {
         channels.push({
           id: channel.id,
@@ -893,7 +893,7 @@ export class LicenseController {
     } else {
       payload = { ...payload, cloud_channel_ids: [], channel_rows: [], approval_channel_rows: [] };
     }
-    if (Number(body.apply_type) !== 2 && [2, 11].includes(Number(body.software_type))) {
+    if (licenseChannelsVisible(Number(body.apply_type), Number(body.software_type))) {
       if (!this.cloudChannels) throw new ConflictException('申请通道读取服务尚未就绪');
       if (!Array.isArray(body.channel_result) || !body.channel_result.length)
         throw new BadRequestException('请选择申请通道并填写MAC地址');

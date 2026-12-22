@@ -106,6 +106,9 @@
 - 调试客户评价不等待回单或状态：建单时 ticket-flow 调 DebuggingExecutionService.ensureCustomerToken 写初始调试快照（actionName 生成调试客户评价二维码），旧单由调试面板自动调用 command action='qr' 补齐；二维码支持复制
 - 客户页 /delivery/m/debugging-acceptance/:id/:token 复用施工评价字段（ConstructionCustomerEvaluation），confirmCustomer 存 debuggingState.customerEvaluation/customerAt；仅当 row.status=pending_customer_acceptance 且 receiptAt 已存在时推进审核/验收，提前评价会在回单后自动衔接，审核退回清空评价可重填
 - 准备态/关联锁定判断忽略仅 customerAt 或 done 仅含 acceptance 的调试快照
+- 坑1：ensureCustomerToken 事务里 `select pg_advisory_xact_lock(hashtext($1))` 返回 void，Drizzle/postgres.js 解析失败报 500（建单和生成二维码都会挂）；必须 `::text AS locked`（同子系统编号锁写法）
+- 坑2：调试客户评价 customer/:id/:token 曾挂在类级 @NeedLogin 的 DebuggingExecutionController 下，扫码未登录会 401；已拆出免登录 DebuggingCustomerController（同施工 ConstructionCustomerController），提交人微信/企业微信信息由 controller 从 userContext.extraInfo 提取
+- 建单不再按 debugMode 限制，所有交付工单创建即生成调试二维码 token
 
 ## 施工/调试/验收取消提交前限制与提交后锁定（2026-12-22）
 
@@ -130,5 +133,12 @@
 
 ## 软件授权申请表单字段（2026-12-22）
 
-- LicenseCreateForm：新增 software_system 与 software_type 联动；关联项目必选下拉（/subsystem-management/options）+ 创建项目 RecordEditor；子系统按 projectId 查 /software-licenses/subsystems；销售合同按项目名查 /delivery/erp-contracts；移除服务单位/ERP项目名显示，创建隐藏车场编码
-- 后端必填 related_project_id/software_system；常规/特批不再要求服务单位，平台功能申请(apply_type=2)保留服务单位必填；LicenseSubsystemSourceService 校验 subsystem 所属项目 = related_project_id
+- LicenseCreateForm：关联项目下拉取后台项目列表 /api/delivery-migrated/projects（keyword+page，pageSize=50 滚动加载，label=name · projectNo）；创建项目复用后台 ProjectFormDialog（onSaved 回传 Project），创建后插入下拉首位并自动选中
+- PG 项目 id(uuid) → Base 项目档案 record_id 映射：dly_service_project.source='target_base:recXXX' 或 projectNo='BASE-recXXX'（项目列表 API 返回的 source 被 PROJECT_SOURCES 收窄成 null，不能拿接口值判断）；LicenseSubsystemSourceService.linkedBaseProject 统一映射，list(projectId) 与 resolve(related_project_id) 都先转 Base rec id 再过滤/校验，无映射的后台新建项目返回空子系统
+- 后端必填 related_project_id/software_system；常规/特批不再要求服务单位，平台功能申请(apply_type=2)保留服务单位必填
+
+## 项目档案指定接单人报「请选择一条有效档案」（2026-12-22）
+
+- 现象：新增项目档案选好经销商与售后接单负责人后，报「项目指定接单负责人请选择一条有效档案」
+- 根因：staff 已切 PG（列表返回 dly_staff 的 uuid），但 project 仍存 Base 且 validateValues 只认 rec 记录 ID；下游 project-setup/service-center/grid-association-create 还按 base.get('staff') 回查
+- 修复：dly_staff.staff_no='BASE-'+Base recId 做双向桥接；PgDirectoryService.resolveStaffLinks 接受 uuid 或 rec 并返回 active/providerId/baseLinkId，service-center save 先把 staff 链接字段（项目指定接单负责人、服务商默认接单负责人）归一化成 Base rec 再校验写库，prepare/经销商与所属服务商校验统一查 PG（providerIdByLink 映射经销商 rec→PG provider uuid）；无 BASE- 映射的新建本地人员（STF-…）无法写入 Base 关联字段会明确报错

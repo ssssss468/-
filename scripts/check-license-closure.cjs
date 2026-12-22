@@ -49,6 +49,7 @@ async function main() {
   const openPlatform = { ...common, apply_type: 3, develop_environment: '正式环境（包含测试环境）',
     project_cooperation_mode: 1, operator_name: '受控运营商' };
   assert.equal(licenseSubmissionError(openPlatform), null);
+  assert.equal(licenseSubmissionError({ ...openPlatform, software_type: 11 }), null);
   assert.match(licenseSubmissionError({ ...openPlatform, develop_environment: '' }), /开发环境/);
   assert.match(licenseSubmissionError({ ...openPlatform, project_cooperation_mode: undefined }), /合作模式/);
   assert.match(licenseSubmissionError({ ...openPlatform, operator_name: '' }), /车场运营商/);

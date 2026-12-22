@@ -109,8 +109,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   await Promise.all([cache.invalidateQueries({queryKey:['ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-delivery-list']}),cache.invalidateQueries({queryKey:['m-tickets']}),cache.invalidateQueries({queryKey:['my-work']})]);if(!['appointment','qr'].includes(String(body.action)))toast.success(body.action==='save'?(body.endVisit?'已暂存，下次到访需重新填写出发、到场、签退、回到驻点时间':'进度已保存'):body.action==='task'?'当前任务已完成':body.action==='receipt'?'回单已提交':body.action==='temporary'?'暂存签退成功':body.action==='checkout'?'签退成功':body.action==='sign'?'已签到':body.action==='depart'?'已出发打卡':body.action==='return'?'已回到驻点':'操作成功');},onError:(e,body)=>{if(body.action==='sign'||body.action==='correctArrival'||body.action==='checkout'||body.action==='return')void query.refetch();if(body.action!=='appointment'&&body.action!=='qr')toast.error(getErrorMessage(e,'调试操作失败'));}});
  useEffect(()=>{
   if(!doc||!state||reviewAccess||state.customerToken||state.customerAt||qrAttempted.current||mutation.isPending)return;
-  const mode=normalizeDebugMode(doc.fields.debugMode);
-  if(mode!=='onsite')return;
   qrAttempted.current=true;
   mutation.mutate({action:'qr',revision:doc.revision});
  },[doc,state,reviewAccess,mutation.isPending]);
