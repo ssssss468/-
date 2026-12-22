@@ -173,8 +173,6 @@ export default function LicenseApprovalFields({ form, definition, loading, error
     <Form.Item name="approval_field_labels" hidden><ApprovalLabelMetadata /></Form.Item>
     {error && <Alert type="warning" message={error} className="mb-3" />}
     {loading && <p role="status">正在读取当前审批所需资料</p>}
-    {definition && supplements.length > 0 &&
-      <p className="mb-3 text-sm text-muted-foreground">{definition.approvalName}</p>}
     {definition?.warnings?.map((warning, index) => <Alert key={index} type="info" message={warning} className="mb-2" />)}
     <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
       {supplements.map(field => <ApprovalField key={field.id} field={field}
