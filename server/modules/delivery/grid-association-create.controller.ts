@@ -14,6 +14,12 @@ export class GridAssociationCreateController {
     return this.service.options(id, req.userContext.userId, req.userContext.roles || [], kind);
   }
 
+  @Get(':id/resolve-project-address')
+  @Header('Cache-Control', 'private, no-store')
+  resolveProjectAddress(@Param('id') id: string, @Query('address') address: string, @Req() req: Request) {
+    return this.service.resolveProjectAddress(id, address, req.userContext.userId, req.userContext.roles || []);
+  }
+
   @Post(':id/create-project')
   @Header('Cache-Control', 'private, no-store')
   project(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {

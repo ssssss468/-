@@ -26,7 +26,7 @@ import {
   DRIZZLE_DATABASE,
   type PostgresJsDatabase,
 } from '@lark-apaas/fullstack-nestjs-core';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { DeliveryBaseReader } from './base-reader.service';
@@ -48,6 +48,16 @@ import { staffForEmployee } from '../employee-auth/employee-actor';
 import { hasDebugExecution } from './debug-readiness.service';
 const CONFIG = 'delivery-project-associator',
   key = (id: string) => 'delivery-project-association:' + id;
+const normalizeAddress = (address: string): string =>
+  address.normalize('NFKC').replace(/[\s，,。.;；、]/g, '').toLowerCase();
+const addressMatches = (serviceAddress: string, projectAddress: string): boolean => {
+  if (!serviceAddress || !projectAddress) return false;
+  if (serviceAddress === projectAddress) return true;
+  const [shorter, longer] = serviceAddress.length <= projectAddress.length
+    ? [serviceAddress, projectAddress]
+    : [projectAddress, serviceAddress];
+  return shorter.length >= 4 && longer.includes(shorter);
+};
 const configSchema = z
   .object({
     userId: z.string().regex(/^\d+$/),
@@ -381,14 +391,50 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       .where(and(eq(serviceGrid.id, context.gridId), eq(serviceGrid.status, 'active')));
     return grid && /^BASE-rec[a-zA-Z0-9]+$/.test(grid.gridNo) ? [grid.gridNo.slice(5)] : [];
   }
+  private async userGridReferences(user: string): Promise<string[]> {
+    const [actor] = await this.db.select().from(staff)
+      .where(and(staffForEmployee(user), eq(staff.status, 'active'))).limit(1);
+    if (!actor) return [];
+    const ownerFilter = actor.gridId
+      ? or(eq(serviceGrid.staffId, actor.id), eq(serviceGrid.backupStaffId, actor.id), eq(serviceGrid.id, actor.gridId))
+      : or(eq(serviceGrid.staffId, actor.id), eq(serviceGrid.backupStaffId, actor.id));
+    const rows = await this.db.select({ gridNo: serviceGrid.gridNo }).from(serviceGrid)
+      .where(and(eq(serviceGrid.status, 'active'), ownerFilter));
+    return rows.map(row => row.gridNo)
+      .filter(no => /^BASE-rec[a-zA-Z0-9]+$/.test(no))
+      .map(no => no.slice(5));
+  }
+  private async ticketGridReferences(id: string): Promise<string[]> {
+    const [row] = await this.db.select({ gridId: ticket.gridId }).from(ticket)
+      .where(eq(ticket.id, id)).limit(1);
+    const [jobRecord] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, key(id)));
+    let jobGridId: string | undefined;
+    try {
+      jobGridId = jobRecord ? (JSON.parse(jobRecord.paramValue) as Job).gridId : undefined;
+    } catch {
+      jobGridId = undefined;
+    }
+    const gridId = jobGridId || row?.gridId;
+    if (!gridId) return [];
+    const [grid] = await this.db.select().from(serviceGrid)
+      .where(and(eq(serviceGrid.id, gridId), eq(serviceGrid.status, 'active')));
+    return grid && /^BASE-rec[a-zA-Z0-9]+$/.test(grid.gridNo) ? [grid.gridNo.slice(5)] : [];
+  }
+  /** 下拉与保存共用同一网格范围：管理员不限（null）；其余按本人负责网格，本人无网格时回退本单网格。 */
+  async scopeGridReferences(id: string, user: string, roles: string[] = []): Promise<string[] | null> {
+    if (roles.includes('aiservice_admin')) return null;
+    const own = await this.userGridReferences(user);
+    if (own.length) return own;
+    return this.ticketGridReferences(id);
+  }
   async assertGridProject(id: string, user: string, roles: string[], project: BaseRow) {
     const context = await this.authorizeGridTask(id, user, roles);
     if (roles.includes('aiservice_admin')) return context;
-    const references = await this.gridReferences(id, user, roles);
+    const references = (await this.scopeGridReferences(id, user, roles)) ?? [];
     const projectGrids = ids(project.fields['所属服务网格']);
     if (project.fields['演示数据'] === true || projectGrids.length !== 1 ||
       !references.includes(projectGrids[0]))
-      throw new ForbiddenException('只能关联本单网格内的正式项目');
+      throw new ForbiddenException('只能关联本人负责网格内的正式项目');
     return context;
   }
   async get(id: string, user: string, roles: string[]) {
@@ -653,7 +699,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
   async projects(id: string, user: string, roles: string[], keyword: string, cursor?: string) {
     const context = await this.get(id, user, roles);
     if (keyword.length > 200) throw new BadRequestException('搜索内容过长');
-    if (context.gridPreparation) {
+    const scopeReferences = await this.scopeGridReferences(id, user, roles);
+    if (context.gridPreparation || scopeReferences === null || scopeReferences.length > 0) {
       const isAdmin = roles.includes('aiservice_admin');
       if (isAdmin) {
         if (cursor && !/^all:\d+$/.test(cursor)) throw new BadRequestException('项目分页参数无效，请重新查询');
@@ -673,9 +720,10 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         } while (next);
         const mapped = all.map(project => ({ id: project.record_id!, name: text(project.fields['项目名称']),
           address: text(project.fields['详细地址']) }));
-        const normalize = (address: string) => address.normalize('NFKC').replace(/[\s，,。.;；、]/g, '').toLowerCase();
-        const serviceAddress = normalize(context.serviceAddress);
-        const suggestions = serviceAddress ? mapped.filter(project => normalize(project.address) === serviceAddress) : [];
+        const serviceAddress = normalizeAddress(context.serviceAddress ?? '');
+        const suggestions = serviceAddress
+          ? mapped.filter(project => addressMatches(serviceAddress, normalizeAddress(project.address)))
+          : [];
         const filtered = mapped.filter(project => project.name.toLowerCase().includes(keyword.trim().toLowerCase()));
         const offset = cursor ? Number(cursor.slice(4)) : 0;
         return {
@@ -686,7 +734,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           uniqueMatch: suggestions.length === 1 ? suggestions[0] : null,
         };
       }
-      const references = await this.gridReferences(id, user, roles);
+      const references = scopeReferences ?? [];
       if (cursor && !/^grid:\d+$/.test(cursor)) throw new BadRequestException('项目分页参数无效，请重新查询');
       const all: BaseRow[] = [];
       let next: string | undefined;
@@ -714,9 +762,10 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       }
       const mapped = all.map(project => ({ id: project.record_id!, name: text(project.fields['项目名称']),
         address: text(project.fields['详细地址']) }));
-      const normalize = (address: string) => address.normalize('NFKC').replace(/[\s，,。.;；、]/g, '').toLowerCase();
-      const serviceAddress = normalize(context.serviceAddress);
-      const suggestions = serviceAddress ? mapped.filter(project => normalize(project.address) === serviceAddress) : [];
+      const serviceAddress = normalizeAddress(context.serviceAddress ?? '');
+      const suggestions = serviceAddress
+        ? mapped.filter(project => addressMatches(serviceAddress, normalizeAddress(project.address)))
+        : [];
       const filtered = mapped.filter(project => project.name.toLowerCase().includes(keyword.trim().toLowerCase()));
       const offset = cursor ? Number(cursor.slice(5)) : 0;
       return { items: filtered.slice(offset, offset + 30), next: offset + 30 < filtered.length ? 'grid:' + (offset + 30) : null,
@@ -735,13 +784,21 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       cursor,
       30,
     );
+    const items = (page.items ?? []).map((r) => ({
+      id: r.record_id,
+      name: text(r.fields['项目名称']),
+      address: text(r.fields['详细地址']),
+    }));
+    const serviceAddress = normalizeAddress(context.serviceAddress ?? '');
+    const suggestions = serviceAddress
+      ? items.filter(project => addressMatches(serviceAddress, normalizeAddress(project.address)))
+      : [];
     return {
-      items: (page.items ?? []).map((r) => ({
-        id: r.record_id,
-        name: text(r.fields['项目名称']),
-        address: text(r.fields['详细地址']),
-      })),
+      items,
       next: page.has_more ? page.page_token : null,
+      suggestions,
+      suggestedProjectId: suggestions.length === 1 ? suggestions[0].id : null,
+      uniqueMatch: suggestions.length === 1 ? suggestions[0] : null,
     };
   }
   async notify(id: string, operator: string) {
@@ -905,7 +962,15 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const [project] = await this.base.batchGet('projects', [p.data.projectRecordId]);
     if (!project || !text(project.fields['项目名称']))
       throw new BadRequestException('项目档案不存在，请重新选择');
-    if (job.mode === 'grid-preparation') await this.assertGridProject(id, user, roles, project);
+    if (job.mode === 'grid-preparation') {
+      await this.assertGridProject(id, user, roles, project);
+    } else {
+      const references = await this.scopeGridReferences(id, user, roles);
+      const projectGrids = ids(project.fields['所属服务网格']);
+      if (references !== null && references.length > 0 &&
+        (project.fields['演示数据'] === true || projectGrids.length !== 1 || !references.includes(projectGrids[0])))
+        throw new ForbiddenException('只能关联本人负责网格内的正式项目');
+    }
     const hash = createHash('sha256')
         .update('delivery:projects:' + p.data.projectRecordId)
         .digest('hex'),
@@ -1082,6 +1147,11 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const [project] = await this.base.batchGet('projects', [body.data.projectRecordId]);
     const projectName = text(project?.fields['项目名称']);
     if (!project || !projectName) throw new BadRequestException('项目档案不存在，请重新选择');
+    const scopeReferences = await this.scopeGridReferences(id, user, roles);
+    const projectGrids = ids(project.fields['所属服务网格']);
+    if (scopeReferences !== null && scopeReferences.length > 0 &&
+      (project.fields['演示数据'] === true || projectGrids.length !== 1 || !scopeReferences.includes(projectGrids[0])))
+      throw new ForbiddenException('只能关联本人负责网格内的正式项目');
     const [currentProject] = await this.db.select().from(serviceProject)
       .where(eq(serviceProject.id, before.projectId));
     if (currentProject?.source === 'target_base:' + body.data.projectRecordId) {
