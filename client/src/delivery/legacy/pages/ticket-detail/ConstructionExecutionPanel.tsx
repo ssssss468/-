@@ -3,7 +3,7 @@ import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
 import { CheckinAction } from './CheckinAction';
 import { ArrivalRecord } from './ArrivalRecord';
 import { useExecutionGuard, type ExecutionGuard } from './useExecutionGuard';
-import {constructionNodeComplete} from '@shared/delivery-source/task-submit-validation';
+import {constructionMissingItems,constructionSubmitErrors,constructionNodeComplete} from '@shared/delivery-source/task-submit-validation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -26,6 +26,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@client/src/de
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { isImageAttachment, TicketAttachment } from './TicketAttachment';
 import { formatDateTime } from '../tickets/format';
+import { SubmissionFeedback, type SubmissionIssue } from './SubmissionFeedback';
 import AppointmentStep from './AppointmentStep';
 import { NodeCompletionStatus } from './NodeCompletionStatus';
 import { ConstructionSaveHistory } from './ConstructionSaveHistory';
@@ -73,7 +74,8 @@ export default function ConstructionExecutionPanel({
     [draft, setDraft] = useState<ConstructionDraft | null>(null),
     [dirty, setDirty] = useState(false),
     [qr, setQr] = useState(''),
-    [qrOpen, setQrOpen] = useState(false);
+    [qrOpen, setQrOpen] = useState(false),
+    [submitMissing, setSubmitMissing] = useState<SubmissionIssue[]>([]);
 
   const doc = query.data,
     signed = Boolean(doc?.state.signIn ? !(doc.state.signIn.longitude===0&&doc.state.signIn.latitude===0) : ticket.checkinAt),
@@ -186,6 +188,16 @@ export default function ConstructionExecutionPanel({
   const busy = mutation.isPending || upload.isPending;
   useExecutionGuard(dirty, busy, onGuardChange);
   const panel = useRef<HTMLElement>(null);
+  function jump(next: ConstructionStep, key?: string) {
+    setStage(next);
+    requestAnimationFrame(() => {
+      const target = key
+        ? Array.from(panel.current?.querySelectorAll<HTMLElement>('[data-missing]') ?? []).find(el => el.dataset.missing === key)
+        : panel.current?.querySelector<HTMLElement>('nav');
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'start' });
+    });
+  }
   const update = (next: ConstructionDraft) => {
     setDraft(next);
     setDirty(true);
@@ -210,6 +222,16 @@ export default function ConstructionExecutionPanel({
     );
   function saveMaterials(action: 'save'|'submit') {
     if (saving.current || busy || locked || !doc || !draft) return;
+    if (action === 'submit') {
+      const issues: SubmissionIssue[] = [];
+      if (!doc.appointmentAt) issues.push({ label: '预约上门时间', go: () => jump('appointment') });
+      if (!signed) issues.push({ label: '现场签到', go: () => jump('sign') });
+      for (const label of constructionSubmitErrors(doc, draft)) {
+        const item = constructionMissingItems(doc.requirements, draft).find(item => item.label === label);
+        issues.push({ label, go: () => jump(item?.stage ?? 'execution', item?.key) });
+      }
+      if (issues.length) { setSubmitMissing(issues); return; }
+    }
     saving.current = true;
     mutation.mutate({ action, revision: doc.revision, draft });
   }
@@ -404,6 +426,7 @@ export default function ConstructionExecutionPanel({
           </Button>
         </div>
       </footer>}
+      <SubmissionFeedback title="施工任务" issues={submitMissing} close={() => setSubmitMissing([])} />
       {stage === 'customer' ? qrBlock : null}
       <Dialog open={qrOpen} onOpenChange={setQrOpen}>
         <DialogContent>

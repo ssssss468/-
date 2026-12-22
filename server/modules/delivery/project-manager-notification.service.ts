@@ -76,7 +76,8 @@ export class ProjectManagerNotificationService implements OnModuleInit, OnModule
     if (!claimed.length) return;
     try {
       const [row] = await this.db.select().from(ticket).where(eq(ticket.id, job.ticketId));
-      if (!row || ['completed', 'closed', 'cancelled'].includes(row.status)) throw new Error('工单已结束，项目负责人进度通知取消');
+      if (!row) throw new Error('工单不存在，项目负责人进度通知取消');
+      if (['completed', 'closed', 'cancelled'].includes(row.status) && job.event !== 'construction-customer-confirmed') throw new Error('工单已结束，项目负责人进度通知取消');
       const managerId = readDeliveryFieldValues(row.deliveryFields).projectManagerStaffId;
       if (!managerId) throw new Error('项目负责人未填写，进度通知待重试');
       const [person] = await this.db.select().from(staff).where(eq(staff.id, managerId));
