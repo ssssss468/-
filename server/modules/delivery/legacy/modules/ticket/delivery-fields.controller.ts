@@ -191,17 +191,20 @@ export class DeliveryFieldsController {
     if (!canRead) throw new ForbiddenException('无权查看本工单服务商信息');
     if (row.ticketType !== 'delivery') return [];
     const external = await isExternalDebugTicketById(this.db, id);
+    const ended = ['completed', 'closed', 'cancelled'].includes(row.status);
     const buttons = deliveryProviderButtons(
       { ...row, ticketType: row.ticketType },
       { manager, internal, staffId, permissions: perms },
       external,
+      ended,
     );
     const actions: string[] = [];
-    if (buttons.constructionReview) actions.push('construction:review');
-    if (buttons.externalDebugReview) actions.push('debugging:review');
+    if (!ended) {
+      if (buttons.constructionReview) actions.push('construction:review');
+      if (buttons.externalDebugReview) actions.push('debugging:review');
+    }
     if (buttons.constructionTransfer) actions.push('construction:transfer');
-    const pcDebugTransfer = manager && row.dispatchMode !== 'none' &&
-      !['completed', 'closed', 'cancelled'].includes(row.status);
+    const pcDebugTransfer = manager && row.dispatchMode !== 'none' && !ended;
     if (buttons.debuggingTransfer || pcDebugTransfer) actions.push('debugging:transfer');
     return actions;
   }
