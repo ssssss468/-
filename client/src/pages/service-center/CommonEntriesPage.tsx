@@ -1,6 +1,7 @@
 import { ExternalLink, Link2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 const main = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj';
 const external = 'https://m9odojouw5.feishuapp.com/app/app_17m3k7g91jy';
@@ -79,9 +80,9 @@ export default function CommonEntriesPage() {
               </dl>
               <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
                 <Button asChild size="sm">
-                  <a href={entry.url} target="_blank" rel="noopener noreferrer" aria-label={'打开' + entry.title}>
+                  <UniversalLink to={entry.url} target="_blank" rel="noopener noreferrer" aria-label={'打开' + entry.title}>
                     <ExternalLink size={15} aria-hidden="true" />打开入口
-                  </a>
+                  </UniversalLink>
                 </Button>
                 <Button type="button" size="sm" variant="outline" aria-label={'复制' + entry.title + '链接'}
                   onClick={() => void copyLink(entry.url)}>
