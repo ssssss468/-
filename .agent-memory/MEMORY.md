@@ -133,5 +133,6 @@
 
 ## 软件授权申请表单字段（2026-12-22）
 
-- LicenseCreateForm：新增 software_system 与 software_type 联动；关联项目必选下拉（/subsystem-management/options）+ 创建项目 RecordEditor；子系统按 projectId 查 /software-licenses/subsystems；销售合同按项目名查 /delivery/erp-contracts；移除服务单位/ERP项目名显示，创建隐藏车场编码
-- 后端必填 related_project_id/software_system；常规/特批不再要求服务单位，平台功能申请(apply_type=2)保留服务单位必填；LicenseSubsystemSourceService 校验 subsystem 所属项目 = related_project_id
+- LicenseCreateForm：关联项目下拉取后台项目列表 /api/delivery-migrated/projects（keyword+page，pageSize=50 滚动加载，label=name · projectNo）；创建项目复用后台 ProjectFormDialog（onSaved 回传 Project），创建后插入下拉首位并自动选中
+- PG 项目 id(uuid) → Base 项目档案 record_id 映射：dly_service_project.source='target_base:recXXX' 或 projectNo='BASE-recXXX'（项目列表 API 返回的 source 被 PROJECT_SOURCES 收窄成 null，不能拿接口值判断）；LicenseSubsystemSourceService.linkedBaseProject 统一映射，list(projectId) 与 resolve(related_project_id) 都先转 Base rec id 再过滤/校验，无映射的后台新建项目返回空子系统
+- 后端必填 related_project_id/software_system；常规/特批不再要求服务单位，平台功能申请(apply_type=2)保留服务单位必填
