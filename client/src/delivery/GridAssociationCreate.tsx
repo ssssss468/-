@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { getApiErrorMessage } from '@/lib/api-error';
 import SubsystemCreateDialog from './legacy/pages/subsystems/SubsystemCreateDialog';
 
@@ -160,44 +161,52 @@ function GridProjectCreate({ ticketId, revision, projectRecordId, serviceAddress
     }
   };
   const locked = busy || attempted;
-  return <section className="space-y-4 rounded-md border p-4" aria-label="新建正式项目">
-    <h2 className="font-medium">新建正式项目</h2>
-    <p className="text-sm text-muted-foreground">创建后自动选中正式档案，提交时保存工单关联。</p>
-    {options.isError && <div role="alert" className="space-y-2 text-sm">
-      <p>{getApiErrorMessage(options.error)}</p>
-      <Button variant="outline" onClick={() => void options.refetch()}>重试读取创建资料</Button>
-    </div>}
-    <div className="space-y-1">
-      <Label htmlFor="grid-create-name">项目名称 *</Label>
-      <Input id="grid-create-name" value={name} maxLength={200} disabled={locked} onChange={event => setName(event.target.value)} />
-    </div>
-      <div className="space-y-1"><Label htmlFor="grid-create-address">详细地址 *</Label>
-        <Textarea id="grid-create-address" value={address} maxLength={200} disabled={locked} onChange={event => setAddress(event.target.value)} />
-        <p className="text-xs text-muted-foreground">保存时自动识别地址与网格，仅允许本单网格范围。</p>
+  return <Dialog open onOpenChange={open => { if (!open && !busy) onCancel(); }}>
+    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogHeader>
+        <DialogTitle>新建正式项目</DialogTitle>
+        <DialogDescription>创建后自动选中正式档案，提交时保存工单关联。</DialogDescription>
+      </DialogHeader>
+      <div className="space-y-4">
+        {options.isError && <div role="alert" className="space-y-2 text-sm">
+          <p>{getApiErrorMessage(options.error)}</p>
+          <Button variant="outline" onClick={() => void options.refetch()}>重试读取创建资料</Button>
+        </div>}
+        <div className="space-y-1">
+          <Label htmlFor="grid-create-name">项目名称 *</Label>
+          <Input id="grid-create-name" value={name} maxLength={200} disabled={locked} onChange={event => setName(event.target.value)} />
+        </div>
+        <div className="space-y-1"><Label htmlFor="grid-create-address">详细地址 *</Label>
+          <Textarea id="grid-create-address" value={address} maxLength={200} disabled={locked} onChange={event => setAddress(event.target.value)} />
+          <p className="text-xs text-muted-foreground">保存时自动识别地址与网格，仅允许本单网格范围。</p>
+        </div>
+        <div className="space-y-1"><Label htmlFor="grid-create-owner">售后责任归属 *</Label>
+          <select id="grid-create-owner" className={inputClass} value={owner} disabled={locked} onChange={event => {
+            setOwner(event.target.value as typeof owner); setProvider(''); setPerson('');
+          }}><option value="我方网格负责">总部负责</option><option value="服务商负责">经销商负责</option></select>
+        </div>
+        {owner === '服务商负责' && <div className="space-y-1"><Label htmlFor="grid-create-provider">负责售后的经销商 *</Label>
+          <select id="grid-create-provider" className={inputClass} value={provider} disabled={locked || !options.data} onChange={event => {
+            setProvider(event.target.value); setPerson('');
+          }}><option value="">请选择经销商</option>{options.data?.providers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+        </div>}
+        <div className="space-y-1"><Label htmlFor="grid-create-person">项目指定接单负责人{owner === '服务商负责' ? ' *' : '（选填）'}</Label>
+          <select id="grid-create-person" className={inputClass} value={person} disabled={locked || !options.data} onChange={event => setPerson(event.target.value)}>
+            <option value="">跟随默认负责人</option>{options.data?.staff.filter(item => owner !== '服务商负责' || item.providerIds.includes(provider))
+              .map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </div>
+        <div className="space-y-1"><Label htmlFor="grid-create-remark">备注（选填）</Label>
+          <Textarea id="grid-create-remark" value={remark} maxLength={2000} disabled={locked} onChange={event => setRemark(event.target.value)} />
+        </div>
+        {attempted && !busy && <p className="text-xs text-muted-foreground">已发起创建，请求及表单已保留，关闭或刷新后会继续恢复同一次请求。可用相同内容重试恢复结果；如需改资料，请先核实本次创建结果。</p>}
+        {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
       </div>
-      <div className="space-y-1"><Label htmlFor="grid-create-owner">售后责任归属 *</Label>
-        <select id="grid-create-owner" className={inputClass} value={owner} disabled={locked} onChange={event => {
-          setOwner(event.target.value as typeof owner); setProvider(''); setPerson('');
-        }}><option value="我方网格负责">总部负责</option><option value="服务商负责">经销商负责</option></select>
-      </div>
-      {owner === '服务商负责' && <div className="space-y-1"><Label htmlFor="grid-create-provider">负责售后的经销商 *</Label>
-        <select id="grid-create-provider" className={inputClass} value={provider} disabled={locked || !options.data} onChange={event => {
-          setProvider(event.target.value); setPerson('');
-        }}><option value="">请选择经销商</option>{options.data?.providers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
-      </div>}
-      <div className="space-y-1"><Label htmlFor="grid-create-person">项目指定接单负责人{owner === '服务商负责' ? ' *' : '（选填）'}</Label>
-        <select id="grid-create-person" className={inputClass} value={person} disabled={locked || !options.data} onChange={event => setPerson(event.target.value)}>
-          <option value="">跟随默认负责人</option>{options.data?.staff.filter(item => owner !== '服务商负责' || item.providerIds.includes(provider))
-            .map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-      </div>
-    <div className="space-y-1"><Label htmlFor="grid-create-remark">备注（选填）</Label>
-      <Textarea id="grid-create-remark" value={remark} maxLength={2000} disabled={locked} onChange={event => setRemark(event.target.value)} />
-    </div>
-    {attempted && !busy && <p className="text-xs text-muted-foreground">已发起创建，请求及表单已保留，关闭或刷新后会继续恢复同一次请求。可用相同内容重试恢复结果；如需改资料，请先核实本次创建结果。</p>}
-    {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
-    <div className="flex flex-wrap gap-2"><Button onClick={() => void save()} disabled={busy || !options.data}>
-      {busy ? '正在创建…' : attempted ? '重试并恢复创建结果' : '创建并选择'}</Button>
-      <Button variant="outline" onClick={onCancel} disabled={busy}>{attempted ? '关闭并保留已创建档案' : '取消'}</Button></div>
-  </section>;
+      <DialogFooter>
+        <Button variant="outline" onClick={onCancel} disabled={busy}>{attempted ? '关闭并保留已创建档案' : '取消'}</Button>
+        <Button onClick={() => void save()} disabled={busy || !options.data}>
+          {busy ? '正在创建…' : attempted ? '重试并恢复创建结果' : '创建并选择'}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
 }

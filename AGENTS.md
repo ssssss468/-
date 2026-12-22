@@ -86,3 +86,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-22 补充：常用入口页「交付」区块新增「交付工单入口」卡片，链接为 https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m（外部服务商分享入口，外部账号不显示创建工单）。
 
 2026-12-22 补充：H5「我的任务」调试派单按钮与 PC 统一——管理员（aiservice_admin/delivery_manager）在内部调试工单也显示调试派单；shared/delivery-source/ticket-actions.ts 的 deliveryProviderButtons 中管理员条件不再限于外派调试工单（非结束工单且 dispatchMode != none）。
+
+2026-12-22 补充：关联项目页「新建项目」改为弹窗填写（GridAssociationCreate 的 GridProjectCreate 用 Dialog 渲染，字段与创建/恢复逻辑不变）；其余新建项目入口（项目列表/项目详情/子系统管理/软件授权申请/子系统关联）均为弹窗（ProjectFormDialog、RecordEditor、SubsystemCreateDialog），无需一并修改。
