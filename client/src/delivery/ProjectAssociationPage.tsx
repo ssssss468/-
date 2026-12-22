@@ -508,26 +508,6 @@ export default function ProjectAssociationPage() {
                     '该工单已删除或已离开待关联项目状态，此任务不再办理。'}
                 </p>
               </div>
-            ) : q.data.job?.card === 'failed' && q.data.job.state === 'pending' && q.data.canRetry ? (
-              <div
-                role="alert"
-                className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700"
-              >
-                <p className="font-medium">飞书卡片未发送成功，关联任务已保留。</p>
-                <p>{q.data.job.cardError}</p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    void http
-                      .post(api + '/' + id + '/notify')
-                      .then(() => q.refetch())
-                      .catch((e) => setMessage(getApiErrorMessage(e)))
-                  }
-                >
-                  重试发送卡片
-                </Button>
-              </div>
             ) : null}
             {q.data.job?.state === 'complete' && !changeEditable ? (
               <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
