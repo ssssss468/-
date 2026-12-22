@@ -402,15 +402,21 @@ function DeliveryFieldsForm({
                     <table className="w-full text-sm">
                       <thead className="bg-muted/40">
                         <tr>
-                          <th className="p-3 text-left font-medium">服务物料编码</th>
-                          <th className="p-3 text-left font-medium">物料清单</th>
+                          <th className="p-3 text-left font-medium">产品类型</th>
+                          <th className="p-3 text-left font-medium">物料编码</th>
+                          <th className="p-3 text-left font-medium">物料名称</th>
+                          <th className="p-3 text-left font-medium">规格型号</th>
+                          <th className="p-3 text-left font-medium">销售数量</th>
                         </tr>
                       </thead>
                       <tbody>
                         {document.materialRows.map((row, index) => (
                           <tr key={index} className="border-t">
+                            <td className="p-3">{row.productType || '—'}</td>
                             <td className="p-3">{row.serviceMaterialCode || '—'}</td>
-                            <td className="whitespace-pre-wrap p-3">{row.materialList}</td>
+                            <td className="whitespace-pre-wrap p-3">{row.materialList || '—'}</td>
+                            <td className="p-3">{row.specification || '—'}</td>
+                            <td className="p-3">{row.quantity === null || row.quantity === undefined ? '—' : row.quantity}</td>
                           </tr>
                         ))}
                       </tbody>

@@ -62,3 +62,7 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-22 补充：软件授权申请「进度」弹窗展示飞书审批完整流程节点：后端 LicenseApprovalService.progressNodes 调用 approval.v4.instance.get（task_list 状态/时间）与 approval.v4.instance.preview（按 approval_code+form+user_id 预览全部节点及审批人 user_id_list/end_cc_id_list），并把飞书 user_id 经 AuthNPaasService.getBatchMiaodaUserIds 转妙搭 ID 后用 listUsersByIds 回填姓名；返回 LicenseApprovalProgressNode[]（提交/审批/抄送/结束，节点状态、审批人状态与到达/审批时间）。前端 LicenseApprovalProgress 组件用 Steps 渲染各节点及审批人、时间；飞书节点读取为空时回退本地 dly_license_flow_log 时间线。
 
 2026-12-22 补充：权限配置「新建自定义角色」可同时配置交付工单权限；自定义角色 ID 在 read/write 掩码后增加 3 位十六进制交付权限掩码（aiservice_custom_<r>_<w>_<d>_<suffix>，兼容旧的两位段 ID），deliveryPermissionsForRole 解析该掩码参与交付权限判定；内置交付角色交付权限固定只读。
+
+2026-12-22 补充：交付工单「物料清单」改为从 ERP 销售合同合同明细分录（CRM_Contract/FCRMContractEntry）取数：产品类型 FRowType（Standard/Parent/Son/Service → 标准产品/套件父项/套件子项/服务）、物料编码 FMaterialId.FNumber、物料名称 FMaterialId.FName、规格型号 FMaterialId.FSpecification、销售数量 FQty。erp-contract.service.ensureLocal 同步合同时写入 dly_contract.delivery_source.materialRows（materialOrderNo 置空），工单建单快照复制合同来源；delivery-fields.service 读取时若工单快照无物料则回退读合同行 delivery_source.materialRows，旧工单在合同重新同步后可显示。materialRows 行结构扩展 productType/specification/quantity（保留 serviceMaterialCode=物料编码、materialList=物料名称兼容旧校验），PC 只读详情/工单详情、手机详情与 mobile-delivery-home.html 均展示五列（产品类型、物料编码、物料名称、规格型号、销售数量）。
+
+2026-12-22 补充：调试「暂存」不再把已上传的施工确认表从草稿中归档移除（否则暂存后现场核查节点回落为未完成、提交回单被拦「本次施工确认表图片」），仅提交回单时归档到 receiptConfirmations；重复图片校验只对比历次回单归档图片；读取历史工单时若草稿无确认表且尚未提交回单，回填最近一次暂存中的确认表。

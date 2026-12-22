@@ -13,10 +13,19 @@ export interface DeliveryDetailField {
   value: string;
   items?: DeliveryDetailItem[];
 }
+export interface DeliveryMaterialRow {
+  /** 物料编码 */
+  serviceMaterialCode: string;
+  /** 物料名称 */
+  materialList: string;
+  productType?: string;
+  specification?: string;
+  quantity?: number | null;
+}
 export interface DeliveryReadonlyDetails {
   version: 1;
   sections: { key: string; title: string; fields: DeliveryDetailField[] }[];
-  materialRows: { serviceMaterialCode: string; materialList: string }[];
+  materialRows: DeliveryMaterialRow[];
 }
 export interface DeliveryDetailSummary {
   ticketNo?: string; title?: string; createdAt?: string | Date | null;
@@ -130,6 +139,9 @@ export function buildDeliveryReadonlyDetails(d: DeliveryFieldDocument, summary: 
       .filter(section => section.fields.length > 0)
       .sort((left, right) => ['base', 'providers', 'summary', 'service', 'documents'].indexOf(left.key) -
       ['base', 'providers', 'summary', 'service', 'documents'].indexOf(right.key)),
-    materialRows: d.materialRows.map(({ serviceMaterialCode, materialList }) => ({ serviceMaterialCode, materialList })),
+    materialRows: d.materialRows.map(({ serviceMaterialCode, materialList, productType, specification, quantity }) => ({
+      serviceMaterialCode, materialList, productType: productType ?? '',
+      specification: specification ?? '', quantity: quantity ?? null,
+    })),
   };
 }

@@ -504,7 +504,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   <Dialog open={deviceDialog!==null} onOpenChange={open=>{if(!open&&!deviceBusy)setDeviceDialog(null);}}>
    <DialogContent>
     <DialogTitle>{deviceDialog==='scan'?'整机扫码':'手动录入设备'}</DialogTitle>
-    <DialogDescription>{deviceDialog==='scan'?'扫描设备二维码后，将产品唯一编码填入下方确认绑定。':'填写设备产品唯一编码，系统会查询设备档案并绑定到当前项目。'}</DialogDescription>
+    <DialogDescription>{deviceDialog==='scan'?'扫描设备二维码后，将产品唯一编码填入下方确认绑定。':'填写设备产品唯一编码，系统会直接绑定到当前项目。'}</DialogDescription>
     {deviceDialog==='scan'&&<video ref={scanVideo} muted playsInline className="max-h-56 w-full rounded-lg bg-black" aria-label="设备二维码扫描预览"/>}
     <Input autoFocus value={deviceSn} placeholder="产品唯一编码 / 设备 SN" disabled={deviceBusy} onChange={e=>setDeviceSn(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')void bindProjectDevice();}} />
     <div className="flex gap-2"><Button variant="outline" className="flex-1" disabled={deviceBusy} onClick={()=>setDeviceDialog(null)}>取消</Button><Button className="flex-1" disabled={deviceBusy||!deviceSn.trim()} onClick={()=>void bindProjectDevice()}>{deviceBusy?'处理中…':'确认绑定'}</Button></div>

@@ -1040,7 +1040,9 @@ function validateReadonlyDetails(details){
       fieldKeys.add(field.key);
     });
   });
-  if(details.materialRows.some(function(row){return !record(row) || !text(row.serviceMaterialCode) || !text(row.materialList);})) invalid();
+  if(details.materialRows.some(function(row){return !record(row) || !text(row.serviceMaterialCode) || !text(row.materialList) ||
+    (row.productType!==undefined && !text(row.productType)) || (row.specification!==undefined && !text(row.specification)) ||
+    (row.quantity!==undefined && row.quantity!==null && typeof row.quantity!=='number');})) invalid();
   return details;
 }
 function detailWebLink(value){
@@ -1106,8 +1108,11 @@ function renderTicketDetail(t,doc){
   if(!details.materialRows.length) materials.append(element('p','dt-v','—'));
   details.materialRows.forEach(function(material){
     var item=element('div','dt-material');
-    item.append(row('服务物料编码',element('div','dt-v',material.serviceMaterialCode || '—')),
-      row('物料清单',element('div','dt-v',material.materialList || '—')));
+    item.append(row('产品类型',element('div','dt-v',material.productType || '—')),
+      row('物料编码',element('div','dt-v',material.serviceMaterialCode || '—')),
+      row('物料名称',element('div','dt-v',material.materialList || '—')),
+      row('规格型号',element('div','dt-v',material.specification || '—')),
+      row('销售数量',element('div','dt-v',material.quantity===null || material.quantity===undefined ? '—' : String(material.quantity))));
     materials.append(item);
   });
   fragment.append(materials);
