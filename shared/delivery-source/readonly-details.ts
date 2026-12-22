@@ -120,7 +120,7 @@ export function buildDeliveryReadonlyDetails(d: DeliveryFieldDocument, summary: 
       ] },
       { key: 'documents', title: '资料与子系统', fields: [
         { key: 'subsystems', label: '关联子系统', value: d.subsystems.length ? '' : '—',
-          items: d.subsystems.map(s => ({ text: `${subsystemIdentity(s)}${s.softwareSystem || s.systemSoftware ? '\n' + [s.softwareSystem, s.systemSoftware].filter(Boolean).join(' · ') : ''}${s.name && s.name !== s.number ? '\n历史记录名称：' + s.name : ''}${s.channelCount ? '\n通道数：' + s.channelCount : ''}\n正式ParkCode：${s.parkcode || '未取得'}${s.sourceParkcode ? '\n来源ParkCode（待核实）：' + s.sourceParkcode : ''}` })) },
+          items: d.subsystems.map(s => ({ text: `${subsystemIdentity(s)}${s.softwareSystem || s.systemSoftware ? '\n' + [s.softwareSystem, s.systemSoftware].filter(Boolean).join(' · ') : ''}${s.name && s.name !== s.number ? '\n子系统名称：' + s.name : ''}${s.channelCount ? '\n通道数：' + s.channelCount : ''}\n正式ParkCode：${s.parkcode || '未取得'}${s.sourceParkcode ? '\n来源ParkCode（待核实）：' + s.sourceParkcode : ''}` })) },
         file('constructionChecklist', '施工清单', '', v.constructionChecklistUrl),
         files('constructionBriefing', '施工交底资料', resolveConstructionBriefingFiles(v), d.needConstruction === false ? '无需施工' : '—'),
         files('debugBriefing', '调试交底资料', resolveDebugBriefingFiles(v), d.debugMode === 'none' ? '无需调试' : '—'),

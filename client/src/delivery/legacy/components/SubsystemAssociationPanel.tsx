@@ -1,227 +1,307 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import { Button } from '@client/src/components/ui/button';
-import { getErrorMessage } from '../utils/api-error';
-import type { ExecutionGuard } from '../pages/ticket-detail/useExecutionGuard';
-import { useExecutionGuard } from '../pages/ticket-detail/useExecutionGuard';
-import type { SubsystemAssociationDocument, AssociationSubsystem } from './subsystem-association-contract';
+import { ChevronDown, Plus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Skeleton } from '@/components/ui/skeleton';
+import { getApiErrorMessage } from '@/lib/api-error';
 import { subsystemIdentity } from '@shared/subsystem-display';
+import type { GridCreatedRecord } from '@shared/grid-association-create';
+import type { SubsystemAssociationDocument, AssociationSubsystem } from './subsystem-association-contract';
+import { GridAssociationCreate } from '../../GridAssociationCreate';
 
-const sameIds = (a: string[], b: string[]) =>
-  a.length === b.length && a.every(id => b.includes(id));
+export interface SubsystemSelectionState {
+  ids: string[];
+  dirty: boolean;
+  candidateCount: number;
+  loading: boolean;
+  channelCount: string;
+  channelCountValid: boolean;
+  channelCountRequired: boolean;
+}
+
+function createdItem(record: GridCreatedRecord): AssociationSubsystem {
+  return {
+    id: record.id,
+    name: record.number || record.name,
+    number: record.number,
+    softwareSystem: record.softwareSystem || '',
+    systemSoftware: record.softwareType || '',
+    parkcode: record.parkcode ?? null,
+    sourceParkcode: null,
+    productType: '',
+    projectId: '',
+    contractId: '',
+    createdAt: new Date().toISOString(),
+    authorizationTime: null,
+    carparkCount: null,
+    channelCount: null,
+    address: null,
+  };
+}
+
+const requiresChannelCount = (item: AssociationSubsystem | undefined) =>
+  (item?.softwareSystem || item?.productType) === '停车收费系统';
 
 export default function SubsystemAssociationPanel({
-  ticketId, readOnly = false, disabled = false, onGuardChange, readOnlyItems, prepareMode = false, createdReference, createdName,
+  ticketId, readOnly = false, disabled = false, projectRecordId = '',
+  currentProjectRecordId = '', onSelectionChange,
 }: {
   ticketId: string;
   readOnly?: boolean;
   disabled?: boolean;
-  onGuardChange?: (value: ExecutionGuard) => void;
-  readOnlyItems?: AssociationSubsystem[];
-  prepareMode?: boolean;
-  createdReference?: string;
-  createdName?: string;
+  projectRecordId?: string;
+  currentProjectRecordId?: string;
+  onSelectionChange?: (state: SubsystemSelectionState) => void;
 }) {
   const cache = useQueryClient();
-  const [pendingSubsystemId, setPendingSubsystemId] = useState('');
-  const [counts, setCounts] = useState<Record<string, string>>({});
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [selection, setSelection] = useState<string[] | null>(null);
-  const [baseRevision, setBaseRevision] = useState<number>();
-  const [saving, setSaving] = useState(false);
-  const [feedback, setFeedback] = useState('');
-  const [saveError, setSaveError] = useState('');
-  const [conflict, setConflict] = useState(false);
-  const sending = useRef(false);
-  const known = useRef(new Map<string, AssociationSubsystem>());
-  const consumedCreated = useRef<string | undefined>(undefined);
+  const [counts, setCounts] = useState<Record<string, string>>({});
+  const [createdItems, setCreatedItems] = useState<AssociationSubsystem[]>([]);
+  const queryProjectId = projectRecordId && projectRecordId !== currentProjectRecordId
+    ? projectRecordId : '';
   const endpoint = `/api/delivery-migrated/delivery/tickets/${ticketId}/subsystem-association`;
-  const key = ['subsystem-association', ticketId, '', undefined];
+  const queryKey = ['subsystem-association', ticketId, queryProjectId, undefined] as const;
   const query = useQuery({
-    queryKey: key,
+    queryKey,
     queryFn: async () => (await http.get<SubsystemAssociationDocument>(endpoint, {
-      params: { pageSize: 100 },
+      params: { pageSize: 100, ...(queryProjectId ? { projectRecordId: queryProjectId } : {}) },
     })).data,
     retry: false,
-    enabled: !(readOnly && readOnlyItems),
   });
-  const doc = readOnly && readOnlyItems ? {
-    ticketId, revision: 0, canEdit: false, lockedReason: '当前仅可查看子系统关联。',
-    selected: readOnlyItems, items: [], hasMore: false,
-  } as SubsystemAssociationDocument : query.data;
   useEffect(() => {
-    for (const item of [...(doc?.selected ?? []), ...(doc?.items ?? [])]) known.current.set(item.id, item);
-  }, [doc]);
-  useEffect(() => {
-    if (!createdReference || consumedCreated.current === createdReference || !doc?.canEdit || readOnly) return;
-    if (!/^base:rec[a-zA-Z0-9]+$/.test(createdReference)) return;
-    consumedCreated.current = createdReference;
-    if (createdName && !known.current.has(createdReference)) {
-      known.current.set(createdReference, {
-        id: createdReference, name: createdName, number: createdName, softwareSystem: '',
-        systemSoftware: '', parkcode: null, sourceParkcode: null, productType: '', projectId: '',
-        contractId: '', createdAt: new Date().toISOString(), authorizationTime: null,
-        carparkCount: null, channelCount: null, address: null,
-      });
-    }
-    setSelection(previous => [...new Set([...(previous ?? doc.selected.map(item => item.id)), createdReference])]);
-    setBaseRevision(previous => previous ?? doc.revision);
-    setFeedback('正式子系统已创建并选中，请保存关联后回填工单。');
-  }, [createdReference, createdName, doc, readOnly]);
-  const pending = prepareMode && doc?.canEdit && !doc.selected.length && !doc.hasMore
-    ? doc.items.filter(item => !item.missingFields?.length).map(item => item.id) : [];
-  const selected = selection ?? (pending.length ? pending : doc?.selected.map(item => item.id) ?? []);
-  const findItem = (id: string) => doc?.selected.find(item => item.id === id) ?? doc?.items.find(item => item.id === id) ?? known.current.get(id);
-  const countFor = (id: string) => counts[id] ?? String(findItem(id)?.channelCount ?? '');
-  const changed = selected.some(id => countFor(id) !== String(findItem(id)?.channelCount ?? ''));
-  const dirty = changed || !sameIds(selected, doc?.selected.map(item => item.id) ?? []);
-  useExecutionGuard(dirty, saving, onGuardChange);
+    setPickerOpen(false);
+    setCreating(false);
+    setSelection(null);
+    setCounts({});
+    setCreatedItems([]);
+  }, [ticketId, queryProjectId]);
+
+  const doc = query.data;
+  const items: AssociationSubsystem[] = [...(doc?.items ?? [])];
+  for (const item of createdItems) {
+    if (!items.some(value => value.id === item.id)) items.push(item);
+  }
+  const savedItem = doc?.selected?.[0];
+  const savedId = savedItem?.id ?? '';
+  const usingCurrentProject = queryProjectId === '';
+  const effectiveSelection = selection ?? (usingCurrentProject && savedId ? [savedId] : []);
+  const selectedId = effectiveSelection[0] ?? '';
+  const findItem = (id: string) => items
+    .find(item => item.id === id) ?? doc?.selected.find(item => item.id === id);
+  const selectedItem = selectedId ? findItem(selectedId) : undefined;
+  const countRequired = !!selectedId && requiresChannelCount(selectedItem);
+  const countValue = selectedId
+    ? counts[selectedId] ?? (selectedItem?.channelCount == null ? '' : String(selectedItem.channelCount))
+    : '';
+  const countNumber = countValue.trim() === '' ? null : Number(countValue);
+  const countValid = !selectedId || (countNumber === null
+    ? !countRequired
+    : Number.isInteger(countNumber) && countNumber >= 1 && countNumber <= 1000);
+  const savedCountText = savedItem?.channelCount == null ? '' : String(savedItem.channelCount);
+  const countChanged = selectedId === savedId && countValue.trim() !== savedCountText;
+  const dirty = usingCurrentProject ? (selectedId !== savedId || countChanged) : effectiveSelection.length > 0;
   const editable = Boolean(doc?.canEdit) && !readOnly;
-  const locked = !editable || saving || disabled || query.isFetching || query.isError;
-  const describe = (item: AssociationSubsystem) => <div className="min-w-0 space-y-1 text-sm">
-    <p className="break-words font-medium">{subsystemIdentity(item)}</p>
-    <p className="break-words text-muted-foreground">软件系统：{item.softwareSystem || '待补充'}</p>
-    {item.name && item.name !== item.number && <p className="break-words text-muted-foreground">历史记录名称：{item.name}</p>}
-    <p className="break-words text-muted-foreground">软件：{item.systemSoftware || '未填写'}</p>
-    <p className="break-words">正式 ParkCode：{item.parkcode || '未取得'}</p>
-    {item.sourceParkcode && <p className="break-words text-muted-foreground">来源 ParkCode（待核实）：{item.sourceParkcode}</p>}
-    {!item.id.startsWith('base:') && <p className="text-muted-foreground">历史关联，仅可查看</p>}
-    {!!item.missingFields?.length && <p className="text-amber-700">资料缺失：{item.missingFields.join('、')}，请联系档案维护人员补齐。</p>}
-  </div>;
-  async function refreshRelated() {
-    return Promise.allSettled([
-      cache.invalidateQueries({ queryKey: ['subsystem-association', ticketId] }, { throwOnError: true }),
-      ...['ticket', 'm-ticket', 'delivery-fields', 'delivery-subsystems', 'debugging-execution', 'construction-execution', 'project-association', 'association-ticket'].map(name =>
-        cache.invalidateQueries({ queryKey: [name, ticketId] }, { throwOnError: true })),
-      ...['tickets', 'm-tickets', 'm-delivery-list', 'my-work', 'my-work-list', 'mobile-work'].map(name =>
-        cache.invalidateQueries({ queryKey: [name] }, { throwOnError: true })),
+  const locked = !editable || disabled || query.isFetching || query.isError;
+  const triggerLabel = selectedId && selectedItem
+    ? subsystemIdentity(selectedItem)
+    : selectedId ? selectedId : '请选择子系统';
+  const selectedKey = effectiveSelection.join('|');
+  const candidateCount = items.length;
+  const loading = query.isLoading || query.isFetching;
+  useEffect(() => {
+    onSelectionChange?.({
+      ids: selectedKey ? selectedKey.split('|') : [],
+      dirty,
+      candidateCount,
+      loading,
+      channelCount: selectedId ? countValue.trim() : '',
+      channelCountValid: countValid,
+      channelCountRequired: countRequired,
+    });
+  }, [onSelectionChange, selectedKey, dirty, candidateCount, loading, selectedId, countValue, countValid, countRequired]);
+
+  const handleCreated = (record: GridCreatedRecord) => {
+    const item = createdItem(record);
+    setCreatedItems(previous => [...previous.filter(value => value.id !== item.id), item]);
+    setSelection([item.id]);
+    setPickerOpen(false);
+    void Promise.all([
+      cache.invalidateQueries({ queryKey: ['subsystem-association', ticketId] }),
+      cache.invalidateQueries({ queryKey: ['base-subsystem-catalog'] }),
+      cache.invalidateQueries({ queryKey: ['project-resources'] }),
     ]);
+  };
+
+  const selectedList = doc?.selected.length ? (
+    <ul className="space-y-2">
+      {doc.selected.map(item => (
+        <li key={item.id} className="flex min-w-0 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
+          <div className="min-w-0 space-y-0.5">
+            <p className="break-words font-medium">{subsystemIdentity(item)}</p>
+            {item.name && item.name !== item.number && (
+              <p className="break-words text-xs text-muted-foreground">子系统名称：{item.name}</p>
+            )}
+            <p className="break-words text-xs text-muted-foreground">ParkCode：{item.parkcode || '未取得'}</p>
+            {item.channelCount != null && (
+              <p className="break-words text-xs text-muted-foreground">通道数：{item.channelCount}</p>
+            )}
+            {!!item.missingFields?.length && (
+              <p className="text-xs text-amber-700">资料缺失：{item.missingFields.join('、')}</p>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  ) : null;
+
+  if (query.isLoading) {
+    return (
+      <div className="space-y-2" role="status" aria-label="正在读取子系统">
+        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-11 w-2/3" />
+      </div>
+    );
   }
-  async function save() {
-    if (sending.current || locked || !dirty || !selected.length || conflict || !doc) return;
-    const entries = selected.map(subsystemId => ({ subsystemId, channelCount: countFor(subsystemId) === '' ? null : Number(countFor(subsystemId)) }));
-    for (const entry of entries) {
-      const item = findItem(entry.subsystemId);
-      if (entry.channelCount === null ? (item?.softwareSystem || item?.productType) === '停车收费系统' :
-        !Number.isInteger(entry.channelCount) || entry.channelCount < 1 || entry.channelCount > 1000) {
-        setSaveError((item?.name || '子系统') + '：请填写有效通道数（1–1000）'); return;
-      }
-    }
-    sending.current = true;
-    setSaving(true); setFeedback(''); setSaveError('');
-    try {
-      const updated = (await http.put<SubsystemAssociationDocument>(endpoint, {
-        revision: baseRevision ?? doc.revision, subsystemIds: selected, counts: entries,
-      })).data;
-      await cache.cancelQueries({ queryKey: ['subsystem-association', ticketId] });
-      cache.setQueryData(['subsystem-association', ticketId, '', undefined], updated);
-      setPendingSubsystemId('');
-      setCounts({}); setSelection(null); setBaseRevision(undefined); setConflict(false);
-      setFeedback(prepareMode ? '子系统关联与正式 ParkCode 已回填工单详情。' : '子系统关联与正式 ParkCode 已保存，可继续原调试流程。');
-      const refreshed = await refreshRelated();
-      if (refreshed.some(result => result.status === 'rejected')) {
-        setFeedback('子系统关联已保存，部分页面资料刷新暂时失败，请稍后刷新后继续。');
-      }
-    } catch (error) {
-      const status = (error as { response?: { status?: number } }).response?.status;
-      if (status === 409) {
-        setConflict(true);
-        setSaveError('工单已被更新，本次未保存。已保留你的选择，请刷新最新资料后核对再保存。');
-      } else setSaveError(getErrorMessage(error, '子系统关联保存失败，已保留选择，请重试。'));
-      void query.refetch();
-    } finally {
-      sending.current = false; setSaving(false);
-    }
+  if (query.isError) {
+    return (
+      <div role="alert" className="space-y-2 text-sm">
+        <p className="text-destructive">{getApiErrorMessage(query.error, '子系统资料查询失败，请重试。')}</p>
+        <Button variant="outline" size="sm" onClick={() => void query.refetch()}>重试</Button>
+      </div>
+    );
   }
-  return <section aria-label="子系统关联" className="min-w-0 space-y-4 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
-    <h3 className="font-semibold">关联子系统</h3>
-    <p className="text-sm text-muted-foreground">{prepareMode
-      ? '请核对关联子系统和通道数。停车收费系统必填，保存后仅用于本工单的设备调试。'
-      : '下拉列表仅展示当前关联项目已有的正式子系统。选择后需保存才会生效，本页不修改子系统档案。'}</p>
-    {query.isLoading && <p role="status">正在查询子系统资料…</p>}
-    {query.isError && <div role="alert" className="space-y-2 text-sm">
-      <p className="text-destructive">{getErrorMessage(query.error, '子系统资料查询失败，请重试。查询故障不代表没有档案。')}</p>
-      <Button variant="outline" onClick={() => void query.refetch()}>重试查询</Button>
-    </div>}
-    {doc && <>
-      {(!editable || doc.lockedReason) && <p className="text-sm text-muted-foreground">{doc.lockedReason || '当前仅可查看子系统关联。'}</p>}
-      {editable && <>
-        <div className="space-y-2">
-          <label className="block space-y-1 text-sm font-medium" htmlFor={`subsystem-picker-${ticketId}`}>当前关联项目的子系统</label>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <select
-              id={`subsystem-picker-${ticketId}`}
-              className="h-10 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
-              value={pendingSubsystemId}
-              disabled={locked || query.isFetching}
-              onChange={event => setPendingSubsystemId(event.target.value)}
-            >
-              <option value="">请选择子系统</option>
-              {doc.items.map(item => (
-                <option key={item.id} value={item.id} disabled={!!item.missingFields?.length}>
-                  {[item.number, item.name].filter(Boolean).join(' · ')} · ParkCode：{item.parkcode || '未取得'}
-                </option>
-              ))}
-            </select>
+  if (!doc) return null;
+
+  if (!editable) {
+    return (
+      <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+        {doc.lockedReason && <p className="text-sm text-muted-foreground">{doc.lockedReason}</p>}
+        {selectedList}
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+          <PopoverTrigger asChild>
             <Button
               type="button"
               variant="outline"
-              disabled={locked || !pendingSubsystemId || selected.includes(pendingSubsystemId)}
-              onClick={() => {
-                setSelection([...selected, pendingSubsystemId]);
-                setBaseRevision(revision => revision ?? doc.revision);
-                setPendingSubsystemId('');
-                setFeedback('');
-                setSaveError('');
-              }}
-            >添加关联</Button>
-          </div>
-          {!doc.items.length && !query.isFetching && <p className="text-sm text-muted-foreground">该项目暂无可关联的正式子系统，请先创建子系统档案。</p>}
-        </div>
-      </>}
-      <div className="space-y-2">
-        <p className="text-sm font-medium">{dirty ? '待保存关联' : '已保存关联'}（{selected.length}）</p>
-        {!selected.length && <p className="text-sm text-muted-foreground">尚未关联子系统。</p>}
-        {selected.map(id => {
-          const item = doc.selected.find(value => value.id === id) ?? doc.items.find(value => value.id === id) ?? known.current.get(id);
-          return <div key={id} className="flex min-w-0 items-start justify-between gap-3 rounded-lg border p-3">
-            <div className="min-w-0 flex-1 space-y-2">
-              {item ? describe(item) : <span className="text-sm">{id}</span>}
-              <label className="block text-sm font-medium">通道数{(item?.softwareSystem || item?.productType) === '停车收费系统' ? ' *' : '（选填）'}
-                {editable ? <input className="mt-1 block h-10 w-full rounded-md border px-3" type="number" min={1} max={1000} inputMode="numeric" disabled={locked} value={countFor(id)} onChange={event => {
-                  setCounts({ ...counts, [id]: event.target.value }); setBaseRevision(revision => revision ?? doc.revision);
-                  setFeedback(''); setSaveError('');
-                }} /> : '　' + (countFor(id) || '未填写')}
-              </label>
-            </div>
-            {editable && <Button type="button" variant="outline" className="shrink-0" disabled={locked} onClick={() => {
-              setSelection(selected.filter(value => value !== id));
-              setBaseRevision(revision => revision ?? doc.revision); setFeedback('');
-            }}>移除</Button>}
-          </div>;
-        })}
-      </div>
-      {editable && <>
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={locked || !dirty || !selected.length || conflict} onClick={() => void save()}>
-            {saving ? '正在保存…' : '保存关联并回填工单'}
+              role="combobox"
+              aria-expanded={pickerOpen}
+              aria-label="关联子系统"
+              className="h-auto min-h-11 w-full min-w-0 justify-between whitespace-normal text-left font-normal sm:flex-1"
+              disabled={locked}
+            >
+              <span className="min-w-0 truncate">{triggerLabel}</span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            className="max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] overflow-y-auto p-1"
+          >
+            {items.length === 0 ? (
+              <p className="px-2 py-3 text-sm text-muted-foreground">该项目暂无子系统，可创建子系统。</p>
+            ) : (
+              <RadioGroup
+                aria-label="选择关联子系统"
+                value={selectedId}
+                onValueChange={value => {
+                  if (!value) return;
+                  setSelection([value]);
+                  setPickerOpen(false);
+                }}
+                className="gap-1"
+              >
+                {items.map(item => {
+                  const disabledItem = locked || !item.id.startsWith('base:') || !!item.missingFields?.length;
+                  const inputId = `subsystem-radio-${ticketId}-${item.id}`;
+                  return (
+                    <div key={item.id} className="flex min-w-0 items-start gap-3 rounded-md px-2 py-2 hover:bg-muted/50">
+                      <RadioGroupItem
+                        id={inputId}
+                        className="mt-0.5 shrink-0"
+                        value={item.id}
+                        disabled={disabledItem}
+                      />
+                      <label htmlFor={inputId} className={`min-w-0 flex-1 space-y-0.5 ${disabledItem ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+                        <span className="block text-sm font-medium [overflow-wrap:anywhere]">{subsystemIdentity(item)}</span>
+                        <span className="block text-xs text-muted-foreground">ParkCode：{item.parkcode || '未取得'}</span>
+                        {item.channelCount != null && (
+                          <span className="block text-xs text-muted-foreground">通道数：{item.channelCount}</span>
+                        )}
+                        {!!item.missingFields?.length && (
+                          <span className="block text-xs text-amber-700">资料缺失：{item.missingFields.join('、')}</span>
+                        )}
+                      </label>
+                    </div>
+                  );
+                })}
+              </RadioGroup>
+            )}
+          </PopoverContent>
+        </Popover>
+        {usingCurrentProject && (
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 shrink-0"
+            disabled={locked || query.isFetching}
+            onClick={() => setCreating(true)}
+          >
+            <Plus className="mr-1 h-4 w-4" />
+            创建子系统
           </Button>
-          <Button variant="outline" disabled={saving || disabled || query.isFetching} onClick={async () => {
-            setFeedback('');
-            const latest = await query.refetch();
-            if (!latest.isError && latest.data) {
-              setBaseRevision(latest.data.revision); setConflict(false);
-              if (selection) setSaveError('已刷新最新资料，保留了你的选择，请核对后再保存。');
-            }
-          }}>刷新关联资料</Button>
+        )}
+      </div>
+      {selectedId && (
+        <div className="space-y-1 sm:max-w-xs">
+          <Label htmlFor={`subsystem-channel-${ticketId}`} className="block text-sm font-medium">
+            通道数{countRequired ? ' *' : '（选填）'}
+          </Label>
+          <Input
+            id={`subsystem-channel-${ticketId}`}
+            type="number"
+            min={1}
+            max={1000}
+            inputMode="numeric"
+            className="h-11"
+            value={countValue}
+            disabled={locked}
+            aria-invalid={!countValid}
+            placeholder={countRequired ? '请填写通道数' : '选填'}
+            onChange={event => {
+              setCounts(previous => ({ ...previous, [selectedId]: event.target.value }));
+            }}
+          />
+          {!countValid && (
+            <p role="alert" className="text-sm text-destructive">请填写 1–1000 的通道数。</p>
+          )}
         </div>
-        {dirty && !selected.length && <p className="text-sm text-amber-700">关联不能清空，请至少选择一项正式子系统。</p>}
-      </>}
-    </>}
-    {(selection !== null || changed) && <Button variant="outline" disabled={saving || disabled} onClick={() => {
-      setCounts({}); setSelection(null); setBaseRevision(undefined); setConflict(false); setFeedback(''); setSaveError('');
-    }}>取消未保存选择</Button>}
-    {feedback && <p role="status" className="text-sm text-emerald-700">{feedback}</p>}
-    {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}
-  </section>;
+      )}
+      {items.length === 0 && !query.isFetching && (
+        <p className="text-sm text-muted-foreground">该项目暂无子系统档案。</p>
+      )}
+      {creating && usingCurrentProject && (
+        <GridAssociationCreate
+          ticketId={ticketId}
+          revision={doc.revision}
+          kind="subsystem"
+          projectRecordId={currentProjectRecordId}
+          onCreated={handleCreated}
+          onCancel={() => setCreating(false)}
+        />
+      )}
+    </div>
+  );
 }

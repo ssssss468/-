@@ -1,4 +1,3 @@
-import SubsystemAssociationPanel from './legacy/components/SubsystemAssociationPanel';
 import DeliveryReadonlyDetails from './DeliveryReadonlyDetails';
 import type { DeliveryReadonlyDetails as ReadonlyDetails } from '@shared/delivery-source/readonly-details';
 import { useEffect, useRef, useState } from 'react';
@@ -30,9 +29,11 @@ import {
   FolderKanban,
   RefreshCw,
   Users,
+  Wrench,
 } from 'lucide-react';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { GridAssociationCreate } from './GridAssociationCreate';
+import SubsystemAssociationPanel, { type SubsystemSelectionState } from './legacy/components/SubsystemAssociationPanel';
 import DeliveryArchivePicker from './DeliveryArchivePicker';
 import { type DeliveryNode } from '@shared/delivery-source/api.interface';
 type ProjectChoice = { id: string; name: string; address?: string };
@@ -81,11 +82,13 @@ export default function ProjectAssociationPage() {
   const [operatorSaving, setOperatorSaving] = useState(false);
   const [operatorError, setOperatorError] = useState('');
   const [ticketInfoOpen, setTicketInfoOpen] = useState(false);
-  const [reason, setReason] = useState('');
-  const [reasonTouched, setReasonTouched] = useState(false);
   const sending = useRef(false);
   const chosen = useRef(false);
   const [creating, setCreating] = useState<'project' | 'subsystem' | null>(null);
+  const [subsystemSelection, setSubsystemSelection] = useState<SubsystemSelectionState>({
+    ids: [], dirty: false, candidateCount: 0, loading: false,
+    channelCount: '', channelCountValid: true, channelCountRequired: false,
+  });
   useEffect(() => {
     setChoice(null);
     setKeyword('');
@@ -95,8 +98,10 @@ export default function ProjectAssociationPage() {
     setOperatorInput('');
     setOperatorTouched(false);
     setOperatorError('');
-    setReason('');
-    setReasonTouched(false);
+    setSubsystemSelection({
+      ids: [], dirty: false, candidateCount: 0, loading: false,
+      channelCount: '', channelCountValid: true, channelCountRequired: false,
+    });
     chosen.current = false;
   }, [id]);
   const q = useQuery({
@@ -114,6 +119,7 @@ export default function ProjectAssociationPage() {
           changeLockedReason?: string;
           canRetry: boolean;
           gridAssociation?: boolean;
+          projectId?: string;
           projectRecordId?: string;
           projectName?: string;
           canAssociateSubsystems?: boolean;
@@ -141,16 +147,15 @@ export default function ProjectAssociationPage() {
           uniqueMatch?: ProjectChoice | null;
         }>(api + '/' + id + '/projects', { params: { keyword, cursor } })
       ).data,
-    enabled: !!q.data?.canComplete,
+    enabled: !!(q.data?.canComplete || q.data?.canChange),
     retry: false,
   });
   useEffect(() => {
-    if (!chosen.current && !choice) {
-      if (q.data?.projectRecordId && q.data.projectName) {
-        setChoice({ id: q.data.projectRecordId, name: q.data.projectName });
-      } else if (list.data?.uniqueMatch) {
-        setChoice(list.data.uniqueMatch);
-      }
+    if (chosen.current || choice) return;
+    if (q.data?.projectName) {
+      setChoice({ id: q.data.projectRecordId ?? '', name: q.data.projectName });
+    } else if (list.data?.uniqueMatch) {
+      setChoice(list.data.uniqueMatch);
     }
   }, [list.data?.uniqueMatch, q.data?.projectName, q.data?.projectRecordId, choice]);
   const refreshAssociation = async () => {
@@ -158,12 +163,19 @@ export default function ProjectAssociationPage() {
       cache.invalidateQueries({ queryKey: ['project-association', id] }),
       cache.invalidateQueries({ queryKey: ['association-ticket', id] }),
       cache.invalidateQueries({ queryKey: ['association-projects', id] }),
-      cache.invalidateQueries({ queryKey: ['tickets'] }),
       cache.invalidateQueries({ queryKey: ['ticket', id] }),
-      cache.invalidateQueries({ queryKey: ['debugging-execution', id] }),
       cache.invalidateQueries({ queryKey: ['delivery-fields', id] }),
+      cache.invalidateQueries({ queryKey: ['delivery-subsystems', id] }),
+      cache.invalidateQueries({ queryKey: ['subsystem-association', id] }),
+      cache.invalidateQueries({ queryKey: ['debugging-execution', id] }),
+      cache.invalidateQueries({ queryKey: ['construction-execution', id] }),
       cache.invalidateQueries({ queryKey: ['m-ticket', id] }),
-      cache.invalidateQueries({ queryKey: ['mobile-work', id] }),
+      cache.invalidateQueries({ queryKey: ['provider-assignment', id] }),
+      cache.invalidateQueries({ queryKey: ['provider-assignment-details', id] }),
+      cache.invalidateQueries({ queryKey: ['assignment-project-lists', id] }),
+      ...['tickets', 'm-tickets', 'm-delivery-list', 'my-work', 'my-work-list',
+        'mobile-work', 'work-list', 'work-detail', 'work-project', 'delivery-acceptance'].map(key =>
+        cache.invalidateQueries({ queryKey: [key] })),
     ]);
   };
   const detail = useQuery({
@@ -205,6 +217,22 @@ export default function ProjectAssociationPage() {
   const operatorRequired = q.data?.operatorRequired === true;
   const operatorEditable = (q.data?.canComplete === true && operatorRequired) || canEditOperator;
   const showOperatorField = operatorEditable && (!detail.data?.parkingContactId || !savedOperator);
+  const hasProject = !!(q.data?.projectId || q.data?.projectName || q.data?.projectRecordId);
+  const changeMode = !!(q.data?.projectId || q.data?.projectName);
+  const changeEditable = changeMode && q.data?.canChange === true;
+  const projectEditable = q.data?.canComplete === true || changeEditable;
+  const sameProject = changeMode && !!choice && (q.data?.projectRecordId
+    ? choice.id === q.data.projectRecordId
+    : !!q.data?.projectName && choice.name === q.data.projectName);
+  const showSubsystem = hasProject && (q.data?.canAssociateSubsystems === true ||
+    (!!q.data?.subsystemLockedReason && q.data.subsystemLockedReason !== '请先关联项目'));
+  const subsystemEditable = changeEditable && q.data?.canAssociateSubsystems === true;
+  const subsystemNeedsPick = subsystemEditable && !sameProject &&
+    subsystemSelection.candidateCount > 0 && subsystemSelection.ids.length === 0;
+  const subsystemChanged = !sameProject || subsystemSelection.dirty;
+  const subsystemLoading = subsystemEditable && subsystemSelection.loading;
+  const subsystemCountInvalid = subsystemEditable && subsystemSelection.ids.length > 0 &&
+    !subsystemSelection.channelCountValid;
 
   const saveOperator = async () => {
     if (!q.data || !canEditOperator || operatorSaving || sending.current) return;
@@ -230,6 +258,51 @@ export default function ProjectAssociationPage() {
     } finally {
       sending.current = false;
       setOperatorSaving(false);
+    }
+  };
+  const changeProject = async () => {
+    if (!q.data || !choice?.id || busy || sending.current || creating !== null || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid) return;
+    if (sameProject && (!subsystemSelection.dirty || !subsystemSelection.ids.length)) return;
+    sending.current = true;
+    setBusy(true);
+    setMessage('');
+    try {
+      const selectedSubsystemIds = subsystemEditable ? subsystemSelection.ids : undefined;
+      const selectedCounts = selectedSubsystemIds?.length ? [{
+        subsystemId: selectedSubsystemIds[0],
+        channelCount: subsystemSelection.channelCount.trim() === ''
+          ? null : Number(subsystemSelection.channelCount),
+      }] : [];
+      if (sameProject) {
+        await http.put(`/api/delivery-migrated/delivery/tickets/${id}/subsystem-association`, {
+          revision: q.data.revision,
+          subsystemIds: selectedSubsystemIds ?? [],
+          counts: selectedCounts,
+        });
+        setMessage('子系统关联已保存，工单资料已同步');
+      } else {
+        await http.post(api + '/' + id + '/change', {
+          projectRecordId: choice.id,
+          revision: q.data.revision,
+          ...(selectedSubsystemIds !== undefined ? {
+            subsystemIds: selectedSubsystemIds,
+            counts: selectedCounts,
+          } : {}),
+        });
+        setMessage('项目已变更，工单关联资料已同步');
+      }
+      await refreshAssociation();
+    } catch (error) {
+      const status = (error as { response?: { status?: number } }).response?.status;
+      if (status === 409) {
+        await refreshAssociation();
+        setMessage('工单已更新，已读取最新资料并保留你的选择，请核对后重新提交。');
+      } else {
+        setMessage(getApiErrorMessage(error));
+      }
+    } finally {
+      sending.current = false;
+      setBusy(false);
     }
   };
   useEffect(() => {
@@ -295,16 +368,15 @@ export default function ProjectAssociationPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5 bg-background p-4 sm:p-6">
-            {q.data.canComplete && (
+            {(q.data.canComplete || hasProject) && (
               <section aria-label="选择项目档案" className="rounded-xl border border-primary/15 bg-primary/[0.025] p-4 sm:p-5">
                 <SectionHeading
                   icon={FolderKanban}
                   title="项目档案"
                   description="选择后将把项目和合同信息回填到当前交付工单。"
                 />
-                {q.data.canComplete && (
                 <div className="space-y-2">
-                {!!list.data?.suggestions?.length && (
+                {!changeMode && projectEditable && !!list.data?.suggestions?.length && (
                   <div aria-label="关联项目建议" className="space-y-2 rounded-lg border p-3">
                     <p className="text-sm font-medium">
                       {list.data.suggestions.length === 1 ? '服务地址匹配到一个项目，已默认选中，请确认。' : '服务地址匹配到多个项目，请选择。'}
@@ -312,7 +384,7 @@ export default function ProjectAssociationPage() {
                     {list.data.suggestions.map(project => (
                       <Button key={project.id} type="button" variant={choice?.id === project.id ? 'default' : 'outline'}
                         className="h-auto min-h-11 w-full min-w-0 justify-start whitespace-normal text-left [overflow-wrap:anywhere]"
-                        onClick={() => { chosen.current = true; setChoice(project); }}>
+                        onClick={() => { chosen.current = true; setChoice(project); setMessage(''); }}>
                         <span><span className="block">{project.name}</span><span className="block text-xs">{project.address}</span></span>
                       </Button>
                     ))}
@@ -324,11 +396,12 @@ export default function ProjectAssociationPage() {
                     <Button
                       type="button"
                       variant="outline"
+                      disabled={!projectEditable || busy || creating !== null}
                       className="h-auto min-h-11 w-full min-w-0 justify-between whitespace-normal text-left font-normal sm:min-h-9"
                       aria-label="项目档案项目名称"
                     >
                       <span className="min-w-0 [overflow-wrap:anywhere]">
-                        {choice ? choice.name : '请选择项目档案中的项目'}
+                        {choice?.name || q.data.projectName || '请选择项目档案中的项目'}
                       </span>
                       <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
                     </Button>
@@ -362,6 +435,7 @@ export default function ProjectAssociationPage() {
                               chosen.current = true;
                               setChoice(p);
                               setPickerOpen(false);
+                              setMessage('');
                             }}
                           >
                             <span className="min-w-0">
@@ -403,7 +477,10 @@ export default function ProjectAssociationPage() {
                     </div>
                   </PopoverContent>
                 </Popover>
-                {list.isError && <p role="alert">{getApiErrorMessage(list.error)}</p>}
+                {changeEditable && sameProject && (
+                  <p role="alert" className="text-sm text-destructive">新项目不能与当前项目相同。</p>
+                )}
+                {projectEditable && (
                 <div className="flex flex-wrap gap-2 pt-1">
                   {q.data.gridAssociation ? (
                     <Button variant="outline" size="sm" disabled={busy || creating !== null}
@@ -418,7 +495,8 @@ export default function ProjectAssociationPage() {
                     刷新
                   </Button>
                 </div>
-                {q.data.gridAssociation && creating === 'project' && (
+                )}
+                {projectEditable && q.data.gridAssociation && creating === 'project' && (
                   <GridAssociationCreate key={`project-${id}`} ticketId={id!} revision={q.data.revision}
                     kind="project" serviceAddress={detail.data?.serviceAddress}
                     onCancel={() => setCreating(null)} onCreated={record => {
@@ -429,8 +507,23 @@ export default function ProjectAssociationPage() {
                       void cache.invalidateQueries({ queryKey: ['association-projects', id] });
                     }} />
                 )}
-                </div>
+                {changeEditable && (
+                  <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
+                    <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9" disabled={!choice?.id || busy || creating !== null || !subsystemChanged || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid} onClick={() => void changeProject()}>
+                      确认变更项目
+                    </Button>
+                    {subsystemNeedsPick && (
+                      <p role="alert" className="text-sm text-amber-700">请选择关联子系统。</p>
+                    )}
+                    {subsystemCountInvalid && (
+                      <p role="alert" className="text-sm text-amber-700">请填写通道数（1–1000）。</p>
+                    )}
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {message}
+                    </p>
+                  </div>
                 )}
+                </div>
               </section>
             )}
             {showOperatorField && (
@@ -496,35 +589,8 @@ export default function ProjectAssociationPage() {
                     '该工单已删除或已离开待关联项目状态，此任务不再办理。'}
                 </p>
               </div>
-            ) : q.data.job?.card === 'failed' && q.data.job.state === 'pending' && q.data.canRetry ? (
-              <div
-                role="alert"
-                className="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700"
-              >
-                <p className="font-medium">飞书卡片未发送成功，关联任务已保留。</p>
-                <p>{q.data.job.cardError}</p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    void http
-                      .post(api + '/' + id + '/notify')
-                      .then(() => q.refetch())
-                      .catch((e) => setMessage(getApiErrorMessage(e)))
-                  }
-                >
-                  重试发送卡片
-                </Button>
-              </div>
             ) : null}
-            {q.data.job?.state === 'complete' ? (
-              <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <p>
-                {q.data.gridAssociation ? '项目已关联，请核对下方子系统和通道数。' : '已关联并自动回填工单。'}
-                </p>
-              </div>
-            ) : q.data.job?.state === 'voided' ? null : q.data.job == null ? null : q.data.canComplete ? (
+            {q.data.job?.state === 'voided' || q.data.job?.state === 'complete' || q.data.job == null ? null : q.data.canComplete ? (
               <>
                 <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
                   <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9" disabled={!choice || (operatorRequired && !operatorValid) || busy || creating !== null} onClick={async () => {
@@ -568,7 +634,24 @@ export default function ProjectAssociationPage() {
                 请由指定办理人登录后完成关联。
               </div>
             )}
-            {q.data.canAssociateSubsystems && id && <SubsystemAssociationPanel key={id} ticketId={id} prepareMode />}
+            {showSubsystem && (
+              <section aria-label="关联子系统" className="rounded-xl border p-4 text-sm sm:p-5">
+                <SectionHeading
+                  icon={Wrench}
+                  title="关联子系统"
+                  description="将项目档案中的子系统补充到当前交付范围。"
+                />
+                <SubsystemAssociationPanel
+                  key={`${id}-${choice?.id || q.data?.projectRecordId || ''}`}
+                  ticketId={id!}
+                  readOnly={!subsystemEditable}
+                  disabled={busy || creating !== null}
+                  projectRecordId={choice?.id || q.data?.projectRecordId || ''}
+                  currentProjectRecordId={q.data?.projectRecordId ?? ''}
+                  onSelectionChange={setSubsystemSelection}
+                />
+              </section>
+            )}
           </CardContent>
         </Card>
       ) : null}

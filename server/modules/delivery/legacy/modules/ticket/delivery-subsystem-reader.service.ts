@@ -11,6 +11,7 @@ import { date, ids, text, type BaseRow } from '../../../../service-center/base-v
 import { serviceSubsystem, serviceProject } from '../../database/schema';
 
 type Project = typeof serviceProject.$inferSelect;
+type ProjectRef = Pick<Project, 'id' | 'source' | 'projectNo' | 'address'>;
 @Injectable()
 export class DeliverySubsystemReader {
   constructor(
@@ -18,7 +19,7 @@ export class DeliverySubsystemReader {
     private readonly base: BaseRepository,
     private readonly catalog: SubsystemCatalogService,
   ) {}
-  projectReference(project: Project | null, strict = true): string {
+  projectReference(project: Pick<Project, 'source' | 'projectNo'> | null, strict = true): string {
     const source = project?.source?.match(/^target_base:(rec[a-zA-Z0-9]+)$/)?.[1];
     const number = project?.projectNo?.match(/^BASE-(rec[a-zA-Z0-9]+)$/)?.[1];
     if (source && number && source !== number) {
@@ -82,13 +83,28 @@ export class DeliverySubsystemReader {
       return row ? { ...row, createdAt: row.createdAt.toISOString(), source: 'legacy', address } : this.missing(id, projectId, address, '历史子系统档案已不存在');
     });
   }
-  async candidates(project: Project | null, query: ListQuery) {
+  async candidates(project: ProjectRef | null, query: ListQuery) {
     const projectReference = this.projectReference(project);
     if (!project || !projectReference) throw new BadRequestException('工单项目缺少正式Base项目映射，请先核实项目');
     const page = await this.catalog.list({ ...query, demo: false, projectId: projectReference });
     return { ...page, items: page.items.map((item: BusinessRecord) => this.formal({ record_id: item.id, fields: item.values }, project.id, project.address)) };
   }
-  async validate(references: string[], project: Project | null, existing: string[]) {
+  async candidatesByRecord(projectRecordId: string, query: ListQuery) {
+    const project = await this.base.get('projects', projectRecordId);
+    if (!project || project.fields['演示数据'] === true)
+      throw new BadRequestException('所选项目档案不存在或不可用');
+    const page = await this.catalog.list({ ...query, demo: false, projectId: projectRecordId });
+    const address = text(project.fields['详细地址']) || null;
+    return { ...page, items: page.items.map((item: BusinessRecord) => this.formal({ record_id: item.id, fields: item.values }, projectRecordId, address)) };
+  }
+  async validateForRecord(references: string[], projectRecordId: string, projectId: string, address: string | null) {
+    const project: ProjectRef = {
+      id: projectId, projectNo: 'BASE-' + projectRecordId,
+      source: 'target_base:' + projectRecordId, address: address ?? '',
+    };
+    return this.validate(references, project, []);
+  }
+  async validate(references: string[], project: ProjectRef | null, existing: string[]) {
     const legacy = references.filter(id => !id.startsWith('base:'));
     if (legacy.some(id => !existing.includes(id))) throw new BadRequestException('不能新增关联旧SQL子系统，请选择正式档案');
     const baseIds = references.filter(id => id.startsWith('base:')).map(id => id.slice(5));

@@ -42,6 +42,7 @@ import {
 import { debuggingState, debuggingDraftPreparation } from '@shared/delivery-source/debugging-execution';
 import { TICKET_STATUS_LABELS, getTicketStatusLabel, type TicketStatus, type DeliveryNode } from '@shared/delivery-source/api.interface';
 import { SubsystemAssociationService } from './legacy/modules/ticket/subsystem-association.service';
+import { projectAddressInfo } from '../service-center/subsystem-project';
 import { debugPreparationMissing, isDebugPreparationComplete, isExternalDebugStaff } from './debug-preparation';
 import { DebugReadinessService } from './debug-readiness.service';
 import { staffForEmployee } from '../employee-auth/employee-actor';
@@ -341,7 +342,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         const state = debuggingState.safeParse(payload.debugging);
         if (!state.success) return true;
         if (payload.preparation === true && debuggingDraftPreparation(state.data)) continue;
-        if (state.data.visits.length || state.data.done.length || state.data.receiptAt || state.data.customerAt ||
+        if (state.data.visits.length || state.data.done.some(task => task !== 'acceptance') || state.data.receiptAt ||
           Object.values(state.data.draft.values).some(value => value.trim()) ||
           Object.entries(state.data.draft.files).some(([field, files]) => field !== 'constructionInspection' && files.length))
           return true;
@@ -508,6 +509,9 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     if (terminal) {
       const admin = roles.includes('aiservice_admin');
       return { permitted: admin, reason: admin ? '' : '终态工单仅管理员可变更项目' };
+    }
+    if (row.status === 'pending_debug_approval') {
+      return { permitted: false, reason: '待调试审批阶段不可变更项目' };
     }
     const manager = roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
     if (manager) return { permitted: true, reason: '' };
@@ -686,7 +690,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           all.push(...(page.items ?? []).filter(project => project.fields['演示数据'] !== true));
           if (!page.has_more) break;
           if (!page.page_token || seen.has(page.page_token) || all.length >= 5000 || seen.size >= 10)
-            throw new ConflictException('项目档案读取不完整，请缩小范围后重试');
+            break;
           seen.add(page.page_token);
           next = page.page_token;
         } while (next);
@@ -726,7 +730,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           }));
           if (!page.has_more) break;
           if (!page.page_token || seen.has(page.page_token) || all.length >= 5000 || seen.size >= 10)
-            throw new ConflictException('本人网格项目读取不完整，请缩小范围后重试');
+            break;
           seen.add(page.page_token);
           next = page.page_token;
         } while (next);
@@ -1091,6 +1095,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
   async change(id: string, input: unknown, user: string, roles: string[] = []) {
     const body = projectChangeSchema.safeParse(input);
     if (!body.success) throw new BadRequestException(body.error.issues[0]?.message ?? '变更参数不正确');
+    const reason = body.data.reason ?? '';
     const [before] = await this.db.select().from(ticket).where(eq(ticket.id, id));
     if (!before) throw new NotFoundException('工单不存在或已删除');
     if (!before.projectId) throw new BadRequestException('本工单尚未关联项目，请先完成首次关联');
@@ -1111,6 +1116,18 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const hash = createHash('sha256').update('delivery:projects:' + body.data.projectRecordId).digest('hex');
     const projectId = hash.slice(0, 8) + '-' + hash.slice(8, 12) + '-4' + hash.slice(13, 16) +
       '-8' + hash.slice(17, 20) + '-' + hash.slice(20, 32);
+    const selectedSubsystems = body.data.subsystemIds;
+    let selectedCounts: Array<{ subsystemId: string; channelCount: number | null; carparkCount: number | null }> = [];
+    if (selectedSubsystems?.length) {
+      selectedCounts = await this.subsystems?.validateProjectRecordSelection(
+        selectedSubsystems, body.data.projectRecordId, projectId,
+        text(project.fields['详细地址']) || null,
+        body.data.counts?.map(item => ({
+          subsystemId: item.subsystemId,
+          channelCount: item.channelCount ?? null,
+        })),
+      ) ?? [];
+    }
     let changeSequence = 0;
     let oldAssociationStaffId: string | undefined;
     let result: { success: boolean; projectId: string; revision: number } | null = null;
@@ -1126,6 +1143,10 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         throw new BadRequestException('已有实际调试执行资料，不能变更项目');
       }
       const values = readDeliveryFieldValues(row.deliveryFields);
+      const addressInfo = projectAddressInfo(project);
+      const serviceAddress = addressInfo.address || values.serviceAddress;
+      const coordinates = addressInfo.longitude !== null && addressInfo.latitude !== null
+        ? { longitude: addressInfo.longitude, latitude: addressInfo.latitude } : {};
       await tx.insert(serviceProject).values({
         id: projectId,
         projectNo: 'BASE-' + body.data.projectRecordId,
@@ -1143,7 +1164,20 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       await tx.update(ticket).set({
         projectId,
         title: projectName + ' 交付服务',
-        deliveryFields: { ...values, subsystemIds: [], subsystemCounts: [] },
+        province: text(project.fields['省']) || row.province,
+        city: text(project.fields['市']) || row.city,
+        district: text(project.fields['区／县']) || row.district,
+        serviceAddress,
+        deliveryFields: {
+          ...values,
+          province: text(project.fields['省']) || values.province,
+          city: text(project.fields['市']) || values.city,
+          district: text(project.fields['区／县']) || values.district,
+          serviceAddress,
+          ...coordinates,
+          subsystemIds: selectedSubsystems ?? [],
+          subsystemCounts: selectedCounts,
+        },
         deliveryRevision: body.data.revision + 1,
         updatedBy: user,
         updatedAt: new Date(),
@@ -1162,7 +1196,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           ...latest,
           projectRecordId: body.data.projectRecordId,
           changeSequence: (latest.changeSequence ?? 0) + 1,
-          changeReason: body.data.reason,
+          changeReason: reason || undefined,
         };
         await tx.update(sysParam).set({
           paramValue: JSON.stringify(changed), updatedBy: user, updatedAt: new Date(),
@@ -1177,17 +1211,17 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           to: projectName,
           fromRecordId: currentProject?.source?.slice('target_base:'.length) ?? null,
           toRecordId: body.data.projectRecordId,
-          reason: body.data.reason,
+          reason,
           revision: body.data.revision + 1,
         }),
       });
       result = { success: true, projectId, revision: body.data.revision + 1 };
     });
-    await this.subsystems?.autoAssociateProjectSubsystems(id, user);
+    if (selectedSubsystems === undefined) await this.subsystems?.autoAssociateProjectSubsystems(id, user);
     await this.readiness?.reconcileTicket(id);
     await this.debugNotifications.notifyProjectChanged(id, user, {
       changeSequence,
-      changeReason: body.data.reason,
+      changeReason: reason || undefined,
       oldProjectName: currentProject?.name ?? '',
       newProjectName: projectName,
       oldStaffId: oldAssociationStaffId,

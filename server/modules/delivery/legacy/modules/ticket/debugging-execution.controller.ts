@@ -55,6 +55,13 @@ export class DebuggingExecutionController {
  @Post('tickets/:id') async command(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.command(id,body,req.userContext.userId,await this.isManager(id,req),await this.canReview(id,req));}
  @Get('manager/tickets/:id') async manager(@Param('id')id:string,@Req()req:Request){await this.requireManager(id,req);return this.service.get(id,req.userContext.userId,true);}
  @Post('manager/tickets/:id/review') async managerReview(@Param('id')id:string,@Body()body:{revision:number;approve:boolean;note:string},@Req()req:Request){await this.requireReviewer(id,req);return this.service.command(id,{...body,action:'review'},req.userContext.userId,true,true);}
- @Get('customer/:id/:token') customer(@Param('id')id:string,@Param('token')token:string){return this.service.customer(id,token);}
- @Post('customer/:id/:token') confirm(@Param('id')id:string,@Param('token')token:string,@Req()req:Request){return this.service.customer(id,token,req.userContext.userId);}
+ @Get('customer/:id/:token') customer(@Param('id')id:string,@Param('token')token:string){return this.service.customerView(id,token);}
+ @Post('customer/:id/:token') confirm(@Param('id')id:string,@Param('token')token:string,@Body()body:unknown,@Req()req:Request){
+  const context=(req as Request & {userContext?:{userId?:string;userName?:string;extraInfo?:Record<string,unknown>}}).userContext;
+  const extra=context?.extraInfo??{};
+  const rawContext=context as unknown as Record<string,unknown>|undefined;
+  const text=(value:unknown)=>typeof value==='string'?value.trim():'';
+  const identity={userId:text(context?.userId)||undefined,submitterAccount:text(context?.userName)||text(extra.accountName)||text(extra.nickname)||text(extra.wechatId)||text(extra.wechatOpenId)||text(extra.wecomId)||text(extra.wecomUserId)||text(context?.userId),submitterPhone:text(rawContext?.phone)||text(rawContext?.mobile)||text(extra.phone)||text(extra.mobile)||text(extra.mobilePhone)||text(extra.phoneNumber)||text(extra.wechatPhone)||text(extra.wecomPhone),submitterLoginProvider:text(extra.loginProvider)||text(extra.authProvider)||text(extra.platform)||text(extra.loginType)||(text(extra.wecomUserId)||text(extra.enterpriseWeChatId)||text(extra.wecomId)?'wecom':(text(extra.wechatOpenId)||text(extra.wechatId)||text(extra.openId)?'wechat':''))};
+  return this.service.confirmCustomer(id,token,body,identity);
+ }
 }

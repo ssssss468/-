@@ -138,7 +138,7 @@ const subsystems = [
 html = render('devices', { values: {}, files: {} }, internal, { subsystems });
 assert(html.includes('<strong>SYS-202612-000001</strong>'));
 assert(html.includes('<strong>SYS-202612-000002</strong>'));
-assert(html.includes('历史记录名称'));
+assert(html.includes('子系统名称'));
 assert(html.includes('车场调试说明'));
 assert(html.includes('系统调试说明'));
 assert(html.includes('请填写该车场整体调试情况'));

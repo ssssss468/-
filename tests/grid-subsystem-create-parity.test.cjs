@@ -62,7 +62,14 @@ function fixture() {
         throw new (require('@nestjs/common').ForbiddenException)('跨网格项目');
     },
   };
-  const permission = { preparationPermission: async () => ({ canEdit: !settings.actualExecution, lockedReason: '已有实际执行资料' }) };
+  const permission = {
+    preparationPermission: async () => ({ canEdit: !settings.actualExecution, lockedReason: '已有实际执行资料' }),
+    creationContext: async (_id, user) => {
+      if (!settings.allowed || user !== settings.actor || row.status === 'completed')
+        throw new (require('@nestjs/common').ForbiddenException)('仅本单项目负责人或当前调试人员可创建子系统');
+      return { row: structuredClone(row), project: null };
+    },
+  };
   const common = new SubsystemCreateService(base, new SubsystemNumberService(commonDatabase), commonDatabase);
   const service = new GridAssociationCreateService(database, base, {}, association, permission, common);
   const restart = () => new GridAssociationCreateService(database, base, {}, association, permission,

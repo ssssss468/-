@@ -23,6 +23,7 @@ const MANAGER = '33333333-3333-4333-8333-333333333333';
 const DEBUGGER = '44444444-4444-4444-8444-444444444444';
 const EXTERNAL = '55555555-5555-4555-8555-555555555555';
 const IDLE_STAFF = '66666666-6666-4666-8666-666666666666';
+const CONSTRUCTOR = '77777777-7777-4777-8777-777777777777';
 
 function database() {
   const data = {
@@ -116,6 +117,7 @@ function fixture({ debugStaffId = DEBUGGER, managerPlatformUserId = 'manager' } 
     [DEBUGGER, 'debugger', 'debugger', 'grid_staff'],
     [EXTERNAL, 'external', 'external', 'provider_engineer'],
     [IDLE_STAFF, 'idle', null, 'grid_staff'],
+    [CONSTRUCTOR, 'constructor', 'constructor', 'grid_staff'],
   ].map(([id, name, platformUserId, staffType]) => ({
     id, name, platformUserId, staffType, status: 'active',
   }));
@@ -126,7 +128,7 @@ function fixture({ debugStaffId = DEBUGGER, managerPlatformUserId = 'manager' } 
   const row = {
     id: ID, ticketType: 'delivery', projectId: OLD_PROJECT, ticketNo: 'SC-CHANGE',
     title: '旧项目 交付服务', dispatchMode: 'onsite', needConstruction: true,
-    deliveryRevision: 1, currentNode: 'construction', status: 'pending_dispatch', handlerStaffId: DEBUGGER,
+    deliveryRevision: 1, currentNode: 'debugging', status: 'pending_debugging', handlerStaffId: DEBUGGER,
     deliveryFields: deliveryFieldValuesSchema.parse({
       projectManagerStaffId: MANAGER, debugStaffId, subsystemIds: ['base:recS'],
       subsystemCounts: [{ subsystemId: 'base:recS', carparkCount: 1, channelCount: 1 }],
@@ -150,7 +152,10 @@ function fixture({ debugStaffId = DEBUGGER, managerPlatformUserId = 'manager' } 
       }];
     },
   };
-  const lark = { manager: 'lark-manager', debugger: 'lark-debugger', external: 'lark-external' };
+  const lark = {
+    manager: 'lark-manager', debugger: 'lark-debugger',
+    external: 'lark-external', constructor: 'lark-constructor',
+  };
   const calls = { cards: [], updates: [] };
   const bot = {
     async associationCard(...args) { calls.cards.push(args); return { message_id: 'message-' + calls.cards.length }; },
@@ -163,9 +168,10 @@ function fixture({ debugStaffId = DEBUGGER, managerPlatformUserId = 'manager' } 
 }
 
 const input = { projectRecordId: 'recNew', revision: 1, reason: '项目迁移' };
-const changeJob = current => JSON.parse(
-  current.db.data.dly_sys_param.find(row => row.paramKey === 'delivery-debug-notification:' + ID + ':project-change:1').paramValue,
-);
+const changeJobs = current => current.db.data.dly_sys_param
+  .filter(row => row.paramKey.includes(':project-change:1'))
+  .map(row => JSON.parse(row.paramValue));
+const changeJob = current => changeJobs(current)[0];
 const associationJob = current => JSON.parse(
   current.db.data.dly_sys_param.find(row => row.paramKey === 'delivery-project-association:' + ID).paramValue,
 );
@@ -203,7 +209,7 @@ test('变更卡重试复核工单节点、状态和实际收件人，未变化�
     await current.service.change(ID, input, 'manager', ['delivery_manager']);
     const pending = changeJob(current);
     assert.equal(pending.state, 'failed');
-    const item = current.db.data.dly_sys_param.find(r => r.paramKey.endsWith(':project-change:1'));
+    const item = current.db.data.dly_sys_param.find(r => r.paramKey.includes(':project-change:1'));
     delete pending.nextAttemptAt;
     item.paramValue = JSON.stringify(pending);
     current.db.data.dly_staff.find(s => s.id === IDLE_STAFF).platformUserId = 'debugger';
@@ -255,6 +261,71 @@ test('project-change outbox is idempotent by ticket and change sequence', async 
     oldStaffId: MANAGER,
   });
   assert.equal(current.calls.cards.length, 1);
+});
+
+test('待施工派单变更只刷新原工单信息，不推送施工人员', async () => {
+  const current = fixture();
+  current.row.currentNode = 'construction';
+  current.row.status = 'pending_dispatch';
+  await current.service.change(ID, input, 'manager', ['delivery_manager']);
+  assert.equal(current.row.title, '新项目 交付服务');
+  assert.equal(changeJobs(current).length, 0);
+  assert.equal(current.calls.cards.length, 0);
+  assert.deepEqual(current.calls.updates.map(([id]) => id), ['execution-card']);
+  assert.equal(associationJob(current).changeVoided, undefined);
+});
+
+test('待施工变更通知已派单的施工与调试负责人', async () => {
+  const current = fixture();
+  current.row.currentNode = 'construction';
+  current.row.status = 'pending_construction';
+  current.row.deliveryFields.constructionStaffId = CONSTRUCTOR;
+  await current.service.change(ID, input, 'manager', ['delivery_manager']);
+  const jobs = changeJobs(current);
+  assert.deepEqual(jobs.map(job => job.staffId).sort(), [CONSTRUCTOR, DEBUGGER].sort());
+  assert(jobs.every(job => job.state === 'sent'));
+  assert.deepEqual(current.calls.cards.map(card => card[0]).sort(), ['lark-constructor', 'lark-debugger']);
+});
+
+test('待关联子系统变更通知项目负责人核对新项目资料', async () => {
+  const current = fixture();
+  current.row.currentNode = 'debugging';
+  current.row.status = 'pending_subsystem';
+  await current.service.change(ID, input, 'manager', ['delivery_manager']);
+  const jobs = changeJobs(current);
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].staffId, MANAGER);
+  assert.equal(jobs[0].state, 'sent');
+  assert.equal(current.calls.cards[0][0], 'lark-manager');
+  assert.match(current.calls.cards[0][1].elements[0].text.content, /请核对新项目资料及子系统关联/);
+});
+
+test('待调试审批阶段不可变更项目', async () => {
+  const current = fixture();
+  current.row.currentNode = 'debugging';
+  current.row.status = 'pending_debug_approval';
+  const document = await current.service.get(ID, 'manager', ['delivery_manager']);
+  assert.equal(document.canChange, false);
+  assert.match(document.changeLockedReason, /待调试审批/);
+  for (const [user, roles] of [['manager', ['delivery_manager']], ['admin', ['aiservice_admin']]]) {
+    await assert.rejects(() => current.service.change(ID, input, user, roles), /待调试审批/);
+  }
+  assert.equal(changeJobs(current).length, 0);
+  assert.equal(current.calls.cards.length, 0);
+});
+
+test('已接单、已预约纠错时通知受影响人员', async () => {
+  for (const status of ['accepted', 'appointed']) {
+    const current = fixture();
+    current.row.currentNode = 'construction';
+    current.row.status = status;
+    current.row.deliveryFields.constructionStaffId = CONSTRUCTOR;
+    await current.service.change(ID, input, 'manager', ['delivery_manager']);
+    const jobs = changeJobs(current);
+    assert.deepEqual(jobs.map(job => job.staffId).sort(), [CONSTRUCTOR, DEBUGGER].sort());
+    assert(jobs.every(job => job.state === 'sent'));
+    assert.deepEqual(current.calls.cards.map(card => card[0]).sort(), ['lark-constructor', 'lark-debugger']);
+  }
 });
 
 test('failure remains retryable and does not block the business change', async () => {

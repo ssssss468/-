@@ -1,6 +1,8 @@
 import { arrivalHistory, correctArrival } from './arrival-time';
 import { z } from 'zod';
 import type { DeliveryFieldDocument } from './delivery-fields';
+import { constructionCustomerEvaluationSchema, type ConstructionCustomerEvaluation } from './construction-execution';
+export type DebuggingCustomerEvaluation = ConstructionCustomerEvaluation;
 export const DEBUGGING_STEPS = [['checkin','签到'],['service','调试服务'],['receipt','验收回单'],['checkout','签退']] as const;
 export const DEBUGGING_TASKS = [['inspection','现场核查'],['devices','设备调试'],['training','客户培训'],['acceptance','客户评价']] as const;
 export type DebuggingTask = (typeof DEBUGGING_TASKS)[number][0];
@@ -65,7 +67,7 @@ export const debuggingState=z.object({
   submittedVisitCount:z.number().int().nonnegative().optional(),
   visits:z.array(z.object({id:z.string().optional(),makeups:z.array(makeupRecord).optional(),arrivalSource:z.enum(['location','manual']).optional(),departure:travelPunch.optional(),checkout:travelPunch.optional(),returned:travelPunch.optional(),arrivalHistory,departedAt:z.string().nullable().default(null),at:z.string(),longitude:z.number().nullable(),latitude:z.number().nullable(),address:z.string().default(''),staffId:z.string(),userId:z.string(),outAt:z.string().nullable(),outFile:debugFile.nullable(),signFile:debugFile.nullable().default(null)})).default([]),
   receiptAt:z.string().nullable().default(null),customerToken:z.string().nullable().default(null),
-  customerAt:z.string().nullable().default(null),reviewRequired:z.boolean().nullable().default(null),
+  customerAt:z.string().nullable().default(null),customerEvaluation:constructionCustomerEvaluationSchema.nullable().default(null),reviewRequired:z.boolean().nullable().default(null),
   reviewResult:z.enum(['approved','returned']).nullable().default(null),reviewNote:z.string().default(''),
   reviewAt:z.string().nullable().default(null),
   reviewHistory:z.array(z.object({changedAt:z.string(),result:z.enum(['approved','returned']),reason:z.string(),previousResult:z.enum(['approved','returned']).nullable().default(null)})).default([]),
@@ -73,7 +75,7 @@ export const debuggingState=z.object({
 export type DebuggingState=z.infer<typeof debuggingState>;
 export function debuggingDraftPreparation(state:DebuggingState):boolean {
  return !state.visits.length && !state.pendingDeparture && !state.departedAt &&
-   !state.done.length && !state.receiptAt && !state.customerAt && !state.returnPunch;
+   !state.done.some(task=>task!=='acceptance') && !state.receiptAt && !state.returnPunch;
 }
 export function hasDebugExecutionState(state:DebuggingState):boolean {
   return !debuggingDraftPreparation(state);
@@ -105,6 +107,7 @@ export const debuggingCommand=z.discriminatedUnion('action',[
   z.object({action:z.literal('task'),revision,draft:debuggingDraft,task:z.enum(['inspection','devices','training','acceptance'])}).strict(),
   z.object({action:z.literal('receipt'),revision}).strict(),
   z.object({action:z.literal('review'),revision,approve:z.boolean(),note:z.string().trim().max(4000)}).strict(),
+  z.object({action:z.literal('qr'),revision}).strict(),
 ]);
 export interface DeviceTemplateChange {subsystemId:string;name:string;previous:string[];current:string[];}
 export interface DebuggingDocument {templateChanges?:DeviceTemplateChange[];readiness?:import('./debugging-readiness').DebuggingReadiness;assistHours?:AssistHours[]; assistHoursStaffId?:string; makeupStaffId?:string;saves?:VisitSave[];ticketId:string;revision:number;status:string;currentNode?:string|null;state:DebuggingState;canEdit:boolean;parallelConstruction?:boolean;fields:DeliveryFieldDocument;inspectionContext?:DebuggingInspectionContext;}

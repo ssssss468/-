@@ -71,7 +71,7 @@ async function open(d = rich, t = ticket) { serve(d, t); await w.openTicketDetai
   const projectField = routed.readonlyDetails.sections.flatMap(s => s.fields).find(f => f.key === 'projectName');
   projectField.items = [{ text: projectField.value, route: '/delivery/projects/proj-A20:123' }];
   const subsystemField = routed.readonlyDetails.sections.flatMap(s => s.fields).find(f => f.key === 'subsystems');
-  assert.equal(subsystemField.items[0].text, 'SYS-202612-000001\n软件系统甲 · 软件类型甲\n历史记录名称：正式子系统甲\n正式ParkCode：ParkCode-A20\n来源ParkCode（待核实）：LEGACY-UNVERIFIED');
+  assert.equal(subsystemField.items[0].text, 'SYS-202612-000001\n软件系统甲 · 软件类型甲\n子系统名称：正式子系统甲\n正式ParkCode：ParkCode-A20\n来源ParkCode（待核实）：LEGACY-UNVERIFIED');
   await open(routed);
   check('受控项目route带真实document应用前缀跳转', () => {
     const a = $('dtBody').querySelector('[data-detail-field="项目名称"] a');

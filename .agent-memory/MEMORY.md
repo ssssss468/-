@@ -7,6 +7,7 @@
 - 修复：`git fetch origin main` → 查 `git status` 找遗留 M/?? 文件 → 确认无冲突标记（grep <<<<<<<）→ type:check → git add 补齐提交 push → 重新 +release-create；线上发布 commit 不在分支历史时先查 `git ls-remote --heads origin` 找它实际所在分支
 - 补充（2026-12-21）：git merge 自动成功、无冲突标记 ≠ 合并正确，仍会有语义冲突——①两个并行分支向同一 interface 加同名字段（TS2300 Duplicate identifier，删无注释版）；②一侧重构 service 删了方法、另一侧仍调用（改迁移到新权限模型 resolveStaffIdByUserId+permissionsForStaff）；③同一 Injectable 被注册进两个 module（oxlint injectable-should-be-provided，留 @Global 的 DeliveryDirectoryModule 那份、删 TicketModule 本地重复，否则双实例双定时器）。合并后 type:check server+client 与 precommit lint 都要过再 push
 - 再补充（2026-12-21）：其他 worktree push 上来的 merge commit 自己解决冲突时会丢变量定义（TS2304 Cannot find name），症状只在 type:check 暴露——本次远端 0c8e281 合并后 legacy/DebuggingExecutionPanel.tsx 丢了 completeTask/currentLabel/executionLocked/submitErrors 四个定义。修复法：从业务分支父提交 `git show <业务提交>^:<文件>` 取原定义（currentLabel=taskNames.find(t=>t[0]===task)?.[1] 放在 unfinished 后；completeTask/executionLocked/submitErrors 按原顺序插回），补齐后重跑 type:check:client
+- 再补充（2026-12-22）：commit_task 失败后工作区可能被并发会话 reset 分支 + auto-upgrade 提交，自己未提交的改动会被一并抹掉（git status 变 clean）。重新编辑前必须先 `git log --oneline -3` 和 rg 抽查关键符号确认基线，不要假设文件还是自己改过的状态；未提交内容无法从 git 恢复，需要按原方案重放编辑
 
 ## 飞书应用读 Base 报 91403 Forbidden
 
@@ -99,3 +100,9 @@
 - 外部调试工单判定：ticket deliveryFields 的 debugStaffId/assistDebugStaffId 对应 staff.staffType='provider_engineer'（见 ticket/external-debug-ticket.ts）
 - 施工审核/调试审核的「审核群成员兜底」已删除，只认角色权限点；权限管理统一入口 /delivery/permission-admin（合并了旧 /delivery/roles 与 /delivery/permissions，旧文件保留但无引用）
 - 坑：前端 searchInternalStaff 调的是 /api/delivery-migrated/internal-staff，实际后端挂在 api/delivery-migrated/settings/delivery-permissions/internal-staff，路径不一致会 404
+
+## 调试客户评价无限制与建单二维码（2026-12-22）
+
+- 调试客户评价不等待回单或状态：建单时 ticket-flow 调 DebuggingExecutionService.ensureCustomerToken 写初始调试快照（actionName 生成调试客户评价二维码），旧单由调试面板自动调用 command action='qr' 补齐；二维码支持复制
+- 客户页 /delivery/m/debugging-acceptance/:id/:token 复用施工评价字段（ConstructionCustomerEvaluation），confirmCustomer 存 debuggingState.customerEvaluation/customerAt；仅当 row.status=pending_customer_acceptance 且 receiptAt 已存在时推进审核/验收，提前评价会在回单后自动衔接，审核退回清空评价可重填
+- 准备态/关联锁定判断忽略仅 customerAt 或 done 仅含 acceptance 的调试快照

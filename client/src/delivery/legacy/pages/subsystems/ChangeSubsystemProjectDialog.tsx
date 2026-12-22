@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { Plus } from 'lucide-react';
@@ -24,10 +24,20 @@ export default function ChangeSubsystemProjectDialog({ record, open, onOpenChang
   const { metadata } = useService();
   const projectDef = metadata?.entities.find(entity => entity.key === 'projects');
   const canCreateProject = Boolean(projectDef && !projectDef.readOnly);
-  const [projectId, setProjectId] = useState('');
-  const [projectName, setProjectName] = useState('');
+  const currentProjectId = Array.isArray(record?.values['所属项目'])
+    ? String(record?.values['所属项目'][0] ?? '') : '';
+  const currentProjectName = record?.labels['所属项目']?.[0] || '';
+  const [projectId, setProjectId] = useState(currentProjectId);
+  const [projectName, setProjectName] = useState(currentProjectName);
   const [creatingProject, setCreatingProject] = useState(false);
   const [validation, setValidation] = useState('');
+  useEffect(() => {
+    if (!open) return;
+    setProjectId(currentProjectId);
+    setProjectName(currentProjectName);
+    setValidation('');
+    setCreatingProject(false);
+  }, [open, record?.id, currentProjectId, currentProjectName]);
   const options = useInfiniteQuery({
     queryKey: ['subsystem-project-change-options'],
     initialPageParam: undefined as string | undefined,
@@ -38,8 +48,6 @@ export default function ChangeSubsystemProjectDialog({ record, open, onOpenChang
     enabled: open, retry: false,
   });
   const projects = options.data?.pages.flatMap(page => page.projects) ?? [];
-  const currentProjectId = Array.isArray(record?.values['所属项目'])
-    ? String(record?.values['所属项目'][0] ?? '') : '';
   const selected = projects.find(project => project.id === projectId);
   const selectedName = projectName || selected?.name || '';
   const change = useMutation({
@@ -91,8 +99,7 @@ export default function ChangeSubsystemProjectDialog({ record, open, onOpenChang
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
           <div className="space-y-4">
             <div className="space-y-1 rounded-md bg-muted/60 px-3 py-2 text-sm [overflow-wrap:anywhere]">
-              <p>子系统：{String(record?.values['子系统名称'] ?? '') || record?.name || '—'}</p>
-              <p>当前关联项目：{record?.labels['所属项目']?.[0] || '—'}</p>
+              <p>子系统名称：{String(record?.values['子系统名称'] ?? '') || record?.name || '—'}</p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="change-project-select">关联项目 *</Label>
@@ -101,9 +108,9 @@ export default function ChangeSubsystemProjectDialog({ record, open, onOpenChang
                 setProjectId(value);
                 setProjectName(project?.name || '');
               }}>
-                <SelectTrigger id="change-project-select" className="min-h-11 w-full min-w-0 whitespace-normal text-left" aria-label="关联项目"><SelectValue placeholder="请选择新的关联项目" /></SelectTrigger>
+                <SelectTrigger id="change-project-select" className="min-h-11 w-full min-w-0 whitespace-normal text-left" aria-label="关联项目"><SelectValue placeholder="请选择关联项目" /></SelectTrigger>
                 <SelectContent className="max-w-[calc(100vw-2rem)]">
-                  {projectId && !projects.some(project => project.id === projectId) && <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" value={projectId}>{projectName || '当前选择项目'}</SelectItem>}
+                  {projectId && !projects.some(project => project.id === projectId) && <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" value={projectId}>{projectName || '当前关联项目'}</SelectItem>}
                   {projects.map(project => <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" key={project.id} value={project.id}>{project.name}{project.number ? ' · ' + project.number : ''}</SelectItem>)}
                 </SelectContent>
               </Select>
@@ -124,7 +131,7 @@ export default function ChangeSubsystemProjectDialog({ record, open, onOpenChang
         <DialogFooter className="shrink-0 border-t bg-muted/20 px-5 py-4 sm:px-6 [&_button]:min-h-11">
           {canCreateProject && <Button type="button" variant="outline" className="sm:mr-auto" disabled={change.isPending} onClick={() => setCreatingProject(true)}><Plus size={15} />创建项目</Button>}
           <Button variant="outline" disabled={change.isPending} onClick={() => changeOpen(false)}>取消</Button>
-          <Button type="button" disabled={change.isPending || !projectId} onClick={submit}>{change.isPending ? '正在变更…' : '确认变更项目'}</Button>
+          <Button type="button" disabled={change.isPending || !projectId || projectId === currentProjectId} onClick={submit}>{change.isPending ? '正在变更…' : '确认变更项目'}</Button>
         </DialogFooter>
       </DialogContent>
       {creatingProject && canCreateProject && <Suspense fallback={null}><RecordEditor entity="projects"

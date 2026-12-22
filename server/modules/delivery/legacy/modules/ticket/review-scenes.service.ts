@@ -97,7 +97,7 @@ const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
    if(row.currentNode==='construction'){
     const briefing=new BriefingService(this.db,this.support,this.fields),service=new ConstructionExecutionService(this.db,this.support,this.fields,briefing,this.acceptance,this.budget,this.managerNotifications),state=(await service.get(mapping.ticketId)).state;if(!state.customerToken)throw new BadRequestException('当前没有客户验收任务');await service.confirmCustomer(mapping.ticketId,state.customerToken);
    }else if(row.currentNode==='debugging'){
-    const service=new DebuggingExecutionService(this.db,this.support,this.fields,this.managerNotifications,undefined,this.acceptance,undefined,undefined,undefined),state=await service.state(mapping.ticketId);if(!state.customerToken)throw new BadRequestException('当前没有客户验收任务');await service.customer(mapping.ticketId,state.customerToken,operator);
+    const service=new DebuggingExecutionService(this.db,this.support,this.fields,this.managerNotifications,undefined,this.acceptance,undefined,undefined,undefined),token=await service.ensureCustomerToken(mapping.ticketId,operator);if(!token)throw new BadRequestException('当前没有客户验收任务');await service.confirmCustomer(mapping.ticketId,token,{},{userId:operator});
    }else throw new BadRequestException('当前没有客户验收任务');
   }else throw new BadRequestException('评审前置动作无效');
   return this.detail(sceneId);

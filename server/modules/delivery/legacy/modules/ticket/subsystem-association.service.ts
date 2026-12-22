@@ -20,6 +20,7 @@ const querySchema = z.object({
   search: z.string().trim().max(200).optional(),
   cursor: z.string().max(2000).optional(),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  projectRecordId: z.string().regex(/^rec[a-zA-Z0-9]+$/).optional(),
 }).strict();
 type Database = Pick<PostgresJsDatabase, 'select'>;
 @Injectable()
@@ -76,8 +77,8 @@ export class SubsystemAssociationService {
         if (!hasChannelData && payload.preparation === true && debuggingDraftPreparation(state)) continue;
         // A punch may precede the first association. Never change existing channels after a visit.
         if (payload.preExecution === true && !readDeliveryFieldValues(row.deliveryFields ?? {}).subsystemIds.length &&
-            !hasChannelData && !state.done.length && !state.receiptAt && !state.customerAt) continue;
-        if (state.visits.length || state.done.length || state.receiptAt || state.customerAt ||
+            !hasChannelData && !state.done.some(task => task !== 'acceptance') && !state.receiptAt) continue;
+        if (state.visits.length || state.done.some(task => task !== 'acceptance') || state.receiptAt ||
           Object.values(state.draft.values).some(value => value.trim()) ||
           Object.entries(state.draft.files).some(([key, files]) => key !== 'constructionInspection' && files.length))
           return '已有实际调试执行资料，不能调整关联';
@@ -95,6 +96,18 @@ export class SubsystemAssociationService {
       !mapped ? '工单项目缺少正式Base项目映射，请先核实项目' : '');
     return { canEdit: !lockedReason, lockedReason };
   }
+  async creationContext(id: string, user: string, manager: boolean, revision?: number) {
+    const { row, project } = await this.fields.context(id);
+    const authorized = await this.access(this.db, row, user, manager);
+    if (!authorized) throw new ForbiddenException('仅本单项目负责人或当前调试人员可创建子系统');
+    const reason = await this.lockedReason(this.db, row);
+    if (reason) throw new ForbiddenException(reason);
+    if (revision !== undefined && (row.deliveryRevision ?? 0) !== revision)
+      throw new ConflictException('工单已更新，请刷新后重试；已创建档案仍会保留');
+    if (!row.projectId || !project || !this.reader.projectReference(project, false))
+      throw new BadRequestException('请先保存本单关联项目，再创建子系统');
+    return { row, project };
+  }
   async get(id: string, user: string, manager: boolean, query: unknown = {}): Promise<SubsystemAssociationDocument> {
     const parsed = querySchema.safeParse(query);
     if (!parsed.success) throw new BadRequestException('关联查询参数不正确');
@@ -105,13 +118,32 @@ export class SubsystemAssociationService {
     const saved = readDeliveryFieldValues(row.deliveryFields ?? {});
     const selected = await this.reader.selected(saved.subsystemIds, project?.id ?? '', project?.address ?? null, this.reader.projectReference(project, false));
     const mapped = this.reader.projectReference(project, false);
-    const page = mapped && authorized && !reason ? await this.reader.candidates(project, parsed.data) : { items: [], hasMore: false, nextCursor: undefined };
+    const targetRecordId = parsed.data.projectRecordId;
+    const page = mapped && authorized && !reason
+      ? targetRecordId && targetRecordId !== mapped
+        ? await this.reader.candidatesByRecord(targetRecordId, parsed.data)
+        : await this.reader.candidates(project, parsed.data)
+      : { items: [], hasMore: false, nextCursor: undefined };
     const lockedReason = reason || (!authorized ? '协助调试人员只可查看' : !mapped ? '工单项目缺少正式Base项目映射，请先核实项目' : '');
     for (const item of selected) {
       const snapshot = saved.subsystemCounts.find(c => c.subsystemId === item.id);
       item.channelCount = snapshot?.channelCount ?? null;
     }
     return { ticketId: id, revision: row.deliveryRevision ?? 0, canEdit: !lockedReason, lockedReason, selected, items: page.items, hasMore: page.hasMore, nextCursor: page.nextCursor };
+  }
+  async validateProjectRecordSelection(
+    ids: string[], projectRecordId: string, projectId: string, address: string | null,
+    counts?: Array<{ subsystemId: string; channelCount?: number | null }>,
+  ) {
+    const validated = await this.reader.validateForRecord(ids, projectRecordId, projectId, address);
+    return ids.map(id => {
+      const item = validated.find(entry => entry.id === id)!;
+      const input = counts?.find(entry => entry.subsystemId === id);
+      const count = channelCountSchema.safeParse(input ? input.channelCount ?? null : item.channelCount ?? null);
+      if (!count.success || (!count.data && (item.softwareSystem || item.productType) === '停车收费系统'))
+        throw new BadRequestException(item.name + '：请填写有效通道数（1–1000）');
+      return { subsystemId: item.id, channelCount: count.data, carparkCount: null };
+    });
   }
   async save(id: string, input: unknown, user: string, manager: boolean): Promise<SubsystemAssociationDocument> {
     const parsed = saveSubsystemAssociationSchema.safeParse(input);
