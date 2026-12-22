@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import './debug-transfer-dialog.css';
 import { deliveryRequirementVisibility } from '@shared/delivery-source/requirement-visibility';
+import { resolveConstructionBriefingFiles, resolveDebugBriefingFiles } from '@shared/delivery-source/delivery-fields';
+import { briefingFile } from '@client/src/delivery/BriefingFile';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { toast } from 'sonner';
@@ -26,7 +29,7 @@ type AssistInfo = {
 
 function FieldRow({ label, value, action }: {
   label: string;
-  value: string;
+  value: React.ReactNode;
   action?: React.ReactNode;
 }) {
   return (
@@ -337,13 +340,18 @@ function AssistTransferDialog({ document, refresh }: {
   );
 }
 
-export default function DeliveryProviderTransferFields({ document, refresh }: {
+export default function DeliveryProviderTransferFields({ document, refresh, showBriefings = false }: {
   document: DeliveryFieldDocument;
   refresh: () => Promise<void>;
+  showBriefings?: boolean;
 }) {
   const [dialog, setDialog] = useState<'construction' | 'debug' | 'assist' | null>(null);
   const { providerStaffNames: names, constructionTransferState: construction } = document;
   const visible = deliveryRequirementVisibility(document);
+  const checklistRaw = document.values.constructionChecklistUrl?.trim() ?? '';
+  const checklistUrl = /^https?:\/\//i.test(checklistRaw) ? checklistRaw : undefined;
+  const constructionBriefings = resolveConstructionBriefingFiles(document.values);
+  const debugBriefings = resolveDebugBriefingFiles(document.values);
   const canReviewConstruction = document.availableActions?.includes('construction:review') ?? false;
   const canReviewDebugging = document.availableActions?.includes('debugging:review') ?? false;
   const canTransferConstruction = document.availableActions?.includes('construction:transfer') ?? true;
@@ -374,6 +382,22 @@ export default function DeliveryProviderTransferFields({ document, refresh }: {
           <TransferButton open={dialog === 'construction'} onClick={() => setDialog('construction')} />
         )}
       />}
+      {visible.construction && showBriefings && <FieldRow
+        label="施工清单"
+        value={checklistUrl ? (
+          <UniversalLink className="break-all text-primary hover:underline" to={checklistUrl} target="_blank" rel="noreferrer">
+            点击查看文档
+          </UniversalLink>
+        ) : (checklistRaw || '—')}
+      />}
+      {visible.construction && showBriefings && <FieldRow
+        label="施工交底资料"
+        value={constructionBriefings.length
+          ? constructionBriefings.map((file, index) => (
+              <span key={index} className="block">{briefingFile(file.name, file.url)}</span>
+            ))
+          : '—'}
+      />}
       {visible.construction && <FieldRow
         label="施工队"
         value={names.constructionTeamName || '—'}
@@ -388,6 +412,14 @@ export default function DeliveryProviderTransferFields({ document, refresh }: {
         action={canTransferDebugging && document.debugMode !== 'none' && (
           <TransferButton open={dialog === 'debug'} onClick={() => setDialog('debug')} />
         )}
+      />}
+      {visible.debugging && showBriefings && <FieldRow
+        label="调试交底资料"
+        value={debugBriefings.length
+          ? debugBriefings.map((file, index) => (
+              <span key={index} className="block">{briefingFile(file.name, file.url)}</span>
+            ))
+          : '—'}
       />}
       {visible.debugging && names.debugExternal && <FieldRow
         label="调试队"

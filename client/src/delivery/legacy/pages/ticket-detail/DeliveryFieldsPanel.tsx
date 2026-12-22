@@ -125,7 +125,7 @@ function DeliveryFieldsForm({
   onCancel?: () => void;
   document: DeliveryFieldDocument;
   ticket: TicketDetail;
-  providerInfo: React.ReactNode;
+  providerInfo: (showBriefings: boolean) => React.ReactNode;
 }) {
   const cache = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -293,7 +293,7 @@ function DeliveryFieldsForm({
   const constructionBriefings = resolveConstructionBriefingFiles(document.values);
   const debugBriefings = resolveDebugBriefingFiles(document.values);
   if (!editing) return <>
-    <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo} allowProjectNavigation hideKeys={['ticketNo', 'title', 'createdAt', 'status', 'currentNode', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName']} projectAction={(
+    <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo(true)} allowProjectNavigation hideKeys={['ticketNo', 'title', 'createdAt', 'status', 'currentNode', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName', 'constructionChecklist', 'constructionBriefing', 'debugBriefing']} projectAction={(
     <Button asChild size="sm" variant="outline"><Link to={'/delivery/associate/' + ticket.id}>{document.projectId ? '变更项目' : '关联项目'}</Link></Button>
   )} documentsAction={(
     <Button type="button" size="sm" variant="outline" onClick={() => setSubsystemDialogOpen(true)}>
@@ -542,7 +542,7 @@ function DeliveryFieldsForm({
               </div>
             </CardContent>
           </Card>
-          {providerInfo}
+          {providerInfo(false)}
           <Card className="shadow-none">
             <CardHeader className="p-5">
               <CardTitle className="text-sm">服务信息</CardTitle>
@@ -783,7 +783,7 @@ export default function DeliveryFieldsPanel({
         initiallyEditing={initiallyEditing}
         onSaved={onSaved}
         onCancel={onCancel}
-        providerInfo={
+        providerInfo={(showBriefings) =>
           (visible.construction || visible.debugging) ? <Card className="shadow-none">
             <CardHeader className="p-5">
               <CardTitle className="text-sm">服务商信息</CardTitle>
@@ -791,6 +791,7 @@ export default function DeliveryFieldsPanel({
             <CardContent className="p-5 pt-0">
               <DeliveryProviderTransferFields
                 document={query.data}
+                showBriefings={showBriefings}
                 refresh={async () => {
                   await query.refetch({ throwOnError: true });
                 }}
