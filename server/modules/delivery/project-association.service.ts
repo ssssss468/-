@@ -42,6 +42,7 @@ import {
 import { TICKET_STATUS_LABELS, getTicketStatusLabel, type TicketStatus, type DeliveryNode } from '@shared/delivery-source/api.interface';
 import { SubsystemAssociationService } from './legacy/modules/ticket/subsystem-association.service';
 import { projectAddressInfo } from '../service-center/subsystem-project';
+import { channelCountSchema, parkingSpaceCountSchema } from '@shared/subsystem-management';
 import { debugPreparationMissing, isDebugPreparationComplete, isExternalDebugStaff } from './debug-preparation';
 import { DebugReadinessService } from './debug-readiness.service';
 import { staffForEmployee } from '../employee-auth/employee-actor';
@@ -960,15 +961,28 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         projectRecordId: z.string().regex(/^rec[a-zA-Z0-9]+$/),
         revision: z.number().int().nonnegative(),
         operatorInfo: z.string().trim().max(2000, '运营/使用方最多2000字').optional(),
+        subsystemIds: z.array(z.string().regex(/^base:rec[a-zA-Z0-9]+$/, '请选择正式子系统'))
+          .max(1, '只能选择一个关联子系统').optional(),
+        counts: z.array(z.object({
+          subsystemId: z.string().regex(/^base:rec[a-zA-Z0-9]+$/, '请选择正式子系统'),
+          channelCount: channelCountSchema.optional().default(null),
+          parkingSpaceCount: parkingSpaceCountSchema.optional().default(null),
+        }).strict()).max(1, '只能选择一个关联子系统').optional(),
       })
       .strict()
+      .superRefine((value, context) => {
+        if (!value.counts) return;
+        if (value.counts.length !== (value.subsystemIds?.length ?? 0) ||
+            value.counts.some(item => !value.subsystemIds?.includes(item.subsystemId)))
+          context.addIssue({ code: 'custom', path: ['counts'], message: '请核对所选子系统的车位数和通道数' });
+      })
       .safeParse(input);
     if (!p.success) throw new BadRequestException('请选择项目档案中的项目');
     const job = await this.voidIfDoomed(id, await this.job(id), user);
     if (job.state === 'voided') throw new ConflictException(job.voidReason ?? '关联任务已作废');
     const [permissionRow] = await this.db.select().from(ticket).where(eq(ticket.id, id)).limit(1);
     const permitted = await this.member(job, user) ||
-      (job.mode === 'grid-preparation' && roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role))) ||
+      roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)) ||
       await this.debugAssociationAccess(permissionRow, user);
     if (!permitted)
       throw new ForbiddenException('仅本任务办理人可关联项目');
@@ -1016,6 +1030,23 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     if (operatorRequired && !p.data.operatorInfo?.trim())
       throw new BadRequestException('请填写运营/使用方');
     const pendingValues = readDeliveryFieldValues(pending.deliveryFields);
+    const selectedSubsystems = p.data.subsystemIds;
+    const selectedSubsystemCounts = selectedSubsystems?.length
+      ? await this.subsystems?.validateProjectRecordSelection(
+          selectedSubsystems, p.data.projectRecordId, projectId,
+          text(f['详细地址']) || null,
+          p.data.counts?.map(item => ({
+            subsystemId: item.subsystemId,
+            channelCount: item.channelCount ?? null,
+            parkingSpaceCount: item.parkingSpaceCount ?? null,
+          })),
+        ) ?? []
+      : [];
+    const selectedSubsystemNames = selectedSubsystems !== undefined
+      ? (await this.subsystems?.describeNames(selectedSubsystems,
+          { id: projectId, address: text(f['详细地址']) || null },
+          p.data.projectRecordId) ?? selectedSubsystems)
+      : [];
     const debugGrid = needsDirectDebugging ? await this.resolveDebuggingGrid(pending, user) : null;
     const acceptancePlan = !pending.needConstruction && pending.dispatchMode === 'none'
       ? await this.acceptance.plan(id)
@@ -1072,6 +1103,10 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           projectManagerStaffId: debugGrid.staffId,
         } : {}),
         ...(debugGrid && !values.debugStaffId ? { debugStaffId: debugGrid.staffId } : {}),
+        ...(selectedSubsystems !== undefined ? {
+          subsystemIds: selectedSubsystems,
+          subsystemCounts: selectedSubsystemCounts,
+        } : {}),
         operatorInfo: operatorRequired ? p.data.operatorInfo!.trim() : '',
       });
       const completeStaffIds = [...new Set([
@@ -1094,6 +1129,11 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       const completeChanges: TicketAuditChange[] = [
         { field: '项目名称', before: '未关联', after: text(f['项目名称']) },
         ...buildDeliveryFieldChanges(values, nextFields, completeStaffNames),
+        ...(selectedSubsystems !== undefined ? [{
+          field: '关联子系统',
+          before: '未关联',
+          after: selectedSubsystemNames.length ? selectedSubsystemNames.join('、') : '未关联',
+        }] : []),
         ...completeTransition,
       ];
       await tx
@@ -1160,7 +1200,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           ? '项目已关联，施工派单与调试路线并行启动；待施工派单回填后分配调试负责人。'
           : '项目已关联，适用路线已启动。', user);
     });
-    await this.subsystems?.autoAssociateProjectSubsystems(id, user);
+    if (selectedSubsystems === undefined)
+      await this.subsystems?.autoAssociateProjectSubsystems(id, user);
     if (operatorRequired && p.data.operatorInfo)
       await this.syncContactParty(pendingValues.parkingContactId, p.data.operatorInfo);
     await this.debugNotifications.deliver(id);

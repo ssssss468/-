@@ -63,6 +63,27 @@ export class SubsystemAssociationService {
     if (!manager && !owner && !assistant && !gridOwner) throw new ForbiddenException('仅管理人员、本网格办理人或当前调试人员可查看子系统关联');
     return manager || (owner && (row.currentNode === 'debugging' || this.constructionPreparation(row))) || gridOwner;
   }
+  private async preAssociationAccess(row: TicketRow, user: string, manager: boolean): Promise<boolean> {
+    if (manager) return true;
+    const [parameter] = await this.db.select().from(sysParam)
+      .where(eq(sysParam.paramKey, 'delivery-project-association:' + row.id));
+    if (!parameter) return false;
+    try {
+      const job = JSON.parse(parameter.paramValue) as {
+        state?: string; mode?: string; gridStaffId?: string; target?: string; userId?: string;
+      };
+      if (job.state !== 'pending') return false;
+      const [actor] = await this.db.select().from(staff)
+        .where(and(staffForEmployee(user), eq(staff.status, 'active'))).limit(1);
+      if (!actor) return false;
+      const values = readDeliveryFieldValues(row.deliveryFields ?? {});
+      if (job.mode === 'grid-preparation' || job.gridStaffId) return actor.id === job.gridStaffId;
+      if (job.target !== 'group') return job.userId === user || actor.id === values.projectManagerStaffId;
+      return actor.id === values.projectManagerStaffId;
+    } catch {
+      return false;
+    }
+  }
   private async lockedReason(row: TicketRow): Promise<string> {
     if (!row.projectId) return '请先关联项目';
     const early = this.constructionPreparation(row);
@@ -74,10 +95,11 @@ export class SubsystemAssociationService {
   }
   async preparationPermission(id: string, user: string, manager: boolean) {
     const { row, project } = await this.fields.context(id);
-    const authorized = await this.access(this.db, row, user, manager);
-    const reason = await this.lockedReason(row);
+    const preProjectAllowed = !row.projectId && await this.preAssociationAccess(row, user, manager);
+    const authorized = preProjectAllowed || await this.access(this.db, row, user, manager);
+    const reason = preProjectAllowed ? '' : await this.lockedReason(row);
     const mapped = this.reader.projectReference(project, false);
-    const lockedReason = reason || (!authorized ? '协助调试人员只可查看' :
+    const lockedReason = preProjectAllowed ? '' : reason || (!authorized ? '协助调试人员只可查看' :
       !mapped ? '工单项目缺少正式Base项目映射，请先核实项目' : '');
     return { canEdit: !lockedReason, lockedReason };
   }
@@ -98,18 +120,22 @@ export class SubsystemAssociationService {
     if (!parsed.success) throw new BadRequestException('关联查询参数不正确');
     await this.directory?.syncIdentity(user);
     const { row, project } = await this.fields.context(id);
-    const authorized = await this.access(this.db, row, user, manager);
-    const reason = await this.lockedReason(row);
+    const targetRecordId = parsed.data.projectRecordId;
+    const preProjectAllowed = !row.projectId && !!targetRecordId &&
+      await this.preAssociationAccess(row, user, manager);
+    const authorized = preProjectAllowed || await this.access(this.db, row, user, manager);
+    const reason = preProjectAllowed ? '' : await this.lockedReason(row);
     const saved = readDeliveryFieldValues(row.deliveryFields ?? {});
     const selected = await this.reader.selected(saved.subsystemIds, project?.id ?? '', project?.address ?? null, this.reader.projectReference(project, false));
     const mapped = this.reader.projectReference(project, false);
-    const targetRecordId = parsed.data.projectRecordId;
-    const page = mapped && authorized && !reason
-      ? targetRecordId && targetRecordId !== mapped
-        ? await this.reader.candidatesByRecord(targetRecordId, parsed.data)
-        : await this.reader.candidates(project, parsed.data)
-      : { items: [], hasMore: false, nextCursor: undefined };
-    const lockedReason = reason || (!authorized ? '协助调试人员只可查看' : !mapped ? '工单项目缺少正式Base项目映射，请先核实项目' : '');
+    const page = preProjectAllowed
+      ? await this.reader.candidatesByRecord(targetRecordId!, parsed.data)
+      : mapped && authorized && !reason
+        ? targetRecordId && targetRecordId !== mapped
+          ? await this.reader.candidatesByRecord(targetRecordId, parsed.data)
+          : await this.reader.candidates(project, parsed.data)
+        : { items: [], hasMore: false, nextCursor: undefined };
+    const lockedReason = preProjectAllowed ? '' : reason || (!authorized ? '协助调试人员只可查看' : !mapped ? '工单项目缺少正式Base项目映射，请先核实项目' : '');
     for (const item of selected) {
       const snapshot = saved.subsystemCounts.find(c => c.subsystemId === item.id);
       item.channelCount = snapshot?.channelCount ?? null;
