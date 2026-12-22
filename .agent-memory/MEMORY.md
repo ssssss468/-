@@ -106,6 +106,9 @@
 - 调试客户评价不等待回单或状态：建单时 ticket-flow 调 DebuggingExecutionService.ensureCustomerToken 写初始调试快照（actionName 生成调试客户评价二维码），旧单由调试面板自动调用 command action='qr' 补齐；二维码支持复制
 - 客户页 /delivery/m/debugging-acceptance/:id/:token 复用施工评价字段（ConstructionCustomerEvaluation），confirmCustomer 存 debuggingState.customerEvaluation/customerAt；仅当 row.status=pending_customer_acceptance 且 receiptAt 已存在时推进审核/验收，提前评价会在回单后自动衔接，审核退回清空评价可重填
 - 准备态/关联锁定判断忽略仅 customerAt 或 done 仅含 acceptance 的调试快照
+- 坑1：ensureCustomerToken 事务里 `select pg_advisory_xact_lock(hashtext($1))` 返回 void，Drizzle/postgres.js 解析失败报 500（建单和生成二维码都会挂）；必须 `::text AS locked`（同子系统编号锁写法）
+- 坑2：调试客户评价 customer/:id/:token 曾挂在类级 @NeedLogin 的 DebuggingExecutionController 下，扫码未登录会 401；已拆出免登录 DebuggingCustomerController（同施工 ConstructionCustomerController），提交人微信/企业微信信息由 controller 从 userContext.extraInfo 提取
+- 建单不再按 debugMode 限制，所有交付工单创建即生成调试二维码 token
 
 ## 施工/调试/验收取消提交前限制与提交后锁定（2026-12-22）
 

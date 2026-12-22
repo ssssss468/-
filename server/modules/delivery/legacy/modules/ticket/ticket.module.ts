@@ -18,7 +18,7 @@ import {ReviewScenesService} from './review-scenes.service';
 import {ArchiveModule} from '../archive/archive.module';
 import {ProjectModule} from '../project/project.module';
 import { MobileWorkController } from './mobile-work.controller';
-import { DebuggingExecutionController } from './debugging-execution.controller';
+import { DebuggingExecutionController, DebuggingCustomerController } from './debugging-execution.controller';
 import { DebuggingExecutionService } from './debugging-execution.service';
 import { DebuggingTransferController } from './debugging-transfer.controller';
 import { DebuggingTransferService } from './debugging-transfer.service';
@@ -46,7 +46,7 @@ import { SettingsModule } from '../settings/settings.module';
 
 @Module({
   imports:[ArchiveModule,ProjectModule,ServiceCenterModule,DebugReadinessModule,SettingsModule],
-  controllers: [EmployeeFilesController,GridAssociationCreateController,AcceptanceExecutionController,DeliveryMapController,ProviderAssignmentController,ProjectAssociationController,ReviewScenesController,ReviewChatConfigController,MobileWorkController,DebuggingExecutionController,DebuggingTransferController,BriefingController,ConstructionExecutionController, ConstructionCustomerController, DeliveryDispatchOpenapiController, TicketController, TicketFlowController, DeliveryFieldsController],
+  controllers: [EmployeeFilesController,GridAssociationCreateController,AcceptanceExecutionController,DeliveryMapController,ProviderAssignmentController,ProjectAssociationController,ReviewScenesController,ReviewChatConfigController,MobileWorkController,DebuggingExecutionController,DebuggingCustomerController,DebuggingTransferController,BriefingController,ConstructionExecutionController, ConstructionCustomerController, DeliveryDispatchOpenapiController, TicketController, TicketFlowController, DeliveryFieldsController],
   providers: [EmployeeFileAccess,EmployeeFileResponseInterceptor,GridAssociationCreateService,DeliverySubsystemReader,SubsystemAssociationService,ReviewChatConfigService,ConstructionReviewNotificationsService,DebuggingReviewNotificationsService,DeliverySurveyApprovalService,ErpContractService,AcceptanceExecutionService,ProviderAssignmentService,ProjectAssociationService,ReviewScenesService,DebuggingExecutionService,DebuggingTransferService,BriefingService,ConstructionBudgetService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
   exports: [TicketService,EmployeeFileResponseInterceptor],
 })

@@ -44,12 +44,13 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
  async state(id:string):Promise<DebuggingState>{const rows=await this.db.select({payload:ticketExecRecord.executionPayload}).from(ticketExecRecord).where(and(eq(ticketExecRecord.ticketId,id),eq(ticketExecRecord.procedureName,SNAPSHOT))).orderBy(desc(ticketExecRecord.happenedAt),desc(ticketExecRecord.id)).limit(1);return debuggingState.parse((rows[0]?.payload as Record<string,unknown>|undefined)?.debugging??{});}
  async ensureCustomerToken(id:string,userId?:string):Promise<string|null>{
   const row=await this.support.getTicketOrThrow(id);
-  if(row.ticketType!=='delivery'||row.status==='cancelled')return null;
+  if(row.ticketType!=='delivery')return null;
   const current=await this.state(id);
   if(current.customerToken)return current.customerToken;
   let token=randomBytes(24).toString('hex');
+  const recordNo=await this.support.nextExecRecordNo();
   await this.db.transaction(async tx=>{
-   if(typeof tx.execute==='function')await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${id}))`);
+   if(typeof tx.execute==='function')await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${id}))::text AS locked`);
    let latest=current;
    if(typeof tx.select==='function'){
     const rows=await tx.select({payload:ticketExecRecord.executionPayload}).from(ticketExecRecord).where(and(eq(ticketExecRecord.ticketId,id),eq(ticketExecRecord.procedureName,SNAPSHOT))).orderBy(desc(ticketExecRecord.happenedAt),desc(ticketExecRecord.id)).limit(1);
@@ -57,7 +58,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
     if(latest.customerToken){token=latest.customerToken;return;}
    }
    latest.customerToken=token;
-   await tx.insert(ticketExecRecord).values({ticketId:id,recordNo:await this.support.nextExecRecordNo(),recordType:'procedure',deliveryNode:'debugging',procedureName:SNAPSHOT,actionName:'生成调试客户评价二维码',happenedAt:new Date(Math.max(Date.now(),(row.updatedAt?.getTime?.()??0)+1)),executionPayload:{debugging:latest,preparation:debuggingDraftPreparation(latest)},...(userId?{createdBy:userId}:{})});
+   await tx.insert(ticketExecRecord).values({ticketId:id,recordNo,recordType:'procedure',deliveryNode:'debugging',procedureName:SNAPSHOT,actionName:'生成调试客户评价二维码',happenedAt:new Date(Math.max(Date.now(),(row.updatedAt?.getTime?.()??0)+1)),executionPayload:{debugging:latest,preparation:debuggingDraftPreparation(latest)},...(userId?{createdBy:userId}:{})});
   });
   const latestState=await this.state(id);
   return latestState.customerToken??token;

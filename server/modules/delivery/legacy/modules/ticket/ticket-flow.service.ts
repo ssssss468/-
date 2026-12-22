@@ -340,7 +340,7 @@ export class TicketFlowService {
         throw error;
       }
     });
-    if (value.debugMode !== 'none') await this.debugging?.ensureCustomerToken(row.id, operatorId);
+    await this.debugging?.ensureCustomerToken(row.id, operatorId);
     await this.support.writeLog(
       row.id,
       'create',
