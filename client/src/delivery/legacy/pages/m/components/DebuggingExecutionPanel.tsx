@@ -374,7 +374,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
         {editable&&needsCheckin&&!state.receiptAt&&relocateControl}
       </>;
     })()}
-    {locationError && (locationError.action==='depart'||locationError.action==='sign') && <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive"><span>{locationError.message}</span><Button variant="outline" onClick={()=>void punch(locationError.action)}>重新定位</Button></p>}
+    {locationError && (locationError.action==='depart'||locationError.action==='sign') && <p role="alert" className="text-sm text-destructive">{locationError.message}</p>}
     {active && !active.outAt ? <>
       <p role="status" className="text-emerald-700">已签到</p>
       {active.signFile && <TicketAttachment name={active.signFile.name} url={active.signFile.url}/> }
