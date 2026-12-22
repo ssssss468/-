@@ -1619,7 +1619,7 @@ function fetchContactOptions(keyword){
     var list = items.map(function(item){
       return { text: item.name, sub: item.phone || '', raw: item };
     });
-    list.unshift({ text: kw ? '＋ 新增联系人「' + kw + '」' : '＋ 新增联系人', sub: '保存到联系人档案并回填', raw: { create: true, name: kw } });
+    list.unshift({ text: kw ? '＋ 新建联系人「' + kw + '」' : '＋ 新建联系人', sub: '可创建，创建后回填到后台【联系人】列表，并自动选中', raw: { create: true, name: kw } });
     sheet.renderSearchResults(list);
   }).catch(function(e){
     if (seq !== contactSearchSeq) return;
@@ -1627,8 +1627,9 @@ function fetchContactOptions(keyword){
   });
 }
 function openContactCreate(prefillName){
-  sheet.open({ title: '新增联系人', searchable: false, items: [], onSelect: function(){} });
+  sheet.open({ title: '新建联系人', searchable: false, items: [], onSelect: function(){} });
   sheet.listEl.innerHTML = '<div style="padding:8px 8px 16px;display:flex;flex-direction:column;gap:12px;">' +
+    '<p style="margin:0;color:#64748b;font-size:13px;">可创建，创建后回填到后台【联系人】列表，并自动选中</p>' +
     '<label style="font-size:13px;color:#64748b;">姓名 *<input id="newContactName" type="text" maxlength="50" autocomplete="off" style="margin-top:6px;width:100%;height:42px;border:1px solid #d9dee7;border-radius:8px;padding:0 12px;font-size:15px;color:#0f172a;" /></label>' +
     '<label style="font-size:13px;color:#64748b;">联系电话 *<input id="newContactPhone" type="tel" maxlength="40" autocomplete="off" style="margin-top:6px;width:100%;height:42px;border:1px solid #d9dee7;border-radius:8px;padding:0 12px;font-size:15px;color:#0f172a;" /></label>' +
     '<p id="newContactError" role="alert" style="margin:0;color:#dc2626;font-size:13px;" hidden></p>' +
@@ -1646,10 +1647,10 @@ function openContactCreate(prefillName){
     contactArchiveRequest('POST', CONTACT_ARCHIVE_API, { name: name, phone: phone }).then(function(created){
       applyPickedContact(created.name, created.phone || phone, created);
       sheet.close();
-      showToast('已新增联系人并回填');
+      showToast('已新建联系人并回填');
     }).catch(function(e){
       saveBtn.disabled = false; saveBtn.textContent = '保存并选用';
-      showError(e.message || '新增联系人失败，请重试');
+      showError(e.message || '新建联系人失败，请重试');
     });
   });
 }

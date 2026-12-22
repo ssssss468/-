@@ -112,3 +112,7 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-22 补充：交付工单操作日志改为结构化字段变更记录：新增 shared/delivery-source/ticket-audit.ts（{ summary, changes:[{field,before,after}] } 的构建与解析），TicketTimeline 操作日志统一解析 summary 并在下方逐行展示「字段：前值 → 后值」。已接入的写入点：保存工单信息（delivery-change-log.buildDeliveryFieldChanges，覆盖服务等级/地址/联系人/运营方/时间/人员（姓名）/交底资料/验收附件/施工草稿等）、关联/变更子系统（关联子系统名称与各子系统车位数/通道数）、关联项目完成与变更项目（项目名称、地址、省市区、关联子系统名称等）、运营/使用方保存（关联页与调试页）、维护合同来源信息、施工服务商转派、调试服务商转派与调试交底资料保存；旧的纯文本或仅含 summary 的历史日志保持兼容展示。
 
 2026-12-22 补充：调试执行面板删除重复的「等待审批通过及正式ParkCode回填」准备条件提示块（含刷新准备状态按钮，原 DebuggingReadinessNotice 组件已移除），准备待补齐项统一由「调试准备待补齐：… 前往关联页补齐」区块展示；外部调试人员「调试准备由内部人员补齐后继续办理」提示保留。
+
+2026-12-22 补充：档案选择器 DeliveryArchivePicker（运营/使用方、联系人）文案统一为「新建运营/使用方 / 新建联系人」，选择框下方直接展示新建按钮与提示「可创建，创建后回填到后台【使用/运营方】/【联系人】列表，并自动选中」；工单信息编辑、新建交付工单弹窗、关联项目页与 H5 mobile-delivery-home.html 现场联系人同步。
+
+2026-12-22 补充：关联项目页新建项目统一为页内弹窗（GridAssociationCreate），非网格关联流程不再跳转 /projects；后端 GridAssociationCreateService 经 ProjectAssociationService.archiveCreationContext 支持非网格待办授权与新建项目（不校验网格归属，仅要求地址可识别到已配置服务网格），网格准备期原逻辑不变。其余新建项目入口（项目列表、子系统管理、软件授权申请、子系统关联弹窗）已是弹窗无需调整。

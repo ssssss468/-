@@ -34,6 +34,10 @@ const KIND_LABELS: Record<ArchivePickerKind, string> = {
   parties: '运营/使用方',
   contacts: '联系人',
 };
+const BACKEND_LABELS: Record<ArchivePickerKind, string> = {
+  parties: '使用/运营方',
+  contacts: '联系人',
+};
 
 interface DeliveryArchivePickerProps {
   kind: ArchivePickerKind;
@@ -128,16 +132,16 @@ export default function DeliveryArchivePicker({
         : { name, creditCode, address, status: newStatus, note };
       const response = await http.post<ArchivePickerItem>(`${ENDPOINT}/${kind}`, body);
       if (response.status === 403) {
-        throw Object.assign(new Error('没有权限新增档案'), { response });
+        throw Object.assign(new Error('没有权限新建档案'), { response });
       }
       const created = response.data;
       await cache.invalidateQueries({ queryKey: ['delivery-archive-options', kind] });
-      toast.success(`已新增${label}：${created.name}`);
+      toast.success(`已新建${label}：${created.name}`);
       onSelect(created);
       setDialogOpen(false);
       setOpen(false);
     } catch (error) {
-      setCreateError(getApiErrorMessage(error, `新增${label}失败，请重试`));
+      setCreateError(getApiErrorMessage(error, `新建${label}失败，请重试`));
     } finally {
       setSaving(false);
     }
@@ -204,7 +208,7 @@ export default function DeliveryArchivePicker({
             )}
             {!options.isFetching && !options.isError && items.length === 0 && (
               <p className="px-2 py-6 text-center text-sm text-muted-foreground">
-                未找到匹配的{label}，可点击下方新增。
+                未找到匹配的{label}，可点击「新建{label}」。
               </p>
             )}
             {items.map((item: ArchivePickerItem) => {
@@ -232,18 +236,24 @@ export default function DeliveryArchivePicker({
               );
             })}
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="w-full"
-            onClick={openCreate}
-          >
-            <Plus className="h-4 w-4" />
-            新增{label}
-          </Button>
         </PopoverContent>
       </Popover>
+      <div className="mt-1 flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={`新建${label}`}
+          disabled={disabled}
+          onClick={openCreate}
+        >
+          <Plus className="h-4 w-4" />
+          新建{label}
+        </Button>
+        <span className="text-xs text-muted-foreground">
+          可创建，创建后回填到后台【{BACKEND_LABELS[kind]}】列表，并自动选中
+        </span>
+      </div>
       <Dialog
         open={dialogOpen}
         onOpenChange={(next: boolean) => {
@@ -252,7 +262,7 @@ export default function DeliveryArchivePicker({
       >
         <DialogContent className="max-h-[90vh] sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>新增{label}</DialogTitle>
+            <DialogTitle>新建{label}</DialogTitle>
           </DialogHeader>
           <div className={kind === 'parties' ? 'grid gap-4 sm:grid-cols-2' : 'space-y-4'}>
             <div className="space-y-2">
@@ -357,7 +367,7 @@ export default function DeliveryArchivePicker({
               取消
             </Button>
             <Button type="button" disabled={saving} onClick={() => void submitNew()}>
-              {saving ? '正在新增…' : '保存并选用'}
+              {saving ? '正在新建…' : '保存并选用'}
             </Button>
           </DialogFooter>
         </DialogContent>
