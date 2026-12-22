@@ -43,6 +43,8 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 
 2026-12-22 补充：施工、调试、验收节点取消提交前的填写限制（预约/签到顺序、影像清单与检查清单、调试准备就绪与软件授权审批、任务/照片完整性、验收需进入验收节点或必传附件等），三节点可并行开始填报与提交。提交后锁定：待审核/待客户评价时不可编辑，审核通过后仍不可编辑，审核不通过/退回后开放编辑。锁定依据分别为施工 constructionExecution.submittedAt/completedAt、调试 state.receiptAt（审核退回清空后解锁）、验收任务 state=complete（提交后不再支持再次修改）。提前提交的调试/验收到流程到达对应节点时自动接续（验收已提交则直接完成）。
 
+2026-12-22 补充：施工恢复提交前必填校验（预约上门、现场签到、施工清单要求的影像与检查清单），客户评价不阻塞提交；提交后推送施工审核，客户扫码评价后向项目负责人推送进度通知（construction-customer-confirmed，工单已完成时仍发送）。
+
 2026-12-22 补充：子系统数量字段按软件系统分类显示并必填——停车收费系统填车位数+通道数；车位引导系统、路边停车系统仅填车位数（通道数隐藏并清空）；人行门禁系统两个字段都不填（隐藏并清空）。Base 子系统档案表新增「车位数」数字字段；子系统管理创建/编辑、列表/详情、项目资源面板、关联页/变更项目、工单只读详情、H5 工作信息与 H5 调试任务均按同一规则（shared/subsystem-management.ts 的 subsystemCountRules/normalizeSubsystemCounts）。H5 调试任务仅停车收费系统按通道数拆分「通道调试」资料，其余分类为单组；设备照片规则不变。
 
 2026-12-22 补充：调试任务点击暂存时保存本次完成情况（本次完成说明、已完成任务、资料与附件快照），并结束本次到访（记录关闭标记）；调试任务必须先完成签退才可暂存（未签退前端禁用并提示，后端拒绝）；下一次到访必须重新填写出发时间、到场时间、签退时间、回到驻点时间。仅提交回单前的自动保存不结束到访。
@@ -66,3 +68,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-22 补充：交付工单「物料清单」改为从 ERP 销售合同合同明细分录（CRM_Contract/FCRMContractEntry）取数：产品类型 FRowType（Standard/Parent/Son/Service → 标准产品/套件父项/套件子项/服务）、物料编码 FMaterialId.FNumber、物料名称 FMaterialId.FName、规格型号 FMaterialId.FSpecification、销售数量 FQty。erp-contract.service.ensureLocal 同步合同时写入 dly_contract.delivery_source.materialRows（materialOrderNo 置空），工单建单快照复制合同来源；delivery-fields.service 读取时若工单快照无物料则回退读合同行 delivery_source.materialRows，旧工单在合同重新同步后可显示。materialRows 行结构扩展 productType/specification/quantity（保留 serviceMaterialCode=物料编码、materialList=物料名称兼容旧校验），PC 只读详情/工单详情、手机详情与 mobile-delivery-home.html 均展示五列（产品类型、物料编码、物料名称、规格型号、销售数量）。
 
 2026-12-22 补充：调试「暂存」不再把已上传的施工确认表从草稿中归档移除（否则暂存后现场核查节点回落为未完成、提交回单被拦「本次施工确认表图片」），仅提交回单时归档到 receiptConfirmations；重复图片校验只对比历次回单归档图片；读取历史工单时若草稿无确认表且尚未提交回单，回填最近一次暂存中的确认表。
+
+2026-12-22 补充：调试提交回单（提交调试回单按钮已移至【签退】节点页面，暂存按钮保持全局不变）前必须完成除客户评价外所有节点：预约上门、签到、现场核查、设备调试、客户培训、签退（签退打卡+回到驻点打卡）；后端 receipt 与前端提交共用 shared/delivery-source/task-submit-validation.ts 的 debuggingReceiptBlockers 校验并列出缺项。外部调试提交即转 pending_internal_acceptance 并推「调试工单待审核」群卡；客户评价提交后再次推审核通知；提前在施工节点提交客户评价不再触发审核通知。调试进度节点顺序调整为：预约上门→签到→现场核查→设备调试→客户培训→签退→客户评价（最后一个节点）。

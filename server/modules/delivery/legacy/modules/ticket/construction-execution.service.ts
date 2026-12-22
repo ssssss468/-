@@ -29,6 +29,7 @@ import {
   type ConstructionCustomerEvaluation,
 } from '@shared/delivery-source/api.interface';
 import { debuggingState } from '@shared/delivery-source/debugging-execution';
+import { constructionSubmitErrors } from '@shared/delivery-source/task-submit-validation';
 import { ticket, ticketExecRecord, ticketLog, sysParam } from '../../database/schema';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
@@ -140,6 +141,7 @@ export class ConstructionExecutionService {
     patch: Partial<typeof ticket.$inferInsert>,
     revision: number,
     flushReviews = true,
+    customerEvaluated = false,
   ) {
     const acceptancePlan = patch.currentNode === 'acceptance' && patch.status === 'pending_acceptance' ? await this.acceptance.plan(row.id) : null;
     await this.db.transaction(async tx => {
@@ -161,8 +163,9 @@ export class ConstructionExecutionService {
     if(patch.status==='pending_internal_acceptance')await this.managerNotifications.progress(tx,{...row,deliveryRevision:revision+1},'construction-submitted','施工资料已提交，等待施工审核。',patch.updatedBy||row.createdBy||'');
     if(patch.status==='pending_customer_acceptance')await this.managerNotifications.progress(tx,{...row,deliveryRevision:revision+1},'construction-customer-waiting','施工审核已通过，等待客户扫码确认施工验收。',patch.updatedBy||row.createdBy||'');
     if(patch.currentNode==='acceptance')await this.managerNotifications.progress(tx,{...row,deliveryRevision:revision+1,handlerStaffId:acceptancePlan?.staffId??row.handlerStaffId},'construction-completed','施工路线已完成，验收路线已启动。',patch.updatedBy||row.createdBy||'');
+    if(customerEvaluated)await this.managerNotifications.progress(tx,{...row,deliveryRevision:revision+1},'construction-customer-confirmed','客户已完成施工评价。',patch.updatedBy||row.createdBy||'');
     });
-    if(patch.status==='pending_internal_acceptance'||patch.status==='pending_customer_acceptance'||patch.currentNode==='acceptance')await this.managerNotifications.deliver(row.id);
+    if(patch.status==='pending_internal_acceptance'||patch.status==='pending_customer_acceptance'||patch.currentNode==='acceptance'||customerEvaluated)await this.managerNotifications.deliver(row.id);
     if(acceptancePlan)await this.acceptance.notify(row.id);
     if(this.reviews && flushReviews)void this.reviews.flush().catch(()=>{});
   }
@@ -225,6 +228,7 @@ export class ConstructionExecutionService {
       content = repairing?'补充真实签到位置（保留原签到时间）':'施工首次签到';
       recordType = 'checkin';
     } else {
+      if(body.action==='submit'&&!state.signIn&&!row.checkinAt)throw new BadRequestException('提交前请先完成签到');
       const checklist=body.draft.files.checklist??[];
       if(checklist.some(file=>!file.filePath.startsWith('construction/'+id+'/')))throw new BadRequestException('施工检查清单必须上传到当前工单');
       state.draft = body.draft;
@@ -260,8 +264,12 @@ export class ConstructionExecutionService {
         });
       }
       if (body.action === 'submit') {
+        if (!row.appointmentAt) throw new BadRequestException('提交前请先预约上门');
+        if (state.signIn?.longitude === 0 && state.signIn?.latitude === 0) throw new BadRequestException('提交前请补充真实签到位置');
         const doc = await this.get(id);
         if (body.revision !== doc.revision) throw new ConflictException('工单已更新，请刷新后重试');
+        const errors = constructionSubmitErrors(doc, body.draft);
+        if (errors.length) throw new BadRequestException('请补齐：'+errors.join('、'));
         state.submittedBudget = doc.budgetItems;
         state.submittedAt = now.toISOString();
         state.checklistPolicyVersion = 1;
@@ -473,7 +481,7 @@ export class ConstructionExecutionService {
     state.customerReceivedAt = new Date().toISOString();
     const canAdvance = !!state.submittedAt && row.currentNode === 'construction' && row.status === 'pending_customer_acceptance' && state.review?.result === 'approved';
     if (canAdvance) state.completedAt = state.customerReceivedAt;
-    await this.persist(row, state, canAdvance ? await this.nextNode(id) : {}, row.deliveryRevision ?? 0);
+    await this.persist(row, state, canAdvance ? await this.nextNode(id) : {}, row.deliveryRevision ?? 0, true, true);
     // 客户身份由持有本次验收凭据证明，不伪造内部员工操作人。
     await this.support.writeLog(
       id,
