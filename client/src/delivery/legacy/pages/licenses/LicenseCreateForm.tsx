@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AutoComplete, Form, Input, Select, Button, DatePicker, Modal, Skeleton, Checkbox, message } from 'antd';
+import { Alert, AutoComplete, Form, Input, Select, Button, DatePicker, Modal, Skeleton, Checkbox, message, Tabs } from 'antd';
 import dayjs from 'dayjs';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
@@ -352,34 +352,25 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     };
   }, [apply, form, dictionaryRevision]);
 
-  /** 9527 changeApplyType：特批授权固定注册类型名；平台功能清注册性质与功能 */
+  /** 切换申请类型：仅清理原类型专属字段，公共字段保留不动 */
   function changeApplyType(val: number) {
-    setSelectedSubsystem(undefined);
-    setSelectedSubsystemRecord(undefined);
-    setRestoredSubsystemOption(undefined);
-    form.setFieldsValue({
-      subsystem_id: undefined,
-      pro_name: undefined,
-      related_project_name: undefined,
-      park_code: undefined,
-      software_system: undefined,
-      software_type: undefined,
-      resign_type: undefined,
-      resign_type_name: val === 1 ? '特殊注册' : undefined,
-      mpgsType: undefined,
-      cloudAccesstype: undefined,
-      check_func: [],
-      valid_days: undefined,
-      approval_fields: undefined,
-      extension_projects: [],
-      cloud_channel_ids: [],
-      channel_result: [],
-      develop_environment: undefined,
-      project_cooperation_mode: undefined,
-      operator_name: undefined,
-      pro_user: undefined,
-      service_company: undefined,
-    });
+    if (val === apply) return;
+    const patch: Record<string, unknown> = { apply_type: val };
+    if (apply === 3) {
+      Object.assign(patch, {
+        develop_environment: undefined,
+        project_cooperation_mode: undefined,
+        operator_name: undefined,
+        pro_user: undefined,
+        pro_name: undefined,
+      });
+    }
+    if (apply === 1) patch.resign_type_name = undefined;
+    if (val === 1) patch.resign_type_name = '特殊注册';
+    if (val === 1 || val === 3) {
+      Object.assign(patch, { time_from: undefined, time_to: undefined });
+    }
+    form.setFieldsValue(patch);
   }
 
   function changeDevelopEnvironment(value: string) {
@@ -754,7 +745,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const funcOptions = (dict?.func_list ?? LICENSE_FUNC_FALLBACK).map((value) => ({ label: value, value }));
 
   return (
-    <Form form={form} layout="vertical" initialValues={{ apply_type: undefined, ...restored }} preserve={false}>
+    <Form form={form} layout="vertical" initialValues={{ ...restored, apply_type: restored.apply_type ?? 0 }} preserve={false}>
       {error && <Alert type="warning" message={error} className="mb-4" closable onClose={() => setError('')} />}
       {[
         'contract_customer', 'contract_seller', 'contract_pro_name', 'erp_pro_name',
@@ -763,10 +754,14 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
       ].map(name => (
         <Form.Item key={name} name={name} hidden><Input /></Form.Item>
       ))}
+      <Form.Item name="apply_type" hidden><Input /></Form.Item>
+      <Tabs
+        className="license-apply-tabs"
+        activeKey={String(apply ?? 0)}
+        onChange={key => changeApplyType(Number(key))}
+        items={applyTypeOptions.map(option => ({ key: String(option.value), label: option.label }))}
+      />
       <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-        <Form.Item name="apply_type" label="申请类型" required rules={[{ required: true, message: '请选择申请类型' }]}>
-          <Select options={applyTypeOptions} loading={loading} placeholder="请选择" onChange={changeApplyType} />
-        </Form.Item>
         {show.devEnv && <Form.Item name="develop_environment" label="开发环境" required
           rules={[{ required: true, message: '请选择开发环境' }]}>
           <Select options={LICENSE_DEV_ENV_OPTIONS} loading={loading} placeholder="请选择"
