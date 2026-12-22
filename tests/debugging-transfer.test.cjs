@@ -18,6 +18,7 @@ const { DebugTaskNotificationService } = require('../dist/server/modules/deliver
 const { DebuggingTransferService } = require('../dist/server/modules/delivery/legacy/modules/ticket/debugging-transfer.service');
 const { mobileTasks } = require('../dist/server/modules/delivery/legacy/modules/ticket/mobile-work.tasks');
 const { ProviderAssignmentService } = require('../dist/server/modules/delivery/provider-assignment.service');
+const { ProviderContactDirectoryService } = require('../dist/server/modules/delivery/provider-contact-directory.service');
 const { DeliveryDirectoryService } = require('../dist/server/modules/delivery/directory.service');
 const { ServiceUnavailableException } = require('@nestjs/common');
 const { DEBUG_BRIEFING_FILES, CONSTRUCTION_BRIEFING_FILES } = require('../dist/server/modules/delivery/briefing-files.config');
@@ -167,7 +168,10 @@ function fixture({ fail = false, construction = false, externalBound = true } = 
     if (key === directory.failKey) throw new ServiceUnavailableException('交付基础资料读取失败');
     return { items: structuredClone(key === 'providerArchive' ? directory.providers : key === 'staff' ? directory.staff : directory.contacts), has_more: false };
   } };
-  const providers = new ProviderAssignmentService(db, base, bot, auth, {}, notifications, {}, {}, new DeliveryDirectoryService(base, db));
+  const providers = new ProviderAssignmentService(
+    db, base, bot, auth, {}, notifications, {}, {}, new DeliveryDirectoryService(base, db),
+    undefined, new ProviderContactDirectoryService(db, base),
+  );
   const service = new DebuggingTransferService(db, support, debugging, notifications, bot, auth, providers);
   return { data, db, bot, auth, support, debugging, service, messages, notifications, directory, reads, base, providers, restoreBot: () => { fail = false; } };
 }

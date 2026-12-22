@@ -122,7 +122,21 @@ function fixture() {
     enqueueConstructionTransfer: async (tx, id, staffId, operator, revision) => notifications.queued.push([id, staffId, operator, revision]),
     deliver: async id => notifications.delivered.push(id),
   };
-  const service = new DeliveryFieldsService(db, support, undefined, notifications);
+  const providerContacts = {
+    resolveExternalStaff: async staffId => {
+      const record = db.data.dly_staff.find(item => item.id === staffId);
+      if (!record) throw new Error('所选人员不属于已准入服务商的启用联系人，请重新选择');
+      return {
+        id: record.id, name: record.name, providerId: 'providers',
+        sourceStaffId: record.id, sourceRecordId: 'rec-' + record.id,
+        providerKey: 'provider-key', providerName: '服务商',
+      };
+    },
+    materializeExternalStaff: async person => db.data.dly_staff.find(item => item.id === person.id),
+  };
+  const service = new DeliveryFieldsService(
+    db, support, undefined, notifications, undefined, undefined, undefined, undefined, undefined, undefined, providerContacts,
+  );
   service.get = async () => ({
     values: readDeliveryFieldValues(db.data.dly_ticket[0].deliveryFields),
     providerStaffNames: {
@@ -194,4 +208,27 @@ test('施工服务商专用转派保留状态和其他角色并排队施工卡',
 
   await f.service.transferConstruction(ticketId, currentWorker, 13, 'operator');
   await assert.rejects(f.service.transferConstruction(ticketId, nextWorker, 12, 'operator'), /工单已被其他人修改/);
+});
+
+test('施工转派按 Base 服务商联系人校验，PG 无档案时物化后回填', async () => {
+  const f = fixture();
+  const baseOnlyId = '55555555-5555-4555-8555-555555555555';
+  f.service.providerContacts = {
+    resolveExternalStaff: async staffId => ({
+      id: staffId, name: '江泽二', providerId: 'providers',
+      sourceStaffId: staffId, sourceRecordId: 'rec-contact',
+      providerKey: 'provider-key', providerName: '佛山市粤智建科技有限公司',
+    }),
+    materializeExternalStaff: async person => {
+      const record = { id: person.id, name: person.name, status: 'active', staffType: 'provider_engineer' };
+      f.db.data.dly_staff.push(record);
+      return record;
+    },
+  };
+  await f.service.transferConstruction(ticketId, baseOnlyId, 12, 'operator');
+  const updated = f.db.data.dly_ticket[0];
+  assert.equal(updated.deliveryFields.constructionStaffId, baseOnlyId);
+  assert.equal(updated.handlerStaffId, baseOnlyId);
+  assert.deepEqual(f.notifications.queued[0], [ticketId, baseOnlyId, 'operator', 13]);
+  assert.equal(f.db.data.dly_staff.some(item => item.id === baseOnlyId), true);
 });

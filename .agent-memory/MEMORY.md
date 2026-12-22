@@ -148,3 +148,9 @@
 - 金蝶 CRM_Contract 交货地点字段是 `F_ora_Remarks1`（文本，表头字段，字段名不直观）；erp-contract.service 查询 FieldKeys 末尾追加，解析进 ErpContractItem.deliveryAddress 并写入合同 deliverySource.deliveryAddress（shared contractDeliverySourceSchema，旧数据默认 ''）
 - 新建工单默认链路：PC DeliveryCreateDialog / H5 mobile-delivery-home.html 选中合同后取 create-context.source.deliveryAddress（H5 列表 item 也带 deliveryAddress）填入服务地址并立即触发 geocode 识别，用户可编辑；H5 需用列表字段立即填，create-context 有 ctxLoaded 缓存切回同合同不会重拉
 - 其它服务地址入口：项目关联页新建项目默认取工单服务地址（已随）；子系统创建默认取项目档案详细地址；项目档案/软件授权无合同带出。高德对部分交货地点（如「佛山市高明区新城市场」）只识别到村庄级会提示定位过粗，需用户补充地址后重新识别
+
+## 施工转派校验改按 Base 服务商联系人（2026-12-22）
+
+- 现象：转派弹窗选得到 Base 启用联系人（如粤智建/江泽二），提交却报「请选择启用中的施工服务商」
+- 根因：下拉选项来自 Base 服务商档案（准入=通过）+ 服务商联系人（角色状态=启用），但 transferConstruction 只查 PG dly_staff 且要求 status=active，Base 联系人未物化到 PG 即被拒
+- 修复：抽出 ProviderContactDirectoryService（provider-assignment.service.ts 原方法，ProviderAssignmentService 保留转发），DeliveryFieldsService 注入 providerContacts；转派先 resolveExternalStaff（Base 联系人校验）再 materializeExternalStaff 物化到 PG dly_staff（staffNo=BASE-<联系人record_id>）后回填 constructionStaffId/handlerStaffId；TicketModule 注册新 service

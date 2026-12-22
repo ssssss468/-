@@ -21,7 +21,7 @@ function load(file) {
   const native = loaded.require.bind(loaded);
   loaded.require = id => {
     if (id === '@nestjs/common') return {
-      Injectable: decorate, Inject: decorate,
+      Injectable: decorate, Inject: decorate, Optional: decorate,
       BadRequestException: BusinessError, ForbiddenException: BusinessError,
       ConflictException: BusinessError, ServiceUnavailableException: BusinessError,
     };
@@ -37,7 +37,7 @@ function load(file) {
     if (id.startsWith('.')) {
       const next = path.resolve(path.dirname(file), id) + '.ts';
       if (next.includes(path.sep + 'shared' + path.sep) ||
-          ['base-value.ts', 'directory.service.ts', 'briefing-files.config.ts', 'provider-assignment-group.ts', 'mobile-work.info.ts'].includes(path.basename(next)))
+          ['base-value.ts', 'directory.service.ts', 'briefing-files.config.ts', 'provider-assignment-group.ts', 'mobile-work.info.ts', 'provider-contact-directory.service.ts'].includes(path.basename(next)))
         return load(next);
       return {};
     }
@@ -49,6 +49,7 @@ function load(file) {
   return loaded.exports;
 }
 const {ProviderAssignmentService} = load(root + '/server/modules/delivery/provider-assignment.service.ts');
+const {ProviderContactDirectoryService} = load(root + '/server/modules/delivery/provider-contact-directory.service.ts');
 const {DeliveryDirectoryService} = load(root + '/server/modules/delivery/directory.service.ts');
 const {DebuggingTransferService} = load(root + '/server/modules/delivery/legacy/modules/ticket/debugging-transfer.service.ts');
 const {BRIEFING_FILES, CONSTRUCTION_BRIEFING_FILES, DEBUG_BRIEFING_FILES} = load(root + '/server/modules/delivery/briefing-files.config.ts');
@@ -123,7 +124,8 @@ function fixture() {
   const service = new ProviderAssignmentService(db, base, {}, auth,
     {resolveManager: async () => ({staffId: canonicalId, gridId: 'grid'})},
     {enqueue: async (...args) => notifications.push(args.slice(1)), deliver: async () => {}},
-    {}, new DeliveryDirectoryService(base, db));
+    {}, new DeliveryDirectoryService(base, db),
+    undefined, undefined, new ProviderContactDirectoryService(db, base));
   service.briefingFiles = purpose => purpose === 'debugging' ? [debugFile] : CONSTRUCTION_BRIEFING_FILES;
   service.member = async () => true;
   service.refreshCard = async () => {};
