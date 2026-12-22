@@ -264,9 +264,9 @@ test('permission projection agrees with association GET across early constructio
   }
   f.row().currentNode = 'construction'; f.row().status = 'in_progress';
   f.exec().push({ ticketId: ID, deliveryNode: 'debugging', recordType: 'checkin', executionPayload: {} });
-  assert.equal((await f.service.preparationPermission(ID, 'owner', false)).canEdit, false);
+  assert.equal((await f.service.preparationPermission(ID, 'owner', false)).canEdit, true);
 });
-test('preparation snapshots allow later association and preserve drafts, actual visits still lock', async () => {
+test('preparation snapshots allow later association and preserve drafts; recorded debug draft no longer locks association', async () => {
   const { debuggingState } = require('../dist/shared/delivery-source/debugging-execution.js');
   const f = fixture();
   const state = debuggingState.parse({ draft: { values: { equipmentConsistent: '一致' }, files: {} } });
@@ -276,9 +276,9 @@ test('preparation snapshots allow later association and preserve drafts, actual 
   assert.deepEqual(f.exec()[0].executionPayload.debugging.draft, state.draft);
   const old = fixture();
   old.exec().push({ ticketId: ID, deliveryNode: 'debugging', recordType: 'procedure', executionPayload: { debugging: state } });
-  assert.equal((await old.service.get(ID, 'owner', false)).canEdit, false);
+  assert.equal((await old.service.get(ID, 'owner', false)).canEdit, true);
 });
-test('merged grid construction preparation snapshot preserves draft, files and history through association; a real visit still freezes edits despite preparation marker', async () => {
+test('merged grid construction preparation snapshot preserves draft, files and history through association; a real visit no longer locks association', async () => {
   const { debuggingState } = require('../dist/shared/delivery-source/debugging-execution.js');
   const f = fixture();
   f.row().needConstruction = true; f.row().currentNode = 'construction'; f.row().status = 'in_progress';
@@ -314,11 +314,11 @@ test('merged grid construction preparation snapshot preserves draft, files and h
     }],
   });
   f.exec()[0].executionPayload.debugging = actual;
-  const beforeRejectedSave = copy(f.db.state);
-  assert.equal((await f.service.preparationPermission(ID, 'owner', false)).canEdit, false);
-  assert.equal((await f.service.get(ID, 'owner', false)).canEdit, false);
-  await assert.rejects(f.save('owner', false, ['base:recS'], 1), /实际调试执行资料/);
-  assert.deepEqual(f.db.state, beforeRejectedSave);
+  assert.equal((await f.service.preparationPermission(ID, 'owner', false)).canEdit, true);
+  assert.equal((await f.service.get(ID, 'owner', false)).canEdit, true);
+  const adjusted = await f.save('owner', false, ['base:recS'], 1);
+  assert.equal(adjusted.revision, 1);
+  assert.equal(f.row().currentNode, 'construction'); assert.equal(f.row().status, 'in_progress');
 });
 test('owner, assistant, unrelated and managers are authorized on server; transfer and disabled identity revoke writes', async () => {
   const f = fixture();
@@ -352,14 +352,16 @@ test('solution tags do not control current templates when software type gives a 
     assert.deepEqual(result.selected[0].photoCategories,['0']);
   }
 });
-test('construction, terminal, receipt, actual draft, completion, checkin and historical execution freeze associations; appointment/departure remain preparation', async () => {
+test('debug execution snapshots no longer lock association; construction, terminal and disallowed statuses still lock', async () => {
   for (const apply of [
-    f => f.row().currentNode = 'construction', f => f.row().status = 'completed',
+    f => f.row().currentNode = 'construction', f => f.row().status = 'completed', f => f.row().status = 'in_progress',
+  ]) { const f = fixture(); apply(f); await assert.rejects(f.save(), /准备期|结束|执行|开始|只可查看/); assert.equal(f.logs().length, 0); }
+  for (const apply of [
     f => f.exec().push({ ticketId: ID, deliveryNode: 'debugging', executionPayload: { debugging: { receiptAt: '2026-12-15' } } }),
     f => f.exec().push({ ticketId: ID, deliveryNode: 'debugging', executionPayload: { debugging: { draft: { values: { trainingStart: 'now' }, files: {} } } } }),
     f => f.exec().push({ ticketId: ID, deliveryNode: 'debugging', executionPayload: { debugging: { done: ['devices'] } } }),
     f => f.exec().push({ ticketId: ID, deliveryNode: 'debugging', recordType: 'checkin' }),
-  ]) { const f = fixture(); apply(f); await assert.rejects(f.save(), /准备期|结束|执行|开始|只可查看/); assert.equal(f.logs().length, 0); }
+  ]) { const f = fixture(); apply(f); assert.equal((await f.save()).revision, 1); }
   const f = fixture(); f.exec().push({ ticketId: ID, deliveryNode: 'debugging', executionPayload: { debugging: { appointmentAt: '2026-12-16', departedAt: '2026-12-15' } } });
   assert.equal((await f.save()).revision, 1);
 });
@@ -409,14 +411,9 @@ test('ordinary save blocks association/count and operator overwrites but permits
   assert.equal(saved.subsystems[0].id, OLD);
   await assert.rejects(f.fields.createSubsystem(ID, {}, 'owner'), /新建尚未开放/);
 });
-test('legacy remote preparation permits drafts before association and checkin while formal actions require association', async () => {
+test('legacy remote preparation permits drafts before association and checkin', async () => {
   const f = fixture(); f.row().dispatchMode = 'remote';
   const execution = new DebuggingExecutionService(f.db, f.support, f.fields);
-  for (const body of [
-    { action: 'task', revision: 0, task: 'devices', draft: { values: {}, files: {} } },
-    { action: 'receipt', revision: 0 },
-  ]) await assert.rejects(execution.command(ID, body, 'owner'), /先.*关联/);
-  assert.equal(f.exec().length, 0); assert.equal(f.row().deliveryRevision, 0);
   await execution.command(ID, { action: 'appointment', revision: 0, appointmentAt: '2026-12-16T10:00:00Z' }, 'owner');
   assert.equal(f.row().deliveryRevision, 1);
   await f.save('owner', false, ['base:recS'], 1);
@@ -502,7 +499,7 @@ test('parking counts are required and a count-only change stays frozen when the 
   assert.equal((await f.fields.get(ID)).subsystems[0].parkingSpaceCount, 100);
   assert.equal((await f.service.get(ID,'owner',false)).selected[0].channelCount, 3);
 });
-test('pre-execution punch permits the first association and then freezes channel counts', async () => {
+test('pre-execution punch permits the first association and later adjustments', async () => {
   const f = fixture();
   const { debuggingState } = require('../dist/shared/delivery-source/debugging-execution.js');
   const debugging = debuggingState.parse({ visits: [{
@@ -511,7 +508,7 @@ test('pre-execution punch permits the first association and then freezes channel
   }] });
   f.exec().push({ticketId:ID,deliveryNode:'debugging',recordType:'checkin',executionPayload:{preExecution:true,debugging}});
   assert.equal((await f.save()).revision,1);
-  assert.equal((await f.service.get(ID,'owner',false)).canEdit,false);
+  assert.equal((await f.service.get(ID,'owner',false)).canEdit,true);
 });
 test('automatic association waits for missing counts and freezes available counts', async () => {
   const f = fixture();

@@ -48,3 +48,18 @@ export function legacyDeviceFiles(draft: DebuggingState['draft'], subsystems: De
   const prefixes = subsystems.map(s => 'sub:' + s.id + ':');
   return Object.entries(draft.files).filter(([key]) => prefixes.some(prefix => key.startsWith(prefix)) && !activeKeys.has(key));
 }
+/** Read/save projection: drops draft values and photos of subsystems no longer associated with the ticket. */
+export function pruneRemovedSubsystemDraft(
+  draft: DebuggingState['draft'], subsystemIds: string[],
+): DebuggingState['draft'] {
+  const kept = (key: string) => {
+    if (!key.startsWith('subsystem:') && !key.startsWith('sub:')) return true;
+    return subsystemIds.some(id => key === 'subsystem:' + id ||
+      key.startsWith('subsystem:' + id + ':') || key.startsWith('sub:' + id + ':'));
+  };
+  return {
+    ...draft,
+    values: Object.fromEntries(Object.entries(draft.values).filter(([key]) => kept(key))),
+    files: Object.fromEntries(Object.entries(draft.files).filter(([key]) => kept(key))),
+  };
+}

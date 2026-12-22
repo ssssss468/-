@@ -39,7 +39,6 @@ import {
   ACCEPTANCE_REQUIREMENT_LABELS,
   type DeliveryFieldValues,
 } from '@shared/delivery-source/delivery-fields';
-import { debuggingState, debuggingDraftPreparation } from '@shared/delivery-source/debugging-execution';
 import { TICKET_STATUS_LABELS, getTicketStatusLabel, type TicketStatus, type DeliveryNode } from '@shared/delivery-source/api.interface';
 import { SubsystemAssociationService } from './legacy/modules/ticket/subsystem-association.service';
 import { projectAddressInfo } from '../service-center/subsystem-project';
@@ -330,28 +329,6 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     });
   }
 
-  private async hasDebugExecutionData(db: Pick<PostgresJsDatabase, 'select'>, row: typeof ticket.$inferSelect) {
-    const records = await db.select({
-      payload: ticketExecRecord.executionPayload,
-      recordType: ticketExecRecord.recordType,
-    }).from(ticketExecRecord)
-      .where(and(eq(ticketExecRecord.ticketId, row.id), eq(ticketExecRecord.deliveryNode, 'debugging')));
-    for (const record of records) {
-      const payload = record.payload as Record<string, unknown> | null;
-      if (payload?.debugging) {
-        const state = debuggingState.safeParse(payload.debugging);
-        if (!state.success) return true;
-        if (payload.preparation === true && debuggingDraftPreparation(state.data)) continue;
-        if (state.data.visits.length || state.data.done.some(task => task !== 'acceptance') || state.data.receiptAt ||
-          Object.values(state.data.draft.values).some(value => value.trim()) ||
-          Object.entries(state.data.draft.files).some(([field, files]) => field !== 'constructionInspection' && files.length))
-          return true;
-      } else if (['checkin', 'checkout', 'procedure'].includes(record.recordType)) {
-        return true;
-      }
-    }
-    return false;
-  }
   private async canEditOperator(row: typeof ticket.$inferSelect, user: string, manager: boolean) {
     const values = readDeliveryFieldValues(row.deliveryFields);
     if (!debugPreparationMissing(row).includes('运营/使用方') ||
@@ -1102,9 +1079,6 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     if ((before.deliveryRevision ?? 0) !== body.data.revision) throw new ConflictException('工单已更新，请刷新');
     const permission = await this.changePermission(before, user, roles);
     if (!permission.permitted) throw new ForbiddenException(permission.reason || '无项目变更权限');
-    if (await this.hasDebugExecutionData(this.db, before)) {
-      throw new BadRequestException('已有实际调试执行资料，不能变更项目');
-    }
     const [project] = await this.base.batchGet('projects', [body.data.projectRecordId]);
     const projectName = text(project?.fields['项目名称']);
     if (!project || !projectName) throw new BadRequestException('项目档案不存在，请重新选择');
@@ -1140,9 +1114,6 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       const locked = await this.changePermission(row, user, roles);
       if (!locked.permitted) throw new ForbiddenException(locked.reason || '无项目变更权限');
       if (row.projectId === projectId) throw new BadRequestException('新项目不能与当前项目相同');
-      if (await this.hasDebugExecutionData(tx, row)) {
-        throw new BadRequestException('已有实际调试执行资料，不能变更项目');
-      }
       const values = readDeliveryFieldValues(row.deliveryFields);
       const addressInfo = projectAddressInfo(project);
       const serviceAddress = addressInfo.address || values.serviceAddress;

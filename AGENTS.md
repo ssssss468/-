@@ -88,3 +88,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-22 补充：H5「我的任务」调试派单按钮与 PC 统一——管理员（aiservice_admin/delivery_manager）在内部调试工单也显示调试派单；shared/delivery-source/ticket-actions.ts 的 deliveryProviderButtons 中管理员条件不再限于外派调试工单（非结束工单且 dispatchMode != none）。
 
 2026-12-22 补充：关联项目页「新建项目」改为弹窗填写（GridAssociationCreate 的 GridProjectCreate 用 Dialog 渲染，字段与创建/恢复逻辑不变）；其余新建项目入口（项目列表/项目详情/子系统管理/软件授权申请/子系统关联）均为弹窗（ProjectFormDialog、RecordEditor、SubsystemCreateDialog），无需一并修改。
+
+2026-12-22 补充：取消「已有实际调试执行资料/历史调试执行记录」对关联锁定的限制——项目关联页（/delivery/associate/:id）的关联子系统在调试节点允许状态（或施工节点网格准备期）内即使已有调试执行资料也可调整，变更项目（/change）同步取消该限制（仍受 changePermission 与状态限制）。调整关联后调试草稿按当前关联子系统投影（shared/delivery-source/debug-template-state.ts 的 pruneRemovedSubsystemDraft，调试 get/command 过滤已移除子系统的 values/files 键），保存关联不会回退已开始工单的状态；运营/使用方（hasDebugExecutionRecord）锁定仍保留。

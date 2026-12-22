@@ -18,7 +18,7 @@ import { and,desc,eq,inArray,sql } from 'drizzle-orm';
 import { createHash,randomBytes,randomUUID,timingSafeEqual } from 'node:crypto';
 import { confirmationImagePattern,hoursInput,hoursRecord,makeupInput,visitPoints,pointTime,lockedVisits,type DebugVisit,type VisitPoint,type AssistHours,visitIdAt,type VisitSave,debuggingCommand,debuggingState,debuggingCustomerEvaluationSchema,type DebuggingCustomerEvaluation,DEBUGGING_TASKS,DEBUGGING_VALUE_FIELDS,debugTaskData,isParallelConstructionDebugging,type DebuggingState,type DebuggingTask,type DebuggingDocument } from '@shared/delivery-source/debugging-execution';
 import { type CustomerAcceptanceView } from '@shared/delivery-source/construction-execution';
-import { applyDeviceTemplateView, captureDeviceTemplates, legacyDeviceFiles } from '@shared/delivery-source/debug-template-state';
+import { applyDeviceTemplateView, captureDeviceTemplates, legacyDeviceFiles, pruneRemovedSubsystemDraft } from '@shared/delivery-source/debug-template-state';
 import { device,serviceProject,staff,ticket,ticketExecRecord,ticketLog } from '../../database/schema';
 import { TicketSupportService,type TicketRow } from './ticket-support.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
@@ -88,6 +88,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   constructionChecklistUrl:fields.values.constructionChecklistUrl,
  });
  const [state,saves]=await Promise.all([this.state(id),this.saves(id)]);
+ state.draft=pruneRemovedSubsystemDraft(state.draft,fields.values.subsystemIds);
  if(!state.draft.files.constructionConfirmation?.length&&!state.receiptConfirmations?.length){
   const saved= saves.at(-1)?.draft.files.constructionConfirmation;
   if(saved?.length)state.draft.files.constructionConfirmation=saved;
@@ -267,6 +268,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
  }
  async command(id:string,input:unknown,userId:string,manager=false,canReview=false){
   const parsed=debuggingCommand.safeParse(input);if(!parsed.success)throw new BadRequestException('调试资料格式不正确');const cmd=parsed.data,doc=await this.get(id,userId,manager),row=await this.support.getTicketOrThrow(id),actor=await this.actor(userId),state=debuggingState.parse(doc.state);
+  if('draft' in cmd)cmd.draft=pruneRemovedSubsystemDraft(cmd.draft,doc.fields.values.subsystemIds);
   const requestHash=cmd.action==='save'?createHash('sha256').update(JSON.stringify([cmd.summary,cmd.draft,cmd.endVisit??false])).digest('hex'):'';
   const repeated=(result:DebuggingDocument)=>{
    if(cmd.action!=='save'||!cmd.requestId||!result.canEdit)return false;

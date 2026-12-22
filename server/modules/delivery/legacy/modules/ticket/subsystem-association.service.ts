@@ -6,9 +6,8 @@ import {
 } from '@shared/subsystem-management';
 import { z } from 'zod';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
-import { debuggingState, debuggingDraftPreparation } from '@shared/delivery-source/debugging-execution';
 import { saveSubsystemAssociationSchema, type SubsystemAssociationDocument } from '@shared/delivery-source/subsystem-association';
-import { staff, ticket, ticketExecRecord, ticketLog, serviceProject, sysParam } from '../../database/schema';
+import { staff, ticket, ticketLog, serviceProject, sysParam } from '../../database/schema';
 import { DeliveryDirectoryService } from '../../../directory.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
@@ -67,26 +66,6 @@ export class SubsystemAssociationService {
     if (row.dispatchMode === 'none') return '该工单无需调试';
     if (!early && !['pending_subsystem', 'pending_debug_approval', 'pending_debugging', 'pending_accept', 'accepted', 'appointed'].includes(row.status))
       return '调试已开始、已提交或工单已结束，关联只可查看';
-    const records = await db.select().from(ticketExecRecord).where(and(eq(ticketExecRecord.ticketId, row.id), eq(ticketExecRecord.deliveryNode, 'debugging')));
-    for (const record of records) {
-      const payload = record.executionPayload as Record<string, unknown> | null;
-      if (payload?.debugging) {
-        const parsed = debuggingState.safeParse(payload.debugging);
-        if (!parsed.success) return '历史调试执行资料格式异常，请核实后再调整关联';
-        const state = parsed.data;
-        const hasChannelData = Object.keys(state.draft.values).some(key => key.startsWith('subsystem:') && key.includes(':channel:')) ||
-          Object.keys(state.draft.files).some(key => key.startsWith('sub:') && key.includes(':channel:'));
-        if (!hasChannelData && payload.preparation === true && debuggingDraftPreparation(state)) continue;
-        // A punch may precede the first association. Never change existing channels after a visit.
-        if (payload.preExecution === true && !readDeliveryFieldValues(row.deliveryFields ?? {}).subsystemIds.length &&
-            !hasChannelData && !state.done.some(task => task !== 'acceptance') && !state.receiptAt) continue;
-        if (state.visits.length || state.done.some(task => task !== 'acceptance') || state.receiptAt ||
-          Object.values(state.draft.values).some(value => value.trim()) ||
-          Object.entries(state.draft.files).some(([key, files]) => key !== 'constructionInspection' && files.length))
-          return '已有实际调试执行资料，不能调整关联';
-      } else if (record.recordType === 'checkin' || record.recordType === 'checkout' || record.recordType === 'procedure')
-        return '已有历史调试执行记录，不能调整关联';
-    }
     return '';
   }
   async preparationPermission(id: string, user: string, manager: boolean) {
@@ -229,9 +208,13 @@ export class SubsystemAssociationService {
       });
       values.subsystemIds = body.subsystemIds;
       values.subsystemCounts = counts;
-      const preparationStatus = row.currentNode === 'construction' ? row.status :
-        this.readiness ? await this.readiness.preparationStatus({ ...row, deliveryFields: values }) :
-        row.status === 'pending_subsystem' ? 'pending_debugging' : row.status;
+      let preparationStatus: string = row.status;
+      const preparing = ['pending_subsystem', 'pending_debug_approval', 'pending_debugging'].includes(row.status);
+      if (row.currentNode !== 'construction' && preparing) {
+        preparationStatus = this.readiness
+          ? await this.readiness.preparationStatus({ ...row, deliveryFields: values })
+          : row.status === 'pending_subsystem' ? 'pending_debugging' : row.status;
+      }
       if (!countsChanged && JSON.stringify(before) === JSON.stringify(body.subsystemIds) && preparationStatus === row.status) return;
       const updated = await tx.update(ticket).set({
         deliveryFields: values, deliveryRevision: body.revision + 1,
