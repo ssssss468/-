@@ -381,7 +381,6 @@ export default function LicensePage() {
           创建软件授权申请
         </Button>
       </div>
-      <Alert type="info" message={config?.message || '正在读取接入配置'} />
       {error && <Alert type="error" message={error} closable onClose={() => setError('')} />}
       <Form
         form={filters}
