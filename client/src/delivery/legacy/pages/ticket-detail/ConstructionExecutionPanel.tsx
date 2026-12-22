@@ -263,6 +263,7 @@ export default function ConstructionExecutionPanel({
     <section ref={panel} className="min-w-0 space-y-5 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
       {!reviewAccess&&doc.state.review&&<p>施工审核：{doc.state.review.result==='pending'?'待审核':doc.state.review.result==='approved'?'已通过':'不通过：'+doc.state.review.reason}</p>}
       {dirty&&<p role="status" className="text-sm text-amber-700">当前修改尚未保存，请暂存或提交。</p>}
+      {beforeContent}
       <nav aria-label="施工服务进度" className="work-steps construction-node-grid grid grid-cols-3 gap-2 scroll-mt-16">
         {CONSTRUCTION_STEPS.map(([value, label], index) => {
           const complete = constructionNodeComplete(doc, draft, value, signed);
@@ -284,7 +285,6 @@ export default function ConstructionExecutionPanel({
           );
         })}
       </nav>
-      {beforeContent}
       {stage === 'appointment' && (
         <AppointmentStep key={ticket.id} appointmentAt={doc.appointmentAt} revision={doc.revision} busy={busy}
           lockedReason={locked || doc.state.completedAt || ['closed','completed','cancelled'].includes(ticket.status)

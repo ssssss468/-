@@ -152,7 +152,9 @@ export class DeliveryFieldsController {
     if (buttons.constructionReview) actions.push('construction:review');
     if (buttons.externalDebugReview) actions.push('debugging:review');
     if (buttons.constructionTransfer) actions.push('construction:transfer');
-    if (buttons.debuggingTransfer) actions.push('debugging:transfer');
+    const pcDebugTransfer = manager && row.dispatchMode !== 'none' &&
+      !['completed', 'closed', 'cancelled'].includes(row.status);
+    if (buttons.debuggingTransfer || pcDebugTransfer) actions.push('debugging:transfer');
     return actions;
   }
 

@@ -67,7 +67,7 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 
 2026-12-22 补充：交付工单「物料清单」改为从 ERP 销售合同合同明细分录（CRM_Contract/FCRMContractEntry）取数：产品类型 FRowType（Standard/Parent/Son/Service → 标准产品/套件父项/套件子项/服务）、物料编码 FMaterialId.FNumber、物料名称 FMaterialId.FName、规格型号 FMaterialId.FSpecification、销售数量 FQty。erp-contract.service.ensureLocal 同步合同时写入 dly_contract.delivery_source.materialRows（materialOrderNo 置空），工单建单快照复制合同来源；delivery-fields.service 读取时若工单快照无物料则回退读合同行 delivery_source.materialRows，旧工单在合同重新同步后可显示。materialRows 行结构扩展 productType/specification/quantity（保留 serviceMaterialCode=物料编码、materialList=物料名称兼容旧校验），PC 只读详情/工单详情、手机详情与 mobile-delivery-home.html 均展示五列（产品类型、物料编码、物料名称、规格型号、销售数量）。
 
-2026-12-22 补充：H5「我的任务」工单页的操作按钮不再随施工/调试任务 Tab 切换隐藏，统一按 shared/delivery-source/ticket-actions.ts 的 deliveryProviderButtons 角色矩阵显示「施工审核 / 外部调试审核 / 施工派单 / 调试派单」（PC 与 H5 接口 availableActions 共用）：施工组内部人员与管理员可见施工审核、外部调试审核、施工派单；调试派单施工组/内部调试人员始终可见，管理员仅外派调试工单可见、项目负责人仅内部调试工单可见，外部服务商与其他内部人员均不可见；已完成/已关闭/已取消工单不显示；外部调试审核仅外派调试工单显示。
+2026-12-22 补充：H5「我的任务」工单页的操作按钮不再随施工/调试任务 Tab 切换隐藏，统一按 shared/delivery-source/ticket-actions.ts 的 deliveryProviderButtons 角色矩阵显示「施工审核 / 外部调试审核 / 施工派单 / 调试派单」（PC 与 H5 接口 availableActions 共用）：施工组内部人员与管理员可见施工审核、外部调试审核、施工派单；调试派单施工组/内部调试人员始终可见，管理员仅外派调试工单可见、项目负责人仅内部调试工单可见，外部服务商与其他内部人员均不可见；已完成/已关闭/已取消工单不显示；外部调试审核仅外派调试工单显示；PC 工单详情服务商信息区管理员对内部调试工单仍保留调试转派入口。
 
 2026-12-22 补充：调试「暂存」结束本次到访（visit.closedBySave=true）后，进度条「签到」「签退」节点回到未完成；重新出发/到场打卡后签到恢复已完成，重新签退打卡+回到驻点打卡后签退恢复已完成。节点完成判定与回单校验共用 shared/delivery-source/task-submit-validation.ts，已暂存的到访不再计入签到/签退完成，提交回单需重新签到、签退。
 
@@ -78,3 +78,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-22 补充：外部人员（staffType 非内部类型，如 provider_engineer / provider_dispatcher / dealer_service）不再允许创建交付工单。`/api/delivery-migrated/mobile-work/context` 新增 `canCreate`（管理角色或内部人员类型为 true）；`/delivery/m` 顶部返回客户端入口箭头仅 `canCreate=true` 显示；`/delivery/m/start` 入口页对 `canCreate=false` 隐藏「创建工单」卡片；`/delivery/m/create` 对 `canCreate=false` 重定向到 `/delivery/m`。后端 intake 提单接口（`POST /tickets/delivery/intake`、`GET/POST delivery/intake/contracts*`）统一经 `ticket-create-access.ts` 的 `assertCanCreateDeliveryTicket` 校验，非内部人员返回 403；管理员（aiservice_admin/delivery_manager）与内部人员类型不受影响。
 
 2026-12-22 补充：施工提交按钮移至【完工影像】节点内容下方（仅完工影像节点显示，不再全局展示），全局操作栏仅保留暂存；调试提交回单按钮移至【签退】节点内容下方，全局操作栏仅保留暂存。
+
+2026-12-22 补充：外部人员创建工单限制收紧为只按人员档案类型判定（内部人员类型 internal_engineer/internal_service/grid_staff/construction_manager/hq_dispatcher 才 canCreate=true），不再因平台管理角色（aiservice_admin/delivery_manager）直通；`POST /tickets/delivery` 同样校验仅内部人员档案可创建（403「仅内部人员可以创建交付工单」）。mobile-delivery-home.html 列表页「创建工单」卡片按 canCreate 控制显示/禁用/提交（不再按 canManage），`/delivery/m/create` 对 canCreate=false 提示「当前账号不能创建交付工单」。
