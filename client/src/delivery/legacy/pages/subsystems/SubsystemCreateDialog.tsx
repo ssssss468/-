@@ -52,7 +52,7 @@ function editInitial(record: BusinessRecord): CreateSubsystemRequest {
     address: String(record.values['服务地址'] || ''),
     longitude: numberOrNull(record.values['经度']),
     latitude: numberOrNull(record.values['纬度']),
-    softwareSystem, softwareType: String(record.values['软件类型'] || ''),
+    channelCount: numberOrNull(record.values['通道数']), softwareSystem, softwareType: String(record.values['软件类型'] || ''),
     solution: '', note: '',
   };
 }
@@ -201,7 +201,7 @@ export default function SubsystemCreateDialog({
       const parsed = updateSubsystemSchema.safeParse({
         projectId: draft.projectId, name: draft.name, address: draft.address,
         longitude: draft.longitude, latitude: draft.latitude,
-        softwareSystem: draft.softwareSystem, softwareType: draft.softwareType,
+        channelCount: draft.channelCount, softwareSystem: draft.softwareSystem, softwareType: draft.softwareType,
       });
       if (!parsed.success) {
         setValidation(parsed.error.issues.map(issue => issue.message).join('；'));
@@ -319,12 +319,16 @@ export default function SubsystemCreateDialog({
             </div>
             <div className="min-w-0 space-y-2">
               <Label htmlFor="subsystem-software-system">软件系统 *</Label>
-              <Select value={draft.softwareSystem} disabled={locked} onValueChange={value => setDraft({ ...draft, softwareSystem: value as SoftwareSystem, softwareType: '' })}>
+              <Select value={draft.softwareSystem} disabled={locked} onValueChange={value => setDraft({ ...draft, channelCount: null, softwareSystem: value as SoftwareSystem, softwareType: '' })}>
                 <SelectTrigger id="subsystem-software-system" className="min-h-11 w-full" aria-label="软件系统"><SelectValue /></SelectTrigger>
                 <SelectContent>{SOFTWARE_SYSTEM_OPTIONS.map(system => <SelectItem key={system} value={system}>{system}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="min-w-0 space-y-2">
+              <Label htmlFor="subsystem-channels">通道数{draft.softwareSystem === '停车收费系统' ? ' *' : '（选填）'}</Label>
+              <Input id="subsystem-channels" type="number" inputMode="numeric" min={1} step={1} disabled={locked} value={draft.channelCount ?? ''} placeholder="请输入正整数" onChange={event => setDraft({ ...draft, channelCount: numberOrNull(event.target.value) })} />
+            </div>
+            <div className="space-y-2">
               <Label htmlFor="subsystem-software-type">软件类型 *</Label>
               <Select value={draft.softwareType} disabled={locked} onValueChange={softwareType => setDraft({ ...draft, softwareType })}>
                 <SelectTrigger id="subsystem-software-type" className="min-h-11 w-full" aria-label="软件类型"><SelectValue placeholder="请选择软件类型" /></SelectTrigger>

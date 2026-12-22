@@ -838,7 +838,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
                   row.title +
                   (job.mode === 'grid-preparation'
                     ? '\n服务地址：' + (readDeliveryFieldValues(row.deliveryFields).serviceAddress || row.serviceAddress || '') +
-                      '\n请关联本单服务地址网格内的项目和该项目的子系统，无需等待施工派单。'
+                      '\n请关联本单服务地址网格内的项目，核对子系统和通道数。停车收费系统必填通道数，无需等待施工派单。'
                     : '\n请从项目档案选择项目，提交后自动回填工单并启动适用节点。'),
               },
             },
@@ -1114,10 +1114,16 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const projectId = hash.slice(0, 8) + '-' + hash.slice(8, 12) + '-4' + hash.slice(13, 16) +
       '-8' + hash.slice(17, 20) + '-' + hash.slice(20, 32);
     const selectedSubsystems = body.data.subsystemIds;
+    let selectedCounts: Array<{ subsystemId: string; channelCount: number | null; carparkCount: number | null }> = [];
     if (selectedSubsystems?.length) {
-      await this.subsystems?.validateProjectRecordSelection(
-        selectedSubsystems, body.data.projectRecordId, projectId, text(project.fields['详细地址']) || null,
-      );
+      selectedCounts = await this.subsystems?.validateProjectRecordSelection(
+        selectedSubsystems, body.data.projectRecordId, projectId,
+        text(project.fields['详细地址']) || null,
+        body.data.counts?.map(item => ({
+          subsystemId: item.subsystemId,
+          channelCount: item.channelCount ?? null,
+        })),
+      ) ?? [];
     }
     let changeSequence = 0;
     let oldAssociationStaffId: string | undefined;
@@ -1167,7 +1173,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           serviceAddress,
           ...coordinates,
           subsystemIds: selectedSubsystems ?? [],
-          subsystemCounts: [],
+          subsystemCounts: selectedCounts,
         },
         deliveryRevision: body.data.revision + 1,
         updatedBy: user,
@@ -1209,6 +1215,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       result = { success: true, projectId, revision: body.data.revision + 1 };
     });
     if (selectedSubsystems === undefined) await this.subsystems?.autoAssociateProjectSubsystems(id, user);
+    await this.readiness?.reconcileTicket(id);
     await this.debugNotifications.notifyProjectChanged(id, user, {
       changeSequence,
       changeReason: reason || undefined,
@@ -1216,7 +1223,6 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       newProjectName: projectName,
       oldStaffId: oldAssociationStaffId,
     });
-    await this.readiness?.reconcileTicket(id);
     await this.acceptance.reassignUnsubmitted?.(id, user);
     return result;
   }
@@ -1298,7 +1304,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
             tag: 'div',
             text: {
               tag: 'plain_text',
-              content: (job.mode === 'grid-preparation' ? '项目已回填原工单，请继续关联项目下的正式子系统。办理时间：'
+              content: (job.mode === 'grid-preparation' ? '项目已回填原工单，请核对关联子系统和通道数，停车收费系统必填通道数。办理时间：'
                 : '项目已回填原工单，适用节点已启动。办理时间：') + job.completedAt,
             },
           },

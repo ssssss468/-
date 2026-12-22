@@ -52,6 +52,8 @@ type Job = {
   /** 项目变更通知：oldStaffId 为待作废的旧责任人；changeSequence 来自关联待办，保证 A→B→A 不重复轰炸。 */
   oldStaffId?: string;
   changeSequence?: number;
+  changeNode?: string | null;
+  changeStatus?: string;
   changeReason?: string;
   oldProjectName?: string;
   newProjectName?: string;
@@ -159,29 +161,30 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     return true;
   }
 
+  private async projectChangeReceiver(row: typeof ticket.$inferSelect) {
+    const values = readDeliveryFieldValues(row.deliveryFields);
+    if (row.dispatchMode === 'none' || !values.debugStaffId) return values.projectManagerStaffId;
+    const [person] = await this.db.select().from(staff).where(eq(staff.id, values.debugStaffId));
+    return isExternalDebugStaff(person) ? values.projectManagerStaffId : values.debugStaffId;
+  }
+
   async notifyProjectChanged(id: string, operator: string, change: {
     changeSequence: number; changeReason: string;
     oldProjectName: string; newProjectName: string; oldStaffId?: string;
   }) {
     const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
-    if (!row || row.ticketType !== 'delivery') return false;
-    const values = readDeliveryFieldValues(row.deliveryFields);
-    const needsDebug = row.dispatchMode !== 'none';
-    const expectedStaffId = needsDebug ? values.debugStaffId || values.projectManagerStaffId : values.projectManagerStaffId;
-    const [person] = expectedStaffId
-      ? await this.db.select().from(staff).where(eq(staff.id, expectedStaffId))
-      : [];
-    const currentAssociationStaffId = needsDebug
-      ? values.debugStaffId || values.projectManagerStaffId
-      : values.projectManagerStaffId;
-    const oldPerson = change.oldStaffId && change.oldStaffId !== currentAssociationStaffId
+    if (!row || row.ticketType !== 'delivery' || ['completed', 'closed', 'cancelled'].includes(row.status) ||
+        change.changeSequence <= 0) return false;
+    const receiver = await this.projectChangeReceiver(row);
+    const oldPerson = change.oldStaffId && change.oldStaffId !== receiver
       ? (await this.db.select().from(staff).where(eq(staff.id, change.oldStaffId)))[0]
       : undefined;
-    const externalNewReceiver = !!(person && isExternalDebugStaff(person));
     const oldStaffId = oldPerson?.id;
     const job: Job = {
       ticketId: id,
-      staffId: externalNewReceiver ? values.projectManagerStaffId : expectedStaffId ?? '',
+      staffId: receiver ?? '',
+      changeNode: row.currentNode,
+      changeStatus: row.status,
       oldStaffId,
       operator,
       kind: 'project-change',
@@ -197,7 +200,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     const paramValue = JSON.stringify(job);
     await this.db.insert(sysParam).values({ paramKey, paramValue, createdBy: operator })
       .onConflictDoNothing();
-    await this.deliver(id);
+    await this.send(paramKey, paramValue);
     return true;
   }
 
@@ -503,7 +506,10 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
         const [association] = await this.db.select().from(sysParam)
           .where(eq(sysParam.paramKey, 'delivery-project-association:' + row.id));
         const associationJob = association ? JSON.parse(association.paramValue) as Job : null;
-        if (!associationJob || associationJob.changeSequence !== job.changeSequence) {
+        // 旧任务没有节点快照，重试时无法确认原办理范围。改派后也不把原卡转发给新人。
+        if (row.ticketType !== 'delivery' || !associationJob || associationJob.changeSequence !== job.changeSequence ||
+            job.changeNode !== row.currentNode || job.changeStatus !== row.status ||
+            ['completed', 'closed', 'cancelled'].includes(row.status)) {
           job.state = 'cancelled';
         }
       }
@@ -514,7 +520,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
         return;
       }
       const expectedStaffId = job.kind === 'project-change'
-        ? job.staffId
+        ? row && await this.projectChangeReceiver(row)
         : job.kind === 'assist'
         ? current.assistDebugStaffId
         : isConstructionTransfer

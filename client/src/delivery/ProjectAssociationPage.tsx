@@ -87,6 +87,7 @@ export default function ProjectAssociationPage() {
   const [creating, setCreating] = useState<'project' | 'subsystem' | null>(null);
   const [subsystemSelection, setSubsystemSelection] = useState<SubsystemSelectionState>({
     ids: [], dirty: false, candidateCount: 0, loading: false,
+    channelCount: '', channelCountValid: true, channelCountRequired: false,
   });
   useEffect(() => {
     setChoice(null);
@@ -97,7 +98,10 @@ export default function ProjectAssociationPage() {
     setOperatorInput('');
     setOperatorTouched(false);
     setOperatorError('');
-    setSubsystemSelection({ ids: [], dirty: false, candidateCount: 0, loading: false });
+    setSubsystemSelection({
+      ids: [], dirty: false, candidateCount: 0, loading: false,
+      channelCount: '', channelCountValid: true, channelCountRequired: false,
+    });
     chosen.current = false;
   }, [id]);
   const q = useQuery({
@@ -227,6 +231,8 @@ export default function ProjectAssociationPage() {
     subsystemSelection.candidateCount > 0 && subsystemSelection.ids.length === 0;
   const subsystemChanged = !sameProject || subsystemSelection.dirty;
   const subsystemLoading = subsystemEditable && subsystemSelection.loading;
+  const subsystemCountInvalid = subsystemEditable && subsystemSelection.ids.length > 0 &&
+    !subsystemSelection.channelCountValid;
 
   const saveOperator = async () => {
     if (!q.data || !canEditOperator || operatorSaving || sending.current) return;
@@ -255,24 +261,33 @@ export default function ProjectAssociationPage() {
     }
   };
   const changeProject = async () => {
-    if (!q.data || !choice?.id || busy || sending.current || creating !== null || subsystemNeedsPick || subsystemLoading) return;
+    if (!q.data || !choice?.id || busy || sending.current || creating !== null || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid) return;
     if (sameProject && (!subsystemSelection.dirty || !subsystemSelection.ids.length)) return;
     sending.current = true;
     setBusy(true);
     setMessage('');
     try {
       const selectedSubsystemIds = subsystemEditable ? subsystemSelection.ids : undefined;
+      const selectedCounts = selectedSubsystemIds?.length ? [{
+        subsystemId: selectedSubsystemIds[0],
+        channelCount: subsystemSelection.channelCount.trim() === ''
+          ? null : Number(subsystemSelection.channelCount),
+      }] : [];
       if (sameProject) {
         await http.put(`/api/delivery-migrated/delivery/tickets/${id}/subsystem-association`, {
           revision: q.data.revision,
           subsystemIds: selectedSubsystemIds ?? [],
+          counts: selectedCounts,
         });
         setMessage('子系统关联已保存，工单资料已同步');
       } else {
         await http.post(api + '/' + id + '/change', {
           projectRecordId: choice.id,
           revision: q.data.revision,
-          ...(selectedSubsystemIds !== undefined ? { subsystemIds: selectedSubsystemIds } : {}),
+          ...(selectedSubsystemIds !== undefined ? {
+            subsystemIds: selectedSubsystemIds,
+            counts: selectedCounts,
+          } : {}),
         });
         setMessage('项目已变更，工单关联资料已同步');
       }
@@ -494,11 +509,14 @@ export default function ProjectAssociationPage() {
                 )}
                 {changeEditable && (
                   <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
-                    <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9" disabled={!choice?.id || busy || creating !== null || !subsystemChanged || subsystemNeedsPick || subsystemLoading} onClick={() => void changeProject()}>
+                    <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9" disabled={!choice?.id || busy || creating !== null || !subsystemChanged || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid} onClick={() => void changeProject()}>
                       确认变更项目
                     </Button>
                     {subsystemNeedsPick && (
                       <p role="alert" className="text-sm text-amber-700">请选择关联子系统。</p>
+                    )}
+                    {subsystemCountInvalid && (
+                      <p role="alert" className="text-sm text-amber-700">请填写通道数（1–1000）。</p>
                     )}
                     <p role="status" className="text-sm text-muted-foreground">
                       {message}
@@ -588,7 +606,7 @@ export default function ProjectAssociationPage() {
                       });
                       setMessage('关联成功，项目已自动回填工单');
                       await refreshAssociation();
-                      setMessage('项目已关联，项目下的正式子系统已自动关联到工单。');
+                      setMessage('项目已关联，请核对下方子系统和通道数。');
                     } catch (e) {
                       const status = (e as { response?: { status?: number } }).response?.status;
                       if (status === 409) {

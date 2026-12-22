@@ -194,6 +194,38 @@ test('external debug owner redirects to the project manager', async () => {
   assert.equal(job.state, 'sent');
   assert.equal(job.staffId, MANAGER);
   assert.equal(current.calls.cards[0][0], 'lark-manager');
+  assert.equal(current.calls.updates.some(([id]) => id === 'old-card'), false);
+});
+
+test('变更卡重试复核工单节点、状态和实际收件人，未变化才补发', async () => {
+  for (const condition of ['node','status','owner','unchanged']) {
+    const current = fixture({debugStaffId:IDLE_STAFF});
+    await current.service.change(ID, input, 'manager', ['delivery_manager']);
+    const pending = changeJob(current);
+    assert.equal(pending.state, 'failed');
+    const item = current.db.data.dly_sys_param.find(r => r.paramKey.endsWith(':project-change:1'));
+    delete pending.nextAttemptAt;
+    item.paramValue = JSON.stringify(pending);
+    current.db.data.dly_staff.find(s => s.id === IDLE_STAFF).platformUserId = 'debugger';
+    if (condition === 'node') current.row.currentNode = 'acceptance';
+    if (condition === 'status') current.row.status = 'in_progress';
+    if (condition === 'owner') current.row.deliveryFields.debugStaffId = EXTERNAL;
+    await current.notifications.deliver(ID);
+    assert.equal(changeJob(current).state, condition === 'unchanged' ? 'sent' : 'cancelled');
+    assert.equal(current.calls.cards.length, condition === 'unchanged' ? 1 : 0);
+    if (condition !== 'unchanged') assert.deepEqual(current.calls.updates, []);
+  }
+});
+
+test('终态工单由管理员更正项目时不触发变更卡或旧卡更新', async () => {
+  for (const status of ['completed','closed','cancelled']) {
+    const current = fixture();
+    current.row.status = status;
+    await current.service.change(ID, input, 'admin', ['aiservice_admin']);
+    assert.equal(current.row.title, '新项目 交付服务');
+    assert.deepEqual(current.calls, {cards:[],updates:[]});
+    assert.equal(current.db.data.dly_sys_param.some(r => r.paramKey.includes(':project-change:')), false);
+  }
 });
 
 test('no-debug order notifies the project manager', async () => {

@@ -47,7 +47,7 @@ export class DeliverySubsystemReader {
       sourceParkcode: text(fields['来源parkcode']) || null,
       authorizationTime: date(fields['授权有效期']) || null,
       photoCategories: classification.photoCategories, missingFields,
-      carparkCount: null, channelCount: null, address,
+      carparkCount: null, channelCount: Number(fields['通道数']) || null, address,
     };
     result.missingFields = subsystemPhotoRules(result).errors;
     return result;

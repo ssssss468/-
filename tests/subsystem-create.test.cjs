@@ -7,7 +7,7 @@ const { SubsystemManageService } = require('../dist/server/modules/service-cente
 const { SubsystemNumberService, subsystemNumber } = require('../dist/server/modules/service-center/subsystem-number.service.js');
 const { createSubsystemSchema, updateSubsystemSchema } = require('../dist/shared/subsystem-management.js');
 const payload = (requestId = '00000000-0000-4000-8000-000000000001') => ({
-  requestId, projectId: 'recProject', name: '隔离子系统', softwareSystem: '停车收费系统',
+  requestId, projectId: 'recProject', name: '隔离子系统', softwareSystem: '停车收费系统', channelCount: 2,
   softwareType: 'ACMS', solution: '', note: '隔离资料',
 });
 const setup = () => {
@@ -137,7 +137,7 @@ test('编辑、变更项目和删除走 Base 正式档案并同步服务地址',
   const id = created.record.id;
   const updated = await manage.update(id, {
     projectId: 'recProject', name: '改名子系统', address: '手改地址', longitude: 113.5, latitude: 23.5,
-    softwareSystem: '停车收费系统', softwareType: '智汇云',
+    softwareSystem: '停车收费系统', channelCount: 2, softwareType: '智汇云',
   });
   assert.equal(updated.record.values['子系统名称'], '改名子系统');
   assert.equal(updated.record.values['服务地址'], '手改地址');
@@ -154,7 +154,7 @@ test('编辑、变更项目和删除走 Base 正式档案并同步服务地址',
   assert.equal(base.calls.filter(call => call.operation === 'delete').length, 1);
   await assert.rejects(manage.update(id, {
     projectId: 'recProject', name: '改名', address: '', longitude: null, latitude: null,
-    softwareSystem: '停车收费系统', softwareType: '不存在',
+    softwareSystem: '停车收费系统', channelCount: 2, softwareType: '不存在',
   }), /软件类型/);
 });
 test('被工单或授权申请引用的子系统不能删除', async () => {

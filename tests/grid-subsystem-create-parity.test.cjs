@@ -62,7 +62,14 @@ function fixture() {
         throw new (require('@nestjs/common').ForbiddenException)('跨网格项目');
     },
   };
-  const permission = { preparationPermission: async () => ({ canEdit: !settings.actualExecution, lockedReason: '已有实际执行资料' }) };
+  const permission = {
+    preparationPermission: async () => ({ canEdit: !settings.actualExecution, lockedReason: '已有实际执行资料' }),
+    creationContext: async (_id, user) => {
+      if (!settings.allowed || user !== settings.actor || row.status === 'completed')
+        throw new (require('@nestjs/common').ForbiddenException)('仅本单项目负责人或当前调试人员可创建子系统');
+      return { row: structuredClone(row), project: null };
+    },
+  };
   const common = new SubsystemCreateService(base, new SubsystemNumberService(commonDatabase), commonDatabase);
   const service = new GridAssociationCreateService(database, base, {}, association, permission, common);
   const restart = () => new GridAssociationCreateService(database, base, {}, association, permission,
@@ -70,7 +77,7 @@ function fixture() {
   return { service, base, database, commonDatabase, common, row, settings, restart };
 }
 const body = (requestId = '00000000-0000-4000-8000-000000000018') => ({
-  requestId, revision: 2, projectId: 'recProject', name: '本单子系统', softwareSystem: '停车收费系统',
+  requestId, revision: 2, projectId: 'recProject', name: '本单子系统', softwareSystem: '停车收费系统', channelCount: 2,
   softwareType: 'ACMS', solution: '', note: '本单准备资料',
 });
 const creates = env => env.base.calls.filter(call => call.operation === 'create');

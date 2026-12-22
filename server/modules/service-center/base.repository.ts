@@ -17,7 +17,7 @@ import { callLarkJson, LarkOpenApiException } from '../../common/lark-openapi';
 import { BASE_TOKEN, TABLES, definition } from './service-center.config';
 import { ids, text, type BaseRow } from './base-value';
 import type { Client } from '@larksuiteoapi/node-sdk';
-import { createSubsystemSchema, updateSubsystemSchema, SUBSYSTEM_NUMBER_PATTERN, SOFTWARE_SYSTEM_OPTIONS } from '@shared/subsystem-management';
+import { createSubsystemSchema, existingSubsystemSchema, updateSubsystemSchema, SUBSYSTEM_NUMBER_PATTERN, SOFTWARE_SYSTEM_OPTIONS } from '@shared/subsystem-management';
 
 type SearchData = NonNullable<
   Parameters<Client['bitable']['appTableRecord']['search']>[0]
@@ -156,7 +156,7 @@ export class BaseRepository {
     const fields = await this.subsystemFields();
     const expected: Array<[string, number]> = [
       ['子系统编号', 1], ['子系统名称', 1], ['服务地址', 1], ['经度', 2], ['纬度', 2],
-      ['软件系统', 3], ['创建时间', 5], ['创建人', 1], ['删除标记', 7],
+      ['通道数', 2], ['软件系统', 3], ['创建时间', 5], ['创建人', 1], ['删除标记', 7],
     ];
     for (const [name, type] of expected) {
       const matches = fields.filter(field => field.field_name === name);
@@ -171,9 +171,9 @@ export class BaseRepository {
   async ensureOfficialSubsystemSchema(): Promise<{ created: string[] }> {
     if (!this.configured()) throw new ServiceUnavailableException('正式子系统数据访问尚未连接');
     const fields = await this.subsystemFields(), created: string[] = [];
-    for (const name of ['子系统编号', '软件系统']) {
+    for (const name of ['子系统编号', '软件系统', '通道数']) {
       const existing = fields.filter(field => field.field_name === name);
-      const expectedType = name === '子系统编号' ? 1 : 3;
+      const expectedType = name === '子系统编号' ? 1 : name === '通道数' ? 2 : 3;
       if (existing.length > 1 || (existing[0] && existing[0].type !== expectedType))
         throw new BadRequestException('已有子系统字段类型不匹配：' + name);
       if (!existing.length) {
@@ -195,7 +195,7 @@ export class BaseRepository {
     if (!this.configured()) throw new ServiceUnavailableException('正式子系统数据访问尚未连接');
     const allowed = new Set([
       '子系统编号', '业务系统名称', '子系统名称', '服务地址', '经度', '纬度',
-      '软件系统', '软件类型', '所属项目', '解决方案标签', '备注', '实例核实状态', '演示数据', '创建时间', '创建人', '删除标记',
+      '通道数', '软件系统', '软件类型', '所属项目', '解决方案标签', '备注', '实例核实状态', '演示数据', '创建时间', '创建人', '删除标记',
     ]);
     if (Object.keys(values).some(key => !allowed.has(key))) throw new BadRequestException('创建子系统包含不可写字段');
     const projectIds = ids(values['所属项目']), solution = values['解决方案标签'];
@@ -206,7 +206,7 @@ export class BaseRepository {
     const parsed = createSubsystemSchema.safeParse({
       requestId: '00000000-0000-4000-8000-000000000001', projectId: projectIds[0],
       name: values['子系统名称'], address: values['服务地址'] ?? '', longitude, latitude,
-      softwareSystem: values['软件系统'], softwareType: values['软件类型'],
+      channelCount: values['通道数'], softwareSystem: values['软件系统'], softwareType: values['软件类型'],
       solution: Array.isArray(solution) && solution.length <= 1 ? solution[0] ?? '' : null,
       note: values['备注'],
     });
@@ -233,7 +233,7 @@ export class BaseRepository {
   async updateOfficialSubsystem(id: string, values: Record<string, FieldValue>): Promise<BaseRow> {
     if (!this.configured()) throw new ServiceUnavailableException('正式子系统数据访问尚未连接');
     if (!/^rec[a-zA-Z0-9]+$/.test(id)) throw new BadRequestException('子系统标识无效');
-    const allowed = new Set(['子系统名称', '软件系统', '软件类型', '所属项目', '服务地址', '经度', '纬度']);
+    const allowed = new Set(['子系统名称', '通道数', '软件系统', '软件类型', '所属项目', '服务地址', '经度', '纬度']);
     if (!Object.keys(values).length || Object.keys(values).some(key => !allowed.has(key)))
       throw new BadRequestException('编辑子系统包含不可写字段');
     const before = await this.get('subsystems', id);
@@ -244,9 +244,11 @@ export class BaseRepository {
       ? null : Number(values['经度']);
     const latitude = values['纬度'] === null || values['纬度'] === undefined || values['纬度'] === ''
       ? null : Number(values['纬度']);
-    const parsed = updateSubsystemSchema.safeParse({
+    // Project-only transfers preserve the archive count, including missing historical values.
+    const preserveCount = !Object.hasOwn(values, '通道数') && values['软件系统'] === text(before.fields['软件系统']);
+    const parsed = (preserveCount ? existingSubsystemSchema : updateSubsystemSchema).safeParse({
       projectId: projectIds[0], name: values['子系统名称'], address: values['服务地址'] ?? '',
-      longitude, latitude, softwareSystem: values['软件系统'], softwareType: values['软件类型'],
+      longitude, latitude, channelCount: preserveCount ? before.fields['通道数'] : values['通道数'], softwareSystem: values['软件系统'], softwareType: values['软件类型'],
     });
     if (!parsed.success || projectIds.length !== 1)
       throw new BadRequestException(parsed.success ? '请选择有效的关联项目' : parsed.error.issues[0]?.message ?? '子系统资料无效');
@@ -267,6 +269,7 @@ export class BaseRepository {
       ? null : Number(after?.fields['纬度']);
     if (!after || text(after.fields['子系统名称']) !== parsed.data.name ||
       text(after.fields['服务地址']) !== parsed.data.address ||
+      (after.fields['通道数'] ?? null) !== parsed.data.channelCount ||
       text(after.fields['软件系统']) !== parsed.data.softwareSystem ||
       text(after.fields['软件类型']) !== parsed.data.softwareType ||
       ids(after.fields['所属项目']).length !== 1 || ids(after.fields['所属项目'])[0] !== parsed.data.projectId ||
