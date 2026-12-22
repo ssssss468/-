@@ -1,3 +1,5 @@
+import { DELIVERY_PERMISSION_CODES } from './delivery-source/permissions';
+
 export const adminSections = [
   'projects', 'responsibilities', 'parties', 'contacts', 'providers', 'staff', 'grids', 'workArchive',
 ] as const;
@@ -75,7 +77,14 @@ export function deliveryPermissionsForRole(role: string): readonly string[] {
       ? deliveryBuiltinRoles.find((item) => item.id !== deliveryRoleIds.administrator &&
         deliveryRoleKeys[item.id as keyof typeof deliveryRoleKeys] === deliveryRoleKey(role))?.id
       : undefined;
-  return builtinRole ? deliveryRolePermissionCodes[builtinRole] ?? [] : [];
+  return builtinRole ? deliveryRolePermissionCodes[builtinRole] ?? [] : customRoleDeliveryPermissions(role);
+}
+
+export function customRoleDeliveryPermissions(role: string): string[] {
+  const match = /^aiservice_custom_([a-f0-9]{2})_([a-f0-9]{2})_([a-f0-9]{3})_[a-f0-9]{16}$/.exec(role);
+  if (!match) return [];
+  const bits = Number.parseInt(match[3], 16);
+  return DELIVERY_PERMISSION_CODES.filter((_, index) => Boolean(bits & (1 << index)));
 }
 
 export function isDeliveryBuiltinRole(role: string): role is DeliveryBuiltinRoleId {
@@ -121,7 +130,8 @@ export interface ConfigurableRole extends RolePermissions {
 }
 
 export function customRolePermissions(role: string): RolePermissions | undefined {
-  const match = /^(?:aiservice_custom|aiservice_delivery_(?:construction|debugging-supervisor|debugging-staff))_([a-f0-9]{2})_([a-f0-9]{2})_[a-f0-9]{16}$/.exec(role);
+  const normalized = role.replace(/^(aiservice_custom_[a-f0-9]{2}_[a-f0-9]{2})_[a-f0-9]{3}(_[a-f0-9]{16})$/, '$1$2');
+  const match = /^(?:aiservice_custom|aiservice_delivery_(?:construction|debugging-supervisor|debugging-staff))_([a-f0-9]{2})_([a-f0-9]{2})_[a-f0-9]{16}$/.exec(normalized);
   if (!match) return undefined;
   const read = Number.parseInt(match[1], 16);
   const write = Number.parseInt(match[2], 16);
@@ -131,8 +141,14 @@ export function customRolePermissions(role: string): RolePermissions | undefined
   };
 }
 
-export function customRoleId(permissions: RolePermissions, suffix: string) {
+export function customRoleId(
+  permissions: RolePermissions,
+  suffix: string,
+  deliveryPermissions: readonly string[] = [],
+) {
   const mask = (sections: AdminSection[]) => adminSections.reduce((value, section, index) =>
     sections.includes(section) ? value | (1 << index) : value, 0).toString(16).padStart(2, '0');
-  return 'aiservice_custom_' + mask(permissions.read) + '_' + mask(permissions.write) + '_' + suffix;
+  const deliveryMask = DELIVERY_PERMISSION_CODES.reduce((value, code, index) =>
+    deliveryPermissions.includes(code) ? value | (1 << index) : value, 0).toString(16).padStart(3, '0');
+  return 'aiservice_custom_' + mask(permissions.read) + '_' + mask(permissions.write) + '_' + deliveryMask + '_' + suffix;
 }

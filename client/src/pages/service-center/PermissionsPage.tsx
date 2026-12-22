@@ -5,8 +5,8 @@ import {
   administratorRole,
   adminSections,
   adminSectionNames,
-  deliveryBuiltinRoles,
   editableAdminSections,
+  isDeliveryBuiltinRole,
   type AdminSection,
   type ConfigurableRole,
 } from '../../../../shared/admin-access';
@@ -32,6 +32,7 @@ export default function PermissionsPage() {
   const [creating, setCreating] = useState(false);
   const [roleName, setRoleName] = useState('');
   const [grants, setGrants] = useState<Partial<Record<AdminSection, 'read' | 'write'>>>({});
+  const [newDeliveryPermissions, setNewDeliveryPermissions] = useState<string[]>([]);
   const [editingGrants, setEditingGrants] = useState<Partial<Record<AdminSection, 'read' | 'write'>>>({});
   const [editingDeliveryPermissions, setEditingDeliveryPermissions] = useState<string[]>([]);
   const roles = useQuery({
@@ -89,6 +90,7 @@ export default function PermissionsPage() {
         name: roleName.trim(),
         read: adminSections.filter((section) => grants[section]),
         write: adminSections.filter((section) => grants[section] === 'write'),
+        deliveryPermissions: newDeliveryPermissions,
       });
       await roles.refetch();
       setRole(created.id);
@@ -96,6 +98,7 @@ export default function PermissionsPage() {
       setCreating(false);
       setRoleName('');
       setGrants({});
+      setNewDeliveryPermissions([]);
       setMessage('已创建 ' + created.label);
     } catch (error) {
       setError(getApiErrorMessage(error));
@@ -166,13 +169,13 @@ export default function PermissionsPage() {
               </select></td>
             </tr>)}</tbody>
           </table>
-          {deliveryBuiltinRoles.some((item) => item.id === selectedRole.id || selectedRole.id.startsWith('aiservice_delivery_')) && (
+          {selectedRole.id !== administratorRole && (
             <table className="after-table">
               <thead><tr><th>交付工单权限</th><th>权限</th></tr></thead>
               <tbody>{DELIVERY_PERMISSIONS.map((permission) => <tr key={'edit-' + permission.code}>
                 <td>{permission.label}</td>
                 <td><select
-                  disabled={busy || selectedRole.id === administratorRole}
+                  disabled={busy || isDeliveryBuiltinRole(selectedRole.id)}
                   value={editingDeliveryPermissions.includes(permission.code) ? 'enabled' : ''}
                   onChange={(event) => {
                     setEditingDeliveryPermissions(event.target.value === 'enabled'
@@ -187,7 +190,7 @@ export default function PermissionsPage() {
             </table>
           )}
           {selectedRole.id !== administratorRole && (
-            <Button type="button" disabled={busy || !Object.values(editingGrants).some(Boolean)} onClick={saveRolePermissions}>
+            <Button type="button" disabled={busy || (!Object.values(editingGrants).some(Boolean) && !editingDeliveryPermissions.length)} onClick={saveRolePermissions}>
               保存角色权限
             </Button>
           )}
@@ -210,8 +213,21 @@ export default function PermissionsPage() {
               </select></td>
             </tr>)}</tbody>
           </table>
+          <table className="after-table">
+            <thead><tr><th>交付工单权限</th><th>权限</th></tr></thead>
+            <tbody>{DELIVERY_PERMISSIONS.map((permission) => <tr key={'new-' + permission.code}>
+              <td><label htmlFor={'delivery-grant-' + permission.code}>{permission.label}</label></td>
+              <td><select id={'delivery-grant-' + permission.code} value={newDeliveryPermissions.includes(permission.code) ? 'enabled' : ''} onChange={(event) => {
+                setNewDeliveryPermissions(event.target.value === 'enabled'
+                  ? [...new Set([...newDeliveryPermissions, permission.code])]
+                  : newDeliveryPermissions.filter((code) => code !== permission.code));
+              }}>
+                <option value="">无权限</option><option value="enabled">允许</option>
+              </select></td>
+            </tr>)}</tbody>
+          </table>
         </div>
-        <div><Button type="submit" disabled={busy || !roleName.trim() || !Object.values(grants).some(Boolean)}>保存角色</Button></div>
+        <div><Button type="submit" disabled={busy || !roleName.trim() || (!Object.values(grants).some(Boolean) && !newDeliveryPermissions.length)}>保存角色</Button></div>
       </form>}
       <form className="permission-picker" onSubmit={find}>
         <label><span>搜索飞书账号</span><input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="姓名或邮箱" /></label>

@@ -109,20 +109,23 @@ export class AdminPermissionsController {
   }
 
   @Post('roles')
-  async create(@Req() req: Request, @Body() body: { name?: string; read?: AdminSection[]; write?: AdminSection[] }) {
+  async create(@Req() req: Request, @Body() body: { name?: string; read?: AdminSection[]; write?: AdminSection[]; deliveryPermissions?: string[] }) {
     requireManager(req);
     const name = typeof body?.name === 'string' ? body.name.trim() : '';
+    const deliveryPermissions = Array.isArray(body.deliveryPermissions)
+      ? [...new Set(body.deliveryPermissions.filter((code) => DELIVERY_PERMISSIONS.some((item) => item.code === code)))]
+      : [];
     if (!name || name.length > 40 || ['管理员', '艾服务后台管理员'].includes(name) ||
       !Array.isArray(body.read) || !Array.isArray(body.write) ||
       body.read.some((section) => !adminSections.includes(section)) ||
       body.write.some((section) => !editableAdminSections.includes(section)) ||
-      !body.read.length && !body.write.length) throw new BadRequestException('请填写角色名称和至少一项模块权限。');
+      !body.read.length && !body.write.length && !deliveryPermissions.length) throw new BadRequestException('请填写角色名称和至少一项权限。');
     const roles = await this.platform.roles.list();
     if (roles.some((role) => role.name === name)) throw new BadRequestException('已有同名角色。');
     const permissions = { read: [...new Set([...body.read, ...body.write])], write: [...new Set(body.write)] };
-    const id = customRoleId(permissions, randomUUID().replace(/-/g, '').slice(0, 16));
+    const id = customRoleId(permissions, randomUUID().replace(/-/g, '').slice(0, 16), deliveryPermissions);
     await this.platform.roles.create({ role: { name, bizID: id } });
-    return { id, label: name, ...permissions, deliveryPermissions: [] };
+    return { id, label: name, ...permissions, deliveryPermissions };
   }
 
   @Post('roles/:role')
@@ -134,15 +137,15 @@ export class AdminPermissionsController {
     requireManager(req);
     const id = roleId(role);
     if (id === administratorRole) throw new BadRequestException('管理员权限固定为全部权限。');
-    if (!Array.isArray(body.read) || !Array.isArray(body.write) ||
-      body.read.some((section) => !adminSections.includes(section)) ||
-      body.write.some((section) => !editableAdminSections.includes(section)) ||
-      !body.read.length && !body.write.length) {
-      throw new BadRequestException('请至少保留一项后台模块权限。');
-    }
     const deliveryPermissions = Array.isArray(body.deliveryPermissions)
       ? [...new Set(body.deliveryPermissions.filter((code) => DELIVERY_PERMISSIONS.some((item) => item.code === code)))]
       : [];
+    if (!Array.isArray(body.read) || !Array.isArray(body.write) ||
+      body.read.some((section) => !adminSections.includes(section)) ||
+      body.write.some((section) => !editableAdminSections.includes(section)) ||
+      !body.read.length && !body.write.length && !deliveryPermissions.length) {
+      throw new BadRequestException('请至少保留一项权限。');
+    }
     const permissions = {
       read: [...new Set([...body.read, ...body.write])],
       write: [...new Set(body.write)],
@@ -152,14 +155,17 @@ export class AdminPermissionsController {
     if (!current?.name) throw new BadRequestException('角色不存在。');
     const suffix = randomUUID().replace(/-/g, '').slice(0, 16);
     const deliveryKey = deliveryRoleKey(id);
+    const finalDeliveryPermissions = deliveryKey
+      ? [...deliveryPermissionsForRole(id)]
+      : deliveryPermissions;
     const nextId = deliveryKey
       ? deliveryRoleId(deliveryKey, permissions, suffix)
-      : customRoleId(permissions, suffix);
-    if (nextId === id) return { id, label: current.name, ...permissions, deliveryPermissions };
+      : customRoleId(permissions, suffix, deliveryPermissions);
+    if (nextId === id) return { id, label: current.name, ...permissions, deliveryPermissions: finalDeliveryPermissions };
     await this.platform.roles.create({ role: { name: current.name, bizID: nextId } });
     await this.migrateMembers(id, nextId);
     await this.platform.roles.delete(id);
-    return { id: nextId, label: current.name, ...permissions, deliveryPermissions };
+    return { id: nextId, label: current.name, ...permissions, deliveryPermissions: finalDeliveryPermissions };
   }
 
   @Get('users')
