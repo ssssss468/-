@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -90,6 +91,16 @@ export default function SubsystemAssociationDialog({
         <p className="text-destructive">{getErrorMessage(query.error, '子系统关联读取失败，请重试')}</p>
         <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()}>重试</Button>
       </div>}
+      {doc && doc.lockedReason === '请先关联项目' && (
+        <div className="space-y-2 rounded-md border border-dashed p-3 text-sm">
+          <p className="text-muted-foreground">
+            子系统档案挂在项目下，请先为本工单关联项目，再回来选择或新建子系统。
+          </p>
+          <Button asChild size="sm" variant="outline">
+            <Link to={`/delivery/associate/${ticketId}`}>去关联项目</Link>
+          </Button>
+        </div>
+      )}
       {doc && <SubsystemAssociationPanel
         ticketId={ticketId}
         projectRecordId={doc.projectRecordId ?? ''}

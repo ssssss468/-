@@ -124,3 +124,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-22 补充：交付工单详情「调试」页签的执行记录时间线不再展示「调试执行快照」记录（每次调试操作写入的状态快照，已同步记入操作日志），该页签只保留调试执行面板与协助调试工时区块；协助调试区块仅展示协助工时记录，调试执行动作统一在操作日志查看。
 
 2026-12-22 补充：工单信息编辑表单的「施工交底资料」「调试交底资料」纳入字段级可编辑权限（shared/delivery-source/ticket-edit-permissions.ts 新增 constructionProjectLists/debugProjectLists：管理员全量；需施工且为项目负责人/施工组/当前施工人员可改施工交底资料；非无需调试且为项目负责人/施工组/调试组/当前调试人员可改调试交底资料；终态仅管理员）。后端 GET /api/delivery-migrated/delivery/tickets/:id/briefing-options 返回施工/调试交底目录；PUT tickets/:id/fields 取消原「交底资料只能服务商确认回填」硬限制，按解析后的清单比较是否变更，未变更保留原字段（兼容旧单值），变更时校验字段权限并将所选名称归一化为目录中的 name/url，同时回填兼容单值字段 constructionProjectList/Url、debugProjectList/Url；前端 DeliveryFieldsPanel 可编辑时渲染 BriefingChecklistField 复选清单（来源目录），无权限时仍展示只读链接与自动回填提示。
+
+2026-12-22 补充：工单详情「资料与子系统 → 关联子系统」弹窗在工单尚未关联项目（lockedReason=请先关联项目）时给出说明与「去关联项目」入口（跳 /delivery/associate/:id），不再只有一行锁定提示；其它需关联项目前置的页面核查：调试准备待补齐（H5/PC 面板）已有「前往关联页补齐」按钮、关联项目页未关联时隐藏子系统区块、项目信息卡与工单信息编辑区有「关联项目」按钮，均无需改动。
