@@ -29,9 +29,11 @@ import {
   FolderKanban,
   RefreshCw,
   Users,
+  Wrench,
 } from 'lucide-react';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { GridAssociationCreate } from './GridAssociationCreate';
+import SubsystemAssociationPanel from './legacy/components/SubsystemAssociationPanel';
 import DeliveryArchivePicker from './DeliveryArchivePicker';
 import { type DeliveryNode } from '@shared/delivery-source/api.interface';
 type ProjectChoice = { id: string; name: string; address?: string };
@@ -113,6 +115,7 @@ export default function ProjectAssociationPage() {
           changeLockedReason?: string;
           canRetry: boolean;
           gridAssociation?: boolean;
+          projectId?: string;
           projectRecordId?: string;
           projectName?: string;
           canAssociateSubsystems?: boolean;
@@ -204,6 +207,9 @@ export default function ProjectAssociationPage() {
   const operatorRequired = q.data?.operatorRequired === true;
   const operatorEditable = (q.data?.canComplete === true && operatorRequired) || canEditOperator;
   const showOperatorField = operatorEditable && (!detail.data?.parkingContactId || !savedOperator);
+  const hasProject = !!(q.data?.projectId || q.data?.projectName || q.data?.projectRecordId);
+  const showSubsystem = hasProject && (q.data?.canAssociateSubsystems === true ||
+    (!!q.data?.subsystemLockedReason && q.data.subsystemLockedReason !== '请先关联项目'));
 
   const saveOperator = async () => {
     if (!q.data || !canEditOperator || operatorSaving || sending.current) return;
@@ -546,6 +552,20 @@ export default function ProjectAssociationPage() {
                 <Users className="h-4 w-4 shrink-0" />
                 请由指定办理人登录后完成关联。
               </div>
+            )}
+            {showSubsystem && (
+              <section aria-label="关联子系统" className="rounded-xl border p-4 text-sm sm:p-5">
+                <SectionHeading
+                  icon={Wrench}
+                  title="关联子系统"
+                  description="将项目档案中的子系统补充到当前交付范围。"
+                />
+                <SubsystemAssociationPanel
+                  ticketId={id!}
+                  readOnly={q.data?.canAssociateSubsystems !== true}
+                  projectRecordId={q.data?.projectRecordId ?? ''}
+                />
+              </section>
             )}
           </CardContent>
         </Card>

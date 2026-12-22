@@ -71,7 +71,7 @@ export class SubsystemAssociationService {
         if (!parsed.success) return '历史调试执行资料格式异常，请核实后再调整关联';
         const state = parsed.data;
         if (payload.preparation === true && debuggingDraftPreparation(state)) continue;
-        if (state.visits.length || state.done.length || state.receiptAt || state.customerAt ||
+        if (state.visits.length || state.done.some(task => task !== 'acceptance') || state.receiptAt ||
           Object.values(state.draft.values).some(value => value.trim()) ||
           Object.entries(state.draft.files).some(([key, files]) => key !== 'constructionInspection' && files.length))
           return '已有实际调试执行资料，不能调整关联';
@@ -88,6 +88,18 @@ export class SubsystemAssociationService {
     const lockedReason = reason || (!authorized ? '协助调试人员只可查看' :
       !mapped ? '工单项目缺少正式Base项目映射，请先核实项目' : '');
     return { canEdit: !lockedReason, lockedReason };
+  }
+  async creationContext(id: string, user: string, manager: boolean, revision?: number) {
+    const { row, project } = await this.fields.context(id);
+    const authorized = await this.access(this.db, row, user, manager);
+    if (!authorized) throw new ForbiddenException('仅本单项目负责人或当前调试人员可创建子系统');
+    const reason = await this.lockedReason(this.db, row);
+    if (reason) throw new ForbiddenException(reason);
+    if (revision !== undefined && (row.deliveryRevision ?? 0) !== revision)
+      throw new ConflictException('工单已更新，请刷新后重试；已创建档案仍会保留');
+    if (!row.projectId || !project || !this.reader.projectReference(project, false))
+      throw new BadRequestException('请先保存本单关联项目，再创建子系统');
+    return { row, project };
   }
   async get(id: string, user: string, manager: boolean, query: unknown = {}): Promise<SubsystemAssociationDocument> {
     const parsed = querySchema.safeParse(query);

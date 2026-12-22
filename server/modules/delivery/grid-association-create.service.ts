@@ -24,7 +24,7 @@ import { BASE_TOKEN, TABLES, definition } from '../service-center/service-center
 import { ids, text, validateValues, type BaseRow } from '../service-center/base-value';
 import { ProjectAssociationService } from './project-association.service';
 import { SubsystemAssociationService } from './legacy/modules/ticket/subsystem-association.service';
-import { serviceProject, sysParam, ticketLog } from './legacy/database/schema';
+import { serviceProject, sysParam, ticket, ticketLog } from './legacy/database/schema';
 
 const subsystemTable = 'tbloAMJfYOKuXrxI';
 type Kind = 'projects' | 'subsystems';
@@ -254,11 +254,22 @@ export class GridAssociationCreateService {
   }
 
   private async subsystemContext(id: string, user: string, roles: string[], revision?: number, projectId?: string) {
-    const context = await this.scope(id, user, roles, revision);
+    const manager = roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
+    let row: typeof ticket.$inferSelect;
+    let gridIds: string[] = [];
+    try {
+      const context = await this.scope(id, user, roles, revision);
+      row = context.row;
+      gridIds = context.gridIds;
+    } catch (error) {
+      if (!(error instanceof ForbiddenException)) throw error;
+      const prepared = await this.subsystems.creationContext(id, user, manager, revision);
+      row = prepared.row;
+    }
     await this.subsystemPermission(id, user, roles);
-    if (!context.row.projectId) throw new BadRequestException('请先保存本单关联项目，再创建子系统');
+    if (!row.projectId) throw new BadRequestException('请先保存本单关联项目，再创建子系统');
     const [mapped] = await this.db.select().from(serviceProject)
-      .where(eq(serviceProject.id, context.row.projectId));
+      .where(eq(serviceProject.id, row.projectId));
     const recordIds = [...new Set([mapped?.source?.replace(/^target_base:/, ''), mapped?.projectNo?.replace(/^BASE-/, '')]
       .filter((value): value is string => Boolean(value && /^rec[a-zA-Z0-9]+$/.test(value))))];
     if (recordIds.length !== 1 || (projectId && projectId !== recordIds[0]))
@@ -266,8 +277,8 @@ export class GridAssociationCreateService {
     const project = await this.base.get('projects', recordIds[0]);
     if (!project || project.record_id !== recordIds[0] || project.fields['演示数据'] === true)
       throw new ForbiddenException('只能在本人网格内的正式项目下创建子系统');
-    await this.association.assertGridProject(id, user, roles, project);
-    return { ...context, project };
+    if (gridIds.length) await this.association.assertGridProject(id, user, roles, project);
+    return { row, gridIds, project };
   }
 
   private async performSubsystem(id: string, body: ValidCreateSubsystemRequest & { revision: number }, user: string, roles: string[], actorName?: string): Promise<GridSubsystemCreateResult> {
@@ -285,8 +296,7 @@ export class GridAssociationCreateService {
     const state = JSON.parse(stored.paramValue) as CreationState;
     if (state.fingerprint !== fingerprint || state.kind !== 'subsystems')
       throw new ConflictException('创建请求内容已变化，请保留原请求核对结果');
-    await this.scope(id, user, roles, revision);
-    await this.subsystemPermission(id, user, roles);
+    await this.subsystemContext(id, user, roles, revision, body.projectId);
     const attemptedValue = JSON.stringify({ ...state, writeAttempted: true });
     await this.db.update(sysParam).set({ paramValue: attemptedValue, updatedBy: user, updatedAt: new Date() })
       .where(and(eq(sysParam.paramKey, key), eq(sysParam.paramValue, stored.paramValue))).returning({ id: sysParam.id });
