@@ -118,10 +118,12 @@ test('手填真实服务单位在目录不可用时仍可提交预检，名称�
       preflightNames.push(payload.service_company);
       return { missing: [], errors: [], fields: [] };
     },
-  }, undefined, { verify: async files => files }, inputSource);
+  }, undefined, { verify: async files => files }, inputSource,
+  { searchCurrent: async () => ({ phone: '13800000000', departmentName: '产品部', departments: ['od-fixture'] }) });
   controller.checkedSources = async payload => ({ payload, legacyId: 'fixture-subsystem' });
   const valid = {
     apply_type: 0, software_type: 0, seller_user: '测试销售', pro_name: '测试子系统',
+    related_project_id: 'fixture-project', software_system: '停车收费系统',
     subsystem_id: 'fixture-subsystem', service_company: '  客户真实单位  ',
     contract_code: 'FIXTURE-CONTRACT', resign_type: 0, mac_addr: '00:11:22:33:44:55',
     expire_time: -1, equipment_brand: 1,
@@ -130,11 +132,14 @@ test('手填真实服务单位在目录不可用时仍可提交预检，名称�
   await assert.rejects(controller.submit(valid, request), /reached write boundary/);
   assert.equal(writes, 1);
   assert.deepEqual(preflightNames, ['客户真实单位']);
-  for (const value of ['', ' ', 'x'.repeat(201), '客户\u0000单位']) {
+  for (const value of ['x'.repeat(201), '客户\u0000单位']) {
     await assert.rejects(controller.submit({ ...valid, service_company: value }, request),
       error => error.getStatus() === 400);
   }
   assert.equal(writes, 1);
+  for (const value of ['', ' ']) {
+    await assert.rejects(controller.submit({ ...valid, service_company: value }, request), /reached write boundary/);
+  }
 });
 
 test('重新发起沿用原申请真实单位并保留所有者门禁，无需旧目录在线', async () => {
@@ -158,7 +163,7 @@ test('重新发起沿用原申请真实单位并保留所有者门禁，无需�
     createInstance: async (_id, _type, payload) => { launched = payload; },
   }, undefined, { verify: async files => files }, {
     companyOptions: async () => { throw Error('旧目录不可用'); },
-  });
+  }, { searchCurrent: async () => ({ phone: '13800000000', departmentName: '产品部', departments: ['od-fixture'] }) });
   controller.checkedSources = async payload => ({ payload, legacyId: 'fixture-subsystem' });
   await controller.relaunch({ id: saved.id }, { userContext: { userId: 'fixture-user', userName: '隔离申请人' } });
   assert.equal(launched.payload.service_company, '客户真实单位');

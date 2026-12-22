@@ -33,9 +33,19 @@ export class LicenseSubsystemSourceService {
       if (!selected || normalizeLicenseSoftwareName(selected.name) !== normalizeLicenseSoftwareName(software))
         throw new BadRequestException('软件类型与正式档案不一致或缺少字典映射，请先补齐映射');
       const parkCode = text(row.fields['业务系统parkcode']).trim();
+      const requestedProjectId = typeof payload.related_project_id === 'string' ? payload.related_project_id.trim() : '';
+      if (requestedProjectId && requestedProjectId !== projectIds[0])
+        throw new BadRequestException('所选子系统不属于关联项目，请重新选择');
+      const requestedSystem = typeof payload.software_system === 'string' ? payload.software_system.trim() : '';
+      const archiveSystem = text(row.fields['软件系统']).trim();
       return {
         legacyId: null,
-        payload: { ...payload, pro_name: name, park_code: parkCode, related_project_name: projectName, subsystem_ref: { source: 'base', id, projectIds } },
+        payload: {
+          ...payload, pro_name: name, park_code: parkCode, related_project_name: projectName,
+          related_project_id: requestedProjectId || projectIds[0],
+          software_system: requestedSystem || archiveSystem,
+          subsystem_ref: { source: 'base', id, projectIds },
+        },
       };
     }
     throw new BadRequestException('新申请必须选择正式Base子系统，不能使用历史UUID或自行填写关联');

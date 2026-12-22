@@ -8,7 +8,8 @@ const { LicenseApprovalService } = require('../server/modules/delivery/legacy/mo
 
 const common = {
   apply_type: 0, software_type: 0, seller_user: '测试销售', pro_name: '测试子系统',
-  subsystem_id: 'cda3cdca-5fca-4213-a1f2-0554941aec9b', service_company: '测试服务单位',
+  related_project_id: 'recProjectFixture', software_system: '停车收费系统',
+  subsystem_id: 'cda3cdca-5fca-4213-a1f2-0554941aec9b',
   contract_code: 'DEMO-CONTRACT', resign_type: 0, mac_addr: '00:11:22:33:44:55', expire_time: -1, equipment_brand: 1,
   applicant_unit_name: '内部人员', applicant_departments: [{ larkDepartmentID: 'od_department' }],
   dealer_name: '真实经销商', applicant_contact: '13800000000', follow_up_contact_ids: '123',
@@ -18,8 +19,9 @@ const common = {
 async function main() {
   assert.equal(licenseSubmissionError(common), null);
   assert.match(licenseSubmissionError({ ...common, subsystem_id: '' }), /子系统/);
-  assert.match(licenseSubmissionError({ ...common, service_company: '' }), /服务单位/);
-  assert.match(licenseSubmissionError({ ...common, contract_code: '' }), /合同/);
+  assert.match(licenseSubmissionError({ ...common, related_project_id: '' }), /关联项目/);
+  assert.match(licenseSubmissionError({ ...common, software_system: '' }), /软件系统/);
+  assert.match(licenseSubmissionError({ ...common, contract_code: '' }), /销售合同/);
   assert.match(licenseSubmissionError({ ...common, mac_addr: 'one\ttwo' }), /只能输入一个/);
   assert.match(licenseSubmissionError({ ...common, software_type: 10, mac_addr: '' }), /mac/);
   assert.match(licenseSubmissionError({ ...common, software_type: 8 }), /云门禁/);

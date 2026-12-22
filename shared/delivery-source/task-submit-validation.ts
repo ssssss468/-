@@ -57,6 +57,32 @@ export function debuggingSubmitErrors(task: DebuggingTask, draft: DebuggingDraft
   return [...debuggingTaskErrors(task, draft, fields.values.subsystemIds, acceptanceRequirement, inspectionContext), ...(task === 'devices' ? debuggingPhotoErrors(draft, fields.subsystems) : [])];
 }
 
+const DEBUGGING_RECEIPT_TASKS: [DebuggingTask, string][] = [['inspection', '现场核查'], ['devices', '设备调试'], ['training', '客户培训']];
+
+export interface DebuggingReceiptBlocker {
+  task: DebuggingTask;
+  label: string;
+  errors: string[];
+}
+
+export function debuggingReceiptBlockers(
+  doc: Pick<DebuggingDocument, 'templateChanges' | 'fields' | 'inspectionContext'>,
+  draft: DebuggingDraft,
+): DebuggingReceiptBlocker[] {
+  return DEBUGGING_RECEIPT_TASKS.map(([task, label]) => {
+    const errors = debuggingSubmitErrors(task, draft, doc.fields, doc.fields.source.acceptanceRequirement, doc.inspectionContext);
+    if (task === 'devices') {
+      if (doc.templateChanges?.length) errors.push('设备调试模板已变更，请核对设备调试资料后重新提交');
+      if (doc.fields.values.subsystemIds.some(id => !doc.fields.subsystems.some(item => item.id === id))) errors.push('关联子系统档案不可用');
+    }
+    return { task, label, errors: [...new Set(errors)] };
+  }).filter(item => item.errors.length);
+}
+
+export function debuggingReceiptErrorText(blockers: DebuggingReceiptBlocker[]): string {
+  return '请先完成以下调试节点后再提交回单：' + blockers.map(item => item.label + '（' + item.errors.join('、') + '）').join('；');
+}
+
 export function debuggingNodeComplete(doc: DebuggingDocument, draft: DebuggingDraft, node: string): boolean {
   if (node === 'appointment') return !!doc.state.appointmentAt;
   if (node === 'checkin') return doc.state.visits.length > 0 && !doc.state.pendingDeparture;

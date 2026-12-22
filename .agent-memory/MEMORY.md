@@ -114,9 +114,21 @@
 - 调试 debugging-execution.service.ts：移除准备就绪 requireReady/子系统照片/任务完成/照片/施工确认表/预约与签到前置；canEdit=assignedActor&&!state.receiptAt&&非closed/cancelled；command 在非 review 路径遇 state.receiptAt 拒绝（checkout/return 回单后仍允许本单调试人员）；审核退回清 receiptAt 解锁；提前提交在施工 nextNode 按 receipt/customer/review 接续
 - 验收 acceptance-execution.service.ts：canEdit/canSubmit=指定验收人&&job.state=pending&&非closed/cancelled，任意节点可暂存/提交（无 job 时 submit 新建 complete job），提交后锁定并取消提交后再修改；submitted(id) 给施工 nextNode/调试 next 判断提前提交直接完成
 - 前端 ConstructionExecutionPanel / DebuggingExecutionPanel / AcceptanceExecutionPanel 同步移除 submit 校验与按钮禁用；锁定由后端 canEdit / submittedAt / receiptAt 驱动
+- 2026-12-22 补：调试提交回单不能自动完成节点——submitReceipt 不再循环 action='task' 补齐 done，后端 receipt 不再无条件补全 done；改为 shared/delivery-source/task-submit-validation.ts 的 debuggingReceiptBlockers 校验 inspection/devices/training 必填项与照片/模板变更，缺项时前端 alert+toast、后端 400 列出节点及缺失项拒绝提交
 
 ## 子系统数量字段按软件系统分类（2026-12-22）
 
 - 规则：停车收费系统填车位数+通道数；车位引导/路边停车仅填车位数（通道数隐藏并清空）；人行门禁两者都不填。契约在 shared/subsystem-management.ts 的 SUBSYSTEM_COUNT_RULES / subsystemCountRules / normalizeSubsystemCounts / subsystemChannelVisible
 - Base 子系统档案表新增「车位数」数字字段（type 2），base.repository 的 assert/ensure/create/update 均已接入；历史记录车位数/通道数可为空
 - H5 调试任务按通道拆分「通道调试」仅对停车收费系统生效（device-channels.ts 用 subsystemChannelVisible，兼容无分类历史模板）
+
+## 软件授权申请审批流程配置与撤回 ID 类型（2026-12-22）
+
+- 现象：创建软件授权申请 approval-fields 报 409「常规软件授权流程缺少匹配定义，现有配置实际为平台功能申请流程/开放平台接口申请」；撤回审批报 400 飞书返回 invalid open_id [11360]
+- 根因：dev 库 dly_sys_param 的 license_approval_code_* 发生错位（regular=平台流程 code、platform=开放平台 code、缺 open_platform），与线上不一致；撤回接口未传 user_id_type，默认按 open_id 解析而传的是员工 user_id
+- 修复：按线上值回填 dev dly_sys_param（regular=A0B0265E-6ED8-44B5-BFA3-730E067AA537，platform=561B0EF7-ABF8-4F87-BD06-A5CDDFC3A10E，open_platform=673F880C-DFE7-41E1-9C10-29029F56F038）；instance.cancel 加 params:{user_id_type:'user_id'}；申请人目录 searchCurrent 在登录显示名与通讯录不匹配时，用 AuthNPaasService.listUsersByIds([userId]) 取规范姓名回查
+
+## 软件授权申请表单字段（2026-12-22）
+
+- LicenseCreateForm：新增 software_system 与 software_type 联动；关联项目必选下拉（/subsystem-management/options）+ 创建项目 RecordEditor；子系统按 projectId 查 /software-licenses/subsystems；销售合同按项目名查 /delivery/erp-contracts；移除服务单位/ERP项目名显示，创建隐藏车场编码
+- 后端必填 related_project_id/software_system，移除服务单位必填；LicenseSubsystemSourceService 校验 subsystem 所属项目 = related_project_id

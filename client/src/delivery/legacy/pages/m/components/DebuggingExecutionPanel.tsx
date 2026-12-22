@@ -9,7 +9,7 @@ import { locateForCheckin } from '../../ticket-detail/amap-checkin';
 import { useExecutionGuard, type ExecutionGuard } from '../../ticket-detail/useExecutionGuard';
 import AppointmentStep from '../../ticket-detail/AppointmentStep';
 import { NodeCompletionStatus } from '../../ticket-detail/NodeCompletionStatus';
-import {debuggingNodeComplete} from '@shared/delivery-source/task-submit-validation';
+import {debuggingNodeComplete,debuggingReceiptBlockers,debuggingReceiptErrorText} from '@shared/delivery-source/task-submit-validation';
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
 import { useEffect,useRef,useState, type ReactNode } from 'react';
@@ -39,6 +39,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const query=useQuery({queryKey:key,queryFn:async()=>(await http.get<DebuggingDocument>(endpoint??('/api/delivery-migrated/debugging/'+(readOnly?'manager/':'')+'tickets/'+ticketId))).data,retry:false,refetchOnWindowFocus:'always',refetchOnMount:'always',refetchInterval:reviewAccess?false:query=>{const d=query.state.data;return d?.canEdit===false||(d&&debuggingReadinessBlocked(d))||(d?.state.customerToken&&!d.state.customerAt)?10000:false;}});
  const [draft,setDraft]=useState<DebuggingDraft>({values:{},files:{}}),[dirty,setDirty]=useState(false),[step,setStep]=useState('service'),[task,setTask]=useState<DebuggingTask>('inspection'),[busy,setBusy]=useState(false),[qr,setQr]=useState(''),[note,setNote]=useState('');
  const [summary,setSummary]=useState('');
+ const [receiptErrors,setReceiptErrors]=useState<Array<{task:DebuggingTask;label:string;errors:string[]}>>([]);
  const [projectDevices,setProjectDevices]=useState<Array<{id:string;sn:string;name:string;model:string|null;partsBom:string|null;projectName:string|null}>>([]);
  const [deviceDialog,setDeviceDialog]=useState<'scan'|'manual'|null>(null),[deviceSn,setDeviceSn]=useState(''),[deviceBusy,setDeviceBusy]=useState(false);
  const scanVideo=useRef<HTMLVideoElement|null>(null),scanStream=useRef<MediaStream|null>(null);
@@ -139,6 +140,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const currentDeviceFileKeys=new Set(doc.fields.subsystems.flatMap(deviceGroups).flatMap(g=>g.photos.map(r=>r.fileKey)));
  const preservedTemplateFiles=Object.entries(draft.files).filter(([key])=>key.startsWith('sub:')&&!currentDeviceFileKeys.has(key)).flatMap(([,files])=>files);
  const processing = mutation.isPending || busy;
+ const canSaveDraft = !!active && !active.closedBySave && !state.pendingDeparture && !!checkoutAt;
  const canPunchExit = !readOnly && !['closed','cancelled'].includes(doc.status) && !!active && !active.closedBySave && !state.pendingDeparture && (editable || !!state.receiptAt);
  const punchStep = step === 'checkin' || step === 'return';
  const locked=!editable||processing;
@@ -153,6 +155,13 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  };
  const submitReceipt = async () => {
   if (!editable || mutation.isPending || busy || sending.current) return;
+  const blockers=debuggingReceiptBlockers(doc,draft);
+  if(blockers.length){
+   setReceiptErrors(blockers);
+   toast.error(debuggingReceiptErrorText(blockers));
+   return;
+  }
+  setReceiptErrors([]);
   sending.current=true;
   setBusy(true);
   try {
@@ -160,11 +169,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    if(dirty||summary.trim())latest=await mutation.mutateAsync({
     action:'save',draft,summary,requestId:crypto.randomUUID(),revision:editRevision.current??doc.revision,
    });
-   for(const [id] of taskNames){
-    if(!latest.state.done.includes(id))latest=await mutation.mutateAsync({
-     action:'task',task:id,draft:latest.state.draft,revision:latest.revision,
-    });
-   }
    await mutation.mutateAsync({action:'receipt',revision:latest.revision});
   } catch {
    // 统一由 mutation 展示错误；失败后停止后续步骤，保留已经保存的资料。
@@ -214,6 +218,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
 
  const saveVisit=async(checkout=false)=>{
   if(locked||sending.current)return;
+  if(!checkout&&!canSaveDraft){toast.error('请先完成签退后再暂存');return;}
   const lastSave=doc.saves?.at(-1);
   if(checkout&&!dirty&&!summary.trim()&&lastSave?.visitId===visitIdAt(state,state.visits.length-1)&&lastSave.requestRevision===doc.revision-1){
    checkoutRevision.current=doc.revision;setCheckoutError('');setCheckoutFile(null);setCheckoutOpen(true);return;
@@ -269,7 +274,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const correctPunch=async(point:'departure'|'arrival'|'checkout'|'returned',visitIndex:number,recordedAt:string,value:{actualAt:string;longitude:number;latitude:number;address:string})=>{
   await mutation.mutateAsync({action:'correctPunch',revision:doc.revision,point,visitIndex,recordedAt,...value});
  };
- const taskNames=DEBUGGING_TASKS.filter(([id])=>id!=='acceptance');
  function goToTask(id: DebuggingTask){
    setStep('service');
    setTask(id);
@@ -488,8 +492,12 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   {(stale||mutation.isError)&&editable&&<Button variant="outline" onClick={async()=>{const latest=await query.refetch();if(latest.data&&!latest.isError){editRevision.current=null;pendingSave.current=null;setDraft(latest.data.state.draft);setDirty(false);mutation.reset();}}}>重新载入已保存资料</Button>}
   {editable && <footer aria-label="调试全局操作" className="sticky bottom-0 z-10 space-y-2 border-t bg-background py-3">
    {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
+   {editable && !canSaveDraft && <p className="text-sm text-muted-foreground">请先完成签退后再暂存。</p>}
+   {receiptErrors.length>0 && <div role="alert" className="mx-auto max-w-3xl rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+    <p>请先完成以下调试节点后再提交回单：</p><ul className="list-disc pl-5">{receiptErrors.map(item=><li key={item.task}>{item.label}：{item.errors.join('、')}</li>)}</ul>
+   </div>}
    <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
-    <Button className="min-h-11 w-full" variant="outline" disabled={locked} onClick={()=>void saveVisit()}>暂存</Button>
+    <Button className="min-h-11 w-full" variant="outline" disabled={locked||!canSaveDraft} onClick={()=>void saveVisit()}>暂存</Button>
     <Button className="min-h-11 w-full" disabled={busy || mutation.isPending} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>
    </div>
   </footer>}

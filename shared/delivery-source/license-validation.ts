@@ -11,12 +11,11 @@ export function licenseSubmissionError(values: Record<string, unknown>): string 
   const attachmentError = licenseAttachmentsError(values.file_list);
   if (attachmentError) return attachmentError;
   const visibility = licenseVisibility(apply, software, number('expire_time'), number('equipment_brand'));
+  if (!text('related_project_id')) return '请选择关联项目';
+  if (visibility.software && !text('software_system')) return '请选择软件系统';
   if (!text('seller_user')) return '请先完善项目信息-合同信息-销售负责人';
-  if (!text('pro_name') || !text('subsystem_id')) return '请输入子系统名称';
-  if (!text('service_company')) return '请输入服务单位';
-  if (text('service_company').length > 200 || /[\u0000-\u001f\u007f]/.test(text('service_company')))
-    return '服务单位名称应为200字以内且不含控制字符';
-  if (!text('contract_code')) return '请选择合同信息';
+  if (!text('pro_name') || !text('subsystem_id')) return '请选择子系统';
+  if (!text('contract_code')) return '请选择销售合同';
   if (visibility.mpgs && !text('mpgsType')) return '请选择MPGS类型';
   if (visibility.cloud && !text('cloudAccesstype')) return '请选择云门禁类型';
   if (visibility.registration && ![0, 1, 2, 3].includes(number('resign_type') ?? -1)) return '请选择注册类型';

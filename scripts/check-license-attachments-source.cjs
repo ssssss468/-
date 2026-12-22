@@ -45,19 +45,22 @@ async function main() {
   fail = true;
   await assert.rejects(uploadLicenseAttachment(new File(['next'], 'next.pdf'), prefix), /controlled storage failure/);
 
-  let row = { record_id: 'recActual', fields: { 业务系统名称: '正式停车场', 软件类型: 'ACMS', 业务系统parkcode: 'PARK-1', 所属项目: ['recProject'], 演示数据: false } };
+  let row = { record_id: 'recActual', fields: { 业务系统名称: '正式停车场', 软件类型: 'ACMS', 软件系统: '停车收费系统', 业务系统parkcode: 'PARK-1', 所属项目: ['recProject'], 演示数据: false } };
   let project = { record_id: 'recProject', fields: { 项目名称: '真实所属项目', 演示数据: false } };
   const source = new LicenseSubsystemSourceService({ get: async key => key === 'projects' ? project : row }, {
     list: async query => { assert.equal(query.demo, false); return { items: [], hasMore: false }; },
   });
   await source.list({ demo: true });
-  const basePayload = { subsystem_id: 'recActual', subsystem_ref: { source: 'base', id: 'recActual' }, pro_name: '伪造名称', software_type: 0, park_code: '伪造编码', related_project_name: '伪造所属项目' };
+  const basePayload = { subsystem_id: 'recActual', subsystem_ref: { source: 'base', id: 'recActual' }, pro_name: '伪造名称', software_type: 0, park_code: '伪造编码', related_project_name: '伪造所属项目', related_project_id: 'recProject', software_system: '停车收费系统' };
   const resolved = await source.resolve(basePayload);
   assert.equal(resolved.legacyId, null);
   assert.equal(resolved.payload.pro_name, '正式停车场');
   assert.equal(resolved.payload.park_code, 'PARK-1');
   assert.equal(resolved.payload.related_project_name, '真实所属项目');
+  assert.equal(resolved.payload.related_project_id, 'recProject');
+  assert.equal(resolved.payload.software_system, '停车收费系统');
   assert.equal(resolved.payload.subsystem_ref.source, 'base');
+  await assert.rejects(source.resolve({ ...basePayload, related_project_id: 'recOtherProject' }), /不属于关联项目/);
   await assert.rejects(source.resolve({ ...basePayload, software_type: 1 }), /不一致/);
   await assert.rejects(source.resolve({ ...basePayload, subsystem_id: 'recAnother' }), /引用无效/);
   row.fields.演示数据 = true;

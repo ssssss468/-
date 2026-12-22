@@ -38,23 +38,25 @@ test('two trips retain four independent points, save snapshots, attachments, act
  for(const v of d.state.visits){assert.equal(v.arrivalSource,'location');for(const p of [v.departure,v.checkout,v.returned]){assert.equal(p.longitude,point.longitude);assert.equal(p.source,'location');assert.ok(Date.parse(p.at));}assert.ok(v.departure.at<=v.at&&v.at<=v.checkout.at&&v.checkout.at<=v.returned.at);}
  assert.equal(d.status,'pending_debugging');assert.equal(d.state.receiptAt,null);
 });
-test('点击暂存保存本次完成情况并结束本次到访，下一次到访需重新填写四项时间',async()=>{
+test('点击暂存前必须完成签退，暂存后结束本次到访且下一次到访需重新填写四项时间',async()=>{
  const f=make();
  await f.send({action:'depart',...point});
  const firstId=f.state.pendingDeparture.visitId;
  await f.send({action:'sign',...point});
  assert.equal(f.state.visits[0].id,firstId);
+ await assert.rejects(f.send({...save('未签退暂存'),endVisit:true}),/先完成签退/);
+ assert.equal(f.state.visits[0].outAt,null);
+ assert.equal((await f.get()).saves.length,0);
+ await f.send({action:'checkout',...point,visitId:firstId});
  const saved=await f.send({...save('本次完成现场核查'),endVisit:true});
  const first=saved.state.visits[0];
  assert.equal(first.closedBySave,true);
  assert.ok(first.outAt);
- assert.equal(first.checkout,undefined);
+ assert.ok(first.checkout?.at);
  assert.equal(first.returned,undefined);
  assert.equal(saved.saves.length,1);
  assert.equal(saved.saves[0].visitId,firstId);
  assert.equal(saved.saves[0].summary,'本次完成现场核查');
- await assert.rejects(f.send({action:'checkout',...point,visitId:firstId}),/重新出发/);
- await assert.rejects(f.send({action:'return',...point,visitId:firstId}),/重新出发/);
  await f.send({action:'depart',...point});
  await f.send({action:'sign',...point});
  const secondId=f.state.visits[1].id;
@@ -72,17 +74,13 @@ test('点击暂存保存本次完成情况并结束本次到访，下一次到�
  assert.equal(next.state.visits[0].closedBySave,true);
  assert.equal(next.saves.length,1);
 });
-test('仅出发未签到时暂存也会清空出发记录，下一次重新填写出发与到场时间',async()=>{
+test('仅出发未签退时暂存被拒绝，完成后才可暂存',async()=>{
  const f=make();
  await f.send({action:'depart',...point});
  assert.ok(f.state.pendingDeparture?.point.at);
- await f.send({...save('仅出发后暂存'),endVisit:true});
- assert.equal(f.state.pendingDeparture,undefined);
- assert.equal(f.state.departedAt,null);
- await f.send({action:'depart',...point});
+ await assert.rejects(f.send({...save('未签退暂存'),endVisit:true}),/先完成签退/);
  assert.ok(f.state.pendingDeparture?.visitId);
- await f.send({action:'sign',...point});
- assert.equal(f.state.visits.length,1);
+ assert.equal((await f.get()).saves.length,0);
 });
 
 test('legacy saves show an empty explanation, a stable ordinal, and the actual then-current draft',async()=>{

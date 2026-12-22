@@ -444,6 +444,7 @@ export class LicenseApprovalService {
       { operation: 'approval.v4.instance.cancel', requiredScopes: ['approval:instance'] },
       (client) =>
         client.approval.v4.instance.cancel({
+          params: { user_id_type: 'user_id' },
           data: {
             approval_code: approvalCode,
             instance_code: row.feishuInstanceCode,
