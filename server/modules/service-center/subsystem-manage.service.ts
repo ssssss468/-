@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Inject, Injectable } from '@nes
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { sql } from 'drizzle-orm';
 import {
-  changeSubsystemProjectSchema, updateSubsystemSchema, type SubsystemMutationResult,
+  changeSubsystemProjectSchema, normalizeSubsystemCounts, updateSubsystemSchema, type SubsystemMutationResult,
 } from '@shared/subsystem-management';
 import type { BusinessRecord } from '@shared/api.interface';
 import { BaseRepository } from './base.repository';
@@ -34,6 +34,7 @@ export class SubsystemManageService {
     record.values['子系统名称'] = name;
     record.values['经度'] = numberField(row.fields['经度']);
     record.values['纬度'] = numberField(row.fields['纬度']);
+    record.values['车位数'] = numberField(row.fields['车位数']);
     record.values['创建时间'] = dateTime(row.fields['创建时间']);
     record.values['创建人'] = text(row.fields['创建人']).trim();
     const projectIds = ids(row.fields['所属项目']);
@@ -48,9 +49,11 @@ export class SubsystemManageService {
     if (!parsed.success) throw new BadRequestException(parsed.error.issues.map(issue => issue.message).join('；'));
     const body = parsed.data;
     await this.requireProject(body.projectId);
+    const counts = normalizeSubsystemCounts(body.softwareSystem, body);
     const row = await this.base.updateOfficialSubsystem(id, {
       子系统名称: body.name, 服务地址: body.address, 经度: body.longitude, 纬度: body.latitude,
-      通道数: body.channelCount, 软件系统: body.softwareSystem, 软件类型: body.softwareType, 所属项目: [body.projectId],
+      通道数: counts.channelCount, 车位数: counts.parkingSpaceCount,
+      软件系统: body.softwareSystem, 软件类型: body.softwareType, 所属项目: [body.projectId],
     });
     return { record: await this.record(row) };
   }

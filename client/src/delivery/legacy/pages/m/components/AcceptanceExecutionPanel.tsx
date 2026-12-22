@@ -102,13 +102,9 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
       </div>
     </div>}
     {doc.started === false && <p className="rounded border p-3 text-sm text-muted-foreground">
-      {editable ? '调试期间可提前上传、暂存验收附件；进入验收阶段后才能正式提交。' : '验收任务尚未启动，调试期间指定验收人可提前上传、暂存附件。'}
+      {editable ? '可随时上传、暂存验收附件并提交。' : '验收任务尚未启动，调试期间指定验收人可提前上传、暂存附件。'}
     </p>}
-    {doc.state === 'complete' && editable && <p className="rounded border p-3 text-sm text-muted-foreground">
-      已提交，可修改附件和备注后再次提交。暂存时保留上次正式提交的资料。
-      {doc.hasDraft && '当前显示的是已暂存的修改。'}
-    </p>}
-    <div className="acceptance-files space-y-3"><h4 className="acceptance-label">验收附件 <span className="text-destructive">*</span></h4>
+    <div className="acceptance-files space-y-3"><h4 className="acceptance-label">验收附件</h4>
       <div className="acceptance-file-grid">{files.map((file, index) => <div className="acceptance-file" key={file.filePath}>
         <span className="acceptance-file-icon"><FileText size={20} aria-hidden/></span>
         <div className="acceptance-file-content"><TicketAttachment url={file.url} name={file.name} removeDisabled={disabled} onRemove={editable && isImageAttachment(file.name, file.filePath) ? () => setFiles(old => old.filter((_, position) => position !== index)) : undefined}/></div>
@@ -148,10 +144,7 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
     </label>
     {!readOnly && <div className="acceptance-actions">
       <Button type="button" variant="outline" disabled={disabled || stale} onClick={() => mutation.mutate('save')}>暂存</Button>
-      <Button type="button" disabled={disabled || stale || doc.canSubmit === false} onClick={() => {
-        if (!files.length) { toast.error('请上传验收附件后提交'); return; }
-        mutation.mutate('submit');
-      }}>{doc.state === 'complete' ? '再次提交' : '提交'}</Button>
+      <Button type="button" disabled={disabled || stale || doc.canSubmit === false} onClick={() => mutation.mutate('submit')}>提交</Button>
     </div>}
     {!!doc.submissionHistory?.length && <details className="rounded border p-3 text-sm">
       <summary className="min-h-11 cursor-pointer">历史提交（{doc.submissionHistory.length}次）</summary>

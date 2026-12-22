@@ -22,6 +22,7 @@ import {
 import ResponsibilityDetail from './ResponsibilityDetail';
 import { serviceCenter } from '@/api';
 import { getApiErrorMessage } from '@/lib/api-error';
+import { subsystemChannelVisible } from '@shared/subsystem-management';
 import type {
   BusinessRecord,
   ProjectResourceKey,
@@ -248,7 +249,10 @@ function ProjectResourceListing({
                           <div role="cell">
                             <strong>{subsystemRecordIdentity(row)}</strong>
                             <small>{display(row, '软件系统')}</small>
-                            <small>通道数　{display(row, '通道数')}</small>
+                            <small>车位数　{display(row, '车位数')}</small>
+                            {subsystemChannelVisible(display(row, '软件系统')) && (
+                              <small>通道数　{display(row, '通道数')}</small>
+                            )}
                             <small>{display(row, '软件类型')}</small>
                             {row.name && row.name !== row.values['子系统编号'] && <small>子系统名称　{row.name}</small>}
                           </div>

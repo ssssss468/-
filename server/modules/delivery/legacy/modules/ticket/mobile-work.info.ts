@@ -131,8 +131,8 @@ export function mobileWorkInfo(
     debugProjectList: values.debugProjectList || null,
     debugProjectLists: resolveDebugBriefingFiles(values),
     subsystems: doc.subsystems.map(({ name }) => name),
-    subsystemDetails: doc.subsystems.map(({ id, name, number, softwareSystem, channelCount, parkcode, sourceParkcode, systemSoftware }) => ({
-      id, name, number, softwareSystem, channelCount, parkcode, sourceParkcode, systemSoftware,
+    subsystemDetails: doc.subsystems.map(({ id, name, number, softwareSystem, channelCount, parkingSpaceCount, parkcode, sourceParkcode, systemSoftware }) => ({
+      id, name, number, softwareSystem, channelCount, parkingSpaceCount, parkcode, sourceParkcode, systemSoftware,
     })),
     records,
   };

@@ -129,6 +129,7 @@ export class SubsystemCatalogService {
       item.values['创建人'] = text(row.fields['创建人']).trim();
       item.values['经度'] = numberField(row.fields['经度']) as FieldValue;
       item.values['纬度'] = numberField(row.fields['纬度']) as FieldValue;
+      item.values['车位数'] = numberField(row.fields['车位数']) as FieldValue;
       item.labels['所属项目'] = ids(row.fields['所属项目']).map(
         (id: string) => names.get(id) || '项目名称待补充',
       );

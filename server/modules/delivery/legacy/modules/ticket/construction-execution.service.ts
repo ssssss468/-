@@ -5,7 +5,6 @@ import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import {ConstructionReviewNotificationsService} from './construction-review-notifications.service';
 import {ProjectManagerNotificationService} from '../../../project-manager-notification.service';
 import {resolveCheckinAddress} from './amap-checkin-address';
-import {constructionSubmitErrors} from '@shared/delivery-source/task-submit-validation';
 import { AcceptanceExecutionService } from './acceptance-execution.service';
 import { BriefingService } from './briefing.service';
 import {
@@ -75,16 +74,20 @@ export class ConstructionExecutionService {
     if (!parsed.success) throw new BadRequestException('施工执行资料格式不正确，请联系管理员');
     return parsed.data;
   }
-  private async debuggingCompleted(id: string, fields: Awaited<ReturnType<DeliveryFieldsService['get']>>): Promise<boolean> {
-    if (!['onsite', 'remote'].includes(normalizeDebugMode(fields.debugMode) ?? '')) return true;
+  private async debugState(id: string) {
     const rows = await this.db.select({ payload: ticketExecRecord.executionPayload })
       .from(ticketExecRecord)
       .where(and(eq(ticketExecRecord.ticketId, id), eq(ticketExecRecord.procedureName, '调试执行快照')))
       .orderBy(sql`${ticketExecRecord.happenedAt} desc`, sql`${ticketExecRecord.id} desc`)
       .limit(1);
-    const state = debuggingState.safeParse((rows[0]?.payload as Record<string, unknown> | undefined)?.debugging ?? {});
-    if (!state.success || !state.data.receiptAt || (state.data.reviewRequired && state.data.reviewResult !== 'approved')) return false;
-    return !!state.data.customerAt || ['offline_ours', 'none'].includes(fields.source.acceptanceRequirement ?? '');
+    const parsed = debuggingState.safeParse((rows[0]?.payload as Record<string, unknown> | undefined)?.debugging ?? {});
+    return parsed.success ? parsed.data : null;
+  }
+  private async debuggingCompleted(id: string, fields: Awaited<ReturnType<DeliveryFieldsService['get']>>): Promise<boolean> {
+    if (!['onsite', 'remote'].includes(normalizeDebugMode(fields.debugMode) ?? '')) return true;
+    const state = await this.debugState(id);
+    if (!state || !state.receiptAt || (state.reviewRequired && state.reviewResult !== 'approved')) return false;
+    return !!state.customerAt || ['offline_ours', 'none'].includes(fields.source.acceptanceRequirement ?? '');
   }
   async get(id: string, snapshot?: ChecklistSnapshot): Promise<ConstructionDocument> {
     const row = await this.support.getTicketOrThrow(id);
@@ -172,10 +175,7 @@ export class ConstructionExecutionService {
       row = await this.support.getTicketOrThrow(id),
       state = this.state(row);
     if (row.ticketType !== 'delivery') throw new BadRequestException('仅交付工单支持施工执行');
-    if (
-      row.currentNode !== 'construction' ||
-      ['closed', 'completed', 'cancelled', 'pending_dispatch'].includes(row.status)
-    )
+    if (row.currentNode !== 'construction' || ['closed', 'cancelled'].includes(row.status))
       throw new BadRequestException('当前不能办理施工执行');
     if (body.revision !== (row.deliveryRevision ?? 0)) throw new ConflictException('工单已更新，请刷新后重试');
     if(body.action==='qr'){
@@ -210,7 +210,6 @@ export class ConstructionExecutionService {
       patch.appointmentAt = new Date(body.appointmentAt);
       content = '预约上门时间：' + body.appointmentAt;
     } else if (body.action === 'sign') {
-      if (!row.appointmentAt) throw new BadRequestException('请先填写预约上门时间后再签到');
       const repairing=state.signIn?.longitude===0&&state.signIn?.latitude===0;
       if ((state.signIn || row.checkinAt)&&!repairing) throw new BadRequestException('已签到，请勿重复签到');
       const address=await resolveCheckinAddress(body.longitude,body.latitude);
@@ -226,9 +225,7 @@ export class ConstructionExecutionService {
       content = repairing?'补充真实签到位置（保留原签到时间）':'施工首次签到';
       recordType = 'checkin';
     } else {
-      if (body.action==='submit'&&!state.signIn&&!row.checkinAt) throw new BadRequestException('提交前请先完成签到');
       const checklist=body.draft.files.checklist??[];
-      if(checklist.length>2)throw new BadRequestException('施工检查清单最多上传2份');
       if(checklist.some(file=>!file.filePath.startsWith('construction/'+id+'/')))throw new BadRequestException('施工检查清单必须上传到当前工单');
       state.draft = body.draft;
       content = body.action === 'save' ? '保存施工执行资料（未提交）' : '保存当日进度';
@@ -263,14 +260,8 @@ export class ConstructionExecutionService {
         });
       }
       if (body.action === 'submit') {
-        if (!row.appointmentAt) throw new BadRequestException('提交前请先预约上门');
-        if (state.signIn?.longitude === 0 && state.signIn.latitude === 0) {
-          throw new BadRequestException('提交前请补充真实签到位置');
-        }
         const doc = await this.get(id);
         if (body.revision !== doc.revision) throw new ConflictException('工单已更新，请刷新后重试');
-        const errors = constructionSubmitErrors(doc, body.draft);
-        if(errors.length)throw new BadRequestException('请补齐：'+errors.join('、'));
         state.submittedBudget = doc.budgetItems;
         state.submittedAt = now.toISOString();
         state.checklistPolicyVersion = 1;
@@ -409,17 +400,22 @@ export class ConstructionExecutionService {
   private async nextNode(id: string): Promise<Partial<typeof ticket.$inferInsert>> {
     const fields = await this.fields.get(id);
     const row = this.readiness ? await this.support.getTicketOrThrow(id) : null;
-    const debugStatus = row && this.readiness ? await this.readiness.preparationStatus({
+    let debugStatus: string = row && this.readiness ? await this.readiness.preparationStatus({
       ...row, currentNode: 'debugging', status: 'pending_subsystem',
       constructionExecution: { ...(row.constructionExecution as object ?? {}), completedAt: new Date().toISOString() },
     }) : fields.values.subsystemIds.length ? 'pending_debugging' : 'pending_subsystem';
+    const debugState = await this.debugState(id);
+    if (debugState?.receiptAt) {
+      if (!debugState.customerAt) debugStatus = 'pending_customer_acceptance';
+      else if (debugState.reviewRequired && debugState.reviewResult !== 'approved') debugStatus = 'pending_internal_acceptance';
+    }
     return fields.debugMode !== 'none' && !(await this.debuggingCompleted(id, fields))
       ? {
           currentNode: 'debugging',
           status: debugStatus,
           handlerStaffId: fields.values.debugStaffId || null,
         }
-      : ['offline_ours','none'].includes(fields.source.acceptanceRequirement??'')
+      : ['offline_ours','none'].includes(fields.source.acceptanceRequirement??'') || await this.acceptance.submitted(id)
         ? { currentNode: 'acceptance', status: 'completed', closedAt: new Date() }
         : { currentNode: 'acceptance', status: 'pending_acceptance' };
   }

@@ -105,6 +105,7 @@ export class DeliveryFieldsService {
       authorizationTime: row.authorizationTime,
       carparkCount: row.carparkCount,
       channelCount: row.channelCount,
+      parkingSpaceCount: row.parkingSpaceCount ?? null,
       address,
     };
   }
@@ -244,8 +245,12 @@ export class DeliveryFieldsService {
         row,
         values.constructionStaffId,
       ),
-      subsystems: selected.map(item => ({ ...item, channelCount:
-        values.subsystemCounts.find(c => c.subsystemId === item.id)?.channelCount ?? null })),
+      subsystems: selected.map(item => ({
+        ...item,
+        channelCount: values.subsystemCounts.find(c => c.subsystemId === item.id)?.channelCount ?? null,
+        parkingSpaceCount: values.subsystemCounts.find(c => c.subsystemId === item.id)?.parkingSpaceCount ??
+          item.parkingSpaceCount ?? null,
+      })),
       missingFields: [],
     };
     doc.missingFields = this.missing(doc);

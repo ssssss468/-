@@ -1,7 +1,9 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Optional } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, eq, sql } from 'drizzle-orm';
-import { channelCountSchema } from '@shared/subsystem-management';
+import {
+  channelCountSchema, normalizeSubsystemCounts, parkingSpaceCountSchema, subsystemCountRules,
+} from '@shared/subsystem-management';
 import { z } from 'zod';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { debuggingState, debuggingDraftPreparation } from '@shared/delivery-source/debugging-execution';
@@ -128,21 +130,31 @@ export class SubsystemAssociationService {
     for (const item of selected) {
       const snapshot = saved.subsystemCounts.find(c => c.subsystemId === item.id);
       item.channelCount = snapshot?.channelCount ?? null;
+      item.parkingSpaceCount = snapshot?.parkingSpaceCount ?? item.parkingSpaceCount ?? null;
     }
     return { ticketId: id, revision: row.deliveryRevision ?? 0, canEdit: !lockedReason, lockedReason, selected, items: page.items, hasMore: page.hasMore, nextCursor: page.nextCursor };
   }
   async validateProjectRecordSelection(
     ids: string[], projectRecordId: string, projectId: string, address: string | null,
-    counts?: Array<{ subsystemId: string; channelCount?: number | null }>,
+    counts?: Array<{ subsystemId: string; channelCount?: number | null; parkingSpaceCount?: number | null }>,
   ) {
     const validated = await this.reader.validateForRecord(ids, projectRecordId, projectId, address);
     return ids.map(id => {
       const item = validated.find(entry => entry.id === id)!;
       const input = counts?.find(entry => entry.subsystemId === id);
-      const count = channelCountSchema.safeParse(input ? input.channelCount ?? null : item.channelCount ?? null);
-      if (!count.success || (!count.data && (item.softwareSystem || item.productType) === '停车收费系统'))
+      const system = item.softwareSystem || item.productType || '';
+      const rules = subsystemCountRules(system);
+      const normalized = normalizeSubsystemCounts(system, {
+        parkingSpaceCount: input?.parkingSpaceCount ?? item.parkingSpaceCount ?? null,
+        channelCount: input?.channelCount ?? item.channelCount ?? null,
+      });
+      const space = parkingSpaceCountSchema.safeParse(normalized.parkingSpaceCount);
+      if (!space.success || (rules.parkingSpaceCount && space.data == null))
+        throw new BadRequestException(item.name + '：请填写有效车位数（1–1000000）');
+      const channel = channelCountSchema.safeParse(normalized.channelCount);
+      if (!channel.success || (rules.channelCount && channel.data == null))
         throw new BadRequestException(item.name + '：请填写有效通道数（1–1000）');
-      return { subsystemId: item.id, channelCount: count.data, carparkCount: null };
+      return { subsystemId: item.id, channelCount: channel.data, carparkCount: null, parkingSpaceCount: space.data };
     });
   }
   async save(id: string, input: unknown, user: string, manager: boolean): Promise<SubsystemAssociationDocument> {
@@ -161,12 +173,27 @@ export class SubsystemAssociationService {
     const selected = body.subsystemIds.map(ref => [...validated, ...legacy].find(item => item.id === ref)!);
     const counts = selected.map(item => {
       const previous = current.subsystemCounts.find(c => c.subsystemId === item.id);
-      const input = body.counts?.find(c => c.subsystemId === item.id) ?? previous;
-      const count = channelCountSchema.safeParse(input ? input.channelCount : item.channelCount ?? null);
-      if (!count.success || (!count.data && (item.softwareSystem || item.productType) === '停车收费系统'))
+      const input = body.counts?.find(c => c.subsystemId === item.id);
+      const system = item.softwareSystem || item.productType || '';
+      const rules = subsystemCountRules(system);
+      const normalized = normalizeSubsystemCounts(system, input
+        ? { parkingSpaceCount: input.parkingSpaceCount ?? null, channelCount: input.channelCount ?? null }
+        : {
+            parkingSpaceCount: previous?.parkingSpaceCount ?? item.parkingSpaceCount ?? null,
+            channelCount: previous?.channelCount ?? item.channelCount ?? null,
+          });
+      const space = parkingSpaceCountSchema.safeParse(normalized.parkingSpaceCount);
+      if (!space.success || (rules.parkingSpaceCount && space.data == null))
+        throw new BadRequestException(item.name + '：请填写有效车位数（1–1000000）');
+      const channel = channelCountSchema.safeParse(normalized.channelCount);
+      if (!channel.success || (rules.channelCount && channel.data == null))
         throw new BadRequestException(item.name + '：请填写有效通道数（1–1000）');
-      item.channelCount = count.data;
-      return { subsystemId: item.id, channelCount: count.data, carparkCount: previous?.carparkCount ?? null };
+      item.channelCount = channel.data;
+      item.parkingSpaceCount = space.data;
+      return {
+        subsystemId: item.id, channelCount: channel.data,
+        carparkCount: previous?.carparkCount ?? null, parkingSpaceCount: space.data,
+      };
     });
     const page = this.reader.projectReference(context.project)
       ? await this.reader.candidates(context.project, { pageSize: 20 })
@@ -195,7 +222,11 @@ export class SubsystemAssociationService {
       if (reason) throw new BadRequestException(reason);
       const values = readDeliveryFieldValues(row.deliveryFields ?? {});
       const before = values.subsystemIds;
-      const countsChanged = counts.some(c => c.channelCount !== (values.subsystemCounts.find(old => old.subsystemId === c.subsystemId)?.channelCount ?? null));
+      const countsChanged = counts.some(c => {
+        const old = values.subsystemCounts.find(entry => entry.subsystemId === c.subsystemId);
+        return c.channelCount !== (old?.channelCount ?? null) ||
+          c.parkingSpaceCount !== (old?.parkingSpaceCount ?? null);
+      });
       values.subsystemIds = body.subsystemIds;
       values.subsystemCounts = counts;
       const preparationStatus = row.currentNode === 'construction' ? row.status :
@@ -211,7 +242,7 @@ export class SubsystemAssociationService {
       if (!updated.length) throw new ConflictException('工单已变化，请刷新后重试');
       await tx.insert(ticketLog).values({
         ticketId: id, action: 'subsystem_association', operator: user,
-        content: JSON.stringify({ before, after: body.subsystemIds, revision: body.revision + 1, summary: '关联子系统调整为：' + selected.map(item => item.name + (item.channelCount ? '（' + item.channelCount + '通道）' : '')).join('、') }),
+        content: JSON.stringify({ before, after: body.subsystemIds, revision: body.revision + 1, summary: '关联子系统调整为：' + selected.map(item => item.name + (item.parkingSpaceCount ? '（' + item.parkingSpaceCount + '车位）' : '') + (item.channelCount ? '（' + item.channelCount + '通道）' : '')).join('、') }),
       });
       response.revision = body.revision + 1;
       shouldNotifyExecution = !wasPrepared &&
@@ -233,8 +264,12 @@ export class SubsystemAssociationService {
     const candidates = await this.reader.candidates(project, { pageSize: 100 });
     const items = candidates.items.filter(item => !item.missingFields?.length);
     // Keep the whole selection pending if any required count needs confirmation.
-    if (candidates.hasMore || items.some(item => !channelCountSchema.safeParse(item.channelCount ?? null).success ||
-      ((item.softwareSystem || item.productType) === '停车收费系统' && !item.channelCount))) return false;
+    if (candidates.hasMore || items.some(item => {
+      const system = item.softwareSystem || item.productType || '';
+      const rules = subsystemCountRules(system);
+      return (rules.parkingSpaceCount && !item.parkingSpaceCount) ||
+        (rules.channelCount && !item.channelCount);
+    })) return false;
     const valid = items.map(item => item.id);
     if (!valid.length) return false;
     const current = readDeliveryFieldValues(row.deliveryFields ?? {});
@@ -246,7 +281,11 @@ export class SubsystemAssociationService {
       const values = readDeliveryFieldValues(locked.deliveryFields ?? {});
       values.subsystemIds = subsystemIds;
       for (const item of items) if (!current.subsystemIds.includes(item.id)) {
-        values.subsystemCounts.push({ subsystemId: item.id, channelCount: item.channelCount ?? null, carparkCount: null });
+        const normalized = normalizeSubsystemCounts(item.softwareSystem || item.productType || '', item);
+        values.subsystemCounts.push({
+          subsystemId: item.id, channelCount: normalized.channelCount, carparkCount: null,
+          parkingSpaceCount: normalized.parkingSpaceCount,
+        });
       }
       const updated = await tx.update(ticket).set({
         deliveryFields: values,

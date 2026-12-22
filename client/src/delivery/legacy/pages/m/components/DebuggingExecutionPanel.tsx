@@ -1,6 +1,7 @@
 import { deviceGroups, deviceGroupErrors } from '@shared/delivery-source/device-channels';
 import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-upload';
 import { subsystemIdentity } from '@shared/subsystem-display';
+import { subsystemChannelVisible } from '@shared/subsystem-management';
 import { DebuggingReadinessNotice } from './DebuggingReadinessNotice';
 import { debuggingReadinessBlocked } from '@shared/delivery-source/debugging-readiness';
 import { confirmationImagePattern, pointTime, visitIdAt } from '@shared/delivery-source/debugging-execution';
@@ -137,7 +138,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const currentDeviceFileKeys=new Set(doc.fields.subsystems.flatMap(deviceGroups).flatMap(g=>g.photos.map(r=>r.fileKey)));
  const preservedTemplateFiles=Object.entries(draft.files).filter(([key])=>key.startsWith('sub:')&&!currentDeviceFileKeys.has(key)).flatMap(([,files])=>files);
  const processing = mutation.isPending || busy;
- const canPunchExit = !readOnly && editable && !!active && !state.pendingDeparture && doc.status !== 'cancelled';
+ const canPunchExit = !readOnly && !['closed','cancelled'].includes(doc.status) && !!active && !state.pendingDeparture && (editable || !!state.receiptAt);
  const punchStep = step === 'checkin' || step === 'return';
  const locked=!editable||processing;
  const lockedReason = !editable ? (state.receiptAt?'调试回单已提交，当前只可查看':'当前记录仅可查看') : processing ? '正在处理，请稍候' : '';
@@ -456,7 +457,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     {doc.fields.subsystems.map(s=>{const description=debuggingSubsystemDescription(s.productType),photoRules=subsystemPhotoRules(s);
       const groups = deviceGroups(s).map(group => ({ ...group, complete: !photoRules.errors.length && !deviceGroupErrors(group, draft).length }));
       const photos = (group: typeof groups[number]) => group.photos.map(r => files(r.fileKey, r.name, r.required ? r.min : 0, r.max, r.requirement ?? r.description ?? ''));
-      return <section key={s.id} className="space-y-3 rounded-lg border p-3"><strong>{subsystemIdentity(s)}</strong>{s.name&&s.name!==s.number&&<p className="text-xs text-muted-foreground">子系统名称　{s.name}</p>}<p className="text-sm">正式 parkcode：{s.parkcode||'未取得'} · {s.systemSoftware}</p><p className="text-xs text-muted-foreground">来源 parkcode（待核实）：{s.sourceParkcode||'未提供'}</p>{photoRules.errors.map(error=><p key={error} className="text-sm text-amber-700">资料缺失：{error}，请联系档案维护人员。</p>)}{field('subsystem:'+s.id,description.label,description.placeholder)}{groups[0].title ? <>
+      return <section key={s.id} className="space-y-3 rounded-lg border p-3"><strong>{subsystemIdentity(s)}</strong>{s.name&&s.name!==s.number&&<p className="text-xs text-muted-foreground">子系统名称　{s.name}</p>}<p className="text-sm">正式 parkcode：{s.parkcode||'未取得'} · {s.systemSoftware}</p><p className="text-xs text-muted-foreground">来源 parkcode（待核实）：{s.sourceParkcode||'未提供'}</p>{s.parkingSpaceCount != null && <p className="text-xs text-muted-foreground">车位数　{s.parkingSpaceCount}</p>}{subsystemChannelVisible(s.softwareSystem || s.productType) && s.channelCount != null && <p className="text-xs text-muted-foreground">通道数　{s.channelCount}</p>}{photoRules.errors.map(error=><p key={error} className="text-sm text-amber-700">资料缺失：{error}，请联系档案维护人员。</p>)}{field('subsystem:'+s.id,description.label,description.placeholder)}{groups[0].title ? <>
         <div className="flex items-center justify-between text-sm font-medium"><span>通道调试</span><span aria-live="polite">{groups.filter(g=>g.complete).length}/{groups.length} 通道已完成</span></div>
         {groups.map(group => <details key={group.valueKey} className="rounded-lg border">
           <summary className="cursor-pointer bg-muted/30 p-3 text-sm font-medium">{group.title}

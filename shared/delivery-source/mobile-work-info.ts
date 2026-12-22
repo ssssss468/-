@@ -13,6 +13,7 @@ export interface MobileWorkRecord {
 
 export interface MobileWorkSubsystem {
   channelCount?: number | null;
+  parkingSpaceCount?: number | null;
   id: string;
   name: string;
   number?: string;

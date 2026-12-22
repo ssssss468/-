@@ -6,11 +6,25 @@ const {createSubsystemSchema} = require('../dist/shared/subsystem-management.js'
 const {debuggingNodeComplete} = require('../dist/shared/delivery-source/task-submit-validation.js');
 const {debuggingSaveFields} = require('../dist/shared/delivery-source/debugging-save-fields.js');
 const file = name => ({name,url:`https://files.test/${name}`,filePath:`debugging/order-1/${name}`});
-test('only parking requires a count, optional counts must still be positive integers', () => {
+test('count fields follow the software system rules', () => {
   const base = {requestId:crypto.randomUUID(),projectId:'recP',name:'停车场',softwareSystem:'停车收费系统',softwareType:'ACMS'};
-  for (const channelCount of [undefined,null,0,-1,1.5]) assert.equal(createSubsystemSchema.safeParse({...base,channelCount}).success,false);
-  assert.equal(createSubsystemSchema.parse({...base,channelCount:2}).channelCount,2);
-  assert.equal(createSubsystemSchema.parse({...base,softwareSystem:'车位引导系统',softwareType:'MPGS'}).channelCount,null);
+  for (const channelCount of [undefined,null,0,-1,1.5])
+    assert.equal(createSubsystemSchema.safeParse({...base,parkingSpaceCount:100,channelCount}).success,false);
+  for (const parkingSpaceCount of [undefined,null,0,-1,1.5])
+    assert.equal(createSubsystemSchema.safeParse({...base,parkingSpaceCount,channelCount:2}).success,false);
+  const parking = createSubsystemSchema.parse({...base,parkingSpaceCount:100,channelCount:2});
+  assert.equal(parking.parkingSpaceCount,100);
+  assert.equal(parking.channelCount,2);
+  for (const softwareSystem of ['车位引导系统','路边停车系统']) {
+    const softwareType = softwareSystem === '车位引导系统' ? 'MPGS' : 'RPMS';
+    assert.equal(createSubsystemSchema.safeParse({...base,softwareSystem,softwareType}).success,false);
+    const parsed = createSubsystemSchema.parse({...base,softwareSystem,softwareType,parkingSpaceCount:120,channelCount:3});
+    assert.equal(parsed.parkingSpaceCount,120);
+    assert.equal(parsed.channelCount,null);
+  }
+  const access = createSubsystemSchema.parse({...base,softwareSystem:'人行门禁系统',softwareType:'云门禁',parkingSpaceCount:50,channelCount:2});
+  assert.equal(access.parkingSpaceCount,null);
+  assert.equal(access.channelCount,null);
 });
 test('two independent channels survive save and reload, block incomplete receipt, and appear in review', async () => {
   const state=completed();
@@ -19,7 +33,7 @@ test('two independent channels survive save and reload, block incomplete receipt
   for (const key in state.draft.files) if(key.startsWith('sub:')) delete state.draft.files[key];
   const f=fixture({state,subsystems:[system]});
   f.fieldDoc.values.constructionChecklistUrl='https://files.test/list.pdf';
-  f.fieldDoc.values.subsystemCounts=[{subsystemId:id,channelCount:2,carparkCount:null}];
+  f.fieldDoc.values.subsystemCounts=[{subsystemId:id,channelCount:2,carparkCount:null,parkingSpaceCount:100}];
   const draft=structuredClone(state.draft);
   const groups=deviceGroups(system);
   function fill(index){
