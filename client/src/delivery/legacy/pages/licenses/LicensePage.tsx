@@ -152,12 +152,6 @@ export default function LicensePage() {
   const [detailDefinition, setDetailDefinition] = useState<LicenseApprovalDefinition | null>(null);
   const [detailDefinitionError, setDetailDefinitionError] = useState('');
   const [retryingParkCodeId, setRetryingParkCodeId] = useState<string | null>(null);
-  const [historyRows, setHistoryRows] = useState<LicenseItem[]>([]);
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const [historyAnchor, setHistoryAnchor] = useState<LicenseItem | null>(null);
-  const [historyError, setHistoryError] = useState('');
-  const [historyFilters] = Form.useForm<{ apply_type?: number; apply_status?: number }>();
-  const historyRequest = useRef(0);
   const [advancedFilters, setAdvancedFilters] = useState(false);
   const detailRequest = useRef(0);
   const listRequest = useRef(0);
@@ -257,28 +251,6 @@ export default function LicensePage() {
     detailRequest.current++;
     setMode('');
   }
-  async function loadHistory(row: LicenseItem, options = {}) {
-    const request = ++historyRequest.current;
-    setHistoryError('');
-    setHistoryRows([]);
-    setHistoryLoading(true);
-    try {
-      const response = await http.post<{ data: { items: LicenseItem[] } }>(
-        '/api/delivery-migrated/software-licenses/history',
-        { ...options, id: row.id },
-      );
-      if (request === historyRequest.current) setHistoryRows(response.data.data.items);
-    } catch (failure) {
-      if (request === historyRequest.current) setHistoryError(getErrorMessage(failure, '历史申请读取失败'));
-    } finally {
-      if (request === historyRequest.current) setHistoryLoading(false);
-    }
-  }
-  function showHistory(row: LicenseItem) {
-    historyFilters.resetFields();
-    setHistoryAnchor(row);
-    void loadHistory(row);
-  }
   function runApplicationAction(row: LicenseItem, endpoint: 'cancel' | 'relaunch' | 'sync' | 'delete', label: string) {
     const dialog = Modal.confirm({
       title: `确认${label}？`,
@@ -361,9 +333,6 @@ export default function LicensePage() {
               <Button type="link" danger onClick={() => runApplicationAction(r, 'delete', '删除')}>删除</Button>}
             <Button type="link" onClick={() => showView(r)}>
               查看
-            </Button>
-            <Button type="link" onClick={() => void showHistory(r)}>
-              历史申请
             </Button>
             <Button type="link" onClick={() => showProcess(r)}>
               进度
@@ -618,38 +587,6 @@ export default function LicensePage() {
             )}
           </>
         )}
-      </Modal>
-      <Modal
-        open={!!historyAnchor}
-        title={historyAnchor ? `${historyAnchor.project_name} · 软件授权历史申请` : undefined}
-        width={900}
-        onCancel={() => { historyRequest.current++; setHistoryAnchor(null); }}
-        footer={null}
-      >
-        <Form form={historyFilters} layout="inline" className="mb-4"
-          onFinish={values => { if (historyAnchor) void loadHistory(historyAnchor, values); }}>
-          <Form.Item name="apply_type" label="申请类型">
-            <Select allowClear placeholder="全部" style={{ width: 160 }}
-              options={LICENSE_APPLY_TYPE_FILTER.map(option => ({ label: option.name, value: option.id }))} />
-          </Form.Item>
-          <Form.Item name="apply_status" label="状态">
-            <Select allowClear placeholder="全部" style={{ width: 130 }} options={LICENSE_APPLY_STATUS_OPTIONS} />
-          </Form.Item>
-          <Button type="primary" htmlType="submit">查询</Button>
-        </Form>
-        {historyError && <Alert type="error" message={historyError} />}
-        <Table<LicenseItem>
-          rowKey="id"
-          loading={historyLoading}
-          dataSource={historyRows}
-          pagination={false}
-          columns={[
-            { title: '序号', render: (_value, _row, index) => index + 1 },
-            { title: '申请类型', dataIndex: 'apply_type' },
-            { title: '时间', dataIndex: 'apply_time', render: savedDateTime },
-            { title: '状态', dataIndex: 'apply_status' },
-          ]}
-        />
       </Modal>
     </div>
   );

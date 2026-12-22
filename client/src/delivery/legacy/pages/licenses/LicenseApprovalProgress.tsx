@@ -115,6 +115,7 @@ export default function LicenseApprovalProgress({ approvalName, nodes }: License
             <span className="inline-flex items-center gap-2">
               <span>{node.name || '审批节点'}</span>
               <Tag color={NODE_STATUS_COLOR[node.status]}>{NODE_STATUS_LABEL[node.status]}</Tag>
+              {node.kind === 'approval' && node.nodeType === 'OR' && <Tag color="orange">1人通过即可</Tag>}
             </span>
           ),
           description: nodeDescription(node),
