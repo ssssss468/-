@@ -100,7 +100,7 @@ interface ProjectFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   project?: Project | null;
-  onSaved?: () => void;
+  onSaved?: (project?: Project) => void;
 }
 
 const ProjectFormDialog = ({
@@ -155,15 +155,12 @@ const ProjectFormDialog = ({
     };
 
     try {
-      if (project) {
-        await updateMutation.mutateAsync(request);
-        toast.success('项目已更新');
-      } else {
-        await createMutation.mutateAsync(request);
-        toast.success('项目已创建');
-      }
+      const saved = project
+        ? await updateMutation.mutateAsync(request)
+        : await createMutation.mutateAsync(request);
+      toast.success(project ? '项目已更新' : '项目已创建');
       onOpenChange(false);
-      onSaved?.();
+      onSaved?.(saved);
     } catch (error) {
       toast.error(getErrorMessage(error, '项目保存失败，请稍后重试'));
     }

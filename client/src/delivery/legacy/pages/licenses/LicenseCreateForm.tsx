@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, AutoComplete, Form, Input, Select, Button, DatePicker, Modal, Skeleton, Checkbox } from 'antd';
 import dayjs from 'dayjs';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -32,12 +32,11 @@ import {
   type LicenseApprovalDefinition,
 } from '@shared/delivery-source/license-approval-fields';
 import type { BusinessRecord, ProjectResourceResult } from '@shared/api.interface';
+import type { Project } from '@shared/delivery-source/api.interface';
 import { subsystemRecordLabel } from '@shared/subsystem-display';
-import { SOFTWARE_SYSTEM_OPTIONS, SOFTWARE_TYPES_BY_SYSTEM, type SoftwareSystem, type SubsystemProjectOption } from '@shared/subsystem-management';
-import { useService } from '@/pages/service-center/service-context';
+import { SOFTWARE_SYSTEM_OPTIONS, SOFTWARE_TYPES_BY_SYSTEM, type SoftwareSystem } from '@shared/subsystem-management';
 import { Plus } from 'lucide-react';
-
-const RecordEditor = lazy(() => import('@/pages/service-center/RecordEditor'));
+import ProjectFormDialog from '@client/src/delivery/legacy/pages/projects/ProjectFormDialog';
 
 /** 9527 合同台账搜索项（erp-contracts 接口返回） */
 interface ErpContractOption {
@@ -91,13 +90,11 @@ function restoredFormValues(saved?: Record<string, unknown>): Record<string, unk
 export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCreateFormProps = {}) {
   const [form] = Form.useForm();
   const restored = useMemo(() => restoredFormValues(initialValues), [initialValues]);
-  const { metadata } = useService();
-  const projectEntity = metadata?.entities.find(entity => entity.key === 'projects');
-  const canCreateProject = Boolean(projectEntity);
   const [creatingProject, setCreatingProject] = useState(false);
-  const [projectOptions, setProjectOptions] = useState<SubsystemProjectOption[]>([]);
+  const [projectOptions, setProjectOptions] = useState<Project[]>([]);
   const [projectLoading, setProjectLoading] = useState(false);
-  const [projectCursor, setProjectCursor] = useState<string>();
+  const [projectPage, setProjectPage] = useState(1);
+  const [projectTotal, setProjectTotal] = useState(0);
   const [projectSearch, setProjectSearch] = useState('');
   const [restoredProjectOption, setRestoredProjectOption] = useState<{ value: string; label: string }>();
   const projectRequest = useRef(0);
@@ -444,17 +441,18 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     setExtensionError('');
   }
 
-  async function searchProjects(search: string, cursor?: string) {
+  async function searchProjects(search: string, page = 1) {
     const request = ++projectRequest.current;
     setProjectLoading(true);
     try {
-      const response = await http.get<{ projects: SubsystemProjectOption[]; hasMore: boolean; nextCursor?: string }>(
-        '/api/delivery-migrated/subsystem-management/options',
-        { params: { search: search || undefined, cursor, pageSize: 20 } },
-      );
+      const response = await http.get<{ items: Project[]; total: number }>('/api/delivery-migrated/projects', {
+        params: { keyword: search.trim().slice(0, 100) || undefined, page, pageSize: 50 },
+      });
       if (request !== projectRequest.current) return;
-      setProjectOptions(previous => cursor ? [...previous, ...response.data.projects] : response.data.projects);
-      setProjectCursor(response.data.nextCursor);
+      const items = Array.isArray(response.data.items) ? response.data.items : [];
+      setProjectOptions(previous => page > 1 ? [...previous, ...items] : items);
+      setProjectTotal(Number(response.data.total ?? items.length));
+      setProjectPage(page);
     } catch (failure) {
       if (request === projectRequest.current) setError(getErrorMessage(failure, '项目档案读取失败，请重试'));
     } finally {
@@ -485,23 +483,17 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     });
   }
 
-  function projectCreated(project?: BusinessRecord) {
+  function projectCreated(project?: Project) {
     setCreatingProject(false);
     if (!project) return;
-    const name = project.name || String(project.values['项目名称'] ?? '');
-    const option: SubsystemProjectOption = {
-      id: project.id,
-      name,
-      number: String(project.values['项目编号'] ?? '') || undefined,
-    };
-    setProjectOptions(previous => [option, ...previous.filter(item => item.id !== project.id)]);
+    setProjectOptions(previous => [project, ...previous.filter(item => item.id !== project.id)]);
     setRestoredProjectOption(undefined);
     setSelectedSubsystem(undefined);
     setSelectedSubsystemRecord(undefined);
     setContractList([]);
     form.setFieldsValue({
       related_project_id: project.id,
-      related_project_name: name,
+      related_project_name: project.name,
       subsystem_id: undefined,
       pro_name: undefined,
       park_code: undefined,
@@ -797,8 +789,9 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
               onSearch={search => { setProjectSearch(search); void searchProjects(search); }}
               onPopupScroll={event => {
                 const element = event.currentTarget;
-                if (projectCursor && !projectLoading && element.scrollTop + element.clientHeight >= element.scrollHeight - 12)
-                  void searchProjects(projectSearch, projectCursor);
+                if (projectOptions.length < projectTotal && !projectLoading &&
+                  element.scrollTop + element.clientHeight >= element.scrollHeight - 12)
+                  void searchProjects(projectSearch, projectPage + 1);
               }}
               onChange={projectId => chooseProject(String(projectId))}
               options={[
@@ -806,12 +799,12 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
                   ? [restoredProjectOption] : []),
                 ...projectOptions.map(item => ({
                   value: item.id,
-                  label: item.number ? `${item.name} · ${item.number}` : item.name,
+                  label: item.projectNo ? `${item.name} · ${item.projectNo}` : item.name,
                 })),
               ]} />
           </Form.Item>
-          {canCreateProject && <Button className="mb-5 shrink-0" disabled={loading}
-            onClick={() => setCreatingProject(true)}><Plus size={14} />创建项目</Button>}
+          <Button className="mb-5 shrink-0" disabled={loading}
+            onClick={() => setCreatingProject(true)}><Plus size={14} />创建项目</Button>
         </div>}
         {show.software && !devEnvTest && <Form.Item name="software_system" label="软件系统" required
           rules={[{ required: true, message: '请选择软件系统' }]}>
@@ -1082,9 +1075,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
       <Button type="primary" loading={loading} disabled={attachmentUploading || approvalFieldsLoading || cloudLoading} onClick={submit}>
         提交申请（将自动发起飞书审批）
       </Button>
-      {creatingProject && canCreateProject && <Suspense fallback={null}>
-        <RecordEditor entity="projects" onClose={() => setCreatingProject(false)} onSaved={projectCreated} />
-      </Suspense>}
+      {creatingProject && <ProjectFormDialog open onOpenChange={open => setCreatingProject(open)} onSaved={projectCreated} />}
     </Form>
   );
 }
