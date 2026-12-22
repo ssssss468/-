@@ -510,6 +510,9 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       const admin = roles.includes('aiservice_admin');
       return { permitted: admin, reason: admin ? '' : '终态工单仅管理员可变更项目' };
     }
+    if (row.status === 'pending_debug_approval') {
+      return { permitted: false, reason: '待调试审批阶段不可变更项目' };
+    }
     const manager = roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
     if (manager) return { permitted: true, reason: '' };
     const values = readDeliveryFieldValues(row.deliveryFields);

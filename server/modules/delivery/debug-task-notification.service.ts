@@ -58,6 +58,8 @@ type Job = {
   oldProjectName?: string;
   newProjectName?: string;
   changeVoided?: boolean;
+  changePrimary?: boolean;
+  changeHint?: string;
   state: 'pending' | 'sending' | 'sent' | 'failed' | 'cancelled' | 'completed';
   target?: 'personal' | 'group';
   attempts: number; nextAttemptAt?: string; messageId?: string; error?: string;
@@ -161,11 +163,54 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     return true;
   }
 
-  private async projectChangeReceiver(row: typeof ticket.$inferSelect) {
+  private async projectChangeRecipients(row: typeof ticket.$inferSelect): Promise<string[]> {
     const values = readDeliveryFieldValues(row.deliveryFields);
-    if (row.dispatchMode === 'none' || !values.debugStaffId) return values.projectManagerStaffId;
-    const [person] = await this.db.select().from(staff).where(eq(staff.id, values.debugStaffId));
-    return isExternalDebugStaff(person) ? values.projectManagerStaffId : values.debugStaffId;
+    const status = row.status ?? '';
+    const node = row.currentNode ?? '';
+    if (['completed', 'closed', 'cancelled', 'pending_debug_approval'].includes(status)) return [];
+    const manager = values.projectManagerStaffId || '';
+    const construction = values.constructionStaffId || '';
+    const assignedDebug = values.debugStaffId || (node === 'debugging' ? row.handlerStaffId ?? '' : '');
+    let debug = '';
+    if (assignedDebug && row.dispatchMode !== 'none') {
+      const [person] = await this.db.select().from(staff).where(eq(staff.id, assignedDebug));
+      debug = isExternalDebugStaff(person) ? manager : assignedDebug;
+    }
+    const add = (list: string[], id?: string) => {
+      const value = (id ?? '').trim();
+      if (value && !list.includes(value)) list.push(value);
+    };
+    const recipients: string[] = [];
+    if (status === 'pending_project') {
+      add(recipients, manager);
+      return recipients;
+    }
+    if (status === 'pending_dispatch') {
+      // 待施工派单仅更新原工单信息，不推送施工人员；非施工节点的历史状态仍告知项目负责人。
+      if (node !== 'construction') add(recipients, manager);
+      return recipients;
+    }
+    if (status === 'pending_subsystem') {
+      add(recipients, manager);
+      return recipients;
+    }
+    if (status === 'pending_construction') {
+      add(recipients, construction);
+      add(recipients, debug || manager);
+      return recipients;
+    }
+    if (status === 'pending_debugging') {
+      add(recipients, debug || manager);
+      return recipients;
+    }
+    if (['pending_accept', 'accepted', 'appointed'].includes(status)) {
+      add(recipients, debug || manager);
+      if (node === 'construction') add(recipients, construction);
+      return recipients;
+    }
+    add(recipients, debug || manager);
+    add(recipients, construction);
+    return recipients;
   }
 
   async notifyProjectChanged(id: string, operator: string, change: {
@@ -173,35 +218,51 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     oldProjectName: string; newProjectName: string; oldStaffId?: string;
   }) {
     const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
-    if (!row || row.ticketType !== 'delivery' || ['completed', 'closed', 'cancelled'].includes(row.status) ||
+    if (!row || row.ticketType !== 'delivery' ||
+        ['completed', 'closed', 'cancelled', 'pending_debug_approval'].includes(row.status ?? '') ||
         change.changeSequence <= 0) return false;
-    const receiver = await this.projectChangeReceiver(row);
-    const oldPerson = change.oldStaffId && change.oldStaffId !== receiver
+    const recipients = await this.projectChangeRecipients(row);
+    if (!recipients.length) {
+      // 无需推送新通知的节点：只刷新已发出的工单卡片信息。
+      await this.refreshSentCards(row);
+      return false;
+    }
+    const oldPerson = change.oldStaffId && !recipients.includes(change.oldStaffId)
       ? (await this.db.select().from(staff).where(eq(staff.id, change.oldStaffId)))[0]
       : undefined;
     const oldStaffId = oldPerson?.id;
-    const job: Job = {
-      ticketId: id,
-      staffId: receiver ?? '',
-      changeNode: row.currentNode,
-      changeStatus: row.status,
-      oldStaffId,
-      operator,
-      kind: 'project-change',
-      changeSequence: change.changeSequence,
-      changeReason: change.changeReason,
-      oldProjectName: change.oldProjectName,
-      newProjectName: change.newProjectName,
-      state: 'pending',
-      attempts: 0,
-      target: 'personal',
-    };
-    const paramKey = this.projectChangeKey(id, change.changeSequence);
-    const paramValue = JSON.stringify(job);
-    await this.db.insert(sysParam).values({ paramKey, paramValue, createdBy: operator })
-      .onConflictDoNothing();
-    await this.send(paramKey, paramValue);
-    return true;
+    const changeHint = row.status === 'pending_subsystem' ||
+      (row.status === 'pending_dispatch' && row.currentNode === 'debugging')
+      ? '请核对新项目资料及子系统关联。'
+      : '请按新项目办理后续事项。';
+    let enqueued = false;
+    for (const [index, staffId] of recipients.entries()) {
+      const job: Job = {
+        ticketId: id,
+        staffId,
+        changeNode: row.currentNode,
+        changeStatus: row.status,
+        oldStaffId,
+        operator,
+        kind: 'project-change',
+        changeSequence: change.changeSequence,
+        changeReason: change.changeReason,
+        oldProjectName: change.oldProjectName,
+        newProjectName: change.newProjectName,
+        changePrimary: index === 0,
+        changeHint,
+        state: 'pending',
+        attempts: 0,
+        target: 'personal',
+      };
+      const paramKey = this.projectChangeKey(id, change.changeSequence, staffId);
+      const paramValue = JSON.stringify(job);
+      await this.db.insert(sysParam).values({ paramKey, paramValue, createdBy: operator })
+        .onConflictDoNothing();
+      await this.send(paramKey, paramValue);
+      enqueued = true;
+    }
+    return enqueued;
   }
 
   async enqueueConstructionTransfer(
@@ -406,8 +467,8 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
   async deliver(id: string) {
     try { await this.deliverPending(id); } catch { /* The transactional outbox remains retryable. */ }
   }
-  private projectChangeKey(id: string, changeSequence: number) {
-    return prefix + id + ':project-change:' + changeSequence;
+  private projectChangeKey(id: string, changeSequence: number, staffId: string) {
+    return prefix + id + ':project-change:' + changeSequence + ':' + staffId;
   }
   private async deliverPending(id: string) {
     const rows = await this.db.select().from(sysParam).where(
@@ -519,14 +580,14 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
           .where(and(eq(sysParam.paramKey, paramKey), eq(sysParam.paramValue, leased)));
         return;
       }
-      const expectedStaffId = job.kind === 'project-change'
-        ? row && await this.projectChangeReceiver(row)
-        : job.kind === 'assist'
+      const expectedStaffId = job.kind === 'assist'
         ? current.assistDebugStaffId
         : isConstructionTransfer
           ? current.constructionStaffId
           : current.debugStaffId;
-      const staffChanged = job.kind !== 'assist-dispatch' && job.kind !== 'debug-info' && expectedStaffId !== job.staffId;
+      const staffChanged = job.kind === 'project-change'
+        ? !(row && (await this.projectChangeRecipients(row)).includes(job.staffId))
+        : job.kind !== 'assist-dispatch' && job.kind !== 'debug-info' && expectedStaffId !== job.staffId;
       const pendingProjectTransfer = row?.ticketType === 'delivery' && row.status === 'pending_project' &&
         row.dispatchMode !== 'none' && (job.kind === 'reassign' || job.kind === 'external-transfer');
       const pendingPreparationCard = job.kind === 'debug-info';
@@ -633,12 +694,14 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
               '\n新项目：' + (job.newProjectName ?? row.projectId) +
               '\n原项目：' + (job.oldProjectName ?? '') +
               (job.changeReason ? '\n变更原因：' + job.changeReason : '') +
-              '\n请按新项目办理后续事项。' } },
+              '\n' + (job.changeHint ?? '请按新项目办理后续事项。') } },
             cardEntry('办理入口', isConstructionTransfer ? constructionExecutionUrl(row.id) : debugExecutionUrl(row.id)),
           ],
         }, this.uuid('project-change-', job, paramKey), 'user_id');
-        if (job.oldStaffId) await this.voidOldPreparationCard(row, job);
-        await this.refreshSentCards(row);
+        if (job.changePrimary) {
+          if (job.oldStaffId) await this.voidOldPreparationCard(row, job);
+          await this.refreshSentCards(row);
+        }
         job.state = 'sent'; job.target = 'personal'; job.messageId = result.message_id; delete job.error;
       } else {
         const [person] = await this.db.select().from(staff).where(eq(staff.id, job.staffId));
