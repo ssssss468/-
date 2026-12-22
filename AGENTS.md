@@ -78,3 +78,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-22 补充：外部人员（staffType 非内部类型，如 provider_engineer / provider_dispatcher / dealer_service）不再允许创建交付工单。`/api/delivery-migrated/mobile-work/context` 新增 `canCreate`（管理角色或内部人员类型为 true）；`/delivery/m` 顶部返回客户端入口箭头仅 `canCreate=true` 显示；`/delivery/m/start` 入口页对 `canCreate=false` 隐藏「创建工单」卡片；`/delivery/m/create` 对 `canCreate=false` 重定向到 `/delivery/m`。后端 intake 提单接口（`POST /tickets/delivery/intake`、`GET/POST delivery/intake/contracts*`）统一经 `ticket-create-access.ts` 的 `assertCanCreateDeliveryTicket` 校验，非内部人员返回 403；管理员（aiservice_admin/delivery_manager）与内部人员类型不受影响。
 
 2026-12-22 补充：施工提交按钮移至【完工影像】节点内容下方（仅完工影像节点显示，不再全局展示），全局操作栏仅保留暂存；调试提交回单按钮移至【签退】节点内容下方，全局操作栏仅保留暂存。
+
+2026-12-22 补充：外部人员创建工单限制收紧为只按人员档案类型判定（内部人员类型 internal_engineer/internal_service/grid_staff/construction_manager/hq_dispatcher 才 canCreate=true），不再因平台管理角色（aiservice_admin/delivery_manager）直通；`POST /tickets/delivery` 同样校验仅内部人员档案可创建（403「仅内部人员可以创建交付工单」）。mobile-delivery-home.html 列表页「创建工单」卡片按 canCreate 控制显示/禁用/提交（不再按 canManage），`/delivery/m/create` 对 canCreate=false 提示「当前账号不能创建交付工单」。

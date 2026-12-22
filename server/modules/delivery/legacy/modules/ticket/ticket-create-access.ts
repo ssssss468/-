@@ -1,8 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { DeliveryPermissionService } from '../settings/delivery-permission.service';
 
-const MANAGER_ROLES = ['aiservice_admin', 'delivery_manager'];
-
 export const INTERNAL_STAFF_TYPES = new Set([
   'internal_engineer',
   'internal_service',
@@ -22,8 +20,6 @@ export async function canCreateDeliveryTicket(
   actor: TicketCreateActor,
   permission: DeliveryPermissionService,
 ): Promise<boolean> {
-  const roles = actor.userContext?.roles ?? [];
-  if (roles.some((role: string) => MANAGER_ROLES.includes(role))) return true;
   const userId = actor.userContext?.userId ?? '';
   const staffId = await permission.resolveStaffIdByUserId(userId);
   if (!staffId) return false;

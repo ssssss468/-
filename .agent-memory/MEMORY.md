@@ -166,3 +166,5 @@
 - 需求：/delivery/m 可分享给外部服务商，但不能看到/使用创建工单
 - 判定：mobile-work/context 返回 canCreate（管理员或内部 staffType）；外部类型 provider_engineer/provider_dispatcher/dealer_service 为 false
 - 实现：ticket-create-access.ts assertCanCreateDeliveryTicket 校验 intake 提单接口（返回 403）；/delivery/m 返回箭头、/delivery/m/start 创建卡片仅 canCreate 显示，/delivery/m/create 重定向 /delivery/m
+
+- 补充（2026-12-22）：canCreate 只认人员档案类型（内部 staffType），管理角色不直通——外部联调账号（provider_engineer）即使被授 aiservice_admin 也不能创建；`POST /tickets/delivery` 与 intake 接口均校验；HTML 列表页创建卡片按 canCreate 控制；若外部账号仍有管理角色，PC 后台仍可见管理内容，需收回角色

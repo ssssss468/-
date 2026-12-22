@@ -124,7 +124,7 @@ export class MobileWorkController {
       staffId: staffId ?? null,
       staffName: person?.name ?? null,
       canManage: manager,
-      canCreate: manager || (!!person && INTERNAL_STAFF_TYPES.has(person.staffType)),
+      canCreate: !!person && INTERNAL_STAFF_TYPES.has(person.staffType),
     };
   }
 

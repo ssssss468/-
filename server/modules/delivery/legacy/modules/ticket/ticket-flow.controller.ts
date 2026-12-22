@@ -65,10 +65,11 @@ export class TicketFlowController {
 
   @Post('delivery')
   @CanRole(['aiservice_admin','delivery_manager'])
-  createDelivery(
+  async createDelivery(
     @Body() dto: CreateDeliveryTicketDto,
     @Req() req: TicketOperatorRequest,
   ): Promise<TicketDetail> {
+    await assertCanCreateDeliveryTicket(req, this.permission);
     return this.ticketFlowService.createDelivery(dto, req.userContext.userId);
   }
 
