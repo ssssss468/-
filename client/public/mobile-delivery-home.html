@@ -591,6 +591,19 @@ function mapLiveContract(it){
   };
 }
 
+/* ERP 合同审批状态：仅「通过」(C) 的合同可选择 */
+var ERP_CONTRACT_APPROVED_STATUS = 'C';
+var ERP_CONTRACT_STATUS_LABELS = {Z:'暂存',A:'创建',B:'审核中',C:'通过',D:'重新审核'};
+function erpContractStatusLabel(status){
+  var key = String(status || '').trim().toUpperCase();
+  if (!key) return '未知状态';
+  return ERP_CONTRACT_STATUS_LABELS[key] || ('未识别状态(' + key + ')');
+}
+function erpContractStatusRejectMessage(status){
+  if (String(status || '').trim().toUpperCase() === ERP_CONTRACT_APPROVED_STATUS) return '';
+  return '该ERP销售合同当前状态为「' + erpContractStatusLabel(status) + '」，仅状态为【通过】的ERP销售合同可选择';
+}
+
 /* ERP 台账记录 → 页面合同对象（与 PC 端 ErpContractItem 字段一致） */
 function mapErpContract(it){
   return {
@@ -1223,7 +1236,7 @@ function fetchErpPage(page, keyword){
   searchErpContracts(keyword, page).then(function(res){
     erpSearchTotal = res.total;
     var items = res.items.length ? res.items.map(function(c){
-      return {text: c.id + ' · ' + c.name + (c.customerName ? '（' + c.customerName + '）' : ''), raw: c,
+      return {text: c.id + ' · ' + c.name + (c.customerName ? '（' + c.customerName + '）' : '') + ' · ' + erpContractStatusLabel(c.approvalStatus), raw: c,
         selected: !!(state.contract && state.contract.id === c.id)};
     }) : [{text: '未找到匹配合同', raw: null}];
     sheet.renderSearchResults(items);
@@ -1235,6 +1248,8 @@ function fetchErpPage(page, keyword){
 /* ERP 合同选中：ensure 落地拿 contractId 再应用 */
 function pickErpContract(c){
   if (!c) return;
+  var reject = erpContractStatusRejectMessage(c.approvalStatus);
+  if (reject){ showToast(reject); return; }
   showToast('正在同步合同…');
   ensureErpContract(c).then(function(){
     applyContract(c);

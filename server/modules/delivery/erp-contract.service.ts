@@ -4,10 +4,11 @@ import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack
 import { contract } from './legacy/database/schema';
 import { readContractDeliverySource } from '@shared/delivery-source/delivery-fields';
 import { mapErpContractRequirements, type ErpContractSource } from '@shared/delivery-source/erp-contract-source';
+import { ERP_CONTRACT_APPROVED_STATUS, erpContractStatusRejectMessage } from '@shared/delivery-source/erp-contract-status';
 
 /**
  * 销售合同数据源：金蝶云星空 K3Cloud WebAPI（2026-12-15 用户指定，从 ERP 直取）。
- * 取「销售合同列表」CRM_Contract：已审核（FDocumentStatus='C'）且单据编号 FBillNo 以 AKE 开头。
+ * 取「销售合同列表」CRM_Contract：单据编号 FBillNo 以 AKE 开头（返回全部单据状态，仅「通过」C 状态可选）。
  * 工程项目名 F_ora_Assistant3 存的是辅助资料条目内码（FEntryID），
  * 需批量到 BOS_ASSISTANTDATA_DETAIL 反查 FDATAVALUE 得到项目显示名。
  * 下拉展示格式：合同号 + 工程项目（如 AKE-X202301-0001 佛山德鸿文汇创意园）。
@@ -19,7 +20,7 @@ export const CONTRACT_K3CLOUD_SOURCE = {
   assistantFormId: 'BOS_ASSISTANTDATA_DETAIL',
   /** 合同号前缀 + 已审核状态过滤 */
   docNoPrefix: 'AKE',
-  approvedStatus: 'C',
+  approvedStatus: ERP_CONTRACT_APPROVED_STATUS,
 } as const;
 
 export interface ErpContractItem {
@@ -106,7 +107,7 @@ export class ErpContractService {
       data: JSON.stringify({
         FormId: CONTRACT_K3CLOUD_SOURCE.formId,
         FieldKeys: 'FID,FBillNo,F_ora_Assistant3,FDocumentStatus,FSalerId,FCustId,F_QWZE_Combo_8ls,F_QWZE_Combo_izf,F_QWZE_Combo_fmu,F_ora_Remarks1',
-        FilterString: `FBillNo='${docNo.replace(/'/g, "''")}' and FDocumentStatus='${CONTRACT_K3CLOUD_SOURCE.approvedStatus}'`,
+        FilterString: `FBillNo='${docNo.replace(/'/g, "''")}'`,
         TopRowCount: 2,
         Limit: 2,
       }),
@@ -114,9 +115,10 @@ export class ErpContractService {
     if (!Array.isArray(canonicalRows) || canonicalRows.some(row => !Array.isArray(row)))
       throw new BadGatewayException('金蝶 ERP 合同校验失败，请稍后重试');
     if (canonicalRows.length !== 1 || String(canonicalRows[0][0] ?? '') !== recordId ||
-      String(canonicalRows[0][1] ?? '').trim() !== docNo ||
-      String(canonicalRows[0][3] ?? '') !== CONTRACT_K3CLOUD_SOURCE.approvedStatus)
-      throw new BadRequestException('ERP销售合同不存在、未审核或合同号不唯一，请重新选择');
+      String(canonicalRows[0][1] ?? '').trim() !== docNo)
+      throw new BadRequestException('ERP销售合同不存在或合同号不唯一，请重新选择');
+    const statusReject = erpContractStatusRejectMessage(String(canonicalRows[0][3] ?? ''));
+    if (statusReject) throw new BadRequestException(statusReject);
     const [canonical] = await this.toLedgerRows(canonicalRows);
     const mapping = mapErpContractRequirements(canonical);
     const erpSource: ErpContractSource = {
@@ -139,16 +141,17 @@ export class ErpContractService {
       ...(mapping.debugMode !== null ? { debugMode: mapping.debugMode } : {}),
     };
     const existing = await this.db
-      .select({ id: contract.id, deliverySource: contract.deliverySource })
+      .select({ id: contract.id, status: contract.status, deliverySource: contract.deliverySource })
       .from(contract)
       .where(and(eq(contract.docNo, docNo), eq(contract.docType, 'sales_contract')))
       .limit(1);
-    const updateExisting = async (row: { id: string; deliverySource: unknown }) => {
+    const updateExisting = async (row: { id: string; status: string; deliverySource: unknown }) => {
       const current = readContractDeliverySource(row.deliverySource);
       if (current.erpSource && current.erpSource.recordId !== recordId)
         throw new ConflictException('本地合同已关联其他ERP记录，请先核实合同归属');
       await this.db.update(contract).set({
         ...columnPatch,
+        ...(row.status === 'draft' ? { status: 'effective' } : {}),
         deliverySource: readContractDeliverySource({ ...current, ...sourcePatch }),
         updatedAt: new Date(),
       }).where(eq(contract.id, row.id));
@@ -170,7 +173,7 @@ export class ErpContractService {
       .onConflictDoNothing()
       .returning({ id: contract.id });
     if (inserted.length) return { contractId: inserted[0].id, created: true };
-    const [retry] = await this.db.select({ id: contract.id, deliverySource: contract.deliverySource })
+    const [retry] = await this.db.select({ id: contract.id, status: contract.status, deliverySource: contract.deliverySource })
       .from(contract).where(and(eq(contract.docNo, docNo), eq(contract.docType, 'sales_contract'))).limit(1);
     if (!retry) throw new ConflictException('合同号已被其他记录占用，请核实后重新选择');
     return updateExisting(retry);
@@ -234,7 +237,7 @@ export class ErpContractService {
 
   /**
    * 金蝶取销售合同列表（2026-12-15 用户指定数据源变更）。
-   * CRM_Contract 已审核（FDocumentStatus='C'）且 FBillNo 以 AKE 开头；
+   * CRM_Contract 单据编号 FBillNo 以 AKE 开头；返回全部状态，由前端按 approvalStatus 提示非「通过」合同。
    * 工程项目名 F_ora_Assistant3 存辅助资料条目内码，批量到 BOS_ASSISTANTDATA_DETAIL 反查 FDATAVALUE。
    * keyword：AKE 开头按合同号前缀查，否则按项目名（辅助资料）反查内码集合过滤。
    */
@@ -242,7 +245,6 @@ export class ErpContractService {
     const keywordTrimmed = keyword.trim();
     const filters: string[] = [
       `FBillNo like '${CONTRACT_K3CLOUD_SOURCE.docNoPrefix}%'`,
-      `FDocumentStatus='${CONTRACT_K3CLOUD_SOURCE.approvedStatus}'`,
     ];
     if (keywordTrimmed) {
       const escaped = keywordTrimmed.replace(/'/g, "''");

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AutoComplete, Form, Input, Select, Button, DatePicker, Modal, Skeleton, Checkbox } from 'antd';
+import { Alert, AutoComplete, Form, Input, Select, Button, DatePicker, Modal, Skeleton, Checkbox, message } from 'antd';
 import dayjs from 'dayjs';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
+import { erpContractStatusLabel, erpContractStatusRejectMessage } from '@shared/delivery-source/erp-contract-status';
 import {
   type LicenseOptionData,
   LICENSE_APPLY_TYPE_FALLBACK,
@@ -44,6 +45,7 @@ interface ErpContractOption {
   docNo: string;
   title: string;
   customerName: string | null;
+  approvalStatus?: string;
   owner: string | null;
   salesName?: string | null;
 }
@@ -135,6 +137,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const [contractList, setContractList] = useState<ErpContractOption[]>([]);
   const [contractRevision, setContractRevision] = useState(0);
   const contractRequest = useRef(0);
+  const validContractCode = useRef('');
   const apply = Form.useWatch('apply_type', form) ?? restored.apply_type ?? 0,
     software = Form.useWatch('software_type', form) ?? restored.software_type,
     expiry = Form.useWatch('expire_time', form) ?? restored.expire_time,
@@ -589,6 +592,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
 
   /** 选中销售合同回填合同编号/合同项目名/客户/销售方 + 销售负责人 */
   function chooseContract(item: ErpContractOption) {
+    validContractCode.current = item.docNo;
     const salesName = String(item.salesName ?? item.owner ?? '').trim();
     form.setFieldsValue({
       contract_code: item.docNo,
@@ -884,10 +888,20 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
               showSearch
               optionFilterProp="label"
               disabled={!relatedProjectId}
-              onSelect={(_, option: { item?: ErpContractOption }) => { if (option?.item) chooseContract(option.item); }}
+              onSelect={(_, option: { item?: ErpContractOption }) => {
+                const item = option?.item;
+                if (!item) return;
+                const reject = erpContractStatusRejectMessage(item.approvalStatus);
+                if (reject) {
+                  message.warning(reject);
+                  form.setFieldsValue({ contract_code: validContractCode.current || undefined });
+                  return;
+                }
+                chooseContract(item);
+              }}
               options={contractList.map((item) => ({
                 value: item.docNo,
-                label: `${item.docNo} · ${item.title}${item.customerName ? `（${item.customerName}）` : ''}`,
+                label: `${item.docNo} · ${item.title}${item.customerName ? `（${item.customerName}）` : ''} · ${erpContractStatusLabel(item.approvalStatus)}`,
                 item,
               }))}
               labelRender={option => {
