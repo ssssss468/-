@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Optional } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, eq, sql } from 'drizzle-orm';
+import { channelCountSchema } from '@shared/subsystem-management';
 import { z } from 'zod';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { debuggingState, debuggingDraftPreparation } from '@shared/delivery-source/debugging-execution';
@@ -96,10 +97,15 @@ export class SubsystemAssociationService {
     const { row, project } = await this.fields.context(id);
     const authorized = await this.access(this.db, row, user, manager);
     const reason = await this.lockedReason(this.db, row);
-    const selected = await this.reader.selected(readDeliveryFieldValues(row.deliveryFields ?? {}).subsystemIds, project?.id ?? '', project?.address ?? null, this.reader.projectReference(project, false));
+    const saved = readDeliveryFieldValues(row.deliveryFields ?? {});
+    const selected = await this.reader.selected(saved.subsystemIds, project?.id ?? '', project?.address ?? null, this.reader.projectReference(project, false));
     const mapped = this.reader.projectReference(project, false);
     const page = mapped && authorized && !reason ? await this.reader.candidates(project, parsed.data) : { items: [], hasMore: false, nextCursor: undefined };
     const lockedReason = reason || (!authorized ? '协助调试人员只可查看' : !mapped ? '工单项目缺少正式Base项目映射，请先核实项目' : '');
+    for (const item of selected) {
+      const snapshot = saved.subsystemCounts.find(c => c.subsystemId === item.id);
+      if (snapshot) item.channelCount = snapshot.channelCount;
+    }
     return { ticketId: id, revision: row.deliveryRevision ?? 0, canEdit: !lockedReason, lockedReason, selected, items: page.items, hasMore: page.hasMore, nextCursor: page.nextCursor };
   }
   async save(id: string, input: unknown, user: string, manager: boolean): Promise<SubsystemAssociationDocument> {
@@ -116,6 +122,15 @@ export class SubsystemAssociationService {
     const validated = await this.reader.validate(body.subsystemIds, context.project, current.subsystemIds);
     const legacy = await this.reader.selected(body.subsystemIds.filter(ref => !ref.startsWith('base:')), context.project?.id ?? '', context.project?.address ?? null);
     const selected = body.subsystemIds.map(ref => [...validated, ...legacy].find(item => item.id === ref)!);
+    const counts = selected.map(item => {
+      const previous = current.subsystemCounts.find(c => c.subsystemId === item.id);
+      const input = body.counts?.find(c => c.subsystemId === item.id) ?? previous;
+      const count = channelCountSchema.safeParse(input ? input.channelCount : item.channelCount ?? null);
+      if (!count.success || (!count.data && (item.softwareSystem || item.productType) === '停车收费系统'))
+        throw new BadRequestException(item.name + '：请填写有效通道数（1–1000）');
+      item.channelCount = count.data;
+      return { subsystemId: item.id, channelCount: count.data, carparkCount: previous?.carparkCount ?? null };
+    });
     const page = this.reader.projectReference(context.project)
       ? await this.reader.candidates(context.project, { pageSize: 20 })
       : { items: [], hasMore: false, nextCursor: undefined };
@@ -143,13 +158,14 @@ export class SubsystemAssociationService {
       if (reason) throw new BadRequestException(reason);
       const values = readDeliveryFieldValues(row.deliveryFields ?? {});
       const before = values.subsystemIds;
+      const countsChanged = counts.some(c => c.channelCount !== (values.subsystemCounts.find(old => old.subsystemId === c.subsystemId)?.channelCount ?? null));
       values.subsystemIds = body.subsystemIds;
+      values.subsystemCounts = counts;
       const preparationStatus = row.currentNode === 'construction' ? row.status :
         this.readiness ? await this.readiness.preparationStatus({ ...row, deliveryFields: values }) :
         row.status === 'pending_subsystem' ? 'pending_debugging' : row.status;
-      if (JSON.stringify(before) === JSON.stringify(body.subsystemIds) && preparationStatus === row.status) return;
+      if (!countsChanged && JSON.stringify(before) === JSON.stringify(body.subsystemIds) && preparationStatus === row.status) return;
       // Counts belong to the original execution objects. Retain only unchanged historical objects.
-      values.subsystemCounts = values.subsystemCounts.filter(item => body.subsystemIds.includes(item.subsystemId));
       const updated = await tx.update(ticket).set({
         deliveryFields: values, deliveryRevision: body.revision + 1,
         status: preparationStatus,
@@ -159,7 +175,7 @@ export class SubsystemAssociationService {
       if (!updated.length) throw new ConflictException('工单已变化，请刷新后重试');
       await tx.insert(ticketLog).values({
         ticketId: id, action: 'subsystem_association', operator: user,
-        content: JSON.stringify({ before, after: body.subsystemIds, revision: body.revision + 1, summary: '关联子系统调整为：' + selected.map(item => item.name).join('、') }),
+        content: JSON.stringify({ before, after: body.subsystemIds, revision: body.revision + 1, summary: '关联子系统调整为：' + selected.map(item => item.name + (item.channelCount ? '（' + item.channelCount + '通道）' : '')).join('、') }),
       });
       response.revision = body.revision + 1;
       shouldNotifyExecution = !wasPrepared &&
@@ -179,7 +195,11 @@ export class SubsystemAssociationService {
     if (!project) return false;
     if (!this.reader.projectReference(project, false)) return false;
     const candidates = await this.reader.candidates(project, { pageSize: 100 });
-    const valid = candidates.items.filter(item => !item.missingFields?.length).map(item => item.id);
+    const items = candidates.items.filter(item => !item.missingFields?.length);
+    // Keep the whole selection pending if any required count needs confirmation.
+    if (candidates.hasMore || items.some(item => !channelCountSchema.safeParse(item.channelCount ?? null).success ||
+      ((item.softwareSystem || item.productType) === '停车收费系统' && !item.channelCount))) return false;
+    const valid = items.map(item => item.id);
     if (!valid.length) return false;
     const current = readDeliveryFieldValues(row.deliveryFields ?? {});
     const subsystemIds = [...new Set([...current.subsystemIds, ...valid])];
@@ -189,7 +209,9 @@ export class SubsystemAssociationService {
       if (!locked || (locked.deliveryRevision ?? 0) !== (row.deliveryRevision ?? 0)) return;
       const values = readDeliveryFieldValues(locked.deliveryFields ?? {});
       values.subsystemIds = subsystemIds;
-      values.subsystemCounts = values.subsystemCounts.filter(item => subsystemIds.includes(item.subsystemId));
+      for (const item of items) if (!current.subsystemIds.includes(item.id)) {
+        values.subsystemCounts.push({ subsystemId: item.id, channelCount: item.channelCount ?? null, carparkCount: null });
+      }
       await tx.update(ticket).set({
         deliveryFields: values,
         deliveryRevision: (locked.deliveryRevision ?? 0) + 1,

@@ -104,7 +104,7 @@ export class SubsystemCreateService {
         ? null : Number(row.fields['经度']);
       const latitude = row.fields['纬度'] === null || row.fields['纬度'] === undefined || row.fields['纬度'] === ''
         ? null : Number(row.fields['纬度']);
-      if (text(row.fields['子系统名称']) !== body.name ||
+      if ((row.fields['通道数'] ?? null) !== body.channelCount || text(row.fields['子系统名称']) !== body.name ||
         text(row.fields['服务地址']) !== body.address ||
         longitude !== body.longitude || latitude !== body.latitude ||
         text(row.fields['业务系统parkcode']) || text(row.fields['授权有效期']) ||
@@ -146,7 +146,7 @@ export class SubsystemCreateService {
     const key = 'subsystem-create:v1:' + createHash('sha256').update(identity).digest('hex');
     const hash = createHash('sha256').update(JSON.stringify({
       projectId: body.projectId, name: body.name, address, longitude, latitude,
-      softwareSystem: body.softwareSystem, softwareType: body.softwareType,
+      ...(body.channelCount == null ? {} : { channelCount: body.channelCount }), softwareSystem: body.softwareSystem, softwareType: body.softwareType,
       solution: body.solution, note: body.note,
     })).digest('hex');
     const [existingJobRow] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, key)).limit(1);
@@ -188,7 +188,7 @@ export class SubsystemCreateService {
       if (!row) row = await this.base.createOfficialSubsystem({
         子系统编号: number, 子系统名称: body.name, 服务地址: address,
         经度: longitude, 纬度: latitude,
-        软件系统: body.softwareSystem, 软件类型: body.softwareType,
+        通道数: body.channelCount, 软件系统: body.softwareSystem, 软件类型: body.softwareType,
         所属项目: [body.projectId], 解决方案标签: body.solution ? [body.solution] : [],
         备注: body.note, 实例核实状态: '待核实', 演示数据: false, 删除标记: false,
         创建时间: Date.now(), 创建人: (actorName || actorId).trim(),

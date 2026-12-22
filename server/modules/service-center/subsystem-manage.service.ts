@@ -50,7 +50,7 @@ export class SubsystemManageService {
     await this.requireProject(body.projectId);
     const row = await this.base.updateOfficialSubsystem(id, {
       子系统名称: body.name, 服务地址: body.address, 经度: body.longitude, 纬度: body.latitude,
-      软件系统: body.softwareSystem, 软件类型: body.softwareType, 所属项目: [body.projectId],
+      通道数: body.channelCount, 软件系统: body.softwareSystem, 软件类型: body.softwareType, 所属项目: [body.projectId],
     });
     return { record: await this.record(row) };
   }
@@ -65,7 +65,7 @@ export class SubsystemManageService {
     const row = await this.base.updateOfficialSubsystem(id, {
       子系统名称: text(before.fields['子系统名称']).trim() || text(before.fields['业务系统名称']).trim(),
       服务地址: info.address, 经度: info.longitude, 纬度: info.latitude,
-      软件系统: text(before.fields['软件系统']), 软件类型: text(before.fields['软件类型']),
+      通道数: Number(before.fields['通道数']) || null, 软件系统: text(before.fields['软件系统']), 软件类型: text(before.fields['软件类型']),
       所属项目: [parsed.data.projectId],
     });
     return { record: await this.record(row) };

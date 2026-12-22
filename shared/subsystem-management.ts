@@ -17,7 +17,9 @@ export const SOFTWARE_TYPES_BY_SYSTEM: Record<SoftwareSystem, readonly string[]>
 export const SOLUTION_OPTIONS = ['出入口', '车位引导', '人行门禁', '充电', '城市停车', '其他'] as const;
 export const SUBSYSTEM_NUMBER_PATTERN = /^SYS-\d{6}-\d{6,}$/;
 
+export const channelCountSchema = z.number().int('通道数须为正整数').positive('通道数须为正整数').max(1000, '通道数不能超过1000').nullable();
 const subsystemContent = {
+  channelCount: channelCountSchema.optional().default(null),
   projectId: z.string().regex(/^rec[a-zA-Z0-9]+$/, '请选择有效的关联项目'),
   name: z.string().trim().min(1, '请填写子系统名称').max(100, '子系统名称最多100字'),
   address: z.string().trim().max(500, '服务地址最多500字').optional().default(''),
@@ -31,11 +33,14 @@ function checkSubsystemContent(
   body: {
     longitude: number | null;
     latitude: number | null;
+    channelCount: number | null;
     softwareSystem: SoftwareSystem;
     softwareType: string;
   },
   context: z.RefinementCtx,
 ) {
+  if (body.softwareSystem === '停车收费系统' && body.channelCount == null)
+    context.addIssue({ code: 'custom', path: ['channelCount'], message: '停车收费系统请填写通道数' });
   if (!SOFTWARE_TYPES_BY_SYSTEM[body.softwareSystem].includes(body.softwareType)) {
     context.addIssue({ code: 'custom', path: ['softwareType'], message: '软件类型不属于所选软件系统' });
   }

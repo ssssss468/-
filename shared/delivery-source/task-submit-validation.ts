@@ -1,3 +1,4 @@
+import { deviceGroups, deviceGroupErrors } from './device-channels';
 import { subsystemIdentity } from '../subsystem-display';
 import type { BriefingState } from './briefing';
 import type { ConstructionDocument, ConstructionDraft, ConstructionStep } from './construction-execution';
@@ -42,11 +43,13 @@ export function constructionNodeComplete(doc: ConstructionDocument, draft: Const
 
 export function debuggingPhotoErrors(draft: DebuggingDraft, subsystems: DeliveryFieldDocument['subsystems']): string[] {
   return subsystems.flatMap(s => {
-    const { rules, errors } = subsystemPhotoRules(s);
-    return [...errors.map(error => subsystemIdentity(s) + '：' + error), ...rules.flatMap(r => {
-      const count = draft.files['sub:' + s.id + ':' + r.key]?.length ?? 0;
-      return (r.required && count < r.min) || count > r.max ? [subsystemIdentity(s) + '：' + r.name + ' ' + r.min + '–' + r.max + '张'] : [];
-    })];
+    const { errors } = subsystemPhotoRules(s);
+    const issues = errors.map(error => subsystemIdentity(s) + '：' + error);
+    for (const group of deviceGroups(s)) {
+      const missing = deviceGroupErrors(group, draft);
+      if (missing.length) issues.push(subsystemIdentity(s) + '：' + (group.title ? group.title + ' ' : '') + missing.join('、'));
+    }
+    return issues;
   });
 }
 

@@ -1,3 +1,4 @@
+import { deviceGroups, deviceGroupErrors } from '@shared/delivery-source/device-channels';
 import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-upload';
 import { subsystemIdentity } from '@shared/subsystem-display';
 import { DebuggingReadinessNotice } from './DebuggingReadinessNotice';
@@ -116,7 +117,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    const subsystem = doc.fields.subsystems.find(item => item.id === id);
    return subsystem ? subsystemPhotoRules(subsystem).errors.map(error => subsystemIdentity(subsystem) + '：' + error) : ['关联的子系统档案不可用'];
  });
- const currentDeviceFileKeys=new Set(doc.fields.subsystems.flatMap(subsystem=>subsystemPhotoRules(subsystem).rules.map(rule=>'sub:'+subsystem.id+':'+rule.key)));
+ const currentDeviceFileKeys=new Set(doc.fields.subsystems.flatMap(deviceGroups).flatMap(g=>g.photos.map(r=>r.fileKey)));
  const preservedTemplateFiles=Object.entries(draft.files).filter(([key])=>key.startsWith('sub:')&&!currentDeviceFileKeys.has(key)).flatMap(([,files])=>files);
  const processing = mutation.isPending || busy;
  const preparation = debuggingDraftPreparation(state);
@@ -449,7 +450,18 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     </section>
     {!doc.fields.subsystems.length&&<p className="text-sm">可先上传调试检查清单并保存进度，关联子系统后补充各系统调试资料。</p>}
     {files('debugInspection','调试检查清单',1)}
-    {doc.fields.subsystems.map(s=>{const description=debuggingSubsystemDescription(s.productType),photoRules=subsystemPhotoRules(s);return <section key={s.id} className="space-y-3 rounded-lg border p-3"><strong>{subsystemIdentity(s)}</strong>{s.name&&s.name!==s.number&&<p className="text-xs text-muted-foreground">历史记录名称　{s.name}</p>}<p className="text-sm">正式 parkcode：{s.parkcode||'未取得'} · {s.systemSoftware}</p><p className="text-xs text-muted-foreground">来源 parkcode（待核实）：{s.sourceParkcode||'未提供'}</p>{photoRules.errors.map(error=><p key={error} className="text-sm text-amber-700">资料缺失：{error}，请联系档案维护人员。</p>)}{field('subsystem:'+s.id,description.label,description.placeholder)}{photoRules.rules.map(r=>files('sub:'+s.id+':'+r.key,r.name,r.required?r.min:0,r.max,r.requirement??r.description??''))}</section>;})}
+    {doc.fields.subsystems.map(s=>{const description=debuggingSubsystemDescription(s.productType),photoRules=subsystemPhotoRules(s);
+      const groups = deviceGroups(s).map(group => ({ ...group, complete: !photoRules.errors.length && !deviceGroupErrors(group, draft).length }));
+      const photos = (group: typeof groups[number]) => group.photos.map(r => files(r.fileKey, r.name, r.required ? r.min : 0, r.max, r.requirement ?? r.description ?? ''));
+      return <section key={s.id} className="space-y-3 rounded-lg border p-3"><strong>{subsystemIdentity(s)}</strong>{s.name&&s.name!==s.number&&<p className="text-xs text-muted-foreground">历史记录名称　{s.name}</p>}<p className="text-sm">正式 parkcode：{s.parkcode||'未取得'} · {s.systemSoftware}</p><p className="text-xs text-muted-foreground">来源 parkcode（待核实）：{s.sourceParkcode||'未提供'}</p>{photoRules.errors.map(error=><p key={error} className="text-sm text-amber-700">资料缺失：{error}，请联系档案维护人员。</p>)}{field('subsystem:'+s.id,description.label,description.placeholder)}{groups[0].title ? <>
+        <div className="flex items-center justify-between text-sm font-medium"><span>通道调试</span><span aria-live="polite">{groups.filter(g=>g.complete).length}/{groups.length} 通道已完成</span></div>
+        {groups.map(group => <details key={group.valueKey} className="rounded-lg border">
+          <summary className="cursor-pointer bg-muted/30 p-3 text-sm font-medium">{group.title}
+            <span className={group.complete ? 'float-right text-emerald-700' : 'float-right text-muted-foreground'}>{group.complete ? '已完成' : '待完善'}</span>
+          </summary>
+          <div className="space-y-3 p-2">{field(group.valueKey, group.title + ' 调试说明', '请填写本通道调试情况')}{photos(group)}</div>
+        </details>)}
+      </> : photos(groups[0])}</section>;})}
    </div>}
    {task==='training'&&<div className="space-y-3">{field('trainingStart')}{field('trainingEnd')}<p className="text-sm">培训时长：{Date.parse(value('trainingEnd'))>Date.parse(value('trainingStart'))?((Date.parse(value('trainingEnd'))-Date.parse(value('trainingStart')))/60000)+' 分钟':'待填写时间'}</p>{files('training','客户签字培训记录',1,1)}</div>}
    {task==='acceptance'&&<div className="space-y-3">{qr&&<CustomerEvaluationQr key={qr} src={qr} label="调试客户评价二维码"/>}</div>}

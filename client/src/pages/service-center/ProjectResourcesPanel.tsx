@@ -248,6 +248,7 @@ function ProjectResourceListing({
                           <div role="cell">
                             <strong>{subsystemRecordIdentity(row)}</strong>
                             <small>{display(row, '软件系统')}</small>
+                            <small>通道数　{display(row, '通道数')}</small>
                             <small>{display(row, '软件类型')}</small>
                             {row.name && row.name !== row.values['子系统编号'] && <small>历史记录名称　{row.name}</small>}
                           </div>

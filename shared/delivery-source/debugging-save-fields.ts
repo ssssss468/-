@@ -1,6 +1,6 @@
 import { subsystemIdentity } from '../subsystem-display';
 import { DEBUGGING_VALUE_FIELDS, debuggingSubsystemDescription, type DebuggingDocument, type DebuggingDraft } from './debugging-execution';
-import { subsystemPhotoRules } from './subsystem-association';
+import { deviceGroups } from './device-channels';
 
 export function debuggingSaveFields(doc: DebuggingDocument, draft: DebuggingDraft) {
   const keys = ['equipmentConsistent'];
@@ -15,8 +15,10 @@ export function debuggingSaveFields(doc: DebuggingDocument, draft: DebuggingDraf
   for (const subsystem of doc.fields.subsystems) {
     const prefix = subsystemIdentity(subsystem) + ' · ';
     values.push({ key: `subsystem:${subsystem.id}`, label: prefix + debuggingSubsystemDescription(subsystem.productType).label });
-    for (const rule of subsystemPhotoRules(subsystem).rules) {
-      files.push({ key: `sub:${subsystem.id}:${rule.key}`, label: prefix + rule.name });
+    for (const group of deviceGroups(subsystem)) {
+      const title = prefix + (group.title ? group.title + ' · ' : '');
+      if (group.valueKey) values.push({ key: group.valueKey, label: title + '调试说明' });
+      for (const rule of group.photos) files.push({ key: rule.fileKey, label: title + rule.name });
     }
   }
   return { values, files };

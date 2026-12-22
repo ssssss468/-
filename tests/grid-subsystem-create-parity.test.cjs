@@ -70,7 +70,7 @@ function fixture() {
   return { service, base, database, commonDatabase, common, row, settings, restart };
 }
 const body = (requestId = '00000000-0000-4000-8000-000000000018') => ({
-  requestId, revision: 2, projectId: 'recProject', name: '本单子系统', softwareSystem: '停车收费系统',
+  requestId, revision: 2, projectId: 'recProject', name: '本单子系统', softwareSystem: '停车收费系统', channelCount: 2,
   softwareType: 'ACMS', solution: '', note: '本单准备资料',
 });
 const creates = env => env.base.calls.filter(call => call.operation === 'create');

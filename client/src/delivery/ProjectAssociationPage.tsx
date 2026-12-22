@@ -1,3 +1,4 @@
+import SubsystemAssociationPanel from './legacy/components/SubsystemAssociationPanel';
 import DeliveryReadonlyDetails from './DeliveryReadonlyDetails';
 import type { DeliveryReadonlyDetails as ReadonlyDetails } from '@shared/delivery-source/readonly-details';
 import { useEffect, useRef, useState } from 'react';
@@ -520,7 +521,7 @@ export default function ProjectAssociationPage() {
               <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <p>
-                {q.data.gridAssociation ? '项目已关联，项目下的正式子系统已自动关联到工单。' : '已关联并自动回填工单。'}
+                {q.data.gridAssociation ? '项目已关联，请核对下方子系统和通道数。' : '已关联并自动回填工单。'}
                 </p>
               </div>
             ) : q.data.job?.state === 'voided' ? null : q.data.job == null ? null : q.data.canComplete ? (
@@ -539,7 +540,7 @@ export default function ProjectAssociationPage() {
                       });
                       setMessage('关联成功，项目已自动回填工单');
                       await refreshAssociation();
-                      setMessage('项目已关联，项目下的正式子系统已自动关联到工单。');
+                      setMessage('项目已关联，请核对下方子系统和通道数。');
                     } catch (e) {
                       const status = (e as { response?: { status?: number } }).response?.status;
                       if (status === 409) {
@@ -567,6 +568,7 @@ export default function ProjectAssociationPage() {
                 请由指定办理人登录后完成关联。
               </div>
             )}
+            {q.data.canAssociateSubsystems && id && <SubsystemAssociationPanel key={id} ticketId={id} prepareMode />}
           </CardContent>
         </Card>
       ) : null}
