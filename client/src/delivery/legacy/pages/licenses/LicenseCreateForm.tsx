@@ -825,15 +825,15 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
             onClick={() => setCreatingProject(true)}><Plus size={14} />创建项目</Button>
         </div>}
         {show.softwareSystem && <Form.Item name="software_system" label="软件系统" required
-          rules={[{ required: true, message: '请选择软件系统' }]}>
+          rules={[{ required: true, message: '所选子系统缺少软件系统，请先编辑子系统补齐' }]}>
           <Select options={SOFTWARE_SYSTEM_OPTIONS.map(system => ({ label: system, value: system }))}
-            loading={loading} placeholder="请选择"
+            disabled loading={loading} placeholder="由所选子系统带出"
             onChange={() => form.setFieldsValue({ software_type: undefined })} />
         </Form.Item>}
         {(show.software || showOpenPlatformSoftware) && <Form.Item name="software_type" label="软件类型" required
-          rules={[{ required: true, message: '请选择软件类型' }]}>
-          <Select options={softwareOptions} disabled={show.softwareSystem && !softwareSystem} loading={loading}
-            placeholder={show.softwareSystem && !softwareSystem ? '请先选择软件系统' : '请选择'}
+          rules={[{ required: true, message: show.software ? '所选子系统缺少软件类型，请先编辑子系统补齐' : '请选择软件类型' }]}>
+          <Select options={softwareOptions} disabled={show.software} loading={loading}
+            placeholder={show.software ? '由所选子系统带出' : '请选择'}
             onChange={changeSoftwareType} />
         </Form.Item>}
         {show.mpgs && select('mpgsType', 'MPGS类型', LICENSE_MPGS_OPTIONS)}
