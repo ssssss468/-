@@ -15,7 +15,7 @@ export function DebuggingVisitHistory({doc,arrival,onSaved}:{onSaved?:(doc:Debug
    const id=visitIdAt(state,index),records=saves.filter(save=>save.visitId===id);
    return <details key={id} className="space-y-2 border-b py-3 text-sm"><summary>第 {index+1} 次到访 · {records.length} 次暂存</summary>
     {!visit.makeups?.some(r=>r.point==='departure')&&point('出发',visit.departure,visit.departedAt)}{arrival(index)}{visit.arrivalSource!=='manual'&&<p>到场定位：{visit.longitude}，{visit.latitude}</p>}
-    {visit.signFile&&<TicketAttachment {...visit.signFile}/>}{!visit.makeups?.some(r=>r.point==='checkout')&&point('签退',visit.checkout,visit.outAt)}
+    {visit.signFile&&<TicketAttachment {...visit.signFile}/>}{!visit.makeups?.some(r=>r.point==='checkout')&&point('签退',visit.checkout,visit.closedBySave?null:visit.outAt)}
     {visit.outFile&&<TicketAttachment {...visit.outFile}/>}{!visit.makeups?.some(r=>r.point==='returned')&&point('回到驻点',visit.returned)}
     <VisitRegistration doc={doc} index={index} visitId={id} onSaved={onSaved}/>
     {!records.length&&<p>本次完成情况：未记录</p>}

@@ -65,7 +65,7 @@ export const debuggingState=z.object({
   pendingDeparture:z.object({visitId:z.string(),point:travelPunch}).optional(),
   returnPunch:travelPunch.nullable().default(null),
   submittedVisitCount:z.number().int().nonnegative().optional(),
-  visits:z.array(z.object({id:z.string().optional(),makeups:z.array(makeupRecord).optional(),arrivalSource:z.enum(['location','manual']).optional(),departure:travelPunch.optional(),checkout:travelPunch.optional(),returned:travelPunch.optional(),arrivalHistory,departedAt:z.string().nullable().default(null),at:z.string(),longitude:z.number().nullable(),latitude:z.number().nullable(),address:z.string().default(''),staffId:z.string(),userId:z.string(),outAt:z.string().nullable(),outFile:debugFile.nullable(),signFile:debugFile.nullable().default(null)})).default([]),
+  visits:z.array(z.object({id:z.string().optional(),makeups:z.array(makeupRecord).optional(),arrivalSource:z.enum(['location','manual']).optional(),departure:travelPunch.optional(),checkout:travelPunch.optional(),returned:travelPunch.optional(),arrivalHistory,departedAt:z.string().nullable().default(null),at:z.string(),longitude:z.number().nullable(),latitude:z.number().nullable(),address:z.string().default(''),staffId:z.string(),userId:z.string(),outAt:z.string().nullable(),outFile:debugFile.nullable(),signFile:debugFile.nullable().default(null),closedBySave:z.boolean().optional()})).default([]),
   receiptAt:z.string().nullable().default(null),customerToken:z.string().nullable().default(null),
   customerAt:z.string().nullable().default(null),customerEvaluation:constructionCustomerEvaluationSchema.nullable().default(null),reviewRequired:z.boolean().nullable().default(null),
   reviewResult:z.enum(['approved','returned']).nullable().default(null),reviewNote:z.string().default(''),
@@ -88,7 +88,7 @@ export function pointTime(visit:DebugVisit, point:VisitPoint):string|null {
  switch(point){
   case 'departure': return visit.departure?.at ?? visit.departedAt;
   case 'arrival': return visit.arrivalHistory?.at(-1)?.arrivalAt ?? visit.at;
-  case 'checkout': return visit.checkout?.at ?? visit.outAt;
+  case 'checkout': return visit.checkout?.at ?? (visit.closedBySave ? null : visit.outAt);
   case 'returned': return visit.returned?.at ?? null;
  }
 }
@@ -102,7 +102,7 @@ export const debuggingCommand=z.discriminatedUnion('action',[
   z.object({action:z.literal('checkout'),revision,...coordinates,visitId:z.string().optional()}).strict(),
   z.object({action:z.literal('return'),revision,...coordinates,visitId:z.string().optional()}).strict(),
   z.object({action:z.literal('sign'),revision,longitude:z.number().min(-180).max(180),latitude:z.number().min(-90).max(90),file:debugFile.optional()}).strict(),
-  z.object({action:z.literal('save'),revision,draft:debuggingDraft,summary:z.string().trim().max(4000).optional(),requestId:z.uuid().optional()}).strict(),
+  z.object({action:z.literal('save'),revision,draft:debuggingDraft,summary:z.string().trim().max(4000).optional(),requestId:z.uuid().optional(),endVisit:z.boolean().optional()}).strict(),
   z.object({action:z.literal('temporary'),revision,...coordinates,draft:debuggingDraft.optional(),file:debugFile}).strict(),
   z.object({action:z.literal('task'),revision,draft:debuggingDraft,task:z.enum(['inspection','devices','training','acceptance'])}).strict(),
   z.object({action:z.literal('receipt'),revision}).strict(),

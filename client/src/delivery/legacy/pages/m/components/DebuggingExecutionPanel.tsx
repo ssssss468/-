@@ -72,9 +72,9 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   else if(state?.receiptAt){setStep('service');setTask('acceptance');}
   else if(!state?.appointmentAt)setStep('appointment');
   else if(requiresDebugging&&(!active||active.outAt)){
-   setStep(previous=>active?.outAt&&(!returnedAt||previous==='return')?'return':'checkin');
+   setStep(previous=>active?.closedBySave?'checkin':active?.outAt&&(!returnedAt||previous==='return')?'return':'checkin');
   }
- },[ticketId,requiresDebugging,state?.receiptAt,state?.customerAt,state?.visits.length,active?.outAt,returnedAt]);
+ },[ticketId,requiresDebugging,state?.receiptAt,state?.customerAt,state?.visits.length,active?.outAt,active?.closedBySave,returnedAt]);
  useEffect(()=>{let live=true;if(!doc?.fields.projectId){setProjectDevices([]);return;}void http.get<typeof projectDevices>(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices`).then(response=>{if(live)setProjectDevices(response.data);}).catch(()=>{if(live)setProjectDevices([]);});return()=>{live=false;};},[ticketId,doc?.fields.projectId,doc?.revision]);
  useEffect(()=>{
   if(deviceDialog!=='scan')return;
@@ -101,10 +101,11 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   if(body.action==='appointment') await cache.cancelQueries({queryKey:key});
   if ('draft' in body) { editRevision.current=null;setDirty(false); setDraft(d.state.draft); }
   if(body.action==='save'){pendingSave.current=null;setSummary('');}
+  if(body.action==='save'&&body.endVisit)setStep('checkin');
   if(body.action==='temporary'){setCheckoutOpen(false);setCheckoutFile(null);setStep('checkin');}
   cache.setQueryData(key,d);
   if(body.action==='save')await query.refetch();
-  await Promise.all([cache.invalidateQueries({queryKey:['ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-delivery-list']}),cache.invalidateQueries({queryKey:['m-tickets']}),cache.invalidateQueries({queryKey:['my-work']})]);if(!['appointment','qr'].includes(String(body.action)))toast.success(body.action==='save'?'进度已保存':body.action==='task'?'当前任务已完成':body.action==='receipt'?'回单已提交':body.action==='temporary'?'暂存签退成功':body.action==='checkout'?'签退成功':body.action==='sign'?'已签到':body.action==='depart'?'已出发打卡':body.action==='return'?'已回到驻点':'操作成功');},onError:(e,body)=>{if(body.action==='sign'||body.action==='correctArrival'||body.action==='checkout'||body.action==='return')void query.refetch();if(body.action!=='appointment'&&body.action!=='qr')toast.error(getErrorMessage(e,'调试操作失败'));}});
+  await Promise.all([cache.invalidateQueries({queryKey:['ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-delivery-list']}),cache.invalidateQueries({queryKey:['m-tickets']}),cache.invalidateQueries({queryKey:['my-work']})]);if(!['appointment','qr'].includes(String(body.action)))toast.success(body.action==='save'?(body.endVisit?'已暂存，下次到访需重新填写出发、到场、签退、回到驻点时间':'进度已保存'):body.action==='task'?'当前任务已完成':body.action==='receipt'?'回单已提交':body.action==='temporary'?'暂存签退成功':body.action==='checkout'?'签退成功':body.action==='sign'?'已签到':body.action==='depart'?'已出发打卡':body.action==='return'?'已回到驻点':'操作成功');},onError:(e,body)=>{if(body.action==='sign'||body.action==='correctArrival'||body.action==='checkout'||body.action==='return')void query.refetch();if(body.action!=='appointment'&&body.action!=='qr')toast.error(getErrorMessage(e,'调试操作失败'));}});
  useEffect(()=>{
   if(!doc||!state||reviewAccess||state.customerToken||state.customerAt||qrAttempted.current||mutation.isPending)return;
   const mode=normalizeDebugMode(doc.fields.debugMode);
@@ -138,7 +139,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const currentDeviceFileKeys=new Set(doc.fields.subsystems.flatMap(deviceGroups).flatMap(g=>g.photos.map(r=>r.fileKey)));
  const preservedTemplateFiles=Object.entries(draft.files).filter(([key])=>key.startsWith('sub:')&&!currentDeviceFileKeys.has(key)).flatMap(([,files])=>files);
  const processing = mutation.isPending || busy;
- const canPunchExit = !readOnly && !['closed','cancelled'].includes(doc.status) && !!active && !state.pendingDeparture && (editable || !!state.receiptAt);
+ const canPunchExit = !readOnly && !['closed','cancelled'].includes(doc.status) && !!active && !active.closedBySave && !state.pendingDeparture && (editable || !!state.receiptAt);
  const punchStep = step === 'checkin' || step === 'return';
  const locked=!editable||processing;
  const lockedReason = !editable ? (state.receiptAt?'调试回单已提交，当前只可查看':'当前记录仅可查看') : processing ? '正在处理，请稍候' : '';
@@ -222,7 +223,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   if(pendingSave.current?.key!==key)pendingSave.current={key,requestId:crypto.randomUUID(),revision};
   sending.current=true;setCheckoutError('');setCheckoutFile(null);
   try{
-   const saved=await mutation.mutateAsync({action:'save',draft,summary,requestId:pendingSave.current.requestId,revision});
+   const saved=await mutation.mutateAsync({action:'save',draft,summary,requestId:pendingSave.current.requestId,revision,endVisit:!checkout});
    if(checkout){checkoutRevision.current=saved.revision;setCheckoutOpen(true);}
   }catch{/* 保存失败由 mutation 展示错误，不打开签退页。 */}
  };
@@ -379,7 +380,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
       {active.signFile && <TicketAttachment name={active.signFile.name} url={active.signFile.url}/> }
     </> : !editable ? <p>{active?.outAt ? '上次到访已暂存签退，当前仅可查看' : '尚未签到，当前仅可查看'}</p>
       : associationErrors.length > 0 && <div className="text-sm text-amber-700">{associationErrors.map(error=><p key={error}>{error}</p>)}</div>}
-    {active?.outAt && <p className="text-sm text-muted-foreground">{active.makeups?.some(r=>r.point==='checkout')?'上次签退（人工补录）':'上次暂存签退'}：{new Date(active.outAt).toLocaleString()}。再次到访需重新定位签到。</p>}
+    {active?.outAt && <p className="text-sm text-muted-foreground">{active.makeups?.some(r=>r.point==='checkout')?'上次签退（人工补录）':active.closedBySave?'上次暂存':'上次暂存签退'}：{new Date(active.outAt).toLocaleString()}。{active.closedBySave?'再次到访需重新填写出发、到场、签退、回到驻点时间。':'再次到访需重新定位签到。'}</p>}
   </div>:step==='return'&&requiresDebugging?(
     <div className="space-y-4">
      <p className="font-medium">签退</p>

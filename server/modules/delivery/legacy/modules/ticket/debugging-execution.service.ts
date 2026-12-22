@@ -256,7 +256,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
  }
  async command(id:string,input:unknown,userId:string,manager=false,canReview=false){
   const parsed=debuggingCommand.safeParse(input);if(!parsed.success)throw new BadRequestException('调试资料格式不正确');const cmd=parsed.data,doc=await this.get(id,userId,manager),row=await this.support.getTicketOrThrow(id),actor=await this.actor(userId),state=debuggingState.parse(doc.state);
-  const requestHash=cmd.action==='save'?createHash('sha256').update(JSON.stringify([cmd.summary,cmd.draft])).digest('hex'):'';
+  const requestHash=cmd.action==='save'?createHash('sha256').update(JSON.stringify([cmd.summary,cmd.draft,cmd.endVisit??false])).digest('hex'):'';
   const repeated=(result:DebuggingDocument)=>{
    if(cmd.action!=='save'||!cmd.requestId||!result.canEdit)return false;
    const prior=result.saves?.find(save=>save.requestId===cmd.requestId&&save.savedByUserId===userId);
@@ -282,6 +282,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    const assignedWorker=!!actor&&actor.id===(doc.fields.values.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null));
    if(!doc.canEdit&&!(state.receiptAt&&assignedWorker))throw new ForbiddenException('仅本工单调试人员可打卡');
    if(normalizeDebugMode(doc.fields.debugMode)!=='onsite'||['closed','cancelled'].includes(row.status))throw new BadRequestException('当前工单不可打卡');
+   if(active?.closedBySave&&(cmd.action==='checkout'||cmd.action==='return'))throw new BadRequestException('暂存后请重新出发、到场签到，再填写本次签退和回到驻点时间');
    if(!active||state.pendingDeparture)throw new BadRequestException('当前行程不可回程或签退');
    if(cmd.action==='correctPunch'){
     if(cmd.visitIndex!==state.visits.length-1||pointTime(active,cmd.point)!==cmd.recordedAt)
@@ -389,6 +390,12 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   }else if(cmd.action==='save'){
    for(const files of Object.values(cmd.draft.files))for(const f of files)this.file(id,f.filePath);
    state.done=state.done.filter(t=>debugTaskData(t,state.draft,doc.fields.source.acceptanceRequirement)===debugTaskData(t,cmd.draft,doc.fields.source.acceptanceRequirement));state.draft=cmd.draft;
+   if(cmd.endVisit){
+    const activeVisit=state.visits.at(-1);
+    if(activeVisit){if(!activeVisit.outAt)activeVisit.outAt=now;activeVisit.closedBySave=true;}
+    delete state.pendingDeparture;
+    state.departedAt=null;
+   }
   }else{
    const groups=doc.fields.subsystems.flatMap(deviceGroups);
    const allowed=new Set([...Object.keys(DEBUGGING_VALUE_FIELDS),...groups.map(g=>g.valueKey).filter(Boolean),...doc.fields.values.subsystemIds.map(v=>'subsystem:'+v)]);
