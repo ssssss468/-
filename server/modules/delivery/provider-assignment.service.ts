@@ -262,7 +262,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         return { id: option?.id ?? file.name, name: file.name, url: file.url };
       }),
       canRetry: roles.includes('aiservice_admin'),
-      canComplete: job.state === 'pending' && (await this.member(job, user)),
+      canComplete: job.state === 'pending' &&
+        (await this.member(job, user) || roles.some((r) => ['aiservice_admin', 'delivery_manager'].includes(r))),
     };
   }
   async details(id: string, user: string, roles: string[]) {
@@ -460,13 +461,14 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     });
     return job;
   }
-  async complete(id: string, input: unknown, user: string) {
+  async complete(id: string, input: unknown, user: string, roles: string[] = []) {
     const parsed = providerAssignmentSchema.safeParse(input);
     if (!parsed.success)
       throw new BadRequestException(parsed.error.issues[0]?.message ?? '请填写服务商');
     const body = parsed.data;
     const job = await this.job(id);
-    if (!(await this.member(job, user))) throw new ForbiddenException('仅服务商确认群成员可提交');
+    if (!(await this.member(job, user)) && !roles.some((r) => ['aiservice_admin', 'delivery_manager'].includes(r)))
+      throw new ForbiddenException('仅服务商确认群成员可提交');
     if (job.state === 'complete') {
       if (
         job.constructionStaffId !== body.constructionStaffId

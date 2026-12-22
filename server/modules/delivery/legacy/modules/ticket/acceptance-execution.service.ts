@@ -118,7 +118,7 @@ export class AcceptanceExecutionService {
     const [row]=await this.db.select().from(ticket).where(eq(ticket.id,id));
     if(!row||row.ticketType!=='delivery')throw new BadRequestException('工单不存在');
     const fields=await this.fields.get(id);
-    const canEdit=isAssignedEmployee(job,user)&&job.state==='pending'&&!['closed','cancelled'].includes(row.status);
+    const canEdit=(manager||isAssignedEmployee(job,user))&&job.state==='pending'&&!['closed','cancelled'].includes(row.status);
     const [draft]=!saved?await this.db.select().from(sysParam).where(eq(sysParam.paramKey,draftKey(id))):[];
     return {ticketId:id,ticketNo:row.ticketNo,projectName:fields.projectName,requirement:job.requirement,
       assigneeName:job.name,revision:row.deliveryRevision,state:job.state,started:!!saved,
@@ -133,11 +133,11 @@ export class AcceptanceExecutionService {
     if(!row)return false;
     try{return (JSON.parse(row.paramValue) as Job).state==='complete';}catch{return false;}
   }
-  async command(id:string,input:unknown,user:string){
+  async command(id:string,input:unknown,user:string,manager=false){
     const parsed=acceptanceCommand.safeParse(input);
     if(!parsed.success)throw new BadRequestException(parsed.error.issues[0]?.message??'验收资料格式不正确');
     const body=parsed.data;
-    const doc=await this.get(id,user);
+    const doc=await this.get(id,user,manager);
     if(!doc.canEdit)throw new BadRequestException('验收资料已提交，当前不可编辑');
     if(body.revision!==doc.revision)throw new ConflictException('工单已更新，请刷新后再提交');
     for(const file of body.files)if(!file.filePath.startsWith('delivery-acceptance/'+id+'/')&&!file.filePath.startsWith('delivery/'+id+'/'))throw new BadRequestException('附件必须上传到本工单验收目录');
@@ -157,7 +157,7 @@ export class AcceptanceExecutionService {
           await tx.insert(ticketLog).values({ticketId:id,operator:user,action:'delivery_acceptance_save',content:'暂存验收资料（不启动验收，不推进节点）'});
         });
         await this.managerNotifications.deliver(id);
-        return this.get(id,user);
+        return this.get(id,user,manager);
       }
       const now=new Date();
       const job:Job={...assignment,state:'complete',card:'pending',attempts:0,note:body.note,submittedAt:now.toISOString(),submittedFiles:body.files};
@@ -178,7 +178,7 @@ export class AcceptanceExecutionService {
         await tx.insert(ticketLog).values({ticketId:id,operator:user,action:'delivery_acceptance_submit',content:submitChanges.length?buildTicketAudit(submitText,submitChanges):submitText});
       });
       await this.managerNotifications.deliver(id);
-      return this.get(id,user);
+      return this.get(id,user,manager);
     }
     const initial=await this.job(id);
     if(initial.job.state==='complete')throw new BadRequestException('验收资料已提交，当前不可编辑');
@@ -205,7 +205,7 @@ export class AcceptanceExecutionService {
         content:submitChanges.length?buildTicketAudit(submitText,submitChanges):submitText});
     });
     await this.managerNotifications.deliver(id);
-    return this.get(id,user);
+    return this.get(id,user,manager);
   }
   async notify(id:string){try{await this.sendNotification(id);}catch{/* Preserve committed workflow state; the durable task is retried independently. */}}
   async reassignUnsubmitted(id:string,operator:string){

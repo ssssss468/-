@@ -7,27 +7,28 @@ import { ticket, ticketExecRecord, ticketLog } from '../../database/schema';
 import type { TicketRow } from './ticket-support.service';
 
 export const ASSIST_WORK_PROCEDURE = '协助调试执行工时';
-export function requireAssistant(row: TicketRow, actor: string | null) {
+export function requireAssistant(row: TicketRow, actor: string | null, manager = false) {
+  if (manager && row.ticketType === 'delivery') return;
   if (!actor || row.ticketType !== 'delivery' || readDeliveryFieldValues(row.deliveryFields).assistDebugStaffId !== actor)
     throw new ForbiddenException('仅本单指定协助调试人员可填写执行工时');
 }
 const editable = (row: TicketRow) => !['cancelled', 'closed', 'completed'].includes(row.status);
-export async function getAssistWork(db: PostgresJsDatabase, row: TicketRow, actor: string): Promise<AssistWorkDocument> {
-  requireAssistant(row, actor);
+export async function getAssistWork(db: PostgresJsDatabase, row: TicketRow, actor: string, manager = false): Promise<AssistWorkDocument> {
+  requireAssistant(row, actor, manager);
   const records = await db.select({payload: ticketExecRecord.executionPayload}).from(ticketExecRecord)
     .where(and(eq(ticketExecRecord.ticketId, row.id), eq(ticketExecRecord.staffId, actor), eq(ticketExecRecord.procedureName, ASSIST_WORK_PROCEDURE)))
     .orderBy(desc(ticketExecRecord.happenedAt), desc(ticketExecRecord.id)).limit(1);
   const parsed = assistWorkRange.safeParse((records[0]?.payload as { assistWorkHours?: unknown } | null)?.assistWorkHours);
   return {revision: row.deliveryRevision ?? 0, canEdit: editable(row), value: parsed.success ? parsed.data : null};
 }
-export async function saveAssistWork(db: PostgresJsDatabase, id: string, actor: string, user: string, input: unknown, nextNo: () => Promise<string>) {
+export async function saveAssistWork(db: PostgresJsDatabase, id: string, actor: string, user: string, input: unknown, nextNo: () => Promise<string>, manager = false) {
   const parsed = assistWorkCommand.safeParse(input);
   if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? '请填写执行工时');
   const {revision, requestId, ...value} = parsed.data;
   await db.transaction(async tx => {
     const [row] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
     if (!row) throw new BadRequestException('工单不存在');
-    requireAssistant(row, actor);
+    requireAssistant(row, actor, manager);
     const prior = await tx.select({payload: ticketExecRecord.executionPayload}).from(ticketExecRecord).where(and(
       eq(ticketExecRecord.ticketId, id), eq(ticketExecRecord.staffId, actor), eq(ticketExecRecord.procedureName, ASSIST_WORK_PROCEDURE),
     ));

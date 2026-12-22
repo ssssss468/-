@@ -41,7 +41,8 @@ export class EmployeeFileAccess {
       return;
     }
     if (path.startsWith('software-licenses/')) {
-      if (!req.userContext.roles?.includes('aiservice_admin') || !path.startsWith('software-licenses/' + user + '/'))
+      const admin = !!req.userContext.roles?.includes('aiservice_admin');
+      if (!admin && !path.startsWith('software-licenses/' + user + '/'))
         throw new ForbiddenException('无权办理此授权附件');
       return;
     }
@@ -50,15 +51,15 @@ export class EmployeeFileAccess {
     const row = await this.support.getTicketOrThrow(id);
     if (manager && !write) return;
     if (category === 'construction') {
-      await this.briefing.requireWorker(id, user);
+      await this.briefing.requireWorker(id, user, manager);
       if (write && (row.currentNode !== 'construction' || ['closed', 'completed', 'cancelled'].includes(row.status)))
         throw new ForbiddenException('当前工单不可上传施工附件');
     } else if (category === 'debugging') {
-      const doc = await this.debugging.get(id, user);
+      const doc = await this.debugging.get(id, user, manager);
       if (write && (!doc.canEdit || ['closed', 'completed', 'cancelled'].includes(row.status)))
         throw new ForbiddenException('当前账号不可上传调试附件');
     } else if (category === 'briefing') {
-      const doc = await this.briefing.get(id, user);
+      const doc = await this.briefing.get(id, user, manager);
       const signature = path.startsWith('briefing/' + id + '/signatures/');
       if (write ? !doc.canEdit || !(signature ? doc.canConfirm : doc.canTrain) :
         !doc.canConfirm && !doc.canTrain && !manager) throw new ForbiddenException('无权访问此交底附件');

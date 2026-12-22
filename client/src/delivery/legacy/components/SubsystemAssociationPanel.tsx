@@ -126,6 +126,7 @@ export default function SubsystemAssociationPanel({
       (countRules.parkingSpaceCount && spaceValue.trim() !== savedSpaceText));
   const dirty = usingCurrentProject ? (selectedId !== savedId || countChanged) : effectiveSelection.length > 0;
   const editable = Boolean(doc?.canEdit) && !readOnly;
+  const canCreate = Boolean(doc?.projectRecordId);
   const locked = !editable || disabled || query.isFetching || query.isError;
   const triggerLabel = selectedId && selectedItem
     ? subsystemIdentity(selectedItem)
@@ -235,7 +236,9 @@ export default function SubsystemAssociationPanel({
             className="max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] space-y-2 overflow-y-auto p-2"
           >
             {items.length === 0 ? (
-              <p className="px-2 py-3 text-sm text-muted-foreground">该项目暂无子系统，可点击下方「新增子系统」。</p>
+              <p className="px-2 py-3 text-sm text-muted-foreground">
+                {canCreate ? '该项目暂无子系统，可点击下方「新增子系统」。' : '该项目暂无子系统档案。'}
+              </p>
             ) : (
               <RadioGroup
                 aria-label="选择关联子系统"
@@ -276,19 +279,21 @@ export default function SubsystemAssociationPanel({
                 })}
               </RadioGroup>
             )}
-            <Button
-              type="button"
-              variant="outline"
-              className="h-9 w-full justify-center gap-1"
-              disabled={locked || query.isFetching}
-              onClick={() => {
-                setPickerOpen(false);
-                setCreating(true);
-              }}
-            >
-              <Plus className="h-4 w-4" />
-              新增子系统
-            </Button>
+            {canCreate && (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-9 w-full justify-center gap-1"
+                disabled={locked || query.isFetching}
+                onClick={() => {
+                  setPickerOpen(false);
+                  setCreating(true);
+                }}
+              >
+                <Plus className="h-4 w-4" />
+                新增子系统
+              </Button>
+            )}
           </PopoverContent>
         </Popover>
       {selectedId && (spaceRequired || countRequired) && (

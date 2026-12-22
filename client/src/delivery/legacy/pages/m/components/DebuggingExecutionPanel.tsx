@@ -374,7 +374,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
         {editable&&needsCheckin&&!state.receiptAt&&relocateControl}
       </>;
     })()}
-    {locationError && (locationError.action==='depart'||locationError.action==='sign') && <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive"><span>{locationError.message}</span><Button variant="outline" onClick={()=>void punch(locationError.action)}>重新定位</Button></p>}
+    {locationError && (locationError.action==='depart'||locationError.action==='sign') && <p role="alert" className="text-sm text-destructive">{locationError.message}</p>}
     {active && !active.outAt ? <>
       <p role="status" className="text-emerald-700">已签到</p>
       {active.signFile && <TicketAttachment name={active.signFile.name} url={active.signFile.url}/> }
@@ -494,10 +494,10 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   </>:managerReview}
   {checkoutError&&!checkoutOpen&&<p role="alert">{checkoutError}</p>}
   {(stale||mutation.isError)&&editable&&<Button variant="outline" onClick={async()=>{const latest=await query.refetch();if(latest.data&&!latest.isError){editRevision.current=null;pendingSave.current=null;setDraft(latest.data.state.draft);setDirty(false);mutation.reset();}}}>重新载入已保存资料</Button>}
-  {editable && <footer aria-label="调试全局操作" className="sticky bottom-0 z-10 space-y-2 border-t bg-background py-3">
+  {editable && <footer aria-label="调试全局操作" className="mt-4 space-y-2 border-t pt-3">
    {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
    {editable && !canSaveDraft && <p className="text-sm text-muted-foreground">请先完成签退后再暂存。</p>}
-   <div className="mx-auto w-full max-w-3xl">
+   <div className="mx-auto w-full max-w-3xl pb-[env(safe-area-inset-bottom)]">
     <Button className="min-h-11 w-full" variant="outline" disabled={locked||!canSaveDraft} onClick={()=>void saveVisit()}>暂存</Button>
    </div>
   </footer>}
