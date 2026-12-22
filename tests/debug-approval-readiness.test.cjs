@@ -251,7 +251,7 @@ test('construction inspection inherited files and an appointment alone are not a
   assert.equal(hasDebugExecution({ debugging: { draft: { files: { fieldPhoto: [{}] } } } }), true);
 });
 
-test('actual debugging command rejects an unapproved start and keeps ordinary permissions first', async () => {
+test('actual debugging command rejects an unapproved receipt and keeps ordinary permissions first', async () => {
   const { DebuggingExecutionService } = require('../server/modules/delivery/legacy/modules/ticket/debugging-execution.service.ts');
   const { debuggingState } = require('../shared/delivery-source/debugging-execution.ts');
   const env = fixture({ applications: [] });
@@ -259,10 +259,10 @@ test('actual debugging command rejects an unapproved start and keeps ordinary pe
     revision: 7, canEdit: true, fields: { debugMode: 'onsite', projectId: 'project-1', values: { subsystemIds: ['base:recMain'], operatorInfo: '运营方/管理方' }, subsystems: [] },
     state: debuggingState.parse({ appointmentAt: '2026-12-17T01:00:00Z' }),
   };
-  const service = new DebuggingExecutionService(env.db, { getTicketOrThrow: async () => env.row }, {}, undefined, undefined, undefined, undefined, env.service);
+  const service = new DebuggingExecutionService(env.db, { getTicketOrThrow: async () => env.row }, {}, undefined, undefined, undefined, undefined, undefined, env.service);
   service.get = async () => structuredClone(document);
   service.actor = async () => ({ id: 'staff-1' });
-  const command = { action: 'depart', revision: 7, longitude: 113.1, latitude: 23.1 };
+  const command = { action: 'receipt', revision: 7 };
   await assert.rejects(service.command(ticketId, command, 'user'), /等待当前软件授权审批通过/);
   document.canEdit = false;
   await assert.rejects(service.command(ticketId, command, 'intruder'), /仅本工单调试执行人员/);
@@ -273,7 +273,7 @@ test('construction transition uses approved readiness without reusing the incomp
   const { ConstructionExecutionService } = require('../server/modules/delivery/legacy/modules/ticket/construction-execution.service.ts');
   const env = fixture({ row: { currentNode: 'construction', needConstruction: true } });
   const fields = { get: async () => ({ debugMode: 'onsite', values: { subsystemIds: ['base:recMain'], debugStaffId: 'debug-worker' } }) };
-  const service = new ConstructionExecutionService(env.db, { getTicketOrThrow: async () => env.row }, fields, {}, {}, {}, undefined, env.service);
+  const service = new ConstructionExecutionService(env.db, { getTicketOrThrow: async () => env.row }, fields, {}, {}, {}, undefined, undefined, env.service);
   const next = await service.nextNode(ticketId);
   assert.equal(next.currentNode, 'debugging');
   assert.equal(next.status, 'pending_debugging');

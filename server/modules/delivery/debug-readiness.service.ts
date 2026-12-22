@@ -38,7 +38,8 @@ function references(payload: unknown): string[] {
 
 export function hasDebugExecution(payload: unknown): boolean {
   const state = object(object(payload).debugging);
-  if (!Object.keys(state).length) return false;
+  // 新版允许审批前打卡。单纯到访不能作为正式执行已开始的依据，旧快照仍沿用原保护规则。
+  if (!Object.keys(state).length || object(payload).preExecution === true) return false;
   if (state.pendingDeparture || state.departedAt || state.receiptAt || state.customerAt || state.returnPunch ||
     array(state.visits).length || array(state.done).length) return true;
   if (object(payload).preparation === true) return false;
