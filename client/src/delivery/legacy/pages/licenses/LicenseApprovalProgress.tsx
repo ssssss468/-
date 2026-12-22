@@ -1,4 +1,5 @@
 import { Steps, Tag } from 'antd';
+import './LicenseApprovalProgress.css';
 import type {
   LicenseApprovalNodeStatus,
   LicenseApprovalProgressNode,
@@ -76,7 +77,7 @@ function nodeDescription(node: LicenseApprovalProgressNode) {
   if (node.kind === 'submit') {
     const submitter = node.tasks.map((task) => task.name).filter(Boolean).join('、');
     return (
-      <div className="space-y-1 text-sm">
+      <div className="space-y-1 text-sm break-words">
         <div>提交人：{submitter || '—'}</div>
         {node.startTime && <div className="text-muted-foreground">提交时间：{formatDateTime(node.startTime)}</div>}
       </div>
@@ -92,12 +93,21 @@ function nodeDescription(node: LicenseApprovalProgressNode) {
   return (
     <div className="space-y-1 text-sm">
       {node.tasks.length ? node.tasks.map((task, index) => (
-        <div key={`${task.userId}-${index}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span>{task.name}</span>
-          <Tag color={task.status === 'REJECTED' ? 'red' : task.status === 'PENDING' ? 'blue' : task.status === 'WAITING' ? 'default' : 'green'}>
-            {TASK_STATUS_LABEL[task.status]}
-          </Tag>
-          {taskTimeText(task) && <span className="text-muted-foreground">{taskTimeText(task)}</span>}
+        <div
+          key={`${task.userId}-${index}`}
+          className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1"
+        >
+          <span className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <span>{task.name}</span>
+            <Tag color={task.status === 'REJECTED' ? 'red' : task.status === 'PENDING' ? 'blue' : task.status === 'WAITING' ? 'default' : 'green'}>
+              {TASK_STATUS_LABEL[task.status]}
+            </Tag>
+          </span>
+          {taskTimeText(task) && (
+            <span className="text-xs leading-5 text-muted-foreground break-words sm:text-sm">
+              {taskTimeText(task)}
+            </span>
+          )}
         </div>
       )) : <div className="text-muted-foreground">暂无审批人信息</div>}
     </div>
@@ -109,10 +119,11 @@ export default function LicenseApprovalProgress({ approvalName, nodes }: License
     <div className="space-y-3">
       {approvalName && <div className="text-sm text-muted-foreground">审批流程：{approvalName}</div>}
       <Steps
+        className="license-approval-steps"
         direction="vertical"
         items={nodes.map((node) => ({
           title: (
-            <span className="inline-flex items-center gap-2">
+            <span className="inline-flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span>{node.name || '审批节点'}</span>
               <Tag color={NODE_STATUS_COLOR[node.status]}>{NODE_STATUS_LABEL[node.status]}</Tag>
               {node.kind === 'approval' && node.nodeType === 'OR' && <Tag color="orange">1人通过即可</Tag>}
