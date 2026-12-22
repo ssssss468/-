@@ -37,6 +37,34 @@ test('签到不再受关联项目、子系统和运营方限制，正式调试�
   }
 });
 
+test('签到和签退不受审批及正式ParkCode门禁，其他执行动作仍受门禁', async () => {
+  const { hasDebugExecution } = require('../server/modules/delivery/debug-readiness.service.ts');
+  const point = { longitude:113, latitude:23 };
+  for (const parallel of [false, true]) {
+    const f = fixture({state:{appointmentAt:now}});
+    const status = parallel ? 'pending_construction' : 'pending_debug_approval';
+    Object.assign(f.row,{status,needConstruction:parallel,currentNode:parallel?'construction':'debugging'});
+    f.service.readinessService = {
+      inspect: async () => ({ready:false,status:'pending_debug_approval',reasons:['待审批']}),
+      requireReady: async () => { throw Error('待审批'); },
+    };
+    await f.send({action:'depart',...point});
+    await f.send({action:'sign',...point});
+    await assert.rejects(f.send({action:'receipt'}),/待审批/);
+    await assert.rejects(f.send({action:'checkout',...point,revision:0}),/刷新/);
+    await assert.rejects(f.send({action:'checkout',...point},'other'),/调试人员/);
+    await f.send({action:'checkout',...point});
+    await f.send({action:'return',...point});
+    assert.equal(f.row.status,status);
+    assert.equal(f.state.visits[0].returned.address,'隔离测试地址');
+    assert.equal(f.snapshots.length,4);
+    for(const snapshot of f.snapshots) assert.equal(hasDebugExecution(snapshot.executionPayload),false);
+    await f.send({action:'depart',...point});
+    await f.send({action:'sign',...point});
+    assert.equal(f.state.visits.length,2);
+  }
+});
+
 test('历史执行记录的保护状态不能吞掉三字段复核', async () => {
   for (const field of ['project', 'subsystem', 'operator']) {
     const current = missingFixture(field);

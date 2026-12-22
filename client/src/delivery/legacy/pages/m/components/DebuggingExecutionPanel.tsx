@@ -66,7 +66,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   nav.scrollLeft+=selectedRect.left-navRect.left-(nav.clientWidth-selected.clientWidth)/2;
  },[step,task,doc?.fields.debugMode]);
  useEffect(()=>{if(doc&&!dirty)setDraft(doc.state.draft);},[doc,dirty]);
- useEffect(()=>{if(!doc)return;if(requiresDebugging&&state?.receiptAt&&state.customerAt&&state.visits.length&&!returnedAt)setStep('return');else if(state?.receiptAt){setStep('service');setTask('acceptance');}else if(!state?.appointmentAt)setStep('appointment');else if(requiresDebugging&&(!active||active.outAt))setStep('checkin');},[ticketId,requiresDebugging,state?.receiptAt,state?.customerAt,state?.visits.length,active?.outAt]);
+ useEffect(()=>{if(!doc)return;if(requiresDebugging&&state?.receiptAt&&state.customerAt&&state.visits.length&&!returnedAt)setStep('return');else if(state?.receiptAt){setStep('service');setTask('acceptance');}else if(!state?.appointmentAt)setStep('appointment');else if(requiresDebugging&&(!active||active.outAt))setStep(active?.outAt&&!returnedAt?'return':'checkin');},[ticketId,requiresDebugging,state?.receiptAt,state?.customerAt,state?.visits.length,active?.outAt]);
  useEffect(()=>{let live=true;if(!doc?.fields.projectId){setProjectDevices([]);return;}void http.get<typeof projectDevices>(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices`).then(response=>{if(live)setProjectDevices(response.data);}).catch(()=>{if(live)setProjectDevices([]);});return()=>{live=false;};},[ticketId,doc?.fields.projectId,doc?.revision]);
  useEffect(()=>{
   if(deviceDialog!=='scan')return;
@@ -126,8 +126,9 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const processing = mutation.isPending || busy;
  const preparation = debuggingDraftPreparation(state);
  const executionLocked = !editable || needsCheckin || !preparationComplete || readinessBlocked || processing;
+ const punchStep = step === 'checkin' || step === 'return';
  const locked=!editable||processing||(!preparation&&(needsCheckin||!preparationComplete||readinessBlocked));
- const lockedReason = !editable ? '当前记录仅可查看' : processing ? '正在处理，请稍候' : !preparationComplete ? '请先在关联页补齐关联项目、关联子系统和运营/使用方' : readinessBlocked ? (doc.readiness?.reasons.join('；') || '当前资料尚未满足办理条件') : '';
+ const lockedReason = !editable ? '当前记录仅可查看' : processing ? '正在处理，请稍候' : !preparationComplete ? '请先在关联页补齐关联项目、关联子系统和运营/使用方' : !punchStep && readinessBlocked ? (doc.readiness?.reasons.join('；') || '当前资料尚未满足办理条件') : '';
  const associationPath='/delivery/associate/'+ticketId;
  const requirePreparation=()=>{
   if(preparationComplete)return true;
@@ -139,7 +140,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const command=(body:Record<string,unknown>)=>{
   const preparationAction=['task','receipt','temporary'].includes(String(body.action));
   if(preparationAction&&!preparationComplete){toast.error('请在 '+associationPath+' 补齐'+missingPreparation.join('、')+'。');return;}
-  if(!(preparation&&body.action==='save')&&readinessBlocked&&['depart','sign','save','task','receipt','temporary'].includes(String(body.action))){toast.error(doc.readiness?.reasons.join('；')||'请等待审批通过及正式ParkCode回填成功。');return;}
+  if(!(preparation&&body.action==='save')&&readinessBlocked&&['save','task','receipt'].includes(String(body.action))){toast.error(doc.readiness?.reasons.join('；')||'请等待审批通过及正式ParkCode回填成功。');return;}
   if(sending.current || mutation.isPending)return;
   sending.current=true;
   mutation.mutate({...body,revision:'draft' in body ? editRevision.current??doc.revision : doc.revision});
@@ -278,11 +279,11 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   finally{sending.current=false;setBusy(false);}
  };
  const punch=async(action:'depart'|'sign'|'checkout'|'return')=>{
-  if(processing||sending.current||(action==='depart'&&readinessBlocked))return;
+  if(processing||sending.current)return;
   setLocationError('');setBusy(true);sending.current=true;
   try{
    const {longitude,latitude}=await (action==='sign'||action==='checkout'?currentLocation():locateForCheckin());
-   await mutation.mutateAsync({action,revision:doc.revision,longitude,latitude,...(action==='return'?{visitId:visitIdAt(state,state.visits.length-1)}:{})});
+   await mutation.mutateAsync({action,revision:doc.revision,longitude,latitude,...(action==='return'||action==='checkout'?{visitId:visitIdAt(state,state.visits.length-1)}:{})});
   }catch(error){setLocationError(getErrorMessage(error,error instanceof Error?error.message:'定位失败，请重试'));}
   finally{setBusy(false);sending.current=false;}
  };
@@ -319,8 +320,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   {(busy || mutation.isPending) && <p role="status" className="text-sm">{mutation.isPending ? '正在保存操作结果…' : '正在处理，请稍候…'}</p>}
   {mutation.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(mutation.error,'操作失败，请重试')}</p>}
   {doc.currentNode!=='construction'&&!state.receiptAt&&<p className="text-sm">节点状态：{getTicketStatusLabel(doc.status,'delivery','debugging')}</p>}
-  {externalDebug&&readinessBlocked&&!state.receiptAt&&<p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">调试准备由内部人员补齐后继续办理。</p>}
-  {!externalDebug&&readinessBlocked && (doc.parallelConstruction || doc.currentNode !== 'construction') && !state.receiptAt &&
+  {externalDebug&&!punchStep&&readinessBlocked&&!state.receiptAt&&<p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">调试准备由内部人员补齐后继续办理。</p>}
+  {!externalDebug&&!punchStep&&readinessBlocked && (doc.parallelConstruction || doc.currentNode !== 'construction') && !state.receiptAt &&
     <DebuggingReadinessNotice readiness={doc.readiness} busy={processing||query.isFetching} refresh={()=>void query.refetch()}/>}
   {missingPreparation.length>0 && editable && <section aria-label="调试准备待补项" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
     <p>调试准备待补齐：{missingPreparation.join('、')}。</p>
@@ -360,20 +361,20 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   step==='checkin'&&requiresDebugging?<div className="space-y-3">
     <p className="font-medium">{active?.outAt ? `第 ${state.visits.length + 1} 次到访` : active ? `第 ${state.visits.length} 次到访` : '首次到访'}</p>
     {(() => {
-      const departure = state.pendingDeparture?.point ?? active?.departure ?? (active?.departedAt ? {
+      const departure = state.pendingDeparture?.point ?? (active?.outAt ? null : active?.departure ?? (active?.departedAt ? {
         at: active.departedAt,
         longitude: active.longitude,
         latitude: active.latitude,
         address: active.address,
-      } : null);
-      const arrivalPunch = active ? {
+      } : null));
+      const arrivalPunch = active && !active.outAt ? {
         at: pointTime(active, 'arrival') ?? active.at,
         longitude: active.longitude,
         latitude: active.latitude,
         address: active.address,
       } : null;
-      const canDepart = editable && !readinessBlocked && needsCheckin && !!state.appointmentAt && !state.departedAt;
-      const canArrive = editable && !readinessBlocked && needsCheckin && !!state.appointmentAt && !!state.departedAt;
+      const canDepart = editable && !state.receiptAt && needsCheckin && !!state.appointmentAt && !state.departedAt;
+      const canArrive = editable && !state.receiptAt && needsCheckin && !!state.appointmentAt && !!state.departedAt;
       return <>
         <DebuggingPunchField
           label="出发打卡"
@@ -381,7 +382,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
           address={departure?.address}
           longitude={departure?.longitude}
           latitude={departure?.latitude}
-          disabled={processing || (!departure && !canDepart)}
+          disabled={processing || !editable || !!state.receiptAt || (!departure && !canDepart)}
           onPunch={() => void punch('depart')}
           onCorrect={value => correctPunch('departure', state.visits.length, departure!.at, value)}
         />
@@ -391,11 +392,11 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
           address={arrivalPunch?.address}
           longitude={arrivalPunch?.longitude}
           latitude={arrivalPunch?.latitude}
-          disabled={processing || (!arrivalPunch && !canArrive)}
+          disabled={processing || !editable || !!state.receiptAt || (!arrivalPunch && !canArrive)}
           onPunch={() => void punch('sign')}
           onCorrect={value => correctPunch('arrival', state.visits.length - 1, arrivalPunch!.at, value)}
         />
-        {editable&&needsCheckin&&!readinessBlocked&&relocateControl}
+        {editable&&needsCheckin&&!state.receiptAt&&relocateControl}
       </>;
     })()}
     {active && !active.outAt ? <>
@@ -403,7 +404,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
       {active.signFile && <TicketAttachment name={active.signFile.name} url={active.signFile.url}/> }
     </> : !editable ? <p>{active?.outAt ? '上次到访已暂存签退，当前仅可查看' : '尚未签到，当前仅可查看'}</p>
       : !state.appointmentAt ? <Button className="w-full" disabled={processing} onClick={() => setStep('appointment')}>去预约</Button>
-      : readinessBlocked ? <p className="text-sm text-amber-800">审批及正式ParkCode尚未就绪，暂不能出发或签到。</p>
       : associationErrors.length > 0 && <div className="text-sm text-amber-700">{associationErrors.map(error=><p key={error}>{error}</p>)}</div>}
     {active?.outAt && <p className="text-sm text-muted-foreground">{active.makeups?.some(r=>r.point==='checkout')?'上次签退（人工补录）':'上次暂存签退'}：{new Date(active.outAt).toLocaleString()}。再次到访需重新定位签到。</p>}
   </div>:step==='return'&&requiresDebugging?(
@@ -412,15 +412,15 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
      <div className="space-y-2 rounded-lg border p-3">
       <div className="flex items-center justify-between gap-3">
        <span>签退打卡</span>
-       {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&state.receiptAt&&<Button disabled={processing} onClick={()=>void punch('checkout')}>{checkoutAt?'修改签退':'签退打卡'}</Button>}
+       {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&(editable||state.receiptAt)&&<Button disabled={processing} onClick={()=>void punch('checkout')}>{checkoutAt?'修改签退':'签退打卡'}</Button>}
       </div>
-      {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&state.receiptAt&&relocateControl}
+      {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&(editable||state.receiptAt)&&relocateControl}
       {checkoutAt?<p className="text-sm text-muted-foreground">{new Date(checkoutAt).toLocaleString()} · {active.checkout?.address||'地址读取失败'}</p>:<p className="text-sm text-muted-foreground">点击按钮自动同步当前时间和地址。</p>}
      </div>
      <div className="space-y-2 rounded-lg border p-3">
       <div className="flex items-center justify-between gap-3">
        <span>回到驻点打卡</span>
-       {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&checkoutAt&&<Button disabled={processing} onClick={()=>void punch('return')}>{returnedAt?'修改回到驻点':'回到驻点打卡'}</Button>}
+       {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&(editable||state.receiptAt)&&checkoutAt&&<Button disabled={processing} onClick={()=>void punch('return')}>{returnedAt?'修改回到驻点':'回到驻点打卡'}</Button>}
       </div>
       {returnedAt?<p className="text-sm text-muted-foreground">{new Date(returnedAt).toLocaleString()} · {active.returned?.address||'地址读取失败'}</p>:<p className="text-sm text-muted-foreground">完成签退后点击按钮自动同步当前时间和地址。</p>}
      </div>
