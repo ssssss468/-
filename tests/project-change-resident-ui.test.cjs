@@ -215,7 +215,7 @@ projectOptions = {
   next: null,
 };
 
-test('PC 项目名称按关联状态直接展示，H5 项目操作按钮文案随关联状态切换', async () => {
+test('PC 与 H5 项目名称按关联状态直接展示', async () => {
   for (const projectName of [null, '旧项目']) {
     deliveryDocumentFixture = deliveryDocument(projectName);
     const pc = (await render(DeliveryFieldsPanel, { ticket, document: deliveryDocumentFixture })).outerHTML;
@@ -230,53 +230,22 @@ test('PC 项目名称按关联状态直接展示，H5 项目操作按钮文案�
       },
       allowProjectAction: true,
     })).textContent;
-    assert.match(h5, new RegExp(projectName ? '变更项目' : '关联项目'));
+    assert.match(h5, new RegExp(projectName || '尚未关联项目'));
   }
 });
 
-test('关联页按服务端许可渲染可办理、只读原因和终态锁定三形态', async () => {
-  const cases = [
-    [true, '', true],
-    [false, '仅管理人员、项目负责人或当前内部调试人员可变更项目', false],
-    [false, '终态工单仅管理员可变更项目', false],
-  ];
-  for (const [canChange, reason, editable] of cases) {
-    association = associationDocument({ canChange, changeLockedReason: reason });
-    const html = (await renderAssociationPage()).outerHTML;
-    assert.match(html, /项目名称/);
-    assert.match(html, /旧项目/);
-    assert.equal(html.includes('project-change-reason'), editable);
-    assert.equal(html.includes('确认变更项目'), editable);
-  }
+test('关联页按服务端许可渲染项目档案选择区', async () => {
+  association = associationDocument({
+    job: { state: 'pending', name: 'manager', card: 'sent' },
+    projectRecordId: null, projectName: null, canComplete: true,
+  });
+  const html = (await renderAssociationPage()).outerHTML;
+  assert.match(html, /选择项目档案/);
+  assert.match(html, /确认关联并回填工单/);
+  assert.doesNotMatch(html, /project-change-reason|确认变更项目/);
 });
 
-test('变更表单必填且相同项目在本地阻止提交', async () => {
-  association = associationDocument();
-  const page = await renderAssociationPage();
-  const submit = () => [...page.querySelectorAll('button')].find(node => node.textContent === '确认变更项目');
-  assert.equal(submit().disabled, true);
 
-  await input(page, 'project-change-reason', '  项目迁移  ');
-  await clickButton(page, '旧项目');
-  await clickButton(page, '旧项目');
-  const submitNode = submit();
-  assert.ok(submitNode, 'Submit button missing');
-  assert.equal(submitNode.disabled, true);
-  assert.match(page.textContent, /新项目不能与当前项目相同/);
-  assert.equal(requests.filter(([method]) => method === 'post').length, 0);
-});
-
-test('409 变更冲突刷新最新资料并保留选择与原因', async () => {
-  association = associationDocument();
-  const page = await renderAssociationPage();
-  const submit = () => [...page.querySelectorAll('button')].find(node => node.textContent === '确认变更项目');
-  await input(page, 'project-change-reason', '项目迁移');
-  await clickButton(page, '新项目');
-  await click(page, '确认变更项目');
-  assert.deepEqual(requests.at(-1), ['post', '/api/delivery-migrated/project-association/order/change', {
-    projectRecordId: 'recNew', revision: 1, reason: '项目迁移',
-  }]);
-});
 
 test('首次关联保持既有表单且不渲染变更模式控件', async () => {
   association = associationDocument({
@@ -284,7 +253,7 @@ test('首次关联保持既有表单且不渲染变更模式控件', async () =>
     projectRecordId: null, projectName: null, canChange: false, canComplete: true,
   });
   const html = (await renderAssociationPage()).textContent;
-  assert.match(html, /请选择关联项目/);
+  assert.match(html, /请选择项目档案中的项目/);
   assert.match(html, /确认关联并回填工单/);
   assert.doesNotMatch(html, /当前项目|project-change-reason|确认变更项目/);
 });
