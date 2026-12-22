@@ -60,23 +60,36 @@ export function debuggingSubmitErrors(task: DebuggingTask, draft: DebuggingDraft
 const DEBUGGING_RECEIPT_TASKS: [DebuggingTask, string][] = [['inspection', '现场核查'], ['devices', '设备调试'], ['training', '客户培训']];
 
 export interface DebuggingReceiptBlocker {
-  task: DebuggingTask;
+  key:string;
+  task?:DebuggingTask;
   label: string;
   errors: string[];
 }
 
 export function debuggingReceiptBlockers(
-  doc: Pick<DebuggingDocument, 'templateChanges' | 'fields' | 'inspectionContext'>,
+  doc: Pick<DebuggingDocument, 'state' | 'templateChanges' | 'fields' | 'inspectionContext'>,
   draft: DebuggingDraft,
 ): DebuggingReceiptBlocker[] {
-  return DEBUGGING_RECEIPT_TASKS.map(([task, label]) => {
+  const blockers: DebuggingReceiptBlocker[] = [];
+  const state = doc.state;
+  if (!state.appointmentAt) blockers.push({ key: 'appointment', label: '预约上门', errors: ['预约上门时间'] });
+  if (!state.visits.length || state.pendingDeparture) blockers.push({ key: 'checkin', label: '签到', errors: ['现场签到'] });
+  const visit = state.visits.at(-1);
+  if (visit) {
+    const returnErrors: string[] = [];
+    if (!pointTime(visit, 'checkout')) returnErrors.push('签退打卡');
+    if (!pointTime(visit, 'returned')) returnErrors.push('回到驻点打卡');
+    if (returnErrors.length) blockers.push({ key: 'return', label: '签退', errors: returnErrors });
+  }
+  for (const [task, label] of DEBUGGING_RECEIPT_TASKS) {
     const errors = debuggingSubmitErrors(task, draft, doc.fields, doc.fields.source.acceptanceRequirement, doc.inspectionContext);
     if (task === 'devices') {
       if (doc.templateChanges?.length) errors.push('设备调试模板已变更，请核对设备调试资料后重新提交');
       if (doc.fields.values.subsystemIds.some(id => !doc.fields.subsystems.some(item => item.id === id))) errors.push('关联子系统档案不可用');
     }
-    return { task, label, errors: [...new Set(errors)] };
-  }).filter(item => item.errors.length);
+    if (errors.length) blockers.push({ key: task, task, label, errors: [...new Set(errors)] });
+  }
+  return blockers;
 }
 
 export function debuggingReceiptErrorText(blockers: DebuggingReceiptBlocker[]): string {
@@ -88,7 +101,7 @@ export function debuggingNodeComplete(doc: DebuggingDocument, draft: DebuggingDr
   if (node === 'checkin') return doc.state.visits.length > 0 && !doc.state.pendingDeparture;
   if (node === 'return') {
     const visit = doc.state.visits.at(-1);
-    return !!visit && !!pointTime(visit, 'returned') && !doc.state.pendingDeparture;
+    return !!visit && !!pointTime(visit, 'checkout') && !!pointTime(visit, 'returned') && !doc.state.pendingDeparture;
   }
   if (node === 'acceptance') return !!doc.state.customerAt;
   if (node !== 'inspection' && node !== 'devices' && node !== 'training') return false;

@@ -1,10 +1,10 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {randomUUID}=require('node:crypto');
-const {fixture,completed}=require('../scripts/check-debugging-inspection-service.cjs');
+const {fixture,completed,now}=require('../scripts/check-debugging-inspection-service.cjs');
 const photo=name=>({name,url:`https://files.test/${name}`,filePath:`debugging/order-1/${name}`});
 const a=photo('a.jpg'),b=photo('b.png'),c=photo('c.webp');
-function make(){const f=fixture({state:completed()});f.fieldDoc.values.constructionChecklistUrl='https://files.test/list.pdf';return f;}
+function make(){const state=completed();const visit=state.visits[0];const point={at:now||'2026-12-15T10:00:00.000Z',longitude:113,latitude:23,address:'隔离测试地址',staffId:visit.staffId,userId:visit.userId};visit.checkout=point;visit.outAt=point.at;visit.returned=point;const f=fixture({state});f.fieldDoc.values.constructionChecklistUrl='https://files.test/list.pdf';return f;}
 function draft(f,...pictures){const d=structuredClone(f.state.draft); d.files.constructionConfirmation=pictures;return d;}
 test('saving keeps the current construction confirmation and receipt archives it once',async()=>{
  const f=make();

@@ -257,7 +257,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    if(managerNotice)await this.managerNotifications?.progress(tx,{...row,deliveryRevision:revision+1},action,managerNotice,userId);
    await tx.insert(ticketExecRecord).values({ticketId:row.id,staffId,recordNo,recordType:action==='sign'?'checkin':(action==='checkout'||action==='temporary'||action==='return')?'checkout':'procedure',deliveryNode:'debugging',procedureName:SNAPSHOT,actionName:DEBUG_ACTION_LABELS[action],happenedAt:at,executionPayload:{debugging:state,...(!['task','receipt','review','customer'].includes(action)&&!state.done.length&&!state.receiptAt?{preExecution:true}:{}),...(debuggingDraftPreparation(state)?{preparation:true}:{}),...(save?{save}:{}),...(hours?{assistHours:hours}:{})},createdBy:userId});
    if(acceptancePlan)await this.acceptance!.enqueue(tx,row.id,acceptancePlan,userId);
-   if(patch.status==='pending_internal_acceptance'||(action==='customer'&&row.currentNode==='construction'))await this.reviews?.enqueue(tx,row,'submit');
+   if(patch.status==='pending_internal_acceptance'||(action==='customer'&&row.currentNode==='debugging'&&!!state.receiptAt&&!!state.reviewRequired&&state.reviewResult!=='approved'))await this.reviews?.enqueue(tx,row,'submit');
    if(row.status==='pending_internal_acceptance'&&state.reviewResult==='returned'&&patch.status==='pending_debugging')await this.reviews?.enqueue(tx,row,'reject',state.reviewNote);
    await tx.insert(ticketLog).values({ticketId:row.id,action:'debugging_'+action,content:DEBUG_ACTION_LABELS[action]+(action==='review'?'：'+state.reviewNote:''),operator:userId});
   });
@@ -327,7 +327,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   }
   if(['closed','cancelled'].includes(row.status))throw new BadRequestException('当前节点不可办理调试');
   if(cmd.action==='review'){
-   if(!canReview)throw new ForbiddenException('仅具备调试审核权限的人员可审核本工单');if(!state.receiptAt||!state.customerAt||!state.reviewRequired||state.reviewResult==='approved')throw new BadRequestException('当前没有待审核的外派调试');
+   if(!canReview)throw new ForbiddenException('仅具备调试审核权限的人员可审核本工单');if(!state.receiptAt||!state.reviewRequired||state.reviewResult==='approved')throw new BadRequestException('当前没有待审核的外派调试');
    if(!cmd.approve&&!cmd.note)throw new BadRequestException('请填写退回原因');
    const previousResult=state.reviewResult;
    state.reviewResult=cmd.approve?'approved':'returned';state.reviewNote=cmd.note;
@@ -459,9 +459,9 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    return this.get(id,userId,manager);
   }
   let nextStatus:Partial<typeof ticket.$inferInsert>={status:cmd.action==='receipt'?'pending_customer_acceptance':doc.fields.values.subsystemIds.length?'pending_debugging':'pending_subsystem'};
-  if(cmd.action==='receipt'&&state.customerAt){
-   state.done=[...new Set<DebuggingTask>([...state.done,'acceptance'])];
-   if(row.currentNode==='debugging')nextStatus=state.reviewRequired?{status:'pending_internal_acceptance'}:await this.next(doc);
+  if(cmd.action==='receipt'){
+   if(state.customerAt)state.done=[...new Set<DebuggingTask>([...state.done,'acceptance'])];
+   if(row.currentNode==='debugging')nextStatus=state.reviewRequired?{status:'pending_internal_acceptance'}:state.customerAt?await this.next(doc):{status:'pending_customer_acceptance'};
   }
   const statusPatch=row.currentNode!=='debugging'||['depart','sign','temporary'].includes(cmd.action)?{}:nextStatus;
   await this.persist(row,state,userId,actor?.id??null,cmd.action,statusPatch);return this.get(id,userId,manager);
@@ -477,7 +477,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   await this.reviews.requireReviewer(user,id,roles);
   const row=await this.support.getTicketOrThrow(id),execution=await this.get(id,user,true);
   // 退回后状态已离开待审核；再次进入待审核即代表新一轮客户确认，旧的 reviewResult 不阻断复审（与 command 的审核分支条件一致）。
-  return {ticket:{id:row.id,ticketNo:row.ticketNo,title:row.title,currentNode:row.currentNode,status:row.status},execution,revision:execution.revision,canReview:!!execution.state.receiptAt&&!!execution.state.customerAt&&!!execution.state.reviewRequired&&execution.state.reviewResult!=='approved'};
+  return {ticket:{id:row.id,ticketNo:row.ticketNo,title:row.title,currentNode:row.currentNode,status:row.status},execution,revision:execution.revision,canReview:!!execution.state.receiptAt&&!!execution.state.reviewRequired&&execution.state.reviewResult!=='approved'};
  }
  async review(id:string,input:unknown,user:string,roles?:string[]){
   const parsed=z.object({revision:z.number().int().nonnegative(),approve:z.boolean(),reason:z.string().trim().max(4000).default('')}).strict().safeParse(input);

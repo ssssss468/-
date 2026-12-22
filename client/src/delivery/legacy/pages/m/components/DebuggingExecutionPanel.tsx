@@ -39,7 +39,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const query=useQuery({queryKey:key,queryFn:async()=>(await http.get<DebuggingDocument>(endpoint??('/api/delivery-migrated/debugging/'+(readOnly?'manager/':'')+'tickets/'+ticketId))).data,retry:false,refetchOnWindowFocus:'always',refetchOnMount:'always',refetchInterval:reviewAccess?false:query=>{const d=query.state.data;return d?.canEdit===false||(d&&debuggingReadinessBlocked(d))||(d?.state.customerToken&&!d.state.customerAt)?10000:false;}});
  const [draft,setDraft]=useState<DebuggingDraft>({values:{},files:{}}),[dirty,setDirty]=useState(false),[step,setStep]=useState('service'),[task,setTask]=useState<DebuggingTask>('inspection'),[busy,setBusy]=useState(false),[qr,setQr]=useState(''),[note,setNote]=useState('');
  const [summary,setSummary]=useState('');
- const [receiptErrors,setReceiptErrors]=useState<Array<{task:DebuggingTask;label:string;errors:string[]}>>([]);
+ const [receiptErrors,setReceiptErrors]=useState<Array<{key:string;task?:DebuggingTask;label:string;errors:string[]}>>([]);
  const [projectDevices,setProjectDevices]=useState<Array<{id:string;sn:string;name:string;model:string|null;partsBom:string|null;projectName:string|null}>>([]);
  const [deviceDialog,setDeviceDialog]=useState<'scan'|'manual'|null>(null),[deviceSn,setDeviceSn]=useState(''),[deviceBusy,setDeviceBusy]=useState(false);
  const scanVideo=useRef<HTMLVideoElement|null>(null),scanStream=useRef<MediaStream|null>(null);
@@ -286,8 +286,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   {id:'appointment',label:'预约上门'},
   ...DEBUGGING_STEPS.filter(([id])=>id==='checkin'&&requiresDebugging).map(([id,label])=>({id,label})),
   ...DEBUGGING_TASKS.filter(([id])=>id!=='acceptance').map(([id,label])=>({id,label,task:id})),
-  ...DEBUGGING_TASKS.filter(([id])=>id==='acceptance').map(([id,label])=>({id,label,task:id})),
   ...(requiresDebugging?[{id:'return',label:'签退'}]:[]),
+  ...DEBUGGING_TASKS.filter(([id])=>id==='acceptance').map(([id,label])=>({id,label,task:id})),
  ];
  const managerReview=readOnly&&!reviewAccess&&doc.status==='pending_internal_acceptance'&&<div className="space-y-2"><Textarea aria-label="审核意见或退回原因" value={note} onChange={e=>setNote(e.target.value)}/><Button disabled={mutation.isPending} onClick={()=>command({action:'review',approve:true,note})}>审核通过</Button><Button variant="outline" disabled={mutation.isPending||!note.trim()} onClick={()=>command({action:'review',approve:false,note})}>退回整改</Button></div>;
  return <section className="min-w-0 space-y-4 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
@@ -494,11 +494,11 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
    {editable && !canSaveDraft && <p className="text-sm text-muted-foreground">请先完成签退后再暂存。</p>}
    {receiptErrors.length>0 && <div role="alert" className="mx-auto max-w-3xl rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-    <p>请先完成以下调试节点后再提交回单：</p><ul className="list-disc pl-5">{receiptErrors.map(item=><li key={item.task}>{item.label}：{item.errors.join('、')}</li>)}</ul>
+    <p>请先完成以下调试节点后再提交回单：</p><ul className="list-disc pl-5">{receiptErrors.map(item=><li key={item.key}>{item.label}：{item.errors.join('、')}</li>)}</ul>
    </div>}
-   <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
+   <div className={'mx-auto grid w-full max-w-3xl grid-cols-1 gap-3 '+(step==='return'?'sm:grid-cols-2':'')}>
     <Button className="min-h-11 w-full" variant="outline" disabled={locked||!canSaveDraft} onClick={()=>void saveVisit()}>暂存</Button>
-    <Button className="min-h-11 w-full" disabled={busy || mutation.isPending} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>
+    {step==='return'&&<Button className="min-h-11 w-full" disabled={busy || mutation.isPending} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>}
    </div>
   </footer>}
   <Dialog open={deviceDialog!==null} onOpenChange={open=>{if(!open&&!deviceBusy)setDeviceDialog(null);}}>
