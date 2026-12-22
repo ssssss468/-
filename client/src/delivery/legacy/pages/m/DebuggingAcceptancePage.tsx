@@ -1,233 +1,367 @@
 import './mobile.css';
 import { useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { ArrowLeft, CheckCircle2, Circle, Star } from 'lucide-react';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import type { CustomerAcceptanceView, DebuggingCustomerEvaluation } from '@shared/delivery-source/api.interface';
+import type {
+  CustomerAcceptanceView,
+  DebuggingCustomerEvaluation,
+  DebuggingEvaluationRatingKey,
+} from '@shared/delivery-source/api.interface';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@client/src/delivery/legacy/components/ui/dialog';
 import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { Input } from '@client/src/components/ui/input';
+
+const RATING_FIELDS: ReadonlyArray<[DebuggingEvaluationRatingKey, string]> = [
+  ['serviceAttitudeRating', '服务态度'],
+  ['serviceTimelinessRating', '服务及时'],
+  ['technicalLevelRating', '技术水平'],
+  ['clarityRating', '表达清晰'],
+];
+
+const pad = (value: number): string => String(value).padStart(2, '0');
+const formatDateTime = (value: string | null | undefined): string => {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+};
+
+const initialEvaluation: DebuggingCustomerEvaluation = {
+  submitterAccount: '',
+  submitterPhone: '',
+  submitterLoginProvider: '',
+  resolved: '已解决',
+  serviceAttitudeRating: null,
+  serviceTimelinessRating: null,
+  technicalLevelRating: null,
+  clarityRating: null,
+  comment: '',
+  signatureData: '',
+};
 
 export default function DebuggingAcceptancePage() {
   const { id, token } = useParams(),
+    navigate = useNavigate(),
     url = `/api/delivery-migrated/debugging/customer/${id}/${token}`;
-  const [evaluation, setEvaluation] = useState<DebuggingCustomerEvaluation>({
-    submitterAccount: '',
-    submitterPhone: '',
-    submitterLoginProvider: '',
-    contactName: '',
-    contactPhone: '',
-    qualityRating: null,
-    serviceRating: null,
-    efficiencyRating: null,
-    comment: '',
-    additionalComment: '',
-    signatureData: '',
-    evaluationDate: new Date().toISOString().slice(0, 10),
-    acceptanceNormal: '',
-    acceptor: '',
-    acceptanceAt: '',
-    acceptanceResult: '',
-    handoverNote: '',
-    acceptanceMinutes: '',
-  });
-  const signatureCanvas = useRef<HTMLCanvasElement>(null);
+  const [evaluation, setEvaluation] =
+    useState<DebuggingCustomerEvaluation>(initialEvaluation);
+  const [signOpen, setSignOpen] = useState(false);
   const [signatureDrawn, setSignatureDrawn] = useState(false);
+  const signatureCanvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
-  const setRating = (key: 'qualityRating' | 'serviceRating' | 'efficiencyRating', rating: number) =>
+  const setRating = (key: DebuggingEvaluationRatingKey, rating: number) =>
     setEvaluation(value => ({ ...value, [key]: rating }));
-  const captureSignature = () => signatureCanvas.current?.toDataURL('image/png') ?? '';
   const query = useQuery({
     queryKey: ['debugging-customer', id, token],
-    queryFn: async () => (await axiosForBackend<CustomerAcceptanceView>({ url, method: 'GET' })).data,
+    queryFn: async () =>
+      (
+        await axiosForBackend<CustomerAcceptanceView<DebuggingCustomerEvaluation>>({
+          url,
+          method: 'GET',
+        })
+      ).data,
     retry: false,
     refetchOnWindowFocus: 'always',
     refetchInterval: current => (current.state.data?.receivedAt ? false : 10000),
   });
   const mutation = useMutation({
     mutationFn: async (body: DebuggingCustomerEvaluation) =>
-      (await axiosForBackend<CustomerAcceptanceView>({ url, method: 'POST', data: body })).data,
+      (
+        await axiosForBackend<CustomerAcceptanceView<DebuggingCustomerEvaluation>>({
+          url,
+          method: 'POST',
+          data: body,
+        })
+      ).data,
     retry: false,
     onSuccess: () => void query.refetch(),
   });
+  const clearSignature = () => {
+    signatureCanvas.current?.getContext('2d')?.clearRect(0, 0, 600, 220);
+    setSignatureDrawn(false);
+  };
+  const confirmSignature = () => {
+    const signatureData = signatureCanvas.current?.toDataURL('image/png') ?? '';
+    if (!signatureData) return;
+    setEvaluation(value => ({ ...value, signatureData }));
+    setSignOpen(false);
+  };
+  const submitted = query.data?.evaluation;
   return (
-    <main className="delivery-mobile mx-auto max-w-md space-y-4 p-6">
-      <h1 className="text-lg font-semibold">调试客户评价</h1>
+    <main className="delivery-mobile mx-auto max-w-md space-y-4">
+      <header className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="返回"
+          onClick={() => navigate(-1)}
+        >
+          <ArrowLeft className="size-5" aria-hidden />
+        </Button>
+        <h1 className="flex-1 text-center text-base font-semibold">服务评价</h1>
+        <span className="size-9" aria-hidden />
+      </header>
       {query.isLoading ? (
-        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-64 w-full" />
       ) : query.data ? (
         <>
-          <p>工单号：{query.data.ticketNo}</p>
-          <p>项目名称：{query.data.projectName ?? '—'}</p>
+          <section
+            className="divide-y divide-border rounded-xl border bg-background text-sm"
+            aria-label="工单信息"
+          >
+            {(
+              [
+                ['工单号', query.data.ticketNo],
+                ['提单时间', formatDateTime(query.data.createdAt)],
+                ['解决时间', formatDateTime(query.data.resolvedAt)],
+                ['项目名称', query.data.projectName ?? '—'],
+              ] as const
+            ).map(([label, value]) => (
+              <div
+                key={label}
+                className="flex items-center justify-between gap-3 px-4 py-3"
+              >
+                <span className="shrink-0">{label}</span>
+                <span className="min-w-0 break-words text-right text-muted-foreground">
+                  {value}
+                </span>
+              </div>
+            ))}
+          </section>
           {query.data.receivedAt ? (
-            <div className="space-y-2">
-              <p>调试客户评价已提交</p>
-              <p>提交时间：{new Date(query.data.receivedAt).toLocaleString()}</p>
-              {query.data.evaluation?.contactName && <p>客户联系人 {query.data.evaluation.contactName}</p>}
-              {query.data.evaluation?.submitterAccount && <p>提交账户 {query.data.evaluation.submitterAccount}</p>}
-              {query.data.evaluation?.submitterPhone && <p>提交手机号 {query.data.evaluation.submitterPhone}</p>}
-              {query.data.evaluation?.submitterLoginProvider && <p>登录来源 {query.data.evaluation.submitterLoginProvider}</p>}
-              {query.data.evaluation?.comment && <p>评价意见 {query.data.evaluation.comment}</p>}
-              {query.data.evaluation?.additionalComment && <p>其他反馈 {query.data.evaluation.additionalComment}</p>}
-            </div>
+            <section
+              className="space-y-2 rounded-xl border bg-background p-4 text-sm"
+              aria-label="已提交评价"
+            >
+              <p className="text-base font-semibold text-emerald-700">评价已提交</p>
+              <p>提交时间：{formatDateTime(query.data.receivedAt)}</p>
+              {submitted?.resolved && <p>是否已解决：{submitted.resolved}</p>}
+              {RATING_FIELDS.map(([key, label]) =>
+                submitted?.[key] ? (
+                  <p key={key}>
+                    {label}：{submitted[key]} 星
+                  </p>
+                ) : null,
+              )}
+              {submitted?.comment && (
+                <p className="break-words">评价说明：{submitted.comment}</p>
+              )}
+              {submitted?.signatureData && <p>签名：已签名</p>}
+              {submitted?.submitterAccount && (
+                <p>提交账户：{submitted.submitterAccount}</p>
+              )}
+              {submitted?.submitterPhone && (
+                <p>提交手机号：{submitted.submitterPhone}</p>
+              )}
+              {submitted?.submitterLoginProvider && (
+                <p>登录来源：{submitted.submitterLoginProvider}</p>
+              )}
+            </section>
           ) : (
             <form
               className="space-y-4"
               onSubmit={event => {
                 event.preventDefault();
-                const signatureData = captureSignature();
-                if (!evaluation.contactName.trim() || !signatureDrawn || !signatureData) return;
-                mutation.mutate({ ...evaluation, signatureData });
+                if (!evaluation.comment.trim() || mutation.isPending) return;
+                mutation.mutate(evaluation);
               }}
             >
-              <section className="space-y-3 rounded-xl border bg-muted/20 p-4">
-                <h2 className="font-semibold">基本信息</h2>
-                <p>项目名称：{query.data.projectName ?? '—'}</p>
-                <p>工单编号：{query.data.ticketNo}</p>
-                <p>项目地址：{query.data.serviceAddress ?? '—'}</p>
-                <label className="block space-y-2">
-                  <span>客户联系人 *</span>
-                  <Input
-                    required
-                    maxLength={255}
-                    placeholder="请输入联系人姓名"
-                    value={evaluation.contactName}
-                    onChange={event => setEvaluation(value => ({ ...value, contactName: event.target.value }))}
-                  />
-                </label>
-                <label className="block space-y-2">
-                  <span>联系电话</span>
-                  <Input
-                    maxLength={50}
-                    placeholder="手机号码"
-                    value={evaluation.contactPhone}
-                    onChange={event => setEvaluation(value => ({ ...value, contactPhone: event.target.value }))}
-                  />
-                </label>
-              </section>
-              <section className="space-y-3 rounded-xl border bg-muted/20 p-4">
-                <h2 className="font-semibold">调试服务评价（可选）</h2>
-                {(
-                  [
-                    ['qualityRating', '调试质量'],
-                    ['serviceRating', '调试服务星级评价'],
-                    ['efficiencyRating', '调试效率星级评价'],
-                  ] as const
-                ).map(([key, label]) => (
-                  <label key={key} className="block space-y-1">
-                    <span>
-                      {label} {evaluation[key] ? `${evaluation[key]} 星` : '未选择'}
-                    </span>
-                    <span className="flex gap-2" role="radiogroup" aria-label={label}>
+              <section className="divide-y divide-border rounded-xl border bg-background text-sm">
+                <div className="flex items-center justify-between gap-3 px-4 py-3">
+                  <span>是否已解决</span>
+                  <span
+                    className="flex items-center gap-4"
+                    role="radiogroup"
+                    aria-label="是否已解决"
+                  >
+                    {(['已解决', '未解决'] as const).map(option => (
+                      <button
+                        key={option}
+                        type="button"
+                        role="radio"
+                        aria-checked={evaluation.resolved === option}
+                        className="flex items-center gap-1.5"
+                        onClick={() =>
+                          setEvaluation(value => ({ ...value, resolved: option }))
+                        }
+                      >
+                        {evaluation.resolved === option ? (
+                          <CheckCircle2 className="size-5 text-primary" aria-hidden />
+                        ) : (
+                          <Circle
+                            className="size-5 text-muted-foreground"
+                            aria-hidden
+                          />
+                        )}
+                        <span>{option}</span>
+                      </button>
+                    ))}
+                  </span>
+                </div>
+                {RATING_FIELDS.map(([key, label]) => (
+                  <div
+                    key={key}
+                    className="flex items-center justify-between gap-3 px-4 py-3"
+                  >
+                    <span>{label}</span>
+                    <span
+                      className="flex items-center gap-1"
+                      role="radiogroup"
+                      aria-label={label}
+                    >
                       {[1, 2, 3, 4, 5].map(rating => (
                         <button
                           key={rating}
                           type="button"
-                          className="text-3xl leading-none"
-                          aria-label={`${rating}星`}
-                          aria-pressed={evaluation[key] === rating}
+                          role="radio"
+                          aria-checked={(evaluation[key] ?? 0) === rating}
+                          aria-label={`${label} ${rating} 星`}
+                          className="p-1"
                           onClick={() => setRating(key, rating)}
                         >
-                          {evaluation[key] !== null && rating <= evaluation[key] ? '★' : '☆'}
+                          <Star
+                            className={
+                              (evaluation[key] ?? 0) >= rating
+                                ? 'size-6 fill-amber-400 text-amber-400'
+                                : 'size-6 text-muted-foreground'
+                            }
+                            aria-hidden
+                          />
                         </button>
                       ))}
                     </span>
-                  </label>
+                  </div>
                 ))}
-              </section>
-              <label className="block space-y-2">
-                <span>评价意见（选填）</span>
-                <Textarea
-                  aria-label="评价意见"
-                  maxLength={4000}
-                  disabled={mutation.isPending}
-                  value={evaluation.comment}
-                  onChange={event => setEvaluation(value => ({ ...value, comment: event.target.value }))}
-                />
-              </label>
-              <label className="block space-y-2">
-                <span>其他想要反馈或说明的情况（可选）</span>
-                <Textarea
-                  maxLength={4000}
-                  disabled={mutation.isPending}
-                  value={evaluation.additionalComment}
-                  onChange={event => setEvaluation(value => ({ ...value, additionalComment: event.target.value }))}
-                />
-              </label>
-              <label className="block space-y-2">
-                <span>验收人电子签名 *</span>
-                <canvas
-                  ref={signatureCanvas}
-                  width={600}
-                  height={220}
-                  className="h-44 w-full touch-none rounded-lg border border-dashed bg-white"
-                  onPointerDown={event => {
-                    drawing.current = true;
-                    setSignatureDrawn(true);
-                    event.currentTarget.setPointerCapture(event.pointerId);
-                    const box = event.currentTarget.getBoundingClientRect(),
-                      ctx = event.currentTarget.getContext('2d');
-                    ctx?.beginPath();
-                    ctx?.moveTo(
-                      ((event.clientX - box.left) * event.currentTarget.width) / box.width,
-                      ((event.clientY - box.top) * event.currentTarget.height) / box.height,
-                    );
-                  }}
-                  onPointerMove={event => {
-                    if (!drawing.current) return;
-                    const box = event.currentTarget.getBoundingClientRect(),
-                      ctx = event.currentTarget.getContext('2d');
-                    if (ctx) {
-                      ctx.lineWidth = 3;
-                      ctx.strokeStyle = '#172b4d';
-                      ctx.lineTo(
-                        ((event.clientX - box.left) * event.currentTarget.width) / box.width,
-                        ((event.clientY - box.top) * event.currentTarget.height) / box.height,
-                      );
-                      ctx.stroke();
+                <label className="block px-4 py-3">
+                  <span>
+                    <span className="mr-0.5 text-destructive">*</span>评价说明
+                  </span>
+                  <Textarea
+                    required
+                    aria-label="评价说明"
+                    className="mt-2 min-h-24"
+                    placeholder="请输入评价说明"
+                    maxLength={4000}
+                    disabled={mutation.isPending}
+                    value={evaluation.comment}
+                    onChange={event =>
+                      setEvaluation(value => ({
+                        ...value,
+                        comment: event.target.value,
+                      }))
                     }
-                  }}
-                  onPointerUp={() => {
-                    drawing.current = false;
-                  }}
-                  onPointerCancel={() => {
-                    drawing.current = false;
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    signatureCanvas.current?.getContext('2d')?.clearRect(0, 0, 600, 220);
-                    setSignatureDrawn(false);
-                  }}
-                >
-                  清除签名
-                </Button>
-              </label>
-              <label className="block space-y-2">
-                <span>验收日期 *</span>
-                <Input
-                  type="date"
-                  required
-                  value={evaluation.evaluationDate}
-                  onChange={event => setEvaluation(value => ({ ...value, evaluationDate: event.target.value }))}
-                />
-              </label>
-              <Button type="submit" disabled={mutation.isPending || !evaluation.contactName.trim()}>
-                {mutation.isPending ? '正在提交…' : '确认并提交客户评价'}
+                  />
+                </label>
+                <div className="flex items-center justify-between gap-3 px-4 py-3">
+                  <span>签名</span>
+                  <button
+                    type="button"
+                    className="text-primary"
+                    onClick={() => {
+                      setSignatureDrawn(false);
+                      setSignOpen(true);
+                    }}
+                  >
+                    {evaluation.signatureData ? '已签名，点击重签' : '点击签名'}
+                  </button>
+                </div>
+              </section>
+              {mutation.isError ? (
+                <p className="text-sm text-destructive">
+                  {getErrorMessage(mutation.error, '提交失败，请重试')}
+                </p>
+              ) : null}
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={mutation.isPending || !evaluation.comment.trim()}
+              >
+                {mutation.isPending ? '正在提交…' : '提交'}
               </Button>
             </form>
           )}
         </>
       ) : (
-        <p className="text-sm text-destructive">{getErrorMessage(query.error, '调试客户评价链接不可用')}</p>
+        <p className="text-sm text-destructive">
+          {getErrorMessage(query.error, '调试客户评价链接不可用')}
+        </p>
       )}
-      {mutation.isError ? (
-        <p className="text-sm text-destructive">{getErrorMessage(mutation.error, '提交失败，请重试')}</p>
-      ) : null}
+      <Dialog open={signOpen} onOpenChange={setSignOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>手写签名</DialogTitle>
+          </DialogHeader>
+          <canvas
+            ref={signatureCanvas}
+            width={600}
+            height={220}
+            aria-label="手写签名"
+            className="h-44 w-full touch-none rounded-lg border border-dashed bg-white"
+            onPointerDown={event => {
+              drawing.current = true;
+              setSignatureDrawn(true);
+              event.currentTarget.setPointerCapture(event.pointerId);
+              const box = event.currentTarget.getBoundingClientRect(),
+                ctx = event.currentTarget.getContext('2d');
+              ctx?.beginPath();
+              ctx?.moveTo(
+                ((event.clientX - box.left) * event.currentTarget.width) / box.width,
+                ((event.clientY - box.top) * event.currentTarget.height) / box.height,
+              );
+            }}
+            onPointerMove={event => {
+              if (!drawing.current) return;
+              const box = event.currentTarget.getBoundingClientRect(),
+                ctx = event.currentTarget.getContext('2d');
+              if (ctx) {
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#172b4d';
+                ctx.lineTo(
+                  ((event.clientX - box.left) * event.currentTarget.width) /
+                    box.width,
+                  ((event.clientY - box.top) * event.currentTarget.height) /
+                    box.height,
+                );
+                ctx.stroke();
+              }
+            }}
+            onPointerUp={() => {
+              drawing.current = false;
+            }}
+            onPointerCancel={() => {
+              drawing.current = false;
+            }}
+          />
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="flex-1"
+              onClick={clearSignature}
+            >
+              清除
+            </Button>
+            <Button
+              type="button"
+              className="flex-1"
+              disabled={!signatureDrawn}
+              onClick={confirmSignature}
+            >
+              确认签名
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }
