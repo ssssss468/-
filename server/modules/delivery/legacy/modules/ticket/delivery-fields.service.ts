@@ -67,7 +67,7 @@ import {
 } from '../../database/schema';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { describeContractSourceChanges, describeDeliveryChanges } from './delivery-change-log';
-import { buildTicketAudit } from '@shared/delivery-source/ticket-audit';
+import { buildTicketAudit, buildTransitionChanges } from '@shared/delivery-source/ticket-audit';
 import { serviceAddressChanged, validateAddressSource, validateServiceAddress } from './amap-geocode';
 
 type SubsystemRow = typeof serviceSubsystem.$inferSelect;
@@ -790,6 +790,8 @@ export class DeliveryFieldsService {
         constructionStaffId: body.constructionStaffId,
         status: 'pending_construction',
         revision: nextRevision,
+        summary: '施工派单结果回填，施工节点进入待施工',
+        changes: buildTransitionChanges(row, { status: 'pending_construction' }, 'delivery'),
       }),
     });
     await this.debugNotifications?.queueCurrent(id, row.createdBy || '');

@@ -46,7 +46,7 @@ import { debugPreparationMissing, isDebugPreparationComplete, isExternalDebugSta
 import { DebugReadinessService } from './debug-readiness.service';
 import { staffForEmployee } from '../employee-auth/employee-actor';
 import { hasDebugExecution } from './debug-readiness.service';
-import { buildTicketAudit, type TicketAuditChange } from '@shared/delivery-source/ticket-audit';
+import { buildTicketAudit, buildTransitionChanges, type TicketAuditChange } from '@shared/delivery-source/ticket-audit';
 import { buildDeliveryFieldChanges } from './legacy/modules/ticket/delivery-change-log';
 const CONFIG = 'delivery-project-associator',
   key = (id: string) => 'delivery-project-association:' + id;
@@ -385,6 +385,21 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     if (!job.gridId)
       throw new ConflictException('服务地址未匹配到网格，请联系管理员核实关联待办');
     return { row, job, gridId: job.gridId };
+  }
+  /** 新建关联档案授权：网格准备期沿用网格待办校验；其余关联流程按待办与工单授权且不限网格。 */
+  async archiveCreationContext(id: string, user: string, roles: string[] = []) {
+    const job = await this.job(id);
+    if (job.mode === 'grid-preparation')
+      return { ...(await this.authorizeGridTask(id, user, roles)), gridScoped: true };
+    const [row] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    if (!row || row.ticketType !== 'delivery' || ['cancelled', 'completed', 'closed'].includes(row.status))
+      throw new ConflictException('工单当前不可办理项目关联');
+    await this.allow(job, user, roles, row);
+    if (job.state !== 'pending')
+      throw new ConflictException(job.state === 'complete' ? '工单已关联项目，不能继续新建项目' : '关联任务已结束，不能继续办理');
+    if (row.projectId)
+      throw new ConflictException('工单已关联项目，不能继续新建项目');
+    return { row, job, gridId: undefined as string | undefined, gridScoped: false };
   }
   async gridReferences(id: string, user: string, roles: string[] = []) {
     const context = await this.authorizeGridTask(id, user, roles);
@@ -1068,9 +1083,18 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
             .where(inArray(staff.id, completeStaffIds)))
             .map((person: { id: string; name: string }) => [person.id, person.name]))
         : {};
+      const completeTransition = buildTransitionChanges(
+        { status: r.status, currentNode: r.currentNode },
+        {
+          status: alreadyInNode ? r.status : status,
+          currentNode: alreadyInNode ? r.currentNode : node,
+        },
+        'delivery',
+      );
       const completeChanges: TicketAuditChange[] = [
         { field: '项目名称', before: '未关联', after: text(f['项目名称']) },
         ...buildDeliveryFieldChanges(values, nextFields, completeStaffNames),
+        ...completeTransition,
       ];
       await tx
         .update(ticket)

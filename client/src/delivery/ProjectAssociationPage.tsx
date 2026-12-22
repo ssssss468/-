@@ -520,23 +520,18 @@ export default function ProjectAssociationPage() {
                 )}
                 {projectEditable && (
                 <div className="flex flex-wrap gap-2 pt-1">
-                  {q.data.gridAssociation ? (
-                    <Button variant="outline" size="sm" disabled={busy || creating !== null}
-                      onClick={() => setCreating('project')}>新建项目</Button>
-                  ) : <Button asChild variant="outline" size="sm">
-                    <Link to="/projects" target="_blank" rel="noreferrer">
-                      新建项目
-                    </Link>
-                  </Button>}
+                  <Button variant="outline" size="sm" disabled={busy || creating !== null}
+                    onClick={() => setCreating('project')}>新建项目</Button>
                   <Button variant="outline" size="sm" onClick={() => void list.refetch()}>
                     <RefreshCw className="mr-1 h-3.5 w-3.5" />
                     刷新
                   </Button>
                 </div>
                 )}
-                {projectEditable && q.data.gridAssociation && creating === 'project' && (
+                {projectEditable && creating === 'project' && (
                   <GridAssociationCreate key={`project-${id}`} ticketId={id!} revision={q.data.revision}
                     kind="project" serviceAddress={detail.data?.serviceAddress}
+                    gridScoped={q.data.gridAssociation === true}
                     onCancel={() => setCreating(null)} onCreated={record => {
                       chosen.current = true;
                       setChoice(record);

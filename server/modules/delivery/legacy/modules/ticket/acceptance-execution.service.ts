@@ -11,6 +11,7 @@ import { readContractDeliverySource, readDeliveryFieldValues, type DeliveryField
 import { gridManagerId } from './grid-manager';
 import type { TicketRow } from './ticket-support.service';
 import { mapConcurrent } from '../../../map-concurrent';
+import { buildTicketAudit, buildTransitionChanges } from '@shared/delivery-source/ticket-audit';
 
 const ONLINE_ASSIGNEE='1879439246345450';
 const prefix='delivery-acceptance-task:',key=(id:string)=>prefix+id;
@@ -172,7 +173,9 @@ export class AcceptanceExecutionService {
         if(!updated.length)throw new ConflictException('工单已流转或资料已更新，请刷新');
         await tx.insert(sysParam).values({paramKey:key(id),paramValue:JSON.stringify(job),createdBy:user}).onConflictDoNothing();
         await this.managerNotifications.progress(tx,{...row,deliveryRevision:doc.revision+1},'acceptance-completed',completedNow?'验收资料已提交，验收路线已完成。':'验收资料已提前提交，待流程到达验收节点后完成。',user);
-        await tx.insert(ticketLog).values({ticketId:id,operator:user,action:'delivery_acceptance_submit',content:completedNow?'验收资料提交成功，验收节点已完成':'验收资料已提交，待流程到达验收节点后完成'});
+        const submitText=completedNow?'验收资料提交成功，验收节点已完成':'验收资料已提交，待流程到达验收节点后完成';
+        const submitChanges=completedNow?buildTransitionChanges(row,{status:'completed'},'delivery'):[];
+        await tx.insert(ticketLog).values({ticketId:id,operator:user,action:'delivery_acceptance_submit',content:submitChanges.length?buildTicketAudit(submitText,submitChanges):submitText});
       });
       await this.managerNotifications.deliver(id);
       return this.get(id,user);
@@ -196,8 +199,10 @@ export class AcceptanceExecutionService {
       if(!saved.length)throw new ConflictException('验收任务已更新，请刷新');
       if(body.action==='submit')await this.managerNotifications.progress(tx,{...row,deliveryRevision:doc.revision+1},'acceptance-completed',completedNow?'验收资料已提交，验收路线已完成。':'验收资料已提前提交，待流程到达验收节点后完成。',user);
       else await this.managerNotifications.progress(tx,{...row,deliveryRevision:doc.revision+1},'acceptance-draft-saved','验收资料已暂存，尚未提交。',user);
+      const submitText=body.action==='submit'?(completedNow?'验收资料提交成功，验收节点已完成':'验收资料已提交，待流程到达验收节点后完成'):'保存验收资料（未提交，不推进节点）';
+      const submitChanges=body.action==='submit'&&completedNow?buildTransitionChanges(row,{status:'completed'},'delivery'):[];
       await tx.insert(ticketLog).values({ticketId:id,operator:user,action:'delivery_acceptance_'+body.action,
-        content:body.action==='submit'?(completedNow?'验收资料提交成功，验收节点已完成':'验收资料已提交，待流程到达验收节点后完成'):'保存验收资料（未提交，不推进节点）'});
+        content:submitChanges.length?buildTicketAudit(submitText,submitChanges):submitText});
     });
     await this.managerNotifications.deliver(id);
     return this.get(id,user);

@@ -23,7 +23,7 @@ import { device,serviceProject,staff,ticket,ticketExecRecord,ticketLog } from '.
 import { TicketSupportService,type TicketRow } from './ticket-support.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import {resolveCheckinAddress} from './amap-checkin-address';
-import { buildTicketAudit } from '@shared/delivery-source/ticket-audit';
+import { buildTicketAudit, buildTransitionChanges } from '@shared/delivery-source/ticket-audit';
 import {debuggingInspectionContext} from './debugging-inspection-context';
 import {mobileWorkInfo,mobileWorkStaffIds} from './mobile-work.info';
 import { DebugReadinessService } from '../../../debug-readiness.service';
@@ -261,7 +261,9 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    if(acceptancePlan)await this.acceptance!.enqueue(tx,row.id,acceptancePlan,userId);
    if(patch.status==='pending_internal_acceptance'||(action==='customer'&&row.currentNode==='debugging'&&!!state.receiptAt&&!!state.reviewRequired&&state.reviewResult!=='approved'))await this.reviews?.enqueue(tx,row,'submit');
    if(row.status==='pending_internal_acceptance'&&state.reviewResult==='returned'&&patch.status==='pending_debugging')await this.reviews?.enqueue(tx,row,'reject',state.reviewNote);
-   await tx.insert(ticketLog).values({ticketId:row.id,action:'debugging_'+action,content:DEBUG_ACTION_LABELS[action]+(action==='review'?'：'+state.reviewNote:''),operator:userId});
+   const actionContent=DEBUG_ACTION_LABELS[action]+(action==='review'?'：'+state.reviewNote:'');
+   const transition=buildTransitionChanges(row,patch,'delivery');
+   await tx.insert(ticketLog).values({ticketId:row.id,action:'debugging_'+action,content:transition.length?buildTicketAudit(actionContent,transition):actionContent,operator:userId});
   });
   if(acceptancePlan)await this.acceptance!.notify(row.id);
   if(managerNotice)await this.managerNotifications?.deliver(row.id);

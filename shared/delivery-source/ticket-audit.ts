@@ -1,3 +1,10 @@
+import {
+  DELIVERY_NODE_LABELS,
+  getTicketStatusLabel,
+  type DeliveryNode,
+  type TicketType,
+} from './api.interface';
+
 export interface TicketAuditChange {
   field: string;
   before: string;
@@ -7,6 +14,39 @@ export interface TicketAuditChange {
 export interface TicketAuditContent {
   summary: string;
   changes: TicketAuditChange[];
+}
+
+export function buildTransitionChanges(
+  before: { status?: string | null; currentNode?: string | null },
+  after: { status?: string | null; currentNode?: string | null },
+  ticketType?: TicketType | null,
+): TicketAuditChange[] {
+  const nextStatus = after.status !== undefined ? after.status : before.status;
+  const nextNode = after.currentNode !== undefined ? after.currentNode : before.currentNode;
+  const changes: TicketAuditChange[] = [];
+  const statusText = (status: string | null | undefined, node: string | null | undefined): string =>
+    status
+      ? getTicketStatusLabel(
+          status,
+          ticketType ?? undefined,
+          (node ?? null) as DeliveryNode | null,
+        )
+      : '未开始';
+  const nodeText = (node: string | null | undefined): string =>
+    node ? (DELIVERY_NODE_LABELS[node as DeliveryNode] ?? node) : '未开始';
+  if ((before.status ?? '') !== (nextStatus ?? ''))
+    changes.push({
+      field: '工单状态',
+      before: statusText(before.status, before.currentNode),
+      after: statusText(nextStatus, nextNode),
+    });
+  if ((before.currentNode ?? '') !== (nextNode ?? ''))
+    changes.push({
+      field: '当前节点',
+      before: nodeText(before.currentNode),
+      after: nodeText(nextNode),
+    });
+  return changes;
 }
 
 export function buildTicketAudit(summary: string, changes: TicketAuditChange[]): string {

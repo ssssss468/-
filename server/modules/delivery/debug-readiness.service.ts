@@ -8,6 +8,7 @@ import { DEBUG_PREPARATION_LABELS } from './debug-preparation';
 import { LICENSE_PARK_CODE_WIDGET, LICENSE_EXTENSION_PARK_CODE_WIDGET } from '@shared/delivery-source/license-parkcode-backfill';
 import { BaseRepository } from '../service-center/base.repository';
 import { ids, text } from '../service-center/base-value';
+import { buildTicketAudit, buildTransitionChanges } from '@shared/delivery-source/ticket-audit';
 import { licenseApply, serviceProject, ticket, ticketExecRecord, ticketLog } from './legacy/database/schema';
 
 type TicketRow = typeof ticket.$inferSelect;
@@ -175,9 +176,11 @@ export class DebugReadinessService implements OnModuleInit, OnModuleDestroy {
       }).where(and(eq(ticket.id, id), eq(ticket.currentNode, 'debugging'), eq(ticket.status, row.status),
         sql`COALESCE(${ticket.deliveryRevision},0) = ${row.deliveryRevision ?? 0}`)).returning({ id: ticket.id });
       if (!updated.length) return;
+      const readinessText = confirmed.ready ? '软件授权审批通过且正式ParkCode回填成功，进入待调试' : confirmed.reason;
+      const readinessTransition = buildTransitionChanges(current, { status: confirmed.status }, 'delivery');
       await transaction.insert(ticketLog).values({
         ticketId: id, action: 'debug_readiness', operator: null,
-        content: confirmed.ready ? '软件授权审批通过且正式ParkCode回填成功，进入待调试' : confirmed.reason,
+        content: readinessTransition.length ? buildTicketAudit(readinessText, readinessTransition) : readinessText,
       });
     });
   }
