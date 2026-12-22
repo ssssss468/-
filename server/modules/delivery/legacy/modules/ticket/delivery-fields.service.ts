@@ -31,6 +31,8 @@ import {
   editableDeliveryFieldValuesSchema,
   readContractDeliverySource,
   readDeliveryFieldValues,
+  resolveConstructionBriefingFiles,
+  resolveDebugBriefingFiles,
   type ContractDeliverySource,
   type DeliveryFieldDocument,
   type DeliveryFieldValues,
@@ -53,6 +55,7 @@ import { INTERNAL_STAFF_TYPES } from './ticket-create-access';
 import { isExternalDebugTicketById } from './external-debug-ticket';
 import { DeliveryBaseReader } from '../../../base-reader.service';
 import { isExternalDebugStaff } from '../../../debug-preparation';
+import { briefingFilesFor } from '../../../briefing-files.config';
 import { text as baseText } from '../../../../service-center/base-value';
 import {
   contract,
@@ -496,11 +499,6 @@ export class DeliveryFieldsService {
 
     let matchedGridId: string | null | undefined;
     let addressManager: { staffId: string | null; gridId: string | null } | undefined;
-    if (values.projectManagerStaffId !== current.values.projectManagerStaffId) {
-      if (!editable.has('projectManagerStaffId'))
-        throw new ForbiddenException('当前角色无权修改项目负责人');
-      await this.assertInternalStaff(values.projectManagerStaffId, '请选择启用中的内部人员作为项目负责人');
-    }
     const addressChanged = serviceAddressChanged(current.values, values);
     if (addressChanged) {
       if (!editable.has('serviceAddress'))
@@ -512,6 +510,8 @@ export class DeliveryFieldsService {
       values.projectManagerStaffId = manager.staffId;
       matchedGridId = manager.gridId;
       addressManager = manager;
+    } else if (values.projectManagerStaffId !== current.values.projectManagerStaffId) {
+      throw new BadRequestException('项目负责人根据服务地址自动匹配，不可手动修改');
     }
     this.assertEditableFields(editable, values, current.values);
     if (
@@ -534,15 +534,45 @@ export class DeliveryFieldsService {
       throw new ForbiddenException('当前角色无权修改施工服务商');
     if (values.assistDebugStaffId !== current.values.assistDebugStaffId && !editable.has('assistDebugStaffId'))
       throw new ForbiddenException('当前角色无权修改协助调试服务商');
-    if (
-      JSON.stringify(values.constructionProjectLists) !== JSON.stringify(current.values.constructionProjectLists) ||
-      values.constructionProjectListUrl !== current.values.constructionProjectListUrl ||
-      values.constructionProjectList !== current.values.constructionProjectList ||
-      JSON.stringify(values.debugProjectLists) !== JSON.stringify(current.values.debugProjectLists) ||
-      values.debugProjectListUrl !== current.values.debugProjectListUrl ||
-      values.debugProjectList !== current.values.debugProjectList
-    ) {
-      throw new BadRequestException('交底资料由服务商确认待办回填，不能通过普通编辑修改');
+    const constructionBriefingChanged =
+      JSON.stringify(resolveConstructionBriefingFiles(current.values)) !==
+      JSON.stringify(resolveConstructionBriefingFiles(values));
+    if (!constructionBriefingChanged) {
+      values.constructionProjectLists = current.values.constructionProjectLists;
+      values.constructionProjectList = current.values.constructionProjectList;
+      values.constructionProjectListUrl = current.values.constructionProjectListUrl;
+    } else {
+      if (!editable.has('constructionProjectLists'))
+        throw new ForbiddenException('当前角色无权修改施工交底资料');
+      const options = briefingFilesFor('construction');
+      const selected = values.constructionProjectLists.map((item) => {
+        const hit = options.find((option) => option.name === item.name);
+        if (!hit) throw new BadRequestException('施工交底资料不在可选目录中，请重新选择');
+        return { name: hit.name, url: hit.url };
+      });
+      values.constructionProjectLists = selected;
+      values.constructionProjectList = selected.map((file) => file.name).join('、').slice(0, 200);
+      values.constructionProjectListUrl = selected.length === 1 ? selected[0].url : '';
+    }
+    const debugBriefingChanged =
+      JSON.stringify(resolveDebugBriefingFiles(current.values)) !==
+      JSON.stringify(resolveDebugBriefingFiles(values));
+    if (!debugBriefingChanged) {
+      values.debugProjectLists = current.values.debugProjectLists;
+      values.debugProjectList = current.values.debugProjectList;
+      values.debugProjectListUrl = current.values.debugProjectListUrl;
+    } else {
+      if (!editable.has('debugProjectLists'))
+        throw new ForbiddenException('当前角色无权修改调试交底资料');
+      const options = briefingFilesFor('debugging');
+      const selected = values.debugProjectLists.map((item) => {
+        const hit = options.find((option) => option.name === item.name);
+        if (!hit) throw new BadRequestException('调试交底资料不在可选目录中，请重新选择');
+        return { name: hit.name, url: hit.url };
+      });
+      values.debugProjectLists = selected;
+      values.debugProjectList = selected.map((file) => file.name).join('、').slice(0, 200);
+      values.debugProjectListUrl = selected.length === 1 ? selected[0].url : '';
     }
     const changedPersonIds: string[] = [...new Set([
       values.debugStaffId !== current.values.debugStaffId ? values.debugStaffId : '',
@@ -656,17 +686,6 @@ export class DeliveryFieldsService {
         deliveryFields: row.deliveryFields,
       },
     }));
-  }
-
-  private async assertInternalStaff(staffId: string, message: string): Promise<void> {
-    if (!staffId) throw new BadRequestException(message);
-    const rows = await this.db
-      .select({ status: staff.status, staffType: staff.staffType })
-      .from(staff)
-      .where(eq(staff.id, staffId))
-      .limit(1);
-    if (!rows.length || rows[0].status !== 'active' || !INTERNAL_STAFF_TYPES.has(rows[0].staffType))
-      throw new BadRequestException(message);
   }
 
   private assertEditableFields(
