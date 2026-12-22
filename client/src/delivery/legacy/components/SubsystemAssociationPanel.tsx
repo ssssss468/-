@@ -25,6 +25,7 @@ export default function SubsystemAssociationPanel({
 }) {
   const cache = useQueryClient();
   const [pendingSubsystemId, setPendingSubsystemId] = useState('');
+  const [counts, setCounts] = useState<Record<string, string>>({});
   const [selection, setSelection] = useState<string[] | null>(null);
   const [baseRevision, setBaseRevision] = useState<number>();
   const [saving, setSaving] = useState(false);
@@ -67,8 +68,13 @@ export default function SubsystemAssociationPanel({
     setBaseRevision(previous => previous ?? doc.revision);
     setFeedback('正式子系统已创建并选中，请保存关联后回填工单。');
   }, [createdReference, createdName, doc, readOnly]);
-  const selected = selection ?? doc?.selected.map(item => item.id) ?? [];
-  const dirty = selection !== null && (!doc || !sameIds(selection, doc.selected.map(item => item.id)));
+  const pending = prepareMode && doc?.canEdit && !doc.selected.length && !doc.hasMore
+    ? doc.items.filter(item => !item.missingFields?.length).map(item => item.id) : [];
+  const selected = selection ?? (pending.length ? pending : doc?.selected.map(item => item.id) ?? []);
+  const findItem = (id: string) => doc?.selected.find(item => item.id === id) ?? doc?.items.find(item => item.id === id) ?? known.current.get(id);
+  const countFor = (id: string) => counts[id] ?? String(findItem(id)?.channelCount ?? '');
+  const changed = selected.some(id => countFor(id) !== String(findItem(id)?.channelCount ?? ''));
+  const dirty = changed || !sameIds(selected, doc?.selected.map(item => item.id) ?? []);
   useExecutionGuard(dirty, saving, onGuardChange);
   const editable = Boolean(doc?.canEdit) && !readOnly;
   const locked = !editable || saving || disabled || query.isFetching || query.isError;
@@ -93,16 +99,24 @@ export default function SubsystemAssociationPanel({
   }
   async function save() {
     if (sending.current || locked || !dirty || !selected.length || conflict || !doc) return;
+    const entries = selected.map(subsystemId => ({ subsystemId, channelCount: countFor(subsystemId) === '' ? null : Number(countFor(subsystemId)) }));
+    for (const entry of entries) {
+      const item = findItem(entry.subsystemId);
+      if (entry.channelCount === null ? (item?.softwareSystem || item?.productType) === '停车收费系统' :
+        !Number.isInteger(entry.channelCount) || entry.channelCount < 1 || entry.channelCount > 1000) {
+        setSaveError((item?.name || '子系统') + '：请填写有效通道数（1–1000）'); return;
+      }
+    }
     sending.current = true;
     setSaving(true); setFeedback(''); setSaveError('');
     try {
       const updated = (await http.put<SubsystemAssociationDocument>(endpoint, {
-        revision: baseRevision ?? doc.revision, subsystemIds: selected,
+        revision: baseRevision ?? doc.revision, subsystemIds: selected, counts: entries,
       })).data;
       await cache.cancelQueries({ queryKey: ['subsystem-association', ticketId] });
       cache.setQueryData(['subsystem-association', ticketId, '', undefined], updated);
       setPendingSubsystemId('');
-      setSelection(null); setBaseRevision(undefined); setConflict(false);
+      setCounts({}); setSelection(null); setBaseRevision(undefined); setConflict(false);
       setFeedback(prepareMode ? '子系统关联与正式 ParkCode 已回填工单详情。' : '子系统关联与正式 ParkCode 已保存，可继续原调试流程。');
       const refreshed = await refreshRelated();
       if (refreshed.some(result => result.status === 'rejected')) {
@@ -122,7 +136,7 @@ export default function SubsystemAssociationPanel({
   return <section aria-label="子系统关联" className="min-w-0 space-y-4 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
     <h3 className="font-semibold">关联子系统</h3>
     <p className="text-sm text-muted-foreground">{prepareMode
-      ? '可创建当前关联项目的子系统，或从下拉列表选择该项目已有子系统。保存后，子系统和正式 ParkCode 会回填到工单详情。'
+      ? '请核对关联子系统和通道数。停车收费系统必填，保存后仅用于本工单的设备调试。'
       : '下拉列表仅展示当前关联项目已有的正式子系统。选择后需保存才会生效，本页不修改子系统档案。'}</p>
     {query.isLoading && <p role="status">正在查询子系统资料…</p>}
     {query.isError && <div role="alert" className="space-y-2 text-sm">
@@ -166,12 +180,20 @@ export default function SubsystemAssociationPanel({
         </div>
       </>}
       <div className="space-y-2">
-        <p className="text-sm font-medium">{editable ? '待保存关联' : '已保存关联'}（{selected.length}）</p>
+        <p className="text-sm font-medium">{dirty ? '待保存关联' : '已保存关联'}（{selected.length}）</p>
         {!selected.length && <p className="text-sm text-muted-foreground">尚未关联子系统。</p>}
         {selected.map(id => {
           const item = doc.selected.find(value => value.id === id) ?? doc.items.find(value => value.id === id) ?? known.current.get(id);
           return <div key={id} className="flex min-w-0 items-start justify-between gap-3 rounded-lg border p-3">
-            {item ? describe(item) : <span className="text-sm">{id}</span>}
+            <div className="min-w-0 flex-1 space-y-2">
+              {item ? describe(item) : <span className="text-sm">{id}</span>}
+              <label className="block text-sm font-medium">通道数{(item?.softwareSystem || item?.productType) === '停车收费系统' ? ' *' : '（选填）'}
+                {editable ? <input className="mt-1 block h-10 w-full rounded-md border px-3" type="number" min={1} max={1000} inputMode="numeric" disabled={locked} value={countFor(id)} onChange={event => {
+                  setCounts({ ...counts, [id]: event.target.value }); setBaseRevision(revision => revision ?? doc.revision);
+                  setFeedback(''); setSaveError('');
+                }} /> : '　' + (countFor(id) || '未填写')}
+              </label>
+            </div>
             {editable && <Button type="button" variant="outline" className="shrink-0" disabled={locked} onClick={() => {
               setSelection(selected.filter(value => value !== id));
               setBaseRevision(revision => revision ?? doc.revision); setFeedback('');
@@ -196,8 +218,8 @@ export default function SubsystemAssociationPanel({
         {dirty && !selected.length && <p className="text-sm text-amber-700">关联不能清空，请至少选择一项正式子系统。</p>}
       </>}
     </>}
-    {selection !== null && <Button variant="outline" disabled={saving || disabled} onClick={() => {
-      setSelection(null); setBaseRevision(undefined); setConflict(false); setFeedback(''); setSaveError('');
+    {(selection !== null || changed) && <Button variant="outline" disabled={saving || disabled} onClick={() => {
+      setCounts({}); setSelection(null); setBaseRevision(undefined); setConflict(false); setFeedback(''); setSaveError('');
     }}>取消未保存选择</Button>}
     {feedback && <p role="status" className="text-sm text-emerald-700">{feedback}</p>}
     {saveError && <p role="alert" className="text-sm text-destructive">{saveError}</p>}

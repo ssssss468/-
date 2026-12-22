@@ -1,3 +1,4 @@
+import { deviceGroups } from '@shared/delivery-source/device-channels';
 import { employeeStaffId, staffForEmployee } from '../../../../employee-auth/employee-actor';
 import { getAssistWork, saveAssistWork } from './assist-work-hours';
 import { subsystemIdentity } from '@shared/subsystem-display';
@@ -85,7 +86,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
  const templateChanges=applyDeviceTemplateView(fields,state);
  const assistHours=manager||assistant ? await this.readHours(id,manager?undefined:actor!.id) : undefined;
  const readiness=await this.readinessService?.inspect(row);
- return {templateChanges,readiness,assistHours,assistHoursStaffId:assistant?actor!.id:undefined,makeupStaffId:assignedActor?actor!.id:undefined,saves,ticketId:id,revision:row.deliveryRevision??0,status:row.currentNode==='acceptance'?'completed':parallelConstruction&&!state.receiptAt?(fields.values.subsystemIds.length?'pending_debugging':'pending_subsystem'):readiness&&!readiness.protected?readiness.status:row.status,currentNode:row.currentNode,state,canEdit,parallelConstruction,inspectionContext,fields:manager?fields:{ticketId:id,revision:fields.revision,contractId:null,contractNo:null,projectId:fields.projectId,projectName:fields.projectName,projectAddress:fields.projectAddress,projectManagerName:null,erpOrderNo:null,needConstruction:null,debugMode:fields.debugMode,surveyTicketNo:null,materialRows:[],surveyAttachments:fields.surveyAttachments.map(({name,url})=>({name,url})),source:contractDeliverySourceSchema.parse({acceptanceRequirement:fields.source.acceptanceRequirement}),values:deliveryFieldValuesSchema.parse({debugStaffId:fields.values.debugStaffId,subsystemIds:fields.values.subsystemIds,operatorInfo:fields.values.operatorInfo}),subsystems:fields.subsystems.map(s=>({...s,contractId:''})),missingFields:[],providerStaffNames:{constructionStaffName:null,debugStaffName:null,assistDebugStaffName:null,constructionTeamName:null,constructionContactPhone:null,debugTeamName:null,debugContactPhone:null,debugExternal:false},constructionTransferState:{canTransfer:false,reason:'请通过工单信息办理施工转派'}}};}
+ return {templateChanges,readiness,assistHours,assistHoursStaffId:assistant?actor!.id:undefined,makeupStaffId:assignedActor?actor!.id:undefined,saves,ticketId:id,revision:row.deliveryRevision??0,status:row.currentNode==='acceptance'?'completed':parallelConstruction&&!state.receiptAt?(fields.values.subsystemIds.length?'pending_debugging':'pending_subsystem'):readiness&&!readiness.protected?readiness.status:row.status,currentNode:row.currentNode,state,canEdit,parallelConstruction,inspectionContext,fields:manager?fields:{ticketId:id,revision:fields.revision,contractId:null,contractNo:null,projectId:fields.projectId,projectName:fields.projectName,projectAddress:fields.projectAddress,projectManagerName:null,erpOrderNo:null,needConstruction:null,debugMode:fields.debugMode,surveyTicketNo:null,materialRows:[],surveyAttachments:fields.surveyAttachments.map(({name,url})=>({name,url})),source:contractDeliverySourceSchema.parse({acceptanceRequirement:fields.source.acceptanceRequirement}),values:deliveryFieldValuesSchema.parse({debugStaffId:fields.values.debugStaffId,subsystemIds:fields.values.subsystemIds,subsystemCounts:fields.values.subsystemCounts,operatorInfo:fields.values.operatorInfo}),subsystems:fields.subsystems.map(s=>({...s,contractId:''})),missingFields:[],providerStaffNames:{constructionStaffName:null,debugStaffName:null,assistDebugStaffName:null,constructionTeamName:null,constructionContactPhone:null,debugTeamName:null,debugContactPhone:null,debugExternal:false},constructionTransferState:{canTransfer:false,reason:'请通过工单信息办理施工转派'}}};}
  /** 当前调试服务商填写工单运营方；独立于调试草稿与正式执行门槛，普通整单编辑不得覆盖。 */
  async saveOperatorInfo(id:string,input:unknown,userId:string){
   const parsed=operatorInfoInput.safeParse(input);
@@ -363,7 +364,8 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    active.checkout=await locate(cmd);active.outAt=now;active.outFile=cmd.file;state.departedAt=null;
   }else{
    if(!preparationSave&&(!active||active.outAt))throw new BadRequestException('请先调试签到，暂存签退后需再次签到');
-   const allowed=new Set([...Object.keys(DEBUGGING_VALUE_FIELDS),...doc.fields.values.subsystemIds.map(v=>'subsystem:'+v)]);
+   const groups=doc.fields.subsystems.flatMap(deviceGroups);
+   const allowed=new Set([...Object.keys(DEBUGGING_VALUE_FIELDS),...groups.map(g=>g.valueKey).filter(Boolean),...doc.fields.values.subsystemIds.map(v=>'subsystem:'+v)]);
    if(Object.keys(cmd.draft.values).some(k=>!allowed.has(k)))throw new BadRequestException('调试字段与当前工单不符');
    if(JSON.stringify(cmd.draft.files.constructionInspection??[])!==JSON.stringify(state.draft.files.constructionInspection??[]))throw new BadRequestException('施工检查清单自动引用施工资料，不可上传或修改');
    const photos=cmd.draft.files.constructionConfirmation??[];
@@ -382,7 +384,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
      paths.add(photo.filePath);urls.add(url);
     }
    }
-   const fileKeys=new Set(['constructionConfirmation','constructionInspection','debugInspection','training','acceptance',...doc.fields.subsystems.flatMap(s=>subsystemPhotoRules(s).rules.map(r=>'sub:'+s.id+':'+r.key))]);
+   const fileKeys=new Set(['constructionConfirmation','constructionInspection','debugInspection','training','acceptance',...groups.flatMap(g=>g.photos.map(r=>r.fileKey))]);
    for(const [key,files] of legacyDeviceFiles(state.draft,doc.fields.subsystems,fileKeys)){
     if(JSON.stringify(cmd.draft.files[key]??[])!==JSON.stringify(files))throw new BadRequestException('旧模板附件须保留原记录，请刷新核对');
     fileKeys.add(key);
@@ -420,7 +422,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   const nextStatus={status:cmd.action==='receipt'?'pending_customer_acceptance':doc.fields.values.subsystemIds.length?'pending_debugging':'pending_subsystem'};await this.persist(row,state,userId,actor?.id??null,cmd.action,parallelConstruction?{}:['depart','sign','temporary'].includes(cmd.action)?{}:nextStatus);return this.get(id,userId,manager);
  }
  private file(id:string,path:string){if(!path.startsWith('debugging/'+id+'/'))throw new BadRequestException('附件必须上传到当前工单');}
- private photoErrors(doc:DebuggingDocument,state:DebuggingState){const missing=debuggingPhotoErrors(state.draft,doc.fields.subsystems);if(missing.length)throw new BadRequestException('影像数量不符合要求：'+missing.join('；'));}
+ private photoErrors(doc:DebuggingDocument,state:DebuggingState){const missing=debuggingPhotoErrors(state.draft,doc.fields.subsystems);if(missing.length)throw new BadRequestException('设备调试资料未完成：'+missing.join('；'));}
  private next(doc:DebuggingDocument):Partial<typeof ticket.$inferInsert>{return {currentNode:'acceptance',status:['offline_ours','none'].includes(doc.fields.source.acceptanceRequirement??'')?'completed':'pending_acceptance',...(['offline_ours','none'].includes(doc.fields.source.acceptanceRequirement??'')?{closedAt:new Date()}:{} )};}
  async reviewInfo(id:string,user:string,roles?:string[]){
   if(!this.reviews)throw new ForbiddenException('调试审核未配置');

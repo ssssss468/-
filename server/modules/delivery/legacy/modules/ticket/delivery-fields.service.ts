@@ -244,7 +244,8 @@ export class DeliveryFieldsService {
         row,
         values.constructionStaffId,
       ),
-      subsystems: selected,
+      subsystems: selected.map(item => ({ ...item, channelCount:
+        values.subsystemCounts.find(c => c.subsystemId === item.id)?.channelCount ?? null })),
       missingFields: [],
     };
     doc.missingFields = this.missing(doc);
