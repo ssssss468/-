@@ -139,6 +139,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const currentDeviceFileKeys=new Set(doc.fields.subsystems.flatMap(deviceGroups).flatMap(g=>g.photos.map(r=>r.fileKey)));
  const preservedTemplateFiles=Object.entries(draft.files).filter(([key])=>key.startsWith('sub:')&&!currentDeviceFileKeys.has(key)).flatMap(([,files])=>files);
  const processing = mutation.isPending || busy;
+ const canSaveDraft = !!active && !active.closedBySave && !state.pendingDeparture && !!checkoutAt;
  const canPunchExit = !readOnly && !['closed','cancelled'].includes(doc.status) && !!active && !active.closedBySave && !state.pendingDeparture && (editable || !!state.receiptAt);
  const punchStep = step === 'checkin' || step === 'return';
  const locked=!editable||processing;
@@ -214,6 +215,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
 
  const saveVisit=async(checkout=false)=>{
   if(locked||sending.current)return;
+  if(!checkout&&!canSaveDraft){toast.error('请先完成签退后再暂存');return;}
   const lastSave=doc.saves?.at(-1);
   if(checkout&&!dirty&&!summary.trim()&&lastSave?.visitId===visitIdAt(state,state.visits.length-1)&&lastSave.requestRevision===doc.revision-1){
    checkoutRevision.current=doc.revision;setCheckoutError('');setCheckoutFile(null);setCheckoutOpen(true);return;
@@ -488,8 +490,9 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   {(stale||mutation.isError)&&editable&&<Button variant="outline" onClick={async()=>{const latest=await query.refetch();if(latest.data&&!latest.isError){editRevision.current=null;pendingSave.current=null;setDraft(latest.data.state.draft);setDirty(false);mutation.reset();}}}>重新载入已保存资料</Button>}
   {editable && <footer aria-label="调试全局操作" className="sticky bottom-0 z-10 space-y-2 border-t bg-background py-3">
    {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
+   {editable && !canSaveDraft && <p className="text-sm text-muted-foreground">请先完成签退后再暂存。</p>}
    <div className="mx-auto grid w-full max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
-    <Button className="min-h-11 w-full" variant="outline" disabled={locked} onClick={()=>void saveVisit()}>暂存</Button>
+    <Button className="min-h-11 w-full" variant="outline" disabled={locked||!canSaveDraft} onClick={()=>void saveVisit()}>暂存</Button>
     <Button className="min-h-11 w-full" disabled={busy || mutation.isPending} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>
    </div>
   </footer>}

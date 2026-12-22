@@ -392,8 +392,9 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    state.done=state.done.filter(t=>debugTaskData(t,state.draft,doc.fields.source.acceptanceRequirement)===debugTaskData(t,cmd.draft,doc.fields.source.acceptanceRequirement));state.draft=cmd.draft;
    if(cmd.endVisit){
     const activeVisit=state.visits.at(-1);
-    if(activeVisit){if(!activeVisit.outAt)activeVisit.outAt=now;activeVisit.closedBySave=true;}
-    delete state.pendingDeparture;
+    if(!activeVisit||activeVisit.closedBySave||state.pendingDeparture||!pointTime(activeVisit,'checkout'))throw new BadRequestException('请先完成签退后再暂存');
+    if(!activeVisit.outAt)activeVisit.outAt=now;
+    activeVisit.closedBySave=true;
     state.departedAt=null;
    }
   }else{
