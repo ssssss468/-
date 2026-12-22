@@ -113,7 +113,7 @@
 ## 施工/调试/验收取消提交前限制与提交后锁定（2026-12-22）
 
 - 需求：提交前取消施工、调试、验收所有填写限制并行开始；提交后待审核/审核通过不可编辑，审核不通过/退回开放编辑
-- 施工 construction-execution.service.ts：command 取消预约签到/影像清单/检查清单2份等前置校验，仅 closed/cancelled 拦截；state.submittedAt/completedAt 存在即锁（审核驳回清空解锁）；审核通过后保持锁定
+- 施工 construction-execution.service.ts：command 曾取消预约签到/影像清单/检查清单2份等前置校验；**2026-12-22 已恢复选择（客户评价除外）：**提交前必填预约上门、现场签到（及真实定位）、constructionSubmitErrors（施工前影像/完工影像/检查清单），前后端同校验（前端 SubmissionFeedback 弹缺失项可跳转）；提交后推施工审核群卡（reviews.enqueue），客户评价后新推项目负责人通知 construction-customer-confirmed（已完成工单也允许发送）；state.submittedAt/completedAt 存在即锁（审核驳回清空解锁）
 - 调试 debugging-execution.service.ts：移除准备就绪 requireReady/子系统照片/任务完成/照片/施工确认表/预约与签到前置；canEdit=assignedActor&&!state.receiptAt&&非closed/cancelled；command 在非 review 路径遇 state.receiptAt 拒绝（checkout/return 回单后仍允许本单调试人员）；审核退回清 receiptAt 解锁；提前提交在施工 nextNode 按 receipt/customer/review 接续
 - 验收 acceptance-execution.service.ts：canEdit/canSubmit=指定验收人&&job.state=pending&&非closed/cancelled，任意节点可暂存/提交（无 job 时 submit 新建 complete job），提交后锁定并取消提交后再修改；submitted(id) 给施工 nextNode/调试 next 判断提前提交直接完成
 - 前端 ConstructionExecutionPanel / DebuggingExecutionPanel / AcceptanceExecutionPanel 同步移除 submit 校验与按钮禁用；锁定由后端 canEdit / submittedAt / receiptAt 驱动
