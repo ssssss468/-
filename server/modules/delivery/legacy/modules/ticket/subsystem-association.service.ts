@@ -7,6 +7,7 @@ import {
 import { z } from 'zod';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { saveSubsystemAssociationSchema, type SubsystemAssociationDocument } from '@shared/delivery-source/subsystem-association';
+import { buildTicketAudit, type TicketAuditChange } from '@shared/delivery-source/ticket-audit';
 import { staff, ticket, ticketLog, serviceProject, sysParam } from '../../database/schema';
 import { DeliveryDirectoryService } from '../../../directory.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
@@ -150,6 +151,10 @@ export class SubsystemAssociationService {
     const validated = await this.reader.validate(body.subsystemIds, context.project, current.subsystemIds);
     const legacy = await this.reader.selected(body.subsystemIds.filter(ref => !ref.startsWith('base:')), context.project?.id ?? '', context.project?.address ?? null);
     const selected = body.subsystemIds.map(ref => [...validated, ...legacy].find(item => item.id === ref)!);
+    const beforeItems = current.subsystemIds.length
+      ? await this.reader.selected(current.subsystemIds, context.project?.id ?? '', context.project?.address ?? null,
+          this.reader.projectReference(context.project, false))
+      : [];
     const counts = selected.map(item => {
       const previous = current.subsystemCounts.find(c => c.subsystemId === item.id);
       const input = body.counts?.find(c => c.subsystemId === item.id);
@@ -207,6 +212,35 @@ export class SubsystemAssociationService {
         return c.channelCount !== (old?.channelCount ?? null) ||
           c.parkingSpaceCount !== (old?.parkingSpaceCount ?? null);
       });
+      const auditChanges: TicketAuditChange[] = [];
+      const beforeNames = beforeItems.map(item => item.name || item.number || item.id);
+      const afterNames = selected.map(item => item.name || item.number || item.id);
+      if (JSON.stringify(before) !== JSON.stringify(body.subsystemIds))
+        auditChanges.push({
+          field: '关联子系统',
+          before: beforeNames.length ? beforeNames.join('、') : '未关联',
+          after: afterNames.length ? afterNames.join('、') : '未关联',
+        });
+      for (const item of selected) {
+        const oldCount = values.subsystemCounts.find(entry => entry.subsystemId === item.id);
+        const newCount = counts.find(entry => entry.subsystemId === item.id);
+        if (!newCount) continue;
+        const label = item.name || item.number || item.id;
+        const oldSpace = oldCount?.parkingSpaceCount ?? null;
+        const oldChannel = oldCount?.channelCount ?? null;
+        if (oldSpace !== (newCount.parkingSpaceCount ?? null))
+          auditChanges.push({
+            field: `车位数（${label}）`,
+            before: oldSpace === null ? '未填写' : String(oldSpace),
+            after: newCount.parkingSpaceCount === null ? '未填写' : String(newCount.parkingSpaceCount),
+          });
+        if (oldChannel !== (newCount.channelCount ?? null))
+          auditChanges.push({
+            field: `通道数（${label}）`,
+            before: oldChannel === null ? '未填写' : String(oldChannel),
+            after: newCount.channelCount === null ? '未填写' : String(newCount.channelCount),
+          });
+      }
       values.subsystemIds = body.subsystemIds;
       values.subsystemCounts = counts;
       let preparationStatus: string = row.status;
@@ -226,7 +260,7 @@ export class SubsystemAssociationService {
       if (!updated.length) throw new ConflictException('工单已变化，请刷新后重试');
       await tx.insert(ticketLog).values({
         ticketId: id, action: 'subsystem_association', operator: user,
-        content: JSON.stringify({ before, after: body.subsystemIds, revision: body.revision + 1, summary: '关联子系统调整为：' + selected.map(item => item.name + (item.parkingSpaceCount ? '（' + item.parkingSpaceCount + '车位）' : '') + (item.channelCount ? '（' + item.channelCount + '通道）' : '')).join('、') }),
+        content: JSON.stringify({ before, after: body.subsystemIds, revision: body.revision + 1, summary: '关联子系统调整为：' + selected.map(item => item.name + (item.parkingSpaceCount ? '（' + item.parkingSpaceCount + '车位）' : '') + (item.channelCount ? '（' + item.channelCount + '通道）' : '')).join('、'), changes: auditChanges }),
       });
       response.revision = body.revision + 1;
       shouldNotifyExecution = !wasPrepared &&
@@ -239,6 +273,16 @@ export class SubsystemAssociationService {
       await this.debugNotifications?.notifyExecutionReady(id, user);
     }
     return response;
+  }
+
+  async describeNames(ids: string[], project: { id: string; address: string | null } | null, projectReference?: string) {
+    if (!ids.length) return [];
+    try {
+      const items = await this.reader.selected(ids, project?.id ?? '', project?.address ?? null, projectReference);
+      return items.map(item => item.name || item.number || item.id);
+    } catch {
+      return ids;
+    }
   }
 
   async autoAssociateProjectSubsystems(id: string, user: string) {

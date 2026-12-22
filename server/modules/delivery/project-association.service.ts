@@ -26,7 +26,7 @@ import {
   DRIZZLE_DATABASE,
   type PostgresJsDatabase,
 } from '@lark-apaas/fullstack-nestjs-core';
-import { and, eq, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { DeliveryBaseReader } from './base-reader.service';
@@ -46,6 +46,8 @@ import { debugPreparationMissing, isDebugPreparationComplete, isExternalDebugSta
 import { DebugReadinessService } from './debug-readiness.service';
 import { staffForEmployee } from '../employee-auth/employee-actor';
 import { hasDebugExecution } from './debug-readiness.service';
+import { buildTicketAudit, type TicketAuditChange } from '@shared/delivery-source/ticket-audit';
+import { buildDeliveryFieldChanges } from './legacy/modules/ticket/delivery-change-log';
 const CONFIG = 'delivery-project-associator',
   key = (id: string) => 'delivery-project-association:' + id;
 const normalizeAddress = (address: string): string =>
@@ -523,7 +525,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     };
   }
 
-  private async changePermission(
+  async changePermission(
     row: typeof ticket.$inferSelect,
     user: string,
     roles: string[],
@@ -606,8 +608,11 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         ticketId: id,
         action: 'association_operator_info_saved',
         operator: user,
-        content: '运营/使用方：' + (previousValues.operatorInfo ? previousValues.operatorInfo.slice(0, 1000) : '未填写') +
-          ' → ' + command.operatorInfo.slice(0, 1000),
+        content: buildTicketAudit('保存运营/使用方', [{
+          field: '运营/使用方',
+          before: previousValues.operatorInfo || '未填写',
+          after: command.operatorInfo || '未填写',
+        }]),
       }).returning({ id: ticketLog.id });
       if (!audit.length) throw new ConflictException('项目变更日志写入失败，请重试');
     });
@@ -1045,6 +1050,28 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         });
       // 需施工工单建单即进入施工派单：补关联时只回填项目与字段，不重置节点状态、施工服务商与施工进度。
       const alreadyInNode = r.currentNode === node && r.status !== 'pending_project';
+      const nextFields = readDeliveryFieldValues({
+        ...values,
+        ...(r.deliveryFields as Record<string, unknown> | null),
+        ...(debugGrid ? {
+          projectManagerStaffId: debugGrid.staffId,
+        } : {}),
+        ...(debugGrid && !values.debugStaffId ? { debugStaffId: debugGrid.staffId } : {}),
+        operatorInfo: operatorRequired ? p.data.operatorInfo!.trim() : '',
+      });
+      const completeStaffIds = [...new Set([
+        values.projectManagerStaffId, nextFields.projectManagerStaffId,
+        values.debugStaffId, nextFields.debugStaffId,
+      ].filter(Boolean))];
+      const completeStaffNames: Record<string, string> = completeStaffIds.length
+        ? Object.fromEntries((await tx.select({ id: staff.id, name: staff.name }).from(staff)
+            .where(inArray(staff.id, completeStaffIds)))
+            .map((person: { id: string; name: string }) => [person.id, person.name]))
+        : {};
+      const completeChanges: TicketAuditChange[] = [
+        { field: '项目名称', before: '未关联', after: text(f['项目名称']) },
+        ...buildDeliveryFieldChanges(values, nextFields, completeStaffNames),
+      ];
       await tx
         .update(ticket)
         .set({
@@ -1057,15 +1084,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
             handlerStaffId: (values.debugStaffId || debugGrid?.staffId) ?? acceptancePlan?.staffId ?? null,
             ...(skipped ? { closedAt: new Date() } : {}),
           }),
-          deliveryFields: {
-            ...values,
-            ...(r.deliveryFields as Record<string, unknown> | null),
-            ...(debugGrid ? {
-              projectManagerStaffId: debugGrid.staffId,
-            } : {}),
-            ...(debugGrid && !values.debugStaffId ? { debugStaffId: debugGrid.staffId } : {}),
-            operatorInfo: operatorRequired ? p.data.operatorInfo!.trim() : '',
-          },
+          deliveryFields: nextFields,
           ...(debugGrid ? {
             gridId: debugGrid.gridId,
           } : {}),
@@ -1106,7 +1125,10 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       await tx.insert(ticketLog).values({
         ticketId: id,
         action: 'project_association_completed',
-        content: '办理人员完成合同与项目关联，已回填项目和运营/使用方：' + text(f['项目名称']),
+        content: buildTicketAudit(
+          '办理人员完成合同与项目关联，已回填项目和运营/使用方：' + text(f['项目名称']),
+          completeChanges,
+        ),
         operator: user,
       });
       await this.managerNotifications.progress(tx, { ...r, projectId, currentNode: node, status }, 'parallel-route-started',
@@ -1173,6 +1195,16 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         })),
       ) ?? [];
     }
+    const beforeChangeValues = readDeliveryFieldValues(before.deliveryFields);
+    const beforeSubsystemNames = selectedSubsystems !== undefined
+      ? (await this.subsystems?.describeNames(beforeChangeValues.subsystemIds,
+          currentProject ? { id: currentProject.id, address: currentProject.address } : null) ?? beforeChangeValues.subsystemIds)
+      : [];
+    const afterSubsystemNames = selectedSubsystems !== undefined
+      ? (await this.subsystems?.describeNames(selectedSubsystems,
+          { id: projectId, address: text(project.fields['详细地址']) || null },
+          body.data.projectRecordId) ?? selectedSubsystems)
+      : [];
     let changeSequence = 0;
     let oldAssociationStaffId: string | undefined;
     let result: { success: boolean; projectId: string; revision: number } | null = null;
@@ -1189,6 +1221,27 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       const serviceAddress = addressInfo.address || values.serviceAddress;
       const coordinates = addressInfo.longitude !== null && addressInfo.latitude !== null
         ? { longitude: addressInfo.longitude, latitude: addressInfo.latitude } : {};
+      const nextValues = {
+        ...values,
+        province: text(project.fields['省']) || values.province,
+        city: text(project.fields['市']) || values.city,
+        district: text(project.fields['区／县']) || values.district,
+        serviceAddress,
+        ...coordinates,
+        subsystemIds: selectedSubsystems ?? [],
+        subsystemCounts: selectedCounts,
+      };
+      const changeAudit: TicketAuditChange[] = [
+        { field: '项目名称', before: currentProject?.name ?? '未关联', after: projectName },
+        ...buildDeliveryFieldChanges(values, nextValues).filter(change => change.field !== '关联子系统'),
+      ];
+      if (selectedSubsystems !== undefined &&
+        JSON.stringify(beforeChangeValues.subsystemIds) !== JSON.stringify(selectedSubsystems))
+        changeAudit.push({
+          field: '关联子系统',
+          before: beforeSubsystemNames.length ? beforeSubsystemNames.join('、') : '未关联',
+          after: afterSubsystemNames.length ? afterSubsystemNames.join('、') : '未关联',
+        });
       await tx.insert(serviceProject).values({
         id: projectId,
         projectNo: 'BASE-' + body.data.projectRecordId,
@@ -1210,16 +1263,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         city: text(project.fields['市']) || row.city,
         district: text(project.fields['区／县']) || row.district,
         serviceAddress,
-        deliveryFields: {
-          ...values,
-          province: text(project.fields['省']) || values.province,
-          city: text(project.fields['市']) || values.city,
-          district: text(project.fields['区／县']) || values.district,
-          serviceAddress,
-          ...coordinates,
-          subsystemIds: selectedSubsystems ?? [],
-          subsystemCounts: selectedCounts,
-        },
+        deliveryFields: nextValues,
         deliveryRevision: body.data.revision + 1,
         updatedBy: user,
         updatedAt: new Date(),
@@ -1255,6 +1299,9 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           toRecordId: body.data.projectRecordId,
           reason,
           revision: body.data.revision + 1,
+          summary: '项目由 ' + (currentProject?.name ?? '未关联') + ' 变更为 ' + projectName +
+            (reason ? '（原因：' + reason + '）' : ''),
+          changes: changeAudit,
         }),
       });
       result = { success: true, projectId, revision: body.data.revision + 1 };

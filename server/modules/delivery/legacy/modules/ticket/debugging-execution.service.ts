@@ -23,6 +23,7 @@ import { device,serviceProject,staff,ticket,ticketExecRecord,ticketLog } from '.
 import { TicketSupportService,type TicketRow } from './ticket-support.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import {resolveCheckinAddress} from './amap-checkin-address';
+import { buildTicketAudit } from '@shared/delivery-source/ticket-audit';
 import {debuggingInspectionContext} from './debugging-inspection-context';
 import {mobileWorkInfo,mobileWorkStaffIds} from './mobile-work.info';
 import { DebugReadinessService } from '../../../debug-readiness.service';
@@ -128,7 +129,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   await this.db.transaction(async tx=>{
    const updated=await tx.update(ticket).set({deliveryFields:{...current,operatorInfo:value},deliveryRevision:cmd.revision+1,updatedAt:new Date(),updatedBy:userId}).where(and(eq(ticket.id,id),sql`COALESCE(${ticket.deliveryRevision},0)=${cmd.revision}`)).returning({id:ticket.id});
    if(!updated.length)throw new ConflictException('工单已被其他人修改，请刷新后重试');
-   await tx.insert(ticketLog).values({ticketId:id,operator:userId,action:'debugging_operator_info',content:'运营/使用方：'+(previous?previous.slice(0,1000):'未填写')+' → '+(value?value.slice(0,1000):'未填写')});
+   await tx.insert(ticketLog).values({ticketId:id,operator:userId,action:'debugging_operator_info',content:buildTicketAudit('保存运营/使用方',[{field:'运营/使用方',before:previous?previous.slice(0,1000):'未填写',after:value?value.slice(0,1000):'未填写'}])});
   });
   return this.get(id,userId);
  }

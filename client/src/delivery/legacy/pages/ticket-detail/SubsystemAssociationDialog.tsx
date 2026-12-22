@@ -23,9 +23,11 @@ const endpoint = (ticketId: string) =>
 
 export default function SubsystemAssociationDialog({
   ticketId,
+  title = '关联子系统',
   onClose,
 }: {
   ticketId: string;
+  title?: string;
   onClose: () => void;
 }) {
   const cache = useQueryClient();
@@ -75,7 +77,7 @@ export default function SubsystemAssociationDialog({
   return <Dialog open onOpenChange={(open: boolean) => { if (!open) onClose(); }}>
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
       <DialogHeader>
-        <DialogTitle>关联子系统</DialogTitle>
+        <DialogTitle>{title}</DialogTitle>
         <DialogDescription>
           选择本项目下的子系统并填写车位数、通道数；没有合适的子系统可直接创建，创建后会自动回填到子系统列表。
         </DialogDescription>

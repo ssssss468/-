@@ -20,6 +20,7 @@ import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { TicketAttachment } from './TicketAttachment';
 import { DeliveryExecutionPanels } from './DeliveryExecutionPanels';
 import { isAssistWorkRecord, readAssistWorkRecord } from './DebugAssistWork';
+import { readTicketAudit, type TicketAuditChange } from '@shared/delivery-source/ticket-audit';
 
 const ACTION_LABELS: Record<string, string> = {review_operation:'评审执行操作',review_scene_created:'PC评审建单',review_dispatch_fixture:'评审派单前置准备',review_fixture_repair:'评审前置字段校正',review_external_result:'PC模拟外部回传',
   debugging_correctArrival:'更正调试到场时间',
@@ -68,6 +69,7 @@ interface TimelineEvent {
   at: string;
   title: string;
   description: string;
+  changes?: TicketAuditChange[];
   photos?: string[];
   node?: DeliveryNode | null;
   details?: Record<string, unknown>;
@@ -145,28 +147,25 @@ const execEvent = (record: ExecRecord): TimelineEvent => ({
 });
 
 const logDescription = (log: TicketLogItem): string => {
-  const content = log.content ?? '';
-  if (log.action !== 'subsystem_association') return content;
-  try {
-    const parsed: unknown = JSON.parse(content);
-    if (parsed && typeof parsed === 'object' && 'summary' in parsed
-      && typeof parsed.summary === 'string' && parsed.summary.trim()) return parsed.summary;
-  } catch {
-    // Historical/malformed entries remain readable as originally recorded.
-  }
-  return content;
+  const audit = readTicketAudit(log.content);
+  if (audit) return audit.summary;
+  return log.content ?? '';
 };
 
-const logEvent = (log: TicketLogItem): TimelineEvent => ({
-  id: `log-${log.id}`,
-  at: log.createdAt,
-  title: `操作日志 · ${ACTION_LABELS[log.action] ?? log.action}`,
-  operatorId: log.operatorId,
-  description: joinParts([
-    logDescription(log),
-    log.operatorName ? `操作人：${log.operatorName}` : '',
-  ]),
-});
+const logEvent = (log: TicketLogItem): TimelineEvent => {
+  const audit = readTicketAudit(log.content);
+  return {
+    id: `log-${log.id}`,
+    at: log.createdAt,
+    title: `操作日志 · ${ACTION_LABELS[log.action] ?? log.action}`,
+    operatorId: log.operatorId,
+    description: joinParts([
+      logDescription(log),
+      log.operatorName ? `操作人：${log.operatorName}` : '',
+    ]),
+    changes: audit?.changes.length ? audit.changes : undefined,
+  };
+};
 
 const FIELD_LABELS: Record<string, string> = {
   appointmentAt: '预约上门时间',
@@ -371,6 +370,15 @@ export const TicketTimeline = ({
                   <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">
                     {event.description}
                   </p>
+                ) : null}
+                {event.changes?.length ? (
+                  <ul className="mt-2 space-y-1 text-sm leading-6 text-muted-foreground">
+                    {event.changes.map((change, changeIndex) => (
+                      <li key={changeIndex} className="break-words">
+                        {change.field}：{change.before} → {change.after}
+                      </li>
+                    ))}
+                  </ul>
                 ) : null}
                 {event.details ? (
                   <details className="mt-3">
