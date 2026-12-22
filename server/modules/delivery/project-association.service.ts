@@ -1184,6 +1184,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       result = { success: true, projectId, revision: body.data.revision + 1 };
     });
     await this.subsystems?.autoAssociateProjectSubsystems(id, user);
+    await this.readiness?.reconcileTicket(id);
     await this.debugNotifications.notifyProjectChanged(id, user, {
       changeSequence,
       changeReason: body.data.reason,
@@ -1191,7 +1192,6 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       newProjectName: projectName,
       oldStaffId: oldAssociationStaffId,
     });
-    await this.readiness?.reconcileTicket(id);
     await this.acceptance.reassignUnsubmitted?.(id, user);
     return result;
   }

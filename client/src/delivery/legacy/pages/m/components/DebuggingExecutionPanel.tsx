@@ -67,7 +67,15 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   nav.scrollLeft+=selectedRect.left-navRect.left-(nav.clientWidth-selected.clientWidth)/2;
  },[step,task,doc?.fields.debugMode]);
  useEffect(()=>{if(doc&&!dirty)setDraft(doc.state.draft);},[doc,dirty]);
- useEffect(()=>{if(!doc)return;if(requiresDebugging&&state?.receiptAt&&state.customerAt&&state.visits.length&&!returnedAt)setStep('return');else if(state?.receiptAt){setStep('service');setTask('acceptance');}else if(!state?.appointmentAt)setStep('appointment');else if(requiresDebugging&&(!active||active.outAt))setStep(active?.outAt&&!returnedAt?'return':'checkin');},[ticketId,requiresDebugging,state?.receiptAt,state?.customerAt,state?.visits.length,active?.outAt]);
+ useEffect(()=>{
+  if(!doc)return;
+  if(requiresDebugging&&state?.receiptAt&&state.visits.length&&(state.customerAt||active?.outAt))setStep('return');
+  else if(state?.receiptAt){setStep('service');setTask('acceptance');}
+  else if(!state?.appointmentAt)setStep('appointment');
+  else if(requiresDebugging&&(!active||active.outAt)){
+   setStep(previous=>active?.outAt&&(!returnedAt||previous==='return')?'return':'checkin');
+  }
+ },[ticketId,requiresDebugging,state?.receiptAt,state?.customerAt,state?.visits.length,active?.outAt,returnedAt]);
  useEffect(()=>{let live=true;if(!doc?.fields.projectId){setProjectDevices([]);return;}void http.get<typeof projectDevices>(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices`).then(response=>{if(live)setProjectDevices(response.data);}).catch(()=>{if(live)setProjectDevices([]);});return()=>{live=false;};},[ticketId,doc?.fields.projectId,doc?.revision]);
  useEffect(()=>{
   if(deviceDialog!=='scan')return;
@@ -125,6 +133,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const currentDeviceFileKeys=new Set(doc.fields.subsystems.flatMap(deviceGroups).flatMap(g=>g.photos.map(r=>r.fileKey)));
  const preservedTemplateFiles=Object.entries(draft.files).filter(([key])=>key.startsWith('sub:')&&!currentDeviceFileKeys.has(key)).flatMap(([,files])=>files);
  const processing = mutation.isPending || busy;
+ const canPunchExit = !readOnly && doc.canEdit && !!active && !state.pendingDeparture && doc.status !== 'cancelled' && (editable || !!state.receiptAt);
  const preparation = debuggingDraftPreparation(state);
  const executionLocked = !editable || needsCheckin || !preparationComplete || readinessBlocked || processing;
  const punchStep = step === 'checkin' || step === 'return';
@@ -283,13 +292,13 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   if(processing||sending.current)return;
   setLocationError('');setBusy(true);sending.current=true;
   try{
-   const {longitude,latitude}=await (action==='sign'||action==='checkout'?currentLocation():locateForCheckin());
+   const {longitude,latitude}=await (action==='sign'||action==='checkout'||action==='return'?currentLocation():locateForCheckin());
    await mutation.mutateAsync({action,revision:doc.revision,longitude,latitude,...(action==='return'||action==='checkout'?{visitId:visitIdAt(state,state.visits.length-1)}:{})});
   }catch(error){setLocationError(getErrorMessage(error,error instanceof Error?error.message:'定位失败，请重试'));}
   finally{setBusy(false);sending.current=false;}
  };
- const correctPunch=async(point:'departure'|'arrival',visitIndex:number,recordedAt:string,value:{actualAt:string;longitude:number;latitude:number;address:string})=>{
-  await mutation.mutateAsync({action:'correctPunch',point,visitIndex,recordedAt,...value});
+ const correctPunch=async(point:'departure'|'arrival'|'checkout'|'returned',visitIndex:number,recordedAt:string,value:{actualAt:string;longitude:number;latitude:number;address:string})=>{
+  await mutation.mutateAsync({action:'correctPunch',revision:doc.revision,point,visitIndex,recordedAt,...value});
  };
  const taskNames=DEBUGGING_TASKS.filter(([id])=>id!=='acceptance');
  const unfinished = taskNames.filter(([id]) => !state.done.includes(id)
@@ -385,7 +394,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
           latitude={departure?.latitude}
           disabled={processing || !editable || !!state.receiptAt || (!departure && !canDepart)}
           onPunch={() => void punch('depart')}
-          onCorrect={value => correctPunch('departure', state.visits.length, departure!.at, value)}
+          onCorrect={value => correctPunch('departure', state.pendingDeparture ? state.visits.length : state.visits.length - 1, departure!.at, value)}
         />
         <DebuggingPunchField
           label="到场打卡"
@@ -410,21 +419,28 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   </div>:step==='return'&&requiresDebugging?(
     <div className="space-y-4">
      <p className="font-medium">签退</p>
-     <div className="space-y-2 rounded-lg border p-3">
-      <div className="flex items-center justify-between gap-3">
-       <span>签退打卡</span>
-       {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&(editable||state.receiptAt)&&<Button disabled={processing} onClick={()=>void punch('checkout')}>{checkoutAt?'修改签退':'签退打卡'}</Button>}
-      </div>
-      {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&(editable||state.receiptAt)&&relocateControl}
-      {checkoutAt?<p className="text-sm text-muted-foreground">{new Date(checkoutAt).toLocaleString()} · {active.checkout?.address||'地址读取失败'}</p>:<p className="text-sm text-muted-foreground">点击按钮自动同步当前时间和地址。</p>}
-     </div>
-     <div className="space-y-2 rounded-lg border p-3">
-      <div className="flex items-center justify-between gap-3">
-       <span>回到驻点打卡</span>
-       {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&(editable||state.receiptAt)&&checkoutAt&&<Button disabled={processing} onClick={()=>void punch('return')}>{returnedAt?'修改回到驻点':'回到驻点打卡'}</Button>}
-      </div>
-      {returnedAt?<p className="text-sm text-muted-foreground">{new Date(returnedAt).toLocaleString()} · {active.returned?.address||'地址读取失败'}</p>:<p className="text-sm text-muted-foreground">完成签退后点击按钮自动同步当前时间和地址。</p>}
-     </div>
+     <DebuggingPunchField
+       label="签退打卡"
+       recordedAt={checkoutAt}
+       address={active?.checkout?.address}
+       longitude={active?.checkout?.longitude}
+       latitude={active?.checkout?.latitude}
+       disabled={processing || !canPunchExit || active?.makeups?.some(entry=>entry.point==='checkout')}
+       onPunch={() => void punch('checkout')}
+       onCorrect={value => correctPunch('checkout', state.visits.length - 1, checkoutAt!, value)}
+     />
+     <DebuggingPunchField
+       label="回到驻点打卡"
+       recordedAt={returnedAt}
+       address={active?.returned?.address}
+       longitude={active?.returned?.longitude}
+       latitude={active?.returned?.latitude}
+       disabled={processing || !canPunchExit || !checkoutAt || active?.makeups?.some(entry=>entry.point==='returned')}
+       onPunch={() => void punch('return')}
+       onCorrect={value => correctPunch('returned', state.visits.length - 1, returnedAt!, value)}
+     />
+     {canPunchExit && !returnedAt && relocateControl}
+     {canPunchExit && !checkoutAt && <p className="text-sm text-muted-foreground">签退后即可打卡回到驻点。</p>}
     </div>
    ):step==='service'?<>
 
