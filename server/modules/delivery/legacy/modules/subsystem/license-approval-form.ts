@@ -1,3 +1,5 @@
+import { licenseCoopModeLabel } from '@shared/delivery-source/license.interface';
+
 /** Values are mapped against the live definition. No widget IDs or option indexes are assumed. */
 export interface ApprovalWidget {
   id: string;
@@ -106,7 +108,7 @@ function mappedValues(payload: Record<string, unknown>, identity: ApprovalIdenti
     '部门': payload.applicant_department_ids ?? payload.applicant_department_id,
     '经销商名称': payload.applicant_dealer_name ?? payload.dealer_name,
     '艾服务申请人联系方式': payload.applicant_phone ?? payload.apply_user_phone ?? payload.applicant_contact,
-    '申请类型': identity.applyTypeName ?? choiceLabel(payload.apply_type, { 0: '常规软件授权', 1: '特批授权', 2: '平台功能申请' }),
+    '申请类型': identity.applyTypeName ?? choiceLabel(payload.apply_type, { 0: '常规软件授权', 1: '特批授权', 2: '平台功能申请', 3: '开放平台接口申请' }),
     '开发环境': payload.develop_environment,
     '项目名称': payload.related_project_name ?? payload.pro_name,
     '软件类型': identity.softwareTypeName ?? payload.software_type_name,
@@ -140,10 +142,10 @@ function mappedValues(payload: Record<string, unknown>, identity: ApprovalIdenti
     '合同编号': payload.contract_code,
     '合同客户名': payload.contract_customer,
     '合同项目名': payload.erp_pro_name ?? payload.contract_pro_name,
-    '业务员': payload.salesperson_user_ids ?? payload.contract_seller,
+    '业务员': payload.salesperson_user_ids ?? payload.salesman_contact_ids ?? payload.contract_seller,
     '项目负责人': payload.pro_user,
     '车场运营商名称': payload.operator_name,
-    '项目合作模式': payload.project_cooperation_mode_name,
+    '项目合作模式': payload.project_cooperation_mode_name ?? licenseCoopModeLabel(payload.project_cooperation_mode),
     '申请功能': payload.check_func,
     '非艾支付渠道申请/进件入口申请原因': payload.channel_apply_reason_text,
     '支付渠道调整申请原因': payload.channel_adjust_reason_text,
@@ -159,8 +161,9 @@ function mappedValues(payload: Record<string, unknown>, identity: ApprovalIdenti
       start: payload.time_range[0], end: payload.time_range[1],
     } : undefined,
     '备注': payload.remark,
-    '申请文件链接': payload.apply_file_url,
-    '是否达到10个车场': payload.reached_ten_parks,
+    '申请文件链接': payload.apply_file_url ?? payload.apply_file_link,
+    '是否达到10个车场': payload.meets_ten_parks_name ?? payload.meets_ten_parks ?? payload.reached_ten_parks,
+    '是否确认开通': payload.confirmed_open_name ?? payload.confirmed_open,
     // Only approval-upload file codes can be used by attachmentV2.
     '申请文件': payload.approval_file_codes,
     'ERP订单明细': payload.approval_erp_rows ?? payload.erp_order_rows ?? payload.erp_order_list,

@@ -116,7 +116,7 @@ export class LicenseController {
       applyType,
       configured: Boolean((await this.approval.approvalCodeFor(applyType)).trim()),
     })));
-    const writesEnabled = approvalTypes.some(item => item.applyType < 3 && item.configured);
+    const writesEnabled = approvalTypes.some(item => item.configured);
     return {
       readConfigured: true,
       writesEnabled,
@@ -223,7 +223,7 @@ export class LicenseController {
     ]);
     return {
       data: {
-        apply_type: ['常规软件授权', '特批授权', '平台功能申请'],
+        apply_type: ['常规软件授权', '特批授权', '平台功能申请', '开放平台接口申请'],
         resign_source: ['工程调试', '内部注册', '质保内注册'],
         software_type: dictionary.software_type,
         resign_type: ['首次注册', '延期', '变更', '特殊注册'],
@@ -485,14 +485,15 @@ export class LicenseController {
     if (typeof body.service_company === 'string' && body.service_company.trim())
       body = { ...body, service_company: await this.inputSource.resolveServiceCompany(body.service_company) };
     const applyType = Number(body.apply_type);
-    if (!Number.isInteger(applyType) || applyType < 0 || applyType > 2)
+    if (!Number.isInteger(applyType) || applyType < 0 || applyType > 3)
       throw new BadRequestException('请选择申请类型');
     const proName = String(body.pro_name ?? '').trim();
     if (!proName) throw new BadRequestException('请输入子系统名称');
     await this.assertApprovalPreflight(applyType, body, userName, userId);
+    const softwareType = Number(body.software_type);
     const draft = {
       applyTypeCode: applyType,
-      softwareTypeCode: Number(body.software_type),
+      softwareTypeCode: Number.isInteger(softwareType) && softwareType >= 0 ? softwareType : null,
       proName,
       subsystemId: source.legacyId,
       parkCode: body.park_code ? String(body.park_code) : null,
@@ -839,14 +840,23 @@ export class LicenseController {
   private async checkedSources(body: Record<string, unknown>, historical?: typeof licenseApply.$inferSelect): Promise<{
     legacyId: string | null; payload: Record<string, unknown>;
   }> {
-    const historicalPayload = historical?.applyPayload as Record<string, unknown> | undefined;
-    const historicalId = historical?.subsystemId ?? historicalPayload?.subsystem_id;
-    const trustedHistorical = historical && !body.subsystem_ref && typeof historicalId === 'string' &&
-      /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(historicalId) &&
-      body.subsystem_id === historicalId;
-    const source = trustedHistorical
-      ? { legacyId: historicalId, payload: { ...body, pro_name: historical.proName, park_code: historical.parkCode } }
-      : await this.subsystemSource.resolve(body);
+    const applyType = Number(body.apply_type);
+    const devEnvTest = applyType === 3 && String(body.develop_environment ?? '').trim() === '测试环境';
+    let source: { legacyId: string | null; payload: Record<string, unknown> };
+    if (devEnvTest) {
+      const proName = String(body.pro_name ?? '').trim();
+      if (!proName) throw new BadRequestException('请输入子系统名称');
+      source = { legacyId: null, payload: { ...body, pro_name: proName, park_code: '' } };
+    } else {
+      const historicalPayload = historical?.applyPayload as Record<string, unknown> | undefined;
+      const historicalId = historical?.subsystemId ?? historicalPayload?.subsystem_id;
+      const trustedHistorical = historical && !body.subsystem_ref && typeof historicalId === 'string' &&
+        /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(historicalId) &&
+        body.subsystem_id === historicalId;
+      source = trustedHistorical
+        ? { legacyId: historicalId, payload: { ...body, pro_name: historical.proName, park_code: historical.parkCode } }
+        : await this.subsystemSource.resolve(body);
+    }
     let payload: Record<string, unknown> = { ...source.payload };
     if (Number(body.apply_type) === 0 && Number(body.software_type) === 7 && Number(body.resign_type) === 1) {
       const rows = body.extension_projects ?? [];

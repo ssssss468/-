@@ -2,6 +2,7 @@ import {
   LICENSE_APPLY_TYPE_FALLBACK, LICENSE_BRAND_OPTIONS, LICENSE_CLOUD_OPTIONS, LICENSE_DAY_OPTIONS,
   LICENSE_EXPIRY_OPTIONS, LICENSE_MPGS_OPTIONS, LICENSE_REG_TYPE_FALLBACK,
   LICENSE_CHANNEL_ADJUST_REASONS, LICENSE_CHANNEL_APPLY_REASONS, LICENSE_SOFTWARE_TYPE_KNOWN,
+  licenseCoopModeLabel,
 } from './license.interface';
 
 export interface LicenseApprovalField {
@@ -57,9 +58,15 @@ export function licenseApprovalMappedValues(fields: LicenseApprovalField[], payl
     '合同编号': payload.contract_code,
     '合同客户名': payload.contract_customer,
     '合同项目名': payload.contract_pro_name ?? payload.erp_pro_name,
-    '业务员': payload.salesperson_user_ids ?? payload.contract_seller,
+    '业务员': payload.salesperson_user_ids ?? payload.salesman_contact_ids ?? payload.contract_seller,
     '销售员': payload.contract_seller,
     '项目负责人': payload.pro_user,
+    '项目合作模式': payload.project_cooperation_mode_name ?? licenseCoopModeLabel(payload.project_cooperation_mode),
+    '车场运营商名称': payload.operator_name,
+    '申请文件链接': payload.apply_file_url ?? payload.apply_file_link,
+    '是否达到10个车场': payload.meets_ten_parks_name ?? payload.meets_ten_parks ?? payload.reached_ten_parks,
+    '是否确认开通': payload.confirmed_open_name ?? payload.confirmed_open,
+    '授权说明': payload.authorization_description,
     '申请功能': payload.check_func,
     '非艾支付渠道申请/进件入口申请原因': LICENSE_CHANNEL_APPLY_REASONS.find(option => option.value === payload.channel_apply_reason)?.label,
     '支付渠道调整申请原因': LICENSE_CHANNEL_ADJUST_REASONS.find(option => option.value === payload.channel_adjust_reason)?.label,
@@ -93,6 +100,7 @@ export const LICENSE_APPROVAL_EXISTING_FIELDS = new Set([
   '支付渠道调整申请原因', '关联小程序类型', 'DateInterval', '备注', '申请文件',
   '申请类型', 'MPGS类型', '云门禁类型', '注册类型', '设备品牌', '其他设备品牌名',
   '授权时间', '有效天数', 'mac地址', 'MAC地址', '项目序列号', '项目编号', '销售员',
+  '车场运营商名称', '项目合作模式',
 ]);
 
 /** 9527 软件授权申请页不展示的审批流程字段。它们仍保留在审批定义和服务端映射中。 */

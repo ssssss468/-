@@ -20,6 +20,7 @@ import {
   LICENSE_APPLY_STATUS_OPTIONS,
   LICENSE_STATUS_LABEL,
   LICENSE_SOFTWARE_TYPE_FALLBACK,
+  licenseCoopModeLabel,
 } from '@shared/delivery-source/license.interface';
 import { LICENSE_PARK_CODE_STATUS_LABELS, type LicenseParkCodeBackfillState, type LicenseParkCodeTargetResult } from '@shared/delivery-source/license-parkcode-backfill';
 import type { LicenseApprovalDefinition, LicenseApprovalField } from '@shared/delivery-source/license-approval-fields';
@@ -549,8 +550,12 @@ export default function LicensePage() {
               ['contract_pro_name', 'ERP项目名'], ['contract_customer', '合同客户'],
               ['pro_sno', '项目编号'], ['pro_serial', '项目序列号'],
               ['valid_days', '有效天数'], ['develop_environment', '开发环境'],
+              ['project_cooperation_mode', '项目合作模式'], ['operator_name', '车场运营商名称'],
+              ['pro_user', '项目负责人'],
             ].filter(([key]) => hasSavedValue(detail[key])).map(([key, label]) => ({
-              key, label, children: savedText(detail[key]),
+              key, label,
+              children: key === 'project_cooperation_mode'
+                ? licenseCoopModeLabel(detail[key]) ?? savedText(detail[key]) : savedText(detail[key]),
             })).concat(Array.isArray(detail.time_range) ? [{
               key: 'time_range', label: '起始时间', children: detail.time_range.map(savedDate).join(' 至 '),
             }] : detail.time_from || detail.time_to ? [{

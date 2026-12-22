@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Form, Input, Select, Button, DatePicker, Modal, Skeleton, Checkbox } from 'antd';
+import { Alert, AutoComplete, Form, Input, Select, Button, DatePicker, Modal, Skeleton, Checkbox } from 'antd';
 import dayjs from 'dayjs';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
@@ -128,6 +128,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const [dict, setDict] = useState<LicenseOptionData | null>(null),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(false);
+  const [dictionaryRevision, setDictionaryRevision] = useState(0);
   const [approvalDefinition, setApprovalDefinition] = useState<LicenseApprovalDefinition | null>(null);
   const [approvalFieldsLoading, setApprovalFieldsLoading] = useState(false);
   const [approvalFieldsError, setApprovalFieldsError] = useState('');
@@ -146,14 +147,21 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     checkFunc: string[] = Form.useWatch('check_func', form) ?? [];
   const devEnvTest = environment === '测试环境';
   const show = licenseVisibility(apply, software, expiry, brand, devEnvTest);
+  const showOpenPlatformSoftware = apply === 3 && devEnvTest;
+  const approvalSoftwareOptions = approvalDefinition?.fields.find(field => field.name === '软件类型')
+    ?.options.map(option => option.text) ?? [];
+  const allowedSoftwareNames = apply === 3 && approvalSoftwareOptions.length
+    ? approvalSoftwareOptions.map(normalizeLicenseSoftwareName) : null;
   const watchedProjectId = Form.useWatch('related_project_id', form);
-  const relatedProjectId: string | undefined = typeof watchedProjectId === 'string' && watchedProjectId
-    ? watchedProjectId
-    : typeof restored.related_project_id === 'string' ? restored.related_project_id : undefined;
+  const relatedProjectId: string | undefined = devEnvTest ? undefined
+    : typeof watchedProjectId === 'string' && watchedProjectId
+      ? watchedProjectId
+      : typeof restored.related_project_id === 'string' ? restored.related_project_id : undefined;
   const watchedProjectName = Form.useWatch('related_project_name', form);
-  const relatedProjectName: string | undefined = typeof watchedProjectName === 'string' && watchedProjectName
-    ? watchedProjectName
-    : typeof restored.related_project_name === 'string' ? restored.related_project_name : undefined;
+  const relatedProjectName: string | undefined = devEnvTest ? undefined
+    : typeof watchedProjectName === 'string' && watchedProjectName
+      ? watchedProjectName
+      : typeof restored.related_project_name === 'string' ? restored.related_project_name : undefined;
   const watchedSoftwareSystem = Form.useWatch('software_system', form);
   const softwareSystem: string | undefined = typeof watchedSoftwareSystem === 'string' && watchedSoftwareSystem
     ? watchedSoftwareSystem
@@ -304,7 +312,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     setError('');
     http
       .post<{ data: LicenseOptionData }>('/api/delivery-migrated/software-licenses/options', {
-        apply_type: apply,
+        apply_type: apply, refresh: dictionaryRevision > 0,
       })
       .then((r) => {
         const data = r.data.data;
@@ -340,7 +348,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     return () => {
       cancelled = true;
     };
-  }, [apply, form]);
+  }, [apply, form, dictionaryRevision]);
 
   /** 9527 changeApplyType：特批授权固定注册类型名；平台功能清注册性质与功能 */
   function changeApplyType(val: number) {
@@ -352,6 +360,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
       pro_name: undefined,
       related_project_name: undefined,
       park_code: undefined,
+      software_system: undefined,
       software_type: undefined,
       resign_type: undefined,
       resign_type_name: val === 1 ? '特殊注册' : undefined,
@@ -361,6 +370,36 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
       valid_days: undefined,
       approval_fields: undefined,
       extension_projects: [],
+      cloud_channel_ids: [],
+      channel_result: [],
+      develop_environment: undefined,
+      project_cooperation_mode: undefined,
+      operator_name: undefined,
+      pro_user: undefined,
+      service_company: undefined,
+    });
+  }
+
+  function changeDevelopEnvironment(value: string) {
+    setSelectedSubsystem(undefined);
+    setSelectedSubsystemRecord(undefined);
+    setRestoredSubsystemOption(undefined);
+    setContractList([]);
+    form.setFieldsValue({
+      related_project_id: undefined,
+      related_project_name: undefined,
+      subsystem_id: undefined,
+      pro_name: undefined,
+      software_system: undefined,
+      software_type: undefined,
+      seller_user: undefined,
+      contract_code: undefined,
+      contract_pro_name: undefined,
+      erp_pro_name: undefined,
+      contract_customer: undefined,
+      contract_seller: undefined,
+      park_code: undefined,
+      pro_user: undefined,
       cloud_channel_ids: [],
       channel_result: [],
     });
@@ -506,6 +545,8 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     const softwareType = dict?.software_type.find(option => normalizeLicenseSoftwareName(option.name) === normalizeLicenseSoftwareName(softwareName));
     const archiveSystem = String(item.values['软件系统'] ?? '').trim();
     const archiveSoftwareSystem = (SOFTWARE_SYSTEM_OPTIONS as readonly string[]).includes(archiveSystem) ? archiveSystem : undefined;
+    const allowedForApply = !allowedSoftwareNames ||
+      allowedSoftwareNames.includes(normalizeLicenseSoftwareName(softwareName));
     setSelectedSubsystem({ source: 'base', id });
     setSelectedSubsystemRecord(item);
     setRestoredSubsystemOption(undefined);
@@ -514,12 +555,13 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
       related_project_name: (item.labels['所属项目'] ?? []).join('、') || relatedProjectName,
       park_code: String(item.values['业务系统parkcode'] ?? ''),
       ...(archiveSoftwareSystem ? { software_system: archiveSoftwareSystem } : {}),
-      software_type: softwareType?.id,
+      software_type: allowedForApply ? softwareType?.id : undefined,
       extension_projects: (Array.isArray(extensions) ? extensions : []).filter(row => row.subsystem_id !== id),
       cloud_channel_ids: [],
       channel_result: [],
     });
-    setError(softwareType ? '' : '所选子系统的软件类型缺少授权字典映射，请先补齐映射');
+    setError(!softwareType ? '所选子系统的软件类型缺少授权字典映射，请先补齐映射'
+      : !allowedForApply ? '所选子系统的软件类型不在开放平台可申请范围，请重新选择' : '');
   }
   /** 9527 changeSoftwareType：非 MQTT 清空通道 */
   function changeSoftwareType(val: number) {
@@ -692,9 +734,11 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const applyTypeOptions =
     dict?.apply_type
       .map((label, value) => ({ label, value }))
-      .filter((o) => [0, 1, 2].includes(o.value)) ??
+      .filter((o) => [0, 1, 2, 3].includes(o.value)) ??
     LICENSE_APPLY_TYPE_FALLBACK.map((i) => ({ label: i.name, value: i.id }));
   const softwareOptions = (dict?.software_type ?? LICENSE_SOFTWARE_TYPE_FALLBACK)
+    .filter(item => !allowedSoftwareNames ||
+      allowedSoftwareNames.includes(normalizeLicenseSoftwareName(item.name)))
     .filter(item => !softwareSystem ||
       (SOFTWARE_TYPES_BY_SYSTEM[softwareSystem as SoftwareSystem] ?? [])
         .some(name => normalizeLicenseSoftwareName(name) === normalizeLicenseSoftwareName(item.name)))
@@ -719,7 +763,11 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
         <Form.Item name="apply_type" label="申请类型" required rules={[{ required: true, message: '请选择申请类型' }]}>
           <Select options={applyTypeOptions} loading={loading} placeholder="请选择" onChange={changeApplyType} />
         </Form.Item>
-        {show.devEnv && select('develop_environment', '开发环境', LICENSE_DEV_ENV_OPTIONS)}
+        {show.devEnv && <Form.Item name="develop_environment" label="开发环境" required
+          rules={[{ required: true, message: '请选择开发环境' }]}>
+          <Select options={LICENSE_DEV_ENV_OPTIONS} loading={loading} placeholder="请选择"
+            onChange={value => changeDevelopEnvironment(String(value))} />
+        </Form.Item>}
         {!devEnvTest && <Form.Item name="subsystem_id" label="子系统" required rules={[{ required: true, message: '请选择子系统' }]}>
           <Select showSearch filterOption={false} loading={subsystemLoading} disabled={!relatedProjectId}
             placeholder={relatedProjectId ? '搜索并选择关联该项目的子系统' : '请先选择关联项目'}
@@ -765,21 +813,38 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
           {canCreateProject && <Button className="mb-5 shrink-0" disabled={loading}
             onClick={() => setCreatingProject(true)}><Plus size={14} />创建项目</Button>}
         </div>}
-        {show.software && <Form.Item name="software_system" label="软件系统" required
+        {show.software && !devEnvTest && <Form.Item name="software_system" label="软件系统" required
           rules={[{ required: true, message: '请选择软件系统' }]}>
           <Select options={SOFTWARE_SYSTEM_OPTIONS.map(system => ({ label: system, value: system }))}
             loading={loading} placeholder="请选择"
             onChange={() => form.setFieldsValue({ software_type: undefined })} />
         </Form.Item>}
-        {show.software && <Form.Item name="software_type" label="软件类型" required
+        {(show.software || showOpenPlatformSoftware) && <Form.Item name="software_type" label="软件类型" required
           rules={[{ required: true, message: '请选择软件类型' }]}>
-          <Select options={softwareOptions} disabled={!softwareSystem} loading={loading}
-            placeholder={softwareSystem ? '请选择' : '请先选择软件系统'} onChange={changeSoftwareType} />
+          <Select options={softwareOptions} disabled={!softwareSystem && !showOpenPlatformSoftware} loading={loading}
+            placeholder={softwareSystem || showOpenPlatformSoftware ? '请选择' : '请先选择软件系统'}
+            onChange={changeSoftwareType} />
         </Form.Item>}
         {show.mpgs && select('mpgsType', 'MPGS类型', LICENSE_MPGS_OPTIONS)}
         {show.cloud && select('cloudAccesstype', '云门禁类型', LICENSE_CLOUD_OPTIONS)}
         {show.seller && input('seller_user', '销售负责人', true, true)}
         {show.sellerTestEnv && input('seller_user', '销售负责人', true)}
+        {show.serviceCompany && apply === 2 && <div>
+          <Form.Item name="service_company" label="服务单位" required
+            rules={[
+              { required: true, whitespace: true, message: '请填写服务单位真实名称' },
+              { max: 200, message: '服务单位名称不得超过200字' },
+            ]}>
+            <AutoComplete options={(dict?.service_company ?? []).map(item => ({ value: item.name }))}
+              filterOption={(inputValue, option) => String(option?.value ?? '').toLowerCase().includes(inputValue.toLowerCase())}
+              placeholder="请填写服务单位真实名称" maxLength={200} />
+          </Form.Item>
+          {dict?.service_company_source?.status !== 'ready' && <p role="status" className="text-sm text-muted-foreground">
+            单位目录暂不可用，请填写真实单位全称。
+            <Button type="link" size="small" loading={loading}
+              onClick={() => setDictionaryRevision(value => value + 1)}>重试目录</Button>
+          </p>}
+        </div>}
         {show.parkCode && initialValues?.id && input('park_code', '车场编码', true)}
         {show.coopMode && select('project_cooperation_mode', '项目合作模式', LICENSE_COOP_MODE_OPTIONS)}
         {show.registration && select('resign_type', '注册类型', regTypeOptions, apply === 0)}
@@ -934,7 +999,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
                 />
               </Form.Item>
             )}
-            {checkFunc.includes('非艾支付支付服务') && (
+            {(checkFunc.includes('非艾支付支付服务') || checkFunc.includes('【付费】支付服务')) && (
               <Form.Item
                 name="customer_private_flag"
                 label="客户使用私人账号"
@@ -1009,16 +1074,6 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
             rules={apply === 4 ? [{ required: true, message: '请上传申请文件' }] : []}
           >
             <LicenseFileUpload disabled={loading} onUploadingChange={setAttachmentUploading} />
-          </Form.Item>
-        )}
-        {apply === 3 && (
-          <Form.Item
-            name="applyOnlineUrl"
-            label="开放平台申请"
-            required
-            rules={[{ required: true, message: '请点击开放平台申请按钮' }]}
-          >
-            <Button disabled>开放平台申请（待接入）</Button>
           </Form.Item>
         )}
       </div>

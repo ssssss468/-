@@ -50,7 +50,7 @@ async function main() {
     assert.equal(LICENSE_CHANNEL_ADJUST_REASONS[0].label, '开通微信、支付宝无感');
     const base = { apply_type: 2, software_type: 0, seller_user: '销售', pro_name: '子系统',
       related_project_id: 'recProjectFixture', software_system: '停车收费系统',
-      subsystem_id: 'base-record', contract_code: '受控合同',
+      subsystem_id: 'base-record', service_company: '真实单位', contract_code: '受控合同',
       time_range: ['2026-12-16', '2026-12-17'], check_func: ['非艾支付进件入口申请'] };
     assert.match(licenseSubmissionError(base), /渠道申请原因/);
     assert.match(licenseSubmissionError({ ...base, channel_apply_reason: 99 }), /渠道申请原因/);
