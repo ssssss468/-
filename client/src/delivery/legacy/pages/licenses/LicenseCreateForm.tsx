@@ -152,7 +152,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const showOpenPlatformSoftware = apply === 3 && devEnvTest;
   const approvalSoftwareOptions = approvalDefinition?.fields.find(field => field.name === '软件类型')
     ?.options.map(option => option.text) ?? [];
-  const allowedSoftwareNames = apply === 3 && approvalSoftwareOptions.length
+  const allowedSoftwareNames = apply === 3 && devEnvTest && approvalSoftwareOptions.length
     ? approvalSoftwareOptions.map(normalizeLicenseSoftwareName) : null;
   const watchedProjectId = Form.useWatch('related_project_id', form);
   const relatedProjectId: string | undefined = devEnvTest ? undefined
