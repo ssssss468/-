@@ -91,7 +91,8 @@ export const deliveryFieldValuesSchema = z
     latitude: z.number().finite().min(-90).max(90).nullable().default(null),
     operatorInfo: z.string().trim().max(2000).default(''),
     operatorPhone: z.string().trim().max(100).default(''),
-    parkingContactId: optionalId.default(''),
+    /** 现场联系人档案 id：来源为联系人档案（Base 记录 id 或本地 uuid）。 */
+    parkingContactId: z.string().trim().max(100).default(''),
     parkingContact: z.string().trim().max(100).default(''),
     parkingContactPhone: z.string().trim().max(100).default(''),
     plannedConstructionStart: optionalTime.default(''),
