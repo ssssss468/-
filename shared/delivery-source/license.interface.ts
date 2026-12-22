@@ -65,16 +65,14 @@ export interface LicenseDetailData {
 
 /* ========== 9527 原始静态枚举（app.js 提取，字典未接通时兜底） ========== */
 
-/** 申请类型：创建下拉仅 0/1/2；3=开放平台接口申请（独立入口）、4=隐藏分支（必传文件） */
+/** 申请类型：0常规 1特批 2平台功能 3开放平台接口申请；4=隐藏分支（必传文件） */
 export const LICENSE_APPLY_TYPE_FALLBACK = [
   { id: 0, name: '常规软件授权' },
   { id: 1, name: '特批授权' },
   { id: 2, name: '平台功能申请' },
-];
-export const LICENSE_APPLY_TYPE_FILTER = [
-  ...LICENSE_APPLY_TYPE_FALLBACK,
   { id: 3, name: '开放平台接口申请' },
 ];
+export const LICENSE_APPLY_TYPE_FILTER = LICENSE_APPLY_TYPE_FALLBACK;
 
 /** 软件类型静态兜底（9527 pro_software_type）；7/8/10/11/12 以运行时字典为准 */
 export const LICENSE_SOFTWARE_TYPE_FALLBACK = [
@@ -140,6 +138,8 @@ export const LICENSE_DEV_ENV_OPTIONS = ['正式环境（包含测试环境）', 
 export const LICENSE_COOP_MODE_OPTIONS = ['设备买卖', '时长置换', '承包运营', '服务分期'].map(
   (label, index) => ({ label, value: index + 1 }),
 );
+export const licenseCoopModeLabel = (value: unknown) =>
+  LICENSE_COOP_MODE_OPTIONS.find(option => String(option.value) === String(value))?.label;
 /** 平台功能静态兜底（9527 func_list 8 项；互斥校验功能名以运行时字典为准） */
 export const LICENSE_FUNC_FALLBACK = [
   '线上支付',
@@ -182,6 +182,7 @@ export const LICENSE_FUNC_EXCLUSIVE = [
   'ACMS项目上线一点停(3.0)',
   'ACMS项目上线一点停(2.0转3.0)',
   '非艾支付支付服务',
+  '【付费】支付服务',
   '【体验】云托管服务',
   '【付费】云托管服务（基础版）',
   '【付费】云托管服务（标准版）',

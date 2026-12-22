@@ -46,7 +46,7 @@ function controller(options = {}) {
   return { api, state, ...canonical };
 }
 const cloudInput = () => ({
-  ...baseInput(), apply_type: 2, time_range: ['2026-12-16', '2026-12-17'],
+  ...baseInput(), apply_type: 2, service_company: '受控服务单位', time_range: ['2026-12-16', '2026-12-17'],
   check_func: ['【体验】云托管服务'], cloud_channel_ids: ['channel-real'],
   channel_rows: [{ 通道ID: 'forged', 通道名称: '伪造' }],
   approval_channel_rows: [{ 通道ID: 'forged', 通道名称: '伪造' }],
