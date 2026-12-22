@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { GridAssociationCreate } from './GridAssociationCreate';
-import SubsystemAssociationPanel from './legacy/components/SubsystemAssociationPanel';
+import SubsystemAssociationPanel, { type SubsystemSelectionState } from './legacy/components/SubsystemAssociationPanel';
 import DeliveryArchivePicker from './DeliveryArchivePicker';
 import { type DeliveryNode } from '@shared/delivery-source/api.interface';
 type ProjectChoice = { id: string; name: string; address?: string };
@@ -85,6 +85,9 @@ export default function ProjectAssociationPage() {
   const sending = useRef(false);
   const chosen = useRef(false);
   const [creating, setCreating] = useState<'project' | 'subsystem' | null>(null);
+  const [subsystemSelection, setSubsystemSelection] = useState<SubsystemSelectionState>({
+    ids: [], dirty: false, candidateCount: 0, loading: false,
+  });
   useEffect(() => {
     setChoice(null);
     setKeyword('');
@@ -94,6 +97,7 @@ export default function ProjectAssociationPage() {
     setOperatorInput('');
     setOperatorTouched(false);
     setOperatorError('');
+    setSubsystemSelection({ ids: [], dirty: false, candidateCount: 0, loading: false });
     chosen.current = false;
   }, [id]);
   const q = useQuery({
@@ -218,6 +222,11 @@ export default function ProjectAssociationPage() {
     : !!q.data?.projectName && choice.name === q.data.projectName);
   const showSubsystem = hasProject && (q.data?.canAssociateSubsystems === true ||
     (!!q.data?.subsystemLockedReason && q.data.subsystemLockedReason !== '请先关联项目'));
+  const subsystemEditable = changeEditable && q.data?.canAssociateSubsystems === true;
+  const subsystemNeedsPick = subsystemEditable && !sameProject &&
+    subsystemSelection.candidateCount > 0 && subsystemSelection.ids.length === 0;
+  const subsystemChanged = !sameProject || subsystemSelection.dirty;
+  const subsystemLoading = subsystemEditable && subsystemSelection.loading;
 
   const saveOperator = async () => {
     if (!q.data || !canEditOperator || operatorSaving || sending.current) return;
@@ -246,16 +255,27 @@ export default function ProjectAssociationPage() {
     }
   };
   const changeProject = async () => {
-    if (!q.data || !choice?.id || sameProject || busy || sending.current || creating !== null) return;
+    if (!q.data || !choice?.id || busy || sending.current || creating !== null || subsystemNeedsPick || subsystemLoading) return;
+    if (sameProject && (!subsystemSelection.dirty || !subsystemSelection.ids.length)) return;
     sending.current = true;
     setBusy(true);
     setMessage('');
     try {
-      await http.post(api + '/' + id + '/change', {
-        projectRecordId: choice.id,
-        revision: q.data.revision,
-      });
-      setMessage('项目已变更，工单关联资料已同步');
+      const selectedSubsystemIds = subsystemEditable ? subsystemSelection.ids : undefined;
+      if (sameProject) {
+        await http.put(`/api/delivery-migrated/delivery/tickets/${id}/subsystem-association`, {
+          revision: q.data.revision,
+          subsystemIds: selectedSubsystemIds ?? [],
+        });
+        setMessage('子系统关联已保存，工单资料已同步');
+      } else {
+        await http.post(api + '/' + id + '/change', {
+          projectRecordId: choice.id,
+          revision: q.data.revision,
+          ...(selectedSubsystemIds !== undefined ? { subsystemIds: selectedSubsystemIds } : {}),
+        });
+        setMessage('项目已变更，工单关联资料已同步');
+      }
       await refreshAssociation();
     } catch (error) {
       const status = (error as { response?: { status?: number } }).response?.status;
@@ -474,9 +494,12 @@ export default function ProjectAssociationPage() {
                 )}
                 {changeEditable && (
                   <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
-                    <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9" disabled={!choice?.id || sameProject || busy || creating !== null} onClick={() => void changeProject()}>
+                    <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9" disabled={!choice?.id || busy || creating !== null || !subsystemChanged || subsystemNeedsPick || subsystemLoading} onClick={() => void changeProject()}>
                       确认变更项目
                     </Button>
+                    {subsystemNeedsPick && (
+                      <p role="alert" className="text-sm text-amber-700">请选择关联子系统。</p>
+                    )}
                     <p role="status" className="text-sm text-muted-foreground">
                       {message}
                     </p>
@@ -601,9 +624,13 @@ export default function ProjectAssociationPage() {
                   description="将项目档案中的子系统补充到当前交付范围。"
                 />
                 <SubsystemAssociationPanel
+                  key={`${id}-${choice?.id || q.data?.projectRecordId || ''}`}
                   ticketId={id!}
-                  readOnly={q.data?.canAssociateSubsystems !== true}
-                  projectRecordId={q.data?.projectRecordId ?? ''}
+                  readOnly={!subsystemEditable}
+                  disabled={busy || creating !== null}
+                  projectRecordId={choice?.id || q.data?.projectRecordId || ''}
+                  currentProjectRecordId={q.data?.projectRecordId ?? ''}
+                  onSelectionChange={setSubsystemSelection}
                 />
               </section>
             )}

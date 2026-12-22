@@ -19,6 +19,7 @@ const querySchema = z.object({
   search: z.string().trim().max(200).optional(),
   cursor: z.string().max(2000).optional(),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  projectRecordId: z.string().regex(/^rec[a-zA-Z0-9]+$/).optional(),
 }).strict();
 type Database = Pick<PostgresJsDatabase, 'select'>;
 @Injectable()
@@ -110,9 +111,17 @@ export class SubsystemAssociationService {
     const reason = await this.lockedReason(this.db, row);
     const selected = await this.reader.selected(readDeliveryFieldValues(row.deliveryFields ?? {}).subsystemIds, project?.id ?? '', project?.address ?? null, this.reader.projectReference(project, false));
     const mapped = this.reader.projectReference(project, false);
-    const page = mapped && authorized && !reason ? await this.reader.candidates(project, parsed.data) : { items: [], hasMore: false, nextCursor: undefined };
+    const targetRecordId = parsed.data.projectRecordId;
+    const page = mapped && authorized && !reason
+      ? targetRecordId && targetRecordId !== mapped
+        ? await this.reader.candidatesByRecord(targetRecordId, parsed.data)
+        : await this.reader.candidates(project, parsed.data)
+      : { items: [], hasMore: false, nextCursor: undefined };
     const lockedReason = reason || (!authorized ? '协助调试人员只可查看' : !mapped ? '工单项目缺少正式Base项目映射，请先核实项目' : '');
     return { ticketId: id, revision: row.deliveryRevision ?? 0, canEdit: !lockedReason, lockedReason, selected, items: page.items, hasMore: page.hasMore, nextCursor: page.nextCursor };
+  }
+  async validateProjectRecordSelection(ids: string[], projectRecordId: string, projectId: string, address: string | null) {
+    return this.reader.validateForRecord(ids, projectRecordId, projectId, address);
   }
   async save(id: string, input: unknown, user: string, manager: boolean): Promise<SubsystemAssociationDocument> {
     const parsed = saveSubsystemAssociationSchema.safeParse(input);

@@ -11,5 +11,7 @@ export const projectChangeSchema = z.object({
   projectRecordId: z.string().regex(/^rec[a-zA-Z0-9]+$/, '请选择项目档案中的项目'),
   revision: z.number().int().nonnegative(),
   reason: z.string().trim().min(1, '请填写变更原因').max(500, '变更原因最多500字').optional(),
+  subsystemIds: z.array(z.string().regex(/^base:rec[a-zA-Z0-9]+$/, '请选择正式子系统'))
+    .max(1, '变更项目只能选择一个子系统').optional(),
 }).strict();
 export type ProjectChangeInput = z.infer<typeof projectChangeSchema>;

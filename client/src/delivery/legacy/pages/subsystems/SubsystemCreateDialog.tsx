@@ -289,7 +289,7 @@ export default function SubsystemCreateDialog({
             {taskContext ? <div className="min-w-0 space-y-2 [overflow-wrap:anywhere] sm:col-span-2">
               <Label>关联项目 *</Label>
               <p>{selectedProjectName || (options.isError ? '关联项目读取失败' : options.isLoading ? '正在读取本单正式项目…' : '未读取到本单关联项目')}</p>
-              <p className="text-sm text-muted-foreground">创建后选中正式档案，仍需明确保存本单子系统关联。</p>
+              <p className="text-sm text-muted-foreground">创建后自动选中正式档案，提交时保存本单子系统关联。</p>
               {options.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(options.error)} <Button type="button" variant="ghost" onClick={() => void options.refetch()}>重试项目读取</Button></p>}
             </div> : <div className="min-w-0 space-y-2 sm:col-span-2">
               <Label htmlFor="subsystem-project">关联项目 *</Label>

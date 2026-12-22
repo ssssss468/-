@@ -42,6 +42,7 @@ import {
 import { debuggingState, debuggingDraftPreparation } from '@shared/delivery-source/debugging-execution';
 import { TICKET_STATUS_LABELS, getTicketStatusLabel, type TicketStatus, type DeliveryNode } from '@shared/delivery-source/api.interface';
 import { SubsystemAssociationService } from './legacy/modules/ticket/subsystem-association.service';
+import { projectAddressInfo } from '../service-center/subsystem-project';
 import { debugPreparationMissing, isDebugPreparationComplete, isExternalDebugStaff } from './debug-preparation';
 import { DebugReadinessService } from './debug-readiness.service';
 import { staffForEmployee } from '../employee-auth/employee-actor';
@@ -1112,6 +1113,12 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     const hash = createHash('sha256').update('delivery:projects:' + body.data.projectRecordId).digest('hex');
     const projectId = hash.slice(0, 8) + '-' + hash.slice(8, 12) + '-4' + hash.slice(13, 16) +
       '-8' + hash.slice(17, 20) + '-' + hash.slice(20, 32);
+    const selectedSubsystems = body.data.subsystemIds;
+    if (selectedSubsystems?.length) {
+      await this.subsystems?.validateProjectRecordSelection(
+        selectedSubsystems, body.data.projectRecordId, projectId, text(project.fields['详细地址']) || null,
+      );
+    }
     let changeSequence = 0;
     let oldAssociationStaffId: string | undefined;
     let result: { success: boolean; projectId: string; revision: number } | null = null;
@@ -1127,6 +1134,10 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         throw new BadRequestException('已有实际调试执行资料，不能变更项目');
       }
       const values = readDeliveryFieldValues(row.deliveryFields);
+      const addressInfo = projectAddressInfo(project);
+      const serviceAddress = addressInfo.address || values.serviceAddress;
+      const coordinates = addressInfo.longitude !== null && addressInfo.latitude !== null
+        ? { longitude: addressInfo.longitude, latitude: addressInfo.latitude } : {};
       await tx.insert(serviceProject).values({
         id: projectId,
         projectNo: 'BASE-' + body.data.projectRecordId,
@@ -1144,7 +1155,20 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       await tx.update(ticket).set({
         projectId,
         title: projectName + ' 交付服务',
-        deliveryFields: { ...values, subsystemIds: [], subsystemCounts: [] },
+        province: text(project.fields['省']) || row.province,
+        city: text(project.fields['市']) || row.city,
+        district: text(project.fields['区／县']) || row.district,
+        serviceAddress,
+        deliveryFields: {
+          ...values,
+          province: text(project.fields['省']) || values.province,
+          city: text(project.fields['市']) || values.city,
+          district: text(project.fields['区／县']) || values.district,
+          serviceAddress,
+          ...coordinates,
+          subsystemIds: selectedSubsystems ?? [],
+          subsystemCounts: [],
+        },
         deliveryRevision: body.data.revision + 1,
         updatedBy: user,
         updatedAt: new Date(),
@@ -1184,7 +1208,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       });
       result = { success: true, projectId, revision: body.data.revision + 1 };
     });
-    await this.subsystems?.autoAssociateProjectSubsystems(id, user);
+    if (selectedSubsystems === undefined) await this.subsystems?.autoAssociateProjectSubsystems(id, user);
     await this.debugNotifications.notifyProjectChanged(id, user, {
       changeSequence,
       changeReason: reason || undefined,

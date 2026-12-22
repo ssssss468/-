@@ -162,7 +162,7 @@ function GridProjectCreate({ ticketId, revision, projectRecordId, serviceAddress
   const locked = busy || attempted;
   return <section className="space-y-4 rounded-md border p-4" aria-label="新建正式项目">
     <h2 className="font-medium">新建正式项目</h2>
-    <p className="text-sm text-muted-foreground">创建后选中正式档案，继续保存工单关联。创建档案与保存关联分别完成。</p>
+    <p className="text-sm text-muted-foreground">创建后自动选中正式档案，提交时保存工单关联。</p>
     {options.isError && <div role="alert" className="space-y-2 text-sm">
       <p>{getApiErrorMessage(options.error)}</p>
       <Button variant="outline" onClick={() => void options.refetch()}>重试读取创建资料</Button>
