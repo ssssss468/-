@@ -12,6 +12,7 @@ import { eq } from 'drizzle-orm';
 import { ticket } from '../../database/schema';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { isExternalDebugTicketById } from './external-debug-ticket';
+import { deliveryProviderButtons } from '@shared/delivery-source/ticket-actions';
 
 @Controller(['api/delivery-migrated/delivery', 'openapi/employee/delivery-migrated/delivery'])
 @NeedLogin()
@@ -116,6 +117,7 @@ export class DeliveryFieldsController {
       needConstruction: ticket.needConstruction,
       dispatchMode: ticket.dispatchMode,
       handlerStaffId: ticket.handlerStaffId,
+      projectId: ticket.projectId,
       deliveryFields: ticket.deliveryFields,
     }).from(ticket).where(eq(ticket.id, id)).limit(1);
     if (!row) throw new ForbiddenException('工单不存在或无权查看');
@@ -136,32 +138,17 @@ export class DeliveryFieldsController {
       row.handlerStaffId === staffId;
     if (!canRead) throw new ForbiddenException('无权查看本工单服务商信息');
     if (row.ticketType !== 'delivery') return [];
-    const transferable = ['pending_dispatch', 'pending_construction', 'pending_subsystem', 'pending_debug_approval', 'pending_debugging', 'pending_accept', 'accepted', 'appointed', 'in_progress'].includes(row.status);
-    const actions: string[] = [];
-    if (row.currentNode === 'construction' &&
-      (manager || perms.has('delivery_construction:review'))) {
-      actions.push('construction:review');
-    }
-    if (row.needConstruction && row.currentNode === 'construction' && transferable &&
-      (manager || (internal && perms.has('delivery_construction:transfer')))) {
-      actions.push('construction:transfer');
-    }
     const external = await isExternalDebugTicketById(this.db, id);
-    if (external && row.currentNode === 'debugging' &&
-      row.status === 'pending_internal_acceptance' &&
-      (manager || perms.has('delivery_debugging:external_review'))) {
-      actions.push('debugging:review');
-    }
-    if (row.dispatchMode !== 'none' && transferable &&
-      (manager || (
-        internal &&
-        !(external && isProjectManager) &&
-        (perms.has('delivery_debugging:transfer') ||
-          (external && perms.has('delivery_debugging:external_transfer')) ||
-          isProjectManager || isAssignedDebugger)
-      ))) {
-      actions.push('debugging:transfer');
-    }
+    const buttons = deliveryProviderButtons(
+      { ...row, ticketType: row.ticketType },
+      { manager, internal, staffId, permissions: perms },
+      external,
+    );
+    const actions: string[] = [];
+    if (buttons.constructionReview) actions.push('construction:review');
+    if (buttons.externalDebugReview) actions.push('debugging:review');
+    if (buttons.constructionTransfer) actions.push('construction:transfer');
+    if (buttons.debuggingTransfer) actions.push('debugging:transfer');
     return actions;
   }
 

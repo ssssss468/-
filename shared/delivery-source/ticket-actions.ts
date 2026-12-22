@@ -54,6 +54,63 @@ export function deliveryActionGrants(
   };
 }
 
+export interface DeliveryButtonActor {
+  manager: boolean;
+  internal: boolean;
+  staffId: string | null;
+  permissions: ReadonlySet<string>;
+}
+
+export interface DeliveryButtonVisibility {
+  constructionReview: boolean;
+  externalDebugReview: boolean;
+  constructionTransfer: boolean;
+  debuggingTransfer: boolean;
+}
+
+const ENDED_TICKET_STATUSES = ['completed', 'closed', 'cancelled'];
+
+/** 施工审核/外部调试审核/施工派单/调试派单按钮的人员角色可见性（H5 与 PC 共用）。 */
+export function deliveryProviderButtons(
+  row: DeliveryActionTicket,
+  actor: DeliveryButtonActor,
+  externalDebugging: boolean,
+): DeliveryButtonVisibility {
+  const hidden: DeliveryButtonVisibility = {
+    constructionReview: false,
+    externalDebugReview: false,
+    constructionTransfer: false,
+    debuggingTransfer: false,
+  };
+  if (row.ticketType !== 'delivery' || ENDED_TICKET_STATUSES.includes(row.status)) return hidden;
+  const values = readDeliveryFieldValues(row.deliveryFields);
+  const staffId = actor.staffId;
+  const constructionGroup = !actor.manager && actor.internal && (
+    actor.permissions.has('delivery_construction:review') ||
+    actor.permissions.has('delivery_construction:transfer')
+  );
+  const management = actor.manager || constructionGroup;
+  const projectManager = !management && actor.internal &&
+    !!staffId && values.projectManagerStaffId === staffId;
+  const internalDebugger = !management && actor.internal && (
+    (!!staffId && values.debugStaffId === staffId) ||
+    actor.permissions.has('delivery_debugging:transfer') ||
+    actor.permissions.has('delivery_debugging:execute_any')
+  );
+  const debuggingEnabled = row.dispatchMode !== 'none';
+  return {
+    constructionReview: management && !!row.needConstruction,
+    externalDebugReview: management && debuggingEnabled && externalDebugging,
+    constructionTransfer: management && !!row.needConstruction,
+    debuggingTransfer: debuggingEnabled && (
+      constructionGroup ||
+      (actor.manager && externalDebugging) ||
+      (projectManager && !externalDebugging) ||
+      internalDebugger
+    ),
+  };
+}
+
 export function constructionTransferAllowed(row: DeliveryActionTicket): boolean {
   return row.ticketType === 'delivery' && !!row.needConstruction &&
     row.currentNode === 'construction' &&

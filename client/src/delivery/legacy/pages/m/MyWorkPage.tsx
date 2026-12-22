@@ -147,9 +147,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
  const canTransferConstruction=availableActions.includes('construction:transfer');
  const canTransferDebugging=availableActions.includes('debugging:transfer');
  const canExecuteDebugging=availableActions.includes('debugging:execute');
- const selectedGroup=selected ? groups.find(([group])=>belongs(selected.id,group))?.[0] : '';
- const showConstructionActions=selectedGroup==='construction';
- const showDebuggingActions=selectedGroup==='debugging';
+ const showProviderActions=canReviewConstruction||canReviewExternalDebugging||canTransferConstruction||canTransferDebugging;
  const debuggingPanelShown=!info&&selected?.id==='debugging'&&!selected.label.startsWith('协助调试');
  const summary=(w:Work)=><>
    <h2 className="text-base font-semibold">{w.projectName||'未关联项目'}</h2>
@@ -242,12 +240,12 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
          <WorkInfoDetails work={work} compact showRecords={false}/>
        </details>}
      </section>
-     {((showConstructionActions&&(canReviewConstruction||canTransferConstruction))||(showDebuggingActions&&(canReviewExternalDebugging||canTransferDebugging)))&&<nav aria-label="可办理操作" className="flex flex-wrap items-start gap-2">
-       {showConstructionActions&&canReviewConstruction&&<Button variant="outline" asChild><Link to={'/delivery/construction-review/'+work.id}>施工审核</Link></Button>}
-       {showDebuggingActions&&canReviewExternalDebugging&&<Button variant="outline" asChild><Link to={'/delivery/debugging-review/'+work.id}>调试审核</Link></Button>}
-       {showConstructionActions&&canTransferConstruction&&<Button variant="outline" onClick={()=>requestLeave(()=>setDispatch('construction'))}>施工派单</Button>}
-       {showDebuggingActions&&canTransferDebugging&&<Button variant="outline" onClick={()=>requestLeave(()=>setDispatch('debugging'))}>调试派单</Button>}
-     </nav>}
+     {showProviderActions&&<nav aria-label="可办理操作" className="flex flex-wrap items-start gap-2">
+       {canReviewConstruction&&<Button variant="outline" asChild><Link to={'/delivery/construction-review/'+work.id}>施工审核</Link></Button>}
+       {canReviewExternalDebugging&&<Button variant="outline" asChild><Link to={'/delivery/debugging-review/'+work.id}>外部调试审核</Link></Button>}
+       {canTransferConstruction&&<Button variant="outline" onClick={()=>requestLeave(()=>setDispatch('construction'))}>施工派单</Button>}
+       {canTransferDebugging&&<Button variant="outline" onClick={()=>requestLeave(()=>setDispatch('debugging'))}>调试派单</Button>}
+      </nav>}
      {dispatch&&<MobileProviderDispatchDialog key={work.id+dispatch} ticketId={work.id} kind={dispatch} onClose={()=>setDispatch(null)} refresh={async()=>{
        await Promise.all([
          cache.invalidateQueries({queryKey:['my-work']}),
