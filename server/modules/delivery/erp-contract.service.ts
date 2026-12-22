@@ -36,6 +36,8 @@ export interface ErpContractItem {
   salesName?: string | null;
   /** 销售员移动电话（DB_Person 按 BD_Saler.员工编码反查）。 */
   salesPhone?: string | null;
+  /** ERP 订单交货地点（CRM_Contract.F_ora_Remarks1）。 */
+  deliveryAddress?: string | null;
   requirementIssues?: string[];
 }
 
@@ -62,6 +64,7 @@ interface LedgerContractRow {
   constructionValue: string;
   debuggingValue: string;
   acceptanceValue: string;
+  deliveryAddress: string;
 }
 
 @Injectable()
@@ -84,6 +87,7 @@ export class ErpContractService {
       owner: row.salesperson || null,
       salesName: row.salesperson || null,
       salesPhone: row.salesMobile || null,
+      deliveryAddress: row.deliveryAddress || null,
       requirementIssues: mapErpContractRequirements(row).issues,
     }));
     return { items, total: data.total, page, pageSize, hasMore: page * pageSize < data.total };
@@ -101,7 +105,7 @@ export class ErpContractService {
     const canonicalRows = await this.k3Call<unknown[][]>('Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery.common.kdsvc', {
       data: JSON.stringify({
         FormId: CONTRACT_K3CLOUD_SOURCE.formId,
-        FieldKeys: 'FID,FBillNo,F_ora_Assistant3,FDocumentStatus,FSalerId,FCustId,F_QWZE_Combo_8ls,F_QWZE_Combo_izf,F_QWZE_Combo_fmu',
+        FieldKeys: 'FID,FBillNo,F_ora_Assistant3,FDocumentStatus,FSalerId,FCustId,F_QWZE_Combo_8ls,F_QWZE_Combo_izf,F_QWZE_Combo_fmu,F_ora_Remarks1',
         FilterString: `FBillNo='${docNo.replace(/'/g, "''")}' and FDocumentStatus='${CONTRACT_K3CLOUD_SOURCE.approvedStatus}'`,
         TopRowCount: 2,
         Limit: 2,
@@ -123,6 +127,7 @@ export class ErpContractService {
       fetchedAt: new Date().toISOString(),
     };
     const sourcePatch = {
+      deliveryAddress: canonical.deliveryAddress,
       salesName: canonical.salesperson,
       salesPhone: canonical.salesMobile,
       acceptanceRequirement: mapping.acceptanceRequirement,
@@ -257,7 +262,7 @@ export class ErpContractService {
     const rows = await this.k3Call<unknown[][]>('Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery.common.kdsvc', {
       data: JSON.stringify({
         FormId: CONTRACT_K3CLOUD_SOURCE.formId,
-        FieldKeys: 'FID,FBillNo,F_ora_Assistant3,FDocumentStatus,FSalerId,FCustId,F_QWZE_Combo_8ls,F_QWZE_Combo_izf,F_QWZE_Combo_fmu',
+        FieldKeys: 'FID,FBillNo,F_ora_Assistant3,FDocumentStatus,FSalerId,FCustId,F_QWZE_Combo_8ls,F_QWZE_Combo_izf,F_QWZE_Combo_fmu,F_ora_Remarks1',
         FilterString: filters.join(' and '),
         TopRowCount: page * pageSize + 1,
         Limit: pageSize + 1,
@@ -294,6 +299,7 @@ export class ErpContractService {
       constructionValue: String(row[6] ?? '').trim(),
       debuggingValue: String(row[7] ?? '').trim(),
       acceptanceValue: String(row[8] ?? '').trim(),
+      deliveryAddress: String(row[9] ?? '').trim(),
     }));
   }
 
