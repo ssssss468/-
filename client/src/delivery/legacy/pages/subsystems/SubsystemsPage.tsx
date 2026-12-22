@@ -243,7 +243,7 @@ export default function SubsystemsPage() {
                   <TableHead
                     key={index}
                     className={label === '操作'
-                      ? 'sticky right-0 z-20 w-[260px] min-w-[260px] bg-background text-right shadow-[-8px_0_12px_-8px_rgba(15_23_42_0.12)]'
+                      ? 'sticky right-0 z-20 w-[260px] min-w-[260px] border-l border-border/70 bg-background text-right shadow-[-8px_0_12px_-8px_rgba(15_23_42_0.12)]'
                       : undefined}
                   >
                     {label}
@@ -281,7 +281,7 @@ export default function SubsystemsPage() {
                     <TableCell className="max-w-[220px] whitespace-normal">{display(row, '业务系统名称')}</TableCell>
                     <TableCell className="whitespace-nowrap">{display(row, '创建时间')}</TableCell>
                     <TableCell className="whitespace-nowrap">{display(row, '创建人')}</TableCell>
-                    <TableCell className="sticky right-0 z-10 min-w-[260px] w-[260px] bg-background align-middle whitespace-nowrap shadow-[-8px_0_12px_-8px_rgba(15_23_42_0.12)] transition-colors group-hover:bg-muted/50">
+                    <TableCell className="sticky right-0 z-10 min-w-[260px] w-[260px] border-l border-border/70 bg-background align-middle whitespace-nowrap shadow-[-8px_0_12px_-8px_rgba(15_23_42_0.12)] transition-colors group-hover:bg-muted/50">
                       <div className="flex items-center justify-end gap-1 whitespace-nowrap">
                         <Button variant="ghost" size="sm" className="px-2" onClick={() => setDetail(row)}>详情</Button>
                         <Button variant="ghost" size="sm" className="px-2" onClick={() => setEditing(row)}>编辑</Button>
