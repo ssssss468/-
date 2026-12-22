@@ -16,19 +16,28 @@ export class LicenseApplicantDirectoryService {
     private readonly auth: AuthNPaasService,
   ) {}
 
-  async searchCurrent(userId: string, userName: string): Promise<LicenseApplicantDirectoryInfo> {
-    const query = userName.trim();
-    if (!query || query.length > 80) throw new ConflictException('申请人姓名无效，请核对当前登录身份');
+  private async searchProfile(query: string, miaodaId: string) {
     const response = await this.directory.search.search({
       query,
       includeExternalUser: false,
       pageSize: 20,
-      userID: userId,
+      userID: miaodaId,
       filters: { userParam: { commonParam: { searchable: true, pageSize: 20 } } },
     });
-    const miaodaId = userId.trim();
-    const matches = (response.result.userResult?.items ?? []).filter(item =>
+    return (response.result.userResult?.items ?? []).filter(item =>
       (item.miaodaUserID || item.userID) === miaodaId);
+  }
+
+  async searchCurrent(userId: string, userName: string): Promise<LicenseApplicantDirectoryInfo> {
+    const query = userName.trim();
+    if (!query || query.length > 80) throw new ConflictException('申请人姓名无效，请核对当前登录身份');
+    const miaodaId = userId.trim();
+    let matches = await this.searchProfile(query, miaodaId);
+    if (!matches.length) {
+      const [person] = await this.auth.listUsersByIds([miaodaId]);
+      const canonicalName = person?.name?.zh_cn || person?.name?.en_us || '';
+      if (canonicalName && canonicalName !== query) matches = await this.searchProfile(canonicalName, miaodaId);
+    }
     const profile = matches[0];
     const departmentName = profile?.department?.name?.zh_cn || profile?.department?.name?.en_us || '';
     if (!profile || !departmentName) throw new ConflictException('飞书通讯录暂无申请人部门，请管理员核对目录可见范围');

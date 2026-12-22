@@ -30,6 +30,7 @@ test('授权新建及重提使用可序列化的事务锁结果，保留幂等�
     service.nextLicenseCode = async () => { throw stop; };
     const payload = {
       apply_type:0, software_type:0, seller_user:'测试销售', pro_name:'测试子系统',
+      related_project_id:'fixture-project', software_system:'停车收费系统',
       subsystem_id:'fixture-system', service_company:'真实单位',
       contract_code:'FIXTURE-CONTRACT', resign_type:0, mac_addr:'00:11:22:33:44:55',
       expire_time:-1, equipment_brand:1,

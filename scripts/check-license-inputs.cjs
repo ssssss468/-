@@ -49,14 +49,16 @@ async function main() {
     assert.deepEqual(dict.func_list, ['非艾支付进件入口申请', '支付渠道调整申请']);
     assert.equal(LICENSE_CHANNEL_ADJUST_REASONS[0].label, '开通微信、支付宝无感');
     const base = { apply_type: 2, software_type: 0, seller_user: '销售', pro_name: '子系统',
-      subsystem_id: 'base-record', service_company: '真实单位', contract_code: '受控合同',
+      related_project_id: 'recProjectFixture', software_system: '停车收费系统',
+      subsystem_id: 'base-record', contract_code: '受控合同',
       time_range: ['2026-12-16', '2026-12-17'], check_func: ['非艾支付进件入口申请'] };
     assert.match(licenseSubmissionError(base), /渠道申请原因/);
     assert.match(licenseSubmissionError({ ...base, channel_apply_reason: 99 }), /渠道申请原因/);
     assert.match(licenseSubmissionError({ ...base, channel_apply_reason: 6 }), /填写/);
     assert.match(licenseSubmissionError({ ...base, channel_apply_reason: 0 }), /上传/);
     assert.match(licenseSubmissionError({ ...base, check_func: ['ACMS/MPGS/RPMS项目上线一点停(2.0)', '其他功能'] }), /不允许/);
-    assert.match(licenseSubmissionError({ ...base, service_company: ' ' }), /服务单位/);
+    assert.match(licenseSubmissionError({ ...base, related_project_id: ' ' }), /关联项目/);
+    assert.match(licenseSubmissionError({ ...base, software_system: ' ' }), /软件系统/);
     const directory = { search: { search: async () => ({ result: { departmentResult: { items: [
       { departmentID: 'platform-internal-id', openDepartmentID: 'od-controlled-department', name: { zh_cn: '隔离部门' } },
     ] } } }) } };

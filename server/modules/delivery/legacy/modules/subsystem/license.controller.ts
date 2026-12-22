@@ -482,7 +482,8 @@ export class LicenseController {
     const userName = req.userContext.userName || '';
     const source = await this.checkedSources(body);
     body = await this.withApplicantDirectory(source.payload, userId, userName);
-    body = { ...body, service_company: await this.inputSource.resolveServiceCompany(body.service_company) };
+    if (typeof body.service_company === 'string' && body.service_company.trim())
+      body = { ...body, service_company: await this.inputSource.resolveServiceCompany(body.service_company) };
     const applyType = Number(body.apply_type);
     if (!Number.isInteger(applyType) || applyType < 0 || applyType > 2)
       throw new BadRequestException('请选择申请类型');

@@ -87,7 +87,8 @@ function database(seed = []) {
 }
 const common = {
   apply_type: 0, software_type: 0, seller_user: '真实销售夹具', pro_name: '正式子系统夹具',
-  subsystem_id: 'recSourceFixture', service_company: '真实单位夹具', contract_code: 'CONTRACT-FIXTURE',
+  related_project_id: 'recProjectFixture', software_system: '停车收费系统',
+  subsystem_id: 'recSourceFixture', contract_code: 'CONTRACT-FIXTURE',
   resign_type: 0, mac_addr: '00:11:22:33:44:55', expire_time: -1, equipment_brand: 1,
 };
 function controller(db) {

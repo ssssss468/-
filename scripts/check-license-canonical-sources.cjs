@@ -15,8 +15,9 @@ const req = { userContext: { userId: 'fixture-user', userName: '隔离申请人'
 const reference = id => ({ subsystem_id: id, subsystem_ref: { source: 'base', id }, software_type: 0 });
 const baseInput = () => ({
   ...reference('recMain'), apply_type: 0, resign_type: 0, equipment_brand: 1, expire_time: -1,
-  pro_name: '浏览器名称', park_code: '浏览器编码', service_company: '真实形状单位夹具',
-  seller_user: '销售夹具', contract_code: 'FIXTURE-CONTRACT', mac_addr: 'AA:BB:CC:DD:EE:FF',
+  pro_name: '浏览器名称', park_code: '浏览器编码', related_project_id: 'recProject',
+  software_system: '停车收费系统', seller_user: '销售夹具', contract_code: 'FIXTURE-CONTRACT',
+  mac_addr: 'AA:BB:CC:DD:EE:FF',
 });
 function sources() {
   const rows = {
