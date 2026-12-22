@@ -9,7 +9,6 @@ import {
 import type { BusinessRecord } from '@shared/api.interface';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { canReplaceGridCreationRequest } from '@shared/grid-creation-error';
-import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useService } from '@/pages/service-center/service-context';
 import { Input } from '@/components/ui/input';
@@ -311,13 +310,12 @@ export default function SubsystemCreateDialog({
                 onKeywordChange={setKeywordInput}
                 onSelect={(projectId) => { selectProject(projectId); }}
                 onLoadMore={() => void options.fetchNextPage()}
+                onCreate={!editing && canCreateProject ? () => setCreatingProject(true) : undefined}
+                createLabel="新增项目"
               />
               {options.isLoading && <p className="text-sm">正在读取项目…</p>}
               {options.isError && <p role="alert" className="text-sm text-destructive">{getApiErrorMessage(options.error)} <Button type="button" variant="ghost" onClick={() => void options.refetch()}>重试项目读取</Button></p>}
               {!options.isLoading && !options.isError && !projects.length && <p className="text-sm">没有可选的正式项目。</p>}
-              {!editing && canCreateProject && <Button type="button" variant="outline" className="min-h-11" disabled={locked} onClick={() => setCreatingProject(true)}>
-                <Plus size={15} />创建项目
-              </Button>}
             </div>}
             <div className="min-w-0 space-y-2 sm:col-span-2">
               <Label htmlFor="subsystem-address">服务地址 *</Label>

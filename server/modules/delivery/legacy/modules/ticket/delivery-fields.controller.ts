@@ -15,6 +15,7 @@ import { isExternalDebugTicketById } from './external-debug-ticket';
 import { deliveryProviderButtons } from '@shared/delivery-source/ticket-actions';
 import { editableDeliveryFields, type DeliveryEditableField } from '@shared/delivery-source/ticket-edit-permissions';
 import { assertCanCreateDeliveryTicket, INTERNAL_STAFF_TYPES } from './ticket-create-access';
+import { briefingFilesFor } from '../../../briefing-files.config';
 
 @Controller(['api/delivery-migrated/delivery', 'openapi/employee/delivery-migrated/delivery'])
 @NeedLogin()
@@ -24,6 +25,16 @@ export class DeliveryFieldsController {
   @Get('tickets/:id/subsystem-association')
   association(@Param('id') id: string, @Req() req: Request, @Query() query: { search?: string; cursor?: string; pageSize?: string }) {
     return this.associations.get(id, req.userContext.userId, !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)), query);
+  }
+
+  @Get('tickets/:id/briefing-options')
+  @Header('Cache-Control', 'private, no-store')
+  async briefingOptions(@Param('id') id: string) {
+    await this.fields.context(id);
+    return {
+      construction: briefingFilesFor('construction'),
+      debugging: briefingFilesFor('debugging'),
+    };
   }
 
   @Put('tickets/:id/subsystem-association')

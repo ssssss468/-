@@ -34,10 +34,6 @@ const KIND_LABELS: Record<ArchivePickerKind, string> = {
   parties: '运营/使用方',
   contacts: '联系人',
 };
-const BACKEND_LABELS: Record<ArchivePickerKind, string> = {
-  parties: '使用/运营方',
-  contacts: '联系人',
-};
 
 interface DeliveryArchivePickerProps {
   kind: ArchivePickerKind;
@@ -208,7 +204,7 @@ export default function DeliveryArchivePicker({
             )}
             {!options.isFetching && !options.isError && items.length === 0 && (
               <p className="px-2 py-6 text-center text-sm text-muted-foreground">
-                未找到匹配的{label}，可点击「新建{label}」。
+                未找到匹配的{label}，可点击下方「新增{label}」。
               </p>
             )}
             {items.map((item: ArchivePickerItem) => {
@@ -236,24 +232,18 @@ export default function DeliveryArchivePicker({
               );
             })}
           </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9 w-full justify-center gap-1"
+            disabled={disabled}
+            onClick={openCreate}
+          >
+            <Plus className="h-4 w-4" />
+            新增{label}
+          </Button>
         </PopoverContent>
       </Popover>
-      <div className="mt-1 flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-label={`新建${label}`}
-          disabled={disabled}
-          onClick={openCreate}
-        >
-          <Plus className="h-4 w-4" />
-          新建{label}
-        </Button>
-        <span className="text-xs text-muted-foreground">
-          可创建，创建后回填到后台【{BACKEND_LABELS[kind]}】列表，并自动选中
-        </span>
-      </div>
       <Dialog
         open={dialogOpen}
         onOpenChange={(next: boolean) => {

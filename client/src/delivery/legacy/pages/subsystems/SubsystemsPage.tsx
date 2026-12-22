@@ -235,12 +235,19 @@ export default function SubsystemsPage() {
             </Button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="rounded-lg border border-border/70">
           <Table aria-label="子系统档案清单" className="min-w-[1500px]">
             <TableHeader>
               <TableRow>
                 {COLUMNS.map((label: string, index: number) => (
-                  <TableHead key={index}>{label}</TableHead>
+                  <TableHead
+                    key={index}
+                    className={label === '操作'
+                      ? 'sticky right-0 z-20 w-[260px] min-w-[260px] border-l border-border/70 bg-background text-right shadow-[-8px_0_12px_-8px_rgba(15_23_42_0.12)]'
+                      : undefined}
+                  >
+                    {label}
+                  </TableHead>
                 ))}
               </TableRow>
             </TableHeader>
@@ -257,7 +264,7 @@ export default function SubsystemsPage() {
                 ))
               ) : data.data?.items.length ? (
                 data.data.items.map((row: BusinessRecord) => (
-                  <TableRow key={row.id}>
+                  <TableRow key={row.id} className="group">
                     <TableCell className="whitespace-nowrap">{display(row, '子系统编号')}</TableCell>
                     <TableCell className="max-w-[240px] whitespace-normal">
                       {String(row.values['子系统名称'] ?? '') || row.name || '—'}
@@ -274,8 +281,8 @@ export default function SubsystemsPage() {
                     <TableCell className="max-w-[220px] whitespace-normal">{display(row, '业务系统名称')}</TableCell>
                     <TableCell className="whitespace-nowrap">{display(row, '创建时间')}</TableCell>
                     <TableCell className="whitespace-nowrap">{display(row, '创建人')}</TableCell>
-                    <TableCell className="min-w-[260px] align-middle whitespace-nowrap">
-                      <div className="flex items-center gap-0.5 whitespace-nowrap">
+                    <TableCell className="sticky right-0 z-10 min-w-[260px] w-[260px] border-l border-border/70 bg-background align-middle whitespace-nowrap shadow-[-8px_0_12px_-8px_rgba(15_23_42_0.12)] transition-colors group-hover:bg-muted/50">
+                      <div className="flex items-center justify-end gap-1 whitespace-nowrap">
                         <Button variant="ghost" size="sm" className="px-2" onClick={() => setDetail(row)}>详情</Button>
                         <Button variant="ghost" size="sm" className="px-2" onClick={() => setEditing(row)}>编辑</Button>
                         <Button variant="ghost" size="sm" className="px-2" onClick={() => setChanging(row)}>变更项目</Button>

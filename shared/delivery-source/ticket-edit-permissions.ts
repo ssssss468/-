@@ -7,13 +7,14 @@ export const DELIVERY_EDITABLE_FIELDS = [
   'plannedConstructionEnd',
   'constructionChecklistUrl',
   'serviceAddress',
-  'projectManagerStaffId',
   'operatorInfo',
   'parkingContact',
   'parkingContactPhone',
   'constructionStaffId',
   'debugStaffId',
   'assistDebugStaffId',
+  'constructionProjectLists',
+  'debugProjectLists',
 ] as const;
 
 export type DeliveryEditableField = (typeof DELIVERY_EDITABLE_FIELDS)[number];
@@ -24,13 +25,14 @@ export const DELIVERY_EDITABLE_FIELD_LABELS: Record<DeliveryEditableField, strin
   plannedConstructionEnd: '预期施工结束时间',
   constructionChecklistUrl: '施工清单',
   serviceAddress: '服务地址',
-  projectManagerStaffId: '项目负责人',
   operatorInfo: '运营/使用方',
   parkingContact: '现场联系人',
   parkingContactPhone: '现场联系人联系方式',
   constructionStaffId: '施工服务商',
   debugStaffId: '调试服务商',
   assistDebugStaffId: '协助调试服务商',
+  constructionProjectLists: '施工交底资料',
+  debugProjectLists: '调试交底资料',
 };
 
 export interface DeliveryFieldEditActor {
@@ -79,9 +81,11 @@ export function editableDeliveryFields(actor: DeliveryFieldEditActor): DeliveryE
   };
   if (related) add('serviceLevel', 'serviceAddress', 'operatorInfo', 'parkingContact', 'parkingContactPhone');
   if (actor.needConstruction !== false && (projectManager || constructionGroup || assignedConstruction)) {
-    add('plannedConstructionStart', 'plannedConstructionEnd', 'constructionChecklistUrl');
+    add('plannedConstructionStart', 'plannedConstructionEnd', 'constructionChecklistUrl', 'constructionProjectLists');
   }
-  if (constructionGroup) add('projectManagerStaffId');
+  if (actor.dispatchMode !== 'none' && (projectManager || constructionGroup || debuggingGroup || assignedDebug)) {
+    add('debugProjectLists');
+  }
   if (constructionGroup && constructionTransferAllowed(actor.ticket)) add('constructionStaffId');
   if (debuggingTransferAllowed(actor.ticket) && (
     constructionGroup ||

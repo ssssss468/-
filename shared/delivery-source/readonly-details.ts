@@ -6,7 +6,16 @@ import { subsystemChannelVisible } from '../subsystem-management';
 import { isDeliveryFieldVisible } from './requirement-visibility';
 import { relatedSurveyApprovalDetail, relatedSurveyApprovalItems, type SurveyApprovalResult } from './survey-approvals';
 
-export interface DeliveryDetailItem { text: string; url?: string; route?: string }
+export interface DeliveryDetailSubsystem {
+  identity: string;
+  software?: string;
+  name?: string;
+  parkingSpaceCount?: number | null;
+  channelCount?: number | null;
+  parkcode?: string | null;
+  sourceParkcode?: string | null;
+}
+export interface DeliveryDetailItem { text: string; url?: string; route?: string; subsystem?: DeliveryDetailSubsystem }
 export interface DeliveryDetailField {
   key: string;
   label: string;
@@ -130,7 +139,18 @@ export function buildDeliveryReadonlyDetails(d: DeliveryFieldDocument, summary: 
       ] },
       { key: 'documents', title: '资料与子系统', fields: [
         { key: 'subsystems', label: '关联子系统', value: d.subsystems.length ? '' : '—',
-          items: d.subsystems.map(s => ({ text: `${subsystemIdentity(s)}${s.softwareSystem || s.systemSoftware ? '\n' + [s.softwareSystem, s.systemSoftware].filter(Boolean).join(' · ') : ''}${s.name && s.name !== s.number ? '\n子系统名称：' + s.name : ''}${s.parkingSpaceCount ? '\n车位数：' + s.parkingSpaceCount : ''}${subsystemChannelVisible(s.softwareSystem || s.productType) && s.channelCount ? '\n通道数：' + s.channelCount : ''}\n正式ParkCode：${s.parkcode || '未取得'}${s.sourceParkcode ? '\n来源ParkCode（待核实）：' + s.sourceParkcode : ''}` })) },
+          items: d.subsystems.map(s => ({
+            text: `${subsystemIdentity(s)}${s.softwareSystem || s.systemSoftware ? '\n' + [s.softwareSystem, s.systemSoftware].filter(Boolean).join(' · ') : ''}${s.name && s.name !== s.number ? '\n子系统名称：' + s.name : ''}${s.parkingSpaceCount ? '\n车位数：' + s.parkingSpaceCount : ''}${subsystemChannelVisible(s.softwareSystem || s.productType) && s.channelCount ? '\n通道数：' + s.channelCount : ''}\n正式ParkCode：${s.parkcode || '未取得'}${s.sourceParkcode ? '\n来源ParkCode（待核实）：' + s.sourceParkcode : ''}`,
+            subsystem: {
+              identity: subsystemIdentity(s),
+              software: [s.softwareSystem, s.systemSoftware].filter(Boolean).join(' · ') || undefined,
+              name: s.name && s.name !== s.number ? s.name : undefined,
+              parkingSpaceCount: s.parkingSpaceCount ?? null,
+              channelCount: subsystemChannelVisible(s.softwareSystem || s.productType) ? s.channelCount ?? null : null,
+              parkcode: s.parkcode ?? null,
+              sourceParkcode: s.sourceParkcode ?? null,
+            },
+          })) },
         file('constructionChecklist', '施工清单', '', v.constructionChecklistUrl),
         files('constructionBriefing', '施工交底资料', resolveConstructionBriefingFiles(v), d.needConstruction === false ? '无需施工' : '—'),
         files('debugBriefing', '调试交底资料', resolveDebugBriefingFiles(v), d.debugMode === 'none' ? '无需调试' : '—'),

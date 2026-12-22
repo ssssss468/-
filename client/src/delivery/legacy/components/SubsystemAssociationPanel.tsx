@@ -215,8 +215,7 @@ export default function SubsystemAssociationPanel({
 
   return (
     <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+      <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
           <PopoverTrigger asChild>
             <Button
               type="button"
@@ -233,10 +232,10 @@ export default function SubsystemAssociationPanel({
           </PopoverTrigger>
           <PopoverContent
             align="start"
-            className="max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] overflow-y-auto p-1"
+            className="max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] space-y-2 overflow-y-auto p-2"
           >
             {items.length === 0 ? (
-              <p className="px-2 py-3 text-sm text-muted-foreground">该项目暂无子系统，可创建子系统。</p>
+              <p className="px-2 py-3 text-sm text-muted-foreground">该项目暂无子系统，可点击下方「新增子系统」。</p>
             ) : (
               <RadioGroup
                 aria-label="选择关联子系统"
@@ -277,19 +276,21 @@ export default function SubsystemAssociationPanel({
                 })}
               </RadioGroup>
             )}
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 w-full justify-center gap-1"
+              disabled={locked || query.isFetching}
+              onClick={() => {
+                setPickerOpen(false);
+                setCreating(true);
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              新增子系统
+            </Button>
           </PopoverContent>
         </Popover>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11 shrink-0"
-          disabled={locked || query.isFetching}
-          onClick={() => setCreating(true)}
-        >
-          <Plus className="mr-1 h-4 w-4" />
-          创建子系统
-        </Button>
-      </div>
       {selectedId && (spaceRequired || countRequired) && (
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
           {spaceRequired && (
