@@ -73,12 +73,12 @@ export function debuggingReceiptBlockers(
   const blockers: DebuggingReceiptBlocker[] = [];
   const state = doc.state;
   if (!state.appointmentAt) blockers.push({ key: 'appointment', label: '预约上门', errors: ['预约上门时间'] });
-  if (!state.visits.length || state.pendingDeparture) blockers.push({ key: 'checkin', label: '签到', errors: ['现场签到'] });
   const visit = state.visits.at(-1);
+  if (!state.visits.length || state.pendingDeparture || visit?.closedBySave) blockers.push({ key: 'checkin', label: '签到', errors: ['现场签到'] });
   if (visit) {
     const returnErrors: string[] = [];
-    if (!pointTime(visit, 'checkout')) returnErrors.push('签退打卡');
-    if (!pointTime(visit, 'returned')) returnErrors.push('回到驻点打卡');
+    if (visit.closedBySave || !pointTime(visit, 'checkout')) returnErrors.push('签退打卡');
+    if (visit.closedBySave || !pointTime(visit, 'returned')) returnErrors.push('回到驻点打卡');
     if (returnErrors.length) blockers.push({ key: 'return', label: '签退', errors: returnErrors });
   }
   for (const [task, label] of DEBUGGING_RECEIPT_TASKS) {
@@ -98,10 +98,13 @@ export function debuggingReceiptErrorText(blockers: DebuggingReceiptBlocker[]): 
 
 export function debuggingNodeComplete(doc: DebuggingDocument, draft: DebuggingDraft, node: string): boolean {
   if (node === 'appointment') return !!doc.state.appointmentAt;
-  if (node === 'checkin') return doc.state.visits.length > 0 && !doc.state.pendingDeparture;
+  if (node === 'checkin') {
+    const visit = doc.state.visits.at(-1);
+    return !!visit && !visit.closedBySave && !doc.state.pendingDeparture;
+  }
   if (node === 'return') {
     const visit = doc.state.visits.at(-1);
-    return !!visit && !!pointTime(visit, 'checkout') && !!pointTime(visit, 'returned') && !doc.state.pendingDeparture;
+    return !!visit && !visit.closedBySave && !!pointTime(visit, 'checkout') && !!pointTime(visit, 'returned') && !doc.state.pendingDeparture;
   }
   if (node === 'acceptance') return !!doc.state.customerAt;
   if (node !== 'inspection' && node !== 'devices' && node !== 'training') return false;

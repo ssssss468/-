@@ -67,6 +67,10 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 
 2026-12-22 补充：交付工单「物料清单」改为从 ERP 销售合同合同明细分录（CRM_Contract/FCRMContractEntry）取数：产品类型 FRowType（Standard/Parent/Son/Service → 标准产品/套件父项/套件子项/服务）、物料编码 FMaterialId.FNumber、物料名称 FMaterialId.FName、规格型号 FMaterialId.FSpecification、销售数量 FQty。erp-contract.service.ensureLocal 同步合同时写入 dly_contract.delivery_source.materialRows（materialOrderNo 置空），工单建单快照复制合同来源；delivery-fields.service 读取时若工单快照无物料则回退读合同行 delivery_source.materialRows，旧工单在合同重新同步后可显示。materialRows 行结构扩展 productType/specification/quantity（保留 serviceMaterialCode=物料编码、materialList=物料名称兼容旧校验），PC 只读详情/工单详情、手机详情与 mobile-delivery-home.html 均展示五列（产品类型、物料编码、物料名称、规格型号、销售数量）。
 
+2026-12-22 补充：H5「我的任务」工单页的操作按钮不再随施工/调试任务 Tab 切换隐藏，统一按 shared/delivery-source/ticket-actions.ts 的 deliveryProviderButtons 角色矩阵显示「施工审核 / 外部调试审核 / 施工派单 / 调试派单」（PC 与 H5 接口 availableActions 共用）：施工组内部人员与管理员可见施工审核、外部调试审核、施工派单；调试派单施工组/内部调试人员始终可见，管理员仅外派调试工单可见、项目负责人仅内部调试工单可见，外部服务商与其他内部人员均不可见；已完成/已关闭/已取消工单不显示；外部调试审核仅外派调试工单显示。
+
+2026-12-22 补充：调试「暂存」结束本次到访（visit.closedBySave=true）后，进度条「签到」「签退」节点回到未完成；重新出发/到场打卡后签到恢复已完成，重新签退打卡+回到驻点打卡后签退恢复已完成。节点完成判定与回单校验共用 shared/delivery-source/task-submit-validation.ts，已暂存的到访不再计入签到/签退完成，提交回单需重新签到、签退。
+
 2026-12-22 补充：调试「暂存」不再把已上传的施工确认表从草稿中归档移除（否则暂存后现场核查节点回落为未完成、提交回单被拦「本次施工确认表图片」），仅提交回单时归档到 receiptConfirmations；重复图片校验只对比历次回单归档图片；读取历史工单时若草稿无确认表且尚未提交回单，回填最近一次暂存中的确认表。
 
 2026-12-22 补充：调试提交回单（提交调试回单按钮已移至【签退】节点页面，暂存按钮保持全局不变）前必须完成除客户评价外所有节点：预约上门、签到、现场核查、设备调试、客户培训、签退（签退打卡+回到驻点打卡）；后端 receipt 与前端提交共用 shared/delivery-source/task-submit-validation.ts 的 debuggingReceiptBlockers 校验并列出缺项。外部调试提交即转 pending_internal_acceptance 并推「调试工单待审核」群卡；客户评价提交后再次推审核通知；提前在施工节点提交客户评价不再触发审核通知。调试进度节点顺序调整为：预约上门→签到→现场核查→设备调试→客户培训→签退→客户评价（最后一个节点）。

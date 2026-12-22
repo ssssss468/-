@@ -22,6 +22,7 @@ import {
   providerDebugStaffIds,
   ticketDebugStaffIds,
 } from './external-debug-ticket';
+import { deliveryProviderButtons } from '@shared/delivery-source/ticket-actions';
 
 const MANAGER_ROLES = ['aiservice_admin', 'delivery_manager'];
 const INTERNAL_STAFF_TYPES = new Set([
@@ -31,17 +32,6 @@ const INTERNAL_STAFF_TYPES = new Set([
   'construction_manager',
   'hq_dispatcher',
 ]);
-const TRANSFERABLE_STATUSES = new Set([
-  'pending_construction',
-  'pending_subsystem',
-  'pending_debug_approval',
-  'pending_debugging',
-  'pending_accept',
-  'accepted',
-  'appointed',
-  'in_progress',
-]);
-
 export { mobileTasks } from './mobile-work.tasks';
 
 @Controller(['api/delivery-migrated/mobile-work', 'openapi/employee/delivery-migrated/mobile-work'])
@@ -77,18 +67,16 @@ export class MobileWorkController {
   ): Promise<string[]> {
     if (row.ticketType !== 'delivery') return [];
     const actions: string[] = [];
-    const values = readDeliveryFieldValues(row.deliveryFields);
     const actorRow = actor
       ? (await this.db.select({ staffType: staff.staffType }).from(staff).where(eq(staff.id, actor)).limit(1))[0]
       : undefined;
     const internalActor = !!actorRow && INTERNAL_STAFF_TYPES.has(actorRow.staffType);
-    const isProjectManager = internalActor && values.projectManagerStaffId === actor;
-    const isAssignedInternalDebugger = internalActor && values.debugStaffId === actor;
-    const canTransfer = TRANSFERABLE_STATUSES.has(row.status);
-    if (
-      row.currentNode === 'construction' &&
-      perms.has('delivery_construction:review')
-    ) {
+    const buttons = deliveryProviderButtons(
+      row,
+      { manager, internal: internalActor, staffId: actor || null, permissions: perms },
+      external,
+    );
+    if (buttons.constructionReview) {
       actions.push('construction:review');
     }
     if (
@@ -97,11 +85,7 @@ export class MobileWorkController {
     ) {
       actions.push('construction:execute');
     }
-    if (
-      row.needConstruction &&
-      canTransfer &&
-      (manager || perms.has('delivery_construction:transfer'))
-    ) {
+    if (buttons.constructionTransfer) {
       actions.push('construction:transfer');
     }
     if (
@@ -111,29 +95,10 @@ export class MobileWorkController {
     ) {
       actions.push('debugging:execute');
     }
-    if (
-      external &&
-      perms.has('delivery_debugging:external_review') &&
-      row.status === 'pending_internal_acceptance'
-    ) {
+    if (buttons.externalDebugReview) {
       actions.push('debugging:review');
     }
-    if (
-      row.dispatchMode !== 'none' &&
-      canTransfer &&
-      (
-        manager ||
-        (
-          !(external && isProjectManager) &&
-          (
-            perms.has('delivery_debugging:transfer') ||
-            (external && perms.has('delivery_debugging:external_transfer')) ||
-            isProjectManager ||
-            isAssignedInternalDebugger
-          )
-        )
-      )
-    ) {
+    if (buttons.debuggingTransfer) {
       actions.push('debugging:transfer');
     }
     return actions;
