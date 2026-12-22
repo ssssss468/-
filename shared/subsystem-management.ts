@@ -39,8 +39,6 @@ function checkSubsystemContent(
   },
   context: z.RefinementCtx,
 ) {
-  if (body.softwareSystem === '停车收费系统' && body.channelCount == null)
-    context.addIssue({ code: 'custom', path: ['channelCount'], message: '停车收费系统请填写通道数' });
   if (!SOFTWARE_TYPES_BY_SYSTEM[body.softwareSystem].includes(body.softwareType)) {
     context.addIssue({ code: 'custom', path: ['softwareType'], message: '软件类型不属于所选软件系统' });
   }
@@ -49,16 +47,21 @@ function checkSubsystemContent(
   }
 }
 
+function checkChannelCount(body: { softwareSystem: SoftwareSystem; channelCount: number | null }, context: z.RefinementCtx) {
+  if (body.softwareSystem === '停车收费系统' && body.channelCount == null)
+    context.addIssue({ code: 'custom', path: ['channelCount'], message: '停车收费系统请填写通道数' });
+}
 export const createSubsystemSchema = z.object({
   requestId: z.string().uuid(),
   ...subsystemContent,
   solution: z.union([z.enum(SOLUTION_OPTIONS), z.literal('')]).optional().default(''),
   note: z.string().trim().max(2000, '备注最多2000字').optional().default(''),
-}).strict().superRefine(checkSubsystemContent);
+}).strict().superRefine(checkSubsystemContent).superRefine(checkChannelCount);
 export type CreateSubsystemRequest = z.input<typeof createSubsystemSchema>;
 export type ValidCreateSubsystemRequest = z.output<typeof createSubsystemSchema>;
 
-export const updateSubsystemSchema = z.object(subsystemContent).strict().superRefine(checkSubsystemContent);
+export const existingSubsystemSchema = z.object(subsystemContent).strict().superRefine(checkSubsystemContent);
+export const updateSubsystemSchema = existingSubsystemSchema.superRefine(checkChannelCount);
 export type UpdateSubsystemRequest = z.input<typeof updateSubsystemSchema>;
 export type ValidUpdateSubsystemRequest = z.output<typeof updateSubsystemSchema>;
 

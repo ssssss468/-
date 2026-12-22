@@ -65,7 +65,7 @@ export class SubsystemManageService {
     const row = await this.base.updateOfficialSubsystem(id, {
       子系统名称: text(before.fields['子系统名称']).trim() || text(before.fields['业务系统名称']).trim(),
       服务地址: info.address, 经度: info.longitude, 纬度: info.latitude,
-      通道数: Number(before.fields['通道数']) || null, 软件系统: text(before.fields['软件系统']), 软件类型: text(before.fields['软件类型']),
+      软件系统: text(before.fields['软件系统']), 软件类型: text(before.fields['软件类型']),
       所属项目: [parsed.data.projectId],
     });
     return { record: await this.record(row) };

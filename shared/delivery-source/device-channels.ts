@@ -13,7 +13,8 @@ export function deviceGroups(system: DeliverySubsystem) {
       title: numbered ? '通道 ' + (index + 1) : '',
       valueKey: numbered ? 'subsystem:' + system.id + suffix : '',
       photos: rules.map(rule => ({ ...rule, fileKey: 'sub:' + system.id + suffix + ':' + rule.key,
-        requirement: numbered && rule.key === 'deviceFront' ? '正对本通道设备拍摄起杆、落杆状态各一张，铭牌清晰可辨。' : rule.requirement,
+        requirement: numbered && rule.key === 'deviceFront' ? '正对本通道设备拍摄起杆、落杆状态各一张，铭牌清晰可辨。' :
+          numbered && rule.key === 'deviceSide' ? '本通道设备左右两侧各拍摄两张 45° 照片，确保设备完整入镜、标识清晰。' : rule.requirement,
       })),
     };
   });
@@ -24,7 +25,7 @@ export function deviceGroupErrors(group: ReturnType<typeof deviceGroups>[number]
   if (group.valueKey && !draft.values[group.valueKey]?.trim()) errors.push('调试说明');
   for (const rule of group.photos) {
     const count = draft.files[rule.fileKey]?.length ?? 0;
-    if ((rule.required && count < rule.min) || count > rule.max) errors.push(rule.name + ' ' + rule.min + '–' + rule.max + '份');
+    if ((rule.required && count < rule.min) || count > rule.max) errors.push(rule.name + ' ' + (rule.min === rule.max ? rule.min : rule.min + '–' + rule.max) + '份');
   }
   return errors;
 }

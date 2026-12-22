@@ -17,7 +17,7 @@ import { callLarkJson, LarkOpenApiException } from '../../common/lark-openapi';
 import { BASE_TOKEN, TABLES, definition } from './service-center.config';
 import { ids, text, type BaseRow } from './base-value';
 import type { Client } from '@larksuiteoapi/node-sdk';
-import { createSubsystemSchema, updateSubsystemSchema, SUBSYSTEM_NUMBER_PATTERN, SOFTWARE_SYSTEM_OPTIONS } from '@shared/subsystem-management';
+import { createSubsystemSchema, existingSubsystemSchema, updateSubsystemSchema, SUBSYSTEM_NUMBER_PATTERN, SOFTWARE_SYSTEM_OPTIONS } from '@shared/subsystem-management';
 
 type SearchData = NonNullable<
   Parameters<Client['bitable']['appTableRecord']['search']>[0]
@@ -244,9 +244,11 @@ export class BaseRepository {
       ? null : Number(values['经度']);
     const latitude = values['纬度'] === null || values['纬度'] === undefined || values['纬度'] === ''
       ? null : Number(values['纬度']);
-    const parsed = updateSubsystemSchema.safeParse({
+    // Project-only transfers preserve the archive count, including missing historical values.
+    const preserveCount = !Object.hasOwn(values, '通道数') && values['软件系统'] === text(before.fields['软件系统']);
+    const parsed = (preserveCount ? existingSubsystemSchema : updateSubsystemSchema).safeParse({
       projectId: projectIds[0], name: values['子系统名称'], address: values['服务地址'] ?? '',
-      longitude, latitude, channelCount: values['通道数'], softwareSystem: values['软件系统'], softwareType: values['软件类型'],
+      longitude, latitude, channelCount: preserveCount ? before.fields['通道数'] : values['通道数'], softwareSystem: values['软件系统'], softwareType: values['软件类型'],
     });
     if (!parsed.success || projectIds.length !== 1)
       throw new BadRequestException(parsed.success ? '请选择有效的关联项目' : parsed.error.issues[0]?.message ?? '子系统资料无效');

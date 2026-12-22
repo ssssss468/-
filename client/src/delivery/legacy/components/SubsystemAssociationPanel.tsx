@@ -180,7 +180,7 @@ export default function SubsystemAssociationPanel({
         </div>
       </>}
       <div className="space-y-2">
-        <p className="text-sm font-medium">{editable ? '待保存关联' : '已保存关联'}（{selected.length}）</p>
+        <p className="text-sm font-medium">{dirty ? '待保存关联' : '已保存关联'}（{selected.length}）</p>
         {!selected.length && <p className="text-sm text-muted-foreground">尚未关联子系统。</p>}
         {selected.map(id => {
           const item = doc.selected.find(value => value.id === id) ?? doc.items.find(value => value.id === id) ?? known.current.get(id);

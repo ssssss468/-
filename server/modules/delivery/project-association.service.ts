@@ -837,7 +837,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
                   row.title +
                   (job.mode === 'grid-preparation'
                     ? '\n服务地址：' + (readDeliveryFieldValues(row.deliveryFields).serviceAddress || row.serviceAddress || '') +
-                      '\n请关联本单服务地址网格内的项目和该项目的子系统，无需等待施工派单。'
+                      '\n请关联本单服务地址网格内的项目，核对子系统和通道数。停车收费系统必填通道数，无需等待施工派单。'
                     : '\n请从项目档案选择项目，提交后自动回填工单并启动适用节点。'),
               },
             },
@@ -1273,7 +1273,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
             tag: 'div',
             text: {
               tag: 'plain_text',
-              content: (job.mode === 'grid-preparation' ? '项目已回填原工单，请继续关联项目下的正式子系统。办理时间：'
+              content: (job.mode === 'grid-preparation' ? '项目已回填原工单，请核对关联子系统和通道数，停车收费系统必填通道数。办理时间：'
                 : '项目已回填原工单，适用节点已启动。办理时间：') + job.completedAt,
             },
           },

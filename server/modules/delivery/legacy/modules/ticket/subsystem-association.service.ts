@@ -71,7 +71,12 @@ export class SubsystemAssociationService {
         const parsed = debuggingState.safeParse(payload.debugging);
         if (!parsed.success) return '历史调试执行资料格式异常，请核实后再调整关联';
         const state = parsed.data;
-        if (payload.preparation === true && debuggingDraftPreparation(state)) continue;
+        const hasChannelData = Object.keys(state.draft.values).some(key => key.startsWith('subsystem:') && key.includes(':channel:')) ||
+          Object.keys(state.draft.files).some(key => key.startsWith('sub:') && key.includes(':channel:'));
+        if (!hasChannelData && payload.preparation === true && debuggingDraftPreparation(state)) continue;
+        // A punch may precede the first association. Never change existing channels after a visit.
+        if (payload.preExecution === true && !readDeliveryFieldValues(row.deliveryFields ?? {}).subsystemIds.length &&
+            !hasChannelData && !state.done.length && !state.receiptAt && !state.customerAt) continue;
         if (state.visits.length || state.done.length || state.receiptAt || state.customerAt ||
           Object.values(state.draft.values).some(value => value.trim()) ||
           Object.entries(state.draft.files).some(([key, files]) => key !== 'constructionInspection' && files.length))
@@ -104,7 +109,7 @@ export class SubsystemAssociationService {
     const lockedReason = reason || (!authorized ? '协助调试人员只可查看' : !mapped ? '工单项目缺少正式Base项目映射，请先核实项目' : '');
     for (const item of selected) {
       const snapshot = saved.subsystemCounts.find(c => c.subsystemId === item.id);
-      if (snapshot) item.channelCount = snapshot.channelCount;
+      item.channelCount = snapshot?.channelCount ?? null;
     }
     return { ticketId: id, revision: row.deliveryRevision ?? 0, canEdit: !lockedReason, lockedReason, selected, items: page.items, hasMore: page.hasMore, nextCursor: page.nextCursor };
   }
@@ -165,7 +170,6 @@ export class SubsystemAssociationService {
         this.readiness ? await this.readiness.preparationStatus({ ...row, deliveryFields: values }) :
         row.status === 'pending_subsystem' ? 'pending_debugging' : row.status;
       if (!countsChanged && JSON.stringify(before) === JSON.stringify(body.subsystemIds) && preparationStatus === row.status) return;
-      // Counts belong to the original execution objects. Retain only unchanged historical objects.
       const updated = await tx.update(ticket).set({
         deliveryFields: values, deliveryRevision: body.revision + 1,
         status: preparationStatus,
@@ -204,27 +208,28 @@ export class SubsystemAssociationService {
     const current = readDeliveryFieldValues(row.deliveryFields ?? {});
     const subsystemIds = [...new Set([...current.subsystemIds, ...valid])];
     if (subsystemIds.length === current.subsystemIds.length) return false;
-    await this.db.transaction(async tx => {
+    return this.db.transaction(async tx => {
       const [locked] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
-      if (!locked || (locked.deliveryRevision ?? 0) !== (row.deliveryRevision ?? 0)) return;
+      if (!locked || (locked.deliveryRevision ?? 0) !== (row.deliveryRevision ?? 0)) return false;
       const values = readDeliveryFieldValues(locked.deliveryFields ?? {});
       values.subsystemIds = subsystemIds;
       for (const item of items) if (!current.subsystemIds.includes(item.id)) {
         values.subsystemCounts.push({ subsystemId: item.id, channelCount: item.channelCount ?? null, carparkCount: null });
       }
-      await tx.update(ticket).set({
+      const updated = await tx.update(ticket).set({
         deliveryFields: values,
         deliveryRevision: (locked.deliveryRevision ?? 0) + 1,
         updatedAt: new Date(),
         updatedBy: user,
-      }).where(eq(ticket.id, id));
+      }).where(eq(ticket.id, id)).returning({ id: ticket.id });
+      if (!updated.length) return false;
       await tx.insert(ticketLog).values({
         ticketId: id,
         action: 'subsystem_association',
         operator: user,
         content: JSON.stringify({ before: current.subsystemIds, after: subsystemIds, automatic: true, summary: '项目提交后自动关联项目子系统' }),
       });
+      return true;
     });
-    return true;
   }
 }

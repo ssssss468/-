@@ -498,3 +498,22 @@ test('parking count is required and a count-only change stays frozen when the ar
   assert.equal((await f.fields.get(ID)).subsystems[0].channelCount, 3);
   assert.equal((await f.service.get(ID,'owner',false)).selected[0].channelCount, 3);
 });
+test('pre-execution punch permits the first association and then freezes channel counts', async () => {
+  const f = fixture();
+  const { debuggingState } = require('../dist/shared/delivery-source/debugging-execution.js');
+  const debugging = debuggingState.parse({ visits: [{
+    id: 'first', at: '2026-12-16T14:05:00Z', longitude: 113.1, latitude: 23.1,
+    address: '实际到访', staffId: OWNER, userId: 'owner', outAt: null, outFile: null,
+  }] });
+  f.exec().push({ticketId:ID,deliveryNode:'debugging',recordType:'checkin',executionPayload:{preExecution:true,debugging}});
+  assert.equal((await f.save()).revision,1);
+  assert.equal((await f.service.get(ID,'owner',false)).canEdit,false);
+});
+test('automatic association waits for missing parking counts and freezes available counts', async () => {
+  const f = fixture();
+  f.reader.candidates = async () => ({items:[{id:'base:recS',softwareSystem:'停车收费系统',channelCount:null}]});
+  assert.equal(await f.service.autoAssociateProjectSubsystems(ID,'owner'),false);
+  f.reader.candidates = async () => ({items:[{id:'base:recS',softwareSystem:'停车收费系统',channelCount:4}]});
+  await f.service.autoAssociateProjectSubsystems(ID,'owner');
+  assert.equal((await f.fields.get(ID)).subsystems[0].channelCount,4);
+});
