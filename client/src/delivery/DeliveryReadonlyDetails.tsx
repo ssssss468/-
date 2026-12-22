@@ -1,9 +1,30 @@
-import type { DeliveryReadonlyDetails as Details } from '@shared/delivery-source/readonly-details';
+import type { DeliveryDetailSubsystem, DeliveryReadonlyDetails as Details } from '@shared/delivery-source/readonly-details';
 import { detailLink, detailRoute } from '@shared/delivery-source/readonly-details';
 import { isDeliveryFieldVisible } from '@shared/delivery-source/requirement-visibility';
 import { Link } from 'react-router-dom';
 import { Fragment, type ReactNode } from 'react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+
+function SubsystemReadonlyCard({ subsystem }: { subsystem: DeliveryDetailSubsystem }) {
+  const items: { label: string; value: string; mono?: boolean; muted?: boolean }[] = [];
+  if (subsystem.name) items.push({ label: '子系统名称', value: subsystem.name });
+  if (subsystem.parkingSpaceCount != null) items.push({ label: '车位数', value: String(subsystem.parkingSpaceCount) });
+  if (subsystem.channelCount != null) items.push({ label: '通道数', value: String(subsystem.channelCount) });
+  items.push({ label: '正式ParkCode', value: subsystem.parkcode || '未取得', mono: true, muted: !subsystem.parkcode });
+  if (subsystem.sourceParkcode) items.push({ label: '来源ParkCode（待核实）', value: subsystem.sourceParkcode, mono: true, muted: true });
+  return <div className="rounded-lg border bg-muted/30 px-3 py-2.5">
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="break-all text-sm font-medium text-foreground">{subsystem.identity}</span>
+      {subsystem.software ? <span className="rounded-full bg-background px-2 py-0.5 text-xs text-muted-foreground">{subsystem.software}</span> : null}
+    </div>
+    <dl className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
+      {items.map(item => <div key={item.label} className="flex min-w-0 items-baseline gap-2 text-xs leading-5">
+        <dt className="shrink-0 text-muted-foreground">{item.label}</dt>
+        <dd className={`min-w-0 break-all${item.mono ? ' font-mono' : ''}${item.muted ? ' text-muted-foreground' : ''}`}>{item.value}</dd>
+      </div>)}
+    </dl>
+  </div>;
+}
 
 /** Rendering only. Each caller must keep its own authorized read endpoint. */
 export default function DeliveryReadonlyDetails({ details, hideKeys = [], hideEmptyKeys = [], afterBasicInfo, allowProjectNavigation = false, projectAction, documentsAction }: {
@@ -31,7 +52,9 @@ export default function DeliveryReadonlyDetails({ details, hideKeys = [], hideEm
             className={`min-w-0 space-y-1.5${['serviceAddress', 'projectManagerName', 'subsystems'].includes(field.key) ? ' sm:col-span-2' : ''}`}>
             <dt className="text-xs text-muted-foreground">{field.label}</dt>
             <dd className="min-h-6 whitespace-pre-wrap break-words text-sm leading-6 [overflow-wrap:anywhere]">
-              {field.items?.length ? field.items.map((item, i) => allowProjectNavigation && detailRoute(item.route)
+              {field.items?.length ? field.items.map((item, i) => item.subsystem ? <div key={i} className="pb-1">
+                <SubsystemReadonlyCard subsystem={item.subsystem} />
+              </div> : allowProjectNavigation && detailRoute(item.route)
                 ? <Link key={i} className="block text-primary hover:underline" to={detailRoute(item.route)!}>{item.text}</Link>
                 : detailLink(item.url)
                 ? <UniversalLink key={i} className="block text-primary hover:underline" to={detailLink(item.url)!} target="_blank" rel="noreferrer">{item.text}</UniversalLink>
