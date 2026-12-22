@@ -234,7 +234,9 @@ export function licenseVisibility(
     proNameTestEnv: apply === 3 && devEnvTest,
     /** 关联项目：非测试环境 */
     relatedProject: !devEnvTest,
-    /** 软件类型：非测试环境（开放平台正式环境由子系统带出） */
+    /** 软件系统：仅常规/特批（含历史分支4）非测试环境；平台功能/开放平台直接选择软件类型 */
+    softwareSystem: [0, 1, 4].includes(apply) && !devEnvTest,
+    /** 软件类型：非测试环境（开放平台正式环境由子系统带出；测试环境仍按开放平台定义选择） */
     software: !devEnvTest,
     mpgs: [0, 1].includes(apply) && software === 1,
     cloud: [0, 1].includes(apply) && software === 8,

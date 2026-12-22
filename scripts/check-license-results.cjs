@@ -103,7 +103,8 @@ function controller(db) {
   };
   const files = { verify: async items => items?.map(item => ({ ...item, url: 'https://storage.example.test/verified.lic' })) };
   const source = { resolve: async payload => ({ legacyId: null, payload }) };
-  return new LicenseController(db, approval, source, files, { resolveServiceCompany: async value => value.trim() });
+  return new LicenseController(db, approval, source, files, { resolveServiceCompany: async value => value.trim() },
+    { searchCurrent: async () => ({ phone: '13800000000', departmentName: '产品部', departments: ['od-fixture'] }) });
 }
 async function main() {
   const db = database();

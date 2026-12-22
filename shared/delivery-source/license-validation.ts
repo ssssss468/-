@@ -14,10 +14,11 @@ export function licenseSubmissionError(values: Record<string, unknown>): string 
   const visibility = licenseVisibility(apply, software, number('expire_time'), number('equipment_brand'), devEnvTest);
   if (visibility.software || devEnvTest) {
     if (software === undefined || !Number.isInteger(software) || software < 0) return '请选择软件类型';
-    if (visibility.software && !devEnvTest && !text('software_system')) return '请选择软件系统';
   }
+  if (visibility.softwareSystem && !text('software_system')) return '请选择软件系统';
   if (visibility.relatedProject && !text('related_project_id')) return '请选择关联项目';
-  if (visibility.seller && !text('seller_user')) return '请先完善项目信息-合同信息-销售负责人';
+  if ((visibility.seller || visibility.sellerTestEnv) && !text('seller_user'))
+    return '请先完善项目信息-合同信息-销售负责人';
   if (!text('pro_name')) return devEnvTest ? '请输入子系统名称' : '请选择子系统';
   if (!devEnvTest && !text('subsystem_id')) return '请选择子系统';
   if (apply === 2) {
