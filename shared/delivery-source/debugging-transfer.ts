@@ -30,6 +30,23 @@ export type DebugTransferDocument = {
   externalState: 'pending' | 'sending' | 'sent' | 'failed' | null;
 };
 
+export type DebugBriefingDocument = {
+  ticketId: string;
+  ticketNo: string;
+  title: string;
+  revision: number;
+  canEdit: boolean;
+  reason?: string;
+  options: readonly DebugTransferBriefing[];
+  selectedIds: string[];
+  items: DebugTransferBriefingItem[];
+};
+
+export type DebugBriefingSaveInput = {
+  revision: number;
+  debugProjectListIds: string[];
+};
+
 export type ExternalDebugTransferDocument = {
   ticketId: string;
   ticketNo: string;

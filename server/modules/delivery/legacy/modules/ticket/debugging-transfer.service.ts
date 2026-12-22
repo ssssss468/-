@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { readDeliveryFieldValues, resolveDebugBriefingFiles } from '@shared/delivery-source/delivery-fields';
 import { getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source/api.interface';
-import type { DebugTransferDocument, DebugTransferBriefing, ExternalDebugTransferDocument, ExternalDebugTransferResult } from '@shared/delivery-source/debugging-transfer';
+import type { DebugTransferDocument, DebugTransferBriefing, DebugBriefingDocument, ExternalDebugTransferDocument, ExternalDebugTransferResult } from '@shared/delivery-source/debugging-transfer';
 import { briefingFilesFor } from '../../../briefing-files.config';
 import { DebugTaskNotificationService, debugExecutionUrl } from '../../../debug-task-notification.service';
 import { isDebugPreparationComplete } from '../../../debug-preparation';
@@ -171,6 +171,10 @@ export class DebuggingTransferService {
     } else if (!isDebugPreparationComplete(row) && preparationTargetId) {
       await this.notifications.enqueuePreparation(tx, row.id, preparationTargetId, operator, (row.deliveryRevision ?? 0) + 1);
     }
+    const hasBriefing = (briefings?.length ?? 0) > 0 || resolveDebugBriefingFiles(fields).length > 0;
+    if (!hasBriefing && row.dispatchMode !== 'none' && person.platformUserId) {
+      await this.notifications.enqueueBriefing(tx, row.id, person.id, operator, (row.deliveryRevision ?? 0) + 1);
+    }
     await tx.insert(ticketLog).values({
       ticketId: row.id, action, operator,
       content: '调试服务商由 ' + (sourceStaffId || '未指定') + ' 转派给 ' + person.name + '（' + person.id + '）' +
@@ -208,6 +212,74 @@ export class DebuggingTransferService {
       }
     }
     await this.projectAssociation.notify(id, operator);
+  }
+
+  private async canEditBriefing(row: TicketRow, user: string, manager: boolean) {
+    if (row.ticketType !== 'delivery' || row.dispatchMode === 'none') return false;
+    if (['completed', 'closed', 'cancelled'].includes(row.status)) return false;
+    if (manager) return true;
+    const actor = await this.debugging.actor(user);
+    if (!actor) return false;
+    const values = readDeliveryFieldValues(row.deliveryFields);
+    return actor.id === values.debugStaffId || actor.id === values.projectManagerStaffId;
+  }
+
+  async briefingInfo(id: string, user: string, manager: boolean): Promise<DebugBriefingDocument> {
+    const row = await this.support.getTicketOrThrow(id);
+    const values = readDeliveryFieldValues(row.deliveryFields);
+    const allowed = await this.canEditBriefing(row, user, manager);
+    const options = briefingFilesFor('debugging');
+    const stored = resolveDebugBriefingFiles(values);
+    const selected = options.filter((file) =>
+      stored.some((item) => item.name === file.name && (!item.url || item.url === file.url)));
+    const reason = row.ticketType !== 'delivery' || row.dispatchMode === 'none'
+      ? '本工单无需调试'
+      : ['completed', 'closed', 'cancelled'].includes(row.status)
+        ? '工单已结束，调试交底资料仅可查看'
+        : '仅本单调试服务商或项目负责人可补充调试交底资料';
+    return {
+      ticketId: id, ticketNo: row.ticketNo, title: row.title,
+      revision: row.deliveryRevision ?? 0,
+      canEdit: allowed,
+      ...(allowed ? {} : { reason }),
+      options,
+      selectedIds: selected.map((file) => file.id),
+      items: stored.map((file) => ({ name: file.name, url: file.url })),
+    };
+  }
+
+  async saveBriefing(id: string, input: unknown, user: string, manager: boolean) {
+    const body = validateInput(z.object({
+      revision: z.number().int().nonnegative(),
+      debugProjectListIds: z.array(z.string().trim().min(1).max(500)).min(1, '请选择调试交底资料').max(20),
+    }).strict(), input);
+    const row = await this.support.getTicketOrThrow(id);
+    if (row.dispatchMode === 'none') throw new BadRequestException('本工单无需调试');
+    if (!(await this.canEditBriefing(row, user, manager)))
+      throw new ForbiddenException('仅本单调试服务商或项目负责人可补充调试交底资料');
+    if (body.revision !== (row.deliveryRevision ?? 0)) throw new ConflictException('工单已更新，请刷新后重试');
+    const briefings = Array.from(new Set(body.debugProjectListIds)).map((key) => {
+      const file = briefingFilesFor('debugging').find((item) => item.id === key);
+      if (!file) throw new BadRequestException('调试交底资料选项无效，请重新选择');
+      return file;
+    });
+    await this.db.transaction(async (tx) => {
+      const values = readDeliveryFieldValues(row.deliveryFields);
+      await this.updateTicket(tx, row, user, {
+        deliveryFields: {
+          ...values,
+          debugProjectLists: briefings.map((file) => ({ name: file.name, url: file.url })),
+          debugProjectList: briefings.map((file) => file.name).join('、').slice(0, 200),
+          debugProjectListUrl: briefings.length === 1 ? briefings[0].url : '',
+        },
+      });
+      await tx.insert(ticketLog).values({
+        ticketId: id, action: 'debugging_briefing_saved', operator: user,
+        content: '补充调试交底资料：' + briefings.map((file) => file.name).join('、'),
+      });
+    });
+    await this.notifications.deliver(id);
+    return this.briefingInfo(id, user, manager);
   }
 
   async internal(id: string, input: unknown, user: string, manager: boolean) {

@@ -707,6 +707,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         await this.debugNotifications.cancelForStaff(tx, id, oldDebugStaffId, user);
       if (row.dispatchMode !== 'none' && debugStaffId)
         await this.debugNotifications.enqueue(tx, id, debugStaffId, user);
+      if (row.dispatchMode !== 'none' && debugStaffId && !body.debugStaffId)
+        await this.debugNotifications.enqueueBriefing(tx, id, debugStaffId, user, body.revision + 1);
       await this.constructionNotifications.enqueue(tx, id, body.constructionStaffId, user);
       await this.managerNotifications.progress(tx, row, 'provider-assignment-completed',
         row.dispatchMode !== 'none' && debugStaffId
@@ -759,6 +761,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
       if (!updated.length) throw new ConflictException('工单已更新，请刷新后重试');
       await this.debugNotifications.cancelForStaff(tx, id, assignment.debugStaffId, user);
       await this.debugNotifications.enqueue(tx, id, projectManagerId, user);
+      await this.debugNotifications.enqueueBriefing(tx, id, projectManagerId, user, (row.deliveryRevision ?? 0) + 1);
       await tx.insert(ticketLog).values({
         ticketId: id,
         action: 'construction_cancel_external_debug',
