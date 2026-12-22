@@ -13,7 +13,7 @@ import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@client/src/deliver
 import AcceptanceExecutionPanel from './components/AcceptanceExecutionPanel';
 import {useEffect,useRef,useState} from 'react';import {Link,useNavigate,useParams,useSearchParams} from 'react-router-dom';import {useQuery,useQueryClient} from '@tanstack/react-query';import {axiosForBackend as http} from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';import type {TicketDetail} from '@shared/delivery-source/api.interface';import {Button} from '@client/src/delivery/legacy/components/ui/button';import {Input} from '@client/src/delivery/legacy/components/ui/input';import BriefingPanel from './components/BriefingPanel';import ConstructionExecutionPanel from '../ticket-detail/ConstructionExecutionPanel';import DebuggingExecutionPanel from './components/DebuggingExecutionPanel';import {getErrorMessage} from '@client/src/delivery/legacy/utils/api-error';
 interface Work{ sceneLabel?:string;sceneId?:string;id:string;ticketNo:string;projectName:string|null;serviceAddress:string|null;createdAt:string;tasks:{id:string;label:string;complete?:boolean;progress?:string;skipped?:boolean}[];context:TicketDetail;info?:MobileWorkInfo;viewOnly?:boolean;availableActions?:string[]; }
-interface MobileIdentity {userId:string;staffId:string|null;staffName:string|null;canManage:boolean;}
+interface MobileIdentity {userId:string;staffId:string|null;staffName:string|null;canManage:boolean;canCreate?:boolean;}
 const LIST_PAGE_SIZE=30;
 const visibleWork=(work:Work):Work=>({...work,tasks:work.tasks.filter(task=>!task.skipped)});
 type TaskType='construction'|'debugging'|'acceptance';
@@ -157,7 +157,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
  </>;
  return <main ref={scrollPage} className={'delivery-mobile work-page mx-auto min-h-screen w-full min-w-0 space-y-3 '+(id?'max-w-4xl':'max-w-xl')}>
    <header className="flex flex-wrap items-center justify-between gap-2">
-     {!id&&!review&&<Link to="/delivery/m/start" aria-label="返回客户端首页" className="inline-flex min-h-11 min-w-11 items-center justify-center text-primary"><ChevronLeft size={20}/></Link>}
+     {!id&&!review&&identityReady&&identity.data?.canCreate===true&&<Link to="/delivery/m/start" aria-label="返回客户端首页" className="inline-flex min-h-11 min-w-11 items-center justify-center text-primary"><ChevronLeft size={20}/></Link>}
      {id&&<Link onClick={e=>{if(guard){e.preventDefault();requestLeave(()=>navigate(workLink()));}}} to={workLink()} className="inline-flex min-h-11 items-center text-sm text-primary"><ChevronLeft size={18}/>返回我的工单</Link>}
      <h1 className={id?'text-base font-semibold':'flex-1 text-xl font-semibold'}>{id?(info?'工单详情':'我的任务'):'我的工单'}</h1>
 

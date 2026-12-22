@@ -24,11 +24,14 @@ import {
   SurveySubmitDto,
 } from './ticket.dto';
 import { TicketFlowService } from './ticket-flow.service';
+import { DeliveryPermissionService } from '../settings/delivery-permission.service';
+import { assertCanCreateDeliveryTicket, type TicketCreateActor } from './ticket-create-access';
 
-interface TicketOperatorRequest {
+interface TicketOperatorRequest extends TicketCreateActor {
   userContext: {
     userId: string;
     userName: string;
+    roles?: string[];
   };
 }
 
@@ -36,7 +39,10 @@ interface TicketOperatorRequest {
 @Controller(['api/delivery-migrated/tickets', 'openapi/employee/delivery-migrated/tickets'])
 @NeedLogin()
 export class TicketFlowController {
-  constructor(private readonly ticketFlowService: TicketFlowService) {}
+  constructor(
+    private readonly ticketFlowService: TicketFlowService,
+    private readonly permission: DeliveryPermissionService,
+  ) {}
 
   @Post(':id/info')
   @CanRole(['aiservice_admin','delivery_manager'])
@@ -68,6 +74,7 @@ export class TicketFlowController {
 
   @Post('delivery/intake')
   async submitDeliveryIntake(@Body() dto: CreateDeliveryTicketDto, @Req() req: TicketOperatorRequest) {
+    await assertCanCreateDeliveryTicket(req, this.permission);
     const { id, ticketNo } = await this.ticketFlowService.createDelivery(dto, req.userContext.userId);
     return { id, ticketNo };
   }

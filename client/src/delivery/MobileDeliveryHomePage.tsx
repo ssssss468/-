@@ -1,10 +1,23 @@
 import rawHtml from '../../public/mobile-delivery-home.html?raw';
 import { useEffect, useRef, useState } from 'react';
+import { Navigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import { Skeleton } from '@client/src/components/ui/skeleton';
 import DeliveryLocationPicker, { type PickedLocation } from './legacy/pages/ticket-detail/DeliveryLocationPicker';
+
+interface MobileCreateContext {
+  canCreate: boolean;
+}
 
 const MobileDeliveryHomePage = ({ initialCreate = false }: { initialCreate?: boolean }) => {
   const frame = useRef<HTMLIFrameElement>(null);
   const [point, setPoint] = useState<{address:string;longitude:number|null;latitude:number|null} | null>(null);
+  const access = useQuery({
+    queryKey: ['mobile-work-context'],
+    queryFn: async () => (await http.get<MobileCreateContext>('/api/delivery-migrated/mobile-work/context')).data,
+    enabled: initialCreate, retry: false, staleTime: 0, gcTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: 'always',
+  });
   useEffect(() => {
     const receive = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow || event.origin !== window.location.origin) return;
@@ -17,6 +30,16 @@ const MobileDeliveryHomePage = ({ initialCreate = false }: { initialCreate?: boo
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
   }, []);
+  if (initialCreate && !(access.isSuccess && !access.isFetching)) {
+    return (
+      <div className="grid gap-4 p-4" aria-busy="true">
+        <Skeleton className="h-8 w-40" />
+        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+  if (initialCreate && access.data?.canCreate !== true) return <Navigate to="/delivery/m" replace />;
   const selected = (location: PickedLocation) => {
     frame.current?.contentWindow?.postMessage({type: 'delivery:location-selected', location}, window.location.origin);
     setPoint(null);

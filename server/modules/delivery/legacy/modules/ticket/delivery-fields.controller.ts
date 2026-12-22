@@ -13,6 +13,7 @@ import { ticket } from '../../database/schema';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { isExternalDebugTicketById } from './external-debug-ticket';
 import { deliveryProviderButtons } from '@shared/delivery-source/ticket-actions';
+import { assertCanCreateDeliveryTicket } from './ticket-create-access';
 
 @Controller(['api/delivery-migrated/delivery', 'openapi/employee/delivery-migrated/delivery'])
 @NeedLogin()
@@ -65,20 +66,23 @@ export class DeliveryFieldsController {
 
   @Get('intake/contracts')
   @Header('Cache-Control', 'private, no-store')
-  async intakeContracts(@Query('keyword') keyword = '') {
+  async intakeContracts(@Req() req: Request, @Query('keyword') keyword = '') {
+    await assertCanCreateDeliveryTicket(req, this.permission);
     const { items } = await this.erpContracts.search(keyword.trim().slice(0, 201), 1, 2, true);
     return { items: items.map(({ recordId, docNo, title, approvalStatus, requirementIssues }) =>
       ({ recordId, docNo, title, approvalStatus, requirementIssues })), total: items.length, hasMore: false };
   }
 
   @Post('intake/contracts/ensure')
-  ensureIntakeContract(@Body() body: { recordId?: string; docNo?: string }) {
+  async ensureIntakeContract(@Body() body: { recordId?: string; docNo?: string }, @Req() req: Request) {
+    await assertCanCreateDeliveryTicket(req, this.permission);
     return this.ensureErpContract({ recordId: body?.recordId, docNo: body?.docNo });
   }
 
   @Get('intake/contracts/:id/create-context')
   @Header('Cache-Control', 'private, no-store')
-  async intakeCreateContext(@Param('id') id: string) {
+  async intakeCreateContext(@Param('id') id: string, @Req() req: Request) {
+    await assertCanCreateDeliveryTicket(req, this.permission);
     const { needConstruction, debugMode, source } = await this.fields.createContext(id);
     const { salesUserId, salesName, acceptanceRequirement, serviceLevel, deliveryAddress } = source;
     return { needConstruction, debugMode, source: { salesUserId, salesName, acceptanceRequirement, serviceLevel, deliveryAddress } };
