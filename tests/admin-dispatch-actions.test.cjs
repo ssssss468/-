@@ -20,12 +20,17 @@ const ticketActionsFile = path.resolve(__dirname, '../shared/delivery-source/tic
 const ticketActions = compile(ticketActionsFile, name => (
   name === './delivery-fields' ? { readDeliveryFieldValues: value => value } : require(name)
 ));
+const ticketEditPermissionsFile = path.resolve(__dirname, '../shared/delivery-source/ticket-edit-permissions.ts');
+const ticketEditPermissions = compile(ticketEditPermissionsFile, name => (
+  name === './ticket-actions' ? ticketActions : require(name)
+));
 
 const file = path.resolve(__dirname, '../server/modules/delivery/legacy/modules/ticket/delivery-fields.controller.ts');
 let externalDebugging = false;
 const { DeliveryFieldsController } = compile(file, name => {
   if (name.endsWith('/delivery-fields')) return { readDeliveryFieldValues: value => value };
   if (name === '@shared/delivery-source/ticket-actions') return ticketActions;
+  if (name === '@shared/delivery-source/ticket-edit-permissions') return ticketEditPermissions;
   if (name === './external-debug-ticket') return { isExternalDebugTicketById: async () => externalDebugging };
   if (name.startsWith('.')) return new Proxy({}, { get: () => class {} });
   return require(name);

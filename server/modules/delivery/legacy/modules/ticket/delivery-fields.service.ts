@@ -2,7 +2,7 @@ import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { buildDeliveryReadonlyDetails } from '@shared/delivery-source/readonly-details';
 import { DebugReadinessService } from '../../../debug-readiness.service';
 import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
-import { DeliveryPermissionService } from '../settings/delivery-permission.service';
+import { DeliveryPermissionService, DELIVERY_MANAGER_ROLES } from '../settings/delivery-permission.service';
 import { gridAddressCondition } from './grid-manager';
 import { DebugTaskNotificationService } from '../../../debug-task-notification.service';
 import { ConstructionTaskNotificationService } from '../../../construction-task-notification.service';
@@ -25,7 +25,7 @@ import {
   DRIZZLE_DATABASE,
   type PostgresJsDatabase,
 } from '@lark-apaas/fullstack-nestjs-core';
-import { and, eq, sql, inArray } from 'drizzle-orm';
+import { and, asc, eq, sql, inArray } from 'drizzle-orm';
 import {
   contractDeliverySourceSchema,
   editableDeliveryFieldValuesSchema,
@@ -40,8 +40,17 @@ import {
   type DeliverySubsystem,
   type SaveDeliveryFieldsRequest,
   type DeliveryCreateContext,
+  type DeliveryFieldOptions,
   type DeliveryProjectManager,
 } from '@shared/delivery-source/api.interface';
+import {
+  DELIVERY_EDITABLE_FIELD_LABELS,
+  DELIVERY_EDITABLE_FIELDS,
+  editableDeliveryFields,
+  type DeliveryEditableField,
+} from '@shared/delivery-source/ticket-edit-permissions';
+import { INTERNAL_STAFF_TYPES } from './ticket-create-access';
+import { isExternalDebugTicketById } from './external-debug-ticket';
 import { DeliveryBaseReader } from '../../../base-reader.service';
 import { isExternalDebugStaff } from '../../../debug-preparation';
 import { text as baseText } from '../../../../service-center/base-value';
@@ -140,15 +149,26 @@ export class DeliveryFieldsService {
       values.city || row.city || '',
       values.district || row.district || '', values.town,
     );
-    const managerId = matchedManager.staffId;
-    values.projectManagerStaffId = managerId || '';
-    const managerRows = managerId
+    const storedManagerId = values.projectManagerStaffId;
+    let managerId = storedManagerId;
+    let managerRows = managerId
       ? await this.db
           .select({ name: staff.name })
           .from(staff)
           .where(eq(staff.id, managerId))
           .limit(1)
       : [];
+    if (!managerRows.length) {
+      managerId = matchedManager.staffId || '';
+      managerRows = managerId
+        ? await this.db
+            .select({ name: staff.name })
+            .from(staff)
+            .where(eq(staff.id, managerId))
+            .limit(1)
+        : [];
+    }
+    values.projectManagerStaffId = managerId;
     const legacyIds = values.subsystemIds.filter(id => !id.startsWith('base:'));
     const constructionStaffId =
       values.constructionStaffId ||
@@ -440,6 +460,7 @@ export class DeliveryFieldsService {
     id: string,
     body: SaveDeliveryFieldsRequest,
     operatorId: string,
+    roles?: string[],
   ): Promise<DeliveryFieldDocument> {
     validateAddressSource(body.addressSource);
     const parsed = editableDeliveryFieldValuesSchema.safeParse(body.values);
@@ -448,17 +469,27 @@ export class DeliveryFieldsService {
     const values: DeliveryFieldValues = parsed.data;
     const { row } = await this.context(id);
     const current = await this.get(id);
-    values.operatorInfo = current.values.operatorInfo;
+    const editable = await this.editableFieldsFor(id, operatorId, roles, row, current.values);
+    if (roles && editable.size === 0)
+      throw new ForbiddenException('当前角色没有可编辑的工单字段');
+    const managerActor = !roles || roles.some(role => DELIVERY_MANAGER_ROLES.includes(role));
+    if (!editable.has('operatorInfo')) values.operatorInfo = current.values.operatorInfo;
+    values.operatorPhone = current.values.operatorPhone;
     if (JSON.stringify(values.subsystemIds) !== JSON.stringify(current.values.subsystemIds) ||
         JSON.stringify(values.subsystemCounts) !== JSON.stringify(current.values.subsystemCounts))
       throw new BadRequestException('请通过专用子系统关联操作维护关联；数量维护尚未开放');
 
     let matchedGridId: string | null | undefined;
     let addressManager: { staffId: string | null; gridId: string | null } | undefined;
-    if (values.projectManagerStaffId !== current.values.projectManagerStaffId)
-      throw new BadRequestException('项目负责人按服务地址匹配网格，不可手动修改');
+    if (values.projectManagerStaffId !== current.values.projectManagerStaffId) {
+      if (!editable.has('projectManagerStaffId'))
+        throw new ForbiddenException('当前角色无权修改项目负责人');
+      await this.assertInternalStaff(values.projectManagerStaffId, '请选择启用中的内部人员作为项目负责人');
+    }
     const addressChanged = serviceAddressChanged(current.values, values);
     if (addressChanged) {
+      if (!editable.has('serviceAddress'))
+        throw new ForbiddenException('当前角色无权修改服务地址');
       await validateServiceAddress(values, body.addressSource);
       const manager = await this.resolveManager(values.province, values.city, values.district, values.town);
       if (!manager.staffId)
@@ -467,6 +498,7 @@ export class DeliveryFieldsService {
       matchedGridId = manager.gridId;
       addressManager = manager;
     }
+    this.assertEditableFields(editable, values, current.values);
     if (
       JSON.stringify(values.manualSource) !== JSON.stringify(current.values.manualSource) ||
       values.orderNo !== current.values.orderNo ||
@@ -474,18 +506,19 @@ export class DeliveryFieldsService {
     )
       throw new BadRequestException('项目、订单和服务物料来源不能通过普通资料保存修改');
     if (JSON.stringify(values.acceptanceFiles) !== JSON.stringify(current.values.acceptanceFiles)) {
+      if (!managerActor) throw new ForbiddenException('当前角色无权修改验收附件');
       const task = await this.db.select({id:sysParam.id}).from(sysParam).where(eq(sysParam.paramKey,'delivery-acceptance-task:'+id)).limit(1);
       if(task.length)throw new BadRequestException('请由指定验收人员通过验收任务维护附件并提交');
     }
-    if (values.debugStaffId !== current.values.debugStaffId) {
-      throw new BadRequestException('调试服务商由专用确认或转派操作回填，不能通过普通编辑修改');
-    }
-    if (values.constructionStaffId !== current.values.constructionStaffId) {
-      throw new BadRequestException('施工服务商由外部系统回填，不能在艾服务中修改');
-    }
-    if (values.assistDebugStaffId !== current.values.assistDebugStaffId) {
-      throw new BadRequestException('协助调试服务商由专用派单操作回填，不能通过普通编辑修改');
-    }
+    if (JSON.stringify(values.constructionDraft) !== JSON.stringify(current.values.constructionDraft) &&
+        !managerActor)
+      throw new ForbiddenException('当前角色无权修改施工资料');
+    if (values.debugStaffId !== current.values.debugStaffId && !editable.has('debugStaffId'))
+      throw new ForbiddenException('当前角色无权修改调试服务商');
+    if (values.constructionStaffId !== current.values.constructionStaffId && !editable.has('constructionStaffId'))
+      throw new ForbiddenException('当前角色无权修改施工服务商');
+    if (values.assistDebugStaffId !== current.values.assistDebugStaffId && !editable.has('assistDebugStaffId'))
+      throw new ForbiddenException('当前角色无权修改协助调试服务商');
     if (
       JSON.stringify(values.constructionProjectLists) !== JSON.stringify(current.values.constructionProjectLists) ||
       values.constructionProjectListUrl !== current.values.constructionProjectListUrl ||
@@ -496,14 +529,18 @@ export class DeliveryFieldsService {
     ) {
       throw new BadRequestException('交底资料由服务商确认待办回填，不能通过普通编辑修改');
     }
-    const personIds: string[] = [...new Set([values.debugStaffId, values.assistDebugStaffId].filter(Boolean))];
-    if (personIds.length) {
+    const changedPersonIds: string[] = [...new Set([
+      values.debugStaffId !== current.values.debugStaffId ? values.debugStaffId : '',
+      values.assistDebugStaffId !== current.values.assistDebugStaffId ? values.assistDebugStaffId : '',
+      values.constructionStaffId !== current.values.constructionStaffId ? values.constructionStaffId : '',
+    ].filter(Boolean))];
+    if (changedPersonIds.length) {
       const people = await this.db
         .select({ id: staff.id, status: staff.status })
         .from(staff)
-        .where(inArray(staff.id, personIds));
+        .where(inArray(staff.id, changedPersonIds));
       if (
-        people.length !== personIds.length ||
+        people.length !== changedPersonIds.length ||
         people.some((person) => person.status !== 'active')
       ) {
         throw new BadRequestException('请选择启用中的实际执行人员');
@@ -544,6 +581,103 @@ export class DeliveryFieldsService {
     if (addressChanged && row.status === 'pending_project')
       await this.debugNotifications?.resendAssociationAddress(id, operatorId, addressManager);
     return this.get(id);
+  }
+
+  private async editableFieldsFor(
+    id: string,
+    operatorId: string,
+    roles: string[] | undefined,
+    row: TicketRow,
+    values: DeliveryFieldValues,
+  ): Promise<Set<DeliveryEditableField>> {
+    if (!roles) return new Set(DELIVERY_EDITABLE_FIELDS);
+    const manager = roles.some(role => DELIVERY_MANAGER_ROLES.includes(role));
+    const staffId = (await this.deliveryPermissions?.resolveStaffIdByUserId(operatorId)) ?? null;
+    const staffType = staffId && this.deliveryPermissions
+      ? await this.deliveryPermissions.staffType(staffId)
+      : null;
+    const internal = !!staffType && INTERNAL_STAFF_TYPES.has(staffType);
+    const permissions = (await this.deliveryPermissions?.permissionsForStaff(staffId, roles)) ??
+      new Set<string>();
+    if (!manager && !internal && permissions.size === 0)
+      return new Set<DeliveryEditableField>();
+    const externalDebugging = await isExternalDebugTicketById(this.db, id);
+    const derivedDebugStaffId = values.debugStaffId ||
+      (row.currentNode === 'debugging' ? row.handlerStaffId ?? '' : '');
+    const derivedConstructionStaffId = values.constructionStaffId ||
+      (row.currentNode === 'construction' &&
+      ['pending_dispatch', 'pending_construction', 'pending_accept', 'accepted', 'appointed', 'in_progress'].includes(row.status)
+        ? row.handlerStaffId ?? ''
+        : '');
+    return new Set(editableDeliveryFields({
+      manager,
+      internal,
+      staffId,
+      permissions,
+      projectManagerStaffId: values.projectManagerStaffId,
+      constructionStaffId: derivedConstructionStaffId,
+      debugStaffId: derivedDebugStaffId,
+      assistDebugStaffId: values.assistDebugStaffId,
+      needConstruction: row.needConstruction ?? null,
+      dispatchMode: row.dispatchMode ?? null,
+      externalDebugging,
+      ticket: {
+        ticketType: row.ticketType,
+        needConstruction: row.needConstruction,
+        dispatchMode: row.dispatchMode,
+        currentNode: row.currentNode,
+        status: row.status,
+        projectId: row.projectId,
+        deliveryFields: row.deliveryFields,
+      },
+    }));
+  }
+
+  private async assertInternalStaff(staffId: string, message: string): Promise<void> {
+    if (!staffId) throw new BadRequestException(message);
+    const rows = await this.db
+      .select({ status: staff.status, staffType: staff.staffType })
+      .from(staff)
+      .where(eq(staff.id, staffId))
+      .limit(1);
+    if (!rows.length || rows[0].status !== 'active' || !INTERNAL_STAFF_TYPES.has(rows[0].staffType))
+      throw new BadRequestException(message);
+  }
+
+  private assertEditableFields(
+    editable: Set<DeliveryEditableField>,
+    values: DeliveryFieldValues,
+    current: DeliveryFieldValues,
+  ): void {
+    const checks: Array<[DeliveryEditableField, boolean]> = [
+      ['serviceLevel', values.serviceLevel !== current.serviceLevel],
+      ['plannedConstructionStart', values.plannedConstructionStart !== current.plannedConstructionStart],
+      ['plannedConstructionEnd', values.plannedConstructionEnd !== current.plannedConstructionEnd],
+      ['constructionChecklistUrl', values.constructionChecklistUrl !== current.constructionChecklistUrl],
+      ['parkingContact', values.parkingContactId !== current.parkingContactId || values.parkingContact !== current.parkingContact],
+      ['parkingContactPhone', values.parkingContactPhone !== current.parkingContactPhone],
+    ];
+    for (const [field, changed] of checks) {
+      if (changed && !editable.has(field))
+        throw new ForbiddenException('当前角色无权修改' + DELIVERY_EDITABLE_FIELD_LABELS[field]);
+    }
+  }
+
+  async fieldOptions(id: string, operatorId: string, roles: string[]): Promise<DeliveryFieldOptions> {
+    await this.context(id);
+    const manager = roles.some(role => DELIVERY_MANAGER_ROLES.includes(role));
+    const staffId = await this.deliveryPermissions?.resolveStaffIdByUserId(operatorId);
+    const staffType = staffId && this.deliveryPermissions
+      ? await this.deliveryPermissions.staffType(staffId)
+      : null;
+    if (!manager && !(staffType && INTERNAL_STAFF_TYPES.has(staffType)))
+      throw new ForbiddenException('无权读取人员选项');
+    const rows = await this.db
+      .select({ id: staff.id, name: staff.name })
+      .from(staff)
+      .where(and(eq(staff.status, 'active'), inArray(staff.staffType, [...INTERNAL_STAFF_TYPES])))
+      .orderBy(asc(staff.name));
+    return { staff: rows };
   }
 
   async receiveConstructionDispatch(

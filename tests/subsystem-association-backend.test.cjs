@@ -406,8 +406,9 @@ test('ordinary save blocks association/count and operator overwrites but permits
   const current = await f.fields.get(ID);
   await assert.rejects(f.fields.save(ID, { revision: 0, values: { ...current.values, operatorInfo: '隔离测试管理方', subsystemIds: ['base:recS'] } }, 'owner'), /专用/);
   await assert.rejects(f.fields.save(ID, { revision: 0, values: { ...current.values, operatorInfo: '隔离测试管理方', subsystemCounts: [{ subsystemId: OLD, carparkCount: 1, channelCount: 1 }] } }, 'owner'), /数量/);
-  const saved = await f.fields.save(ID, { revision: 0, values: { ...current.values, parkingContact: '普通联系人资料更新', operatorInfo: '试图覆盖' } }, 'owner');
-  assert.equal(saved.values.operatorInfo, '调试服务商填写'); assert.equal(saved.values.parkingContact, '普通联系人资料更新'); assert.deepEqual(saved.values.subsystemIds, [OLD]);
+  await assert.rejects(f.fields.save(ID, { revision: 0, values: { ...current.values, parkingContact: '无权更新', operatorInfo: '试图覆盖' } }, 'owner', []), /没有可编辑/);
+  const saved = await f.fields.save(ID, { revision: 0, values: { ...current.values, parkingContact: '普通联系人资料更新', operatorInfo: '管理员更新运营方' } }, 'owner');
+  assert.equal(saved.values.operatorInfo, '管理员更新运营方'); assert.equal(saved.values.parkingContact, '普通联系人资料更新'); assert.deepEqual(saved.values.subsystemIds, [OLD]);
   assert.equal(saved.subsystems[0].id, OLD);
   await assert.rejects(f.fields.createSubsystem(ID, {}, 'owner'), /新建尚未开放/);
 });

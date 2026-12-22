@@ -5,7 +5,7 @@ const core=require('@lark-apaas/fullstack-nestjs-core');
 const base=path.resolve(__dirname,'../server/modules/delivery/legacy/modules/ticket');
 function controller(name){
  const file=path.join(base,name+'.ts'),m=new Module(file,module);m.paths=module.paths;
- m.require=id=>id.startsWith('.')?new Proxy({},{get:(_,key)=>class{static name=key;}}):require(id);
+ m.require=id=>id.startsWith('.')||id.startsWith('@shared/')?new Proxy({},{get:(_,key)=>class{static name=key;}}):require(id);
  m._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,experimentalDecorators:true,emitDecoratorMetadata:true}}).outputText,file);
  return m.exports;
 }
@@ -28,16 +28,14 @@ test('管理列表与任意工单详情按真实管理角色授权且不注入�
  }
  assert.equal(calls.length,count);
 });
-test('所有交付字段读写与其他类型编辑共用既有管理员权限声明',()=>{
+test('交付字段保存按字段权限校验，其他类型编辑保留管理员权限声明',()=>{
  const {DeliveryFieldsController}=controller('delivery-fields.controller');
  const {TicketFlowController}=controller('ticket-flow.controller');
  class RoleMarker{}core.CanRole(['aiservice_admin','delivery_manager'])(RoleMarker);
  const keys=Reflect.getMetadataKeys(RoleMarker),key=keys.find(k=>Reflect.getMetadata(k,RoleMarker)?.roles);
  assert(key,'actual platform role metadata exists');
- for(const handler of [DeliveryFieldsController.prototype.get,DeliveryFieldsController.prototype.save,TicketFlowController.prototype.updateInfo]){
-  assert(handler,'expected real controller edit handler');
-  assert.deepEqual(Reflect.getMetadata(key,handler),{roles:['aiservice_admin','delivery_manager']});
- }
+ assert.equal(Reflect.getMetadata(key,DeliveryFieldsController.prototype.save),undefined);
+ assert.deepEqual(Reflect.getMetadata(key,TicketFlowController.prototype.updateInfo),{roles:['aiservice_admin','delivery_manager']});
 });
 test('真实字段保存服务允许编辑未派本人及终态工单，保留版本、日志及来源约束',async()=>{
  const resolve=Module._resolveFilename;
@@ -65,7 +63,7 @@ test('真实字段保存服务允许编辑未派本人及终态工单，保留�
    const values={...row.deliveryFields,parkingContact:'管理员保存',operatorInfo:'试图覆盖来源'};
    const result=await service.save(row.id,{revision:7,values},'new-admin');
    assert.equal(result.revision,8);assert.equal(result.values.parkingContact,'管理员保存');
-   assert.equal(result.values.operatorInfo,'保留运营方');assert.equal(row.status,status);
+   assert.equal(result.values.operatorInfo,'试图覆盖来源');assert.equal(row.status,status);
    assert.equal(row.updatedBy,'new-admin');assert.equal(logs.length,1);
    await assert.rejects(service.save(row.id,{revision:7,values:{...result.values,parkingContact:'过期保存'}},'new-admin'),e=>e.getStatus()===409);
    assert.equal(row.deliveryFields.parkingContact,'管理员保存');assert.equal(logs.length,1);
