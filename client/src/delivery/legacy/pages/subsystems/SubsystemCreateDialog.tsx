@@ -4,7 +4,7 @@ import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxi
 import {
   createSubsystemSchema, updateSubsystemSchema, subsystemCountRules, SOFTWARE_SYSTEM_OPTIONS, SOFTWARE_TYPES_BY_SYSTEM,
   type CreateSubsystemRequest, type SoftwareSystem, type SubsystemCreateOptions, type SubsystemCreateResult,
-  type ValidUpdateSubsystemRequest,
+  type SubsystemMutationResult, type ValidUpdateSubsystemRequest,
 } from '@shared/subsystem-management';
 import type { BusinessRecord } from '@shared/api.interface';
 import { getApiErrorMessage } from '@/lib/api-error';
@@ -25,7 +25,7 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated?: (result: SubsystemCreateResult) => void;
-  onSaved?: () => void;
+  onSaved?: (record?: BusinessRecord) => void;
   taskContext?: TaskContext;
   record?: BusinessRecord | null;
 }
@@ -175,16 +175,16 @@ export default function SubsystemCreateDialog({
   const update = useMutation({
     mutationFn: async (body: ValidUpdateSubsystemRequest) => {
       if (!record) throw new Error('缺少子系统档案');
-      return (await http.put(`/api/delivery-migrated/subsystem-management/${record.id}`, body)).data;
+      return (await http.put<SubsystemMutationResult>(`/api/delivery-migrated/subsystem-management/${record.id}`, body)).data;
     },
     retry: false,
-    onSuccess: async () => {
+    onSuccess: async (result: SubsystemMutationResult) => {
       await Promise.all([
         cache.invalidateQueries({ queryKey: ['base-subsystem-catalog'] }),
         cache.invalidateQueries({ queryKey: ['project-resources'] }),
         cache.invalidateQueries({ queryKey: ['subsystem-association'] }),
       ]);
-      onSaved?.();
+      onSaved?.(result?.record);
       onOpenChange(false);
     },
   });

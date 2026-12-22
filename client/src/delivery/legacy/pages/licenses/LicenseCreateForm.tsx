@@ -36,8 +36,9 @@ import type { BusinessRecord, ProjectResourceResult } from '@shared/api.interfac
 import type { Project } from '@shared/delivery-source/api.interface';
 import { subsystemRecordLabel } from '@shared/subsystem-display';
 import { SOFTWARE_SYSTEM_OPTIONS, SOFTWARE_TYPES_BY_SYSTEM, type SoftwareSystem } from '@shared/subsystem-management';
-import { Plus } from 'lucide-react';
+import { Plus, Pencil } from 'lucide-react';
 import ProjectFormDialog from '@client/src/delivery/legacy/pages/projects/ProjectFormDialog';
+import SubsystemCreateDialog from '@client/src/delivery/legacy/pages/subsystems/SubsystemCreateDialog';
 
 /** 9527 合同台账搜索项（erp-contracts 接口返回） */
 interface ErpContractOption {
@@ -107,6 +108,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const [subsystemSearch, setSubsystemSearch] = useState('');
   const [selectedSubsystem, setSelectedSubsystem] = useState<{ source: 'base'; id: string; [key: string]: unknown }>();
   const [selectedSubsystemRecord, setSelectedSubsystemRecord] = useState<BusinessRecord>();
+  const [editingSubsystem, setEditingSubsystem] = useState<BusinessRecord | null>(null);
   const [restoredSubsystemOption, setRestoredSubsystemOption] = useState<{ value: string; label: string }>();
   const subsystemRequest = useRef(0);
   const [extensionOptions, setExtensionOptions] = useState<BusinessRecord[]>([]);
@@ -533,16 +535,14 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     }
   }
 
-  function chooseSubsystem(id: string) {
-    const item = subsystems.find(record => record.id === id);
-    if (!item) return;
+  function applySubsystemRecord(item: BusinessRecord) {
     const softwareName = String(item.values['软件类型'] ?? '').trim();
     const softwareType = dict?.software_type.find(option => normalizeLicenseSoftwareName(option.name) === normalizeLicenseSoftwareName(softwareName));
     const archiveSystem = String(item.values['软件系统'] ?? '').trim();
     const archiveSoftwareSystem = (SOFTWARE_SYSTEM_OPTIONS as readonly string[]).includes(archiveSystem) ? archiveSystem : undefined;
     const allowedForApply = !allowedSoftwareNames ||
       allowedSoftwareNames.includes(normalizeLicenseSoftwareName(softwareName));
-    setSelectedSubsystem({ source: 'base', id });
+    setSelectedSubsystem({ source: 'base', id: item.id });
     setSelectedSubsystemRecord(item);
     setRestoredSubsystemOption(undefined);
     form.setFieldsValue({
@@ -551,12 +551,18 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
       park_code: String(item.values['业务系统parkcode'] ?? ''),
       ...(archiveSoftwareSystem ? { software_system: archiveSoftwareSystem } : {}),
       software_type: allowedForApply ? softwareType?.id : undefined,
-      extension_projects: (Array.isArray(extensions) ? extensions : []).filter(row => row.subsystem_id !== id),
+      extension_projects: (Array.isArray(extensions) ? extensions : []).filter(row => row.subsystem_id !== item.id),
       cloud_channel_ids: [],
       channel_result: [],
     });
     setError(!softwareType ? '所选子系统的软件类型缺少授权字典映射，请先补齐映射'
       : !allowedForApply ? '所选子系统的软件类型不在开放平台可申请范围，请重新选择' : '');
+  }
+
+  function chooseSubsystem(id: string) {
+    const item = subsystems.find(record => record.id === id);
+    if (!item) return;
+    applySubsystemRecord(item);
   }
   /** 9527 changeSoftwareType：非 MQTT 清空通道 */
   function changeSoftwareType(val: number) {
@@ -742,6 +748,8 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
       label: item.name,
       value: item.id,
     }));
+  const editableSubsystem = selectedSubsystemRecord ??
+    subsystems.find(item => item.id === selectedSubsystem?.id);
   const regTypeOptions = (dict?.resign_type ?? LICENSE_REG_TYPE_FALLBACK).map((label, value) => ({ label, value }));
   const funcOptions = (dict?.func_list ?? LICENSE_FUNC_FALLBACK).map((value) => ({ label: value, value }));
 
@@ -764,24 +772,30 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
           <Select options={LICENSE_DEV_ENV_OPTIONS} loading={loading} placeholder="请选择"
             onChange={value => changeDevelopEnvironment(String(value))} />
         </Form.Item>}
-        {!devEnvTest && <Form.Item name="subsystem_id" label="子系统" required rules={[{ required: true, message: '请选择子系统' }]}>
-          <Select showSearch filterOption={false} loading={subsystemLoading} disabled={!relatedProjectId}
-            placeholder={relatedProjectId ? '搜索并选择关联该项目的子系统' : '请先选择关联项目'}
-            onSearch={search => { setSubsystemSearch(search); void searchSubsystems(search); }}
-            onSelect={chooseSubsystem}
-            onPopupScroll={event => {
-              const element = event.currentTarget;
-              if (subsystemCursor && !subsystemLoading && element.scrollTop + element.clientHeight >= element.scrollHeight - 12)
-                void searchSubsystems(subsystemSearch, subsystemCursor);
-            }}
-            options={[
-              ...(restoredSubsystemOption && !subsystems.some(item => item.id === restoredSubsystemOption.value)
-                ? [restoredSubsystemOption] : []),
-              ...(selectedSubsystemRecord && !subsystems.some(item => item.id === selectedSubsystemRecord.id)
-              ? [selectedSubsystemRecord, ...subsystems] : subsystems).map(item => ({
-              value: item.id, label: subsystemRecordLabel(item),
-            }))]} />
-        </Form.Item>}
+        {!devEnvTest && <div className="flex items-end gap-2">
+          <Form.Item name="subsystem_id" label="子系统" required className="mb-5 min-w-0 flex-1" rules={[{ required: true, message: '请选择子系统' }]}>
+            <Select showSearch filterOption={false} loading={subsystemLoading} disabled={!relatedProjectId}
+              placeholder={relatedProjectId ? '搜索并选择关联该项目的子系统' : '请先选择关联项目'}
+              onSearch={search => { setSubsystemSearch(search); void searchSubsystems(search); }}
+              onSelect={chooseSubsystem}
+              onPopupScroll={event => {
+                const element = event.currentTarget;
+                if (subsystemCursor && !subsystemLoading && element.scrollTop + element.clientHeight >= element.scrollHeight - 12)
+                  void searchSubsystems(subsystemSearch, subsystemCursor);
+              }}
+              options={[
+                ...(restoredSubsystemOption && !subsystems.some(item => item.id === restoredSubsystemOption.value)
+                  ? [restoredSubsystemOption] : []),
+                ...(selectedSubsystemRecord && !subsystems.some(item => item.id === selectedSubsystemRecord.id)
+                ? [selectedSubsystemRecord, ...subsystems] : subsystems).map(item => ({
+                value: item.id, label: subsystemRecordLabel(item),
+              }))]} />
+          </Form.Item>
+          <Button className="mb-5 shrink-0" disabled={loading || !editableSubsystem}
+            onClick={() => { if (editableSubsystem) setEditingSubsystem(editableSubsystem); }}>
+            <Pencil size={14} />编辑子系统
+          </Button>
+        </div>}
         {!devEnvTest && <Form.Item name="pro_name" hidden><Input /></Form.Item>}
         {show.proNameTestEnv && input('pro_name', '子系统名称', false, true)}
         {show.relatedProject && <div className="flex items-end gap-2">
@@ -1090,6 +1104,18 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
         提交申请（将自动发起飞书审批）
       </Button>
       {creatingProject && <ProjectFormDialog open onOpenChange={open => setCreatingProject(open)} onSaved={projectCreated} />}
+      {editingSubsystem && <SubsystemCreateDialog
+        key={editingSubsystem.id}
+        open
+        record={editingSubsystem}
+        onOpenChange={open => { if (!open) setEditingSubsystem(null); }}
+        onSaved={record => {
+          setEditingSubsystem(null);
+          if (!record) return;
+          setSubsystems(previous => previous.map(item => item.id === record.id ? record : item));
+          applySubsystemRecord(record);
+        }}
+      />}
     </Form>
   );
 }
