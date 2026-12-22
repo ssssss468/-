@@ -334,12 +334,6 @@ export default function ProjectAssociationPage() {
       ) : q.data ? (
         <Card className="overflow-hidden border-primary/15">
           <CardHeader className="border-b border-card-border/70 bg-background p-4 sm:p-6">
-            <div aria-label="服务地址" className="mb-3 rounded-lg border bg-muted/40 p-4">
-                <p className="text-sm text-muted-foreground">服务地址</p>
-                <p className="mt-1 break-words font-medium">
-                  {detail.isLoading ? '正在读取服务地址…' : detail.data?.serviceAddress || '服务地址暂不可用'}
-                </p>
-            </div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
               <CardTitle className="min-w-0 text-xl leading-snug">
@@ -372,6 +366,12 @@ export default function ProjectAssociationPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5 bg-background p-4 sm:p-6">
+            <div aria-label="服务地址" className="rounded-lg border bg-muted/40 p-4">
+              <p className="text-sm text-muted-foreground">服务地址</p>
+              <p className="mt-1 break-words font-medium">
+                {detail.isLoading ? '正在读取服务地址…' : detail.data?.serviceAddress || '服务地址暂不可用'}
+              </p>
+            </div>
             {(q.data.canComplete || hasProject) && (
               <section aria-label="选择项目档案" className="rounded-xl border border-primary/15 bg-primary/[0.025] p-4 sm:p-5">
                 <SectionHeading

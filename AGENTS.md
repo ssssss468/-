@@ -84,3 +84,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-22 补充：软件授权审批进度同步审批意见/评论——LicenseApprovalService.progressNodes 读取飞书 instance.get 的 timeline（task_id 关联节点）与 comment_list（审批意见），并调用 approval.v4.instanceComment.list 读取实例评论及回复（失败仅告警不阻塞）；按任务/审批人+时间归到对应节点，节点返回 comments（kind: approval|comment，含作者姓名、时间、内容、replies）；LicenseApprovalProgress 在节点描述下方展示「审批意见」「评论」卡片。shared 类型 LicenseApprovalProgressComment/Reply。
 
 2026-12-22 补充：常用入口页「交付」区块新增「交付工单入口」卡片，链接为 https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m（外部服务商分享入口，外部账号不显示创建工单）。
+
+2026-12-22 补充：H5「我的任务」调试派单按钮与 PC 统一——管理员（aiservice_admin/delivery_manager）在内部调试工单也显示调试派单；shared/delivery-source/ticket-actions.ts 的 deliveryProviderButtons 中管理员条件不再限于外派调试工单（非结束工单且 dispatchMode != none）。
