@@ -7,6 +7,7 @@
 - 修复：`git fetch origin main` → 查 `git status` 找遗留 M/?? 文件 → 确认无冲突标记（grep <<<<<<<）→ type:check → git add 补齐提交 push → 重新 +release-create；线上发布 commit 不在分支历史时先查 `git ls-remote --heads origin` 找它实际所在分支
 - 补充（2026-12-21）：git merge 自动成功、无冲突标记 ≠ 合并正确，仍会有语义冲突——①两个并行分支向同一 interface 加同名字段（TS2300 Duplicate identifier，删无注释版）；②一侧重构 service 删了方法、另一侧仍调用（改迁移到新权限模型 resolveStaffIdByUserId+permissionsForStaff）；③同一 Injectable 被注册进两个 module（oxlint injectable-should-be-provided，留 @Global 的 DeliveryDirectoryModule 那份、删 TicketModule 本地重复，否则双实例双定时器）。合并后 type:check server+client 与 precommit lint 都要过再 push
 - 再补充（2026-12-21）：其他 worktree push 上来的 merge commit 自己解决冲突时会丢变量定义（TS2304 Cannot find name），症状只在 type:check 暴露——本次远端 0c8e281 合并后 legacy/DebuggingExecutionPanel.tsx 丢了 completeTask/currentLabel/executionLocked/submitErrors 四个定义。修复法：从业务分支父提交 `git show <业务提交>^:<文件>` 取原定义（currentLabel=taskNames.find(t=>t[0]===task)?.[1] 放在 unfinished 后；completeTask/executionLocked/submitErrors 按原顺序插回），补齐后重跑 type:check:client
+- 再补充（2026-12-22）：commit_task 失败后工作区可能被并发会话 reset 分支 + auto-upgrade 提交，自己未提交的改动会被一并抹掉（git status 变 clean）。重新编辑前必须先 `git log --oneline -3` 和 rg 抽查关键符号确认基线，不要假设文件还是自己改过的状态；未提交内容无法从 git 恢复，需要按原方案重放编辑
 
 ## 飞书应用读 Base 报 91403 Forbidden
 
