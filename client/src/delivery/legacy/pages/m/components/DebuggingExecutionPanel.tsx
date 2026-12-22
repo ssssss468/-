@@ -277,8 +277,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   if(action==='return'&&!checkoutAt){toast.error('请先完成签退打卡');return;}
   setLocationError(null);setBusy(true);sending.current=true;
   try{
-   const {longitude,latitude}=await (action==='sign'||action==='checkout'?currentLocation():locateForCheckin());
-   await mutation.mutateAsync({action,revision:doc.revision,longitude,latitude,...(action==='return'||action==='checkout'?{visitId:visitIdAt(state,state.visits.length-1)}:{})});
+   const {longitude,latitude}=await locateForCheckin();
+   await mutation.mutateAsync({action,revision:doc.revision,longitude,latitude,...(action==='return'?{visitId:visitIdAt(state,state.visits.length-1)}:{})});
   }catch(error){setLocationError({action,message:getErrorMessage(error,error instanceof Error?error.message:'定位失败，请重试')});}
   finally{setBusy(false);sending.current=false;}
  };
@@ -404,16 +404,16 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
      <div className="space-y-2 rounded-lg border p-3">
       <div className="flex items-center justify-between gap-3">
        <span>签退打卡</span>
-       {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&(editable||state.receiptAt)&&<Button disabled={processing} onClick={()=>void punch('checkout')}>{checkoutAt?'修改签退':'签退打卡'}</Button>}
+       {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&<Button disabled={processing} onClick={()=>void punch('checkout')}>{checkoutAt?'修改签退':'签退打卡'}</Button>}
       </div>
-      {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&(editable||state.receiptAt)&&relocateControl}
+      {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&relocateControl}
       {checkoutAt?<p className="text-sm text-muted-foreground">{new Date(checkoutAt).toLocaleString()} · {active.checkout?.address||'地址读取失败'}</p>:<p className="text-sm text-muted-foreground">{state.receiptAt?'点击按钮自动同步当前时间和地址。':'请先提交调试回单后再签退。'}</p>}
       {locationError?.action==='checkout'&&<p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive"><span>{locationError.message}</span><Button variant="outline" onClick={()=>void punch('checkout')}>重新定位</Button></p>}
      </div>
      <div className="space-y-2 rounded-lg border p-3">
       <div className="flex items-center justify-between gap-3">
        <span>回到驻点打卡</span>
-       {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&(editable||state.receiptAt)&&checkoutAt&&<Button disabled={processing} onClick={()=>void punch('return')}>{returnedAt?'修改回到驻点':'回到驻点打卡'}</Button>}
+       {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&<Button disabled={processing} onClick={()=>void punch('return')}>{returnedAt?'修改回到驻点':'回到驻点打卡'}</Button>}
       </div>
       {returnedAt?<p className="text-sm text-muted-foreground">{new Date(returnedAt).toLocaleString()} · {active.returned?.address||'地址读取失败'}</p>:<p className="text-sm text-muted-foreground">{checkoutAt?'完成签退后点击按钮自动同步当前时间和地址。':'请先完成签退打卡。'}</p>}
       {locationError?.action==='return'&&<p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive"><span>{locationError.message}</span><Button variant="outline" onClick={()=>void punch('return')}>重新定位</Button></p>}
