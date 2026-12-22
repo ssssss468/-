@@ -626,7 +626,7 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
               '工单号：' + row.ticketNo +
               '\n新项目：' + (job.newProjectName ?? row.projectId) +
               '\n原项目：' + (job.oldProjectName ?? '') +
-              '\n变更原因：' + (job.changeReason ?? '') +
+              (job.changeReason ? '\n变更原因：' + job.changeReason : '') +
               '\n请按新项目办理后续事项。' } },
             cardEntry('办理入口', isConstructionTransfer ? constructionExecutionUrl(row.id) : debugExecutionUrl(row.id)),
           ],

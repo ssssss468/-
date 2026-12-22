@@ -341,7 +341,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         const state = debuggingState.safeParse(payload.debugging);
         if (!state.success) return true;
         if (payload.preparation === true && debuggingDraftPreparation(state.data)) continue;
-        if (state.data.visits.length || state.data.done.length || state.data.receiptAt || state.data.customerAt ||
+        if (state.data.visits.length || state.data.done.some(task => task !== 'acceptance') || state.data.receiptAt ||
           Object.values(state.data.draft.values).some(value => value.trim()) ||
           Object.entries(state.data.draft.files).some(([field, files]) => field !== 'constructionInspection' && files.length))
           return true;
@@ -686,7 +686,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           all.push(...(page.items ?? []).filter(project => project.fields['演示数据'] !== true));
           if (!page.has_more) break;
           if (!page.page_token || seen.has(page.page_token) || all.length >= 5000 || seen.size >= 10)
-            throw new ConflictException('项目档案读取不完整，请缩小范围后重试');
+            break;
           seen.add(page.page_token);
           next = page.page_token;
         } while (next);
@@ -726,7 +726,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           }));
           if (!page.has_more) break;
           if (!page.page_token || seen.has(page.page_token) || all.length >= 5000 || seen.size >= 10)
-            throw new ConflictException('本人网格项目读取不完整，请缩小范围后重试');
+            break;
           seen.add(page.page_token);
           next = page.page_token;
         } while (next);
@@ -1091,6 +1091,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
   async change(id: string, input: unknown, user: string, roles: string[] = []) {
     const body = projectChangeSchema.safeParse(input);
     if (!body.success) throw new BadRequestException(body.error.issues[0]?.message ?? '变更参数不正确');
+    const reason = body.data.reason ?? '';
     const [before] = await this.db.select().from(ticket).where(eq(ticket.id, id));
     if (!before) throw new NotFoundException('工单不存在或已删除');
     if (!before.projectId) throw new BadRequestException('本工单尚未关联项目，请先完成首次关联');
@@ -1162,7 +1163,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           ...latest,
           projectRecordId: body.data.projectRecordId,
           changeSequence: (latest.changeSequence ?? 0) + 1,
-          changeReason: body.data.reason,
+          changeReason: reason || undefined,
         };
         await tx.update(sysParam).set({
           paramValue: JSON.stringify(changed), updatedBy: user, updatedAt: new Date(),
@@ -1177,7 +1178,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           to: projectName,
           fromRecordId: currentProject?.source?.slice('target_base:'.length) ?? null,
           toRecordId: body.data.projectRecordId,
-          reason: body.data.reason,
+          reason,
           revision: body.data.revision + 1,
         }),
       });
@@ -1186,7 +1187,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     await this.subsystems?.autoAssociateProjectSubsystems(id, user);
     await this.debugNotifications.notifyProjectChanged(id, user, {
       changeSequence,
-      changeReason: body.data.reason,
+      changeReason: reason || undefined,
       oldProjectName: currentProject?.name ?? '',
       newProjectName: projectName,
       oldStaffId: oldAssociationStaffId,
