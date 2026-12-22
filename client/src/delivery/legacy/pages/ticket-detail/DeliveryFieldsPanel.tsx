@@ -59,6 +59,7 @@ import { UserDisplay } from '@client/src/delivery/legacy/components/business-ui/
 import DeliveryLocationPicker, { type PickedLocation } from './DeliveryLocationPicker';
 import DeliveryProviderTransferFields from './DeliveryProviderTransferFields';
 import DeliveryArchivePicker from '../../../DeliveryArchivePicker';
+import SubsystemAssociationDialog from './SubsystemAssociationDialog';
 
 interface ResolvedAddress {
   province: string;
@@ -134,6 +135,7 @@ function DeliveryFieldsForm({
   const [editing, setEditing] = useState(
     () => initiallyEditing || searchParams.get('edit') === '1',
   );
+  const [subsystemDialogOpen, setSubsystemDialogOpen] = useState(false);
   useEffect(() => {
     if (searchParams.get('edit') !== '1') return;
     setEditing(true);
@@ -282,9 +284,14 @@ function DeliveryFieldsForm({
   const visible = deliveryRequirementVisibility(document);
   const constructionBriefings = resolveConstructionBriefingFiles(document.values);
   const debugBriefings = resolveDebugBriefingFiles(document.values);
-  if (!editing) return <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo} allowProjectNavigation hideKeys={['ticketNo', 'title', 'createdAt', 'status', 'currentNode', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName']} projectAction={(
+  if (!editing) return <>
+    <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo} allowProjectNavigation hideKeys={['ticketNo', 'title', 'createdAt', 'status', 'currentNode', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName']} projectAction={(
     <Button asChild size="sm" variant="outline"><Link to={'/delivery/associate/' + ticket.id}>{document.projectId ? '变更项目' : '关联项目'}</Link></Button>
-  )} />;
+  )} documentsAction={(
+    <Button type="button" size="sm" variant="outline" onClick={() => setSubsystemDialogOpen(true)}>关联子系统</Button>
+  )} />
+    {subsystemDialogOpen && <SubsystemAssociationDialog ticketId={ticket.id} onClose={() => setSubsystemDialogOpen(false)} />}
+  </>;
   return (
     <>
       <Form {...form}>

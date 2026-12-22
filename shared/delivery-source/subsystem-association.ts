@@ -22,6 +22,7 @@ export const saveSubsystemAssociationSchema = z.object({
 export interface SubsystemAssociationDocument {
   ticketId: string;
   revision: number;
+  projectRecordId?: string;
   canEdit: boolean;
   lockedReason: string;
   selected: DeliverySubsystem[];
