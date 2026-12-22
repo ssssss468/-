@@ -272,13 +272,17 @@ if(require.main===module)(async() => {
   await f.service.command(f.row.id,{action:'review',revision:f.row.deliveryRevision,approve:false,note:'补齐资料'},'reviewer',true);
   equal(f.state.customerToken,fixedToken);
   equal(f.state.customerAt,null);
+  equal(f.state.customerEvaluation,null);
   equal(f.state.receiptAt,null);
   equal(f.state.done.includes('acceptance'),false);
   equal((await f.service.customer(f.row.id,fixedToken)).receivedAt,null);
-  await rejects(f.service.customer(f.row.id,fixedToken,'customer'),/当前不可提交/);
+  const early=await f.service.confirmCustomer(f.row.id,fixedToken,{contactName:'提前评价客户',comment:'调试服务满意'},{userId:'customer',submitterAccount:'customer'});
+  equal(early.receivedAt!==null,true);
+  equal(early.evaluation.contactName,'提前评价客户');
+  equal(early.evaluation.comment,'调试服务满意');
+  equal(f.row.status,'pending_debugging');
   await f.send({action:'receipt'});
   equal(f.state.customerToken,fixedToken);
-  await f.service.customer(f.row.id,fixedToken,'customer');
   equal(f.row.status,'pending_internal_acceptance');
   await f.service.command(f.row.id,{action:'review',revision:f.row.deliveryRevision,approve:true,note:''},'reviewer',true);
   equal(f.row.currentNode,'acceptance');
@@ -287,6 +291,15 @@ if(require.main===module)(async() => {
   await f.service.customer(f.row.id,fixedToken,'customer');
   equal(f.snapshots.length,approvedCount);
   equal(f.state.customerToken,fixedToken);
+  const earlyQr=fixture({needConstruction:false,state:{appointmentAt:now}});
+  equal(earlyQr.state.customerToken,null);
+  const revisionBeforeQr=earlyQr.row.deliveryRevision;
+  await earlyQr.send({action:'qr'});
+  equal(typeof earlyQr.state.customerToken,'string');
+  equal(earlyQr.row.deliveryRevision,revisionBeforeQr);
+  const earlyView=await earlyQr.service.customerView(earlyQr.row.id,earlyQr.state.customerToken);
+  equal(earlyView.ready,true);
+  equal(earlyView.receivedAt,null);
   for (const acceptanceRequirement of ['online','offline_ours','offline_customer','none']) {
     for (const needConstruction of [true,false]) {
       for (const executionStaffType of ['internal_engineer','provider_engineer']) {
@@ -303,7 +316,7 @@ if(require.main===module)(async() => {
         equal(current.state.done.includes('acceptance'),true);
         equal(!!current.state.customerAt,true);
         equal(current.row.constructionExecution.customerReceivedAt,now);
-        equal((await current.service.customer(current.row.id,token)).ready,false);
+        equal((await current.service.customer(current.row.id,token)).ready,true);
         equal(current.row.status,executionStaffType==='provider_engineer'?'pending_internal_acceptance':
           ['offline_ours','none'].includes(acceptanceRequirement)?'completed':'pending_acceptance');
         const writes=current.snapshots.length;

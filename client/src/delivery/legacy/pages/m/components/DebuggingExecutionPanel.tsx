@@ -36,13 +36,14 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const endpoint=reviewAccess?'/api/delivery-migrated/debugging/tickets/'+ticketId+'/review-execution':reviewSceneId?'/api/delivery-migrated/review-scenes/'+reviewSceneId+'/task/debugging?role=trainer':null;
  const cache=useQueryClient(),key=['debugging-execution',ticketId,readOnly?'manager':'worker',reviewSceneId,reviewAccess];
  const navigate=useNavigate();
- const query=useQuery({queryKey:key,queryFn:async()=>(await http.get<DebuggingDocument>(endpoint??('/api/delivery-migrated/debugging/'+(readOnly?'manager/':'')+'tickets/'+ticketId))).data,retry:false,refetchOnWindowFocus:'always',refetchOnMount:'always',refetchInterval:reviewAccess?false:query=>{const d=query.state.data;return d?.canEdit===false||(d&&debuggingReadinessBlocked(d))||(d?.state.receiptAt&&!d.state.customerAt)?10000:false;}});
+ const query=useQuery({queryKey:key,queryFn:async()=>(await http.get<DebuggingDocument>(endpoint??('/api/delivery-migrated/debugging/'+(readOnly?'manager/':'')+'tickets/'+ticketId))).data,retry:false,refetchOnWindowFocus:'always',refetchOnMount:'always',refetchInterval:reviewAccess?false:query=>{const d=query.state.data;return d?.canEdit===false||(d&&debuggingReadinessBlocked(d))||(d?.state.customerToken&&!d.state.customerAt)?10000:false;}});
  const [draft,setDraft]=useState<DebuggingDraft>({values:{},files:{}}),[dirty,setDirty]=useState(false),[step,setStep]=useState('service'),[task,setTask]=useState<DebuggingTask>('inspection'),[busy,setBusy]=useState(false),[qr,setQr]=useState(''),[note,setNote]=useState('');
  const [summary,setSummary]=useState('');
  const [projectDevices,setProjectDevices]=useState<Array<{id:string;sn:string;name:string;model:string|null;partsBom:string|null;projectName:string|null}>>([]);
  const [deviceDialog,setDeviceDialog]=useState<'scan'|'manual'|null>(null),[deviceSn,setDeviceSn]=useState(''),[deviceBusy,setDeviceBusy]=useState(false);
  const scanVideo=useRef<HTMLVideoElement|null>(null),scanStream=useRef<MediaStream|null>(null);
  const pendingSave=useRef<{key:string;requestId:string;revision:number}|null>(null);
+ const qrAttempted=useRef(false);
  const editRevision=useRef<number|null>(null);
  const [locationError,setLocationError]=useState<{action:'depart'|'sign'|'checkout'|'return';message:string}|null>(null);
  const [preview,setPreview]=useState<{scope:string;location:Awaited<ReturnType<typeof locateForCheckin>>;at:number}>();
@@ -96,7 +97,14 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   if(body.action==='temporary'){setCheckoutOpen(false);setCheckoutFile(null);setStep('checkin');}
   cache.setQueryData(key,d);
   if(body.action==='save')await query.refetch();
-  await Promise.all([cache.invalidateQueries({queryKey:['ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-delivery-list']}),cache.invalidateQueries({queryKey:['m-tickets']}),cache.invalidateQueries({queryKey:['my-work']})]);if(body.action!=='appointment')toast.success(body.action==='save'?'进度已保存':body.action==='task'?'当前任务已完成':body.action==='receipt'?'回单已提交':body.action==='temporary'?'暂存签退成功':body.action==='checkout'?'签退成功':body.action==='sign'?'已签到':body.action==='depart'?'已出发打卡':body.action==='return'?'已回到驻点':'操作成功');},onError:(e,body)=>{if(body.action==='sign'||body.action==='correctArrival'||body.action==='checkout'||body.action==='return')void query.refetch();if(body.action!=='appointment')toast.error(getErrorMessage(e,'调试操作失败'));}});
+  await Promise.all([cache.invalidateQueries({queryKey:['ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-delivery-list']}),cache.invalidateQueries({queryKey:['m-tickets']}),cache.invalidateQueries({queryKey:['my-work']})]);if(!['appointment','qr'].includes(String(body.action)))toast.success(body.action==='save'?'进度已保存':body.action==='task'?'当前任务已完成':body.action==='receipt'?'回单已提交':body.action==='temporary'?'暂存签退成功':body.action==='checkout'?'签退成功':body.action==='sign'?'已签到':body.action==='depart'?'已出发打卡':body.action==='return'?'已回到驻点':'操作成功');},onError:(e,body)=>{if(body.action==='sign'||body.action==='correctArrival'||body.action==='checkout'||body.action==='return')void query.refetch();if(body.action!=='appointment'&&body.action!=='qr')toast.error(getErrorMessage(e,'调试操作失败'));}});
+ useEffect(()=>{
+  if(!doc||!state||reviewAccess||state.customerToken||state.customerAt||qrAttempted.current||mutation.isPending)return;
+  const mode=normalizeDebugMode(doc.fields.debugMode);
+  if(mode!=='onsite')return;
+  qrAttempted.current=true;
+  mutation.mutate({action:'qr',revision:doc.revision});
+ },[doc,state,reviewAccess,mutation.isPending]);
  useExecutionGuard(!!summary || dirty, busy || mutation.isPending, onGuardChange);
  if(query.isLoading)return <p>正在读取调试资料…</p>;
  if(!doc||!state)return <div className="rounded-xl border p-4"><p>{getErrorMessage(query.error,'调试资料读取失败')}</p><Button onClick={()=>void query.refetch()}>重试</Button></div>;
@@ -468,7 +476,20 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     {doc.fields.subsystems.map(s=>{const description=debuggingSubsystemDescription(s.productType),photoRules=subsystemPhotoRules(s);return <section key={s.id} className="space-y-3 rounded-lg border p-3"><strong>{subsystemIdentity(s)}</strong>{s.name&&s.name!==s.number&&<p className="text-xs text-muted-foreground">历史记录名称　{s.name}</p>}<p className="text-sm">正式 parkcode：{s.parkcode||'未取得'} · {s.systemSoftware}</p><p className="text-xs text-muted-foreground">来源 parkcode（待核实）：{s.sourceParkcode||'未提供'}</p>{photoRules.errors.map(error=><p key={error} className="text-sm text-amber-700">资料缺失：{error}，请联系档案维护人员。</p>)}{field('subsystem:'+s.id,description.label,description.placeholder)}{photoRules.rules.map(r=>files('sub:'+s.id+':'+r.key,r.name,r.required?r.min:0,r.max,r.requirement??r.description??''))}</section>;})}
    </div>}
    {task==='training'&&<div className="space-y-3">{field('trainingStart')}{field('trainingEnd')}<p className="text-sm">培训时长：{Date.parse(value('trainingEnd'))>Date.parse(value('trainingStart'))?((Date.parse(value('trainingEnd'))-Date.parse(value('trainingStart')))/60000)+' 分钟':'待填写时间'}</p>{files('training','客户签字培训记录',1,1)}</div>}
-   {task==='acceptance'&&<div className="space-y-3">{qr&&<CustomerEvaluationQr key={qr} src={qr} label="调试客户评价二维码"/>}</div>}
+   {task==='acceptance'&&<div className="space-y-3">
+    {state.customerAt ? <div className="space-y-1 text-sm">
+     <p className="text-emerald-700">调试客户评价已提交</p>
+     <p>提交时间：{new Date(state.customerAt).toLocaleString()}</p>
+     {state.customerEvaluation?.contactName && <p>客户联系人：{state.customerEvaluation.contactName}</p>}
+     {state.customerEvaluation?.comment && <p>评价意见：{state.customerEvaluation.comment}</p>}
+    </div> : <>
+     <p className="text-sm text-muted-foreground">客户可随时扫码填写评价信息并提交，无需等待调试回单。</p>
+     {qr ? <CustomerEvaluationQr key={qr} src={qr} label="调试客户评价二维码"/> : <div className="space-y-2">
+      <p className="text-sm text-muted-foreground">{mutation.isPending ? '二维码生成中…' : '客户评价二维码暂未取得。'}</p>
+      {!readOnly&&!reviewAccess&&<Button variant="outline" disabled={mutation.isPending} onClick={()=>mutation.mutate({action:'qr',revision:doc.revision})}>生成客户评价二维码</Button>}
+     </div>}
+    </>}
+   </div>}
   </>:managerReview}
   {checkoutError&&!checkoutOpen&&<p role="alert">{checkoutError}</p>}
   {(stale||mutation.isError)&&editable&&<Button variant="outline" onClick={async()=>{const latest=await query.refetch();if(latest.data&&!latest.isError){editRevision.current=null;pendingSave.current=null;setDraft(latest.data.state.draft);setDirty(false);mutation.reset();}}}>重新载入已保存资料</Button>}

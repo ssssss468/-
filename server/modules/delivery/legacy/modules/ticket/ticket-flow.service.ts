@@ -8,6 +8,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -41,6 +42,7 @@ import {
   ticketExecRecord,
 } from '../../database/schema';
 import { DeliveryFieldsService } from './delivery-fields.service';
+import { DebuggingExecutionService } from './debugging-execution.service';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { addMonthsToIsoDate, todayIsoDate } from './ticket-utils';
 import { validateServiceAddress } from './amap-geocode';
@@ -114,6 +116,8 @@ export class TicketFlowService {
     private readonly deliveryFields: DeliveryFieldsService,
     private readonly association: ProjectAssociationService,
     private readonly providers: ProviderAssignmentService,
+    @Optional()
+    private readonly debugging?: DebuggingExecutionService,
   ) {}
 
   async updateInfo(
@@ -336,6 +340,7 @@ export class TicketFlowService {
         throw error;
       }
     });
+    if (value.debugMode !== 'none') await this.debugging?.ensureCustomerToken(row.id, operatorId);
     await this.support.writeLog(
       row.id,
       'create',

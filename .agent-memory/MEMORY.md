@@ -100,3 +100,9 @@
 - 外部调试工单判定：ticket deliveryFields 的 debugStaffId/assistDebugStaffId 对应 staff.staffType='provider_engineer'（见 ticket/external-debug-ticket.ts）
 - 施工审核/调试审核的「审核群成员兜底」已删除，只认角色权限点；权限管理统一入口 /delivery/permission-admin（合并了旧 /delivery/roles 与 /delivery/permissions，旧文件保留但无引用）
 - 坑：前端 searchInternalStaff 调的是 /api/delivery-migrated/internal-staff，实际后端挂在 api/delivery-migrated/settings/delivery-permissions/internal-staff，路径不一致会 404
+
+## 调试客户评价无限制与建单二维码（2026-12-22）
+
+- 调试客户评价不等待回单或状态：建单时 ticket-flow 调 DebuggingExecutionService.ensureCustomerToken 写初始调试快照（actionName 生成调试客户评价二维码），旧单由调试面板自动调用 command action='qr' 补齐；二维码支持复制
+- 客户页 /delivery/m/debugging-acceptance/:id/:token 复用施工评价字段（ConstructionCustomerEvaluation），confirmCustomer 存 debuggingState.customerEvaluation/customerAt；仅当 row.status=pending_customer_acceptance 且 receiptAt 已存在时推进审核/验收，提前评价会在回单后自动衔接，审核退回清空评价可重填
+- 准备态/关联锁定判断忽略仅 customerAt 或 done 仅含 acceptance 的调试快照
