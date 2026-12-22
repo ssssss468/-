@@ -274,7 +274,7 @@ export default function ProjectAssociationPage() {
     (q.data?.canAssociateSubsystems === true ||
       (!!q.data?.subsystemLockedReason && q.data.subsystemLockedReason !== '请先关联项目'));
   const subsystemEditable = changeMode
-    ? changeEditable && q.data?.canAssociateSubsystems === true
+    ? q.data?.canAssociateSubsystems === true
     : q.data?.canComplete === true && q.data?.canAssociateSubsystems === true;
   const subsystemNeedsPick = subsystemEditable && !sameProject &&
     subsystemSelection.candidateCount > 0 && subsystemSelection.ids.length === 0;
@@ -658,7 +658,7 @@ export default function ProjectAssociationPage() {
                 )}
               </section>
             )}
-            {q.data.job?.state !== 'voided' && (q.data.canComplete || changeEditable) && (
+            {q.data.job?.state !== 'voided' && (q.data.canComplete || changeEditable || subsystemEditable) && (
               <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
                 <Button
                   className="h-auto min-h-11 whitespace-normal sm:min-h-9"

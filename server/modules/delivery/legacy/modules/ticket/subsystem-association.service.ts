@@ -48,7 +48,7 @@ export class SubsystemAssociationService {
   }
   private constructionPreparation(row: TicketRow) {
     return row.currentNode === 'construction' &&
-      ['pending_dispatch', 'pending_construction', 'pending_accept', 'accepted', 'appointed', 'in_progress', 'pending_internal_acceptance'].includes(row.status);
+      ['pending_dispatch', 'pending_construction', 'pending_debug_approval', 'pending_accept', 'accepted', 'appointed', 'in_progress', 'pending_internal_acceptance'].includes(row.status);
   }
   private async access(db: Database, row: TicketRow, user: string, manager: boolean) {
     const values = readDeliveryFieldValues(row.deliveryFields ?? {});
