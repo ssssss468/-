@@ -3,6 +3,7 @@ import { Alert, Button, Checkbox, Input } from 'antd';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import type { LicenseAttachment } from '@shared/delivery-source/license-attachments';
 import { licenseAuthorizationError, licenseChannelKey } from '@shared/delivery-source/license-authorization';
+import { licenseChannelsVisible } from '@shared/delivery-source/license.interface';
 import { getErrorMessage } from '../../utils/api-error';
 import LicenseFileUpload from './LicenseFileUpload';
 
@@ -25,7 +26,7 @@ export default function LicenseAuthorizationForm({
   const applyType = Number(detail.apply_type_code);
   const softwareType = Number(detail.software_type_code);
   const platform = applyType === 2;
-  const byChannel = !platform && [2, 11].includes(softwareType);
+  const byChannel = licenseChannelsVisible(applyType, softwareType);
   const channels = Array.isArray(detail.channel_result)
     ? detail.channel_result.filter(item => item && typeof item === 'object') as Record<string, unknown>[]
     : [];

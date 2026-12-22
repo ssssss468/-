@@ -161,6 +161,7 @@ async function main() {
   assert.match(licenseAuthorizationError({ request_id: randomUUID(), channel_result: [] }, { channel_result: [channel] }, 0, 2), /每个/);
   assert.match(licenseAuthorizationError({ request_id: randomUUID(), channel_result: [{ ...channel, channel_mac: 'other', file_list: [file] }] }, { channel_result: [channel] }, 0, 2), /不一致/);
   assert.equal(licenseAuthorizationError({ request_id: randomUUID(), channel_result: [{ ...channel, file_list: [file] }] }, { channel_result: [channel] }, 0, 2), null);
+  assert.equal(licenseAuthorizationError({ request_id: randomUUID(), file_list: [file] }, {}, 3, 2), null);
   assert.match(licenseAuthorizationError({ request_id: randomUUID() }, {}, 2, 0), /确认/);
   assert.equal(licenseAuthorizationError({ request_id: randomUUID(), confirm_opened: true }, {}, 2, 0), null);
   console.log('PASS license request deduplication, atomic codes, applicant result injection protection, approval gate, verified files, channel matching, platform confirmation and saved detail');
