@@ -180,6 +180,37 @@ export default function ProjectAssociationPage() {
         cache.invalidateQueries({ queryKey: [key] })),
     ]);
   };
+  const submitAssociation = async () => {
+    if (!q.data || busy || sending.current || creating !== null || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid) return;
+    if (changeMode) {
+      await changeProject();
+      return;
+    }
+    if (!choice || (operatorRequired && !operatorValid)) return;
+    sending.current = true;
+    setBusy(true);
+    setMessage('');
+    try {
+      await http.post(api + '/' + id + '/complete', {
+        projectRecordId: choice.id,
+        operatorInfo: operatorRequired ? trimmedOperator : '',
+        revision: q.data.revision,
+      });
+      await refreshAssociation();
+      setMessage('项目已关联，请核对关联子系统的车位数和通道数。');
+    } catch (e) {
+      const status = (e as { response?: { status?: number } }).response?.status;
+      if (status === 409) {
+        await refreshAssociation();
+        setMessage('工单已更新，已读取最新资料并保留你的选择，请核对后重新提交。');
+      } else {
+        setMessage(getApiErrorMessage(e));
+      }
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  };
   const detail = useQuery({
     queryKey: ['association-ticket', id],
     queryFn: async () =>
@@ -263,7 +294,8 @@ export default function ProjectAssociationPage() {
     }
   };
   const changeProject = async () => {
-    if (!q.data || !choice?.id || busy || sending.current || creating !== null || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid) return;
+    if (!q.data || busy || sending.current || creating !== null || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid) return;
+    if (!sameProject && !choice?.id) return;
     if (sameProject && (!subsystemSelection.dirty || !subsystemSelection.ids.length)) return;
     sending.current = true;
     setBusy(true);
@@ -337,9 +369,11 @@ export default function ProjectAssociationPage() {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
               <CardTitle className="min-w-0 text-xl leading-snug">
-                {q.data.gridAssociation
-                  ? operatorRequired ? '关联项目和调试准备' : '关联项目'
-                  : '关联合同与项目'}
+                {changeMode
+                  ? '变更项目'
+                  : q.data.gridAssociation
+                    ? operatorRequired ? '关联项目和调试准备' : '关联项目'
+                    : '关联合同与项目'}
               </CardTitle>
               {!q.data.job ? (
                 <Badge className="border-transparent bg-muted text-muted-foreground">待补齐调试准备</Badge>
@@ -481,8 +515,8 @@ export default function ProjectAssociationPage() {
                     </div>
                   </PopoverContent>
                 </Popover>
-                {changeEditable && sameProject && (
-                  <p role="alert" className="text-sm text-destructive">新项目不能与当前项目相同。</p>
+                {changeMode && !changeEditable && q.data.changeLockedReason && (
+                  <p className="text-sm text-muted-foreground">{q.data.changeLockedReason}</p>
                 )}
                 {projectEditable && (
                 <div className="flex flex-wrap gap-2 pt-1">
@@ -510,22 +544,6 @@ export default function ProjectAssociationPage() {
                       setMessage('正式项目已创建并选中，请确认关联。');
                       void cache.invalidateQueries({ queryKey: ['association-projects', id] });
                     }} />
-                )}
-                {changeEditable && (
-                  <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
-                    <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9" disabled={!choice?.id || busy || creating !== null || !subsystemChanged || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid} onClick={() => void changeProject()}>
-                      确认变更项目
-                    </Button>
-                    {subsystemNeedsPick && (
-                      <p role="alert" className="text-sm text-amber-700">请选择关联子系统。</p>
-                    )}
-                    {subsystemCountInvalid && (
-                      <p role="alert" className="text-sm text-amber-700">请核对所选子系统的车位数（1–1000000）与通道数（1–1000）。</p>
-                    )}
-                    <p role="status" className="text-sm text-muted-foreground">
-                      {message}
-                    </p>
-                  </div>
                 )}
                 </div>
               </section>
@@ -594,50 +612,6 @@ export default function ProjectAssociationPage() {
                 </p>
               </div>
             ) : null}
-            {q.data.job?.state === 'voided' || q.data.job?.state === 'complete' || q.data.job == null ? null : q.data.canComplete ? (
-              <>
-                <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
-                  <Button className="h-auto min-h-11 whitespace-normal sm:min-h-9" disabled={!choice || (operatorRequired && !operatorValid) || busy || creating !== null} onClick={async () => {
-                    if (!choice || sending.current || (operatorRequired && !operatorValid)) return;
-                    sending.current = true;
-                    setBusy(true);
-                    setMessage('');
-                    try {
-                      await http.post(api + '/' + id + '/complete', {
-                        projectRecordId: choice.id,
-                        operatorInfo: operatorRequired ? trimmedOperator : '',
-                        revision: q.data.revision,
-                      });
-                      setMessage('关联成功，项目已自动回填工单');
-                      await refreshAssociation();
-                      setMessage('项目已关联，请核对下方子系统的车位数和通道数。');
-                    } catch (e) {
-                      const status = (e as { response?: { status?: number } }).response?.status;
-                      if (status === 409) {
-                        await refreshAssociation();
-                        setMessage('工单已更新，已读取最新资料并保留你的选择，请核对后重新提交。');
-                      } else {
-                        setMessage(getApiErrorMessage(e));
-                      }
-                    } finally {
-                      sending.current = false;
-                      setBusy(false);
-                    }
-                  }}>
-                    确认关联并回填工单
-                  </Button>
-                  <p role="status" className="text-sm text-muted-foreground">
-                    {message}
-                  </p>
-                </div>
-              </>
-
-            ) : (
-              <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
-                <Users className="h-4 w-4 shrink-0" />
-                请由指定办理人登录后完成关联。
-              </div>
-            )}
             {showSubsystem && (
               <section aria-label="关联子系统" className="rounded-xl border p-4 text-sm sm:p-5">
                 <SectionHeading
@@ -655,6 +629,43 @@ export default function ProjectAssociationPage() {
                   onSelectionChange={setSubsystemSelection}
                 />
               </section>
+            )}
+            {q.data.job?.state !== 'voided' && (q.data.canComplete || changeEditable) && (
+              <div className="flex flex-col items-stretch gap-3 border-t border-card-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
+                <Button
+                  className="h-auto min-h-11 whitespace-normal sm:min-h-9"
+                  disabled={changeMode
+                    ? !subsystemChanged || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid || (!sameProject && !choice?.id) || busy || creating !== null
+                    : !choice || (operatorRequired && !operatorValid) || busy || creating !== null}
+                  onClick={() => void submitAssociation()}
+                >
+                  {busy
+                    ? (changeMode ? '正在变更…' : '正在关联…')
+                    : changeMode ? '确认变更项目' : '确认关联并回填工单'}
+                </Button>
+                {subsystemNeedsPick && (
+                  <p role="alert" className="text-sm text-amber-700">请选择关联子系统。</p>
+                )}
+                {subsystemCountInvalid && (
+                  <p role="alert" className="text-sm text-amber-700">请核对所选子系统的车位数（1–1000000）与通道数（1–1000）。</p>
+                )}
+                {changeMode && sameProject && !subsystemSelection.dirty && (
+                  <p className="text-sm text-muted-foreground">选择其他项目或调整关联子系统后提交。</p>
+                )}
+                {canEditOperator && operatorDirty && (
+                  <p role="alert" className="text-sm text-amber-700">运营/使用方有未保存修改，请先点击「保存运营/使用方」。</p>
+                )}
+                <p role="status" className="text-sm text-muted-foreground">
+                  {message}
+                </p>
+              </div>
+            )}
+            {q.data.job && q.data.job.state !== 'voided' && q.data.job.state !== 'complete' &&
+              !q.data.canComplete && !changeEditable && (
+              <div className="flex items-center gap-2 rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+                <Users className="h-4 w-4 shrink-0" />
+                请由指定办理人登录后完成关联。
+              </div>
             )}
           </CardContent>
         </Card>

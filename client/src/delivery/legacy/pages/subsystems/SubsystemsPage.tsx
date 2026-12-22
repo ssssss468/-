@@ -274,12 +274,12 @@ export default function SubsystemsPage() {
                     <TableCell className="max-w-[220px] whitespace-normal">{display(row, '业务系统名称')}</TableCell>
                     <TableCell className="whitespace-nowrap">{display(row, '创建时间')}</TableCell>
                     <TableCell className="whitespace-nowrap">{display(row, '创建人')}</TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <div className="flex flex-wrap gap-1">
-                        <Button variant="ghost" size="sm" onClick={() => setDetail(row)}>详情</Button>
-                        <Button variant="ghost" size="sm" onClick={() => setEditing(row)}>编辑</Button>
-                        <Button variant="ghost" size="sm" onClick={() => setChanging(row)}>变更项目</Button>
-                        <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleting(row)}>删除</Button>
+                    <TableCell className="min-w-[260px] align-middle whitespace-nowrap">
+                      <div className="flex items-center gap-0.5 whitespace-nowrap">
+                        <Button variant="ghost" size="sm" className="px-2" onClick={() => setDetail(row)}>详情</Button>
+                        <Button variant="ghost" size="sm" className="px-2" onClick={() => setEditing(row)}>编辑</Button>
+                        <Button variant="ghost" size="sm" className="px-2" onClick={() => setChanging(row)}>变更项目</Button>
+                        <Button variant="ghost" size="sm" className="px-2 text-destructive hover:text-destructive" onClick={() => setDeleting(row)}>删除</Button>
                       </div>
                     </TableCell>
                   </TableRow>
