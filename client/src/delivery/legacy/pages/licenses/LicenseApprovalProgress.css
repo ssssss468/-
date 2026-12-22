@@ -1,0 +1,61 @@
+.license-approval-steps .ant-steps-item-content {
+  min-width: 0;
+}
+
+.license-approval-steps .ant-steps-item-title {
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.license-approval-steps .ant-steps-item-description {
+  padding-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .license-progress-modal .ant-modal {
+    max-width: calc(100vw - 16px);
+    margin: 8px auto;
+    top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .license-progress-modal .ant-modal-content {
+    padding: 12px;
+  }
+
+  .license-progress-modal .ant-modal-header {
+    margin-bottom: 8px;
+  }
+
+  .license-progress-modal .ant-modal-title {
+    font-size: 16px;
+  }
+
+  .license-progress-modal .ant-modal-close {
+    top: 10px;
+    inset-inline-end: 10px;
+  }
+
+  .license-approval-steps .ant-steps-item-container {
+    align-items: flex-start;
+  }
+
+  .license-approval-steps .ant-steps-item-icon {
+    margin-top: 2px;
+  }
+
+  .license-approval-steps .ant-steps-item-title {
+    font-size: 14px;
+  }
+
+  .license-approval-steps .ant-steps-item-description {
+    font-size: 13px;
+    padding-inline-start: 0;
+  }
+
+  .license-approval-steps .ant-tag {
+    margin-inline-end: 0;
+  }
+}

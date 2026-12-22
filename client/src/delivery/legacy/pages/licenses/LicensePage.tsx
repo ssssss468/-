@@ -5,7 +5,7 @@ import type { LicenseAuthorizationResult } from '@shared/delivery-source/license
 import { getErrorMessage } from '../../utils/api-error';
 import { TicketAttachment } from '../ticket-detail/TicketAttachment';
 import { licenseAttachmentsError, type LicenseAttachment } from '@shared/delivery-source/license-attachments';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import type { Dayjs } from 'dayjs';
 import { Table, Modal, Form, Input, Select, Button, Alert, Descriptions, Steps, DatePicker } from 'antd';
 import type { TableColumnsType } from 'antd';
@@ -66,6 +66,25 @@ function savedDateTime(value: unknown): string {
 
 function canRetryParkCode(status: string | null | undefined, state: LicenseParkCodeBackfillState | null | undefined) {
   return status === 'APPROVED' && state?.status !== 'completed';
+}
+
+function copiedFormValues(detail: LicenseDetailData): Record<string, unknown> {
+  const values: Record<string, unknown> = { ...detail };
+  for (const key of [
+    'id', 'license_code', 'apply_status', 'apply_status_code', 'apply_user', 'apply_time',
+    'create_time', 'update_time', 'feishu_flow_id', 'feishu_status', 'handel_license_status',
+    'is_applicant', 'audit_status', 'authorization_result', 'activation_code', 'launch_time',
+    'parkcode_backfill', 'submitted_park_code', 'examine_opinion_list', 'approval_url',
+    'apply_type_code', 'software_type_code',
+  ]) delete values[key];
+  const applyType = detail.apply_type_code ??
+    LICENSE_APPLY_TYPE_FILTER.find(option => option.name === detail.apply_type)?.id;
+  const softwareType = detail.software_type_code ??
+    (typeof detail.software_type === 'number' ? detail.software_type
+      : LICENSE_SOFTWARE_TYPE_FALLBACK.find(option => option.name === detail.software_type)?.id);
+  values.apply_type = applyType;
+  values.software_type = softwareType;
+  return values;
 }
 
 const savedColumnLabels: Record<string, string> = {
@@ -294,6 +313,13 @@ export default function LicensePage() {
       setRetryingParkCodeId(null);
     }
   }
+  const createInitialValues = useMemo(() => {
+    if (mode === '修改') return {
+      ...detail, apply_type: detail.apply_type_code, software_type: detail.software_type_code,
+    };
+    if (mode === '复制') return copiedFormValues(detail);
+    return undefined;
+  }, [mode, detail]);
   const columns: TableColumnsType<LicenseItem> = [
     {
       title: '序号',
@@ -327,8 +353,7 @@ export default function LicensePage() {
               <Button type="link" onClick={() => runApplicationAction(r, 'cancel', '撤回')}>撤回</Button>}
             {r.is_applicant && [0, 5, 6].includes(status ?? -1) &&
               <Button type="link" onClick={() => runApplicationAction(r, 'relaunch', '重新发起')}>重新发起</Button>}
-            {status === 1 && r.feishu_flow_id &&
-              <Button type="link" onClick={() => runApplicationAction(r, 'sync', '刷新状态')}>刷新状态</Button>}
+            <Button type="link" onClick={() => showView(r, '复制')}>复制</Button>
             {[0, 5, 6].includes(status ?? -1) &&
               <Button type="link" danger onClick={() => runApplicationAction(r, 'delete', '删除')}>删除</Button>}
             <Button type="link" onClick={() => showView(r)}>
@@ -428,6 +453,7 @@ export default function LicensePage() {
       <Modal
         open={!!mode}
         title={mode + '软件授权申请'}
+        className={mode === '进度' ? 'license-progress-modal' : undefined}
         width={960}
         onCancel={closeDetail}
         footer={null}
@@ -448,13 +474,11 @@ export default function LicensePage() {
               <LicenseAuthorizationForm key={String(detail.id)} detail={detail} onSaved={() => { closeDetail(); void load(); }} />
             </div>
             : <Alert type="info" message="正在读取申请信息" />
-        ) : mode === '创建' || mode === '修改' ? (
-          mode === '修改' && !detail.id
+        ) : mode === '创建' || mode === '修改' || mode === '复制' ? (
+          (mode === '修改' || mode === '复制') && !detail.id
             ? <Alert type="info" message="正在读取原申请" />
             : <LicenseCreateForm
-                initialValues={mode === '修改' ? {
-                  ...detail, apply_type: detail.apply_type_code, software_type: detail.software_type_code,
-                } : undefined}
+                initialValues={createInitialValues}
                 onSaved={() => { setMode(''); void load(); }}
               />
         ) : mode === '进度' ? (
