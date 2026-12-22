@@ -146,8 +146,13 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   const {row,actor}=await this.requireDeviceEditor(id,userId);
   const body=z.object({sn:z.string().trim().min(1).max(200)}).strict().safeParse(input);
   if(!body.success)throw new BadRequestException('请输入设备产品唯一编码');
-  const item=(await this.db.select().from(device).where(eq(device.sn,body.data.sn)).limit(1))[0];
-  if(!item)throw new NotFoundException('未找到该设备，请核对产品唯一编码');
+  let item=(await this.db.select().from(device).where(eq(device.sn,body.data.sn)).limit(1))[0];
+  if(!item){
+   const created=await this.db.insert(device).values({sn:body.data.sn,name:body.data.sn,projectId:row.projectId}).onConflictDoNothing().returning();
+   item=created[0]??(await this.db.select().from(device).where(eq(device.sn,body.data.sn)).limit(1))[0];
+   if(!item)throw new BadRequestException('设备录入失败，请重试');
+   if(item.projectId===row.projectId)await this.support.writeLog(id,'debugging_device_bind',`绑定项目设备：${item.name}（${item.sn}）`,userId);
+  }
   if(item.projectId===row.projectId)return this.projectDevices(id,userId);
   if(item.projectId)throw new ConflictException('该设备已绑定其他项目，无法重复绑定');
   await this.db.update(device).set({projectId:row.projectId,updatedAt:new Date(),updatedBy:userId}).where(eq(device.id,item.id));
