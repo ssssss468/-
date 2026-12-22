@@ -401,6 +401,13 @@ export default function ConstructionExecutionPanel({
                 ) : null}
               </section>
             ))}
+          {stage === 'finish' && !readOnly && !locked && ticket.currentNode === 'construction' && (
+            <div className="flex flex-wrap justify-end gap-3 border-t pt-4">
+              <Button type="button" aria-label="提交施工资料" className="min-h-11 w-full sm:w-36" disabled={busy} onClick={() => saveMaterials('submit')}>
+                {mutation.isPending && mutation.variables?.action === 'submit' ? '正在提交…' : '提交'}
+              </Button>
+            </div>
+          )}
         </div>
       ) : null}
       {!locked && mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') && (
@@ -421,9 +428,6 @@ export default function ConstructionExecutionPanel({
         </p>
         <div className="flex flex-wrap justify-end gap-3">
           <Button type="button" variant="outline" className="min-h-11 w-full sm:w-36" disabled={busy || locked} onClick={() => saveMaterials('save')}>暂存</Button>
-          <Button type="button" aria-label="提交施工资料" className="min-h-11 w-full sm:w-36" disabled={busy || locked} onClick={() => saveMaterials('submit')}>
-            {mutation.isPending && mutation.variables?.action === 'submit' ? '正在提交…' : '提交'}
-          </Button>
         </div>
       </footer>}
       <SubmissionFeedback title="施工任务" issues={submitMissing} close={() => setSubmitMissing([])} />

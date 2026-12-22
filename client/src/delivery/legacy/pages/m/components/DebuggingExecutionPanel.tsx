@@ -410,6 +410,12 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
      {canPunchExit && !checkoutAt && <p className="text-sm text-muted-foreground">签退后即可打卡回到驻点。</p>}
      {locationError?.action==='checkout'&&<p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive"><span>{locationError.message}</span><Button variant="outline" onClick={()=>void punch('checkout')}>重新定位</Button></p>}
      {locationError?.action==='return'&&<p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive"><span>{locationError.message}</span><Button variant="outline" onClick={()=>void punch('return')}>重新定位</Button></p>}
+     {editable && <div className="space-y-2 border-t pt-4">
+      {receiptErrors.length>0 && <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+       <p>请先完成以下调试节点后再提交回单：</p><ul className="list-disc pl-5">{receiptErrors.map(item=><li key={item.key}>{item.label}：{item.errors.join('、')}</li>)}</ul>
+      </div>}
+      <Button className="min-h-11 w-full" disabled={busy || mutation.isPending} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>
+     </div>}
     </div>
    ):step==='service'?<>
 
@@ -493,12 +499,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   {editable && <footer aria-label="调试全局操作" className="sticky bottom-0 z-10 space-y-2 border-t bg-background py-3">
    {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
    {editable && !canSaveDraft && <p className="text-sm text-muted-foreground">请先完成签退后再暂存。</p>}
-   {receiptErrors.length>0 && <div role="alert" className="mx-auto max-w-3xl rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-    <p>请先完成以下调试节点后再提交回单：</p><ul className="list-disc pl-5">{receiptErrors.map(item=><li key={item.key}>{item.label}：{item.errors.join('、')}</li>)}</ul>
-   </div>}
-   <div className={'mx-auto grid w-full max-w-3xl grid-cols-1 gap-3 '+(step==='return'?'sm:grid-cols-2':'')}>
+   <div className="mx-auto w-full max-w-3xl">
     <Button className="min-h-11 w-full" variant="outline" disabled={locked||!canSaveDraft} onClick={()=>void saveVisit()}>暂存</Button>
-    {step==='return'&&<Button className="min-h-11 w-full" disabled={busy || mutation.isPending} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>}
    </div>
   </footer>}
   <Dialog open={deviceDialog!==null} onOpenChange={open=>{if(!open&&!deviceBusy)setDeviceDialog(null);}}>
