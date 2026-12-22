@@ -53,6 +53,16 @@ export class DebuggingTransferController {
     );
   }
 
+  @Get('briefing')
+  async briefing(@Param('id') id: string, @Req() req: Request) {
+    return this.service.briefingInfo(id, req.userContext.userId, await this.isManager(id, req));
+  }
+
+  @Post('briefing')
+  async saveBriefing(@Param('id') id: string, @Body() body: unknown, @Req() req: Request) {
+    return this.service.saveBriefing(id, body, req.userContext.userId, await this.isManager(id, req));
+  }
+
   @Get('transfer')
   async get(@Param('id') id: string, @Req() req: Request) {
     return this.service.get(id, req.userContext.userId, await this.isManager(id, req));

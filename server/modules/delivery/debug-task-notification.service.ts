@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { DeliveryBotService } from './delivery-bot.service';
 import { providerAssignmentGroup } from './provider-assignment-group';
 import { staff, sysParam, ticket, ticketLog } from './legacy/database/schema';
-import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
+import { readDeliveryFieldValues, resolveDebugBriefingFiles } from '@shared/delivery-source/delivery-fields';
 import { assistBlockedReason } from '@shared/delivery-source/assist-eligibility';
 import { debugPreparationMissing, isDebugPreparationComplete, isExternalDebugStaff } from './debug-preparation';
 
@@ -16,6 +16,8 @@ const associationBase = 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj';
 export const debugAssociationUrl = (id: string) => associationBase + '/delivery/associate/' + id;
 export const debugExecutionUrl = (id: string) =>
   deliveryBase + '/m/work/' + id + '?category=debugging&task=debugging';
+export const debugBriefingUrl = (id: string) =>
+  deliveryBase + '/debugging-briefing/' + id;
 export const constructionExecutionUrl = (id: string) =>
   deliveryBase + '/m/work/' + id + '?category=construction&task=construction';
 
@@ -44,7 +46,7 @@ export type ExternalDebugTransfer = {
 type Job = {
   ticketId: string; staffId: string; operator: string;
   /** 缺省为调试服务商任务通知；assist = 协助调试服务商通知（同一张卡片通道，仅文案不同）。 */
-  kind?: 'assist' | 'reassign' | 'external-transfer' | 'assist-dispatch' | 'construction-transfer' | 'debug-info' | 'project-change';
+  kind?: 'assist' | 'reassign' | 'external-transfer' | 'assist-dispatch' | 'construction-transfer' | 'debug-info' | 'debug-briefing' | 'project-change';
   dispatch?: { requestId: string; assigneeName?: string };
   transfer?: ExternalDebugTransfer;
   /** 补发序号：首次通知缺省（视为 0），转派通知每次补发加 1；参与消息 uuid 计算，保证补发卡片不被飞书按 uuid 去重吞掉。 */
@@ -92,6 +94,15 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
     const job: Job = { ticketId, staffId, operator, kind: 'debug-info', state: 'pending', attempts: 0 };
     await tx.insert(sysParam).values({
       paramKey: prefix + ticketId + ':debug-info:' + revision + ':' + staffId,
+      paramValue: JSON.stringify(job), createdBy: operator,
+    }).onConflictDoNothing();
+  }
+  /** 施工派单未填调试服务商时，向当前调试服务商推送补充调试交底资料提醒。 */
+  async enqueueBriefing(tx: PostgresJsDatabase, ticketId: string, staffId: string, operator: string, revision: number) {
+    if (!staffId) return;
+    const job: Job = { ticketId, staffId, operator, kind: 'debug-briefing', state: 'pending', attempts: 0 };
+    await tx.insert(sysParam).values({
+      paramKey: prefix + ticketId + ':briefing:' + revision + ':' + staffId,
       paramValue: JSON.stringify(job), createdBy: operator,
     }).onConflictDoNothing();
   }
@@ -537,12 +548,17 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
       const job = JSON.parse(record.paramValue) as Job;
       if (job.state !== 'sent' || !job.messageId) continue;
       const preparation = job.kind === 'debug-info';
+      const briefing = job.kind === 'debug-briefing';
       await this.bot.updateCard(job.messageId, {
         config: { wide_screen_mode: true },
-        header: { template: 'blue', title: { tag: 'plain_text', content: preparation ? '交付工单：请补齐调试准备信息' : '交付工单：任务信息已更新' } },
+        header: { template: 'blue', title: { tag: 'plain_text', content: preparation ? '交付工单：请补齐调试准备信息' : briefing ? '交付工单：请补充调试交底资料' : '交付工单：任务信息已更新' } },
         elements: [
           { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title + '\n项目已变更，请以最新项目信息办理。' } },
-          cardEntry(preparation ? '继续关联' : '查看执行工单', preparation ? debugAssociationUrl(row.id) : debugExecutionUrl(row.id)),
+          preparation
+            ? cardEntry('继续关联', debugAssociationUrl(row.id))
+            : briefing
+              ? cardEntry('补充调试交底资料', debugBriefingUrl(row.id))
+              : cardEntry('查看执行工单', debugExecutionUrl(row.id)),
         ],
       });
     }
@@ -591,12 +607,13 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
       const pendingProjectTransfer = row?.ticketType === 'delivery' && row.status === 'pending_project' &&
         row.dispatchMode !== 'none' && (job.kind === 'reassign' || job.kind === 'external-transfer');
       const pendingPreparationCard = job.kind === 'debug-info';
+      const pendingBriefingCard = job.kind === 'debug-briefing';
       const projectChangeCard = job.kind === 'project-change';
       // 协助调试任务只认工单当前的协助调试服务商；改派后旧任务取消。
       const isAssist = job.kind === 'assist' || job.kind === 'assist-dispatch';
       const invalid = isAssist
         ? (!row || !!assistBlockedReason(row))
-          : (!row || (!(pendingProjectTransfer || pendingPreparationCard || projectChangeCard) && (row.ticketType !== 'delivery' ||
+          : (!row || (!(pendingProjectTransfer || pendingPreparationCard || pendingBriefingCard || projectChangeCard) && (row.ticketType !== 'delivery' ||
           (isConstructionTransfer
             ? (row.currentNode !== 'construction' ||
               !['pending_dispatch','pending_construction','pending_accept','accepted','appointed','in_progress'].includes(row.status))
@@ -607,6 +624,29 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
             : ['pending_project','completed', 'closed', 'cancelled'].includes(row.status)))));
       if (invalid || staffChanged || !row) {
         job.state = 'cancelled';
+      } else if (job.kind === 'debug-briefing') {
+        const [person] = await this.db.select().from(staff).where(eq(staff.id, job.staffId));
+        if (
+          row.ticketType !== 'delivery' || row.dispatchMode === 'none' ||
+          ['completed', 'closed', 'cancelled'].includes(row.status) ||
+          resolveDebugBriefingFiles(current).length > 0 ||
+          !person || person.status !== 'active' || !person.platformUserId
+        ) {
+          job.state = 'cancelled';
+        } else {
+          const [receiver] = await this.auth.getBatchLarkUserIds([person.platformUserId]);
+          if (!receiver) throw new Error('调试服务商飞书身份未匹配，通知待重试');
+          const result = await this.bot.associationCard(receiver, {
+            config: { wide_screen_mode: true },
+            header: { template: 'blue', title: { tag: 'plain_text', content: '交付工单：请补充调试交底资料' } },
+            elements: [
+              { tag: 'div', text: { tag: 'plain_text', content: '工单号：' + row.ticketNo + '\n' + row.title +
+                '\n施工派单未指定调试服务商，请补充调试交底资料后继续调试。' } },
+              cardEntry('补充调试交底资料', debugBriefingUrl(row.id)),
+            ],
+          }, this.uuid('debug-briefing-', job, paramKey), 'user_id');
+          job.state = 'sent'; job.target = 'personal'; job.messageId = result.message_id; delete job.error;
+        }
       } else if (job.kind === 'debug-info') {
         if (isDebugPreparationComplete(row)) {
           job.state = 'cancelled';
@@ -801,6 +841,8 @@ export class DebugTaskNotificationService implements OnModuleInit, OnModuleDestr
           ? '已向施工服务商个人发送施工任务转派通知（含H5执行入口）'
           : job.kind === 'debug-info'
             ? '已向调试准备填写目标发送补齐提醒（含关联页入口）'
+          : job.kind === 'debug-briefing'
+            ? '已向调试服务商个人发送补充调试交底资料提醒（含补充页入口）'
           : '已向调试服务商个人发送调试任务通知（含H5执行入口）')
         : '执行人员任务通知发送失败：' + job.error,
     });

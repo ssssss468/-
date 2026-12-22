@@ -393,7 +393,7 @@ function DeliveryFieldsForm({
                   ? debugBriefings.map((file, index) => (
                       <span key={index} className="block">{briefingFile(file.name, file.url)}</span>
                     ))
-                  : (document.debugMode === 'none' ? '无需调试' : '待服务商确认页填写后自动回填')}
+                  : (document.debugMode === 'none' ? '无需调试' : '待施工派单或调试交底资料补充页填写后自动回填')}
               />}
               <div className="space-y-2 sm:col-span-2">
                 <p className="text-sm font-medium">物料清单</p>
