@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import dayjs from 'dayjs';
 import { debugModeLabel, normalizeDebugMode } from '@shared/delivery-source/debug-mode';
+import { erpContractStatusLabel, erpContractStatusRejectMessage } from '@shared/delivery-source/erp-contract-status';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import {
   SERVICE_LEVELS,
@@ -391,6 +392,11 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                                 variant="ghost"
                                 className="h-auto w-full min-w-0 justify-start whitespace-normal break-words text-left"
                                 onClick={async () => {
+                                  const reject = erpContractStatusRejectMessage(item.approvalStatus);
+                                  if (reject) {
+                                    form.setError('contractId', { message: reject });
+                                    return;
+                                  }
                                   try {
                                     const ensured = (
                                       await axiosForBackend<{ contractId: string | null; created: boolean; error?: string }>({
@@ -411,7 +417,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                                   }
                                 }}
                               >
-                                {item.docNo} · {item.title}{item.customerName ? '（' + item.customerName + '）' : ''}
+                                {item.docNo} · {item.title}{item.customerName ? '（' + item.customerName + '）' : ''} · {erpContractStatusLabel(item.approvalStatus)}
                               </Button>
                             ))}
                             {contracts.data && !contracts.data.items.some((item) => Boolean(item.docNo)) && (

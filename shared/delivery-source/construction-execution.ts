@@ -175,14 +175,16 @@ export const CONSTRUCTION_BASE_REQUIREMENTS: ConstructionRequirement[] = [
   { key: 'route', label: '完工线路走向图', min: 1, max: 1, stage: 'finish' },
   { key: 'checklist', label: '施工检查清单', min: 1, max: 2, stage: 'finish' },
 ];
-export interface CustomerAcceptanceView {
+export interface CustomerAcceptanceView<T = ConstructionCustomerEvaluation> {
   ticketNo: string;
   projectName: string | null;
+  createdAt?: string | null;
+  resolvedAt?: string | null;
   serviceAddress?: string | null;
   parkingContact?: string | null;
   parkingContactPhone?: string | null;
   receivedAt: string | null;
   ready?: boolean;
   includesAcceptance?: boolean;
-  evaluation?: ConstructionCustomerEvaluation | null;
+  evaluation?: T | null;
 }

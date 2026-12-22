@@ -1,8 +1,26 @@
 import { arrivalHistory, correctArrival } from './arrival-time';
 import { z } from 'zod';
 import type { DeliveryFieldDocument } from './delivery-fields';
-import { constructionCustomerEvaluationSchema, type ConstructionCustomerEvaluation } from './construction-execution';
-export type DebuggingCustomerEvaluation = ConstructionCustomerEvaluation;
+export const DEBUGGING_EVALUATION_RATINGS = [
+  ['serviceAttitudeRating', '服务态度'],
+  ['serviceTimelinessRating', '服务及时'],
+  ['technicalLevelRating', '技术水平'],
+  ['clarityRating', '表达清晰'],
+] as const;
+export type DebuggingEvaluationRatingKey = (typeof DEBUGGING_EVALUATION_RATINGS)[number][0];
+export const debuggingCustomerEvaluationSchema = z.object({
+  submitterAccount: z.string().trim().max(255).default(''),
+  submitterPhone: z.string().trim().max(50).default(''),
+  submitterLoginProvider: z.string().trim().max(50).default(''),
+  resolved: z.enum(['已解决', '未解决']).default('已解决'),
+  serviceAttitudeRating: z.number().int().min(1).max(5).nullable().default(null),
+  serviceTimelinessRating: z.number().int().min(1).max(5).nullable().default(null),
+  technicalLevelRating: z.number().int().min(1).max(5).nullable().default(null),
+  clarityRating: z.number().int().min(1).max(5).nullable().default(null),
+  comment: z.string().trim().max(4000).default(''),
+  signatureData: z.string().max(2000000).default(''),
+});
+export type DebuggingCustomerEvaluation = z.infer<typeof debuggingCustomerEvaluationSchema>;
 export const DEBUGGING_STEPS = [['checkin','签到'],['service','调试服务'],['receipt','验收回单'],['checkout','签退']] as const;
 export const DEBUGGING_TASKS = [['inspection','现场核查'],['devices','设备调试'],['training','客户培训'],['acceptance','客户评价']] as const;
 export type DebuggingTask = (typeof DEBUGGING_TASKS)[number][0];
@@ -67,7 +85,7 @@ export const debuggingState=z.object({
   submittedVisitCount:z.number().int().nonnegative().optional(),
   visits:z.array(z.object({id:z.string().optional(),makeups:z.array(makeupRecord).optional(),arrivalSource:z.enum(['location','manual']).optional(),departure:travelPunch.optional(),checkout:travelPunch.optional(),returned:travelPunch.optional(),arrivalHistory,departedAt:z.string().nullable().default(null),at:z.string(),longitude:z.number().nullable(),latitude:z.number().nullable(),address:z.string().default(''),staffId:z.string(),userId:z.string(),outAt:z.string().nullable(),outFile:debugFile.nullable(),signFile:debugFile.nullable().default(null),closedBySave:z.boolean().optional()})).default([]),
   receiptAt:z.string().nullable().default(null),customerToken:z.string().nullable().default(null),
-  customerAt:z.string().nullable().default(null),customerEvaluation:constructionCustomerEvaluationSchema.nullable().default(null),reviewRequired:z.boolean().nullable().default(null),
+  customerAt:z.string().nullable().default(null),customerEvaluation:debuggingCustomerEvaluationSchema.nullable().default(null),reviewRequired:z.boolean().nullable().default(null),
   reviewResult:z.enum(['approved','returned']).nullable().default(null),reviewNote:z.string().default(''),
   reviewAt:z.string().nullable().default(null),
   reviewHistory:z.array(z.object({changedAt:z.string(),result:z.enum(['approved','returned']),reason:z.string(),previousResult:z.enum(['approved','returned']).nullable().default(null)})).default([]),

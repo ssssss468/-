@@ -53,6 +53,53 @@ export interface ServiceCompanyDirectory {
   fetchedAt: string;
   companies: string[];
 }
+export type LicenseApprovalTaskStatus =
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'TRANSFERRED'
+  | 'DONE'
+  | 'WAITING';
+
+export type LicenseApprovalNodeStatus =
+  | 'APPROVED'
+  | 'PENDING'
+  | 'REJECTED'
+  | 'WAITING'
+  | 'CC'
+  | 'END';
+
+export interface LicenseApprovalProgressPerson {
+  userId: string;
+  name: string;
+}
+
+export interface LicenseApprovalProgressTask {
+  userId: string;
+  name: string;
+  status: LicenseApprovalTaskStatus;
+  startTime: string | null;
+  endTime: string | null;
+}
+
+export interface LicenseApprovalProgressNode {
+  nodeId: string;
+  name: string;
+  kind: 'submit' | 'approval' | 'cc' | 'end';
+  nodeType?: string;
+  status: LicenseApprovalNodeStatus;
+  startTime: string | null;
+  endTime: string | null;
+  tasks: LicenseApprovalProgressTask[];
+  ccUsers: LicenseApprovalProgressPerson[];
+}
+
+export interface LicenseApprovalProgress {
+  approvalName?: string;
+  instanceStatus?: string;
+  nodes: LicenseApprovalProgressNode[];
+}
+
 export interface LicenseDetailData {
   [key: string]: unknown;
   audit_status?: number;

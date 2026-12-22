@@ -17,7 +17,7 @@ import { useQuery,useMutation,useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { customerPageUrl as resolveAppUrl } from '@client/src/employee-auth/employee-links';
 import QRCode from 'qrcode';import { toast } from 'sonner';
-import { DEBUGGING_STEPS,DEBUGGING_TASKS,DEBUGGING_VALUE_FIELDS,debuggingConstructionResults,debuggingSubsystemDescription,type DebuggingDocument,type DebuggingDraft,type DebuggingTask } from '@shared/delivery-source/debugging-execution';
+import { DEBUGGING_STEPS,DEBUGGING_TASKS,DEBUGGING_VALUE_FIELDS,DEBUGGING_EVALUATION_RATINGS,debuggingConstructionResults,debuggingSubsystemDescription,type DebuggingDocument,type DebuggingDraft,type DebuggingTask } from '@shared/delivery-source/debugging-execution';
 import { subsystemPhotoRules } from '@shared/delivery-source/subsystem-association';
 import { getTicketStatusLabel } from '@shared/delivery-source/api.interface';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';import { Input } from '@client/src/delivery/legacy/components/ui/input';
@@ -475,8 +475,10 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     {state.customerAt ? <div className="space-y-1 text-sm">
      <p className="text-emerald-700">调试客户评价已提交</p>
      <p>提交时间：{new Date(state.customerAt).toLocaleString()}</p>
-     {state.customerEvaluation?.contactName && <p>客户联系人：{state.customerEvaluation.contactName}</p>}
-     {state.customerEvaluation?.comment && <p>评价意见：{state.customerEvaluation.comment}</p>}
+     {state.customerEvaluation?.resolved && <p>是否已解决：{state.customerEvaluation.resolved}</p>}
+     {DEBUGGING_EVALUATION_RATINGS.map(([key,label])=>{const value=state.customerEvaluation?.[key];return value?<p key={key}>{label}：{value} 星</p>:null;})}
+     {state.customerEvaluation?.comment && <p>评价说明：{state.customerEvaluation.comment}</p>}
+     {state.customerEvaluation?.submitterPhone && <p>提交手机号：{state.customerEvaluation.submitterPhone}</p>}
     </div> : <>
      <p className="text-sm text-muted-foreground">客户可随时扫码填写评价信息并提交，无需等待调试回单。</p>
      {qr ? <CustomerEvaluationQr key={qr} src={qr} label="调试客户评价二维码"/> : <div className="space-y-2">

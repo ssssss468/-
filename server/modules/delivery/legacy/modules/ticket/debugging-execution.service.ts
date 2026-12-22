@@ -16,8 +16,8 @@ import { Injectable,Inject,BadRequestException,ForbiddenException,ConflictExcept
 import { DRIZZLE_DATABASE,type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and,desc,eq,inArray,sql } from 'drizzle-orm';
 import { createHash,randomBytes,randomUUID,timingSafeEqual } from 'node:crypto';
-import { confirmationImagePattern,hoursInput,hoursRecord,makeupInput,visitPoints,pointTime,lockedVisits,type DebugVisit,type VisitPoint,type AssistHours,visitIdAt,type VisitSave,debuggingCommand,debuggingState,DEBUGGING_TASKS,DEBUGGING_VALUE_FIELDS,debugTaskData,isParallelConstructionDebugging,type DebuggingState,type DebuggingTask,type DebuggingDocument } from '@shared/delivery-source/debugging-execution';
-import { constructionCustomerEvaluationSchema, type CustomerAcceptanceView } from '@shared/delivery-source/construction-execution';
+import { confirmationImagePattern,hoursInput,hoursRecord,makeupInput,visitPoints,pointTime,lockedVisits,type DebugVisit,type VisitPoint,type AssistHours,visitIdAt,type VisitSave,debuggingCommand,debuggingState,debuggingCustomerEvaluationSchema,type DebuggingCustomerEvaluation,DEBUGGING_TASKS,DEBUGGING_VALUE_FIELDS,debugTaskData,isParallelConstructionDebugging,type DebuggingState,type DebuggingTask,type DebuggingDocument } from '@shared/delivery-source/debugging-execution';
+import { type CustomerAcceptanceView } from '@shared/delivery-source/construction-execution';
 import { applyDeviceTemplateView, captureDeviceTemplates, legacyDeviceFiles } from '@shared/delivery-source/debug-template-state';
 import { device,serviceProject,staff,ticket,ticketExecRecord,ticketLog } from '../../database/schema';
 import { TicketSupportService,type TicketRow } from './ticket-support.service';
@@ -581,17 +581,17 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   if(row.ticketType!=='delivery'||row.status==='cancelled')throw new NotFoundException('验收链接无效');
   return {row,state};
  }
- async customerView(id:string,token:string):Promise<CustomerAcceptanceView>{
+ async customerView(id:string,token:string):Promise<CustomerAcceptanceView<DebuggingCustomerEvaluation>>{
   const {row,state}=await this.customerContext(id,token),fields=await this.fields.get(id);
-  return {ticketNo:row.ticketNo,projectName:fields.projectName,serviceAddress:fields.values.serviceAddress||fields.projectAddress||null,parkingContact:fields.values.parkingContact||null,parkingContactPhone:fields.values.parkingContactPhone||null,receivedAt:state.customerAt,ready:true,includesAcceptance:false,evaluation:state.customerEvaluation};
+  return {ticketNo:row.ticketNo,projectName:fields.projectName,createdAt:row.createdAt?.toISOString()??null,resolvedAt:state.receiptAt??null,serviceAddress:fields.values.serviceAddress||fields.projectAddress||null,parkingContact:fields.values.parkingContact||null,parkingContactPhone:fields.values.parkingContactPhone||null,receivedAt:state.customerAt,ready:true,includesAcceptance:false,evaluation:state.customerEvaluation};
  }
- async confirmCustomer(id:string,token:string,input?:unknown,submitter?:{userId?:string;submitterAccount?:string;submitterPhone?:string;submitterLoginProvider?:string}):Promise<CustomerAcceptanceView>{
+ async confirmCustomer(id:string,token:string,input?:unknown,submitter?:{userId?:string;submitterAccount?:string;submitterPhone?:string;submitterLoginProvider?:string}):Promise<CustomerAcceptanceView<DebuggingCustomerEvaluation>>{
   const {row,state}=await this.customerContext(id,token);
   if(state.customerAt)return this.customerView(id,token);
-  const parsed=constructionCustomerEvaluationSchema.safeParse({...(input&&typeof input==='object'?input:{}),submitterAccount:submitter?.submitterAccount??'',submitterPhone:submitter?.submitterPhone??'',submitterLoginProvider:submitter?.submitterLoginProvider??''});
+  const parsed=debuggingCustomerEvaluationSchema.safeParse({...(input&&typeof input==='object'?input:{}),submitterAccount:submitter?.submitterAccount??'',submitterPhone:submitter?.submitterPhone??'',submitterLoginProvider:submitter?.submitterLoginProvider??''});
   if(!parsed.success)throw new BadRequestException('客户评价内容格式不正确或超出长度要求');
   const fields=await this.fields.get(id);
-  state.customerEvaluation=constructionCustomerEvaluationSchema.parse({...parsed.data,acceptanceNormal:'',acceptor:'',acceptanceAt:'',acceptanceResult:'',handoverNote:'',acceptanceMinutes:''});
+  state.customerEvaluation=parsed.data;
   state.customerAt=new Date().toISOString();
   state.done=[...new Set<DebuggingTask>([...state.done,'acceptance'])];
   const canAdvance=row.currentNode==='debugging'&&row.status==='pending_customer_acceptance'&&!!state.receiptAt;

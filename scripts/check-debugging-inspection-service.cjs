@@ -276,10 +276,12 @@ if(require.main===module)(async() => {
   equal(f.state.receiptAt,null);
   equal(f.state.done.includes('acceptance'),false);
   equal((await f.service.customer(f.row.id,fixedToken)).receivedAt,null);
-  const early=await f.service.confirmCustomer(f.row.id,fixedToken,{contactName:'提前评价客户',comment:'调试服务满意'},{userId:'customer',submitterAccount:'customer'});
+  const early=await f.service.confirmCustomer(f.row.id,fixedToken,{resolved:'未解决',serviceAttitudeRating:4,serviceTimelinessRating:5,technicalLevelRating:3,clarityRating:2,comment:'调试服务满意'},{userId:'customer',submitterAccount:'customer',submitterPhone:'13800000000',submitterLoginProvider:'wechat'});
   equal(early.receivedAt!==null,true);
-  equal(early.evaluation.contactName,'提前评价客户');
+  equal(early.evaluation.resolved,'未解决');
+  equal(early.evaluation.serviceAttitudeRating,4);
   equal(early.evaluation.comment,'调试服务满意');
+  equal(early.evaluation.submitterPhone,'13800000000');
   equal(f.row.status,'pending_debugging');
   await f.send({action:'receipt'});
   equal(f.state.customerToken,fixedToken);

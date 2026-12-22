@@ -9,6 +9,13 @@ import {
   type ApprovalIdentity,
 } from './license-approval-form';
 import { licenseAttachmentsError, licenseUploadPrefix, type LicenseAttachment } from '@shared/delivery-source/license-attachments';
+import type {
+  LicenseApprovalNodeStatus,
+  LicenseApprovalProgress,
+  LicenseApprovalProgressNode,
+  LicenseApprovalProgressTask,
+  LicenseApprovalTaskStatus,
+} from '@shared/delivery-source/license.interface';
 import { LicenseParkCodeBackfillService } from './license-parkcode-backfill.service';
 import {
   VERIFIED_REGULAR_START_POLICY, VERIFIED_PLATFORM_START_POLICY, VERIFIED_OPEN_PLATFORM_START_POLICY,
@@ -34,6 +41,35 @@ export const APPROVAL_TYPE_LABEL: Record<number, string> = {
 };
 
 /** 表单展示值（创建实例 form 控件值）。 */
+interface FeishuApprovalTask {
+  id?: string;
+  user_id?: string;
+  status?: string;
+  node_id?: string;
+  node_name?: string;
+  start_time?: string;
+  end_time?: string;
+}
+
+interface FeishuPreviewNode {
+  node_id?: string;
+  node_name?: string;
+  node_type?: string;
+  user_id_list?: string[];
+  end_cc_id_list?: string[];
+}
+
+interface FeishuInstanceProgressData {
+  approval_code?: string;
+  approval_name?: string;
+  form?: string;
+  user_id?: string;
+  start_time?: string;
+  end_time?: string;
+  status?: string;
+  task_list?: FeishuApprovalTask[];
+}
+
 export interface LicenseFormValues {
   licenseCode: string;
   applyTypeName: string;
@@ -225,6 +261,213 @@ export class LicenseApprovalService {
       codes.push(uploaded.data.code);
     }
     return codes;
+  }
+
+  // ---------- 审批进度节点 ----------
+
+  private async resolveLarkUserNames(larkIds: string[]): Promise<Map<string, string>> {
+    const names = new Map<string, string>();
+    const unique = [...new Set(larkIds.filter(id => /^[A-Za-z0-9_-]+$/.test(id)))];
+    if (!unique.length) return names;
+    const miaodaByLark = new Map<string, string>();
+    for (let offset = 0; offset < unique.length; offset += 100) {
+      const chunk = unique.slice(offset, offset + 100);
+      const converted = await this.auth.getBatchMiaodaUserIds(chunk);
+      chunk.forEach((larkId, index) => {
+        const miaodaId = converted[index];
+        if (miaodaId) miaodaByLark.set(larkId, miaodaId);
+      });
+    }
+    const miaodaIds = [...new Set(miaodaByLark.values())];
+    const nameByMiaoda = new Map<string, string>();
+    for (let offset = 0; offset < miaodaIds.length; offset += 200) {
+      const chunk = miaodaIds.slice(offset, offset + 200);
+      const users = await this.auth.listUsersByIds(chunk);
+      users.forEach((user, index) => {
+        const miaodaId = chunk[index];
+        const name = user?.name?.zh_cn || user?.name?.en_us || '';
+        if (miaodaId && name) nameByMiaoda.set(miaodaId, name);
+      });
+    }
+    for (const [larkId, miaodaId] of miaodaByLark) {
+      const name = nameByMiaoda.get(miaodaId);
+      if (name) names.set(larkId, name);
+    }
+    return names;
+  }
+
+  /** 读取飞书审批实例的完整流程节点、审批人与审批时间。 */
+  async progressNodes(applyId: string): Promise<LicenseApprovalProgress> {
+    const [row] = await this.db.select().from(licenseApply).where(eq(licenseApply.id, applyId));
+    if (!row?.feishuInstanceCode) return { nodes: [] };
+    const instance = await callLarkJson<{ code?: number; data?: FeishuInstanceProgressData }>(
+      { operation: 'approval.v4.instance.get', requiredScopes: ['approval:instance:readonly'] },
+      (client) =>
+        client.approval.v4.instance.get({
+          path: { instance_id: row.feishuInstanceCode as string },
+          params: { user_id_type: 'user_id' },
+        }),
+    );
+    const data = instance.data;
+    if (!data) return { nodes: [] };
+    let previewNodes: FeishuPreviewNode[] = [];
+    if (data.approval_code && data.form && data.user_id) {
+      try {
+        const preview = await callLarkJson<{ code?: number; data?: { preview_nodes?: FeishuPreviewNode[] } }>(
+          { operation: 'approval.v4.instance.preview', requiredScopes: ['approval:instance:readonly'] },
+          (client) =>
+            client.approval.v4.instance.preview({
+              params: { user_id_type: 'user_id' },
+              data: { approval_code: data.approval_code!, form: data.form!, user_id: data.user_id! },
+            }),
+        );
+        previewNodes = preview.data?.preview_nodes ?? [];
+      } catch {
+        this.logger.warn(`读取飞书审批流程节点失败：apply=${applyId}`);
+      }
+    }
+    const actualTasks = data.task_list ?? [];
+    const larkIds: string[] = [];
+    if (data.user_id) larkIds.push(data.user_id);
+    actualTasks.forEach((task) => { if (task.user_id) larkIds.push(task.user_id); });
+    previewNodes.forEach((node) => {
+      (node.user_id_list ?? []).forEach((id) => larkIds.push(id));
+      (node.end_cc_id_list ?? []).forEach((id) => larkIds.push(id));
+    });
+    const names = await this.resolveLarkUserNames(larkIds);
+    const displayName = (id: string): string => names.get(id) ?? id;
+    const toIso = (value?: string): string | null => {
+      const millis = Number(value);
+      return Number.isFinite(millis) && millis > 0 ? new Date(millis).toISOString() : null;
+    };
+    const normalizeTaskStatus = (status?: string): LicenseApprovalTaskStatus =>
+      status === 'PENDING' || status === 'APPROVED' || status === 'REJECTED' ||
+      status === 'TRANSFERRED' || status === 'DONE' ? status : 'PENDING';
+    const tasksByNode = new Map<string, FeishuApprovalTask[]>();
+    actualTasks.forEach((task) => {
+      const key = task.node_id || `task:${task.id ?? task.node_name ?? ''}`;
+      tasksByNode.set(key, [...(tasksByNode.get(key) ?? []), task]);
+    });
+    const taskToProgress = (task: FeishuApprovalTask): LicenseApprovalProgressTask => ({
+      userId: task.user_id ?? '',
+      name: displayName(task.user_id ?? ''),
+      status: normalizeTaskStatus(task.status),
+      startTime: toIso(task.start_time),
+      endTime: toIso(task.end_time),
+    });
+    const statusFromTasks = (nodeTasks: LicenseApprovalProgressTask[]): LicenseApprovalNodeStatus => {
+      if (!nodeTasks.length) return 'WAITING';
+      if (nodeTasks.some((task) => task.status === 'REJECTED')) return 'REJECTED';
+      if (nodeTasks.some((task) => task.status === 'PENDING')) return 'PENDING';
+      if (nodeTasks.every((task) => task.status === 'APPROVED' || task.status === 'DONE')) return 'APPROVED';
+      return 'WAITING';
+    };
+    const withNodeTimes = (
+      nodeTasks: LicenseApprovalProgressTask[],
+    ): { startTime: string | null; endTime: string | null } => {
+      const starts = nodeTasks.map((task) => task.startTime).filter((time): time is string => !!time).sort();
+      const ends = nodeTasks.map((task) => task.endTime).filter((time): time is string => !!time).sort();
+      return { startTime: starts[0] ?? null, endTime: ends[ends.length - 1] ?? null };
+    };
+    const nodes: LicenseApprovalProgressNode[] = previewNodes.map((node, index) => {
+      const nodeId = node.node_id ?? '';
+      const name = node.node_name ?? '';
+      const nodeType = node.node_type ?? '';
+      if (name === '提交') {
+        const submitAt = toIso(data.start_time);
+        return {
+          nodeId: nodeId || 'submit',
+          name,
+          kind: 'submit',
+          nodeType,
+          status: 'APPROVED',
+          startTime: submitAt,
+          endTime: submitAt,
+          tasks: [{
+            userId: data.user_id ?? '',
+            name: displayName(data.user_id ?? ''),
+            status: 'DONE',
+            startTime: submitAt,
+            endTime: submitAt,
+          }],
+          ccUsers: [],
+        };
+      }
+      if (nodeType === 'CC_NODE' || (name.includes('抄送') && !tasksByNode.has(nodeId))) {
+        const ccIds = [...new Set([...(node.user_id_list ?? []), ...(node.end_cc_id_list ?? [])])];
+        return {
+          nodeId,
+          name,
+          kind: 'cc',
+          nodeType,
+          status: 'CC',
+          startTime: null,
+          endTime: null,
+          tasks: [],
+          ccUsers: ccIds.map((id) => ({ userId: id, name: displayName(id) })),
+        };
+      }
+      if (name === '结束') {
+        return {
+          nodeId,
+          name,
+          kind: 'end',
+          nodeType,
+          status: 'END',
+          startTime: toIso(data.end_time),
+          endTime: toIso(data.end_time),
+          tasks: [],
+          ccUsers: [],
+        };
+      }
+      const actual = tasksByNode.get(nodeId) ?? [];
+      const nodeTasks: LicenseApprovalProgressTask[] = actual.length
+        ? actual.map(taskToProgress)
+        : (node.user_id_list ?? []).map((userId) => ({
+            userId,
+            name: displayName(userId),
+            status: 'WAITING' as const,
+            startTime: null,
+            endTime: null,
+          }));
+      return {
+        nodeId,
+        name,
+        kind: index === 0 && !name ? 'submit' : 'approval',
+        nodeType,
+        status: statusFromTasks(nodeTasks),
+        ...withNodeTimes(nodeTasks),
+        tasks: nodeTasks,
+        ccUsers: [],
+      };
+    });
+    const knownNodeIds = new Set(previewNodes.map((node) => node.node_id).filter(Boolean));
+    for (const [nodeId, nodeTasksRaw] of tasksByNode) {
+      if (knownNodeIds.has(nodeId)) continue;
+      const nodeTasks = nodeTasksRaw.map(taskToProgress);
+      nodes.push({
+        nodeId,
+        name: nodeTasksRaw[0]?.node_name ?? '审批节点',
+        kind: 'approval',
+        status: statusFromTasks(nodeTasks),
+        ...withNodeTimes(nodeTasks),
+        tasks: nodeTasks,
+        ccUsers: [],
+      });
+    }
+    const pendingIndex = nodes.findIndex((node) => node.status === 'PENDING');
+    const rejectedIndex = nodes.findIndex((node) => node.status === 'REJECTED');
+    nodes.forEach((node, index) => {
+      if (node.kind !== 'approval' || node.status !== 'WAITING' || node.tasks.some((task) => task.startTime)) return;
+      if (data.status === 'APPROVED') node.status = 'APPROVED';
+      else if (pendingIndex >= 0 && index < pendingIndex) node.status = 'APPROVED';
+      else if (rejectedIndex >= 0 && index < rejectedIndex) node.status = 'APPROVED';
+    });
+    return {
+      approvalName: data.approval_name ?? '',
+      instanceStatus: data.status ?? '',
+      nodes,
+    };
   }
 
   // ---------- 实例发起 ----------
