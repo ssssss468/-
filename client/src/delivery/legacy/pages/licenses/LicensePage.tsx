@@ -381,7 +381,6 @@ export default function LicensePage() {
           创建软件授权申请
         </Button>
       </div>
-      <Alert type="info" message={config?.message || '正在读取接入配置'} />
       {error && <Alert type="error" message={error} closable onClose={() => setError('')} />}
       <Form
         form={filters}
@@ -452,7 +451,8 @@ export default function LicensePage() {
       />
       <Modal
         open={!!mode}
-        title={mode + '软件授权申请'}
+        zIndex={40}
+        title={(mode === '复制' ? '' : mode) + '软件授权申请'}
         className={mode === '进度' ? 'license-progress-modal' : undefined}
         width={960}
         onCancel={closeDetail}
