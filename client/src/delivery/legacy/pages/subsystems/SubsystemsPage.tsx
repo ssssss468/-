@@ -46,6 +46,7 @@ const COLUMNS = [
   '关联项目',
   '服务地址',
   '软件系统',
+  '车位数',
   '通道数',
   '软件类型',
   '业务系统ParkCode',
@@ -266,6 +267,7 @@ export default function SubsystemsPage() {
                     </TableCell>
                     <TableCell className="max-w-[260px] whitespace-normal">{display(row, '服务地址')}</TableCell>
                     <TableCell className="whitespace-nowrap">{display(row, '软件系统')}</TableCell>
+                    <TableCell>{display(row, '车位数')}</TableCell>
                     <TableCell>{display(row, '通道数')}</TableCell>
                     <TableCell className="whitespace-nowrap">{display(row, '软件类型')}</TableCell>
                     <TableCell className="max-w-[200px] whitespace-normal">{display(row, '业务系统parkcode')}</TableCell>
@@ -351,6 +353,7 @@ export default function SubsystemsPage() {
               <div className="space-y-1">
                 <dt className="text-slate-500">软件系统</dt>
                 <dd>{display(detail, '软件系统')}</dd>
+                <dt className="text-slate-500">车位数</dt><dd>{display(detail, '车位数')}</dd>
                 <dt className="text-slate-500">通道数</dt><dd>{display(detail, '通道数')}</dd>
               </div>
               <div className="space-y-1">

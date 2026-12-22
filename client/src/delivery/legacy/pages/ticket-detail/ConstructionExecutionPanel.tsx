@@ -1,10 +1,9 @@
 import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-upload';
-import { SubmissionFeedback, type SubmissionIssue } from './SubmissionFeedback';
 import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
 import { CheckinAction } from './CheckinAction';
 import { ArrivalRecord } from './ArrivalRecord';
 import { useExecutionGuard, type ExecutionGuard } from './useExecutionGuard';
-import {constructionMissingItems,constructionSubmitErrors,constructionNodeComplete} from '@shared/delivery-source/task-submit-validation';
+import {constructionNodeComplete} from '@shared/delivery-source/task-submit-validation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -75,11 +74,10 @@ export default function ConstructionExecutionPanel({
     [dirty, setDirty] = useState(false),
     [qr, setQr] = useState(''),
     [qrOpen, setQrOpen] = useState(false);
-  const [submitMissing, setSubmitMissing] = useState<SubmissionIssue[]>([]);
 
   const doc = query.data,
     signed = Boolean(doc?.state.signIn ? !(doc.state.signIn.longitude===0&&doc.state.signIn.latitude===0) : ticket.checkinAt),
-    locked = readOnly || Boolean(doc?.state.submittedAt) || ticket.currentNode !== 'construction';
+    locked = readOnly || Boolean(doc?.state.submittedAt) || Boolean(doc?.state.completedAt);
   useEffect(() => {
     if (doc && !dirty) setDraft(doc.state.draft);
   }, [doc, dirty]);
@@ -188,16 +186,6 @@ export default function ConstructionExecutionPanel({
   const busy = mutation.isPending || upload.isPending;
   useExecutionGuard(dirty, busy, onGuardChange);
   const panel = useRef<HTMLElement>(null);
-  function jump(next: ConstructionStep, key?: string) {
-    setStage(next);
-    requestAnimationFrame(() => {
-      const target = key
-        ? Array.from(panel.current?.querySelectorAll<HTMLElement>('[data-missing]') ?? []).find(el => el.dataset.missing === key)
-        : panel.current?.querySelector<HTMLElement>('nav');
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView({ block: 'start' });
-    });
-  }
   const update = (next: ConstructionDraft) => {
     setDraft(next);
     setDirty(true);
@@ -222,16 +210,6 @@ export default function ConstructionExecutionPanel({
     );
   function saveMaterials(action: 'save'|'submit') {
     if (saving.current || busy || locked || !doc || !draft) return;
-    if (action === 'submit') {
-      const issues: SubmissionIssue[] = [];
-      if (!doc.appointmentAt) issues.push({ label: '预约上门时间', go: () => jump('appointment') });
-      if (!signed) issues.push({ label: '现场签到', go: () => jump('sign') });
-      for (const label of constructionSubmitErrors(doc, draft)) {
-        const item = constructionMissingItems(doc.requirements, draft).find(item => item.label === label);
-        issues.push({ label, go: () => jump(item?.stage ?? 'execution', item?.key) });
-      }
-      if (issues.length) { setSubmitMissing(issues); return; }
-    }
     saving.current = true;
     mutation.mutate({ action, revision: doc.revision, draft });
   }
@@ -287,7 +265,7 @@ export default function ConstructionExecutionPanel({
       {beforeContent}
       {stage === 'appointment' && (
         <AppointmentStep key={ticket.id} appointmentAt={doc.appointmentAt} revision={doc.revision} busy={busy}
-          lockedReason={locked || doc.state.completedAt || ['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)
+          lockedReason={locked || doc.state.completedAt || ['closed','completed','cancelled'].includes(ticket.status)
               ? '当前仅可查看预约时间。' : ''}
           save={command => mutation.mutateAsync(command)}
           read={async () => (await query.refetch({ throwOnError: true })).data!}
@@ -303,9 +281,7 @@ export default function ConstructionExecutionPanel({
                 correct={locked || doc.state.completedAt || doc.state.review ? undefined :
                   body => mutation.mutateAsync(body)} />
             </>
-          ) : locked ? <p>尚未签到</p> : !doc.appointmentAt ? (
-            <p className="text-sm text-muted-foreground">请先在顶部“预约上门”节点选择并保存时间，再进行签到。</p>
-          ) : (
+          ) : locked ? <p>尚未签到</p> : (
             <>
               <CheckinAction photo={false} key={ticket.id} busy={busy} repair={!!doc.state.signIn} submit={getPoint => {
                 const { longitude, latitude } = getPoint();
@@ -428,7 +404,6 @@ export default function ConstructionExecutionPanel({
           </Button>
         </div>
       </footer>}
-      <SubmissionFeedback title="施工任务" issues={submitMissing} close={() => setSubmitMissing([])} />
       {stage === 'customer' ? qrBlock : null}
       <Dialog open={qrOpen} onOpenChange={setQrOpen}>
         <DialogContent>

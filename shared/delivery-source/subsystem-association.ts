@@ -1,4 +1,4 @@
-import { channelCountSchema } from '../subsystem-management';
+import { channelCountSchema, parkingSpaceCountSchema } from '../subsystem-management';
 import { z } from 'zod';
 import type { DeliverySubsystem } from './delivery-fields';
 import { DEBUG_PHOTO_RULES } from './debug-photo-rules';
@@ -6,12 +6,16 @@ import { softwareSystemPhotoCategories } from './software-system';
 
 export const subsystemReference = z.union([z.uuid(), z.string().regex(/^base:rec[a-zA-Z0-9]+$/)]);
 export const saveSubsystemAssociationSchema = z.object({
-  counts: z.array(z.object({ subsystemId: subsystemReference, channelCount: channelCountSchema }).strict()).max(100).optional(),
+  counts: z.array(z.object({
+    subsystemId: subsystemReference,
+    channelCount: channelCountSchema.optional().default(null),
+    parkingSpaceCount: parkingSpaceCountSchema.optional().default(null),
+  }).strict()).max(100).optional(),
   revision: z.number().int().nonnegative(),
   subsystemIds: z.array(subsystemReference).min(1, '至少关联一个子系统').max(100),
 }).strict().superRefine((v, ctx) => {
   if (v.counts && (new Set(v.counts.map(c => c.subsystemId)).size !== v.counts.length || v.counts.length !== v.subsystemIds.length || v.counts.some(c => !v.subsystemIds.includes(c.subsystemId))))
-    ctx.addIssue({ code: 'custom', path: ['counts'], message: '请核对每个子系统的通道数' });
+    ctx.addIssue({ code: 'custom', path: ['counts'], message: '请核对每个子系统的车位数和通道数' });
   if (new Set(v.subsystemIds).size !== v.subsystemIds.length)
     ctx.addIssue({ code: 'custom', path: ['subsystemIds'], message: '不能重复关联同一子系统' });
 });

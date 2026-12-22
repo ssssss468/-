@@ -47,7 +47,8 @@ export class DeliverySubsystemReader {
       sourceParkcode: text(fields['来源parkcode']) || null,
       authorizationTime: date(fields['授权有效期']) || null,
       photoCategories: classification.photoCategories, missingFields,
-      carparkCount: null, channelCount: Number(fields['通道数']) || null, address,
+      carparkCount: null, channelCount: Number(fields['通道数']) || null,
+      parkingSpaceCount: Number(fields['车位数']) || null, address,
     };
     result.missingFields = subsystemPhotoRules(result).errors;
     return result;
@@ -58,6 +59,7 @@ export class DeliverySubsystemReader {
       name: '子系统档案不可用（' + id + '）', missingFields: [reason], photoCategories: [],
       createdAt: '', contractId: '', productType: '', systemSoftware: '', parkcode: null,
       sourceParkcode: null, authorizationTime: null, carparkCount: null, channelCount: null,
+      parkingSpaceCount: null,
     };
   }
   async selected(references: string[], projectId: string, address: string | null, expectedBaseProjectReference?: string): Promise<DeliverySubsystem[]> {

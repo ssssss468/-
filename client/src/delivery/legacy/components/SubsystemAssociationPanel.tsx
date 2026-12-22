@@ -10,6 +10,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { subsystemIdentity } from '@shared/subsystem-display';
+import { subsystemCountRules } from '@shared/subsystem-management';
 import type { GridCreatedRecord } from '@shared/grid-association-create';
 import type { SubsystemAssociationDocument, AssociationSubsystem } from './subsystem-association-contract';
 import { GridAssociationCreate } from '../../GridAssociationCreate';
@@ -22,6 +23,9 @@ export interface SubsystemSelectionState {
   channelCount: string;
   channelCountValid: boolean;
   channelCountRequired: boolean;
+  parkingSpaceCount: string;
+  parkingSpaceCountValid: boolean;
+  parkingSpaceCountRequired: boolean;
 }
 
 function createdItem(record: GridCreatedRecord): AssociationSubsystem {
@@ -40,12 +44,13 @@ function createdItem(record: GridCreatedRecord): AssociationSubsystem {
     authorizationTime: null,
     carparkCount: null,
     channelCount: null,
+    parkingSpaceCount: null,
     address: null,
   };
 }
 
-const requiresChannelCount = (item: AssociationSubsystem | undefined) =>
-  (item?.softwareSystem || item?.productType) === '停车收费系统';
+const systemOf = (item: AssociationSubsystem | undefined) =>
+  item?.softwareSystem || item?.productType || '';
 
 export default function SubsystemAssociationPanel({
   ticketId, readOnly = false, disabled = false, projectRecordId = '',
@@ -63,6 +68,7 @@ export default function SubsystemAssociationPanel({
   const [creating, setCreating] = useState(false);
   const [selection, setSelection] = useState<string[] | null>(null);
   const [counts, setCounts] = useState<Record<string, string>>({});
+  const [spaceCounts, setSpaceCounts] = useState<Record<string, string>>({});
   const [createdItems, setCreatedItems] = useState<AssociationSubsystem[]>([]);
   const queryProjectId = projectRecordId && projectRecordId !== currentProjectRecordId
     ? projectRecordId : '';
@@ -80,6 +86,7 @@ export default function SubsystemAssociationPanel({
     setCreating(false);
     setSelection(null);
     setCounts({});
+    setSpaceCounts({});
     setCreatedItems([]);
   }, [ticketId, queryProjectId]);
 
@@ -96,16 +103,26 @@ export default function SubsystemAssociationPanel({
   const findItem = (id: string) => items
     .find(item => item.id === id) ?? doc?.selected.find(item => item.id === id);
   const selectedItem = selectedId ? findItem(selectedId) : undefined;
-  const countRequired = !!selectedId && requiresChannelCount(selectedItem);
+  const countRules = subsystemCountRules(systemOf(selectedItem));
+  const countRequired = !!selectedId && countRules.channelCount;
+  const spaceRequired = !!selectedId && countRules.parkingSpaceCount;
   const countValue = selectedId
     ? counts[selectedId] ?? (selectedItem?.channelCount == null ? '' : String(selectedItem.channelCount))
     : '';
+  const spaceValue = selectedId
+    ? spaceCounts[selectedId] ?? (selectedItem?.parkingSpaceCount == null ? '' : String(selectedItem.parkingSpaceCount))
+    : '';
   const countNumber = countValue.trim() === '' ? null : Number(countValue);
-  const countValid = !selectedId || (countNumber === null
-    ? !countRequired
-    : Number.isInteger(countNumber) && countNumber >= 1 && countNumber <= 1000);
+  const spaceNumber = spaceValue.trim() === '' ? null : Number(spaceValue);
+  const countValid = !selectedId || !countRules.channelCount || (countNumber !== null &&
+    Number.isInteger(countNumber) && countNumber >= 1 && countNumber <= 1000);
+  const spaceValid = !selectedId || !countRules.parkingSpaceCount || (spaceNumber !== null &&
+    Number.isInteger(spaceNumber) && spaceNumber >= 1 && spaceNumber <= 1000000);
   const savedCountText = savedItem?.channelCount == null ? '' : String(savedItem.channelCount);
-  const countChanged = selectedId === savedId && countValue.trim() !== savedCountText;
+  const savedSpaceText = savedItem?.parkingSpaceCount == null ? '' : String(savedItem.parkingSpaceCount);
+  const countChanged = selectedId === savedId &&
+    ((countRules.channelCount && countValue.trim() !== savedCountText) ||
+      (countRules.parkingSpaceCount && spaceValue.trim() !== savedSpaceText));
   const dirty = usingCurrentProject ? (selectedId !== savedId || countChanged) : effectiveSelection.length > 0;
   const editable = Boolean(doc?.canEdit) && !readOnly;
   const locked = !editable || disabled || query.isFetching || query.isError;
@@ -121,11 +138,15 @@ export default function SubsystemAssociationPanel({
       dirty,
       candidateCount,
       loading,
-      channelCount: selectedId ? countValue.trim() : '',
+      channelCount: selectedId && countRules.channelCount ? countValue.trim() : '',
       channelCountValid: countValid,
       channelCountRequired: countRequired,
+      parkingSpaceCount: selectedId && countRules.parkingSpaceCount ? spaceValue.trim() : '',
+      parkingSpaceCountValid: spaceValid,
+      parkingSpaceCountRequired: spaceRequired,
     });
-  }, [onSelectionChange, selectedKey, dirty, candidateCount, loading, selectedId, countValue, countValid, countRequired]);
+  }, [onSelectionChange, selectedKey, dirty, candidateCount, loading, selectedId, countValue, spaceValue,
+    countValid, spaceValid, countRequired, spaceRequired, countRules.channelCount, countRules.parkingSpaceCount]);
 
   const handleCreated = (record: GridCreatedRecord) => {
     const item = createdItem(record);
@@ -149,7 +170,10 @@ export default function SubsystemAssociationPanel({
               <p className="break-words text-xs text-muted-foreground">子系统名称：{item.name}</p>
             )}
             <p className="break-words text-xs text-muted-foreground">ParkCode：{item.parkcode || '未取得'}</p>
-            {item.channelCount != null && (
+            {item.parkingSpaceCount != null && (
+              <p className="break-words text-xs text-muted-foreground">车位数：{item.parkingSpaceCount}</p>
+            )}
+            {systemOf(item) === '停车收费系统' && item.channelCount != null && (
               <p className="break-words text-xs text-muted-foreground">通道数：{item.channelCount}</p>
             )}
             {!!item.missingFields?.length && (
@@ -237,7 +261,10 @@ export default function SubsystemAssociationPanel({
                       <label htmlFor={inputId} className={`min-w-0 flex-1 space-y-0.5 ${disabledItem ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
                         <span className="block text-sm font-medium [overflow-wrap:anywhere]">{subsystemIdentity(item)}</span>
                         <span className="block text-xs text-muted-foreground">ParkCode：{item.parkcode || '未取得'}</span>
-                        {item.channelCount != null && (
+                        {item.parkingSpaceCount != null && (
+                          <span className="block text-xs text-muted-foreground">车位数：{item.parkingSpaceCount}</span>
+                        )}
+                        {systemOf(item) === '停车收费系统' && item.channelCount != null && (
                           <span className="block text-xs text-muted-foreground">通道数：{item.channelCount}</span>
                         )}
                         {!!item.missingFields?.length && (
@@ -264,28 +291,57 @@ export default function SubsystemAssociationPanel({
           </Button>
         )}
       </div>
-      {selectedId && (
-        <div className="space-y-1 sm:max-w-xs">
-          <Label htmlFor={`subsystem-channel-${ticketId}`} className="block text-sm font-medium">
-            通道数{countRequired ? ' *' : '（选填）'}
-          </Label>
-          <Input
-            id={`subsystem-channel-${ticketId}`}
-            type="number"
-            min={1}
-            max={1000}
-            inputMode="numeric"
-            className="h-11"
-            value={countValue}
-            disabled={locked}
-            aria-invalid={!countValid}
-            placeholder={countRequired ? '请填写通道数' : '选填'}
-            onChange={event => {
-              setCounts(previous => ({ ...previous, [selectedId]: event.target.value }));
-            }}
-          />
-          {!countValid && (
-            <p role="alert" className="text-sm text-destructive">请填写 1–1000 的通道数。</p>
+      {selectedId && (spaceRequired || countRequired) && (
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          {spaceRequired && (
+            <div className="space-y-1 sm:max-w-xs sm:flex-1">
+              <Label htmlFor={`subsystem-space-${ticketId}`} className="block text-sm font-medium">
+                车位数 *
+              </Label>
+              <Input
+                id={`subsystem-space-${ticketId}`}
+                type="number"
+                min={1}
+                max={1000000}
+                inputMode="numeric"
+                className="h-11"
+                value={spaceValue}
+                disabled={locked}
+                aria-invalid={!spaceValid}
+                placeholder="请填写车位数"
+                onChange={event => {
+                  setSpaceCounts(previous => ({ ...previous, [selectedId]: event.target.value }));
+                }}
+              />
+              {!spaceValid && (
+                <p role="alert" className="text-sm text-destructive">请填写 1–1000000 的车位数。</p>
+              )}
+            </div>
+          )}
+          {countRequired && (
+            <div className="space-y-1 sm:max-w-xs sm:flex-1">
+              <Label htmlFor={`subsystem-channel-${ticketId}`} className="block text-sm font-medium">
+                通道数 *
+              </Label>
+              <Input
+                id={`subsystem-channel-${ticketId}`}
+                type="number"
+                min={1}
+                max={1000}
+                inputMode="numeric"
+                className="h-11"
+                value={countValue}
+                disabled={locked}
+                aria-invalid={!countValid}
+                placeholder="请填写通道数"
+                onChange={event => {
+                  setCounts(previous => ({ ...previous, [selectedId]: event.target.value }));
+                }}
+              />
+              {!countValid && (
+                <p role="alert" className="text-sm text-destructive">请填写 1–1000 的通道数。</p>
+              )}
+            </div>
           )}
         </div>
       )}

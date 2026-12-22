@@ -88,6 +88,7 @@ export default function ProjectAssociationPage() {
   const [subsystemSelection, setSubsystemSelection] = useState<SubsystemSelectionState>({
     ids: [], dirty: false, candidateCount: 0, loading: false,
     channelCount: '', channelCountValid: true, channelCountRequired: false,
+    parkingSpaceCount: '', parkingSpaceCountValid: true, parkingSpaceCountRequired: false,
   });
   useEffect(() => {
     setChoice(null);
@@ -101,6 +102,7 @@ export default function ProjectAssociationPage() {
     setSubsystemSelection({
       ids: [], dirty: false, candidateCount: 0, loading: false,
       channelCount: '', channelCountValid: true, channelCountRequired: false,
+      parkingSpaceCount: '', parkingSpaceCountValid: true, parkingSpaceCountRequired: false,
     });
     chosen.current = false;
   }, [id]);
@@ -232,7 +234,7 @@ export default function ProjectAssociationPage() {
   const subsystemChanged = !sameProject || subsystemSelection.dirty;
   const subsystemLoading = subsystemEditable && subsystemSelection.loading;
   const subsystemCountInvalid = subsystemEditable && subsystemSelection.ids.length > 0 &&
-    !subsystemSelection.channelCountValid;
+    (!subsystemSelection.channelCountValid || !subsystemSelection.parkingSpaceCountValid);
 
   const saveOperator = async () => {
     if (!q.data || !canEditOperator || operatorSaving || sending.current) return;
@@ -272,6 +274,8 @@ export default function ProjectAssociationPage() {
         subsystemId: selectedSubsystemIds[0],
         channelCount: subsystemSelection.channelCount.trim() === ''
           ? null : Number(subsystemSelection.channelCount),
+        parkingSpaceCount: subsystemSelection.parkingSpaceCount.trim() === ''
+          ? null : Number(subsystemSelection.parkingSpaceCount),
       }] : [];
       if (sameProject) {
         await http.put(`/api/delivery-migrated/delivery/tickets/${id}/subsystem-association`, {
@@ -516,7 +520,7 @@ export default function ProjectAssociationPage() {
                       <p role="alert" className="text-sm text-amber-700">请选择关联子系统。</p>
                     )}
                     {subsystemCountInvalid && (
-                      <p role="alert" className="text-sm text-amber-700">请填写通道数（1–1000）。</p>
+                      <p role="alert" className="text-sm text-amber-700">请核对所选子系统的车位数（1–1000000）与通道数（1–1000）。</p>
                     )}
                     <p role="status" className="text-sm text-muted-foreground">
                       {message}
@@ -606,7 +610,7 @@ export default function ProjectAssociationPage() {
                       });
                       setMessage('关联成功，项目已自动回填工单');
                       await refreshAssociation();
-                      setMessage('项目已关联，请核对下方子系统和通道数。');
+                      setMessage('项目已关联，请核对下方子系统的车位数和通道数。');
                     } catch (e) {
                       const status = (e as { response?: { status?: number } }).response?.status;
                       if (status === 409) {

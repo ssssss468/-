@@ -1,3 +1,4 @@
+import { subsystemChannelVisible } from '../subsystem-management';
 import type { DebuggingDraft } from './debugging-execution';
 import type { DeliverySubsystem } from './delivery-fields';
 import { subsystemPhotoRules } from './subsystem-association';
@@ -6,7 +7,8 @@ import { subsystemPhotoRules } from './subsystem-association';
 export function deviceGroups(system: DeliverySubsystem) {
   const { rules } = subsystemPhotoRules(system);
   const count = system.channelCount ?? 0;
-  const numbered = Number.isInteger(count) && count > 0 && count <= 1000;
+  const numbered = subsystemChannelVisible(system.softwareSystem || system.productType) &&
+    Number.isInteger(count) && count > 0 && count <= 1000;
   return Array.from({ length: numbered ? count : 1 }, (_, index) => {
     const suffix = numbered ? ':channel:' + (index + 1) : '';
     return {

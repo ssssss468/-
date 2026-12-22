@@ -11,6 +11,7 @@ export const SUBSYSTEM_FIELDS: FieldDefinition[] = [
   field('经度'),
   field('纬度'),
   field('软件系统'),
+  field('车位数'),
   field('通道数'),
   field('业务系统名称'),
   field('业务系统parkcode'),

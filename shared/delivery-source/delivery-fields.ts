@@ -157,6 +157,7 @@ export const deliveryFieldValuesSchema = z
             subsystemId: subsystemReference,
             carparkCount: z.number().int().nonnegative().nullable(),
             channelCount: z.number().int().nonnegative().nullable(),
+            parkingSpaceCount: z.number().int().nonnegative().nullable().optional(),
           })
           .strict(),
       )
@@ -337,6 +338,7 @@ export interface DeliverySubsystem {
   authorizationTime: string | null;
   carparkCount: number | null;
   channelCount: number | null;
+  parkingSpaceCount?: number | null;
   address: string | null;
 }
 

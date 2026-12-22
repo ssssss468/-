@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import {
-  createSubsystemSchema, updateSubsystemSchema, SOFTWARE_SYSTEM_OPTIONS, SOFTWARE_TYPES_BY_SYSTEM,
+  createSubsystemSchema, updateSubsystemSchema, subsystemCountRules, SOFTWARE_SYSTEM_OPTIONS, SOFTWARE_TYPES_BY_SYSTEM,
   type CreateSubsystemRequest, type SoftwareSystem, type SubsystemCreateOptions, type SubsystemCreateResult,
   type ValidUpdateSubsystemRequest,
 } from '@shared/subsystem-management';
@@ -37,6 +37,7 @@ function numberOrNull(value: unknown): number | null {
 function initial(projectId = ''): CreateSubsystemRequest {
   return {
     requestId: crypto.randomUUID(), projectId, name: '', address: '', longitude: null, latitude: null,
+    channelCount: null, parkingSpaceCount: null,
     softwareSystem: '停车收费系统', softwareType: '', solution: '', note: '',
   };
 }
@@ -52,7 +53,8 @@ function editInitial(record: BusinessRecord): CreateSubsystemRequest {
     address: String(record.values['服务地址'] || ''),
     longitude: numberOrNull(record.values['经度']),
     latitude: numberOrNull(record.values['纬度']),
-    channelCount: numberOrNull(record.values['通道数']), softwareSystem, softwareType: String(record.values['软件类型'] || ''),
+    channelCount: numberOrNull(record.values['通道数']), parkingSpaceCount: numberOrNull(record.values['车位数']),
+    softwareSystem, softwareType: String(record.values['软件类型'] || ''),
     solution: '', note: '',
   };
 }
@@ -201,7 +203,8 @@ export default function SubsystemCreateDialog({
       const parsed = updateSubsystemSchema.safeParse({
         projectId: draft.projectId, name: draft.name, address: draft.address,
         longitude: draft.longitude, latitude: draft.latitude,
-        channelCount: draft.channelCount, softwareSystem: draft.softwareSystem, softwareType: draft.softwareType,
+        channelCount: draft.channelCount, parkingSpaceCount: draft.parkingSpaceCount,
+        softwareSystem: draft.softwareSystem, softwareType: draft.softwareType,
       });
       if (!parsed.success) {
         setValidation(parsed.error.issues.map(issue => issue.message).join('；'));
@@ -260,6 +263,7 @@ export default function SubsystemCreateDialog({
   };
   const failure = editing ? update.error : create.error;
   const pending = editing ? update.isPending : create.isPending;
+  const countRules = subsystemCountRules(draft.softwareSystem);
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[720px]">
@@ -273,6 +277,8 @@ export default function SubsystemCreateDialog({
             <p className="font-semibold">子系统编号：{created.number}</p>
             <p>关联项目：{selectedProjectName}</p>
             <p>{draft.softwareSystem} · {draft.softwareType}</p>
+            {countRules.parkingSpaceCount && <p>车位数：{draft.parkingSpaceCount ?? '—'}</p>}
+            {countRules.channelCount && <p>通道数：{draft.channelCount ?? '—'}</p>}
             <p className="text-sm text-muted-foreground">已同步到后台子系统管理，软件授权可另行申请。</p>
           </div>
         ) : (
@@ -319,15 +325,19 @@ export default function SubsystemCreateDialog({
             </div>
             <div className="min-w-0 space-y-2">
               <Label htmlFor="subsystem-software-system">软件系统 *</Label>
-              <Select value={draft.softwareSystem} disabled={locked} onValueChange={value => setDraft({ ...draft, channelCount: null, softwareSystem: value as SoftwareSystem, softwareType: '' })}>
+              <Select value={draft.softwareSystem} disabled={locked} onValueChange={value => setDraft({ ...draft, channelCount: null, parkingSpaceCount: null, softwareSystem: value as SoftwareSystem, softwareType: '' })}>
                 <SelectTrigger id="subsystem-software-system" className="min-h-11 w-full" aria-label="软件系统"><SelectValue /></SelectTrigger>
                 <SelectContent>{SOFTWARE_SYSTEM_OPTIONS.map(system => <SelectItem key={system} value={system}>{system}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="min-w-0 space-y-2">
-              <Label htmlFor="subsystem-channels">通道数{draft.softwareSystem === '停车收费系统' ? ' *' : '（选填）'}</Label>
+            {countRules.parkingSpaceCount && <div className="min-w-0 space-y-2">
+              <Label htmlFor="subsystem-parking-spaces">车位数 *</Label>
+              <Input id="subsystem-parking-spaces" type="number" inputMode="numeric" min={1} step={1} disabled={locked} value={draft.parkingSpaceCount ?? ''} placeholder="请输入正整数" onChange={event => setDraft({ ...draft, parkingSpaceCount: numberOrNull(event.target.value) })} />
+            </div>}
+            {countRules.channelCount && <div className="min-w-0 space-y-2">
+              <Label htmlFor="subsystem-channels">通道数 *</Label>
               <Input id="subsystem-channels" type="number" inputMode="numeric" min={1} step={1} disabled={locked} value={draft.channelCount ?? ''} placeholder="请输入正整数" onChange={event => setDraft({ ...draft, channelCount: numberOrNull(event.target.value) })} />
-            </div>
+            </div>}
             <div className="space-y-2">
               <Label htmlFor="subsystem-software-type">软件类型 *</Label>
               <Select value={draft.softwareType} disabled={locked} onValueChange={softwareType => setDraft({ ...draft, softwareType })}>

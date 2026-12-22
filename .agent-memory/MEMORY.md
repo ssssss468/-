@@ -106,3 +106,17 @@
 - 调试客户评价不等待回单或状态：建单时 ticket-flow 调 DebuggingExecutionService.ensureCustomerToken 写初始调试快照（actionName 生成调试客户评价二维码），旧单由调试面板自动调用 command action='qr' 补齐；二维码支持复制
 - 客户页 /delivery/m/debugging-acceptance/:id/:token 复用施工评价字段（ConstructionCustomerEvaluation），confirmCustomer 存 debuggingState.customerEvaluation/customerAt；仅当 row.status=pending_customer_acceptance 且 receiptAt 已存在时推进审核/验收，提前评价会在回单后自动衔接，审核退回清空评价可重填
 - 准备态/关联锁定判断忽略仅 customerAt 或 done 仅含 acceptance 的调试快照
+
+## 施工/调试/验收取消提交前限制与提交后锁定（2026-12-22）
+
+- 需求：提交前取消施工、调试、验收所有填写限制并行开始；提交后待审核/审核通过不可编辑，审核不通过/退回开放编辑
+- 施工 construction-execution.service.ts：command 取消预约签到/影像清单/检查清单2份等前置校验，仅 closed/cancelled 拦截；state.submittedAt/completedAt 存在即锁（审核驳回清空解锁）；审核通过后保持锁定
+- 调试 debugging-execution.service.ts：移除准备就绪 requireReady/子系统照片/任务完成/照片/施工确认表/预约与签到前置；canEdit=assignedActor&&!state.receiptAt&&非closed/cancelled；command 在非 review 路径遇 state.receiptAt 拒绝（checkout/return 回单后仍允许本单调试人员）；审核退回清 receiptAt 解锁；提前提交在施工 nextNode 按 receipt/customer/review 接续
+- 验收 acceptance-execution.service.ts：canEdit/canSubmit=指定验收人&&job.state=pending&&非closed/cancelled，任意节点可暂存/提交（无 job 时 submit 新建 complete job），提交后锁定并取消提交后再修改；submitted(id) 给施工 nextNode/调试 next 判断提前提交直接完成
+- 前端 ConstructionExecutionPanel / DebuggingExecutionPanel / AcceptanceExecutionPanel 同步移除 submit 校验与按钮禁用；锁定由后端 canEdit / submittedAt / receiptAt 驱动
+
+## 子系统数量字段按软件系统分类（2026-12-22）
+
+- 规则：停车收费系统填车位数+通道数；车位引导/路边停车仅填车位数（通道数隐藏并清空）；人行门禁两者都不填。契约在 shared/subsystem-management.ts 的 SUBSYSTEM_COUNT_RULES / subsystemCountRules / normalizeSubsystemCounts / subsystemChannelVisible
+- Base 子系统档案表新增「车位数」数字字段（type 2），base.repository 的 assert/ensure/create/update 均已接入；历史记录车位数/通道数可为空
+- H5 调试任务按通道拆分「通道调试」仅对停车收费系统生效（device-channels.ts 用 subsystemChannelVisible，兼容无分类历史模板）

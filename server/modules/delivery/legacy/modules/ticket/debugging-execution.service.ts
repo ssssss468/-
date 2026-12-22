@@ -255,7 +255,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   if(this.reviews && !['correctArrival','correctPunch','makeup','assistHours'].includes(action))void this.reviews.flush().catch(()=>{});
  }
  async command(id:string,input:unknown,userId:string,manager=false,canReview=false){
-  const parsed=debuggingCommand.safeParse(input);if(!parsed.success)throw new BadRequestException('调试资料格式不正确');const cmd=parsed.data,doc=await this.get(id,userId,manager),row=await this.support.getTicketOrThrow(id),actor=await this.actor(userId),state=debuggingState.parse(doc.state),parallelConstruction=!!doc.parallelConstruction;
+  const parsed=debuggingCommand.safeParse(input);if(!parsed.success)throw new BadRequestException('调试资料格式不正确');const cmd=parsed.data,doc=await this.get(id,userId,manager),row=await this.support.getTicketOrThrow(id),actor=await this.actor(userId),state=debuggingState.parse(doc.state);
   const requestHash=cmd.action==='save'?createHash('sha256').update(JSON.stringify([cmd.summary,cmd.draft])).digest('hex'):'';
   const repeated=(result:DebuggingDocument)=>{
    if(cmd.action!=='save'||!cmd.requestId||!result.canEdit)return false;
@@ -279,7 +279,8 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   const locate=async(point:{longitude:number;latitude:number})=>({source:'location' as const,longitude:point.longitude,latitude:point.latitude,address:await resolveCheckinAddress(point.longitude,point.latitude),at:now,staffId:actor!.id,userId});
   const correctExit=cmd.action==='correctPunch'&&(cmd.point==='checkout'||cmd.point==='returned');
   if(correctExit||cmd.action==='checkout'||cmd.action==='return'||cmd.action==='temporary'&&state.receiptAt){
-   if(!doc.canEdit)throw new ForbiddenException('仅本工单调试人员可打卡');
+   const assignedWorker=!!actor&&actor.id===(doc.fields.values.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null));
+   if(!doc.canEdit&&!(state.receiptAt&&assignedWorker))throw new ForbiddenException('仅本工单调试人员可打卡');
    if(normalizeDebugMode(doc.fields.debugMode)!=='onsite'||['closed','cancelled'].includes(row.status))throw new BadRequestException('当前工单不可打卡');
    if(!active||state.pendingDeparture)throw new BadRequestException('当前行程不可回程或签退');
    if(cmd.action==='correctPunch'){

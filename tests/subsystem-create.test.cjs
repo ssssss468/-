@@ -7,7 +7,7 @@ const { SubsystemManageService } = require('../dist/server/modules/service-cente
 const { SubsystemNumberService, subsystemNumber } = require('../dist/server/modules/service-center/subsystem-number.service.js');
 const { createSubsystemSchema, updateSubsystemSchema } = require('../dist/shared/subsystem-management.js');
 const payload = (requestId = '00000000-0000-4000-8000-000000000001') => ({
-  requestId, projectId: 'recProject', name: '隔离子系统', softwareSystem: '停车收费系统', channelCount: 2,
+  requestId, projectId: 'recProject', name: '隔离子系统', softwareSystem: '停车收费系统', parkingSpaceCount: 100, channelCount: 2,
   softwareType: 'ACMS', solution: '', note: '隔离资料',
 });
 const setup = () => {
@@ -30,6 +30,7 @@ test('实际创建服务保存正式档案、子系统名称、服务地址经�
   assert.equal(result.record.values['纬度'], 23.132);
   assert.equal(result.record.values['创建人'], '操作人');
   assert.equal(result.record.values['软件系统'], '停车收费系统');
+  assert.equal(result.record.values['车位数'], 100);
   assert.deepEqual(result.record.values['所属项目'], ['recProject']);
   assert.deepEqual(result.record.labels['所属项目'], ['隔离项目']);
   const write = base.calls.find(call => call.operation === 'create').fields;
@@ -40,6 +41,8 @@ test('实际创建服务保存正式档案、子系统名称、服务地址经�
   assert.equal(write['纬度'], 23.132);
   assert.equal(typeof write['创建时间'], 'number');
   assert.equal(write['创建人'], '操作人');
+  assert.equal(write['车位数'], 100);
+  assert.equal(write['通道数'], 2);
   assert(!Object.hasOwn(write, '业务系统名称'), '业务系统名称由授权审批回填，不在创建时写入');
   for (const field of ['业务系统parkcode', '授权有效期']) assert(!Object.hasOwn(write, field));
   assert.deepEqual(write['解决方案标签'], []);
@@ -137,7 +140,7 @@ test('编辑、变更项目和删除走 Base 正式档案并同步服务地址',
   const id = created.record.id;
   const updated = await manage.update(id, {
     projectId: 'recProject', name: '改名子系统', address: '手改地址', longitude: 113.5, latitude: 23.5,
-    softwareSystem: '停车收费系统', channelCount: 2, softwareType: '智汇云',
+    softwareSystem: '停车收费系统', parkingSpaceCount: 100, channelCount: 2, softwareType: '智汇云',
   });
   assert.equal(updated.record.values['子系统名称'], '改名子系统');
   assert.equal(updated.record.values['服务地址'], '手改地址');
@@ -154,7 +157,7 @@ test('编辑、变更项目和删除走 Base 正式档案并同步服务地址',
   assert.equal(base.calls.filter(call => call.operation === 'delete').length, 1);
   await assert.rejects(manage.update(id, {
     projectId: 'recProject', name: '改名', address: '', longitude: null, latitude: null,
-    softwareSystem: '停车收费系统', channelCount: 2, softwareType: '不存在',
+    softwareSystem: '停车收费系统', parkingSpaceCount: 100, channelCount: 2, softwareType: '不存在',
   }), /软件类型/);
 });
 test('被工单或授权申请引用的子系统不能删除', async () => {

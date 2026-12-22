@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createSubsystemSchema, type SubsystemCreateResult } from './subsystem-management';
+import { createSubsystemBaseSchema, normalizeSubsystemCounts, type SubsystemCreateResult } from './subsystem-management';
 
 const reference = z.string().regex(/^rec[a-zA-Z0-9]+$/, '请选择正式档案');
 const baseRequest = {
@@ -25,9 +25,9 @@ export const legacyGridSubsystemCreateSchema = z.object({
   solutionTags: z.array(z.string().trim().min(1)).min(1, '请选择解决方案标签').max(20),
   remark: z.string().trim().max(2000).default(''),
 }).strict();
-export const gridSubsystemCreateSchema = createSubsystemSchema.safeExtend({
-  revision: baseRequest.revision,
-});
+export const gridSubsystemCreateSchema = createSubsystemBaseSchema
+  .safeExtend({ revision: baseRequest.revision })
+  .transform(value => ({ ...value, ...normalizeSubsystemCounts(value.softwareSystem, value) }));
 export interface GridCreatedRecord {
   id: string;
   recordId: string;

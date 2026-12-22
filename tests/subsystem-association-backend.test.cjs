@@ -120,7 +120,7 @@ function fixture({ notifications = false } = {}) {
       parkcode: null, authorizationTime: null, carparkCount: 2, channelCount: 4,
     }],
   });
-  const records = [{ record_id: 'recS', fields: { '业务系统名称': '正式子系统', '通道数': 2, '软件类型': 'ACMS', '所属项目': ['recP'], '解决方案标签': ['出入口'], '演示数据': false } }];
+  const records = [{ record_id: 'recS', fields: { '业务系统名称': '正式子系统', '车位数': 100, '通道数': 2, '软件类型': 'ACMS', '所属项目': ['recP'], '解决方案标签': ['出入口'], '演示数据': false } }];
   const calls = [];
   const messages = [];
   const bot = { associationCard: async(...args) => { messages.push(args); return { message_id: 'om-subsystem' }; } };
@@ -488,14 +488,18 @@ test('Nest injects canonical reader into fields and association services; real T
     assert.equal(doc.items[0].id, 'base:recS');
   } finally { await app.close(); }
 });
-test('parking count is required and a count-only change stays frozen when the archive changes', async () => {
+test('parking counts are required and a count-only change stays frozen when the archive changes', async () => {
   const f = fixture();
-  const set = (channelCount, revision = 0) => f.service.save(ID, { revision, subsystemIds: ['base:recS'], counts: [{subsystemId:'base:recS', channelCount}] }, 'owner', false);
+  const set = (channelCount, revision = 0, parkingSpaceCount = 100) =>
+    f.service.save(ID, { revision, subsystemIds: ['base:recS'], counts: [{subsystemId:'base:recS', channelCount, parkingSpaceCount}] }, 'owner', false);
   for (const count of [null, 0, -1, 1.5]) await assert.rejects(set(count));
+  for (const spaces of [null, 0, -1, 1.5]) await assert.rejects(set(2, 0, spaces));
   await set(2);
   assert.equal((await set(3, 1)).revision, 2);
   f.records[0].fields['通道数'] = 5;
+  f.records[0].fields['车位数'] = 120;
   assert.equal((await f.fields.get(ID)).subsystems[0].channelCount, 3);
+  assert.equal((await f.fields.get(ID)).subsystems[0].parkingSpaceCount, 100);
   assert.equal((await f.service.get(ID,'owner',false)).selected[0].channelCount, 3);
 });
 test('pre-execution punch permits the first association and then freezes channel counts', async () => {
@@ -509,11 +513,14 @@ test('pre-execution punch permits the first association and then freezes channel
   assert.equal((await f.save()).revision,1);
   assert.equal((await f.service.get(ID,'owner',false)).canEdit,false);
 });
-test('automatic association waits for missing parking counts and freezes available counts', async () => {
+test('automatic association waits for missing counts and freezes available counts', async () => {
   const f = fixture();
-  f.reader.candidates = async () => ({items:[{id:'base:recS',softwareSystem:'停车收费系统',channelCount:null}]});
+  f.reader.candidates = async () => ({items:[{id:'base:recS',softwareSystem:'停车收费系统',channelCount:null,parkingSpaceCount:100}]});
   assert.equal(await f.service.autoAssociateProjectSubsystems(ID,'owner'),false);
-  f.reader.candidates = async () => ({items:[{id:'base:recS',softwareSystem:'停车收费系统',channelCount:4}]});
+  f.reader.candidates = async () => ({items:[{id:'base:recS',softwareSystem:'停车收费系统',channelCount:4,parkingSpaceCount:null}]});
+  assert.equal(await f.service.autoAssociateProjectSubsystems(ID,'owner'),false);
+  f.reader.candidates = async () => ({items:[{id:'base:recS',softwareSystem:'停车收费系统',channelCount:4,parkingSpaceCount:100}]});
   await f.service.autoAssociateProjectSubsystems(ID,'owner');
   assert.equal((await f.fields.get(ID)).subsystems[0].channelCount,4);
+  assert.equal((await f.fields.get(ID)).subsystems[0].parkingSpaceCount,100);
 });
