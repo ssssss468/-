@@ -344,8 +344,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
 
   private async canEditOperator(row: typeof ticket.$inferSelect, user: string, manager: boolean) {
     const values = readDeliveryFieldValues(row.deliveryFields);
-    if (!debugPreparationMissing(row).includes('运营/使用方') ||
-      row.ticketType !== 'delivery' || row.dispatchMode === 'none' ||
+    if (row.ticketType !== 'delivery' || row.dispatchMode === 'none' ||
       !['project', 'construction', 'debugging'].includes(row.currentNode ?? '') ||
       !operatorEditableStatuses.includes(row.status) ||
       await this.hasDebugExecutionRecord(row.id))

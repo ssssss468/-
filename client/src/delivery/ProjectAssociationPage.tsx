@@ -262,7 +262,7 @@ export default function ProjectAssociationPage() {
   const externalDebugProviderMode = q.data?.externalDebugProviderMode === true;
   const operatorRequired = q.data?.operatorRequired === true;
   const operatorEditable = (q.data?.canComplete === true && operatorRequired) || canEditOperator;
-  const showOperatorField = operatorEditable && (!detail.data?.parkingContactId || !savedOperator);
+  const showOperatorField = operatorEditable;
   const hasProject = !!(q.data?.projectId || q.data?.projectName || q.data?.projectRecordId);
   const changeMode = !!(q.data?.projectId || q.data?.projectName);
   const changeEditable = changeMode && q.data?.canChange === true;
