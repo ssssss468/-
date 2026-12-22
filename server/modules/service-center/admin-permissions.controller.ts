@@ -195,8 +195,6 @@ export class AdminPermissionsController {
     const id = roleId(role);
     if (typeof body?.id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(body.id) ||
       (body.operation !== 'add' && body.operation !== 'remove')) throw new BadRequestException('请选择飞书账号。');
-    if (id === administratorRole && body.operation === 'remove')
-      throw new BadRequestException('管理员移除请在妙搭应用角色管理中操作。');
     const request = { members: { userList: [{ userID: body.id }] } };
     if (body.operation === 'add') await this.platform.members.add(id, request);
     else await this.platform.members.remove(id, request);

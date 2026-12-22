@@ -69,7 +69,7 @@ export default function PermissionsPage() {
     try {
       await request('/' + role + '/members', undefined, { id: user.id, operation });
       await queryClient.invalidateQueries({ queryKey: ['access-members', role] });
-      setMessage(operation === 'add' ? '已授权 ' + user.name : '已移除 ' + user.name + ' 的此项权限');
+      setMessage(operation === 'add' ? '已授权 ' + user.name : '已取消 ' + user.name + ' 的授权');
       setRemoving(undefined);
       setPage(1);
     } catch (failure) {
@@ -235,10 +235,10 @@ export default function PermissionsPage() {
         members.error ? <p role="alert">{getApiErrorMessage(members.error)}</p> :
         members.data.users.length ? <ul className="permission-members">{members.data.users.map((user) =>
           <li key={user.id}><span>{user.name}{user.department && ' · ' + user.department}</span>
-            {role !== administratorRole && (removing === user.id ? <div>
+            {removing === user.id ? <div>
               <Button variant="ghost" disabled={busy} onClick={() => setRemoving(undefined)}>取消</Button>
-              <Button variant="destructive" disabled={busy} onClick={() => change(user, 'remove')}>确认移除</Button>
-            </div> : <Button variant="ghost" disabled={busy} onClick={() => setRemoving(user.id)}>移除</Button>)}
+              <Button variant="destructive" disabled={busy} onClick={() => change(user, 'remove')}>确认取消授权</Button>
+            </div> : <Button variant="ghost" disabled={busy} onClick={() => setRemoving(user.id)}>取消授权</Button>}
           </li>)}</ul> : !members.data.incomplete && <p>{page === 1 ? '当前角色暂无直接授权的账号。' : '本页暂无已授权账号。'}</p>}
       <div className="after-pagination">
         {page > 1 && <Button variant="outline" onClick={() => setPage(page - 1)}>上一页</Button>}
