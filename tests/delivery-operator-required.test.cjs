@@ -44,7 +44,7 @@ test('普通资料保存 trim 并保留2000字边界', () => {
   assert.equal(fields.editableDeliveryFieldValuesSchema.safeParse({ operatorInfo: '管'.repeat(2001) }).success, false);
 });
 
-test('普通整单保存无法覆盖调试服务商已填运营方', async () => {
+test('普通整单保存按角色字段权限控制运营方修改', async () => {
   const currentValues = fields.readDeliveryFieldValues({ ...valid.values, operatorInfo: '调试服务商已填写' });
   let updatedPatch;
   const service = new DeliveryFieldsService();
@@ -63,7 +63,11 @@ test('普通整单保存无法覆盖调试服务商已填运营方', async () =>
     }),
   };
   service.support = { writeLog: async () => undefined };
+  await assert.rejects(
+    service.save('isolated', { revision: 3, values: { ...valid.values, operatorInfo: '' } }, 'isolated-user', []),
+    /没有可编辑/,
+  );
   await service.save('isolated', { revision: 3, values: { ...valid.values, operatorInfo: '' } }, 'isolated-user');
-  assert.equal(updatedPatch.deliveryFields.operatorInfo, '调试服务商已填写');
+  assert.equal(updatedPatch.deliveryFields.operatorInfo, '');
   assert.equal(updatedPatch.deliveryRevision, 4);
 });

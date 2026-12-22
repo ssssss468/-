@@ -20,6 +20,7 @@ export type {
   ContractDeliverySource,
   DeliveryFieldValues,
   DeliveryFieldDocument,
+  DeliveryFieldOptions,
   DeliverySubsystem,
   SaveDeliveryFieldsRequest,
   CreateDeliverySubsystemRequest,
@@ -27,6 +28,15 @@ export type {
   DeliveryProjectManager,
   BriefingFileRef,
 } from './delivery-fields';
+export type {
+  DeliveryEditableField,
+  DeliveryFieldEditActor,
+} from './ticket-edit-permissions';
+export {
+  DELIVERY_EDITABLE_FIELDS,
+  DELIVERY_EDITABLE_FIELD_LABELS,
+  editableDeliveryFields,
+} from './ticket-edit-permissions';
 
 // ==================== 通用分页 ====================
 export interface PageParams {

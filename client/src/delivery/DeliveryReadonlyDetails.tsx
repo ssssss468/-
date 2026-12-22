@@ -6,8 +6,8 @@ import { Fragment, type ReactNode } from 'react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 /** Rendering only. Each caller must keep its own authorized read endpoint. */
-export default function DeliveryReadonlyDetails({ details, hideKeys = [], hideEmptyKeys = [], afterBasicInfo, allowProjectNavigation = false, projectAction }: {
-  details: Details; hideKeys?: string[]; hideEmptyKeys?: string[]; afterBasicInfo?: ReactNode; allowProjectNavigation?: boolean; projectAction?: ReactNode;
+export default function DeliveryReadonlyDetails({ details, hideKeys = [], hideEmptyKeys = [], afterBasicInfo, allowProjectNavigation = false, projectAction, documentsAction }: {
+  details: Details; hideKeys?: string[]; hideEmptyKeys?: string[]; afterBasicInfo?: ReactNode; allowProjectNavigation?: boolean; projectAction?: ReactNode; documentsAction?: ReactNode;
 }) {
   const values = new Map(details.sections.flatMap(section => section.fields.map(field => [field.key, field.value] as const)));
   const requirements = {
@@ -22,7 +22,10 @@ export default function DeliveryReadonlyDetails({ details, hideKeys = [], hideEm
           (['constructionBriefing', 'debugBriefing'].includes(field.key) && /^无需/.test(field.value))) && !field.items?.length));
       if (!fields.length) return null;
       return <Fragment key={section.key}><section className="min-w-0 space-y-4 rounded-xl border bg-background p-4 sm:p-5" data-detail-section={section.key}>
-        <h3 className="text-sm font-semibold">{section.title}</h3>
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 className="text-sm font-semibold">{section.title}</h3>
+          {section.key === 'documents' ? documentsAction : null}
+        </div>
         <dl className="grid min-w-0 gap-x-10 gap-y-5 sm:grid-cols-2">
           {fields.map(field => <div key={field.key} data-detail-field={field.label}
             className={`min-w-0 space-y-1.5${['serviceAddress', 'projectManagerName', 'subsystems'].includes(field.key) ? ' sm:col-span-2' : ''}`}>

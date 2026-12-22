@@ -640,8 +640,8 @@ export default function ProjectAssociationPage() {
                   onClick={() => void submitAssociation()}
                 >
                   {busy
-                    ? (changeMode ? '正在变更…' : '正在关联…')
-                    : changeMode ? '确认变更项目' : '确认关联并回填工单'}
+                    ? (changeMode ? '正在提交…' : '正在关联…')
+                    : changeMode ? '提交' : '确认关联并回填工单'}
                 </Button>
                 {subsystemNeedsPick && (
                   <p role="alert" className="text-sm text-amber-700">请选择关联子系统。</p>

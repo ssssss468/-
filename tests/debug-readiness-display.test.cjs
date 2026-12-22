@@ -37,6 +37,7 @@ test('approval preparation state remains distinct in PC and mobile labels, state
   assert.equal(api.getTicketStatusLabel('pending_debug_approval', 'delivery', 'debugging'), '待审批及编码回填');
   assert.equal(deriveDeliveryTicketState({ ticketType: 'delivery', currentNode: 'debugging', status: 'pending_debug_approval' }).label, '待审批及编码回填');
   assert.ok(mobileTaskProgress('debugging').includes('待审批及编码回填'));
+  assert.equal(mobileTaskProgress('debugging').includes('待施工完成后办理'), false);
   assert.equal(states.canTransition('debugging', 'pending_debug_approval', 'start'), false);
   assert.equal(states.canTransition('debugging', 'pending_debug_approval', 'approval_backfilled'), true);
   assert.equal(states.DELIVERY_NODE_TRANSITIONS.debugging.find(item => item.from === 'pending_subsystem' && item.action === 'link_subsystem').to, 'pending_debug_approval');

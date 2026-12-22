@@ -1,12 +1,24 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import type { GridCreatedRecord, GridCreateOptions } from '@shared/grid-association-create';
+import type {
+  GridCreatedRecord,
+  GridCreateOptions,
+  GridProjectAddressResolution,
+} from '@shared/grid-association-create';
 import { canReplaceGridCreationRequest } from '@shared/grid-creation-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { getApiErrorMessage } from '@/lib/api-error';
 import SubsystemCreateDialog from './legacy/pages/subsystems/SubsystemCreateDialog';
@@ -106,22 +118,61 @@ function GridProjectCreate({ ticketId, revision, projectRecordId, serviceAddress
   const [busy, setBusy] = useState(false);
   const [attempted, setAttempted] = useState(Boolean(restored));
   const [message, setMessage] = useState('');
+  const [debouncedAddress, setDebouncedAddress] = useState(() => (restored?.address || serviceAddress || '').trim());
   const submitting = useRef(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedAddress(address.trim()), 650);
+    return () => clearTimeout(timer);
+  }, [address]);
   const options = useQuery({
     queryKey: ['grid-association-create-options', ticketId, 'project'],
     queryFn: async () => (await http.get<GridCreateOptions>(`/api/delivery-migrated/project-association/${ticketId}/create-options?kind=project`)).data,
     refetchOnWindowFocus: false,
     retry: false,
   });
-  const inputClass = 'h-9 w-full rounded-md border border-input bg-background px-3 text-sm';
+  const location = useQuery({
+    queryKey: ['grid-association-address', ticketId, debouncedAddress],
+    queryFn: async () => (await http.get<GridProjectAddressResolution>(
+      `/api/delivery-migrated/project-association/${ticketId}/resolve-project-address`,
+      { params: { address: debouncedAddress } },
+    )).data,
+    enabled: debouncedAddress.length >= 5,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const current = debouncedAddress === address.trim() && location.data?.address === address.trim();
+  const locationReady = current && Boolean(location.data?.inGrid) && !location.isError;
+  const dealer = owner === '服务商负责';
+  const valid = Boolean(name.trim() && locationReady && (!dealer || (provider && person)));
+  const addressResult = (): string => {
+    if (address.trim().length < 5) return '请补全城市、区县、街道门牌或具体项目地点';
+    if (debouncedAddress !== address.trim() || location.isFetching) return '正在识别地址与网格';
+    if (location.isError) return getApiErrorMessage(location.error, '地址识别失败，请稍后重试');
+    if (current && location.data) {
+      const region = [location.data.province, location.data.city, location.data.district, location.data.town]
+        .filter(Boolean).join(' / ');
+      return [
+        region,
+        location.data.gridName || location.data.issue || '',
+        location.data.inGrid ? '' : '（不在本人负责网格内）',
+      ].filter(Boolean).join(' · ');
+    }
+    return '省市区与服务网格根据地址自动识别';
+  };
   const save = async () => {
     if (submitting.current) return;
-    if (!name.trim() || !address.trim()) {
+    if (!name.trim() || address.trim().length < 5) {
       setMessage('请填写项目名称和详细地址');
       return;
     }
-    if (owner === '服务商负责' && (!provider || !person)) {
-      setMessage('请选择负责售后的经销商和接单负责人');
+    if (!locationReady) {
+      setMessage(current && location.data && !location.data.inGrid
+        ? '新项目地址必须属于本人负责的网格'
+        : '请等待地址识别完成并确认服务网格');
+      return;
+    }
+    if (dealer && (!provider || !person)) {
+      setMessage('请选择负责售后的经销商和售后接单负责人');
       return;
     }
     submitting.current = true;
@@ -165,7 +216,7 @@ function GridProjectCreate({ ticketId, revision, projectRecordId, serviceAddress
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
       <DialogHeader>
         <DialogTitle>新建正式项目</DialogTitle>
-        <DialogDescription>创建后自动选中正式档案，提交时保存工单关联。</DialogDescription>
+        <DialogDescription>与项目列表新建项目一致，创建后自动选中正式档案，提交时保存工单关联。</DialogDescription>
       </DialogHeader>
       <div className="space-y-4">
         {options.isError && <div role="alert" className="space-y-2 text-sm">
@@ -173,38 +224,82 @@ function GridProjectCreate({ ticketId, revision, projectRecordId, serviceAddress
           <Button variant="outline" onClick={() => void options.refetch()}>重试读取创建资料</Button>
         </div>}
         <div className="space-y-1">
-          <Label htmlFor="grid-create-name">项目名称 *</Label>
-          <Input id="grid-create-name" value={name} maxLength={200} disabled={locked} onChange={event => setName(event.target.value)} />
+          <Label htmlFor="grid-create-name">项目名称<span className="text-destructive"> *</span></Label>
+          <Input id="grid-create-name" value={name} maxLength={200} disabled={locked} placeholder="填写项目名称" onChange={event => setName(event.target.value)} />
         </div>
-        <div className="space-y-1"><Label htmlFor="grid-create-address">详细地址 *</Label>
-          <Textarea id="grid-create-address" value={address} maxLength={200} disabled={locked} onChange={event => setAddress(event.target.value)} />
-          <p className="text-xs text-muted-foreground">保存时自动识别地址与网格，仅允许本单网格范围。</p>
+        <div className="space-y-1">
+          <Label htmlFor="grid-create-address">详细地址<span className="text-destructive"> *</span></Label>
+          <Textarea id="grid-create-address" rows={2} value={address} maxLength={200} disabled={locked}
+            placeholder="填写城市、区县、镇街及门牌号或具体项目地点" onChange={event => setAddress(event.target.value)} />
+          <p aria-live="polite" className={`text-xs ${location.isError || (current && location.data && !location.data.inGrid) ? 'text-destructive' : 'text-muted-foreground'}`}>
+            {addressResult()}
+          </p>
         </div>
-        <div className="space-y-1"><Label htmlFor="grid-create-owner">售后责任归属 *</Label>
-          <select id="grid-create-owner" className={inputClass} value={owner} disabled={locked} onChange={event => {
-            setOwner(event.target.value as typeof owner); setProvider(''); setPerson('');
-          }}><option value="我方网格负责">总部负责</option><option value="服务商负责">经销商负责</option></select>
-        </div>
-        {owner === '服务商负责' && <div className="space-y-1"><Label htmlFor="grid-create-provider">负责售后的经销商 *</Label>
-          <select id="grid-create-provider" className={inputClass} value={provider} disabled={locked || !options.data} onChange={event => {
-            setProvider(event.target.value); setPerson('');
-          }}><option value="">请选择经销商</option>{options.data?.providers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">售后责任归属<span className="text-destructive"> *</span></legend>
+          <RadioGroup value={owner} aria-label="售后责任归属" className="flex flex-wrap gap-4" disabled={locked}
+            onValueChange={value => {
+              if (value !== '我方网格负责' && value !== '服务商负责') return;
+              setOwner(value);
+              setProvider('');
+              setPerson('');
+            }}>
+            <div className="flex items-center gap-2">
+              <RadioGroupItem value="我方网格负责" id="grid-create-owner-hq" disabled={locked} />
+              <Label htmlFor="grid-create-owner-hq">总部</Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <RadioGroupItem value="服务商负责" id="grid-create-owner-dealer" disabled={locked} />
+              <Label htmlFor="grid-create-owner-dealer">经销商</Label>
+            </div>
+          </RadioGroup>
+        </fieldset>
+        {dealer ? <div className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="grid-create-provider">经销商<span className="text-destructive"> *</span></Label>
+            <Select value={provider || undefined} disabled={locked || !options.data}
+              onValueChange={value => { setProvider(value); setPerson(''); }}>
+              <SelectTrigger id="grid-create-provider" aria-label="经销商">
+                <SelectValue placeholder="选择售后经销商" />
+              </SelectTrigger>
+              <SelectContent>
+                {options.data?.providers.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="grid-create-dealer-person">售后接单负责人<span className="text-destructive"> *</span></Label>
+            <Select value={person || undefined} disabled={locked || !options.data || !provider} onValueChange={setPerson}>
+              <SelectTrigger id="grid-create-dealer-person" aria-label="售后接单负责人">
+                <SelectValue placeholder="选择经销商售后接单负责人" />
+              </SelectTrigger>
+              <SelectContent>
+                {options.data?.staff.filter(item => item.providerIds.includes(provider))
+                  .map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </div> : <div className="space-y-1">
+          <Label htmlFor="grid-create-person">项目指定接单人（选填）</Label>
+          <Select value={person || undefined} disabled={locked || !options.data} onValueChange={setPerson}>
+            <SelectTrigger id="grid-create-person" aria-label="项目指定接单人">
+              <SelectValue placeholder="跟随默认负责人" />
+            </SelectTrigger>
+            <SelectContent>
+              {options.data?.staff.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </div>}
-        <div className="space-y-1"><Label htmlFor="grid-create-person">项目指定接单负责人{owner === '服务商负责' ? ' *' : '（选填）'}</Label>
-          <select id="grid-create-person" className={inputClass} value={person} disabled={locked || !options.data} onChange={event => setPerson(event.target.value)}>
-            <option value="">跟随默认负责人</option>{options.data?.staff.filter(item => owner !== '服务商负责' || item.providerIds.includes(provider))
-              .map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-        </div>
-        <div className="space-y-1"><Label htmlFor="grid-create-remark">备注（选填）</Label>
-          <Textarea id="grid-create-remark" value={remark} maxLength={2000} disabled={locked} onChange={event => setRemark(event.target.value)} />
-        </div>
+        <details className="rounded-md border p-3">
+          <summary className="cursor-pointer text-sm font-medium">备注</summary>
+          <Textarea aria-label="项目备注" rows={2} className="mt-2" value={remark} maxLength={2000} disabled={locked} onChange={event => setRemark(event.target.value)} />
+        </details>
         {attempted && !busy && <p className="text-xs text-muted-foreground">已发起创建，请求及表单已保留，关闭或刷新后会继续恢复同一次请求。可用相同内容重试恢复结果；如需改资料，请先核实本次创建结果。</p>}
         {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onCancel} disabled={busy}>{attempted ? '关闭并保留已创建档案' : '取消'}</Button>
-        <Button onClick={() => void save()} disabled={busy || !options.data}>
+        <Button onClick={() => void save()} disabled={busy || !valid}>
           {busy ? '正在创建…' : attempted ? '重试并恢复创建结果' : '创建并选择'}</Button>
       </DialogFooter>
     </DialogContent>

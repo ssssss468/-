@@ -1,7 +1,7 @@
 import { Body, Controller, ForbiddenException, Get, Header, Inject, Param, Post, Put, Req, Query } from '@nestjs/common';
 import { CanRole, DRIZZLE_DATABASE, NeedLogin, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
-import type { DeliveryFieldDocument, DeliverySubsystem } from '@shared/delivery-source/api.interface';
+import type { DeliveryFieldDocument, DeliveryFieldValues, DeliverySubsystem } from '@shared/delivery-source/api.interface';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { DeliverySurveyApprovalService } from '../../../survey-approval.service';
 import { ErpContractService } from '../../../erp-contract.service';
@@ -13,7 +13,8 @@ import { ticket } from '../../database/schema';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { isExternalDebugTicketById } from './external-debug-ticket';
 import { deliveryProviderButtons } from '@shared/delivery-source/ticket-actions';
-import { assertCanCreateDeliveryTicket } from './ticket-create-access';
+import { editableDeliveryFields, type DeliveryEditableField } from '@shared/delivery-source/ticket-edit-permissions';
+import { assertCanCreateDeliveryTicket, INTERNAL_STAFF_TYPES } from './ticket-create-access';
 
 @Controller(['api/delivery-migrated/delivery', 'openapi/employee/delivery-migrated/delivery'])
 @NeedLogin()
@@ -106,7 +107,54 @@ export class DeliveryFieldsController {
       ? await this.surveyApprovals.safeForContract(row.contractId)
       : null;
     const doc = await this.fields.get(id, { approval: surveyApproval });
-    return { ...doc, availableActions: actions };
+    const editableFields = await this.editableFieldsFor(id, req, doc.values, row);
+    return { ...doc, availableActions: actions, editableFields };
+  }
+
+  private async editableFieldsFor(
+    id: string,
+    req: Request,
+    values: DeliveryFieldValues,
+    row: {
+      ticketType: string;
+      needConstruction: boolean | null;
+      dispatchMode: string | null;
+      currentNode: string | null;
+      status: string;
+      projectId: string | null;
+      deliveryFields: unknown;
+    },
+  ): Promise<DeliveryEditableField[]> {
+    if (row.ticketType !== 'delivery') return [];
+    const staffId = await this.permission.resolveStaffIdByUserId(req.userContext.userId);
+    const roles = req.userContext.roles;
+    const manager = !!roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
+    const perms = await this.permission.permissionsForStaff(staffId, roles);
+    const staffType = staffId ? await this.permission.staffType(staffId) : null;
+    const internal = !!staffType && INTERNAL_STAFF_TYPES.has(staffType);
+    const externalDebugging = await isExternalDebugTicketById(this.db, id);
+    return editableDeliveryFields({
+      manager,
+      internal,
+      staffId,
+      permissions: perms,
+      projectManagerStaffId: values.projectManagerStaffId,
+      constructionStaffId: values.constructionStaffId,
+      debugStaffId: values.debugStaffId,
+      assistDebugStaffId: values.assistDebugStaffId,
+      needConstruction: row.needConstruction ?? null,
+      dispatchMode: row.dispatchMode ?? null,
+      externalDebugging,
+      ticket: {
+        ticketType: row.ticketType,
+        needConstruction: row.needConstruction,
+        dispatchMode: row.dispatchMode,
+        currentNode: row.currentNode,
+        status: row.status,
+        projectId: row.projectId,
+        deliveryFields: row.deliveryFields,
+      },
+    });
   }
 
   private async actionsFor(id: string, req: Request): Promise<string[]> {
@@ -175,9 +223,14 @@ export class DeliveryFieldsController {
   }
 
   @Put('tickets/:id/fields')
-  @CanRole(['aiservice_admin','delivery_manager'])
   save(@Param('id') id: string, @Body() body: SaveDeliveryFieldsDto, @Req() req: Request) {
-    return this.fields.save(id, body, req.userContext.userId);
+    return this.fields.save(id, body, req.userContext.userId, req.userContext.roles ?? []);
+  }
+
+  @Get('tickets/:id/field-options')
+  @Header('Cache-Control', 'private, no-store')
+  fieldOptions(@Param('id') id: string, @Req() req: Request) {
+    return this.fields.fieldOptions(id, req.userContext.userId, req.userContext.roles ?? []);
   }
 
   @Put('tickets/:id/construction-provider')

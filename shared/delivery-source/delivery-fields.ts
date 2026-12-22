@@ -402,8 +402,14 @@ export interface DeliveryFieldDocument {
   };
   /** PC detail action visibility calculated by the backend for the current operator. */
   availableActions?: string[];
+  /** 当前操作人按角色权限可编辑的字段；缺省表示无可编辑字段。 */
+  editableFields?: import('./ticket-edit-permissions').DeliveryEditableField[];
   subsystems: DeliverySubsystem[];
   missingFields: string[];
+}
+
+export interface DeliveryFieldOptions {
+  staff: { id: string; name: string }[];
 }
 
 export interface SaveDeliveryFieldsRequest {

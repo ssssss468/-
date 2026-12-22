@@ -56,9 +56,16 @@ export class GridAssociationCreateService {
       throw new ForbiddenException('调试已经开始，不能继续新建关联档案');
     if (revision !== undefined && (row.deliveryRevision ?? 0) !== revision)
       throw new ConflictException('工单已更新，请刷新后重试；已创建档案仍会保留');
-    const gridIds = await this.association.gridReferences(id, user, roles);
+    const gridIds = (await this.association.scopeGridReferences(id, user, roles)) ??
+      await this.association.gridReferences(id, user, roles);
     if (!gridIds.length) throw new ConflictException('未读取到本人管理的正式网格');
     return { row, gridIds };
+  }
+
+  async resolveProjectAddress(id: string, address: string, user: string, roles: string[]) {
+    const { gridIds } = await this.scope(id, user, roles);
+    const resolved = await this.projectSetup.resolve(String(address ?? '').trim(), false);
+    return { ...resolved, inGrid: Boolean(resolved.gridId && gridIds.includes(resolved.gridId)) };
   }
 
   private async tableFields(kind: Kind) {

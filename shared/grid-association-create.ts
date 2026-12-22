@@ -1,5 +1,10 @@
 import { z } from 'zod';
 import { createSubsystemBaseSchema, normalizeSubsystemCounts, type SubsystemCreateResult } from './subsystem-management';
+import type { ProjectAddressResolution } from './project-creation';
+
+export interface GridProjectAddressResolution extends ProjectAddressResolution {
+  inGrid: boolean;
+}
 
 const reference = z.string().regex(/^rec[a-zA-Z0-9]+$/, '请选择正式档案');
 const baseRequest = {

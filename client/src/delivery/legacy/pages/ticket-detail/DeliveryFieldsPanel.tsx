@@ -4,6 +4,7 @@ import DeliveryReadonlyFields from '../../../DeliveryReadonlyFields';
 import { debugModeLabel } from '@shared/delivery-source/debug-mode';
 import { deliveryRequirementVisibility } from '@shared/delivery-source/requirement-visibility';
 import { useEffect, useRef, useState } from 'react';
+import dayjs from 'dayjs';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,15 +17,18 @@ import {
   ACCEPTANCE_REQUIREMENT_LABELS,
   deliveryFieldValuesSchema,
   editableDeliveryFieldValuesSchema,
+  type DeliveryEditableField,
   type DeliveryFieldDocument,
   type DeliveryFieldValues,
   type DeliveryProjectManager,
   type TicketDetail,
 } from '@shared/delivery-source/api.interface';
 import {
+  getDeliveryFieldOptions,
   getDeliveryFields,
   saveDeliveryFields,
 } from '@client/src/delivery/legacy/api/delivery-fields';
+import { formatDateTime } from '@client/src/delivery/legacy/pages/tickets/format';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import {
@@ -55,6 +59,7 @@ import { UserDisplay } from '@client/src/delivery/legacy/components/business-ui/
 import DeliveryLocationPicker, { type PickedLocation } from './DeliveryLocationPicker';
 import DeliveryProviderTransferFields from './DeliveryProviderTransferFields';
 import DeliveryArchivePicker from '../../../DeliveryArchivePicker';
+import SubsystemAssociationDialog from './SubsystemAssociationDialog';
 
 interface ResolvedAddress {
   province: string;
@@ -67,9 +72,6 @@ interface ResolvedAddress {
 }
 
 type FormInput = z.input<typeof deliveryFieldValuesSchema>;
-type TextName =
-  | 'parkingContact'
-  | 'parkingContactPhone';
 const PROJECT_ASSOCIATION_STATUSES = new Set([
   'pending_project',
   'pending_dispatch',
@@ -127,9 +129,13 @@ function DeliveryFieldsForm({
 }) {
   const cache = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  const editable = new Set<DeliveryEditableField>(document.editableFields ?? []);
+  const canEdit = (field: DeliveryEditableField): boolean => editable.has(field);
+  const hasEditable = editable.size > 0;
   const [editing, setEditing] = useState(
     () => initiallyEditing || searchParams.get('edit') === '1',
   );
+  const [subsystemDialogOpen, setSubsystemDialogOpen] = useState(false);
   useEffect(() => {
     if (searchParams.get('edit') !== '1') return;
     setEditing(true);
@@ -233,9 +239,19 @@ function DeliveryFieldsForm({
       url: '/api/delivery-migrated/delivery/project-manager', method: 'GET',
       params: { province: region[0], city: region[1], district: region[2], town: region[3] },
     })).data,
-    enabled: editing && addressEdited && !!resolved && region.slice(0, 3).every(Boolean),
+    enabled: editing && canEdit('serviceAddress') && addressEdited && !!resolved && region.slice(0, 3).every(Boolean),
     retry: false,
   });
+  const staffOptions = useQuery({
+    queryKey: ['delivery-field-options', ticket.id],
+    queryFn: () => getDeliveryFieldOptions(ticket.id),
+    enabled: editing && canEdit('projectManagerStaffId'),
+    retry: false,
+  });
+  useEffect(() => {
+    const matchedId = manager.data?.staffId;
+    if (addressEdited && matchedId) form.setValue('projectManagerStaffId', matchedId, { shouldDirty: true });
+  }, [addressEdited, manager.data?.staffId, form]);
   useEffect(
     () => () => {
       if (resolveTimer.current) clearTimeout(resolveTimer.current);
@@ -258,28 +274,6 @@ function DeliveryFieldsForm({
     },
     onError: (error: unknown) => toast.error(getErrorMessage(error, '字段保存失败，请重试')),
   });
-  const input = (name: TextName, label: string, required = true) =>
-    !editing ? (
-      <ReadField key={name} label={label} value={document.values[name]} />
-    ) : (
-      <FormField
-        key={name}
-        control={form.control}
-        name={name}
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>
-              {label}
-              {required ? ' *' : ''}
-            </FormLabel>
-            <FormControl>
-              <Input {...field} value={field.value ?? ''} />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
-    );
   const req = [
     document.needConstruction === null ? '—' : document.needConstruction ? '需施工' : '无需施工',
     debugModeLabel(document.debugMode) || '—',
@@ -290,13 +284,19 @@ function DeliveryFieldsForm({
   const visible = deliveryRequirementVisibility(document);
   const constructionBriefings = resolveConstructionBriefingFiles(document.values);
   const debugBriefings = resolveDebugBriefingFiles(document.values);
-  if (!editing) return <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo} allowProjectNavigation hideKeys={['ticketNo', 'title', 'createdAt', 'status', 'currentNode', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName']} projectAction={(
+  if (!editing) return <>
+    <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo} allowProjectNavigation hideKeys={['ticketNo', 'title', 'createdAt', 'status', 'currentNode', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName']} projectAction={(
     <Button asChild size="sm" variant="outline"><Link to={'/delivery/associate/' + ticket.id}>{document.projectId ? '变更项目' : '关联项目'}</Link></Button>
-  )} />;
+  )} documentsAction={(
+    <Button type="button" size="sm" variant="outline" onClick={() => setSubsystemDialogOpen(true)}>关联子系统</Button>
+  )} />
+    {subsystemDialogOpen && <SubsystemAssociationDialog ticketId={ticket.id} onClose={() => setSubsystemDialogOpen(false)} />}
+  </>;
   return (
     <>
       <Form {...form}>
         <form className="grid gap-5" onSubmit={form.handleSubmit((values) => {
+          if (!hasEditable) return;
           if (addressEdited && (!resolved || resolving || manager.isFetching || !manager.data?.staffId)) {
             form.setError('serviceAddress', { message: resolving ? '正在识别服务地址…' :
               resolveError || (manager.isFetching ? '正在匹配项目负责人…' :
@@ -305,6 +305,11 @@ function DeliveryFieldsForm({
           }
           save.mutate(values);
         })}>
+          {!hasEditable && (
+            <p role="status" className="text-sm text-muted-foreground">
+              当前角色没有可编辑的工单字段。
+            </p>
+          )}
           <Card className="shadow-none">
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 p-5">
               <CardTitle className="text-sm">基础信息</CardTitle>
@@ -326,7 +331,7 @@ function DeliveryFieldsForm({
                 }
               />
               <ReadField label="销售合同 *" value={document.contractNo} />
-              {editing ? (
+              {canEdit('serviceLevel') ? (
                 <FormField
                   control={form.control}
                   name="serviceLevel"
@@ -362,23 +367,76 @@ function DeliveryFieldsForm({
               <ReadField label="施工要求 *" value={req[0]} />
               <ReadField label="调试要求 *" value={req[1]} />
               <ReadField label="验收要求 *" value={req[2]} />
-              {visible.construction && <ReadField
-                label="施工清单"
-                value={
-                  document.values.constructionChecklistUrl ? (
-                    <UniversalLink
-                      className="break-all text-primary hover:underline"
-                      to={document.values.constructionChecklistUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      点击查看文档
-                    </UniversalLink>
-                  ) : (
-                    '待服务商确认页填写后自动回填'
-                  )
-                }
-              />}
+              {visible.construction && (['plannedConstructionStart', 'plannedConstructionEnd'] as const).map((name) => {
+                const label = name === 'plannedConstructionStart' ? '预期施工开始时间' : '预期施工结束时间';
+                return canEdit(name) ? (
+                  <FormField
+                    key={name}
+                    control={form.control}
+                    name={name}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{label}</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="datetime-local"
+                            aria-label={label}
+                            value={field.value ? dayjs(field.value).format('YYYY-MM-DDTHH:mm') : ''}
+                            onChange={(event) =>
+                              field.onChange(event.target.value ? dayjs(event.target.value).toISOString() : '')
+                            }
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ) : (
+                  <ReadField
+                    key={name}
+                    label={label}
+                    value={document.values[name] ? formatDateTime(document.values[name]) : null}
+                  />
+                );
+              })}
+              {visible.construction && (canEdit('constructionChecklistUrl') ? (
+                <FormField
+                  control={form.control}
+                  name="constructionChecklistUrl"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>施工清单</FormLabel>
+                      <FormControl>
+                        <Input
+                          aria-label="施工清单"
+                          placeholder="请填写 http(s) 文档链接"
+                          value={field.value ?? ''}
+                          onChange={field.onChange}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : (
+                <ReadField
+                  label="施工清单"
+                  value={
+                    document.values.constructionChecklistUrl ? (
+                      <UniversalLink
+                        className="break-all text-primary hover:underline"
+                        to={document.values.constructionChecklistUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        点击查看文档
+                      </UniversalLink>
+                    ) : (
+                      '待服务商确认页填写后自动回填'
+                    )
+                  }
+                />
+              ))}
               {visible.construction && <ReadField
                 label="施工交底资料"
                 value={constructionBriefings.length
@@ -435,8 +493,8 @@ function DeliveryFieldsForm({
             </CardHeader>
             <CardContent className="grid gap-x-10 gap-y-6 p-5 pt-0 sm:grid-cols-2">
               <div className="space-y-3 sm:col-span-2">
-                <p className="text-sm font-medium">服务地址{editing ? ' *' : ''}</p>
-                {editing ? (
+                <p className="text-sm font-medium">服务地址{canEdit('serviceAddress') ? ' *' : ''}</p>
+                {canEdit('serviceAddress') ? (
                   <FormField
                     control={form.control}
                     name="serviceAddress"
@@ -493,16 +551,61 @@ function DeliveryFieldsForm({
                     value={document.values.serviceAddress}
                   />
                 )}
-                <ReadField label="项目负责人 *" value={
-                  editing && addressEdited
-                    ? !resolved ? '待地址识别' : manager.isFetching ? '正在匹配…' :
-                      manager.isError ? getErrorMessage(manager.error, '服务网格匹配失败') :
-                      manager.data?.staffName || '尚未匹配到服务网格的网格员'
-                    : document.projectManagerName
-                } />
+                {canEdit('projectManagerStaffId') ? (
+                  <FormField
+                    control={form.control}
+                    name="projectManagerStaffId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>项目负责人 *</FormLabel>
+                        <Select
+                          value={field.value || undefined}
+                          onValueChange={field.onChange}
+                          disabled={save.isPending || addressEdited || staffOptions.isLoading}
+                        >
+                          <FormControl>
+                            <SelectTrigger aria-label="项目负责人">
+                              <SelectValue placeholder={staffOptions.isLoading ? '正在读取人员…' : '请选择项目负责人'} />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {(staffOptions.data?.staff ?? []).map((person) => (
+                              <SelectItem key={person.id} value={person.id}>
+                                {person.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {staffOptions.isError && (
+                          <p role="alert" className="text-xs text-destructive">
+                            {getErrorMessage(staffOptions.error, '人员选项读取失败')}
+                          </p>
+                        )}
+                        {addressEdited && (
+                          <p className="text-xs text-muted-foreground">
+                            {manager.isFetching
+                              ? '正在匹配项目负责人…'
+                              : manager.isError
+                                ? getErrorMessage(manager.error, '服务网格匹配失败')
+                                : '按服务地址自动匹配网格负责人'}
+                          </p>
+                        )}
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                ) : (
+                  <ReadField label="项目负责人 *" value={
+                    editing && addressEdited
+                      ? !resolved ? '待地址识别' : manager.isFetching ? '正在匹配…' :
+                        manager.isError ? getErrorMessage(manager.error, '服务网格匹配失败') :
+                        manager.data?.staffName || '尚未匹配到服务网格的网格员'
+                      : document.projectManagerName
+                  } />
+                )}
                 {editing ? (
                   <div className="space-y-2">
-                    <p className="text-sm font-medium">经纬度 *</p>
+                    <p className="text-sm font-medium">经纬度{canEdit('serviceAddress') ? ' *' : ''}</p>
                     <Input
                       readOnly
                       aria-label="经纬度"
@@ -527,20 +630,41 @@ function DeliveryFieldsForm({
                   />
                 )}
               </div>
-              <ReadField label="运营/使用方" value={document.values.operatorInfo || (
-                ticket.dispatchMode === 'none' ? '无需填写' : (
-                  <>
-                    待调试服务商填写
-                    <Link
-                      className="ml-2 text-primary hover:underline"
-                      to={'/delivery/associate/' + ticket.id}
-                    >
-                      去关联
-                    </Link>
-                  </>
-                )
-              )} />
-              {editing ? (
+              {canEdit('operatorInfo') ? (
+                <FormField
+                  control={form.control}
+                  name="operatorInfo"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>运营/使用方</FormLabel>
+                      <DeliveryArchivePicker
+                        kind="parties"
+                        ariaLabel="运营/使用方"
+                        placeholder="请选择运营/使用方"
+                        value={field.value ?? ''}
+                        disabled={save.isPending}
+                        onSelect={(item) => field.onChange(item.name)}
+                      />
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : (
+                <ReadField label="运营/使用方" value={document.values.operatorInfo || (
+                  ticket.dispatchMode === 'none' ? '无需填写' : (
+                    <>
+                      待调试服务商填写
+                      <Link
+                        className="ml-2 text-primary hover:underline"
+                        to={'/delivery/associate/' + ticket.id}
+                      >
+                        去关联
+                      </Link>
+                    </>
+                  )
+                )} />
+              )}
+              {canEdit('parkingContact') ? (
                 <FormField
                   control={form.control}
                   name="parkingContact"
@@ -578,7 +702,23 @@ function DeliveryFieldsForm({
               ) : (
                 <ReadField label="现场联系人" value={document.values.parkingContact} />
               )}
-              {input('parkingContactPhone', '现场联系人联系方式')}
+              {canEdit('parkingContactPhone') ? (
+                <FormField
+                  control={form.control}
+                  name="parkingContactPhone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>现场联系人联系方式 *</FormLabel>
+                      <FormControl>
+                        <Input aria-label="现场联系人联系方式" {...field} value={field.value ?? ''} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : (
+                <ReadField label="现场联系人联系方式" value={document.values.parkingContactPhone} />
+              )}
             </CardContent>
           </Card>
           {editing ? (
@@ -607,7 +747,7 @@ function DeliveryFieldsForm({
               >
                 取消
               </Button>
-              <Button type="submit" disabled={save.isPending}>
+              <Button type="submit" disabled={save.isPending || !hasEditable}>
                 保存工单信息
               </Button>
             </div>

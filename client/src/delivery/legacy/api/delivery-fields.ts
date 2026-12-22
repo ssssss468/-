@@ -3,6 +3,7 @@ import type {
   ContractDeliverySource,
   CreateDeliverySubsystemRequest,
   DeliveryFieldDocument,
+  DeliveryFieldOptions,
   DeliverySubsystem,
   SaveDeliveryFieldsRequest,
 } from '@shared/delivery-source/api.interface';
@@ -10,6 +11,13 @@ import type {
 export async function getDeliveryFields(ticketId: string): Promise<DeliveryFieldDocument> {
   const response = await axiosForBackend<DeliveryFieldDocument>({
     url: `/api/delivery-migrated/delivery/tickets/${ticketId}/fields`, method: 'GET',
+  });
+  return response.data;
+}
+
+export async function getDeliveryFieldOptions(ticketId: string): Promise<DeliveryFieldOptions> {
+  const response = await axiosForBackend<DeliveryFieldOptions>({
+    url: `/api/delivery-migrated/delivery/tickets/${ticketId}/field-options`, method: 'GET',
   });
   return response.data;
 }

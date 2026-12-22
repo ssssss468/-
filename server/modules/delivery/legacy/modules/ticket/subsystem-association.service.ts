@@ -111,7 +111,7 @@ export class SubsystemAssociationService {
       item.channelCount = snapshot?.channelCount ?? null;
       item.parkingSpaceCount = snapshot?.parkingSpaceCount ?? item.parkingSpaceCount ?? null;
     }
-    return { ticketId: id, revision: row.deliveryRevision ?? 0, canEdit: !lockedReason, lockedReason, selected, items: page.items, hasMore: page.hasMore, nextCursor: page.nextCursor };
+    return { ticketId: id, revision: row.deliveryRevision ?? 0, projectRecordId: mapped, canEdit: !lockedReason, lockedReason, selected, items: page.items, hasMore: page.hasMore, nextCursor: page.nextCursor };
   }
   async validateProjectRecordSelection(
     ids: string[], projectRecordId: string, projectId: string, address: string | null,
@@ -182,6 +182,7 @@ export class SubsystemAssociationService {
     // This snapshot contains all external reads. No fallible Base request is made after commit.
     const response: SubsystemAssociationDocument = {
       ticketId: id, revision: body.revision, canEdit: true, lockedReason: '',
+      projectRecordId: this.reader.projectReference(context.project, false),
       selected, items: page.items, hasMore: page.hasMore, nextCursor: page.nextCursor,
     };
     await this.db.transaction(async tx => {
