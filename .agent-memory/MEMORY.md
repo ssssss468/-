@@ -154,3 +154,9 @@
 - 现象：转派弹窗选得到 Base 启用联系人（如粤智建/江泽二），提交却报「请选择启用中的施工服务商」
 - 根因：下拉选项来自 Base 服务商档案（准入=通过）+ 服务商联系人（角色状态=启用），但 transferConstruction 只查 PG dly_staff 且要求 status=active，Base 联系人未物化到 PG 即被拒
 - 修复：抽出 ProviderContactDirectoryService（provider-assignment.service.ts 原方法，ProviderAssignmentService 保留转发），DeliveryFieldsService 注入 providerContacts；转派先 resolveExternalStaff（Base 联系人校验）再 materializeExternalStaff 物化到 PG dly_staff（staffNo=BASE-<联系人record_id>）后回填 constructionStaffId/handlerStaffId；TicketModule 注册新 service
+
+## 工单物料清单取 ERP 销售合同合同明细（2026-12-22）
+
+- 来源：金蝶 CRM_Contract 的合同明细分录 FCRMContractEntry；ExecuteBillQuery FieldKeys 直接写 `FID,FRowType,FMaterialId.FNumber,FMaterialId.FName,FMaterialId.FSpecification,FQty`（勿加实体前缀，会报「元数据中标识为 FCRMContractEntry 的字段不存在」）
+- 字段映射：FRowType 枚举 Standard/Parent/Son/Service → 标准产品/套件父项/套件子项/服务；materialRows 行保留 serviceMaterialCode（物料编码）与 materialList（物料名称）兼容旧校验，新增 productType/specification/quantity
+- 落库：erp-contract.service.ensureLocal 写合同 delivery_source.materialRows 且 materialOrderNo=''；delivery-fields.service 读取时入单快照无物料则回退合同行快照并忽略订单号匹配；旧工单需重新 ensure 同合同一次才会显示物料

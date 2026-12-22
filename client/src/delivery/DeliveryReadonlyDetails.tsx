@@ -42,10 +42,13 @@ export default function DeliveryReadonlyDetails({ details, hideKeys = [], hideEm
     <section className="min-w-0 space-y-3 rounded-xl border bg-background p-4 sm:p-5" data-detail-section="materials">
       <h3 className="text-sm font-semibold">物料清单</h3>
       {details.materialRows.length ? <div className="overflow-x-auto"><table className="w-full table-fixed text-left text-sm">
-        <thead><tr><th className="w-1/3 p-2 font-medium">服务物料编码</th><th className="p-2 font-medium">物料清单</th></tr></thead>
+        <thead><tr><th className="w-24 p-2 font-medium">产品类型</th><th className="w-40 p-2 font-medium">物料编码</th><th className="p-2 font-medium">物料名称</th><th className="w-32 p-2 font-medium">规格型号</th><th className="w-20 p-2 font-medium">销售数量</th></tr></thead>
         <tbody>{details.materialRows.map((row, i) => <tr key={i} className="border-t">
+          <td className="whitespace-pre-wrap break-words p-2 [overflow-wrap:anywhere]">{row.productType || '—'}</td>
           <td className="whitespace-pre-wrap break-words p-2 [overflow-wrap:anywhere]">{row.serviceMaterialCode || '—'}</td>
           <td className="whitespace-pre-wrap break-words p-2 [overflow-wrap:anywhere]">{row.materialList || '—'}</td>
+          <td className="whitespace-pre-wrap break-words p-2 [overflow-wrap:anywhere]">{row.specification || '—'}</td>
+          <td className="whitespace-pre-wrap break-words p-2 [overflow-wrap:anywhere]">{row.quantity === null || row.quantity === undefined ? '—' : row.quantity}</td>
         </tr>)}</tbody>
       </table></div> : <p className="text-sm text-muted-foreground">—</p>}
     </section>

@@ -31,7 +31,7 @@ export interface MobileWorkInfo {
   contractName?: string | null;
   salesName?: string | null;
   salesUserId?: string | null;
-  materialRows?: { serviceMaterialCode: string; materialList: string }[];
+  materialRows?: DeliveryReadonlyDetails['materialRows'];
   longitude?: number | null;
   latitude?: number | null;
   operatorInfo?: string | null;

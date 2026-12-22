@@ -43,8 +43,16 @@ export const contractDeliverySourceSchema = z
       .array(
         z
           .object({
+            /** ERP 合同明细物料编码；旧结构沿用此字段名。 */
             serviceMaterialCode: z.string().trim().max(100).default(''),
+            /** ERP 合同明细物料名称；旧结构沿用此字段名。 */
             materialList: z.string().trim().min(1).max(4000),
+            /** ERP 合同明细产品类型（服务/标准产品/套件父项/套件子项）。 */
+            productType: z.string().trim().max(50).default(''),
+            /** ERP 合同明细规格型号。 */
+            specification: z.string().trim().max(200).default(''),
+            /** ERP 合同明细销售数量。 */
+            quantity: z.number().finite().nullable().default(null),
           })
           .strict(),
       )

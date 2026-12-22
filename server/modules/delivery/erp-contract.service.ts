@@ -18,10 +18,28 @@ import { ERP_CONTRACT_APPROVED_STATUS, erpContractStatusRejectMessage } from '@s
 export const CONTRACT_K3CLOUD_SOURCE = {
   formId: 'CRM_Contract',
   assistantFormId: 'BOS_ASSISTANTDATA_DETAIL',
+  /** 合同信息分录（合同明细）字段实体。 */
+  entryKey: 'FCRMContractEntry',
   /** 合同号前缀 + 已审核状态过滤 */
   docNoPrefix: 'AKE',
   approvedStatus: ERP_CONTRACT_APPROVED_STATUS,
 } as const;
+
+/** 金蝶合同明细产品类型（FRowType）枚举值 → 中文标签。 */
+const CONTRACT_ROW_TYPE_LABELS: Record<string, string> = {
+  Standard: '标准产品',
+  Parent: '套件父项',
+  Son: '套件子项',
+  Service: '服务',
+};
+
+export interface ErpContractMaterialRow {
+  productType: string;
+  serviceMaterialCode: string;
+  materialList: string;
+  specification: string;
+  quantity: number;
+}
 
 export interface ErpContractItem {
   /** 金蝶合同内码（CRM_Contract.FID） */
@@ -121,6 +139,7 @@ export class ErpContractService {
     if (statusReject) throw new BadRequestException(statusReject);
     const [canonical] = await this.toLedgerRows(canonicalRows);
     const mapping = mapErpContractRequirements(canonical);
+    const materialRows = await this.queryContractEntries(recordId);
     const erpSource: ErpContractSource = {
       system: 'kingdee', formId: 'CRM_Contract', recordId, contractNo: docNo,
       constructionValue: canonical.constructionValue,
@@ -133,6 +152,8 @@ export class ErpContractService {
       salesName: canonical.salesperson,
       salesPhone: canonical.salesMobile,
       acceptanceRequirement: mapping.acceptanceRequirement,
+      materialOrderNo: '',
+      materialRows,
       erpSource,
     };
     const columnPatch = {
@@ -177,6 +198,37 @@ export class ErpContractService {
       .from(contract).where(and(eq(contract.docNo, docNo), eq(contract.docType, 'sales_contract'))).limit(1);
     if (!retry) throw new ConflictException('合同号已被其他记录占用，请核实后重新选择');
     return updateExisting(retry);
+  }
+
+  /**
+   * 读取金蝶销售合同「合同明细」分录（FCRMContractEntry）：
+   * 产品类型 FRowType、物料编码/名称/规格 FMaterialId.FNumber/FName/FSpecification、销售数量 FQty。
+   */
+  async queryContractEntries(recordId: string): Promise<ErpContractMaterialRow[]> {
+    const id = recordId.replace(/'/g, "''");
+    const rows = await this.k3Call<unknown[][]>('Kingdee.BOS.WebApi.ServicesStub.DynamicFormService.ExecuteBillQuery.common.kdsvc', {
+      data: JSON.stringify({
+        FormId: CONTRACT_K3CLOUD_SOURCE.formId,
+        FieldKeys: 'FID,FRowType,FMaterialId.FNumber,FMaterialId.FName,FMaterialId.FSpecification,FQty',
+        FilterString: `FID='${id}'`,
+        Limit: 5000,
+      }),
+    });
+    if (!Array.isArray(rows) || rows.some(row => !Array.isArray(row)))
+      throw new BadGatewayException('金蝶 ERP 合同明细查询失败，请稍后重试');
+    return rows.map(row => {
+      const rawType = String(row[1] ?? '').trim();
+      const code = String(row[2] ?? '').trim();
+      const name = String(row[3] ?? '').trim();
+      const quantity = Number(row[5]);
+      return {
+        productType: CONTRACT_ROW_TYPE_LABELS[rawType] ?? rawType,
+        serviceMaterialCode: code,
+        materialList: name || code || '—',
+        specification: String(row[4] ?? '').trim(),
+        quantity: Number.isFinite(quantity) ? quantity : 0,
+      };
+    });
   }
 
   /** 金蝶会话 Cookie（LoginByAppSecret 登录后保持，失效自动重登）。 */

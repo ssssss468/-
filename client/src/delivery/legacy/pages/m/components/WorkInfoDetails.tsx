@@ -120,7 +120,7 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
       </dl>}
       {!info?.readonlyDetails && !!info?.materialRows?.length && <section className="space-y-2 border-t pt-4" aria-label="物料清单">
         <h3 className="font-medium">物料清单</h3>
-        {info.materialRows.map((row, index) => <div key={index} className="whitespace-pre-wrap break-words text-sm">{row.serviceMaterialCode || '—'}　{row.materialList || '—'}</div>)}
+        {info.materialRows.map((row, index) => <div key={index} className="whitespace-pre-wrap break-words text-sm">{row.productType || '—'}　{row.serviceMaterialCode || '—'}　{row.materialList || '—'}　{row.specification || '—'}{row.quantity === null || row.quantity === undefined ? '' : `　数量 ${row.quantity}`}</div>)}
       </section>}
       {showRecords && <WorkSubmissionRecords info={info} />}
     </section>

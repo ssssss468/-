@@ -222,11 +222,15 @@ export class DeliveryFieldsService {
       needConstruction: row.needConstruction ?? sourceContract?.needConstruction ?? null,
       debugMode: normalizeDebugMode(row.dispatchMode) ?? normalizeDebugMode(sourceContract?.debugMode),
       surveyTicketNo: source.surveyTicketNo || null,
-      materialRows:
-        source.materialOrderNo &&
-        source.materialOrderNo === (values.orderNo || sourceContract?.orderNo)
-          ? source.materialRows
-          : [],
+      materialRows: (() => {
+        const contractSource = readContractDeliverySource(sourceContract?.deliverySource);
+        const materialSource =
+          source.materialOrderNo || source.materialRows.length ? source : contractSource;
+        if (!materialSource.materialOrderNo) return materialSource.materialRows;
+        return materialSource.materialOrderNo === (values.orderNo || sourceContract?.orderNo)
+          ? materialSource.materialRows
+          : [];
+      })(),
       surveyAttachments:
         source.surveyAttachmentNo && source.surveyAttachmentNo === source.surveyTicketNo
           ? source.surveyAttachments
