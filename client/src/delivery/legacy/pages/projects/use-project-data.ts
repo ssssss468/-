@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import * as projectApi from '@client/src/delivery/legacy/api/project';
 
+import type { ArchivePickerItem } from '@shared/delivery-source/archive-options';
 import type {
-  Contact,
   Customer,
   Grid,
   ProjectListParams,
@@ -47,7 +47,7 @@ export const useProjectTicketsQuery = (id: string) =>
 
 export interface ProjectFormOptions {
   customers: Customer[];
-  contacts: Contact[];
+  contacts: ArchivePickerItem[];
   grids: Grid[];
 }
 
