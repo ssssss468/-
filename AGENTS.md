@@ -80,3 +80,7 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-22 补充：施工提交按钮移至【完工影像】节点内容下方（仅完工影像节点显示，不再全局展示），全局操作栏仅保留暂存；调试提交回单按钮移至【签退】节点内容下方，全局操作栏仅保留暂存。
 
 2026-12-22 补充：外部人员创建工单限制收紧为只按人员档案类型判定（内部人员类型 internal_engineer/internal_service/grid_staff/construction_manager/hq_dispatcher 才 canCreate=true），不再因平台管理角色（aiservice_admin/delivery_manager）直通；`POST /tickets/delivery` 同样校验仅内部人员档案可创建（403「仅内部人员可以创建交付工单」）。mobile-delivery-home.html 列表页「创建工单」卡片按 canCreate 控制显示/禁用/提交（不再按 canManage），`/delivery/m/create` 对 canCreate=false 提示「当前账号不能创建交付工单」。
+
+2026-12-22 补充：软件授权审批进度同步审批意见/评论——LicenseApprovalService.progressNodes 读取飞书 instance.get 的 timeline（task_id 关联节点）与 comment_list（审批意见），并调用 approval.v4.instanceComment.list 读取实例评论及回复（失败仅告警不阻塞）；按任务/审批人+时间归到对应节点，节点返回 comments（kind: approval|comment，含作者姓名、时间、内容、replies）；LicenseApprovalProgress 在节点描述下方展示「审批意见」「评论」卡片。shared 类型 LicenseApprovalProgressComment/Reply。
+
+2026-12-22 补充：常用入口页「交付」区块新增「交付工单入口」卡片，链接为 https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/delivery/m（外部服务商分享入口，外部账号不显示创建工单）。
