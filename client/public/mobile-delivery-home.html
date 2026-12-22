@@ -1584,11 +1584,14 @@ function contactArchiveRequest(method, url, body){
     });
   });
 }
-function applyPickedContact(name, phone){
+var pickedContact = null;
+function applyPickedContact(name, phone, meta){
   $('fContact').value = name || '';
   if (phone) $('fContactPhone').value = phone;
+  pickedContact = meta && meta.id ? {id: meta.id, organization: meta.organization || ''} : null;
   $('fContact').closest('.control').classList.remove('invalid');
 }
+$('fContact').addEventListener('input', function(){ pickedContact = null; });
 function openContactSheet(){
   if (!IS_MIAODA_ORIGIN){ showToast('本地文件不能调用档案接口，请打开线上建单入口'); return; }
   sheet.open({
@@ -1598,7 +1601,7 @@ function openContactSheet(){
     onSelect: function(it){
       if (!it.raw) return;
       if (it.raw.create){ openContactCreate(it.raw.name || ''); return; }
-      applyPickedContact(it.raw.name, it.raw.phone);
+      applyPickedContact(it.raw.name, it.raw.phone, it.raw);
       showToast('已选择现场联系人');
     },
     onSearch: function(kw){ fetchContactOptions(kw); }
@@ -1640,7 +1643,7 @@ function openContactCreate(prefillName){
     errorEl.hidden = true;
     saveBtn.disabled = true; saveBtn.textContent = '正在保存…';
     contactArchiveRequest('POST', CONTACT_ARCHIVE_API, { name: name, phone: phone }).then(function(created){
-      applyPickedContact(created.name, created.phone || phone);
+      applyPickedContact(created.name, created.phone || phone, created);
       sheet.close();
       showToast('已新增联系人并回填');
     }).catch(function(e){
@@ -1709,6 +1712,8 @@ function buildTicketPayload(){
     addressSource: state.addressSource === 'map' ? 'map' : 'text',
     contact: $('fContact').value.trim(),
     contactPhone: $('fContactPhone').value.trim(),
+    parkingContactId: pickedContact ? pickedContact.id : '',
+    operatorInfo: pickedContact ? (pickedContact.organization || '') : '',
     manager: state.manager.staffName || '', /* 按服务网格自动匹配（project-manager） */
     currentNode: '待关联项目',
     nodeStatus: '进行中',
@@ -1758,6 +1763,8 @@ function submitTicketToApi(p){
       latitude: isFinite(lat) ? lat : null,
       parkingContact: p.contact,
       parkingContactPhone: p.contactPhone,
+      parkingContactId: p.parkingContactId || '',
+      operatorInfo: p.operatorInfo || '',
       serviceMaterialCode: '',
       subsystemIds: [], subsystemCounts: [], acceptanceFiles: []
     }

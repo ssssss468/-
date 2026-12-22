@@ -64,10 +64,6 @@ export default function DeliveryArchivePicker({
   const [newAddress, setNewAddress] = useState('');
   const [newStatus, setNewStatus] = useState<'有效' | '停用'>('有效');
   const [newNote, setNewNote] = useState('');
-  const [partyOpen, setPartyOpen] = useState(false);
-  const [partySearch, setPartySearch] = useState('');
-  const [partyTerm, setPartyTerm] = useState('');
-  const [selectedParty, setSelectedParty] = useState<ArchivePickerItem | null>(null);
   const [createError, setCreateError] = useState('');
   const [saving, setSaving] = useState(false);
   const label = KIND_LABELS[kind];
@@ -76,10 +72,6 @@ export default function DeliveryArchivePicker({
     const timer = setTimeout(() => setTerm(search.trim()), 250);
     return () => clearTimeout(timer);
   }, [search]);
-  useEffect(() => {
-    const timer = setTimeout(() => setPartyTerm(partySearch.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [partySearch]);
 
   const options = useQuery({
     queryKey: ['delivery-archive-options', kind, term],
@@ -96,15 +88,6 @@ export default function DeliveryArchivePicker({
     retry: false,
     staleTime: 30_000,
   });
-  const partyOptions = useQuery({
-    queryKey: ['delivery-archive-party-options', partyTerm],
-    queryFn: async () => (await http.get<ArchivePickerList>(`${ENDPOINT}/parties`, {
-      params: { search: partyTerm },
-    })).data.items,
-    enabled: dialogOpen && kind === 'contacts',
-    retry: false,
-    staleTime: 30_000,
-  });
 
   const select = (item: ArchivePickerItem): void => {
     onSelect(item);
@@ -118,9 +101,6 @@ export default function DeliveryArchivePicker({
     setNewAddress('');
     setNewStatus('有效');
     setNewNote('');
-    setPartySearch('');
-    setPartyTerm('');
-    setSelectedParty(null);
     setCreateError('');
     setOpen(false);
     setDialogOpen(true);
@@ -144,7 +124,7 @@ export default function DeliveryArchivePicker({
     setCreateError('');
     try {
       const body = kind === 'contacts'
-        ? { name, phone, partyId: selectedParty?.id }
+        ? { name, phone }
         : { name, creditCode, address, status: newStatus, note };
       const response = await http.post<ArchivePickerItem>(`${ENDPOINT}/${kind}`, body);
       if (response.status === 403) {
@@ -358,44 +338,6 @@ export default function DeliveryArchivePicker({
                       setCreateError('');
                     }}
                   />
-                </div>
-                <div className="space-y-2 sm:col-span-2">
-                  <Label>运营／使用方</Label>
-                  <Popover open={partyOpen} onOpenChange={setPartyOpen}>
-                    <PopoverTrigger asChild>
-                      <Button type="button" variant="outline" disabled={saving}
-                        className="w-full justify-between font-normal">
-                        {selectedParty?.name || '请选择运营／使用方'}
-                        <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] space-y-2 p-3">
-                      <Input
-                        aria-label="搜索运营／使用方"
-                        placeholder="输入运营／使用方名称搜索"
-                        value={partySearch}
-                        onChange={(event) => setPartySearch(event.target.value)}
-                        autoFocus
-                      />
-                      <div className="max-h-52 overflow-y-auto">
-                        {partyOptions.isFetching ? (
-                          <p className="p-3 text-sm text-muted-foreground">正在查找</p>
-                        ) : (partyOptions.data ?? []).map((party) => (
-                          <Button key={party.id} type="button" variant="ghost"
-                            className="h-auto min-h-10 w-full justify-start text-left"
-                            onClick={() => {
-                              setSelectedParty(party);
-                              setPartyOpen(false);
-                            }}>
-                            {party.name}
-                          </Button>
-                        ))}
-                        {!partyOptions.isFetching && !(partyOptions.data ?? []).length && (
-                          <p className="p-3 text-center text-sm text-muted-foreground">未找到运营／使用方</p>
-                        )}
-                      </div>
-                    </PopoverContent>
-                  </Popover>
                 </div>
               </>
             )}

@@ -596,6 +596,24 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                   )}
                 />
                 {text('values.parkingContactPhone', '现场联系人联系方式')}
+                <FormField
+                  control={form.control}
+                  name="values.operatorInfo"
+                  render={({ field }) => (
+                    <FormItem className="sm:col-span-2">
+                      <FormLabel>运营/使用方</FormLabel>
+                      <FormControl>
+                        <Input
+                          readOnly
+                          value={field.value || ''}
+                          placeholder="选择已有联系人后自动带出所属单位"
+                          aria-label="运营/使用方"
+                          className="bg-muted/20"
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
               </div>
             </section>
             {needConstruction ? (
