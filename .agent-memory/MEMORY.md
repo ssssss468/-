@@ -131,4 +131,4 @@
 ## 软件授权申请表单字段（2026-12-22）
 
 - LicenseCreateForm：新增 software_system 与 software_type 联动；关联项目必选下拉（/subsystem-management/options）+ 创建项目 RecordEditor；子系统按 projectId 查 /software-licenses/subsystems；销售合同按项目名查 /delivery/erp-contracts；移除服务单位/ERP项目名显示，创建隐藏车场编码
-- 后端必填 related_project_id/software_system，移除服务单位必填；LicenseSubsystemSourceService 校验 subsystem 所属项目 = related_project_id
+- 后端必填 related_project_id/software_system；常规/特批不再要求服务单位，平台功能申请(apply_type=2)保留服务单位必填；LicenseSubsystemSourceService 校验 subsystem 所属项目 = related_project_id
