@@ -34,6 +34,7 @@ import {
   date,
   effectiveStatus,
   ids,
+  linkIds,
   projectRow,
   text,
   validateValues,
@@ -71,6 +72,34 @@ export class ServiceCenterService {
       demoWritesOnly: this.base.demoWritesOnly(),
       responsibilityBatchCreatesEnabled: this.base.responsibilityBatchCreatesEnabled(),
     };
+  }
+  private async normalizeStaffLinks(
+    def: EntityDefinition,
+    submitted: Record<string, FieldValue>,
+  ): Promise<void> {
+    const fields: FieldDefinition[] = def.fields.filter(
+      (f: FieldDefinition) => f.type === 'link' && f.target === 'staff' && f.key in submitted,
+    );
+    for (const f of fields) {
+      const label: string = f.label ?? f.key;
+      const raw: FieldValue = submitted[f.key];
+      const rawIds: string[] = linkIds(raw);
+      if ((Array.isArray(raw) && rawIds.length !== raw.length) || (!f.multiple && rawIds.length > 1))
+        throw new BadRequestException(label + '请选择一条有效档案');
+      if (!rawIds.length) {
+        submitted[f.key] = [];
+        continue;
+      }
+      const resolved = await this.pgDirectory.resolveStaffLinks(rawIds);
+      const baseIds: string[] = rawIds.map((rawId: string) => {
+        const staff = resolved.get(rawId);
+        if (!staff) throw new BadRequestException(label + '请选择一条有效档案');
+        if (!staff.baseLinkId)
+          throw new BadRequestException(label + '所选人员尚未建立项目档案关联，请联系管理员');
+        return staff.baseLinkId;
+      });
+      submitted[f.key] = baseIds;
+    }
   }
   private isRelation(key: EntityKey): boolean {
     return key === 'partyRelations' || key === 'contactRelations';
@@ -493,6 +522,7 @@ export class ServiceCenterService {
           submitted['详细地址'].trim() === text(previous.fields['详细地址']).trim())
           delete submitted['详细地址'];
       }
+      await this.normalizeStaffLinks(def, submitted);
       const fields = creatingContact ? def.fields.filter((field) => field.key !== '联系人') : def.fields;
       values = validateValues(creatingContact ? { ...def, fields } : def, submitted, !id);
     } catch (error: unknown) {
@@ -507,11 +537,10 @@ export class ServiceCenterService {
       if (selected.length) {
         if (!id || selected.length !== 1)
           throw new BadRequestException('请先保存服务商，再指定一名默认接单负责人');
-        const person: BaseRow | undefined = await this.base.get('staff', selected[0]);
-        if (text(person?.fields['状态']) !== '在岗' ||
-          ids(person?.fields['所属服务商']).length !== 1 ||
-          ids(person?.fields['所属服务商'])[0] !== id ||
-          (person?.fields['演示数据'] === true) !== (previous?.fields['演示数据'] === true))
+        const resolved = await this.pgDirectory.resolveStaffLinks([selected[0]]);
+        const person = resolved.get(selected[0]);
+        const providerPgId: string | undefined = await this.pgDirectory.providerIdByLink(id);
+        if (!person || !person.active || !providerPgId || person.providerId !== providerPgId)
           throw new BadRequestException('默认接单负责人必须是在岗且属于本服务商的人员');
       }
     }
@@ -520,12 +549,12 @@ export class ServiceCenterService {
       const selected: string[] = ids(merged['项目指定接单负责人']);
       const dealerIds: string[] = ids(merged['售后负责经销商']);
       if (selected.length) {
-        const person: BaseRow | undefined = selected.length === 1
-          ? await this.base.get('staff', selected[0]) : undefined;
-        if (dealerIds.length !== 1 || text(person?.fields['状态']) !== '在岗' ||
-          ids(person?.fields['所属服务商']).length !== 1 ||
-          ids(person?.fields['所属服务商'])[0] !== dealerIds[0] ||
-          (person?.fields['演示数据'] === true) !== (merged['演示数据'] === true || demo))
+        const resolved = selected.length === 1
+          ? await this.pgDirectory.resolveStaffLinks(selected) : undefined;
+        const person = resolved?.get(selected[0]);
+        const dealerPgId: string | undefined = dealerIds.length === 1
+          ? await this.pgDirectory.providerIdByLink(dealerIds[0]) : undefined;
+        if (!person || !person.active || !dealerPgId || person.providerId !== dealerPgId)
           throw new BadRequestException('经销商项目的指定接单人必须是在岗且属于负责经销商的人员');
       }
     }
@@ -550,6 +579,12 @@ export class ServiceCenterService {
       (item: FieldDefinition) => item.type === 'link' && item.key in values,
     )) {
       const linkedIds: string[] = ids(values[f.key]);
+      if (f.target === 'staff') {
+        const resolved = await this.pgDirectory.resolveStaffLinks(linkedIds);
+        if (resolved.size !== linkedIds.length)
+          throw new BadRequestException(f.label + '包含不存在的档案');
+        continue;
+      }
       const linkedRows: BaseRow[] = await this.base.batchGet(
         f.target,
         linkedIds,

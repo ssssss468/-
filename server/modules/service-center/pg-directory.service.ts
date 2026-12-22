@@ -41,6 +41,20 @@ export interface StaffAccountContext {
   userId: string;
   name?: string;
 }
+export interface StaffLinkInfo {
+  id: string;
+  name: string;
+  active: boolean;
+  providerId: string | null;
+  baseLinkId: string | null;
+}
+
+const RECORD_ID_PATTERN = /^rec[a-zA-Z0-9]+$/;
+const baseStaffLinkId = (staffNo: string): string | null => {
+  if (!staffNo.startsWith('BASE-')) return null;
+  const recordId: string = staffNo.slice(5);
+  return RECORD_ID_PATTERN.test(recordId) ? recordId : null;
+};
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -197,6 +211,43 @@ export class PgDirectoryService {
     const row: StaffRow | undefined = await this.findStaff(id);
     if (!row) throw new NotFoundException('档案不存在或无权访问');
     return (await this.staffRecords([row]))[0];
+  }
+
+  async resolveStaffLinks(linkIds: string[]): Promise<Map<string, StaffLinkInfo>> {
+    const unique: string[] = [...new Set(linkIds.map((id: string) => id.trim()).filter(Boolean))];
+    const result: Map<string, StaffLinkInfo> = new Map();
+    if (!unique.length) return result;
+    const uuids: string[] = unique.filter((id: string) => isUuid(id));
+    const recordIds: string[] = unique.filter((id: string) => !isUuid(id) && RECORD_ID_PATTERN.test(id));
+    const rows: StaffRow[] = [];
+    if (uuids.length) {
+      const uuidRows: StaffRow[] = await this.db
+        .select()
+        .from(dlyStaff)
+        .where(inArray(dlyStaff.id, uuids));
+      rows.push(...uuidRows);
+    }
+    if (recordIds.length) {
+      const baseRows: StaffRow[] = await this.db
+        .select()
+        .from(dlyStaff)
+        .where(inArray(dlyStaff.staffNo, recordIds.map((id: string) => 'BASE-' + id)));
+      rows.push(...baseRows);
+    }
+    const byId: Map<string, StaffRow> = new Map(rows.map((row: StaffRow) => [row.id, row]));
+    const byStaffNo: Map<string, StaffRow> = new Map(rows.map((row: StaffRow) => [row.staffNo, row]));
+    for (const id of unique) {
+      const row: StaffRow | undefined = isUuid(id) ? byId.get(id) : byStaffNo.get('BASE-' + id);
+      if (!row) continue;
+      result.set(id, {
+        id: row.id,
+        name: row.name,
+        active: row.status === 'active',
+        providerId: row.providerId,
+        baseLinkId: baseStaffLinkId(row.staffNo),
+      });
+    }
+    return result;
   }
 
   async getGrid(id: string): Promise<BusinessRecord> {
@@ -417,7 +468,7 @@ export class PgDirectoryService {
     return row;
   }
 
-  private async providerIdByLink(value: string): Promise<string | undefined> {
+  async providerIdByLink(value: string): Promise<string | undefined> {
     const trimmed: string = value.trim();
     if (!trimmed) return undefined;
     const condition: SQL = isUuid(trimmed)
