@@ -45,12 +45,17 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const pendingSave=useRef<{key:string;requestId:string;revision:number}|null>(null);
  const editRevision=useRef<number|null>(null);
  const [locationError,setLocationError]=useState('');
+ const [preview,setPreview]=useState<{scope:string;location:Awaited<ReturnType<typeof locateForCheckin>>;at:number}>();
+ const [previewError,setPreviewError]=useState('');
+ const [locating,setLocating]=useState(false);
  const checkoutRevision=useRef<number|null>(null);
  const [checkoutError,setCheckoutError]=useState('');
  const [checkoutOpen,setCheckoutOpen]=useState(false),[checkoutFile,setCheckoutFile]=useState<File|null>(null);
  const [submitMissing,setSubmitMissing]=useState<SubmissionIssue[]>([]);
  const stepNav=useRef<HTMLElement>(null);
  const doc=query.data,state=doc?.state,active=state?.visits.at(-1);
+ const locationScope=JSON.stringify([ticketId,step,checkoutOpen,active?.at,active?.outAt,doc?.revision]);
+ useEffect(()=>{setPreview(undefined);setPreviewError('');},[locationScope]);
  const checkoutAt=active?pointTime(active,'checkout'):null;
  const returnedAt=active?pointTime(active,'returned'):null;
  const requiresDebugging=normalizeDebugMode(doc?.fields.debugMode)==='onsite';
@@ -241,13 +246,28 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    if(checkout){checkoutRevision.current=saved.revision;setCheckoutOpen(true);}
   }catch{/* 保存失败由 mutation 展示错误，不打开签退页。 */}
  };
+ const refreshLocation=async()=>{
+  if(processing||sending.current)return;
+  sending.current=true;setBusy(true);setLocating(true);setPreview(undefined);setPreviewError('');setLocationError('');
+  try{
+   const location=await locateForCheckin();
+   setPreview({scope:locationScope,location,at:Date.now()});
+  }catch(error){setPreviewError(getErrorMessage(error,'定位失败，请重试'));}
+  finally{sending.current=false;setBusy(false);setLocating(false);}
+ };
+ const currentLocation=()=>preview?.scope===locationScope&&Date.now()-preview.at<60_000 ? preview.location : locateForCheckin();
+ const relocateControl=<div className="space-y-1">
+  <Button type="button" variant="outline" disabled={processing} onClick={()=>void refreshLocation()}>{locating?'正在定位…':'重新定位'}</Button>
+  {preview?.scope===locationScope&&<p role="status" className="text-sm text-muted-foreground">当前位置：{preview.location.address}</p>}
+  {previewError&&<p role="alert" className="text-sm text-destructive">{previewError}</p>}
+ </div>;
  const confirmCheckout=async()=>{
   if(!checkoutFile||processing||sending.current)return;
   if(!requirePreparation())return;
   sending.current=true;
   setCheckoutError('');setBusy(true);
   try{
-   const {longitude,latitude}=await locateForCheckin();
+   const {longitude,latitude}=await currentLocation();
    const uploaded=await upload(checkoutFile);
    await mutation.mutateAsync({action:'temporary',longitude,latitude,file:uploaded,revision:checkoutRevision.current});
   }catch(err){
@@ -261,7 +281,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   if(processing||sending.current||(action==='depart'&&readinessBlocked))return;
   setLocationError('');setBusy(true);sending.current=true;
   try{
-   const {longitude,latitude}=await locateForCheckin();
+   const {longitude,latitude}=await (action==='sign'||action==='checkout'?currentLocation():locateForCheckin());
    await mutation.mutateAsync({action,revision:doc.revision,longitude,latitude,...(action==='return'?{visitId:visitIdAt(state,state.visits.length-1)}:{})});
   }catch(error){setLocationError(getErrorMessage(error,error instanceof Error?error.message:'定位失败，请重试'));}
   finally{setBusy(false);sending.current=false;}
@@ -375,6 +395,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
           onPunch={() => void punch('sign')}
           onCorrect={value => correctPunch('arrival', state.visits.length - 1, arrivalPunch!.at, value)}
         />
+        {editable&&needsCheckin&&!readinessBlocked&&relocateControl}
       </>;
     })()}
     {active && !active.outAt ? <>
@@ -393,6 +414,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
        <span>签退打卡</span>
        {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&state.receiptAt&&<Button disabled={processing} onClick={()=>void punch('checkout')}>{checkoutAt?'修改签退':'签退打卡'}</Button>}
       </div>
+      {!readOnly&&doc.canEdit&&active&&!state.pendingDeparture&&doc.status!=='cancelled'&&state.receiptAt&&relocateControl}
       {checkoutAt?<p className="text-sm text-muted-foreground">{new Date(checkoutAt).toLocaleString()} · {active.checkout?.address||'地址读取失败'}</p>:<p className="text-sm text-muted-foreground">点击按钮自动同步当前时间和地址。</p>}
      </div>
      <div className="space-y-2 rounded-lg border p-3">
@@ -498,6 +520,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
     <label className="space-y-2 text-sm">签退照片
      <Input aria-label="签退照片" type="file" accept="image/*" capture="environment" disabled={processing} onChange={e=>{setCheckoutFile(e.target.files?.[0]??null);setCheckoutError('');}}/>
     </label>
+    {editable&&relocateControl}
     {checkoutFile && <p className="text-sm">已选择：{checkoutFile.name}</p>}
     {checkoutError && <p role="alert" className="text-sm text-destructive">{checkoutError}</p>}
     <div className="flex gap-2">
