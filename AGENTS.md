@@ -108,3 +108,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-22 补充：工单详情「资料与子系统」按钮按是否已关联切换文案：已关联子系统时显示「变更关联子系统」（弹窗标题同步切换），未关联显示「关联子系统」，弹窗均复用 SubsystemAssociationDialog 支持调整已关联子系统、车位数/通道数与新建子系统。变更项目页（ProjectAssociationPage）的 SubsystemAssociationPanel 在选择其他项目档案时也显示「创建子系统」，弹窗按所选目标项目创建（create-options 增加 projectId 参数，create-subsystem 的 subsystemContext 在目标项目与工单当前项目不同时校验 changePermission 与本人负责网格），创建后回填到该项目的子系统候选列表并选中。
 
 2026-12-22 补充：交付工单操作日志改为结构化字段变更记录：新增 shared/delivery-source/ticket-audit.ts（{ summary, changes:[{field,before,after}] } 的构建与解析），TicketTimeline 操作日志统一解析 summary 并在下方逐行展示「字段：前值 → 后值」。已接入的写入点：保存工单信息（delivery-change-log.buildDeliveryFieldChanges，覆盖服务等级/地址/联系人/运营方/时间/人员（姓名）/交底资料/验收附件/施工草稿等）、关联/变更子系统（关联子系统名称与各子系统车位数/通道数）、关联项目完成与变更项目（项目名称、地址、省市区、关联子系统名称等）、运营/使用方保存（关联页与调试页）、维护合同来源信息、施工服务商转派、调试服务商转派与调试交底资料保存；旧的纯文本或仅含 summary 的历史日志保持兼容展示。
+
+2026-12-22 补充：调试执行面板删除重复的「等待审批通过及正式ParkCode回填」准备条件提示块（含刷新准备状态按钮，原 DebuggingReadinessNotice 组件已移除），准备待补齐项统一由「调试准备待补齐：… 前往关联页补齐」区块展示；外部调试人员「调试准备由内部人员补齐后继续办理」提示保留。

@@ -2,7 +2,6 @@ import { deviceGroups, deviceGroupErrors } from '@shared/delivery-source/device-
 import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-upload';
 import { subsystemIdentity } from '@shared/subsystem-display';
 import { subsystemChannelVisible } from '@shared/subsystem-management';
-import { DebuggingReadinessNotice } from './DebuggingReadinessNotice';
 import { debuggingReadinessBlocked } from '@shared/delivery-source/debugging-readiness';
 import { confirmationImagePattern, pointTime, visitIdAt } from '@shared/delivery-source/debugging-execution';
 import { locateForCheckin } from '../../ticket-detail/amap-checkin';
@@ -298,8 +297,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   {mutation.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(mutation.error,'操作失败，请重试')}</p>}
   {doc.currentNode!=='construction'&&!state.receiptAt&&<p className="text-sm">节点状态：{getTicketStatusLabel(doc.status,'delivery','debugging')}</p>}
   {externalDebug&&!punchStep&&readinessBlocked&&!state.receiptAt&&<p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">调试准备由内部人员补齐后继续办理。</p>}
-  {!externalDebug&&!punchStep&&readinessBlocked && (doc.parallelConstruction || doc.currentNode !== 'construction') && !state.receiptAt &&
-    <DebuggingReadinessNotice readiness={doc.readiness} busy={processing||query.isFetching} refresh={()=>void query.refetch()}/>}
+
   {missingPreparation.length>0 && editable && <section aria-label="调试准备待补项" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
     <p>调试准备待补齐：{missingPreparation.join('、')}。</p>
     <Button asChild className="w-full min-h-11"><Link to={associationPath}>前往关联页补齐</Link></Button>
