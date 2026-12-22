@@ -93,7 +93,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const restored = useMemo(() => restoredFormValues(initialValues), [initialValues]);
   const { metadata } = useService();
   const projectEntity = metadata?.entities.find(entity => entity.key === 'projects');
-  const canCreateProject = Boolean(projectEntity && !projectEntity.readOnly);
+  const canCreateProject = Boolean(projectEntity);
   const [creatingProject, setCreatingProject] = useState(false);
   const [projectOptions, setProjectOptions] = useState<SubsystemProjectOption[]>([]);
   const [projectLoading, setProjectLoading] = useState(false);
