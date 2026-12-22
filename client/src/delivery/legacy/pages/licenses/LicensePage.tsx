@@ -1,4 +1,5 @@
 import LicenseCreateForm from './LicenseCreateForm';
+import LicenseApprovalProgress from './LicenseApprovalProgress';
 import LicenseAuthorizationForm from './LicenseAuthorizationForm';
 import type { LicenseAuthorizationResult } from '@shared/delivery-source/license-authorization';
 import { getErrorMessage } from '../../utils/api-error';
@@ -14,6 +15,7 @@ import type {
   LicenseConfiguration,
   LicenseList,
   LicenseDetailData,
+  LicenseApprovalProgressNode,
 } from '@shared/delivery-source/license.interface';
 import {
   LICENSE_APPLY_TYPE_FILTER,
@@ -143,6 +145,8 @@ export default function LicensePage() {
         description?: string;
       }[]
     >([]);
+  const [progressNodes, setProgressNodes] = useState<LicenseApprovalProgressNode[]>([]);
+  const [progressApprovalName, setProgressApprovalName] = useState('');
   const [form] = Form.useForm(),
     [filters] = Form.useForm();
   const [detailDefinition, setDetailDefinition] = useState<LicenseApprovalDefinition | null>(null);
@@ -213,12 +217,22 @@ export default function LicensePage() {
   async function showProcess(row: LicenseItem) {
     setMode('进度');
     setProgress([]);
+    setProgressNodes([]);
+    setProgressApprovalName('');
     try {
       const r = await http.post<{
-        data: { list_data: { title: string; description?: string }[]; has_next?: boolean; status?: string };
+        data: {
+          list_data: { title: string; description?: string }[];
+          has_next?: boolean;
+          status?: string;
+          nodes?: LicenseApprovalProgressNode[];
+          approval_name?: string;
+        };
       }>('/api/delivery-migrated/software-licenses/progress', { apply_id: row.id });
       const list = r.data.data.list_data || [];
       setProgress(list);
+      setProgressNodes(r.data.data.nodes || []);
+      setProgressApprovalName(r.data.data.approval_name || '');
     } catch {
       setError('审批进度读取失败');
     }
@@ -475,7 +489,9 @@ export default function LicensePage() {
                 onSaved={() => { setMode(''); void load(); }}
               />
         ) : mode === '进度' ? (
-          progress.length ? (
+          progressNodes.length ? (
+            <LicenseApprovalProgress approvalName={progressApprovalName} nodes={progressNodes} />
+          ) : progress.length ? (
             <Steps direction="vertical" items={progress} />
           ) : (
             <Alert message="尚未读取到实际审批进度" />

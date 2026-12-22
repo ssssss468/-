@@ -448,7 +448,17 @@ export class LicenseController {
         description: `${log.operatorName} ${log.opinion ?? ''} ${log.occurredAt ? log.occurredAt.toISOString().slice(0, 19).replace('T', ' ') : ''}`.trim(),
       })),
     ];
-    return { code: 0, data: { list_data: listData, has_next: false } };
+    const approvalProgress = await this.approval.progressNodes(body.apply_id);
+    return {
+      code: 0,
+      data: {
+        list_data: listData,
+        has_next: false,
+        nodes: approvalProgress.nodes,
+        instance_status: approvalProgress.instanceStatus ?? null,
+        approval_name: approvalProgress.approvalName ?? '',
+      },
+    };
   }
 
   /**
