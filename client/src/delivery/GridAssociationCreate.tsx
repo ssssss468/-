@@ -29,6 +29,7 @@ interface Props {
   kind: 'project' | 'subsystem';
   projectRecordId?: string;
   serviceAddress?: string;
+  gridScoped?: boolean;
   onCreated: (record: GridCreatedRecord) => void;
   onCancel: () => void;
 }
@@ -105,7 +106,7 @@ function GridSubsystemCreate({ ticketId, revision, projectRecordId = '', onCreat
     })} />;
 }
 
-function GridProjectCreate({ ticketId, revision, projectRecordId, serviceAddress, onCreated, onCancel }: Props) {
+function GridProjectCreate({ ticketId, revision, projectRecordId, serviceAddress, gridScoped = true, onCreated, onCancel }: Props) {
   const storageKey = `ais-grid-creation:${ticketId}:project:${projectRecordId || ''}`;
   const [restored] = useState(() => readPending(storageKey));
   const [requestId, setRequestId] = useState(() => restored?.requestId || crypto.randomUUID());
@@ -167,7 +168,7 @@ function GridProjectCreate({ ticketId, revision, projectRecordId, serviceAddress
     }
     if (!locationReady) {
       setMessage(current && location.data && !location.data.inGrid
-        ? '新项目地址必须属于本人负责的网格'
+        ? (gridScoped ? '新项目地址必须属于本人负责的网格' : '请确认地址可识别到已配置的服务网格')
         : '请等待地址识别完成并确认服务网格');
       return;
     }

@@ -47,7 +47,7 @@ export class GridAssociationCreateService {
   ) {}
 
   private async scope(id: string, user: string, roles: string[], revision?: number) {
-    const context = await this.association.authorizeGridTask(id, user, roles);
+    const context = await this.association.archiveCreationContext(id, user, roles);
     const row = context.row;
     if (!['pending_project', 'pending_dispatch', 'pending_construction', 'in_progress', 'pending_internal_acceptance', 'pending_subsystem',
       'pending_debug_approval', 'pending_debugging', 'pending_accept', 'accepted', 'appointed'].includes(row.status))
@@ -56,16 +56,20 @@ export class GridAssociationCreateService {
       throw new ForbiddenException('调试已经开始，不能继续新建关联档案');
     if (revision !== undefined && (row.deliveryRevision ?? 0) !== revision)
       throw new ConflictException('工单已更新，请刷新后重试；已创建档案仍会保留');
-    const gridIds = (await this.association.scopeGridReferences(id, user, roles)) ??
-      await this.association.gridReferences(id, user, roles);
-    if (!gridIds.length) throw new ConflictException('未读取到本人管理的正式网格');
-    return { row, gridIds };
+    const gridIds = context.gridScoped
+      ? ((await this.association.scopeGridReferences(id, user, roles)) ??
+        await this.association.gridReferences(id, user, roles))
+      : [];
+    if (context.gridScoped && !gridIds.length) throw new ConflictException('未读取到本人管理的正式网格');
+    return { row, gridIds, gridScoped: context.gridScoped };
   }
 
   async resolveProjectAddress(id: string, address: string, user: string, roles: string[]) {
-    const { gridIds } = await this.scope(id, user, roles);
+    const { gridIds, gridScoped } = await this.scope(id, user, roles);
     const resolved = await this.projectSetup.resolve(String(address ?? '').trim(), false);
-    return { ...resolved, inGrid: Boolean(resolved.gridId && gridIds.includes(resolved.gridId)) };
+    return { ...resolved, inGrid: gridScoped
+      ? Boolean(resolved.gridId && gridIds.includes(resolved.gridId))
+      : Boolean(resolved.gridId) };
   }
 
   private async tableFields(kind: Kind) {
@@ -236,7 +240,7 @@ export class GridAssociationCreateService {
       if (!person || !person.active || !providerPgId || person.providerId !== providerPgId)
         throw new BadRequestException('项目指定接单负责人必须是在岗且属于该经销商的人员');
     }
-    if (ids(values['所属服务网格']).length !== 1 || !context.gridIds.includes(ids(values['所属服务网格'])[0]))
+    if (context.gridScoped && (ids(values['所属服务网格']).length !== 1 || !context.gridIds.includes(ids(values['所属服务网格'])[0])))
       throw new ForbiddenException('新项目地址必须属于本人管理的网格');
     const metadata = await this.tableFields('projects');
     const projectTypes: Record<string, number | number[]> = {
@@ -249,7 +253,7 @@ export class GridAssociationCreateService {
       throw new ConflictException('正式项目建档来源缺少交付工单选项，请管理员核实');
     await this.scope(id, user, roles, body.revision);
     const row = await this.create('projects', id, body.requestId, { ...values, 建档来源: '交付工单', 演示数据: false }, user);
-    if (!ids(row.fields['所属服务网格']).some(gridId => context.gridIds.includes(gridId)))
+    if (context.gridScoped && !ids(row.fields['所属服务网格']).some(gridId => context.gridIds.includes(gridId)))
       throw new ConflictException('已创建项目的网格回读不一致，请联系管理员核实');
     return { id: row.record_id, recordId: row.record_id, name: text(row.fields['项目名称']), address: text(row.fields['详细地址']) };
   }
