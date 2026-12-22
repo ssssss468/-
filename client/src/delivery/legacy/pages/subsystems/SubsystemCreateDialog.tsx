@@ -330,14 +330,6 @@ export default function SubsystemCreateDialog({
                 <SelectContent>{SOFTWARE_SYSTEM_OPTIONS.map(system => <SelectItem key={system} value={system}>{system}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            {countRules.parkingSpaceCount && <div className="min-w-0 space-y-2">
-              <Label htmlFor="subsystem-parking-spaces">车位数 *</Label>
-              <Input id="subsystem-parking-spaces" type="number" inputMode="numeric" min={1} step={1} disabled={locked} value={draft.parkingSpaceCount ?? ''} placeholder="请输入正整数" onChange={event => setDraft({ ...draft, parkingSpaceCount: numberOrNull(event.target.value) })} />
-            </div>}
-            {countRules.channelCount && <div className="min-w-0 space-y-2">
-              <Label htmlFor="subsystem-channels">通道数 *</Label>
-              <Input id="subsystem-channels" type="number" inputMode="numeric" min={1} step={1} disabled={locked} value={draft.channelCount ?? ''} placeholder="请输入正整数" onChange={event => setDraft({ ...draft, channelCount: numberOrNull(event.target.value) })} />
-            </div>}
             <div className="space-y-2">
               <Label htmlFor="subsystem-software-type">软件类型 *</Label>
               <Select value={draft.softwareType} disabled={locked} onValueChange={softwareType => setDraft({ ...draft, softwareType })}>
@@ -345,6 +337,14 @@ export default function SubsystemCreateDialog({
                 <SelectContent>{SOFTWARE_TYPES_BY_SYSTEM[draft.softwareSystem].map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}</SelectContent>
               </Select>
             </div>
+            {countRules.channelCount && <div className="min-w-0 space-y-2">
+              <Label htmlFor="subsystem-channels">通道数 *</Label>
+              <Input id="subsystem-channels" type="number" inputMode="numeric" min={1} step={1} disabled={locked} value={draft.channelCount ?? ''} placeholder="请输入正整数" onChange={event => setDraft({ ...draft, channelCount: numberOrNull(event.target.value) })} />
+            </div>}
+            {countRules.parkingSpaceCount && <div className="min-w-0 space-y-2">
+              <Label htmlFor="subsystem-parking-spaces">车位数 *</Label>
+              <Input id="subsystem-parking-spaces" type="number" inputMode="numeric" min={1} step={1} disabled={locked} value={draft.parkingSpaceCount ?? ''} placeholder="请输入正整数" onChange={event => setDraft({ ...draft, parkingSpaceCount: numberOrNull(event.target.value) })} />
+            </div>}
             {!editing && <p className="text-sm leading-6 text-muted-foreground sm:col-span-2">新档案为待核实。业务系统ParkCode和业务系统名称在软件授权审批通过后自动回填。</p>}
             {validation && <p role="alert" className="text-sm text-destructive sm:col-span-2">{validation}</p>}
             {failure && <div role="alert" className="space-y-1 text-sm text-destructive sm:col-span-2">
