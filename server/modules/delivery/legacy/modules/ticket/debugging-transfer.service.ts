@@ -342,18 +342,20 @@ export class DebuggingTransferService {
     return { ticketId: id, requestId };
   }
 
-  private async externalAccess(id: string, requestId: string, user: string) {
+  private async externalAccess(id: string, requestId: string, user: string, manager = false) {
     const current = await this.notifications.getExternalTransfer(id);
     if (!current || current.transfer.requestId !== requestId || !current.transfer.chatId ||
         !['sent', 'completed'].includes(current.job.state)) throw new ForbiddenException('转派待办已失效或尚未发到施工组飞书群');
-    const [larkUser] = await this.auth.getBatchLarkUserIds([user]);
-    if (!larkUser || !await this.bot.groupMember(current.transfer.chatId, larkUser))
-      throw new ForbiddenException('仅接收本单转派待办的施工组飞书群成员可办理');
+    if (!manager) {
+      const [larkUser] = await this.auth.getBatchLarkUserIds([user]);
+      if (!larkUser || !await this.bot.groupMember(current.transfer.chatId, larkUser))
+        throw new ForbiddenException('仅接收本单转派待办的施工组飞书群成员可办理');
+    }
     return current;
   }
 
-  async externalInfo(id: string, requestId: string, user: string): Promise<ExternalDebugTransferDocument> {
-    const current = await this.externalAccess(id, requestId, user);
+  async externalInfo(id: string, requestId: string, user: string, manager = false): Promise<ExternalDebugTransferDocument> {
+    const current = await this.externalAccess(id, requestId, user, manager);
     const row = await this.support.getTicketOrThrow(id);
     const complete = current.job.state === 'completed';
     const values = readDeliveryFieldValues(row.deliveryFields);
@@ -393,8 +395,8 @@ export class DebuggingTransferService {
     };
   }
 
-  async externalDetails(id: string, requestId: string, user: string) {
-    await this.externalAccess(id, requestId, user);
+  async externalDetails(id: string, requestId: string, user: string, manager = false) {
+    await this.externalAccess(id, requestId, user, manager);
     const [row, document] = await Promise.all([
       this.support.getTicketOrThrow(id),
       this.fields.get(id),
@@ -407,9 +409,9 @@ export class DebuggingTransferService {
     };
   }
 
-  async completeExternal(id: string, requestId: string, input: unknown, user: string): Promise<ExternalDebugTransferResult> {
+  async completeExternal(id: string, requestId: string, input: unknown, user: string, manager = false): Promise<ExternalDebugTransferResult> {
     const body = validateInput(externalCompletionInput, input);
-    const current = await this.externalAccess(id, requestId, user);
+    const current = await this.externalAccess(id, requestId, user, manager);
     const row = await this.support.getTicketOrThrow(id);
     if (current.job.state !== 'sent' || body.revision !== current.transfer.revision ||
         current.transfer.revision !== (row.deliveryRevision ?? 0) || !this.isTransferable(row) ||

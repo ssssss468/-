@@ -79,17 +79,17 @@ export class DebuggingTransferController {
   }
 
   @Get('transfer/external/:requestId')
-  externalInfo(@Param('id') id: string, @Param('requestId') requestId: string, @Req() req: Request) {
-    return this.service.externalInfo(id, requestId, req.userContext.userId);
+  async externalInfo(@Param('id') id: string, @Param('requestId') requestId: string, @Req() req: Request) {
+    return this.service.externalInfo(id, requestId, req.userContext.userId, await this.isManager(id, req));
   }
 
   @Get('transfer/external/:requestId/details')
-  externalDetails(@Param('id') id: string, @Param('requestId') requestId: string, @Req() req: Request) {
-    return this.service.externalDetails(id, requestId, req.userContext.userId);
+  async externalDetails(@Param('id') id: string, @Param('requestId') requestId: string, @Req() req: Request) {
+    return this.service.externalDetails(id, requestId, req.userContext.userId, await this.isManager(id, req));
   }
 
   @Post('transfer/external/:requestId')
-  externalComplete(@Param('id') id: string, @Param('requestId') requestId: string, @Body() body: unknown, @Req() req: Request) {
-    return this.service.completeExternal(id, requestId, body, req.userContext.userId);
+  async externalComplete(@Param('id') id: string, @Param('requestId') requestId: string, @Body() body: unknown, @Req() req: Request) {
+    return this.service.completeExternal(id, requestId, body, req.userContext.userId, await this.isManager(id, req));
   }
 }

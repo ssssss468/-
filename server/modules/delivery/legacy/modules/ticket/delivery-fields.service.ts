@@ -125,7 +125,7 @@ export class DeliveryFieldsService {
     };
   }
 
-  async get(id: string, survey?: { approval: import('@shared/delivery-source/survey-approvals').SurveyApprovalResult | null }): Promise<DeliveryFieldDocument> {
+  async get(id: string, survey?: { approval: import('@shared/delivery-source/survey-approvals').SurveyApprovalResult | null }, roles: string[] = []): Promise<DeliveryFieldDocument> {
     const { row, sourceContract, project, projectId } = await this.context(id);
     const values: DeliveryFieldValues =
       row.deliveryFields === null
@@ -274,6 +274,7 @@ export class DeliveryFieldsService {
       constructionTransferState: await this.constructionTransferState(
         row,
         values.constructionStaffId,
+        roles,
       ),
       subsystems: selected.map(item => ({
         ...item,
@@ -375,6 +376,7 @@ export class DeliveryFieldsService {
   private async constructionTransferState(
     row: TicketRow,
     staffId: string,
+    roles: string[] = [],
   ): Promise<DeliveryFieldDocument['constructionTransferState']> {
     if (row.ticketType !== 'delivery' || !row.needConstruction)
       return { canTransfer: false, reason: '无需施工' };
@@ -390,16 +392,17 @@ export class DeliveryFieldsService {
     if (
       !['pending_dispatch', 'pending_construction', 'pending_accept', 'accepted', 'appointed', 'in_progress'].includes(row.status)
     ) {
-      const permitted = await this.hasConstructionTransferPermission(staffId);
+      const permitted = roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role)) ||
+        await this.hasConstructionTransferPermission(staffId, roles);
       if (!permitted)
         return { canTransfer: false, reason: '当前施工阶段不可转派' };
     }
     return { canTransfer: true, reason: '' };
   }
 
-  private async hasConstructionTransferPermission(staffId: string): Promise<boolean> {
+  private async hasConstructionTransferPermission(staffId: string, roles: string[] = []): Promise<boolean> {
     if (!this.deliveryPermissions || !staffId) return false;
-    const perms = await this.deliveryPermissions.permissionsForStaff(staffId);
+    const perms = await this.deliveryPermissions.permissionsForStaff(staffId, roles);
     return perms.has('delivery_construction:transfer');
   }
 
@@ -408,6 +411,7 @@ export class DeliveryFieldsService {
     staffId: string,
     revision: number,
     operatorId: string,
+    roles: string[] = [],
   ): Promise<DeliveryFieldDocument> {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(staffId) ||
       !Number.isInteger(revision) || revision < 0)
@@ -418,6 +422,7 @@ export class DeliveryFieldsService {
     const state = await this.constructionTransferState(
       row,
       operatorStaffId || currentValues.constructionStaffId,
+      roles,
     );
     if (!state.canTransfer) throw new BadRequestException(state.reason || '当前施工阶段不可转派');
     if ((row.deliveryRevision ?? 0) !== revision)

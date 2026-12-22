@@ -117,7 +117,7 @@ export class DeliveryFieldsController {
     const surveyApproval = row.contractId
       ? await this.surveyApprovals.safeForContract(row.contractId)
       : null;
-    const doc = await this.fields.get(id, { approval: surveyApproval });
+    const doc = await this.fields.get(id, { approval: surveyApproval }, req.userContext.roles ?? []);
     const editableFields = await this.editableFieldsFor(id, req, doc.values, row);
     return { ...doc, availableActions: actions, editableFields };
   }
@@ -268,7 +268,7 @@ export class DeliveryFieldsController {
         throw new ForbiddenException('仅管理员或具备施工工单转派权限的人员可转派');
       }
     }
-    return this.fields.transferConstruction(id, String(staffId ?? ''), Number(revision), req.userContext.userId);
+    return this.fields.transferConstruction(id, String(staffId ?? ''), Number(revision), req.userContext.userId, req.userContext.roles ?? []);
   }
 
   @Put('contracts/:id/source-fields')

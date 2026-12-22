@@ -40,8 +40,8 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
 @Injectable() export class DebuggingExecutionService {
  constructor(@Inject(DRIZZLE_DATABASE)private readonly db:PostgresJsDatabase,private readonly support:TicketSupportService,private readonly fields:DeliveryFieldsService,@Optional()private readonly managerNotifications?:ProjectManagerNotificationService,@Optional()private readonly directory?:DeliveryDirectoryService,@Optional()private readonly acceptance?:AcceptanceExecutionService,@Optional()private readonly reviews?:DebuggingReviewNotificationsService,@Optional()private readonly debugNotifications?:DebugTaskNotificationService,@Optional()private readonly readinessService?:DebugReadinessService){}
  async actor(userId:string){if(this.directory&&!employeeStaffId(userId))await this.directory.syncIdentity(userId);return (await this.db.select().from(staff).where(and(staffForEmployee(userId),eq(staff.status,'active'))).limit(1))[0]??null;}
- async assistWork(id:string,user:string){const row=await this.support.getTicketOrThrow(id),actor=await this.actor(user);return getAssistWork(this.db,row,actor?.id??'');}
- async submitAssistWork(id:string,input:unknown,user:string){const actor=await this.actor(user);if(!actor)throw new ForbiddenException('尚未绑定协助调试人员');await saveAssistWork(this.db,id,actor.id,user,input,()=>this.support.nextExecRecordNo());return this.assistWork(id,user);}
+ async assistWork(id:string,user:string,manager=false){const row=await this.support.getTicketOrThrow(id),actor=await this.actor(user);const staffId=manager?(readDeliveryFieldValues(row.deliveryFields).assistDebugStaffId||actor?.id||''):actor?.id??'';return getAssistWork(this.db,row,staffId,manager);}
+ async submitAssistWork(id:string,input:unknown,user:string,manager=false){const row=await this.support.getTicketOrThrow(id),actor=await this.actor(user);const staffId=manager?(readDeliveryFieldValues(row.deliveryFields).assistDebugStaffId||actor?.id||''):actor?.id??'';if(!staffId)throw new ForbiddenException('尚未绑定协助调试人员');await saveAssistWork(this.db,id,staffId,user,input,()=>this.support.nextExecRecordNo(),manager);return this.assistWork(id,user,manager);}
  async state(id:string):Promise<DebuggingState>{const rows=await this.db.select({payload:ticketExecRecord.executionPayload}).from(ticketExecRecord).where(and(eq(ticketExecRecord.ticketId,id),eq(ticketExecRecord.procedureName,SNAPSHOT))).orderBy(desc(ticketExecRecord.happenedAt),desc(ticketExecRecord.id)).limit(1);return debuggingState.parse((rows[0]?.payload as Record<string,unknown>|undefined)?.debugging??{});}
  async ensureCustomerToken(id:string,userId?:string):Promise<string|null>{
   const row=await this.support.getTicketOrThrow(id);
@@ -94,7 +94,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   const saved= saves.at(-1)?.draft.files.constructionConfirmation;
   if(saved?.length)state.draft.files.constructionConfirmation=saved;
  }
- const canEdit=assignedActor&&!state.receiptAt&&!['closed','cancelled'].includes(row.status);
+ const canEdit=(assignedActor||manager)&&!state.receiptAt&&!['closed','cancelled'].includes(row.status);
  if(state.returnPunch&&!state.visits.some(visit=>visit.returned?.at===state.returnPunch?.at)){
   let index=state.visits.length===1?0:-1;
   if(state.visits.length>1){
@@ -115,13 +115,13 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
  const readiness=await this.readinessService?.inspect(row);
  return {templateChanges,readiness,assistHours,assistHoursStaffId:assistant?actor!.id:undefined,makeupStaffId:assignedActor?actor!.id:undefined,saves,ticketId:id,revision:row.deliveryRevision??0,status:row.currentNode==='acceptance'?'completed':parallelConstruction&&!state.receiptAt?(fields.values.subsystemIds.length?'pending_debugging':'pending_subsystem'):readiness&&!readiness.protected?readiness.status:row.status,currentNode:row.currentNode,state,canEdit,parallelConstruction,inspectionContext,fields:manager?fields:{ticketId:id,revision:fields.revision,contractId:null,contractNo:null,projectId:fields.projectId,projectName:fields.projectName,projectAddress:fields.projectAddress,projectManagerName:null,erpOrderNo:null,needConstruction:null,debugMode:fields.debugMode,surveyTicketNo:null,materialRows:[],surveyAttachments:fields.surveyAttachments.map(({name,url})=>({name,url})),source:contractDeliverySourceSchema.parse({acceptanceRequirement:fields.source.acceptanceRequirement}),values:deliveryFieldValuesSchema.parse({debugStaffId:fields.values.debugStaffId,subsystemIds:fields.values.subsystemIds,subsystemCounts:fields.values.subsystemCounts,operatorInfo:fields.values.operatorInfo}),subsystems:fields.subsystems.map(s=>({...s,contractId:''})),missingFields:[],providerStaffNames:{constructionStaffName:null,debugStaffName:null,assistDebugStaffName:null,constructionTeamName:null,constructionContactPhone:null,debugTeamName:null,debugContactPhone:null,debugExternal:false},constructionTransferState:{canTransfer:false,reason:'请通过工单信息办理施工转派'}}};}
  /** 当前调试服务商填写工单运营方；独立于调试草稿与正式执行门槛，普通整单编辑不得覆盖。 */
- async saveOperatorInfo(id:string,input:unknown,userId:string){
+ async saveOperatorInfo(id:string,input:unknown,userId:string,manager=false){
   const parsed=operatorInfoInput.safeParse(input);
   if(!parsed.success)throw new BadRequestException(parsed.error.issues[0]?.message??'运营/使用方格式不正确');
   const cmd=parsed.data,row=await this.support.getTicketOrThrow(id),actor=await this.actor(userId);
   if(row.ticketType!=='delivery')throw new BadRequestException('当前工单不在调试环节');
   const current=readDeliveryFieldValues(row.deliveryFields),assigned=current.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null);
-  if(!actor||!assigned||actor.id!==assigned)throw new ForbiddenException('仅本工单调试服务商可填写运营/使用方');
+  if(!manager&&(!actor||!assigned||actor.id!==assigned))throw new ForbiddenException('仅本工单调试服务商可填写运营/使用方');
   if(['cancelled','closed'].includes(row.status))throw new BadRequestException('当前调试资料仅可查看');
   const executionState=await this.state(id);
   if(executionState.receiptAt)throw new BadRequestException('调试资料已提交，运营/使用方仅可查看');
@@ -131,25 +131,25 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    if(!updated.length)throw new ConflictException('工单已被其他人修改，请刷新后重试');
    await tx.insert(ticketLog).values({ticketId:id,operator:userId,action:'debugging_operator_info',content:buildTicketAudit('保存运营/使用方',[{field:'运营/使用方',before:previous?previous.slice(0,1000):'未填写',after:value?value.slice(0,1000):'未填写'}])});
   });
-  return this.get(id,userId);
+  return this.get(id,userId,manager);
  }
- private async requireDeviceEditor(id:string,userId:string){
+ private async requireDeviceEditor(id:string,userId:string,manager=false){
   const row=await this.support.getTicketOrThrow(id),actor=await this.actor(userId),fields=await this.fields.get(id);
   const assigned=fields.values.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null);
-  if(!actor||actor.id!==assigned)throw new ForbiddenException('仅本工单调试人员可办理项目设备');
+  if(!manager&&(!actor||actor.id!==assigned))throw new ForbiddenException('仅本工单调试人员可办理项目设备');
   if(!row.projectId)throw new BadRequestException('当前工单尚未关联项目');
   if(!['debugging','construction'].includes(row.currentNode??''))throw new BadRequestException('当前节点不可办理项目设备');
   if(['completed','closed','cancelled'].includes(row.status))throw new BadRequestException('工单已结束，项目设备仅可查看');
   return {row,actor};
  }
- async projectDevices(id:string,userId:string){
-  const {row}=await this.requireDeviceEditor(id,userId);
+ async projectDevices(id:string,userId:string,manager=false){
+  const {row}=await this.requireDeviceEditor(id,userId,manager);
   const project=await this.db.select({name:serviceProject.name}).from(serviceProject).where(eq(serviceProject.id,row.projectId!)).limit(1);
   const rows=await this.db.select().from(device).where(eq(device.projectId,row.projectId!)).orderBy(desc(device.createdAt)).limit(200);
   return rows.map(item=>({id:item.id,sn:item.sn,name:item.name,model:item.model??null,projectId:item.projectId??null,projectName:project[0]?.name??null,contractId:item.contractId??null,status:item.status,warrantyStart:item.warrantyStart??null,warrantyEnd:item.warrantyEnd??null,warrantyState:item.warrantyState??null,maintenanceEnd:item.maintenanceEnd??null,lastRepairAt:item.lastRepairAt?.toISOString()??null,installedAt:item.installedAt??null,partsBom:item.partsBom??null,createdAt:item.createdAt.toISOString()}));
  }
- async bindProjectDevice(id:string,input:unknown,userId:string){
-  const {row,actor}=await this.requireDeviceEditor(id,userId);
+ async bindProjectDevice(id:string,input:unknown,userId:string,manager=false){
+  const {row,actor}=await this.requireDeviceEditor(id,userId,manager);
   const body=z.object({sn:z.string().trim().min(1).max(200)}).strict().safeParse(input);
   if(!body.success)throw new BadRequestException('请输入设备产品唯一编码');
   let item=(await this.db.select().from(device).where(eq(device.sn,body.data.sn)).limit(1))[0];
@@ -159,19 +159,19 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    if(!item)throw new BadRequestException('设备录入失败，请重试');
    if(item.projectId===row.projectId)await this.support.writeLog(id,'debugging_device_bind',`绑定项目设备：${item.name}（${item.sn}）`,userId);
   }
-  if(item.projectId===row.projectId)return this.projectDevices(id,userId);
+  if(item.projectId===row.projectId)return this.projectDevices(id,userId,manager);
   if(item.projectId)throw new ConflictException('该设备已绑定其他项目，无法重复绑定');
   await this.db.update(device).set({projectId:row.projectId,updatedAt:new Date(),updatedBy:userId}).where(eq(device.id,item.id));
   await this.support.writeLog(id,'debugging_device_bind',`绑定项目设备：${item.name}（${item.sn}）`,userId);
-  return this.projectDevices(id,userId);
+  return this.projectDevices(id,userId,manager);
  }
- async unbindProjectDevice(id:string,deviceId:string,userId:string){
-  const {row}=await this.requireDeviceEditor(id,userId);
+ async unbindProjectDevice(id:string,deviceId:string,userId:string,manager=false){
+  const {row}=await this.requireDeviceEditor(id,userId,manager);
   const item=(await this.db.select().from(device).where(eq(device.id,deviceId)).limit(1))[0];
   if(!item||item.projectId!==row.projectId)throw new NotFoundException('项目设备不存在');
   await this.db.update(device).set({projectId:null,updatedAt:new Date(),updatedBy:userId}).where(eq(device.id,deviceId));
   await this.support.writeLog(id,'debugging_device_unbind',`解绑项目设备：${item.name}（${item.sn}）`,userId);
-  return this.projectDevices(id,userId);
+  return this.projectDevices(id,userId,manager);
  }
  private async readHours(id:string,staffId?:string):Promise<AssistHours[]>{
   const rows=await this.db.select({hoursPayload:sql<unknown>`${ticketExecRecord.executionPayload}->'assistHours'`}).from(ticketExecRecord)
@@ -179,11 +179,12 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    .orderBy(ticketExecRecord.happenedAt,ticketExecRecord.id);
   return rows.map(row=>hoursRecord.parse(row.hoursPayload));
  }
- async visitRecord(id:string,kind:'makeup'|'assistHours',input:unknown,userId:string){
+ async visitRecord(id:string,kind:'makeup'|'assistHours',input:unknown,userId:string,manager=false){
   const parsed=(kind==='makeup'?makeupInput:hoursInput).safeParse(input);
   if(!parsed.success)throw new BadRequestException(kind==='makeup'?'请填写有效的补卡时间和原因':'请填写正数工时和说明');
-  const cmd=parsed.data,row=await this.support.getTicketOrThrow(id),doc=await this.get(id,userId),actor=await this.actor(userId);
-  if(!actor || (kind==='makeup'?doc.makeupStaffId:doc.assistHoursStaffId)!==actor.id)throw new ForbiddenException('仅本单对应办理人可登记');
+  const cmd=parsed.data,row=await this.support.getTicketOrThrow(id),doc=await this.get(id,userId,manager);let actor=await this.actor(userId);
+  if(!actor&&manager){const assignedId=doc.fields.values.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null);if(assignedId){const [person]=await this.db.select().from(staff).where(eq(staff.id,assignedId)).limit(1);actor=person??null;}}
+  if(!actor || (!manager&&(kind==='makeup'?doc.makeupStaffId:doc.assistHoursStaffId)!==actor.id))throw new ForbiddenException('仅本单对应办理人可登记');
   const replay=(d:DebuggingDocument)=>{
    const entries=kind==='makeup'?d.state.visits.flatMap(v=>v.makeups??[]):d.assistHours??[];
    const prior=entries.find(r=>r.userId===userId&&r.requestId===cmd.requestId);
@@ -219,8 +220,8 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    if(cmd.point==='checkout'){visit.outAt=cmd.actualAt;if(index===state.visits.length-1&&!state.pendingDeparture)state.departedAt=null;}
   }else hours={...cmd,...author};
   try{await this.persist(row,state,userId,actor.id,kind,{},undefined,hours);}
-  catch(error){if(error instanceof ConflictException){const latest=await this.get(id,userId);if(replay(latest))return latest;}throw error;}
-  return this.get(id,userId);
+  catch(error){if(error instanceof ConflictException){const latest=await this.get(id,userId,manager);if(replay(latest))return latest;}throw error;}
+  return this.get(id,userId,manager);
  }
  private checkVisitTime(state:DebuggingState,index:number,point:VisitPoint,at:string){
   const keys=Object.keys(visitPoints) as VisitPoint[], target=index*keys.length+keys.indexOf(point), timestamp=Date.parse(at);
@@ -270,7 +271,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   if(this.reviews && !['correctArrival','correctPunch','makeup','assistHours'].includes(action))void this.reviews.flush().catch(()=>{});
  }
  async command(id:string,input:unknown,userId:string,manager=false,canReview=false){
-  const parsed=debuggingCommand.safeParse(input);if(!parsed.success)throw new BadRequestException('调试资料格式不正确');const cmd=parsed.data,doc=await this.get(id,userId,manager),row=await this.support.getTicketOrThrow(id),actor=await this.actor(userId),state=debuggingState.parse(doc.state);
+  const parsed=debuggingCommand.safeParse(input);if(!parsed.success)throw new BadRequestException('调试资料格式不正确');const cmd=parsed.data,doc=await this.get(id,userId,manager),row=await this.support.getTicketOrThrow(id),state=debuggingState.parse(doc.state);let actor=await this.actor(userId);if(!actor&&manager){const assignedId=doc.fields.values.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null);if(assignedId){const [person]=await this.db.select().from(staff).where(eq(staff.id,assignedId)).limit(1);actor=person??null;}}
   if('draft' in cmd)cmd.draft=pruneRemovedSubsystemDraft(cmd.draft,doc.fields.values.subsystemIds);
   const requestHash=cmd.action==='save'?createHash('sha256').update(JSON.stringify([cmd.summary,cmd.draft,cmd.endVisit??false])).digest('hex'):'';
   const repeated=(result:DebuggingDocument)=>{
