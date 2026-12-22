@@ -62,6 +62,27 @@ export class DeliveryFieldsController {
     });
   }
 
+  @Get('intake/contracts')
+  @Header('Cache-Control', 'private, no-store')
+  async intakeContracts(@Query('keyword') keyword = '') {
+    const { items } = await this.erpContracts.search(keyword.trim().slice(0, 201), 1, 2, true);
+    return { items: items.map(({ recordId, docNo, title, approvalStatus, requirementIssues }) =>
+      ({ recordId, docNo, title, approvalStatus, requirementIssues })), total: items.length, hasMore: false };
+  }
+
+  @Post('intake/contracts/ensure')
+  ensureIntakeContract(@Body() body: { recordId?: string; docNo?: string }) {
+    return this.ensureErpContract({ recordId: body?.recordId, docNo: body?.docNo });
+  }
+
+  @Get('intake/contracts/:id/create-context')
+  @Header('Cache-Control', 'private, no-store')
+  async intakeCreateContext(@Param('id') id: string) {
+    const { needConstruction, debugMode, source } = await this.fields.createContext(id);
+    const { salesUserId, salesName, acceptanceRequirement, serviceLevel, deliveryAddress } = source;
+    return { needConstruction, debugMode, source: { salesUserId, salesName, acceptanceRequirement, serviceLevel, deliveryAddress } };
+  }
+
   @Get('map-config')
   mapConfig() {
     return {
@@ -151,7 +172,6 @@ export class DeliveryFieldsController {
   }
 
   @Get('project-manager')
-  @CanRole(['aiservice_admin','delivery_manager'])
   manager(
     @Query('province') province: string,
     @Query('city') city: string,

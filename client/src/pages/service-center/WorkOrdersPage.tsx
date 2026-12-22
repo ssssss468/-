@@ -220,7 +220,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
           label === '取消外派' ? '外派已取消' : '工单已内部转派';
         if (updated.notification === 'pending') {
           toast.warning(title + '，飞书卡片待发送', {
-            id: feedbackId, description: '系统会自动重试，接单人也可从「我的工单」打开。', duration: 10000, closeButton: true,
+            id: feedbackId, description: '系统会自动重试，接单人也可从「售后工单」打开。', duration: 10000, closeButton: true,
           });
           if (label !== '派单') {
             await query.refetch();
@@ -303,7 +303,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
   }
 
   if (!ticket) return <div className="work-page">
-    <Link className="work-back" to={back}><ArrowLeft size={17} />返回我的工单</Link>
+    <Link className="work-back" to={back}><ArrowLeft size={17} />返回售后工单</Link>
     <section className="work-panel"><p role="status">{query.isPending ? '正在加载工单…' : notice(query.error)}</p>
       {query.isError && <Button variant="outline" onClick={() => query.refetch()}>重新加载</Button>}
     </section>
@@ -365,7 +365,7 @@ function WorkDetail({ id, staff, back }: { id: string; staff: string; back: stri
     });
   }
   return <div className="work-page">
-    <Link className="work-back" to={back}><ArrowLeft size={17} />返回我的工单</Link>
+    <Link className="work-back" to={back}><ArrowLeft size={17} />返回售后工单</Link>
     <header className="work-heading">
       <div><h1>{coordinating && (ticket.canAccept || ticket.canAssignExternal) ? '外派协调' :
         ticket.canAccept || ticket.canHandle || ticket.canAssign ? '工单处理' : '工单详情'}</h1>
@@ -679,7 +679,7 @@ function WorkOrdersContent() {
     [order.number, order.projectName, order.description].some((value) => value.toLowerCase().includes(keyword)));
   return <div className="work-page">
     <header className="work-heading">
-      <div><h1>我的工单</h1></div>
+      <div><h1>售后工单</h1></div>
       <div className="work-step-actions">
         <Button variant="outline" onClick={() => list.refetch()} disabled={list.isFetching}><RefreshCw size={16} />刷新</Button>
       </div>

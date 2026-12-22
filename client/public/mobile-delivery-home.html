@@ -641,7 +641,7 @@ function loadContractContext(c){
   c.ctxLoaded = true; /* 防重复拉取 */
   c.ctxError = '';
   var token = miaodaCsrfToken();
-  var url = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/contracts/' + encodeURIComponent(c.contractId || c.recordId) + '/create-context';
+  var url = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/' + (businessIntake() ? 'intake/contracts/' : 'contracts/') + encodeURIComponent(c.contractId || c.recordId) + '/create-context';
   fetch(url, {credentials:'include', headers:{'accept':'application/json', 'x-suda-csrf-token': token}})
     .then(readContractResponse)
     .then(function(ctx){
@@ -689,7 +689,8 @@ function loadContractContext(c){
 /* ERP 台账合同搜索（与 PC 端同一接口）：keyword + 分页，返回 Promise */
 function searchErpContracts(keyword, page){
   var token = miaodaCsrfToken();
-  var url = ERP_CONTRACTS_API + '?keyword=' + encodeURIComponent(keyword || '') +
+  var contractEndpoint = businessIntake() ? MIAODA_APP_BASE + '/api/delivery-migrated/delivery/intake/contracts' : ERP_CONTRACTS_API;
+  var url = contractEndpoint + '?keyword=' + encodeURIComponent(keyword || '') +
     '&page=' + page + '&pageSize=' + CONTRACT_PAGE_SIZE;
   return fetch(url, {credentials:'include', headers: token ? {'x-suda-csrf-token': token} : {}})
     .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
@@ -702,7 +703,8 @@ function searchErpContracts(keyword, page){
 /* 选中 ERP 合同后 ensure 落地本地 dly_contract，拿真实 contractId（与 PC 端一致） */
 function ensureErpContract(c){
   var token = miaodaCsrfToken();
-  return fetch(ERP_CONTRACT_ENSURE_API, {
+  var ensureEndpoint = businessIntake() ? MIAODA_APP_BASE + '/api/delivery-migrated/delivery/intake/contracts/ensure' : ERP_CONTRACT_ENSURE_API;
+  return fetch(ensureEndpoint, {
     credentials:'include', method:'POST',
     headers: Object.assign({'accept':'application/json','content-type':'application/json'}, token ? {'x-suda-csrf-token': token} : {}),
     body: JSON.stringify({
@@ -724,8 +726,9 @@ var SLA_OPTIONS = ['SLA-A','SLA-B','SLA-C'];
 /* ---------- 状态 ---------- */
 var CURRENT_USER = {id:'', name:''};
 var sessionTickets = [];
-var submittedList = {loading:false, error:'', total:0, updatedAt:null, canManage:false};
+var submittedList = {loading:false, error:'', total:0, updatedAt:null, canManage:false, canCreate:false};
 var clientCreateEntry = document.body.dataset.clientCreate === 'true';
+function businessIntake(){ return clientCreateEntry && !submittedList.canManage; }
 var listSequence = 0, listRequest = null, detailSequence = 0, detailRequest = null;
 
 var state = {
@@ -876,7 +879,7 @@ async function loadSubmittedTickets(){
   listRequest=new AbortController();
   var signal=listRequest.signal;
   submittedList.loading=true; submittedList.error=''; submittedList.updatedAt=null;
-  submittedList.canManage=false; submittedList.total=0; sessionTickets=[];
+  submittedList.canManage=false; submittedList.canCreate=false; submittedList.total=0; sessionTickets=[];
   CURRENT_USER={id:'',name:''};
   renderTickets();
   try {
@@ -885,12 +888,15 @@ async function loadSubmittedTickets(){
     if(seq!==listSequence) return;
     if(!context || typeof context.canManage!=='boolean') throw new Error('登录身份返回格式异常，请重试');
     CURRENT_USER={id:context.userId || context.staffId || '',name:context.staffName || '已登录账号（尚未绑定执行档案）'};
-    if(!context.canManage){
-      var forbidden=new Error(clientCreateEntry ? '当前账号没有创建工单权限，请返回首页查看我的工单' : '此列表仅管理员或交付经理可查看，请进入本人执行任务');
+    submittedList.canCreate=Boolean(context.userId);
+    if(!submittedList.canCreate || (!clientCreateEntry && !context.canManage)){
+      var forbidden=new Error(clientCreateEntry ? '请先登录再创建交付工单' : '此列表仅管理员或交付经理可查看，请进入本人执行任务');
       forbidden.status=403; throw forbidden;
     }
-    submittedList.canManage=true;
+    submittedList.canManage=context.canManage;
     if(clientCreateEntry){
+      $('btnContactPick').style.display=context.canManage ? '' : 'none';
+      if(!context.canManage) $('fContact').placeholder='请输入现场联系人';
       $('createEntryGate').hidden=true;
       showView('form');
       return;
@@ -916,7 +922,7 @@ async function loadSubmittedTickets(){
     if(seq!==listSequence || error.name==='AbortError') return;
     sessionTickets=[]; submittedList.total=0; submittedList.error=error.message || '工单读取失败，请重试';
     if(error.status===401){CURRENT_USER={id:'',name:''};}
-    if(error.status===401 || error.status===403) submittedList.canManage=false;
+    if(error.status===401 || error.status===403){submittedList.canManage=false;submittedList.canCreate=false;}
   } finally {
     if(seq===listSequence){submittedList.loading=false;renderTickets();}
   }
@@ -931,7 +937,7 @@ function showView(name){
 }
 function renderTickets(){
   if(clientCreateEntry){
-    if(submittedList.loading || submittedList.error || !submittedList.canManage){
+    if(submittedList.loading || submittedList.error || !submittedList.canCreate){
       $('createEntryGate').hidden=false;
       $('viewForm').style.display='none';
       $('createEntryStatus').textContent=submittedList.loading?'正在确认建单权限…':submittedList.error || '暂时无法确认建单权限，请重新加载';
@@ -1221,16 +1227,16 @@ $('fContract').addEventListener('click', function(){
 });
 function openErpContractSheet(){
   sheet.open({
-    title: '选择销售合同',
+    title: businessIntake() ? '输入完整销售合同编号' : '选择销售合同',
     searchable: true,
-    items: [{text: '正在加载…', raw: null}],
+    items: [{text: businessIntake() ? '请输入完整销售合同编号' : '正在加载…', raw: null}],
     onSelect: function(it){ pickErpContract(it.raw); },
     onSearch: function(kw){
       erpSearchPage = 1;
       fetchErpPage(erpSearchPage, kw);
     }
   });
-  fetchErpPage(1, '');
+  if(!businessIntake()) fetchErpPage(1, '');
 }
 function fetchErpPage(page, keyword){
   searchErpContracts(keyword, page).then(function(res){
@@ -1756,7 +1762,7 @@ function submitTicketToApi(p){
     'x-suda-csrf-token': miaodaCsrfToken()
   };
   /* ① create-context：拿合同 source 三件套与 salesUserId */
-  var ctxUrl = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/contracts/' + encodeURIComponent(p.erpContractId) + '/create-context';
+  var ctxUrl = MIAODA_APP_BASE + '/api/delivery-migrated/delivery/' + (businessIntake() ? 'intake/contracts/' : 'contracts/') + encodeURIComponent(p.erpContractId) + '/create-context';
   return fetch(ctxUrl, {credentials:'include', headers:{'accept':'application/json', 'x-suda-csrf-token': miaodaCsrfToken()}})
     .then(readContractResponse)
     .then(function(ctx){
@@ -1769,7 +1775,7 @@ function submitTicketToApi(p){
       body.source.salesName = s.salesName || body.source.salesName;
       body.source.acceptanceRequirement = s.acceptanceRequirement || null;
       /* ② 创建工单 */
-      return fetch(MIAODA_APP_BASE + '/api/delivery-migrated/tickets/delivery', {
+      return fetch(MIAODA_APP_BASE + '/api/delivery-migrated/tickets/delivery' + (businessIntake() ? '/intake' : ''), {
         credentials:'include', method:'POST', headers: headers, body: JSON.stringify(body)
       });
     })
@@ -1782,6 +1788,7 @@ function submitTicketToApi(p){
         /* 成功：工单号未知（PC 端生成 SC 编号），用「已创建」提示 */
         if (!ticketUuid || !res.json.ticketNo) throw Error('创建结果缺少服务器工单ID或编号，请先到PC核查，勿重复提交');
         p.uuid=ticketUuid; p.ticketNo=res.json.ticketNo;
+        if(businessIntake()) return {ok:true,ticketNo:p.ticketNo,uuid:ticketUuid};
         return fetch(MIAODA_APP_BASE+'/api/delivery-migrated/project-association/'+encodeURIComponent(ticketUuid),{credentials:'include'}).then(function(r){return r.ok?r.json():null;}).then(function(job){return {ok:true,ticketNo:p.ticketNo,uuid:ticketUuid,card:job&&job.job&&job.job.card};}).catch(function(){return {ok:true,ticketNo:p.ticketNo,uuid:ticketUuid};});
       }
       var msg = (res.json && res.json.error && res.json.error.message) || ('HTTP ' + res.status);
@@ -1794,7 +1801,7 @@ function submitTicketToApi(p){
 $('ticketForm').addEventListener('submit', function(e){
   e.preventDefault();
   if (state.submitting || addressMap.open) return;
-  if (!submittedList.canManage){showToast('请先重新读取登录身份并确认建单权限');return;}
+  if (!(clientCreateEntry ? submittedList.canCreate : submittedList.canManage)){showToast('请重新登录后提交交付工单');return;}
   var errs = validateForm();
   if (errs.length){
     showToast('请完善：' + errs.slice(0,3).join('、') + (errs.length>3 ? ' 等 ' + errs.length + ' 项' : ''));
@@ -1824,7 +1831,11 @@ $('ticketForm').addEventListener('submit', function(e){
     $('toast').classList.remove('show');
     if (!res || !res.ok){ showToast('提交失败：' + ((res && res.error) || '未知错误')); return; }
     $('successOrderNo').textContent = '工单号：' + res.ticketNo;
-    $('successDesc').textContent = '返回列表可查看工单和当前进度。';
+    $('successDesc').textContent = clientCreateEntry && !submittedList.canManage ? '请记录工单号，便于跟进交付。' : '返回列表可查看工单和当前进度。';
+    if(businessIntake()) {
+      $('btnGoList').textContent = '返回入口';
+      $('btnGoPc').style.display = 'none';
+    }
     $('successOverlay').classList.add('show');
   };
   if (apiResult) {
@@ -1854,7 +1865,7 @@ $('btnHomeBack').addEventListener('click', function(){
 });
 // 成功浮层返回列表后重新查询服务端，不将提交快照当成权威列表。
 $('btnGoList').addEventListener('click', function(){
-  if(clientCreateEntry){window.parent.location.assign(MIAODA_APP_BASE+'/delivery/m/home');return;}
+  if(clientCreateEntry){window.parent.location.assign(MIAODA_APP_BASE+(submittedList.canManage?'/delivery/m/home':'/delivery/m/start'));return;}
   $('successOverlay').classList.remove('show');
   resetForm();
   showView('list');
