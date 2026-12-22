@@ -160,3 +160,9 @@
 - 来源：金蝶 CRM_Contract 的合同明细分录 FCRMContractEntry；ExecuteBillQuery FieldKeys 直接写 `FID,FRowType,FMaterialId.FNumber,FMaterialId.FName,FMaterialId.FSpecification,FQty`（勿加实体前缀，会报「元数据中标识为 FCRMContractEntry 的字段不存在」）
 - 字段映射：FRowType 枚举 Standard/Parent/Son/Service → 标准产品/套件父项/套件子项/服务；materialRows 行保留 serviceMaterialCode（物料编码）与 materialList（物料名称）兼容旧校验，新增 productType/specification/quantity
 - 落库：erp-contract.service.ensureLocal 写合同 delivery_source.materialRows 且 materialOrderNo=''；delivery-fields.service 读取时入单快照无物料则回退合同行快照并忽略订单号匹配；旧工单需重新 ensure 同合同一次才会显示物料
+
+## 外部人员限制创建交付工单（2026-12-22）
+
+- 需求：/delivery/m 可分享给外部服务商，但不能看到/使用创建工单
+- 判定：mobile-work/context 返回 canCreate（管理员或内部 staffType）；外部类型 provider_engineer/provider_dispatcher/dealer_service 为 false
+- 实现：ticket-create-access.ts assertCanCreateDeliveryTicket 校验 intake 提单接口（返回 403）；/delivery/m 返回箭头、/delivery/m/start 创建卡片仅 canCreate 显示，/delivery/m/create 重定向 /delivery/m

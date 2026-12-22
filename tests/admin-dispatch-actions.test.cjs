@@ -44,7 +44,7 @@ function fixture({ staffId = null, staffType = null, status = 'pending_dispatch'
 }
 
 for (const role of ['aiservice_admin', 'delivery_manager']) {
-  test(role + ' 外派调试工单可审核施工并派单，内部调试工单不显示调试派单', async () => {
+  test(role + ' PC 详情外派与内部调试工单均可调试派单', async () => {
     externalDebugging = true;
     const external = await fixture().actionsFor('order', { userContext: { userId: 'admin', roles: [role] } });
     assert(external.includes('construction:review'));
@@ -54,7 +54,7 @@ for (const role of ['aiservice_admin', 'delivery_manager']) {
     const internal = await fixture().actionsFor('order', { userContext: { userId: 'admin', roles: [role] } });
     assert(internal.includes('construction:review'));
     assert(internal.includes('construction:transfer'));
-    assert(!internal.includes('debugging:transfer'));
+    assert(internal.includes('debugging:transfer'));
   });
 }
 
