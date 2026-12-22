@@ -40,14 +40,13 @@ export class DeliveryArchiveService {
 
   private isCurrent(row: BaseRow): boolean {
     if (!row.record_id || row.fields['演示数据'] === true) return false;
-    return text(row.fields['状态']) === '有效';
+    return text(row.fields['状态']) !== '停用';
   }
 
   async parties(search?: string): Promise<ArchivePickerItem[]> {
     const keyword = this.keyword(search);
     const conditions: NonNullable<NonNullable<BaseFilter>['conditions']> = [
       { field_name: '演示数据', operator: 'is', value: ['false'] },
-      { field_name: '状态', operator: 'is', value: ['有效'] },
     ];
     if (keyword) {
       conditions.push({ field_name: '主体名称', operator: 'contains', value: [keyword] });
@@ -72,7 +71,6 @@ export class DeliveryArchiveService {
       conjunction: 'and',
       conditions: [
         { field_name: '演示数据', operator: 'is', value: ['false'] },
-        { field_name: '状态', operator: 'is', value: ['有效'] },
       ],
     };
     if (keyword) {
@@ -205,7 +203,7 @@ export class DeliveryArchiveService {
     const existing = await this.findContact(name, phone);
     if (existing) return existing;
     const party = partyId ? await this.base.get('parties', partyId) : undefined;
-    if (partyId && (!party || party.fields['演示数据'] === true || text(party.fields['状态']) !== '有效'))
+    if (partyId && (!party || party.fields['演示数据'] === true || text(party.fields['状态']) === '停用'))
       throw new BadRequestException('请选择有效的运营/使用方');
     const row = await this.insertRecord('contacts', {
       姓名: name,
