@@ -100,7 +100,9 @@ export default function SubsystemCreateDialog({
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => (await http.get<SubsystemCreateOptions>(taskContext
       ? `/api/delivery-migrated/project-association/${taskContext.ticketId}/create-options` : api + '/options', {
-      params: taskContext ? { kind: 'subsystem' } : { cursor: pageParam, search: keyword || undefined },
+      params: taskContext
+        ? { kind: 'subsystem', ...(taskContext.projectId ? { projectId: taskContext.projectId } : {}) }
+        : { cursor: pageParam, search: keyword || undefined },
     })).data,
     getNextPageParam: page => page.hasMore ? page.nextCursor : undefined,
     enabled: open, retry: false,

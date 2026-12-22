@@ -72,6 +72,7 @@ export default function SubsystemAssociationPanel({
   const [createdItems, setCreatedItems] = useState<AssociationSubsystem[]>([]);
   const queryProjectId = projectRecordId && projectRecordId !== currentProjectRecordId
     ? projectRecordId : '';
+  const targetProjectRecordId = queryProjectId || currentProjectRecordId;
   const endpoint = `/api/delivery-migrated/delivery/tickets/${ticketId}/subsystem-association`;
   const queryKey = ['subsystem-association', ticketId, queryProjectId, undefined] as const;
   const query = useQuery({
@@ -278,18 +279,16 @@ export default function SubsystemAssociationPanel({
             )}
           </PopoverContent>
         </Popover>
-        {usingCurrentProject && (
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11 shrink-0"
-            disabled={locked || query.isFetching}
-            onClick={() => setCreating(true)}
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            创建子系统
-          </Button>
-        )}
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 shrink-0"
+          disabled={locked || query.isFetching}
+          onClick={() => setCreating(true)}
+        >
+          <Plus className="mr-1 h-4 w-4" />
+          创建子系统
+        </Button>
       </div>
       {selectedId && (spaceRequired || countRequired) && (
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -348,12 +347,12 @@ export default function SubsystemAssociationPanel({
       {items.length === 0 && !query.isFetching && (
         <p className="text-sm text-muted-foreground">该项目暂无子系统档案。</p>
       )}
-      {creating && usingCurrentProject && (
+      {creating && (
         <GridAssociationCreate
           ticketId={ticketId}
           revision={doc.revision}
           kind="subsystem"
-          projectRecordId={currentProjectRecordId}
+          projectRecordId={targetProjectRecordId}
           onCreated={handleCreated}
           onCancel={() => setCreating(false)}
         />

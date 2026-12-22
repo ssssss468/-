@@ -288,9 +288,15 @@ function DeliveryFieldsForm({
     <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo} allowProjectNavigation hideKeys={['ticketNo', 'title', 'createdAt', 'status', 'currentNode', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName']} projectAction={(
     <Button asChild size="sm" variant="outline"><Link to={'/delivery/associate/' + ticket.id}>{document.projectId ? '变更项目' : '关联项目'}</Link></Button>
   )} documentsAction={(
-    <Button type="button" size="sm" variant="outline" onClick={() => setSubsystemDialogOpen(true)}>关联子系统</Button>
+    <Button type="button" size="sm" variant="outline" onClick={() => setSubsystemDialogOpen(true)}>
+      {document.values.subsystemIds.length ? '变更关联子系统' : '关联子系统'}
+    </Button>
   )} />
-    {subsystemDialogOpen && <SubsystemAssociationDialog ticketId={ticket.id} onClose={() => setSubsystemDialogOpen(false)} />}
+    {subsystemDialogOpen && <SubsystemAssociationDialog
+      ticketId={ticket.id}
+      title={document.values.subsystemIds.length ? '变更关联子系统' : '关联子系统'}
+      onClose={() => setSubsystemDialogOpen(false)}
+    />}
   </>;
   return (
     <>

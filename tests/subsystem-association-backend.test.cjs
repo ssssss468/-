@@ -220,14 +220,14 @@ test('early grid preparation follows locked task assignee after grid manager cha
   }];
   f.fields.resolveManager = async () => ({ staffId: OWNER, gridId: 'grid' });
   await assert.rejects(f.save('stranger'), /仅管理/);
-  await assert.rejects(f.save('assist'), /只可查看/);
+  assert.equal((await f.service.get(ID, 'assist', false)).canEdit, true);
   f.fields.resolveManager = async () => ({ staffId: ASSIST, gridId: 'other-grid' });
   const saved = await f.save();
   assert.equal(saved.selected[0].id, 'base:recS');
   f.row().status = 'cancelled';
-  await assert.rejects(f.save('owner', false, ['base:recS'], 1), /仅调试节点/);
+  await assert.rejects(f.save('owner', false, ['base:recS'], 1), /准备期/);
 });
-test('construction early preparation requires a genuine new grid task marker; legacy, voided, unknown and malformed jobs remain locked', async () => {
+test('施工阶段调试准备不再依赖网格准备任务：施工节点允许状态内可调整，验收/结束状态锁定', async () => {
   for (const job of [
     null, { state: 'complete', gridStaffId: OWNER },
     { mode: 'grid-preparation', state: 'voided', gridStaffId: OWNER },
@@ -240,9 +240,13 @@ test('construction early preparation requires a genuine new grid task marker; le
       paramKey: 'delivery-project-association:' + ID, paramValue: job === 'malformed' ? '{' : JSON.stringify(job),
     }] : [];
     f.fields.resolveManager = async () => ({ staffId: OWNER, gridId: 'grid' });
-    assert.equal((await f.service.get(ID, 'owner', true)).canEdit, false);
-    await assert.rejects(f.save('owner', true), /仅调试节点/);
+    assert.equal((await f.service.get(ID, 'owner', true)).canEdit, true);
+    assert.equal((await f.save('owner', true)).revision, 1);
   }
+  const locked = fixture();
+  locked.row().needConstruction = true; locked.row().currentNode = 'acceptance'; locked.row().status = 'pending_acceptance';
+  assert.equal((await locked.service.get(ID, 'owner', true)).canEdit, false);
+  await assert.rejects(locked.save('owner', true), /准备期/);
 });
 test('permission projection agrees with association GET across early construction, approval waiting, actual work and terminal states', async () => {
   const f = fixture();

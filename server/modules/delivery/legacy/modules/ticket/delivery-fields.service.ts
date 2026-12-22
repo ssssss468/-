@@ -67,6 +67,7 @@ import {
 } from '../../database/schema';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { describeContractSourceChanges, describeDeliveryChanges } from './delivery-change-log';
+import { buildTicketAudit } from '@shared/delivery-source/ticket-audit';
 import { serviceAddressChanged, validateAddressSource, validateServiceAddress } from './amap-geocode';
 
 type SubsystemRow = typeof serviceSubsystem.$inferSelect;
@@ -374,6 +375,13 @@ export class DeliveryFieldsService {
   ): Promise<DeliveryFieldDocument['constructionTransferState']> {
     if (row.ticketType !== 'delivery' || !row.needConstruction)
       return { canTransfer: false, reason: '无需施工' };
+    const endedReason: Record<string, string> = {
+      completed: '工单已完成，不能转派施工服务商',
+      closed: '工单已关闭，不能转派施工服务商',
+      cancelled: '工单已取消，不能转派施工服务商',
+    };
+    if (endedReason[row.status])
+      return { canTransfer: false, reason: endedReason[row.status] };
     if (row.currentNode !== 'construction')
       return { canTransfer: false, reason: '当前不在施工节点' };
     if (
@@ -415,6 +423,11 @@ export class DeliveryFieldsService {
     if (!contacts)
       throw new ServiceUnavailableException('服务商联系人校验暂不可用，请稍后重试');
     const candidate = await contacts.resolveExternalStaff(staffId);
+    const [previousStaff] = currentValues.constructionStaffId
+      ? await this.db.select({ name: staff.name }).from(staff)
+          .where(eq(staff.id, currentValues.constructionStaffId)).limit(1)
+      : [];
+    const previousName = previousStaff?.name || (currentValues.constructionStaffId ? '已指定服务商' : '未指定');
     await this.db.transaction(async tx => {
       const person = await contacts.materializeExternalStaff(candidate, tx);
       const updated = await tx
@@ -447,8 +460,10 @@ export class DeliveryFieldsService {
         ticketId: id,
         action: 'construction_provider_transfer',
         operator: operatorId,
-        content: '施工服务商由 ' + (currentValues.constructionStaffId || '未指定') +
-          ' 转派给 ' + person.name + '（' + person.id + '），施工任务通知已排队',
+        content: buildTicketAudit(
+          '施工服务商由 ' + previousName + ' 转派给 ' + person.name + '，施工任务通知已排队',
+          [{ field: '施工服务商', before: previousName, after: person.name }],
+        ),
       });
     });
     await this.debugNotifications?.deliver(id);
@@ -568,10 +583,20 @@ export class DeliveryFieldsService {
       )
       .returning({ id: ticket.id });
     if (!updated.length) throw new ConflictException('工单已被其他人修改，请刷新后重试');
+    const staffIds = [...new Set([
+      current.values.projectManagerStaffId, values.projectManagerStaffId,
+      current.values.constructionStaffId, values.constructionStaffId,
+      current.values.debugStaffId, values.debugStaffId,
+      current.values.assistDebugStaffId, values.assistDebugStaffId,
+    ].filter(Boolean))];
+    const staffNames: Record<string, string> = staffIds.length
+      ? Object.fromEntries((await this.db.select({ id: staff.id, name: staff.name })
+          .from(staff).where(inArray(staff.id, staffIds))).map((person: { id: string; name: string }) => [person.id, person.name]))
+      : {};
     await this.support.writeLog(
       id,
       'delivery_fields',
-      describeDeliveryChanges(current.values, values),
+      describeDeliveryChanges(current.values, values, staffNames),
       operatorId,
     );
     if (!addressChanged && ['construction','debugging'].includes(row.currentNode ?? '')) {

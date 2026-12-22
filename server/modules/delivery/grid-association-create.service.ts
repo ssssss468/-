@@ -81,10 +81,10 @@ export class GridAssociationCreateService {
     return result.data.items;
   }
 
-  async options(id: string, user: string, roles: string[], kind = 'subsystem'): Promise<GridCreateOptions | SubsystemCreateOptions> {
+  async options(id: string, user: string, roles: string[], kind = 'subsystem', projectId?: string): Promise<GridCreateOptions | SubsystemCreateOptions> {
     if (!['project', 'subsystem'].includes(kind)) throw new BadRequestException('创建类型无效');
     if (kind === 'subsystem') {
-      const { project } = await this.subsystemContext(id, user, roles);
+      const { project } = await this.subsystemContext(id, user, roles, undefined, projectId);
       await this.base.assertSubsystemCreateSchema();
       const info = projectAddressInfo(project);
       return {
@@ -264,6 +264,31 @@ export class GridAssociationCreateService {
     throw new BadRequestException(parsed.error.issues[0]?.message || '子系统资料格式错误');
   }
 
+  private async subsystemTargetProject(
+    id: string,
+    row: typeof ticket.$inferSelect,
+    mappedRecordId: string,
+    projectId: string | undefined,
+    user: string,
+    roles: string[],
+  ): Promise<string> {
+    const requested = (projectId ?? '').trim();
+    if (!requested || requested === mappedRecordId) return mappedRecordId;
+    if (!/^rec[a-zA-Z0-9]+$/.test(requested))
+      throw new BadRequestException('所选项目无效，请刷新后重试');
+    const permission = await this.association.changePermission(row, user, roles);
+    if (!permission.permitted) throw new ForbiddenException(permission.reason || '无权变更项目');
+    const scopeReferences = await this.association.scopeGridReferences(id, user, roles);
+    const [target] = await this.base.batchGet('projects', [requested]);
+    if (!target || !text(target.fields['项目名称']) || target.fields['演示数据'] === true)
+      throw new ForbiddenException('只能关联本人负责网格内的正式项目');
+    const projectGrids = ids(target.fields['所属服务网格']);
+    if (scopeReferences !== null && scopeReferences.length > 0 &&
+      (projectGrids.length !== 1 || !scopeReferences.includes(projectGrids[0])))
+      throw new ForbiddenException('只能关联本人负责网格内的正式项目');
+    return requested;
+  }
+
   private async subsystemContext(id: string, user: string, roles: string[], revision?: number, projectId?: string) {
     const manager = roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
     let row: typeof ticket.$inferSelect;
@@ -283,10 +308,11 @@ export class GridAssociationCreateService {
       .where(eq(serviceProject.id, row.projectId));
     const recordIds = [...new Set([mapped?.source?.replace(/^target_base:/, ''), mapped?.projectNo?.replace(/^BASE-/, '')]
       .filter((value): value is string => Boolean(value && /^rec[a-zA-Z0-9]+$/.test(value))))];
-    if (recordIds.length !== 1 || (projectId && projectId !== recordIds[0]))
-      throw new ConflictException('所选项目与工单当前关联项目不同，请刷新');
-    const project = await this.base.get('projects', recordIds[0]);
-    if (!project || project.record_id !== recordIds[0] || project.fields['演示数据'] === true)
+    if (recordIds.length !== 1)
+      throw new ConflictException('工单当前关联项目档案映射不唯一，请刷新后重试');
+    const targetRecordId = await this.subsystemTargetProject(id, row, recordIds[0], projectId, user, roles);
+    const project = await this.base.get('projects', targetRecordId);
+    if (!project || project.record_id !== targetRecordId || project.fields['演示数据'] === true)
       throw new ForbiddenException('只能在本人网格内的正式项目下创建子系统');
     if (gridIds.length) await this.association.assertGridProject(id, user, roles, project);
     return { row, gridIds, project };

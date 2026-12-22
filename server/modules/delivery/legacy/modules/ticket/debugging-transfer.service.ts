@@ -18,6 +18,7 @@ import { debugRequirements } from './mobile-work.info';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import { ProjectAssociationService } from '../../../project-association.service';
+import { buildTicketAudit, type TicketAuditChange } from '@shared/delivery-source/ticket-audit';
 
 const internalTypes = ['internal_engineer', 'internal_service', 'grid_staff', 'construction_manager', 'hq_dispatcher'];
 const transferableStatuses = ['pending_construction', 'pending_subsystem', 'pending_debug_approval', 'pending_debugging', 'pending_accept', 'accepted', 'appointed', 'in_progress'];
@@ -148,6 +149,10 @@ export class DebuggingTransferService {
   ): Promise<{ reassigned: boolean; oldMessageId?: string }> {
     const fields = readDeliveryFieldValues(row.deliveryFields);
     const sourceStaffId = fields.debugStaffId;
+    const [sourcePerson] = sourceStaffId
+      ? await tx.select({ name: staff.name }).from(staff).where(eq(staff.id, sourceStaffId)).limit(1)
+      : [];
+    const previousName = sourcePerson?.name || (sourceStaffId ? '已指定服务商' : '未指定');
     await this.updateTicket(tx, row, operator, {
       deliveryFields: {
         ...fields, debugStaffId: person.id,
@@ -177,12 +182,24 @@ export class DebuggingTransferService {
     }
     await tx.insert(ticketLog).values({
       ticketId: row.id, action, operator,
-      content: '调试服务商由 ' + (sourceStaffId || '未指定') + ' 转派给 ' + person.name + '（' + person.id + '）' +
-        (briefings?.length ? '，调试交底资料：' + briefings.map((briefing) => briefing.name).join('、') : '') +
-        (reassignment.reassigned ? '，项目关联待办已改派给新调试人员' : '') +
-        (isDebugPreparationComplete(row)
-          ? person.platformUserId ? '，任务通知已排队' : '，由施工组转交执行工单链接'
-          : preparationTargetId ? '，调试准备补齐通知已排队（项目负责人）' : '，缺少可通知的调试准备填写目标'),
+      content: buildTicketAudit(
+        '调试服务商由 ' + previousName + ' 转派给 ' + person.name +
+          (briefings?.length ? '，调试交底资料：' + briefings.map((briefing) => briefing.name).join('、') : '') +
+          (reassignment.reassigned ? '，项目关联待办已改派给新调试人员' : '') +
+          (isDebugPreparationComplete(row)
+            ? person.platformUserId ? '，任务通知已排队' : '，由施工组转交执行工单链接'
+            : preparationTargetId ? '，调试准备补齐通知已排队（项目负责人）' : '，缺少可通知的调试准备填写目标'),
+        [
+          { field: '调试服务商', before: previousName, after: person.name },
+          ...(briefings?.length
+            ? [{
+                field: '调试交底资料',
+                before: resolveDebugBriefingFiles(fields).map((file) => file.name).join('、') || '无',
+                after: briefings.map((briefing) => briefing.name).join('、'),
+              } satisfies TicketAuditChange]
+            : []),
+        ],
+      ),
     });
     return reassignment;
   }
@@ -275,7 +292,11 @@ export class DebuggingTransferService {
       });
       await tx.insert(ticketLog).values({
         ticketId: id, action: 'debugging_briefing_saved', operator: user,
-        content: '补充调试交底资料：' + briefings.map((file) => file.name).join('、'),
+        content: buildTicketAudit('补充调试交底资料：' + briefings.map((file) => file.name).join('、'), [{
+          field: '调试交底资料',
+          before: resolveDebugBriefingFiles(values).map((file) => file.name).join('、') || '无',
+          after: briefings.map((file) => file.name).join('、'),
+        }]),
       });
     });
     await this.notifications.deliver(id);

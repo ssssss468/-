@@ -10,8 +10,8 @@ export class GridAssociationCreateController {
 
   @Get(':id/create-options')
   @Header('Cache-Control', 'private, no-store')
-  options(@Param('id') id: string, @Query('kind') kind: string | undefined, @Req() req: Request) {
-    return this.service.options(id, req.userContext.userId, req.userContext.roles || [], kind);
+  options(@Param('id') id: string, @Query('kind') kind: string | undefined, @Query('projectId') projectId: string | undefined, @Req() req: Request) {
+    return this.service.options(id, req.userContext.userId, req.userContext.roles || [], kind, projectId);
   }
 
   @Get(':id/resolve-project-address')

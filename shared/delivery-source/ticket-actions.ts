@@ -75,6 +75,7 @@ export function deliveryProviderButtons(
   row: DeliveryActionTicket,
   actor: DeliveryButtonActor,
   externalDebugging: boolean,
+  includeEnded = false,
 ): DeliveryButtonVisibility {
   const hidden: DeliveryButtonVisibility = {
     constructionReview: false,
@@ -82,7 +83,8 @@ export function deliveryProviderButtons(
     constructionTransfer: false,
     debuggingTransfer: false,
   };
-  if (row.ticketType !== 'delivery' || ENDED_TICKET_STATUSES.includes(row.status)) return hidden;
+  if (row.ticketType !== 'delivery') return hidden;
+  if (!includeEnded && ENDED_TICKET_STATUSES.includes(row.status)) return hidden;
   const values = readDeliveryFieldValues(row.deliveryFields);
   const staffId = actor.staffId;
   const constructionGroup = !actor.manager && actor.internal && (

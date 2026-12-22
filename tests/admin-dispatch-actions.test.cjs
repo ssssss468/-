@@ -95,10 +95,11 @@ test('项目负责人只在内部调试工单显示调试派单，内部调试�
   });
 });
 
-test('管理员仍受工单状态约束，普通无权限用户不可派单', async () => {
+test('已完成工单 PC 详情保留派单按钮（点击提示原因），普通无权限用户不可派单', async () => {
   const service = fixture({ status: 'completed' });
   const actions = await service.actionsFor('order', { userContext: { userId: 'admin', roles: ['aiservice_admin'] } });
-  assert(!actions.includes('construction:transfer'));
-  assert(!actions.includes('debugging:transfer'));
+  assert(actions.includes('construction:transfer'));
+  assert(actions.includes('debugging:transfer'));
+  assert(!actions.includes('construction:review'));
   await assert.rejects(fixture().actionsFor('order', { userContext: { userId: 'viewer', roles: [] } }), /无权查看/);
 });

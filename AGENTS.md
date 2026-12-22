@@ -101,4 +101,14 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 
 2026-12-22 补充：编辑工单改为按角色/权限字段级可编辑（shared/delivery-source/ticket-edit-permissions.ts 的 editableDeliveryFields）。GET tickets/:id/fields 返回当前操作人 editableFields；PUT tickets/:id/fields 不再用管理员角色硬门禁，改为逐字段校验（无权字段返回 403），管理角色（aiservice_admin/delivery_manager）可编辑全部字段，施工组/调试主管/调试人员按权限点位、项目负责人/当前施工/调试/协助调试人员按工单关系开放对应字段（服务等级、预期施工时间、施工清单链接、服务地址、项目负责人、运营/使用方、现场联系人及联系方式、施工/调试/协助调试服务商）；终态工单仅管理员可改。编辑面板按 editableFields 渲染可编辑控件，无可编辑字段时只读并提示；项目负责人改为内部人员下拉（GET tickets/:id/field-options），服务地址变更仍按网格自动匹配负责人并覆盖手选；运营/使用方在通用保存中按权限可改（无权限仍保留原值）。
 
+2026-12-22 补充：PC 工单详情对已完成/已关闭/已取消工单仍保留服务商「转派」按钮（仅转派按钮，不显示施工审核/外部调试审核）：actionsFor 传入 includeEnded 计算交付角色可见性并只返回 construction:transfer/debugging:transfer；点击后弹窗展示不可派单原因（调试转派取 DebuggingTransferService.blockedReason，协助调试取 assistBlockedReason，施工转派由 delivery-fields.service constructionTransferState 返回「工单已完成/已关闭/已取消，不能转派施工服务商」并同步拦截实际转派）。H5 deliveryProviderButtons 默认仍隐藏结束工单按钮。
+
+2026-12-22 补充：关联项目页「关联子系统」不再要求网格准备任务（grid-preparation job）——子系统关联服务（subsystem-association.service.ts）在施工节点且状态为 pending_dispatch/pending_construction/pending_accept/accepted/appointed/in_progress/pending_internal_acceptance 时直接允许调整子系统与新建子系统（调试准备补齐路径可见选项），本单项目负责人与当前内部调试服务商在施工阶段也可编辑；验收节点、结束工单及其他状态仍锁定，提示「仅调试准备期或施工阶段允许调整子系统」。
+
 2026-12-22 补充：工单详情「资料与子系统」卡片标题右侧新增「关联子系统」按钮（DeliveryFieldsPanel 只读区 → DeliveryReadonlyFields/DeliveryReadonlyDetails 的 documentsAction），点击打开 SubsystemAssociationDialog 弹窗：复用 SubsystemAssociationPanel（选择本项目子系统、填写车位数/通道数、创建子系统 — 创建后自动加入候选并回填），点击「确定关联」调用 PUT /api/delivery-migrated/delivery/tickets/:id/subsystem-association 保存，成功后刷新 delivery-fields/ticket 等查询，页面「关联子系统」列表随新关联更新。SubsystemAssociationDocument 增加 projectRecordId（服务端 get/save 返回，弹窗用于新建子系统时向 SubsystemCreateDialog 传入项目档案并校验项目归属）；不可编辑时沿用服务端 canEdit/lockedReason 只读展示。
+
+2026-12-22 补充：工单详情「资料与子系统」按钮按是否已关联切换文案：已关联子系统时显示「变更关联子系统」（弹窗标题同步切换），未关联显示「关联子系统」，弹窗均复用 SubsystemAssociationDialog 支持调整已关联子系统、车位数/通道数与新建子系统。变更项目页（ProjectAssociationPage）的 SubsystemAssociationPanel 在选择其他项目档案时也显示「创建子系统」，弹窗按所选目标项目创建（create-options 增加 projectId 参数，create-subsystem 的 subsystemContext 在目标项目与工单当前项目不同时校验 changePermission 与本人负责网格），创建后回填到该项目的子系统候选列表并选中。
+
+2026-12-22 补充：交付工单操作日志改为结构化字段变更记录：新增 shared/delivery-source/ticket-audit.ts（{ summary, changes:[{field,before,after}] } 的构建与解析），TicketTimeline 操作日志统一解析 summary 并在下方逐行展示「字段：前值 → 后值」。已接入的写入点：保存工单信息（delivery-change-log.buildDeliveryFieldChanges，覆盖服务等级/地址/联系人/运营方/时间/人员（姓名）/交底资料/验收附件/施工草稿等）、关联/变更子系统（关联子系统名称与各子系统车位数/通道数）、关联项目完成与变更项目（项目名称、地址、省市区、关联子系统名称等）、运营/使用方保存（关联页与调试页）、维护合同来源信息、施工服务商转派、调试服务商转派与调试交底资料保存；旧的纯文本或仅含 summary 的历史日志保持兼容展示。
+
+2026-12-22 补充：调试执行面板删除重复的「等待审批通过及正式ParkCode回填」准备条件提示块（含刷新准备状态按钮，原 DebuggingReadinessNotice 组件已移除），准备待补齐项统一由「调试准备待补齐：… 前往关联页补齐」区块展示；外部调试人员「调试准备由内部人员补齐后继续办理」提示保留。
