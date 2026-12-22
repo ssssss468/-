@@ -257,18 +257,36 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   if(!state.deviceTemplates&&!doc.templateChanges?.length)state.deviceTemplates=captureDeviceTemplates(doc.fields.subsystems);
   const preparationSave=cmd.action==='save'&&debuggingDraftPreparation(state);
   const locate=async(point:{longitude:number;latitude:number})=>({source:'location' as const,longitude:point.longitude,latitude:point.latitude,address:await resolveCheckinAddress(point.longitude,point.latitude),at:now,staffId:actor!.id,userId});
-  if(cmd.action==='checkout'||cmd.action==='return'||cmd.action==='temporary'&&state.receiptAt){
+  const correctExit=cmd.action==='correctPunch'&&(cmd.point==='checkout'||cmd.point==='returned');
+  if(correctExit||cmd.action==='checkout'||cmd.action==='return'||cmd.action==='temporary'&&state.receiptAt){
    if(!doc.canEdit)throw new ForbiddenException('仅本工单调试人员可打卡');
    if(normalizeDebugMode(doc.fields.debugMode)!=='onsite'||row.status==='cancelled')throw new BadRequestException('当前工单不可打卡');
    if(!state.receiptAt&&((!parallelConstruction&&row.currentNode!=='debugging')||['completed','closed'].includes(row.status)))throw new BadRequestException('当前节点不可办理调试');
    if(!active||state.pendingDeparture)throw new BadRequestException('当前行程不可回程或签退');
-   if(cmd.action==='return'){
+   if(cmd.action==='correctPunch'){
+    if(cmd.visitIndex!==state.visits.length-1||pointTime(active,cmd.point)!==cmd.recordedAt)
+     throw new ConflictException('打卡记录已更新，请刷新后重试');
+    if(active.makeups?.some(entry=>entry.point===cmd.point))throw new BadRequestException('请通过补卡记录更正人工打卡时间');
+    const original=cmd.point==='checkout'?active.checkout:active.returned;
+    if((original?.staffId??active.staffId)!==actor!.id)throw new ForbiddenException('只能修改本人打卡记录');
+    this.checkVisitTime(state,cmd.visitIndex,cmd.point,cmd.actualAt);
+    const corrected={...original,at:new Date(cmd.actualAt).toISOString(),longitude:cmd.longitude,latitude:cmd.latitude,address:cmd.address,staffId:actor!.id,userId:original?.userId??userId};
+    if(cmd.point==='checkout'){
+     active.checkout=corrected;
+     active.outAt=corrected.at;
+    }else{
+     if(state.returnPunch?.at===cmd.recordedAt)state.returnPunch=corrected;
+     active.returned=corrected;
+    }
+   }else if(cmd.action==='return'){
     if(cmd.visitId && cmd.visitId!==visitIdAt(state,state.visits.length-1))throw new ConflictException('当前到访已更新，请刷新');
     if(pointTime(active,'returned') || (!active.id && state.receiptAt && state.returnPunch && !state.visits.some(v=>v.returned?.at===state.returnPunch?.at)))throw new BadRequestException('已完成回程打卡，请勿重复提交');
     if(!active.outAt && !(state.receiptAt&&!active.id))throw new BadRequestException('请先完成本次签退');
     active.returned=await locate(cmd);
    }else if(cmd.action==='checkout'){
     if(cmd.visitId && cmd.visitId!==visitIdAt(state,state.visits.length-1))throw new ConflictException('当前到访已更新，请刷新');
+    if(pointTime(active,'checkout'))throw new BadRequestException('已完成签退，请通过修改更新记录');
+    this.checkVisitTime(state,state.visits.length-1,'checkout',now);
     active.checkout=await locate(cmd);active.outAt=active.checkout.at;state.departedAt=null;
    }else{
     if(active.outAt||!active.id)throw new BadRequestException('当前到访不可签退');

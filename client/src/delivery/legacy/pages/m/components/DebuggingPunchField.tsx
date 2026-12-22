@@ -15,7 +15,12 @@ type Props = {
   onCorrect: (value: { actualAt: string; longitude: number; latitude: number; address: string }) => Promise<void>;
 };
 
-const localValue = (value?: string | null) => value ? new Date(value).toISOString().slice(0, 16) : '';
+const localValue = (value?: string | null) => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
 
 export function DebuggingPunchField({ label, recordedAt, address, longitude, latitude, disabled, onPunch, onCorrect }: Props) {
   const [open, setOpen] = useState(false);
@@ -39,7 +44,9 @@ export function DebuggingPunchField({ label, recordedAt, address, longitude, lat
     const parsedLongitude = Number(editedLongitude);
     const parsedLatitude = Number(editedLatitude);
     if (!actualAt || !Number.isFinite(Date.parse(actualAt)) || !editedAddress.trim()
-      || !Number.isFinite(parsedLongitude) || !Number.isFinite(parsedLatitude)) {
+      || !editedLongitude.trim() || !editedLatitude.trim()
+      || !Number.isFinite(parsedLongitude) || Math.abs(parsedLongitude) > 180
+      || !Number.isFinite(parsedLatitude) || Math.abs(parsedLatitude) > 90) {
       setError('请填写有效的时间、地址和经纬度');
       return;
     }
@@ -47,7 +54,7 @@ export function DebuggingPunchField({ label, recordedAt, address, longitude, lat
     setError('');
     try {
       await onCorrect({
-        actualAt: new Date(actualAt).toISOString(),
+        actualAt: recordedAt && actualAt === localValue(recordedAt) ? recordedAt : new Date(actualAt).toISOString(),
         longitude: parsedLongitude,
         latitude: parsedLatitude,
         address: editedAddress.trim(),

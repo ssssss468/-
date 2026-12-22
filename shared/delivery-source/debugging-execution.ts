@@ -94,7 +94,7 @@ export function lockedVisits(state:DebuggingState){return state.submittedVisitCo
 const revision=z.number().int().nonnegative();
 export const debuggingCommand=z.discriminatedUnion('action',[
   correctArrival,
-  z.object({action:z.literal('correctPunch'),revision,point:z.enum(['departure','arrival']),visitIndex:z.number().int().nonnegative(),recordedAt:z.iso.datetime({offset:true}),actualAt:z.iso.datetime({offset:true}),...coordinates,address:z.string().trim().min(1).max(500)}).strict(),
+  z.object({action:z.literal('correctPunch'),revision,point:z.enum(['departure','arrival','checkout','returned']),visitIndex:z.number().int().nonnegative(),recordedAt:z.iso.datetime({offset:true}),actualAt:z.iso.datetime({offset:true}),...coordinates,address:z.string().trim().min(1).max(500)}).strict(),
   z.object({action:z.literal('appointment'),revision,appointmentAt:z.string().min(1)}).strict(),
   z.object({action:z.literal('depart'),revision,...coordinates}).strict(),
   z.object({action:z.literal('checkout'),revision,...coordinates,visitId:z.string().optional()}).strict(),
