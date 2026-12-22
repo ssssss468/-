@@ -114,6 +114,7 @@
 - 调试 debugging-execution.service.ts：移除准备就绪 requireReady/子系统照片/任务完成/照片/施工确认表/预约与签到前置；canEdit=assignedActor&&!state.receiptAt&&非closed/cancelled；command 在非 review 路径遇 state.receiptAt 拒绝（checkout/return 回单后仍允许本单调试人员）；审核退回清 receiptAt 解锁；提前提交在施工 nextNode 按 receipt/customer/review 接续
 - 验收 acceptance-execution.service.ts：canEdit/canSubmit=指定验收人&&job.state=pending&&非closed/cancelled，任意节点可暂存/提交（无 job 时 submit 新建 complete job），提交后锁定并取消提交后再修改；submitted(id) 给施工 nextNode/调试 next 判断提前提交直接完成
 - 前端 ConstructionExecutionPanel / DebuggingExecutionPanel / AcceptanceExecutionPanel 同步移除 submit 校验与按钮禁用；锁定由后端 canEdit / submittedAt / receiptAt 驱动
+- 2026-12-22 补：调试提交回单不能自动完成节点——submitReceipt 不再循环 action='task' 补齐 done，后端 receipt 不再无条件补全 done；改为 shared/delivery-source/task-submit-validation.ts 的 debuggingReceiptBlockers 校验 inspection/devices/training 必填项与照片/模板变更，缺项时前端 alert+toast、后端 400 列出节点及缺失项拒绝提交
 
 ## 子系统数量字段按软件系统分类（2026-12-22）
 
