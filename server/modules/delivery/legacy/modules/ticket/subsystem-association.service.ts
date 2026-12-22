@@ -7,7 +7,7 @@ import {
 import { z } from 'zod';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
 import { saveSubsystemAssociationSchema, type SubsystemAssociationDocument } from '@shared/delivery-source/subsystem-association';
-import { buildTicketAudit, type TicketAuditChange } from '@shared/delivery-source/ticket-audit';
+import { buildTicketAudit, buildTransitionChanges, type TicketAuditChange } from '@shared/delivery-source/ticket-audit';
 import { staff, ticket, ticketLog, serviceProject, sysParam } from '../../database/schema';
 import { DeliveryDirectoryService } from '../../../directory.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
@@ -261,9 +261,10 @@ export class SubsystemAssociationService {
       }).where(and(eq(ticket.id, id), eq(ticket.currentNode, row.currentNode!), eq(ticket.status, row.status),
         sql`COALESCE(${ticket.deliveryRevision}, 0) = ${body.revision}`)).returning({ id: ticket.id });
       if (!updated.length) throw new ConflictException('工单已变化，请刷新后重试');
+      const transitionChanges = buildTransitionChanges(row, { status: preparationStatus }, 'delivery');
       await tx.insert(ticketLog).values({
         ticketId: id, action: 'subsystem_association', operator: user,
-        content: JSON.stringify({ before, after: body.subsystemIds, revision: body.revision + 1, summary: '关联子系统调整为：' + selected.map(item => item.name + (item.parkingSpaceCount ? '（' + item.parkingSpaceCount + '车位）' : '') + (item.channelCount ? '（' + item.channelCount + '通道）' : '')).join('、'), changes: auditChanges }),
+        content: JSON.stringify({ before, after: body.subsystemIds, revision: body.revision + 1, summary: '关联子系统调整为：' + selected.map(item => item.name + (item.parkingSpaceCount ? '（' + item.parkingSpaceCount + '车位）' : '') + (item.channelCount ? '（' + item.channelCount + '通道）' : '')).join('、'), changes: [...transitionChanges, ...auditChanges] }),
       });
       response.revision = body.revision + 1;
       shouldNotifyExecution = !wasPrepared &&

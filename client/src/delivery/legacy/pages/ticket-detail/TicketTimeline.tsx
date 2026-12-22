@@ -21,6 +21,7 @@ import { TicketAttachment } from './TicketAttachment';
 import { DeliveryExecutionPanels } from './DeliveryExecutionPanels';
 import { isAssistWorkRecord, readAssistWorkRecord } from './DebugAssistWork';
 import { readTicketAudit, type TicketAuditChange } from '@shared/delivery-source/ticket-audit';
+import OperationLogPanel from './OperationLogPanel';
 
 const ACTION_LABELS: Record<string, string> = {review_operation:'评审执行操作',review_scene_created:'PC评审建单',review_dispatch_fixture:'评审派单前置准备',review_fixture_repair:'评审前置字段校正',review_external_result:'PC模拟外部回传',
   debugging_correctArrival:'更正调试到场时间',
@@ -246,6 +247,7 @@ export const TicketTimeline = ({
           ['acceptance', '验收'],
         ]
       : [];
+  if (operations) return <OperationLogPanel logs={ticket.logs} />;
   return (
     <Card className="shadow-none">
       <CardHeader className="gap-4 p-5 sm:p-6">

@@ -38,6 +38,7 @@ import type {
   TicketType,
   WarrantyState,
 } from '@shared/delivery-source/api.interface';
+import { buildTicketAudit, type TicketAuditChange } from '@shared/delivery-source/ticket-audit';
 import {
   DEFAULT_RESPONSE_TIMEOUT_MINUTES,
   collectIds,
@@ -91,12 +92,13 @@ export class TicketSupportService {
     ticketId: string,
     action: string,
     content: string | null,
-    operatorId: string,
+    operatorId: string | null,
+    changes?: TicketAuditChange[],
   ): Promise<void> {
     await this.db.insert(ticketLog).values({
       ticketId,
       action,
-      content,
+      content: changes && changes.length ? buildTicketAudit(content ?? '', changes) : content,
       operator: operatorId,
     });
   }

@@ -18,6 +18,7 @@ import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
+import { buildTransitionChanges, type TicketAuditChange } from '@shared/delivery-source/ticket-audit';
 import {
   constructionCommandSchema,
   constructionCustomerEvaluationSchema,
@@ -142,8 +143,9 @@ export class ConstructionExecutionService {
     revision: number,
     flushReviews = true,
     customerEvaluated = false,
-  ) {
+  ): Promise<TicketAuditChange[]> {
     const acceptancePlan = patch.currentNode === 'acceptance' && patch.status === 'pending_acceptance' ? await this.acceptance.plan(row.id) : null;
+    const transition = buildTransitionChanges(row, patch, 'delivery');
     await this.db.transaction(async tx => {
     const updated = await tx
       .update(ticket)
@@ -168,6 +170,7 @@ export class ConstructionExecutionService {
     if(patch.status==='pending_internal_acceptance'||patch.status==='pending_customer_acceptance'||patch.currentNode==='acceptance'||customerEvaluated)await this.managerNotifications.deliver(row.id);
     if(acceptancePlan)await this.acceptance.notify(row.id);
     if(this.reviews && flushReviews)void this.reviews.flush().catch(()=>{});
+    return transition;
   }
   async command(id: string, input: unknown, operatorId: string, allowAnyWorker = false): Promise<ConstructionDocument> {
     if (!allowAnyWorker) await this.briefing.requireWorker(id, operatorId);
@@ -186,8 +189,8 @@ export class ConstructionExecutionService {
       if (body.revision !== doc.revision) throw new ConflictException('工单已更新，请刷新后重试');
       if(state.customerToken)return doc;
       state.customerToken=randomBytes(32).toString('hex');
-      await this.persist(row,state,{updatedBy:operatorId},doc.revision);
-      await this.support.writeLog(id,'construction_acceptance_qr','生成施工客户评价二维码（未提交，不推进流程）',operatorId);
+      const transition = await this.persist(row,state,{updatedBy:operatorId},doc.revision);
+      await this.support.writeLog(id,'construction_acceptance_qr','生成施工客户评价二维码（未提交，不推进流程）',operatorId,transition);
       return this.get(id);
     }
     if (state.completedAt || state.submittedAt)
@@ -287,7 +290,7 @@ export class ConstructionExecutionService {
         content+='，等待施工审核';
       }
     }
-    await this.persist(row, state, patch, body.revision);
+    const transition = await this.persist(row, state, patch, body.revision);
     await this.db.insert(ticketExecRecord).values({
       ticketId: id,
       recordNo: await this.support.nextExecRecordNo(),
@@ -306,7 +309,7 @@ export class ConstructionExecutionService {
             : body.draft,
       // 验收令牌不写入日志或执行记录。
     });
-    await this.support.writeLog(id, 'construction_' + body.action, content, operatorId);
+    await this.support.writeLog(id, 'construction_' + body.action, content, operatorId, transition);
     return this.get(id, snapshot);
   }
   private async reviewCapability(row: TicketRow, state: ConstructionState) {
@@ -400,9 +403,9 @@ export class ConstructionExecutionService {
         }
       }
     }
-    await this.persist(row, state, patch, body.revision);
+    const transition = await this.persist(row, state, patch, body.revision);
     await this.support.writeLog(id, info.reviewMode === 'amend' ? 'construction_review_amend' : 'construction_review',
-      (info.reviewMode === 'amend' ? '更正施工审核结果：' : '') + (body.approve ? '施工审核通过' : '施工审核不通过') + (body.reason ? '：' + body.reason : ''), user);
+      (info.reviewMode === 'amend' ? '更正施工审核结果：' : '') + (body.approve ? '施工审核通过' : '施工审核不通过') + (body.reason ? '：' + body.reason : ''), user, transition);
     return this.reviewInfo(id, user, roles);
   }
   private async nextNode(id: string): Promise<Partial<typeof ticket.$inferInsert>> {
@@ -481,13 +484,14 @@ export class ConstructionExecutionService {
     state.customerReceivedAt = new Date().toISOString();
     const canAdvance = !!state.submittedAt && row.currentNode === 'construction' && row.status === 'pending_customer_acceptance' && state.review?.result === 'approved';
     if (canAdvance) state.completedAt = state.customerReceivedAt;
-    await this.persist(row, state, canAdvance ? await this.nextNode(id) : {}, row.deliveryRevision ?? 0, true, true);
+    const transition = await this.persist(row, state, canAdvance ? await this.nextNode(id) : {}, row.deliveryRevision ?? 0, true, true);
     // 客户身份由持有本次验收凭据证明，不伪造内部员工操作人。
     await this.support.writeLog(
       id,
       'construction_customer_acceptance',
       includesAcceptance ? '客户扫码提交施工评价及我方模板验收信息，施工执行完成' : '客户扫码提交施工评价，施工执行完成',
       null,
+      transition,
     );
     return this.customerView(id, token);
   }

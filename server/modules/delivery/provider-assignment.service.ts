@@ -14,6 +14,7 @@ import {
 } from './provider-search';
 import { DeliveryFieldsService } from './legacy/modules/ticket/delivery-fields.service';
 import { DeliverySurveyApprovalService } from './survey-approval.service';
+import { buildTicketAudit, buildTransitionChanges } from '@shared/delivery-source/ticket-audit';
 import {
   Injectable,
   Inject,
@@ -558,6 +559,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           updatedAt: new Date(),
         })
         .where(eq(ticket.id, id));
+      const confirmTransition = buildTransitionChanges(row, { status: 'pending_construction' }, 'delivery');
       const [fresh] = await tx
         .select()
         .from(sysParam)
@@ -589,18 +591,19 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         row.dispatchMode !== 'none' && debugStaffId
           ? `施工派单完成，调试任务已分配给：${debugStaffId}。`
           : '施工派单完成，施工路线进入待施工。', user);
+      const completedText =
+        '服务商确认已回填工单：施工服务商 ' +
+        resolved.get(body.constructionStaffId)!.name +
+        '；施工清单已登记' +
+        '；施工交底资料 ' + constructionBriefings.map((file) => file.name).join('、') +
+        '；调试交底资料 ' + debugBriefings.map((file) => file.name).join('、') +
+        '；施工节点进入待施工';
       await tx
         .insert(ticketLog)
         .values({
           ticketId: id,
           action: 'provider_assignment_completed',
-          content:
-            '服务商确认已回填工单：施工服务商 ' +
-            resolved.get(body.constructionStaffId)!.name +
-            '；施工清单已登记' +
-            '；施工交底资料 ' + constructionBriefings.map((file) => file.name).join('、') +
-            '；调试交底资料 ' + debugBriefings.map((file) => file.name).join('、') +
-            '；施工节点进入待施工',
+          content: confirmTransition.length ? buildTicketAudit(completedText, confirmTransition) : completedText,
           operator: user,
         });
     });

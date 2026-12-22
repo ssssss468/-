@@ -24,6 +24,7 @@ import {
   SURVEY_CONCLUSION_LABELS,
   TICKET_STATUS_LABELS,
   TICKET_TYPE_LABELS,
+  getTicketStatusLabel,
   type DeliveryNode,
   type TicketDetail,
   type TicketStatus,
@@ -42,6 +43,7 @@ import {
   ticketExecRecord,
 } from '../../database/schema';
 import { DeliveryFieldsService } from './delivery-fields.service';
+import { buildTicketAudit, buildTransitionChanges, type TicketAuditChange } from '@shared/delivery-source/ticket-audit';
 import { DebuggingExecutionService } from './debugging-execution.service';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { addMonthsToIsoDate, todayIsoDate } from './ticket-utils';
@@ -341,10 +343,28 @@ export class TicketFlowService {
       }
     });
     await this.debugging?.ensureCustomerToken(row.id, operatorId);
+    const createChanges: TicketAuditChange[] = [
+      {
+        field: '工单状态',
+        before: '未创建',
+        after: getTicketStatusLabel(row.status, 'delivery', (row.currentNode ?? null) as DeliveryNode | null),
+      },
+      ...(row.currentNode
+        ? [{
+            field: '当前节点',
+            before: '未开始',
+            after: DELIVERY_NODE_LABELS[row.currentNode as DeliveryNode] ?? row.currentNode,
+          } satisfies TicketAuditChange]
+        : []),
+      { field: '销售合同', before: '未关联', after: contractRow.docNo },
+    ];
     await this.support.writeLog(
       row.id,
       'create',
-      `销售在艾服务手动创建交付工单；销售合同：${contractRow.docNo}${orderNo ? '；关联订单：' + orderNo : ''}；物料明细按关联订单读取`,
+      buildTicketAudit(
+        `销售在艾服务手动创建交付工单；销售合同：${contractRow.docNo}${orderNo ? '；关联订单：' + orderNo : ''}；物料明细按关联订单读取`,
+        createChanges,
+      ),
       operatorId,
     );
     if(output!=='record'){
@@ -484,7 +504,7 @@ export class TicketFlowService {
           assistantStaffIds: dto.assistantStaffIds ?? row.assistantStaffIds ?? null,
         };
 
-    await this.updateTicket(id, patch);
+    const transition = await this.updateTicket(id, patch);
 
     const dispatchNo = await this.support.nextDispatchNo();
     const dispatchRecord: DispatchInsert = {
@@ -513,7 +533,7 @@ export class TicketFlowService {
       ? `拒单，工单回到待派单${reasonText ? `，原因：${reasonText}` : ''}`
       : `${DISPATCH_OP_TYPE_LABELS[dto.opType]}给 ${targetName}${reasonText ? `，原因：${reasonText}` : ''}`;
 
-    await this.support.writeLog(id, 'dispatch', content, operator.userId);
+    await this.support.writeLog(id, 'dispatch', content, operator.userId, transition);
     return this.support.getTicketDetail(id);
   }
 
@@ -527,7 +547,7 @@ export class TicketFlowService {
     this.assertStatus(row, ['pending_accept'], '接单');
 
     const appointmentAt = toDateOrNull(dto.appointmentAt);
-    await this.updateTicket(id, {
+    const transition = await this.updateTicket(id, {
       status: appointmentAt ? 'appointed' : 'accepted',
       appointmentAt,
     });
@@ -538,6 +558,7 @@ export class TicketFlowService {
       'accept',
       dto.note ? `${content}，备注：${dto.note}` : content,
       operatorId,
+      transition,
     );
     return this.support.getTicketDetail(id);
   }
@@ -595,7 +616,7 @@ export class TicketFlowService {
     this.assertStatus(row, EXECUTING_STATUSES, '签到');
 
     const now = new Date();
-    await this.updateTicket(id, {
+    const transition = await this.updateTicket(id, {
       status: 'in_progress',
       checkinAt: now,
       actualStart: row.actualStart ?? now,
@@ -621,6 +642,7 @@ export class TicketFlowService {
       'checkin',
       dto.location ? `现场签到，位置：${dto.location}` : '现场签到',
       operatorId,
+      transition,
     );
     return this.support.getTicketDetail(id);
   }
@@ -688,7 +710,7 @@ export class TicketFlowService {
     this.assertType(row, 'survey', '提交勘察结论');
     this.assertStatus(row, EXECUTING_STATUSES, '提交勘察结论');
 
-    await this.updateTicket(id, {
+    const transition = await this.updateTicket(id, {
       surveyConclusion: dto.conclusion,
       surveyReport: dto.surveyReport,
       quoteAmount: dto.quoteAmount === undefined ? null : String(dto.quoteAmount),
@@ -702,6 +724,7 @@ export class TicketFlowService {
       'survey_submit',
       `提交勘察结论：${SURVEY_CONCLUSION_LABELS[dto.conclusion]}`,
       operatorId,
+      transition,
     );
     return this.support.getTicketDetail(id);
   }
@@ -716,7 +739,7 @@ export class TicketFlowService {
     this.assertStatus(row, ['pending_acceptance'], '确认勘察结论');
 
     const now = new Date();
-    await this.updateTicket(id, {
+    const transition = await this.updateTicket(id, {
       status: dto.approve ? 'closed' : 'in_progress',
       closedAt: dto.approve ? now : null,
     });
@@ -727,6 +750,7 @@ export class TicketFlowService {
       'survey_confirm',
       dto.note ? `${content}，意见：${dto.note}` : content,
       operatorId,
+      transition,
     );
     return this.support.getTicketDetail(id);
   }
@@ -792,13 +816,14 @@ export class TicketFlowService {
         patch.status = 'pending_acceptance';
       }
     }
-    await this.updateTicket(id, patch);
+    const transition = await this.updateTicket(id, patch);
 
     await this.support.writeLog(
       id,
       'procedure',
       `填报工序：${dto.actionName}（${dto.actionResult}）${nodeText}`,
       operatorId,
+      transition,
     );
     return this.support.getTicketDetail(id);
   }
@@ -919,13 +944,14 @@ export class TicketFlowService {
     }
 
     const now = new Date();
-    await this.updateTicket(id, { status: 'closed', closedAt: now });
+    const transition = await this.updateTicket(id, { status: 'closed', closedAt: now });
 
     await this.support.writeLog(
       id,
       'project_confirm',
       `生成服务项目 ${project.projectNo}，合同 ${contractRow.docNo} 已完成，设备质保 ${startDate} 至 ${endDate}`,
       operatorId,
+      transition,
     );
     return this.support.getTicketDetail(id);
   }
@@ -941,7 +967,7 @@ export class TicketFlowService {
     this.assertStatus(row, ['pending_acceptance'], '验收确认');
 
     const now = new Date();
-    await this.updateTicket(id, {
+    const transition = await this.updateTicket(id, {
       status: 'pending_follow_up',
       acceptMode: dto.acceptMode,
       acceptAt: now,
@@ -953,6 +979,7 @@ export class TicketFlowService {
       'acceptance',
       `${modeText}，进入待回访${dto.note ? `，备注：${dto.note}` : ''}`,
       operatorId,
+      transition,
     );
     return this.support.getTicketDetail(id);
   }
@@ -1005,7 +1032,7 @@ export class TicketFlowService {
     this.assertStatus(row, EXECUTING_STATUSES, '完工提交');
 
     const now = new Date();
-    await this.updateTicket(id, {
+    const transition = await this.updateTicket(id, {
       actualEnd: now,
       reportUrl: dto.reportUrl ?? null,
       customerSignUrl: dto.customerSignUrl ?? null,
@@ -1017,6 +1044,7 @@ export class TicketFlowService {
       'complete',
       `工单完工，进入待回访${dto.note ? `，备注：${dto.note}` : ''}`,
       operatorId,
+      transition,
     );
     return this.support.getTicketDetail(id);
   }
@@ -1034,7 +1062,7 @@ export class TicketFlowService {
       nextStatus = canClose ? 'closed' : 'pending_settle';
     }
 
-    await this.updateTicket(id, {
+    const transition = await this.updateTicket(id, {
       status: nextStatus,
       rating: dto.rating ?? row.rating,
       closedAt: nextStatus === 'closed' ? now : null,
@@ -1050,6 +1078,7 @@ export class TicketFlowService {
       'review',
       dto.note ? `${content}，备注：${dto.note}` : content,
       operatorId,
+      transition,
     );
     return this.support.getTicketDetail(id);
   }
@@ -1062,9 +1091,9 @@ export class TicketFlowService {
       );
     }
 
-    await this.updateTicket(id, { status: 'cancelled' });
+    const transition = await this.updateTicket(id, { status: 'cancelled' });
 
-    await this.support.writeLog(id, 'cancel', `工单作废，原因：${dto.reason}`, operatorId);
+    await this.support.writeLog(id, 'cancel', `工单作废，原因：${dto.reason}`, operatorId, transition);
     return this.support.getTicketDetail(id);
   }
 
@@ -1079,15 +1108,29 @@ export class TicketFlowService {
     return row;
   }
 
-  private async updateTicket(id: string, patch: Partial<TicketInsert>): Promise<void> {
+  private async updateTicket(
+    id: string,
+    patch: Partial<TicketInsert>,
+  ): Promise<TicketAuditChange[]> {
+    const [before] = await this.db
+      .select({ status: ticket.status, currentNode: ticket.currentNode, ticketType: ticket.ticketType })
+      .from(ticket)
+      .where(eq(ticket.id, id))
+      .limit(1);
     const updated = await this.db
       .update(ticket)
       .set(patch)
       .where(eq(ticket.id, id))
-      .returning({ id: ticket.id });
+      .returning({ id: ticket.id, status: ticket.status, currentNode: ticket.currentNode });
     if (!updated[0]) {
       throw new NotFoundException('工单不存在');
     }
+    if (!before) return [];
+    return buildTransitionChanges(
+      { status: before.status, currentNode: before.currentNode },
+      { status: updated[0].status, currentNode: updated[0].currentNode },
+      (before.ticketType ?? null) as TicketType | null,
+    );
   }
 
   private assertStatus(row: TicketRow, allowed: TicketStatus[], action: string): void {
