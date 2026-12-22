@@ -731,7 +731,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const softwareOptions = (dict?.software_type ?? LICENSE_SOFTWARE_TYPE_FALLBACK)
     .filter(item => !allowedSoftwareNames ||
       allowedSoftwareNames.includes(normalizeLicenseSoftwareName(item.name)))
-    .filter(item => !softwareSystem ||
+    .filter(item => !(show.softwareSystem && softwareSystem) ||
       (SOFTWARE_TYPES_BY_SYSTEM[softwareSystem as SoftwareSystem] ?? [])
         .some(name => normalizeLicenseSoftwareName(name) === normalizeLicenseSoftwareName(item.name)))
     .map((item) => ({
@@ -806,7 +806,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
           <Button className="mb-5 shrink-0" disabled={loading}
             onClick={() => setCreatingProject(true)}><Plus size={14} />创建项目</Button>
         </div>}
-        {show.software && !devEnvTest && <Form.Item name="software_system" label="软件系统" required
+        {show.softwareSystem && <Form.Item name="software_system" label="软件系统" required
           rules={[{ required: true, message: '请选择软件系统' }]}>
           <Select options={SOFTWARE_SYSTEM_OPTIONS.map(system => ({ label: system, value: system }))}
             loading={loading} placeholder="请选择"
@@ -814,14 +814,14 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
         </Form.Item>}
         {(show.software || showOpenPlatformSoftware) && <Form.Item name="software_type" label="软件类型" required
           rules={[{ required: true, message: '请选择软件类型' }]}>
-          <Select options={softwareOptions} disabled={!softwareSystem && !showOpenPlatformSoftware} loading={loading}
-            placeholder={softwareSystem || showOpenPlatformSoftware ? '请选择' : '请先选择软件系统'}
+          <Select options={softwareOptions} disabled={show.softwareSystem && !softwareSystem} loading={loading}
+            placeholder={show.softwareSystem && !softwareSystem ? '请先选择软件系统' : '请选择'}
             onChange={changeSoftwareType} />
         </Form.Item>}
         {show.mpgs && select('mpgsType', 'MPGS类型', LICENSE_MPGS_OPTIONS)}
         {show.cloud && select('cloudAccesstype', '云门禁类型', LICENSE_CLOUD_OPTIONS)}
         {show.seller && input('seller_user', '销售负责人', true, true)}
-        {show.sellerTestEnv && input('seller_user', '销售负责人', true)}
+        {show.sellerTestEnv && input('seller_user', '销售负责人', false, true)}
         {show.serviceCompany && apply === 2 && <div>
           <Form.Item name="service_company" label="服务单位" required
             rules={[

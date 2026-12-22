@@ -58,7 +58,7 @@ async function main() {
     assert.match(licenseSubmissionError({ ...base, channel_apply_reason: 0 }), /上传/);
     assert.match(licenseSubmissionError({ ...base, check_func: ['ACMS/MPGS/RPMS项目上线一点停(2.0)', '其他功能'] }), /不允许/);
     assert.match(licenseSubmissionError({ ...base, related_project_id: ' ' }), /关联项目/);
-    assert.match(licenseSubmissionError({ ...base, software_system: ' ' }), /软件系统/);
+    assert.match(licenseSubmissionError({ ...base, apply_type: 0, software_system: ' ' }), /软件系统/);
     const directory = { search: { search: async () => ({ result: { departmentResult: { items: [
       { departmentID: 'platform-internal-id', openDepartmentID: 'od-controlled-department', name: { zh_cn: '隔离部门' } },
     ] } } }) } };

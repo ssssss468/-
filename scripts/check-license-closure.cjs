@@ -39,6 +39,7 @@ async function main() {
     salesman_contact_ids: '123', meets_ten_parks: '否', confirmed_open: '是',
     file_list: [{ name: '证明.pdf', url: 'https://files.example.test/proof.pdf', filePath: 'software-licenses/test/proof.pdf', size: 4 }] };
   assert.equal(licenseSubmissionError(platform), null);
+  assert.equal(licenseSubmissionError({ ...platform, software_system: '' }), null);
   assert.match(licenseSubmissionError({ ...platform, service_company: '' }), /服务单位/);
   assert.match(licenseSubmissionError({ ...platform, check_func: {} }), /格式/);
   assert.match(licenseSubmissionError({ ...platform, check_func: ['非艾支付支付服务', '线上支付'] }), /单独申请/);
@@ -49,13 +50,15 @@ async function main() {
   const openPlatform = { ...common, apply_type: 3, develop_environment: '正式环境（包含测试环境）',
     project_cooperation_mode: 1, operator_name: '受控运营商' };
   assert.equal(licenseSubmissionError(openPlatform), null);
+  assert.equal(licenseSubmissionError({ ...openPlatform, software_system: '' }), null);
   assert.equal(licenseSubmissionError({ ...openPlatform, software_type: 11 }), null);
   assert.match(licenseSubmissionError({ ...openPlatform, develop_environment: '' }), /开发环境/);
   assert.match(licenseSubmissionError({ ...openPlatform, project_cooperation_mode: undefined }), /合作模式/);
   assert.match(licenseSubmissionError({ ...openPlatform, operator_name: '' }), /车场运营商/);
   const openPlatformTest = { ...openPlatform, develop_environment: '测试环境', related_project_id: undefined,
-    subsystem_id: undefined, contract_code: undefined, seller_user: undefined, software_system: undefined, pro_user: '受控负责人' };
+    subsystem_id: undefined, contract_code: undefined, software_system: undefined, pro_user: '受控负责人' };
   assert.equal(licenseSubmissionError(openPlatformTest), null);
+  assert.match(licenseSubmissionError({ ...openPlatformTest, seller_user: '' }), /销售负责人/);
   assert.match(licenseSubmissionError({ ...openPlatformTest, pro_user: '' }), /项目负责人/);
 
   let writes = 0;
