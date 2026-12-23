@@ -12,6 +12,7 @@ import { mobileWorkInfo, mobileWorkStaffIds, restrictMobileWorkInfoForExternal }
 import { mobileTasks } from './mobile-work.tasks';
 import { completedAssistTickets } from './mobile-work.assist';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
+import type { DeliveryNodeStatus } from '@shared/delivery-source/node-status';
 import { DeliverySurveyApprovalService } from '../../../survey-approval.service';
 import { DebugReadinessService } from '../../../debug-readiness.service';
 import { mapConcurrent } from '../../../map-concurrent';
@@ -168,7 +169,10 @@ export class MobileWorkController {
     if(!rows.length)return [];
     const acceptanceTasks=await this.acceptance.plannedTasks(rows,user);
     const completed = await completedAssistTickets(this.db, rows, actor);
-    const statusMap=await this.support.nodeStatusesFor(rows);
+    const statusViews=await this.support.statusViewsFor(rows);
+    const statusMap=new Map<string, DeliveryNodeStatus[]>(
+      [...statusViews].map(([id,view])=>[id,view.nodeStatuses??[]] as [string, DeliveryNodeStatus[]]),
+    );
     const projected=await mapConcurrent(rows,4,async row=>{
       const tasks=mobileTasks(row,actor,completed.has(row.id),statusMap.get(row.id));
       const acceptance=acceptanceTasks.get(row.id);
@@ -183,13 +187,14 @@ export class MobileWorkController {
       : new Set<string>();
     const visible=projected.filter(item=>manages||item.tasks.length||this.viewScopeFor(item.row, perms, isExternalDebugTicket(item.row.deliveryFields, externalProviders)));
     if(!visible.length)return [];
-    const items=await this.support.mapTicketItems(visible.map(item=>item.row),{includeReadiness:false,nodeStatuses:statusMap});
+    const items=await this.support.mapTicketItems(visible.map(item=>item.row),{includeReadiness:false,nodeStatuses:statusMap,statusViews});
     return visible.map(({row,tasks},index)=>{
       const item=items[index];
       const values = readDeliveryFieldValues(row.deliveryFields);
       return {
         id: row.id,
         ticketNo: row.ticketNo,
+        displayStatus: item.displayStatus,
         projectName: item.projectName,
         serviceAddress: values.serviceAddress || row.serviceAddress,
         createdAt: row.createdAt.toISOString(),
@@ -223,11 +228,12 @@ export class MobileWorkController {
 
     const doc = await this.fields.get(id);
     const actorType = actor ? (await this.db.select({ staffType: staff.staffType }).from(staff).where(eq(staff.id, actor)).limit(1))[0]?.staffType ?? null : null;
-    const internal = manages || ['internal_engineer', 'internal_service', 'grid_staff', 'construction_manager', 'hq_dispatcher'].includes(actorType ?? '');
+    const internal = ['internal_engineer', 'internal_service', 'grid_staff', 'construction_manager', 'hq_dispatcher'].includes(actorType ?? '');
     const surveyApproval = internal && row.contractId && this.surveyApprovals
       ? await this.surveyApprovals.safeForContract(row.contractId)
       : internal ? null : undefined;
     const readiness = this.readiness && row.currentNode === 'debugging' ? await this.readiness.inspect(row) : null;
+    const displayStatus = await this.support.displayStatusFor(row);
     const ids = mobileWorkStaffIds(row, doc.values);
     const [staffNames, debugging] = await Promise.all([
       this.support.loadStaffNames([...new Set([...Object.values(ids), doc.values.assistDebugStaffId].filter((value): value is string => !!value))]),
@@ -256,6 +262,7 @@ export class MobileWorkController {
         ticketType: row.ticketType,
         title: row.title,
         status: readiness && !readiness.protected ? readiness.status : row.status,
+        displayStatus,
         currentNode: row.currentNode,
         needConstruction: row.needConstruction,
         checkinAt: row.checkinAt?.toISOString() ?? null,

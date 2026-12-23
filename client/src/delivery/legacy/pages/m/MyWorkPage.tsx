@@ -232,7 +232,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
      </article>)}
      {filtered.length>visibleList.length&&<Button variant="outline" className="w-full" disabled={query.isFetching} onClick={()=>setListLimit(n=>n+LIST_PAGE_SIZE)}>加载更多（已显示 {visibleList.length} / {filtered.length}）</Button>}
    </>}
-   {work&&<>{!info&&selected?.label.startsWith('协助调试')?<AssistWorkHoursPanel ticketId={work.id}/>:<>{info?<>{!work.info?.externalRestricted&&work.detail?<>
+   {work&&<>{!info&&selected?.label.startsWith('协助调试')?<AssistWorkHoursPanel ticketId={work.id}/>:<>{info?<>{work.info&&!work.info.externalRestricted&&work.detail?<>
      <Tabs value={detailTab} onValueChange={value=>setDetailTab(value as 'info'|'execution'|'operations')} className="gap-3">
        <TabsList aria-label="工单详情" className="h-auto w-full justify-start gap-4 overflow-x-auto rounded-none border-b bg-transparent p-0">
          {([['info','工单信息'],['execution','工单轨迹与进度'],['operations','操作日志']] as const).map(([value,label])=><TabsTrigger key={value} value={value} className="h-11 flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none">{label}</TabsTrigger>)}
