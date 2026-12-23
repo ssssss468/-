@@ -158,3 +158,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-23 补充：调试任务【签到】节点强制先出发打卡再到场打卡：后端 `sign` 无 `pendingDeparture` 时拒绝并提示「请先完成出发打卡，再到场打卡」；H5/PC 共用的 `DebuggingExecutionPanel` 未出发时禁用到场打卡并展示提示。
 
 2026-12-23 补充：未发起软件授权申请时不显示调试节点「待审批及编码回填」，保持待关联子系统并提示「请先发起软件授权」；检测到对应软件授权申请后，未审批通过或未完成正式 ParkCode 回填才显示待审批及编码回填。
+
+2026-12-23 补充：客户评价二维码固定指向独立手机入口应用 app_17m3k7g91jy，不指回有平台前置登录的主应用 app_17jva2s4uvj；手机入口 EMPLOYEE_PORTAL_KEYRING 与主应用对应开放接口密钥须授权 8 条客户评价路由（auth/send、auth/login、construction/:id/:token 与 /submitted、debugging/customer/:id/:token 与 /submitted），否则验证码发送 503、已评价查询 403。

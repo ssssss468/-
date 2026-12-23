@@ -9,6 +9,12 @@ const { Module: NestModule } = require('@nestjs/common');
 const { NestFactory } = require('@nestjs/core');
 const root = path.resolve(__dirname, '..');
 const cache = new Map();
+test('客户评价二维码固定指向手机入口应用', () => {
+  const source = fs.readFileSync(root + '/client/src/employee-auth/employee-links.ts', 'utf8');
+  assert.match(source, /CUSTOMER_PORTAL_APP = 'https:\/\/m9odojouw5\.feishuapp\.com\/app\/app_17m3k7g91jy'/);
+  assert.match(source, /return CUSTOMER_PORTAL_APP \+ path/);
+});
+
 test('群卡电脑按钮在飞书窗口打开主应用，手机链接保留员工入口与工单参数', () => {
   const { employeeEntryCard } = load('server/modules/employee-auth/employee-entry-links.ts');
   const before = process.env.AISERVICE_EMPLOYEE_ENTRY_URL;
@@ -194,6 +200,21 @@ test('手机入口真实HTTP验证会话、Origin、路径、链接和构建更�
       assert(await uiAsset(one.version, 'index.js', portalPath));
       assert.equal(await uiAsset(version, '../.env', portalPath), null);
       assert.equal(await uiAsset(version, 'index.js.map', portalPath), null);
+    });
+    await t.test('客户评价验证码和已评价接口免员工会话转发', async () => {
+      const send = await request('/api/employee-auth/customer-eval/auth/send', { phone: 'invalid' });
+      assert.equal(send.status, 200);
+      assert.equal(calls.at(-1).url, 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/openapi/employee/auth/customer-eval/auth/send');
+      assert.equal(calls.at(-1).options.headers['x-aiservice-employee-session'], undefined);
+      const login = await request('/api/employee-auth/customer-eval/auth/login', { phone: '13800138000', code: '123456', kind: 'construction', id: 'id', token: 'token' });
+      assert.equal(login.status, 200);
+      assert.equal(calls.at(-1).url, 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/openapi/employee/auth/customer-eval/auth/login');
+      const submitted = await request('/api/employee-auth/customer-eval/construction/id/token/submitted');
+      assert.equal(submitted.status, 200);
+      assert.equal(calls.at(-1).url, 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/openapi/employee/auth/customer-eval/construction/id/token/submitted');
+      const debuggingSubmitted = await request('/api/employee-auth/customer-eval/debugging/customer/id/token/submitted');
+      assert.equal(debuggingSubmitted.status, 200);
+      assert.equal(calls.at(-1).url, 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj/openapi/employee/auth/customer-eval/debugging/customer/id/token/submitted');
     });
     await t.test('退出清cookie，客户和PC链接不被员工入口替换', async () => {
       const response = await request('/api/employee-auth/logout', {});

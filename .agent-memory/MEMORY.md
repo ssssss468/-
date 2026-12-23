@@ -180,12 +180,11 @@
 - 根因：应用通讯录可见范围不含该部门时，飞书 contact.v3.department.get 返回 code=0 但 department.name 为空（user.get 的 department_ids 仍正常返回）；平台目录 search 也未必返回 department，原 searchCurrent 把部门名称当硬门槛
 - 修复：license-applicant-directory.service.ts 部门名改多级兜底（平台目录 → 飞书 department.get），取不到返回空字符串不阻塞提交（审批表单「部门」字段用 applicant_department_ids）
 
-## 调试/施工客户评价二维码扫码提示链接不可用（2026-12-23）
+## 客户评价二维码扫码进飞书登录或链接不可用（2026-12-23）
 
-- 现象：扫码客户评价二维码后页面提示「调试客户评价链接不可用」，无法提交评价
-- 根因：client/src/employee-auth/employee-links.ts 的 customerPageUrl 被误改为旧外派应用 app_17m3k7g91jy，旧应用无法读取当前应用工单的 customerToken
-- 修复：恢复为当前应用 app_17jva2s4uvj（portal 场景硬编码当前应用公网地址，其余 resolveAppUrl），调试与施工客户评价二维码共用该函数，已重新生成二维码即可扫码
-- 复发（2026-12-23）：提交 cc54171 把 customerPageUrl 又改回旧应用 app_17m3k7g91jy，导致上线后仍报链接不可用；已恢复为当前应用（提交 00e8a12）。修改 employee-links.ts 后必须核对这一行
+- 现象：扫码后跳主应用飞书登录，或链接不可用；根因是主应用 app_17jva2s4uvj 有平台前置登录墙，客户评价必须走匿名手机入口 app_17m3k7g91jy，不能切回主应用
+- 修复：client/src/employee-auth/employee-links.ts 的 customerPageUrl 固定返回 `https://m9odojouw5.feishuapp.com/app/app_17m3k7g91jy` + path
+- 配置：手机入口线上 `EMPLOYEE_PORTAL_KEYRING_5` 与主应用 3 号开放接口密钥 1884719793910811 各补 8 条 customer-eval 路由（auth/send、auth/login、construction/:id/:token 及 /submitted、debugging/customer/:id/:token 及 /submitted）；门户代理免员工会话但校验 Origin 与上游密钥路由，已发布门户 release 7722436871448087527
 
 ## 外部人员以施工管理系统最新为准（2026-12-23）
 
