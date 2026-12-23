@@ -100,7 +100,7 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
   });
   const providerSection = !externalRestricted && info &&
     (providerVisibility.construction || providerVisibility.debugging) ? (
-    <section aria-label="服务商信息" className="min-w-0 space-y-4 rounded-xl border bg-background p-4 sm:p-5">
+    <section aria-label="服务商信息" className="min-w-0 space-y-3 rounded-xl border bg-background p-4">
       <h3 className="text-sm font-semibold">服务商信息</h3>
       <DeliveryProviderFields
         visible={providerVisibility}
@@ -109,6 +109,7 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
         constructionBriefings={constructionBriefings}
         debugBriefings={debugBriefings}
         showBriefings
+        stacked
       />
     </section>
   ) : null;
