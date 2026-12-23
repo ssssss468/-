@@ -129,11 +129,12 @@ export const ENTITIES: EntityDefinition[] = [
     label: '服务人员',
     nameField: '姓名',
     description: '我方网格员及服务商项目服务人员',
-    columns: ['电话', '人员类型', '所属服务商', '状态'],
+    columns: ['电话', '人员类型', '来源', '所属服务商', '状态'],
     fields: [
       field('姓名', 'text', { required: true }),
       field('电话'),
       field('人员类型', 'select', { options: ['内部', '外部'] }),
+      field('来源', 'text', { readOnly: true }),
       link('所属服务商', 'providers'),
       field('所属部门'),
       field('状态', 'select', {

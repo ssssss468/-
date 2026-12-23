@@ -149,6 +149,15 @@ export class DeliveryPermissionService {
     return rows[0]?.staffType ?? null;
   }
 
+  async staffSource(staffId: string): Promise<string | null> {
+    const rows = await this.db
+      .select({ staffSource: staff.staffSource })
+      .from(staff)
+      .where(eq(staff.id, staffId))
+      .limit(1);
+    return rows[0]?.staffSource ?? null;
+  }
+
   async permissionsForStaff(
     staffId: string | null | undefined,
     roles?: string[],

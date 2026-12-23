@@ -287,6 +287,7 @@ const mapStaffRow = (
   score: numberOrNull(row.score),
   busyStatus: pickEnum(BUSY_STATUSES, row.busyStatus),
   platformUserId: row.platformUserId ?? null,
+  staffSource: row.staffSource === 'construction_management' ? 'construction_management' : 'internal',
   status: pickRequiredEnum<ActiveStatus>(
     ACTIVE_STATUSES, row.status === 'inactive' ? 'disabled' : row.status, 'active',
   ),
@@ -1117,9 +1118,14 @@ export class ArchiveService {
   }
 
   private async requireLocalStaff(id: string) {
-    const [record] = await this.db.select({ staffNo: staff.staffNo }).from(staff)
+    const [record] = await this.db.select({
+      staffNo: staff.staffNo,
+      staffSource: staff.staffSource,
+    }).from(staff)
       .where(eq(staff.id, id)).limit(1);
     if (!record) throw new NotFoundException('人员不存在');
+    if (record.staffSource === 'construction_management')
+      throw new ForbiddenException('该人员由施工管理系统维护，请到施工管理系统修改');
     if (record.staffNo.startsWith('BASE-'))
       throw new ForbiddenException('人员来自正式目录，请在正式人员档案中维护');
   }

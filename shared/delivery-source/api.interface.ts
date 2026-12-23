@@ -313,6 +313,12 @@ export const STAFF_TYPE_LABELS: Record<StaffType, string> = {
   provider_engineer: '服务商工程师',
   dealer_service: '经销商服务人员',
 };
+export const STAFF_SOURCES = ['internal', 'construction_management'] as const;
+export type StaffSource = (typeof STAFF_SOURCES)[number];
+export const STAFF_SOURCE_LABELS: Record<StaffSource, string> = {
+  internal: '后台人员档案',
+  construction_management: '施工管理系统',
+};
 
 // ==================== 服务商 ====================
 export const PROVIDER_TYPES = ['construction_unit', 'dealer_service', 'outlet'] as const;
@@ -577,6 +583,7 @@ export interface Staff {
   score: number | null;
   busyStatus: BusyStatus | null;
   platformUserId: string | null;
+  staffSource: StaffSource;
   status: ActiveStatus;
 }
 

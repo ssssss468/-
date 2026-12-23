@@ -186,3 +186,8 @@
 - 根因：client/src/employee-auth/employee-links.ts 的 customerPageUrl 被误改为旧外派应用 app_17m3k7g91jy，旧应用无法读取当前应用工单的 customerToken
 - 修复：恢复为当前应用 app_17jva2s4uvj（portal 场景硬编码当前应用公网地址，其余 resolveAppUrl），调试与施工客户评价二维码共用该函数，已重新生成二维码即可扫码
 - 复发（2026-12-23）：提交 cc54171 把 customerPageUrl 又改回旧应用 app_17m3k7g91jy，导致上线后仍报链接不可用；已恢复为当前应用（提交 00e8a12）。修改 employee-links.ts 后必须核对这一行
+
+## 外部人员以施工管理系统最新为准（2026-12-23）
+
+- 决策：施工管理系统（Base Vsww providerArchive/providerContacts）是外部人员唯一来源；同一账号有内部档案+外部联系人时内部优先；后台人员档案外部同步记录只读
+- 实现：dly_staff 新增 staff_source（internal/construction_management）；directory.service.loginStaff/syncIdentity 与 ProviderContactDirectoryService 按施工管理系统最新启用联系人及准入服务商同步/停用外部档案；H5 内部判定与建单限制按 staff_source 而非 staff_type；派单候选人匹配内部档案时用内部 staffId

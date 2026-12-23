@@ -24,7 +24,6 @@ import {
   ticketDebugStaffIds,
 } from './external-debug-ticket';
 import { deliveryProviderButtons } from '@shared/delivery-source/ticket-actions';
-import { INTERNAL_STAFF_TYPES } from './ticket-create-access';
 
 const MANAGER_ROLES = ['aiservice_admin', 'delivery_manager'];
 export { mobileTasks } from './mobile-work.tasks';
@@ -59,16 +58,16 @@ export class MobileWorkController {
     external: boolean,
     actor: string,
     manager = false,
-    actorStaffType?: string | null,
+    actorStaffSource?: string | null,
   ): Promise<string[]> {
     if (row.ticketType !== 'delivery') return [];
     const actions: string[] = [];
-    const resolvedStaffType = actorStaffType !== undefined
-      ? actorStaffType
+    const resolvedStaffSource = actorStaffSource !== undefined
+      ? actorStaffSource
       : actor
-        ? (await this.db.select({ staffType: staff.staffType }).from(staff).where(eq(staff.id, actor)).limit(1))[0]?.staffType ?? null
+        ? (await this.db.select({ staffSource: staff.staffSource }).from(staff).where(eq(staff.id, actor)).limit(1))[0]?.staffSource ?? null
         : null;
-    const internalActor = !!resolvedStaffType && INTERNAL_STAFF_TYPES.has(resolvedStaffType);
+    const internalActor = !!resolvedStaffSource && resolvedStaffSource !== 'construction_management';
     const buttons = deliveryProviderButtons(
       row,
       { manager, internal: internalActor, staffId: actor || null, permissions: perms },
@@ -140,7 +139,7 @@ export class MobileWorkController {
     const userId = req.userContext.userId;
     const staffId = await this.briefing.actor(userId);
     const person = staffId
-      ? (await this.db.select({ name: staff.name, staffType: staff.staffType }).from(staff).where(eq(staff.id, staffId)).limit(1))[0]
+      ? (await this.db.select({ name: staff.name, staffSource: staff.staffSource }).from(staff).where(eq(staff.id, staffId)).limit(1))[0]
       : undefined;
     const manager = !!req.userContext.roles?.some(role => MANAGER_ROLES.includes(role));
     return {
@@ -148,7 +147,7 @@ export class MobileWorkController {
       staffId: staffId ?? null,
       staffName: person?.name ?? null,
       canManage: manager,
-      canCreate: !!person && INTERNAL_STAFF_TYPES.has(person.staffType),
+      canCreate: !!person && person.staffSource !== 'construction_management',
     };
   }
 
@@ -257,20 +256,20 @@ export class MobileWorkController {
       loadExternalDebugTicketFlag(this.db, row.deliveryFields),
       this.support.statusViewsFor([row]),
       actor
-        ? this.db.select({ staffType: staff.staffType }).from(staff).where(eq(staff.id, actor)).limit(1)
+        ? this.db.select({ staffSource: staff.staffSource }).from(staff).where(eq(staff.id, actor)).limit(1)
         : Promise.resolve([]),
     ]);
     const statusView = statusViews.get(row.id);
     const viewScope = this.viewScopeFor(row, perms, external);
-    const actorType = actorRows[0]?.staffType ?? null;
-    const internal = INTERNAL_STAFF_TYPES.has(actorType ?? '');
+    const actorSource = actorRows[0]?.staffSource ?? null;
+    const internal = !!actorSource && actorSource !== 'construction_management';
     const readiness = row.currentNode === 'debugging' && this.readiness
       ? statusView?.readiness !== undefined
         ? statusView.readiness
         : await this.readiness.inspect(row)
       : null;
     const [availableActions, doc, surveyApproval] = await Promise.all([
-      this.availableActions(row, perms, external, actor, manages, actorType),
+      this.availableActions(row, perms, external, actor, manages, actorSource),
       this.fields.get(id, undefined, [], row, { displayStatus: statusView?.displayStatus, readiness }),
       internal && withDetail && row.contractId && this.surveyApprovals
         ? this.surveyApprovals.safeForContract(row.contractId)
