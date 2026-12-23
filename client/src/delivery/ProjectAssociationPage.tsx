@@ -38,7 +38,51 @@ import SubsystemAssociationPanel, { type SubsystemSelectionState } from './legac
 import DeliveryArchivePicker from './DeliveryArchivePicker';
 import { type DeliveryNode } from '@shared/delivery-source/api.interface';
 type ProjectChoice = { id: string; name: string; address?: string };
+type AssociationProjectsResponse = {
+  items: ProjectChoice[];
+  next: string | null;
+  suggestions?: ProjectChoice[];
+  uniqueMatch?: ProjectChoice | null;
+};
 const api = '/api/delivery-migrated/project-association';
+const PROJECT_LIST_CACHE_MS = 60_000;
+const projectListCache = new Map<string, { expires: number; value: AssociationProjectsResponse }>();
+const projectListPending = new Map<string, Promise<AssociationProjectsResponse>>();
+function clearAssociationProjectCache(ticketId?: string) {
+  if (!ticketId) {
+    projectListCache.clear();
+    return;
+  }
+  for (const key of projectListCache.keys()) {
+    if (key.startsWith(ticketId + '|')) projectListCache.delete(key);
+  }
+}
+function loadAssociationProjects(
+  ticketId: string,
+  keyword: string,
+  cursor: string | undefined,
+  force = false,
+): Promise<AssociationProjectsResponse> {
+  const cacheKey = [ticketId, keyword, cursor ?? ''].join('|');
+  if (!force) {
+    const cached = projectListCache.get(cacheKey);
+    if (cached && cached.expires > Date.now()) return Promise.resolve(cached.value);
+    const pending = projectListPending.get(cacheKey);
+    if (pending) return pending;
+  }
+  const request = http.get<AssociationProjectsResponse>(api + '/' + ticketId + '/projects', {
+    params: { keyword, cursor },
+  }).then(response => {
+    const value = response.data;
+    if (projectListCache.size >= 100) projectListCache.clear();
+    projectListCache.set(cacheKey, { expires: Date.now() + PROJECT_LIST_CACHE_MS, value });
+    return value;
+  });
+  projectListPending.set(cacheKey, request);
+  const cleanup = () => { if (projectListPending.get(cacheKey) === request) projectListPending.delete(cacheKey); };
+  void request.then(cleanup, cleanup);
+  return request;
+}
 const SectionHeading = ({
   icon: Icon,
   title,
@@ -84,6 +128,7 @@ export default function ProjectAssociationPage() {
   const [ticketInfoOpen, setTicketInfoOpen] = useState(false);
   const sending = useRef(false);
   const chosen = useRef(false);
+  const forceProjectList = useRef(false);
   const [creating, setCreating] = useState<'project' | 'subsystem' | null>(null);
   const [subsystemSelection, setSubsystemSelection] = useState<SubsystemSelectionState>({
     ids: [], dirty: false, candidateCount: 0, loading: false,
@@ -145,15 +190,11 @@ export default function ProjectAssociationPage() {
   }, [keyword]);
   const list = useQuery({
     queryKey: ['association-projects', id, debouncedKeyword, cursor],
-    queryFn: async () =>
-      (
-        await http.get<{
-          items: ProjectChoice[];
-          next: string | null;
-          suggestions?: ProjectChoice[];
-          uniqueMatch?: ProjectChoice | null;
-        }>(api + '/' + id + '/projects', { params: { keyword: debouncedKeyword, cursor } })
-      ).data,
+    queryFn: async () => {
+      const force = forceProjectList.current;
+      forceProjectList.current = false;
+      return loadAssociationProjects(String(id ?? ''), debouncedKeyword, cursor, force);
+    },
     enabled: !!(q.data?.canComplete || q.data?.canChange),
     retry: false,
     staleTime: 60_000,
@@ -168,6 +209,7 @@ export default function ProjectAssociationPage() {
     }
   }, [list.data?.uniqueMatch, q.data?.projectName, q.data?.projectRecordId, choice]);
   const refreshAssociation = async () => {
+    clearAssociationProjectCache(id);
     await Promise.all([
       cache.invalidateQueries({ queryKey: ['project-association', id] }),
       cache.invalidateQueries({ queryKey: ['association-ticket', id] }),
@@ -551,7 +593,10 @@ export default function ProjectAssociationPage() {
                 )}
                 {projectEditable && (
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <Button variant="outline" size="sm" onClick={() => void list.refetch()}>
+                  <Button variant="outline" size="sm" onClick={() => {
+                    forceProjectList.current = true;
+                    void list.refetch();
+                  }}>
                     <RefreshCw className="mr-1 h-3.5 w-3.5" />
                     刷新
                   </Button>
@@ -566,6 +611,7 @@ export default function ProjectAssociationPage() {
                       setChoice(record);
                       setCreating(null);
                       setMessage('正式项目已创建并选中，请确认关联。');
+                      clearAssociationProjectCache(id);
                       void cache.invalidateQueries({ queryKey: ['association-projects', id] });
                     }} />
                 )}

@@ -74,6 +74,66 @@ function loadContractOptions(projectName: string, force = false): Promise<ErpCon
   return request;
 }
 
+const DROPDOWN_CACHE_MS = 60_000;
+interface ProjectOptionsPage { items: Project[]; total: number }
+interface SubsystemOptionsPage { items: BusinessRecord[]; nextCursor?: string }
+const projectOptionsCache = new Map<string, { expires: number; value: ProjectOptionsPage }>();
+const projectOptionsPending = new Map<string, Promise<ProjectOptionsPage>>();
+const subsystemOptionsCache = new Map<string, { expires: number; value: SubsystemOptionsPage }>();
+const subsystemOptionsPending = new Map<string, Promise<SubsystemOptionsPage>>();
+function clearProjectOptionsCache() {
+  projectOptionsCache.clear();
+}
+function clearSubsystemOptionsCache(projectId: string) {
+  for (const key of [...subsystemOptionsCache.keys()]) {
+    if (key.startsWith(projectId + '|')) subsystemOptionsCache.delete(key);
+  }
+}
+function loadProjectOptions(search: string, page: number): Promise<ProjectOptionsPage> {
+  const keyword = search.trim().slice(0, 100);
+  const key = [keyword, page].join('|');
+  const cached = projectOptionsCache.get(key);
+  if (cached && cached.expires > Date.now()) return Promise.resolve(cached.value);
+  const pending = projectOptionsPending.get(key);
+  if (pending) return pending;
+  const request = http.get<{ items: Project[]; total: number }>('/api/delivery-migrated/projects', {
+    params: { keyword: keyword || undefined, page, pageSize: 50 },
+  }).then(response => {
+    const items = Array.isArray(response.data.items) ? response.data.items : [];
+    const value = { items, total: Number(response.data.total ?? items.length) };
+    if (projectOptionsCache.size >= 100) projectOptionsCache.clear();
+    projectOptionsCache.set(key, { expires: Date.now() + DROPDOWN_CACHE_MS, value });
+    return value;
+  });
+  projectOptionsPending.set(key, request);
+  const cleanup = () => { if (projectOptionsPending.get(key) === request) projectOptionsPending.delete(key); };
+  void request.then(cleanup, cleanup);
+  return request;
+}
+function loadSubsystemOptions(projectId: string, search: string, cursor?: string): Promise<SubsystemOptionsPage> {
+  const keyword = search.trim();
+  const key = [projectId, keyword, cursor ?? ''].join('|');
+  const cached = subsystemOptionsCache.get(key);
+  if (cached && cached.expires > Date.now()) return Promise.resolve(cached.value);
+  const pending = subsystemOptionsPending.get(key);
+  if (pending) return pending;
+  const request = http.get<{ items: BusinessRecord[]; nextCursor?: string }>('/api/delivery-migrated/software-licenses/subsystems', {
+    params: { search: keyword, cursor, pageSize: 20, projectId },
+  }).then(response => {
+    const value = {
+      items: Array.isArray(response.data.items) ? response.data.items : [],
+      nextCursor: response.data.nextCursor,
+    };
+    if (subsystemOptionsCache.size >= 100) subsystemOptionsCache.clear();
+    subsystemOptionsCache.set(key, { expires: Date.now() + DROPDOWN_CACHE_MS, value });
+    return value;
+  });
+  subsystemOptionsPending.set(key, request);
+  const cleanup = () => { if (subsystemOptionsPending.get(key) === request) subsystemOptionsPending.delete(key); };
+  void request.then(cleanup, cleanup);
+  return request;
+}
+
 interface CloudChannel { id: string; name: string; code: string }
 interface LicenseChannel extends CloudChannel { channel_mac: string }
 interface ExtensionProject {
@@ -473,13 +533,10 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     const request = ++projectRequest.current;
     setProjectLoading(true);
     try {
-      const response = await http.get<{ items: Project[]; total: number }>('/api/delivery-migrated/projects', {
-        params: { keyword: search.trim().slice(0, 100) || undefined, page, pageSize: 50 },
-      });
+      const result = await loadProjectOptions(search, page);
       if (request !== projectRequest.current) return;
-      const items = Array.isArray(response.data.items) ? response.data.items : [];
-      setProjectOptions(previous => page > 1 ? [...previous, ...items] : items);
-      setProjectTotal(Number(response.data.total ?? items.length));
+      setProjectOptions(previous => page > 1 ? [...previous, ...result.items] : result.items);
+      setProjectTotal(result.total);
       setProjectPage(page);
     } catch (failure) {
       if (request === projectRequest.current) setError(getErrorMessage(failure, '项目档案读取失败，请重试'));
@@ -514,6 +571,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   function projectCreated(project?: Project) {
     setCreatingProject(false);
     if (!project) return;
+    clearProjectOptionsCache();
     setProjectOptions(previous => [project, ...previous.filter(item => item.id !== project.id)]);
     setRestoredProjectOption(undefined);
     setSelectedSubsystem(undefined);
@@ -545,12 +603,10 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     const request = ++subsystemRequest.current;
     setSubsystemLoading(true);
     try {
-      const response = await http.get<ProjectResourceResult>('/api/delivery-migrated/software-licenses/subsystems', {
-        params: { search, cursor, pageSize: 20, projectId: relatedProjectId },
-      });
+      const result = await loadSubsystemOptions(relatedProjectId, search, cursor);
       if (request !== subsystemRequest.current) return;
-      setSubsystems(previous => cursor ? [...previous, ...response.data.items] : response.data.items);
-      setSubsystemCursor(response.data.nextCursor);
+      setSubsystems(previous => cursor ? [...previous, ...result.items] : result.items);
+      setSubsystemCursor(result.nextCursor);
     } catch (failure) {
       if (request === subsystemRequest.current) setError(getErrorMessage(failure, '关联项目的子系统读取失败，请重试'));
     } finally {
@@ -1166,6 +1222,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
         onOpenChange={open => { if (!open) setCreatingSubsystem(null); }}
         onCreated={result => {
           const record = result.record;
+          clearSubsystemOptionsCache(relatedProjectId);
           setSubsystems(previous => [record, ...previous.filter(item => item.id !== record.id)]);
           applySubsystemRecord(record);
         }}
@@ -1178,6 +1235,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
         onSaved={record => {
           setEditingSubsystem(null);
           if (!record) return;
+          clearSubsystemOptionsCache(relatedProjectId);
           setSubsystems(previous => previous.map(item => item.id === record.id ? record : item));
           applySubsystemRecord(record);
         }}
