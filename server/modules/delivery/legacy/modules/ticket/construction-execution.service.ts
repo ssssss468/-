@@ -457,7 +457,8 @@ export class ConstructionExecutionService {
     const fields = await this.fields.get(id);
     return {
       ticketNo: row.ticketNo,
-      projectName: fields.projectName,
+      projectName: fields.contractName ?? fields.projectName,
+      serviceAddress: fields.values.serviceAddress || null,
       receivedAt: state.customerReceivedAt,
       ready: true,
       includesAcceptance: fields.debugMode === 'none' && fields.source.acceptanceRequirement === 'offline_ours',

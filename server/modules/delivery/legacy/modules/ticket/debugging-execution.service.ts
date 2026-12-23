@@ -596,7 +596,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
  }
  async customerView(id:string,token:string):Promise<CustomerAcceptanceView<DebuggingCustomerEvaluation>>{
   const {row,state}=await this.customerContext(id,token),fields=await this.fields.get(id);
-  return {ticketNo:row.ticketNo,projectName:fields.projectName,createdAt:row.createdAt?.toISOString()??null,resolvedAt:state.receiptAt??null,serviceAddress:fields.values.serviceAddress||fields.projectAddress||null,parkingContact:fields.values.parkingContact||null,parkingContactPhone:fields.values.parkingContactPhone||null,receivedAt:state.customerAt,ready:true,includesAcceptance:false,evaluation:state.customerEvaluation};
+  return {ticketNo:row.ticketNo,projectName:fields.contractName??fields.projectName,createdAt:row.createdAt?.toISOString()??null,resolvedAt:state.receiptAt??null,serviceAddress:fields.values.serviceAddress||null,parkingContact:fields.values.parkingContact||null,parkingContactPhone:fields.values.parkingContactPhone||null,receivedAt:state.customerAt,ready:true,includesAcceptance:false,evaluation:state.customerEvaluation};
  }
  async confirmCustomer(id:string,token:string,input?:unknown,submitter?:{userId?:string;submitterAccount?:string;submitterPhone?:string;submitterLoginProvider?:string}):Promise<CustomerAcceptanceView<DebuggingCustomerEvaluation>>{
   const {row,state}=await this.customerContext(id,token);
