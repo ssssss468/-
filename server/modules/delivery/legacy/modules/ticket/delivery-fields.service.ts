@@ -302,10 +302,12 @@ export class DeliveryFieldsService {
     doc.salesDisplayName = salesName || null;
     const readiness = this.readiness && row.currentNode === 'debugging'
       ? await this.readiness.inspect(row) : null;
+    const displayStatus = await this.support.displayStatusFor(row);
     doc.readonlyDetails = buildDeliveryReadonlyDetails(doc, {
       ticketNo: row.ticketNo, ticketType: row.ticketType, title: row.title, createdAt: row.createdAt,
       closedAt: row.closedAt,
       status: readiness && !readiness.protected ? readiness.status : row.status, currentNode: row.currentNode,
+      displayStatus,
       contractName: sourceContract?.title,
       salesName,
       salesPhone: sourceContract
@@ -313,6 +315,10 @@ export class DeliveryFieldsService {
         : null,
     }, { surveyApproval: survey?.approval });
     return doc;
+  }
+
+  async displayStatusFor(row: TicketRow) {
+    return this.support.displayStatusFor(row);
   }
 
   private async providerContactPhones(

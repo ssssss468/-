@@ -49,7 +49,7 @@ const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
   if(row.currentNode==='acceptance'&&row.status==='pending_acceptance'&&!row.handlerStaffId){const reviewer=await this.person('调试人员','internal_engineer','19900000001');await this.db.update(ticket).set({handlerStaffId:reviewer,updatedBy:operator,updatedAt:new Date()}).where(eq(ticket.id,id));await this.support.writeLog(id,'review_acceptance_assignment','PC评审准备：为专用测试验收任务指定办理人员，仅供读取任务和资料；不代表上游施工已完成',operator);}
   if(row.status==='pending_dispatch'){const worker=await this.person('施工人员','provider_engineer','19900000002');await this.support.writeLog(id,'review_dispatch_fixture','PC准备评审前置状态：模拟外部派单回填，非真实外部系统调用',operator);await this.fields.receiveConstructionDispatch(id,{constructionStaffId:worker,revision:row.deliveryRevision??0});}
  }
- async detail(sceneId:string,mobile=false){const mapping=(await this.records()).find(r=>r.sceneId===sceneId);if(!mapping)throw new BadRequestException('请先在PC端创建本场景工单');const work=await this.support.getTicketDetail(mapping.ticketId),doc=await this.fields.get(mapping.ticketId);return {mapping,scene:findReviewScene(sceneId),ticket:mobile?{id:work.id,ticketNo:work.ticketNo,title:work.title,ticketType:work.ticketType,currentNode:work.currentNode,status:work.status,needConstruction:work.needConstruction,checkinAt:work.checkinAt,handlerStaffName:work.handlerStaffName,logs:[],execRecords:[]}:work,fields:mobile?{...doc,values:readDeliveryFieldValues({parkingContact:doc.values.parkingContact,plannedConstructionStart:doc.values.plannedConstructionStart,plannedConstructionEnd:doc.values.plannedConstructionEnd,serviceAddress:doc.values.serviceAddress}),source:readContractDeliverySource({}),subsystems:[],missingFields:[],materialRows:[]}:doc};}
+ async detail(sceneId:string,mobile=false){const mapping=(await this.records()).find(r=>r.sceneId===sceneId);if(!mapping)throw new BadRequestException('请先在PC端创建本场景工单');const work=await this.support.getTicketDetail(mapping.ticketId),doc=await this.fields.get(mapping.ticketId);return {mapping,scene:findReviewScene(sceneId),ticket:mobile?{id:work.id,ticketNo:work.ticketNo,title:work.title,ticketType:work.ticketType,currentNode:work.currentNode,status:work.status,displayStatus:work.displayStatus,needConstruction:work.needConstruction,checkinAt:work.checkinAt,handlerStaffName:work.handlerStaffName,logs:[],execRecords:[]}:work,fields:mobile?{...doc,values:readDeliveryFieldValues({parkingContact:doc.values.parkingContact,plannedConstructionStart:doc.values.plannedConstructionStart,plannedConstructionEnd:doc.values.plannedConstructionEnd,serviceAddress:doc.values.serviceAddress}),source:readContractDeliverySource({}),subsystems:[],missingFields:[],materialRows:[]}:doc};}
  async mobileWorks(role:string){
   if(!['worker','trainer'].includes(role))throw new BadRequestException('请选择施工或调试角色');
   const records=await this.records(),items=[];
@@ -65,14 +65,17 @@ const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
   const doc=await this.fields.get(row.id),ids=mobileWorkStaffIds(row,doc.values);
   const debugState=await this.debugging.state(row.id);
   const statusMap=await this.support.nodeStatusesFor([row]);
+  const displayStatus=await this.support.displayStatusFor(row);
   const tasks=mobileTasks(row,actor.id,false,statusMap.get(row.id));
   const [staffNames,debugging]=await Promise.all([
    this.support.loadStaffNames([...Object.values(ids),doc.values.assistDebugStaffId].filter((value):value is string=>!!value)),
    tasks.some(({id})=>id==='debugging')?debugState:undefined,
   ]);
   const acceptanceTask=await this.acceptance.plannedTask(row.id,actor.platformUserId??'');
+  const acceptanceNode=statusMap.get(row.id)?.find(status=>status.node==='acceptance');
+  const unifiedAcceptance=acceptanceTask?{...acceptanceTask,complete:acceptanceNode?acceptanceNode.statusCode==='completed':acceptanceTask.complete,progress:acceptanceNode?.statusLabel??acceptanceTask.progress}:null;
   const info=mobileWorkInfo(row,doc,staffNames,{debugging,canViewAcceptanceFiles:!!acceptanceTask});
-  return {sceneId,sceneLabel:findReviewScene(sceneId)?.label,id:row.id,ticketNo:row.ticketNo,projectName:doc.projectName,serviceAddress:doc.values.serviceAddress||row.serviceAddress,createdAt:row.createdAt.toISOString(),tasks:[...tasks,...(acceptanceTask?[acceptanceTask]:[])],info,context:{id:row.id,ticketNo:row.ticketNo,ticketType:row.ticketType,title:row.title,status:row.status,currentNode:row.currentNode,needConstruction:row.needConstruction,checkinAt:row.checkinAt?.toISOString()??null}};
+  return {sceneId,sceneLabel:findReviewScene(sceneId)?.label,id:row.id,ticketNo:row.ticketNo,projectName:doc.projectName,serviceAddress:doc.values.serviceAddress||row.serviceAddress,createdAt:row.createdAt.toISOString(),tasks:[...tasks,...(unifiedAcceptance?[unifiedAcceptance]:[])],info,context:{id:row.id,ticketNo:row.ticketNo,ticketType:row.ticketType,title:row.title,status:row.status,displayStatus,currentNode:row.currentNode,needConstruction:row.needConstruction,checkinAt:row.checkinAt?.toISOString()??null}};
  }
  async task(sceneId:string,kind:string,role:string,userId:string,body?:unknown){
   if(!['worker','trainer'].includes(role)||!['briefing','construction','debugging'].includes(kind))throw new BadRequestException('评审任务或角色无效');

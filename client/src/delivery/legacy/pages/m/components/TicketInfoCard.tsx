@@ -45,7 +45,7 @@ export const TicketInfoCard = ({ ticket }: { ticket: TicketDetail }) => {
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <TicketTypeBadge type={ticket.ticketType} />
-        <TicketStatusBadge status={ticket.status} ticketType={ticket.ticketType} currentNode={ticket.currentNode} />
+        <TicketStatusBadge status={ticket.status} ticketType={ticket.ticketType} currentNode={ticket.currentNode} displayStatus={ticket.displayStatus} />
       </div>
       <div className="mt-4 space-y-3 border-t pt-4">
         <InfoRow label="项目">

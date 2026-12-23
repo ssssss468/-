@@ -92,6 +92,7 @@ const TicketDetailPage = ({ mobileBackTo }: { mobileBackTo?: string } = {}) => {
                   status={ticket.status}
                   ticketType={ticket.ticketType}
                   currentNode={ticket.currentNode}
+                  displayStatus={ticket.displayStatus}
                 />
                 {ticket.ticketType !== 'delivery' ? (
                   <TicketPriorityBadge priority={ticket.priority} />

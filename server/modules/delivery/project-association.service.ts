@@ -675,6 +675,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     await this.allow(job, user, roles, row);
     if (!row) throw new BadRequestException('工单不存在');
     const document = await this.deliveryFields.get(id);
+    const displayStatus = await this.deliveryFields.displayStatusFor(row);
     const values = document.values;
     const [c] = row.contractId
       ? await this.db
@@ -695,7 +696,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       ticketNo: row.ticketNo,
       title: row.title,
       status: row.status,
-      statusLabel: getTicketStatusLabel(row.status, 'delivery', row.currentNode as DeliveryNode | null),
+      statusLabel: displayStatus.label,
+      displayStatus,
       currentNode: row.currentNode ?? '',
       contractNo: c?.docNo ?? '',
       contractName: c?.title ?? '',

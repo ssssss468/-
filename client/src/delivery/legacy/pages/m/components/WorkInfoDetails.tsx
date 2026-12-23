@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { briefingFile } from '../../../../BriefingFile';
 import { resolveConstructionBriefingFiles, resolveDebugBriefingFiles } from '@shared/delivery-source/delivery-fields';
-import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source/api.interface';
+import { DELIVERY_NODE_LABELS, type DeliveryNode } from '@shared/delivery-source/api.interface';
+import type { DeliveryTicketDisplayStatus } from '@shared/delivery-source/node-status';
 import { isExternalWorkDetailField, type MobileWorkInfo } from '@shared/delivery-source/mobile-work-info';
 import { isDeliveryFieldVisible, deliveryRequirementVisibility } from '@shared/delivery-source/requirement-visibility';
 import { TicketAttachment } from '../../ticket-detail/TicketAttachment';
@@ -19,7 +20,7 @@ interface WorkDetails {
   projectName: string | null;
   serviceAddress: string | null;
   info?: MobileWorkInfo;
-  context: { title: string; status: string; currentNode: DeliveryNode | null };
+  context: { title: string; status: string; displayStatus?: DeliveryTicketDisplayStatus; currentNode: DeliveryNode | null };
 }
 
 export default function WorkInfoDetails({ work, compact = false, showRecords = true, allowProjectAction = false }: { work: WorkDetails; compact?: boolean; showRecords?: boolean; allowProjectAction?: boolean }) {
@@ -39,7 +40,7 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
     ['工单号', work.ticketNo],
     ['创建时间', work.createdAt ? formatDateTime(work.createdAt) : null],
     ['工单标题', context.title],
-    ['工单状态', getTicketStatusLabel(context.status, 'delivery', context.currentNode)],
+    ['工单状态', context.displayStatus?.label],
     ['当前节点', context.currentNode ? DELIVERY_NODE_LABELS[context.currentNode] : null],
     ['项目名称', work.projectName || '尚未关联项目'],
     ['销售合同', info?.contractNo],

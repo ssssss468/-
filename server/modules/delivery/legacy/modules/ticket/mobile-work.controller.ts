@@ -106,7 +106,14 @@ export class MobileWorkController {
     const tasks = mobileTasks(row, actor, completed.has(row.id), statusMap.get(row.id));
     if (row.projectId && !['pending_project', 'pending_dispatch'].includes(row.status)) {
       const item = await this.acceptance.plannedTask(row.id, user);
-      if (item) tasks.push(item);
+      if (item) {
+        const node = statusMap.get(row.id)?.find(status => status.node === 'acceptance');
+        tasks.push({
+          ...item,
+          complete: node ? node.statusCode === 'completed' : item.complete,
+          progress: node?.statusLabel ?? item.progress,
+        });
+      }
     }
     return tasks;
   }
@@ -176,7 +183,10 @@ export class MobileWorkController {
     const projected=await mapConcurrent(rows,4,async row=>{
       const tasks=mobileTasks(row,actor,completed.has(row.id),statusMap.get(row.id));
       const acceptance=acceptanceTasks.get(row.id);
-      if(acceptance)tasks.push(acceptance);
+      if(acceptance){
+        const node=statusViews.get(row.id)?.nodeStatuses?.find(status=>status.node==='acceptance');
+        tasks.push({...acceptance,complete:node?node.statusCode==='completed':acceptance.complete,progress:node?.statusLabel??acceptance.progress});
+      }
       return {row,tasks};
     });
     const externalProviders = viewExternalDebugging

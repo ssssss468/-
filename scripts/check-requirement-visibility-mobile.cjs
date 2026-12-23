@@ -88,7 +88,7 @@ function loadComponent(relative, work, listing = false) {
   return item;
 }
 function renderInfo(info, compact = false) {
-  const work = {id:'test-order', ticketNo:'SC-TEST', projectName:'项目', serviceAddress:'服务地址原值', context:{title:'任务', status:'pending_acceptance',currentNode:'acceptance'}, info};
+  const work = {id:'test-order', ticketNo:'SC-TEST', projectName:'项目', serviceAddress:'服务地址原值', context:{title:'任务', status:'pending_acceptance',displayStatus:{code:'pending_acceptance',label:'待验收'},currentNode:'acceptance'}, info};
   const component = loadComponent('components/WorkInfoDetails.tsx', work).exports.default;
   return renderToStaticMarkup(React.createElement(component, {work, compact}));
 }

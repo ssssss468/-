@@ -126,6 +126,7 @@ const deliveryColumns = (onEdit:(id:string)=>void):TableColumnsType<TicketItem> 
             status={record.status}
             ticketType={record.ticketType}
             currentNode={record.currentNode}
+            displayStatus={record.displayStatus}
           />
         </div>
       );

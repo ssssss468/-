@@ -113,7 +113,7 @@ const RecentTicketRow = ({ ticket }: { ticket: TicketItem }) => (
           {ticket.title}
         </Link>
         <TicketTypeBadge type={ticket.ticketType} />
-        <TicketStatusBadge status={ticket.status} ticketType={ticket.ticketType} currentNode={ticket.currentNode} />
+        <TicketStatusBadge status={ticket.status} ticketType={ticket.ticketType} currentNode={ticket.currentNode} displayStatus={ticket.displayStatus} />
       </div>
       <p className="mt-1 truncate text-xs text-muted-foreground">
         {ticket.ticketNo}

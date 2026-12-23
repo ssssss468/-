@@ -712,6 +712,8 @@ export interface TicketItem {
   createdAt: string;
   /** 交付工单各节点(施工/调试/验收)当前状态，与 H5 展示一致 */
   nodeStatuses?: import('./node-status').DeliveryNodeStatus[];
+  /** 后端统一投影后的工单展示状态；所有页面只读此字段展示工单状态 */
+  displayStatus?: import('./node-status').DeliveryTicketDisplayStatus;
   /** 创建人，dly_ticket._created_by 解析出的用户 ID */
   createdBy?: string | null;
 }

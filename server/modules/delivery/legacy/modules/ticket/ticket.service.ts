@@ -116,24 +116,13 @@ export class TicketService {
       conditions.push(eq(ticket.ticketType, 'delivery'));
       conditions.push(scope.length ? or(...scope)! : sql`false`);
     }
-    const readinessFilter = query.ticketType === 'delivery' &&
-      ['pending_subsystem', 'pending_debug_approval', 'pending_debugging'].includes(query.status ?? '');
+    const projectedStatusFilter = query.ticketType === 'delivery' && !!query.status;
 
     if (query.ticketType) {
       conditions.push(eq(ticket.ticketType, query.ticketType));
     }
-    if (query.status && !readinessFilter) {
-      conditions.push(
-        query.ticketType === 'delivery'
-          ? sql`(CASE
-            WHEN ${ticket.status} IN ('closed','pending_follow_up','pending_settle') THEN 'completed'
-            WHEN ${ticket.currentNode} = 'construction' AND ${ticket.status} IN ('pending_accept','accepted','appointed') THEN 'pending_construction'
-            WHEN ${ticket.currentNode} = 'debugging' AND ${ticket.status} = 'pending_dispatch' THEN 'pending_subsystem'
-            WHEN ${ticket.currentNode} = 'debugging' AND ${ticket.status} IN ('pending_accept','accepted','appointed','in_progress') THEN 'pending_debugging'
-            WHEN ${ticket.currentNode} = 'debugging' AND ${ticket.status} = 'pending_acceptance' THEN 'pending_internal_acceptance'
-            ELSE ${ticket.status} END) = ${query.status}`
-          : eq(ticket.status, query.status),
-      );
+    if (query.status && !projectedStatusFilter) {
+      conditions.push(eq(ticket.status, query.status));
     }
     if (query.handlerStaffId) {
       conditions.push(or(eq(ticket.handlerStaffId, query.handlerStaffId),and(eq(ticket.needConstruction,true),sql`${ticket.deliveryFields}->>'debugStaffId' = ${query.handlerStaffId}`))!);
@@ -151,10 +140,10 @@ export class TicketService {
     }
 
     const where = conditions.length > 0 ? and(...conditions) : undefined;
-    if (readinessFilter) {
+    if (projectedStatusFilter) {
       const candidates = await this.db.select().from(ticket).where(where).orderBy(desc(ticket.createdAt));
-      const projected = await this.support.mapTicketItems(candidates);
-      const matching = projected.filter(item => item.status === query.status);
+      const projected = await this.support.mapTicketItems(candidates as TicketRow[]);
+      const matching = projected.filter(item => item.displayStatus?.code === query.status);
       return { items: matching.slice((page - 1) * pageSize, page * pageSize), total: matching.length, page, pageSize };
     }
 
