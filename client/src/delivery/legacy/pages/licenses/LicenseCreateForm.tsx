@@ -51,6 +51,29 @@ interface ErpContractOption {
   salesName?: string | null;
 }
 
+const CONTRACT_OPTIONS_CACHE_MS = 60_000;
+const contractOptionsCache = new Map<string, { expires: number; items: ErpContractOption[] }>();
+const contractOptionsPending = new Map<string, Promise<ErpContractOption[]>>();
+function loadContractOptions(projectName: string, force = false): Promise<ErpContractOption[]> {
+  const key = projectName.trim();
+  if (!force) {
+    const cached = contractOptionsCache.get(key);
+    if (cached && cached.expires > Date.now()) return Promise.resolve(cached.items);
+    const pending = contractOptionsPending.get(key);
+    if (pending) return pending;
+  }
+  const request = http.get<{ items: ErpContractOption[] }>('/api/delivery-migrated/delivery/erp-contracts', {
+    params: { keyword: key, page: 1, pageSize: 50 },
+  }).then(response => {
+    const items = response.data.items ?? [];
+    if (contractOptionsCache.size >= 100) contractOptionsCache.clear();
+    contractOptionsCache.set(key, { expires: Date.now() + CONTRACT_OPTIONS_CACHE_MS, items });
+    return items;
+  }).finally(() => { contractOptionsPending.delete(key); });
+  contractOptionsPending.set(key, request);
+  return request;
+}
+
 interface CloudChannel { id: string; name: string; code: string }
 interface LicenseChannel extends CloudChannel { channel_mac: string }
 interface ExtensionProject {
@@ -140,6 +163,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const [contractList, setContractList] = useState<ErpContractOption[]>([]);
   const [contractRevision, setContractRevision] = useState(0);
   const contractRequest = useRef(0);
+  const contractForce = useRef(false);
   const projectSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const subsystemSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
@@ -284,10 +308,10 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
       return;
     }
     setContractLoading(true);
-    http.get<{ items: ErpContractOption[] }>('/api/delivery-migrated/delivery/erp-contracts', {
-      params: { keyword: relatedProjectName, page: 1, pageSize: 50 },
-    }).then(response => {
-      if (request === contractRequest.current) setContractList(response.data.items ?? []);
+    const force = contractForce.current;
+    contractForce.current = false;
+    loadContractOptions(relatedProjectName, force).then(items => {
+      if (request === contractRequest.current) setContractList(items);
     }).catch(failure => {
       if (request !== contractRequest.current) return;
       setContractList([]);
@@ -959,7 +983,10 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
             />
           </Form.Item>
           {contractError && <Alert type="warning" className="mb-4" message={contractError}
-            action={<Button type="link" size="small" onClick={() => setContractRevision(value => value + 1)}>重试</Button>} />}
+            action={<Button type="link" size="small" onClick={() => {
+              contractForce.current = true;
+              setContractRevision(value => value + 1);
+            }}>重试</Button>} />}
         </div>}
         {show.brand && select('equipment_brand', '设备品牌', LICENSE_BRAND_OPTIONS)}
         {show.otherBrand && input('equipment_brand_other', '设备其他品牌', false, true)}

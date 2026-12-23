@@ -16,7 +16,7 @@ import type { TicketRow } from './ticket-support.service';
 import { DebugReadinessService } from '../../../debug-readiness.service';
 import { DebugTaskNotificationService } from '../../../debug-task-notification.service';
 import { isDebugPreparationComplete, isExternalDebugStaff } from '../../../debug-preparation';
-import { staffForEmployee } from '../../../../employee-auth/employee-actor';
+import { employeeStaffId, staffForEmployee } from '../../../../employee-auth/employee-actor';
 
 const querySchema = z.object({
   search: z.string().trim().max(200).optional(),
@@ -51,14 +51,19 @@ export class SubsystemAssociationService {
       ['pending_dispatch', 'pending_construction', 'pending_debug_approval', 'pending_accept', 'accepted', 'appointed', 'in_progress', 'pending_internal_acceptance'].includes(row.status);
   }
   private async access(db: Database, row: TicketRow, user: string, manager: boolean) {
+    if (manager) return true;
     const values = readDeliveryFieldValues(row.deliveryFields ?? {});
-    const [actor] = await db.select().from(staff).where(and(staffForEmployee(user), eq(staff.status, 'active'))).limit(1);
     const assigned = values.debugStaffId || (row.currentNode === 'debugging' ? row.handlerStaffId : null);
-    const [assignedPerson] = assigned ? await db.select().from(staff).where(eq(staff.id, assigned)).limit(1) : [];
+    const [[actor], [assignedPerson], grid] = await Promise.all([
+      db.select().from(staff).where(and(staffForEmployee(user), eq(staff.status, 'active'))).limit(1),
+      assigned
+        ? db.select().from(staff).where(eq(staff.id, assigned)).limit(1)
+        : Promise.resolve([]),
+      this.gridPreparation(db, row),
+    ]);
     const managerFallback = !!actor && actor.id === values.projectManagerStaffId;
     const owner = managerFallback || (!!actor && !!assigned && actor.id === assigned && !isExternalDebugStaff(assignedPerson));
     const assistant = !!actor && actor.id === values.assistDebugStaffId;
-    const grid = await this.gridPreparation(db, row);
     const gridOwner = !!actor && actor.id === grid?.gridStaffId;
     if (!manager && !owner && !assistant && !gridOwner) throw new ForbiddenException('仅管理人员、本网格办理人或当前调试人员可查看子系统关联');
     return manager || (owner && (row.currentNode === 'debugging' || this.constructionPreparation(row))) || gridOwner;
@@ -95,6 +100,14 @@ export class SubsystemAssociationService {
   }
   async preparationPermission(id: string, user: string, manager: boolean) {
     const { row, project } = await this.fields.context(id);
+    return this.preparationPermissionFor(row, project, user, manager);
+  }
+  async preparationPermissionFor(
+    row: TicketRow,
+    project: typeof serviceProject.$inferSelect | null,
+    user: string,
+    manager: boolean,
+  ) {
     const preProjectAllowed = !row.projectId && await this.preAssociationAccess(row, user, manager);
     const authorized = preProjectAllowed || await this.access(this.db, row, user, manager);
     const reason = preProjectAllowed ? '' : await this.lockedReason(row);
@@ -118,7 +131,7 @@ export class SubsystemAssociationService {
   async get(id: string, user: string, manager: boolean, query: unknown = {}): Promise<SubsystemAssociationDocument> {
     const parsed = querySchema.safeParse(query);
     if (!parsed.success) throw new BadRequestException('关联查询参数不正确');
-    await this.directory?.syncIdentity(user);
+    if (!manager && !employeeStaffId(user)) await this.directory?.syncIdentity(user);
     const { row, project } = await this.fields.context(id);
     const targetRecordId = parsed.data.projectRecordId;
     const preProjectAllowed = !row.projectId && !!targetRecordId &&
@@ -126,15 +139,18 @@ export class SubsystemAssociationService {
     const authorized = preProjectAllowed || await this.access(this.db, row, user, manager);
     const reason = preProjectAllowed ? '' : await this.lockedReason(row);
     const saved = readDeliveryFieldValues(row.deliveryFields ?? {});
-    const selected = await this.reader.selected(saved.subsystemIds, project?.id ?? '', project?.address ?? null, this.reader.projectReference(project, false));
     const mapped = this.reader.projectReference(project, false);
-    const page = preProjectAllowed
-      ? await this.reader.candidatesByRecord(targetRecordId!, parsed.data)
+    const pagePromise = preProjectAllowed
+      ? this.reader.candidatesByRecord(targetRecordId!, parsed.data)
       : mapped && authorized && !reason
         ? targetRecordId && targetRecordId !== mapped
-          ? await this.reader.candidatesByRecord(targetRecordId, parsed.data)
-          : await this.reader.candidates(project, parsed.data)
-        : { items: [], hasMore: false, nextCursor: undefined };
+          ? this.reader.candidatesByRecord(targetRecordId, parsed.data)
+          : this.reader.candidates(project, parsed.data)
+        : Promise.resolve({ items: [], hasMore: false, nextCursor: undefined });
+    const [selected, page] = await Promise.all([
+      this.reader.selected(saved.subsystemIds, project?.id ?? '', project?.address ?? null, mapped),
+      pagePromise,
+    ]);
     const lockedReason = preProjectAllowed ? '' : reason || (!authorized ? '协助调试人员只可查看' : !mapped ? '工单项目缺少正式Base项目映射，请先核实项目' : '');
     for (const item of selected) {
       const snapshot = saved.subsystemCounts.find(c => c.subsystemId === item.id);
@@ -169,7 +185,7 @@ export class SubsystemAssociationService {
   async save(id: string, input: unknown, user: string, manager: boolean): Promise<SubsystemAssociationDocument> {
     const parsed = saveSubsystemAssociationSchema.safeParse(input);
     if (!parsed.success) throw new BadRequestException(parsed.error.issues[0]?.message ?? '关联参数不正确');
-    await this.directory?.syncIdentity(user);
+    if (!manager && !employeeStaffId(user)) await this.directory?.syncIdentity(user);
     const body = parsed.data, context = await this.fields.context(id);
     const current = readDeliveryFieldValues(context.row.deliveryFields ?? {});
     // Authorize before external archive requests; recheck again under the ticket lock.

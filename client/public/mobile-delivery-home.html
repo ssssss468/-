@@ -687,17 +687,33 @@ function loadContractContext(c){
 }
 
 /* ERP 台账合同搜索（与 PC 端同一接口）：keyword + 分页，返回 Promise */
+var erpContractCache = {};
+var erpContractPending = {};
+var ERP_CONTRACT_CACHE_MS = 60000;
+var erpSearchSeq = 0;
 function searchErpContracts(keyword, page){
   var token = miaodaCsrfToken();
   var contractEndpoint = businessIntake() ? MIAODA_APP_BASE + '/api/delivery-migrated/delivery/intake/contracts' : ERP_CONTRACTS_API;
+  var cacheKey = contractEndpoint + '|' + (keyword || '').trim() + '|' + page;
+  var cached = erpContractCache[cacheKey];
+  if (cached && Date.now() - cached.at < ERP_CONTRACT_CACHE_MS) return Promise.resolve(cached.value);
+  if (erpContractPending[cacheKey]) return erpContractPending[cacheKey];
   var url = contractEndpoint + '?keyword=' + encodeURIComponent(keyword || '') +
     '&page=' + page + '&pageSize=' + CONTRACT_PAGE_SIZE;
-  return fetch(url, {credentials:'include', headers: token ? {'x-suda-csrf-token': token} : {}})
+  var request = fetch(url, {credentials:'include', headers: token ? {'x-suda-csrf-token': token} : {}})
     .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(function(j){
       var items = (j.items || []).map(mapErpContract);
-      return { items: items, total: j.total || items.length, page: page, hasMore: !!j.hasMore };
+      var value = { items: items, total: j.total || items.length, page: page, hasMore: !!j.hasMore };
+      erpContractCache[cacheKey] = { at: Date.now(), value: value };
+      delete erpContractPending[cacheKey];
+      return value;
+    }, function(error){
+      delete erpContractPending[cacheKey];
+      throw error;
     });
+  erpContractPending[cacheKey] = request;
+  return request;
 }
 
 /* 选中 ERP 合同后 ensure 落地本地 dly_contract，拿真实 contractId（与 PC 端一致） */
@@ -1245,7 +1261,9 @@ function openErpContractSheet(){
   if(!businessIntake()) fetchErpPage(1, '');
 }
 function fetchErpPage(page, keyword){
+  var seq = ++erpSearchSeq;
   searchErpContracts(keyword, page).then(function(res){
+    if (seq !== erpSearchSeq) return;
     erpSearchTotal = res.total;
     var items = res.items.length ? res.items.map(function(c){
       return {text: c.id + ' · ' + c.name + (c.customerName ? '（' + c.customerName + '）' : '') + ' · ' + erpContractStatusLabel(c.approvalStatus), raw: c,
@@ -1254,6 +1272,7 @@ function fetchErpPage(page, keyword){
     sheet.renderSearchResults(items);
     sheet.titleEl.textContent = '选择销售合同（共' + res.total + '份）';
   }).catch(function(e){
+    if (seq !== erpSearchSeq) return;
     sheet.renderSearchResults([{text: '合同加载失败(' + (e.message || e) + ')，请重试', raw: null}]);
   });
 }

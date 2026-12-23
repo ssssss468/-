@@ -145,6 +145,8 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     enabled: open && contractOpen,
     retry: false,
     staleTime: 60_000,
+    gcTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
   });
   const form = useForm<Values, unknown, Result>({
     resolver: zodResolver(manualDeliveryCreateSchema),

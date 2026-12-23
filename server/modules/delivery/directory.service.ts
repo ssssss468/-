@@ -14,6 +14,8 @@ const chunks = <T>(items: T[]) => Array.from({length: Math.ceil(items.length / 1
 export class DeliveryDirectoryService {
   private at=0;
   private pending: Promise<unknown>|null=null;
+  private readonly identityAt=new Map<string,number>();
+  private readonly identityPending=new Map<string,Promise<void>>();
   private failure: string|null=null;
   private counts: Record<string, number>={};
   constructor(private readonly base: DeliveryBaseReader, @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
@@ -61,6 +63,21 @@ export class DeliveryDirectoryService {
     return this.gridPending;
   }
   async syncIdentity(userId:string) {
+    const syncedAt=this.identityAt.get(userId);
+    if(syncedAt&&Date.now()-syncedAt<60000)return;
+    const pending=this.identityPending.get(userId);
+    if(pending)return pending;
+    const promise=this.syncIdentityUncached(userId).then(()=>{
+      if(this.identityAt.size>=200)this.identityAt.clear();
+      this.identityAt.set(userId,Date.now());
+    }).finally(()=>this.identityPending.delete(userId));
+    this.identityPending.set(userId,promise);
+    return promise;
+  }
+  private async syncIdentityUncached(userId:string) {
+    const [known]=await this.db.select({id:staff.id}).from(staff)
+      .where(and(eq(staff.platformUserId,userId),eq(staff.status,'active'))).limit(1);
+    if(known)return;
     const page=await this.base.search('staff',['姓名'],{conjunction:'and',conditions:[{field_name:'妙搭用户ID',operator:'is',value:[userId]}]},undefined,2);
     if(page.has_more||(page.items?.length??0)>1)throw new ServiceUnavailableException('登录账号对应多个服务人员，请核查基础资料');
     if(!page.items?.length){await this.db.update(staff).set({status:'disabled',platformUserId:null}).where(eq(staff.platformUserId,userId));return;}
