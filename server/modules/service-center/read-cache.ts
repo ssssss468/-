@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { gzip, gunzip } from 'node:zlib';
 import { promisify } from 'node:util';
+import { clearInMemoryCaches } from '../../common/ttl-cache';
 
 const compress = promisify(gzip);
 const expand = promisify(gunzip);
@@ -17,6 +18,7 @@ export class ReadCache {
 
   async invalidateArchives() {
     this.running.clear();
+    clearInMemoryCaches();
     try {
       await this.db?.execute(sql`delete from service_read_cache where cache_key like 'archive:%'`);
     } catch { this.logger.warn('Archive cache invalidation failed'); }

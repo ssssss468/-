@@ -73,6 +73,7 @@ export default function ProjectAssociationPage() {
   const { id } = useParams(),
     cache = useQueryClient(),
     [keyword, setKeyword] = useState(''),
+    [debouncedKeyword, setDebouncedKeyword] = useState(''),
     [cursor, setCursor] = useState<string | undefined>(),
     [choice, setChoice] = useState<{ id: string; name: string } | null>(null),
     [pickerOpen, setPickerOpen] = useState(false),
@@ -136,8 +137,12 @@ export default function ProjectAssociationPage() {
     retry: false,
     refetchOnWindowFocus: false,
   });
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedKeyword(keyword.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [keyword]);
   const list = useQuery({
-    queryKey: ['association-projects', id, keyword, cursor],
+    queryKey: ['association-projects', id, debouncedKeyword, cursor],
     queryFn: async () =>
       (
         await http.get<{
@@ -145,10 +150,11 @@ export default function ProjectAssociationPage() {
           next: string | null;
           suggestions?: ProjectChoice[];
           uniqueMatch?: ProjectChoice | null;
-        }>(api + '/' + id + '/projects', { params: { keyword, cursor } })
+        }>(api + '/' + id + '/projects', { params: { keyword: debouncedKeyword, cursor } })
       ).data,
     enabled: !!(q.data?.canComplete || q.data?.canChange),
     retry: false,
+    staleTime: 60_000,
   });
   useEffect(() => {
     if (chosen.current || choice) return;

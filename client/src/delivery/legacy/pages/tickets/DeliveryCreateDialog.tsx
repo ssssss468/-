@@ -112,8 +112,13 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     if (!open) setContractOpen(false);
   }, [open]);
   const [contractSearch, setContractSearch] = useState(''),
+    [debouncedContractSearch, setDebouncedContractSearch] = useState(''),
     [contractPage, setContractPage] = useState(1),
     [contractOpen, setContractOpen] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedContractSearch(contractSearch.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [contractSearch]);
   const [selectedContract, setSelectedContract] = useState<ErpContractItem | null>(null);
   /* 服务地址单字段识别状态：识别中、错误信息、已识别结果、序列号（忽略乱序返回）。 */
   const [resolving, setResolving] = useState(false),
@@ -122,7 +127,7 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
   const resolveSequence = useRef(0),
     resolveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const contracts = useQuery({
-    queryKey: ['delivery-create-erp-contracts', contractSearch, contractPage],
+    queryKey: ['delivery-create-erp-contracts', debouncedContractSearch, contractPage],
     queryFn: async () =>
       (
         await axiosForBackend<{
@@ -134,10 +139,12 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
         }>({
           url: '/api/delivery-migrated/delivery/erp-contracts',
           method: 'GET',
-          params: { keyword: contractSearch, page: contractPage, pageSize: 30 },
+          params: { keyword: debouncedContractSearch, page: contractPage, pageSize: 30 },
         })
       ).data,
+    enabled: open && contractOpen,
     retry: false,
+    staleTime: 60_000,
   });
   const form = useForm<Values, unknown, Result>({
     resolver: zodResolver(manualDeliveryCreateSchema),

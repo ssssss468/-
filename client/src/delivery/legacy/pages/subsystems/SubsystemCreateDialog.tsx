@@ -112,7 +112,8 @@ export default function SubsystemCreateDialog({
     })).data,
     getNextPageParam: page => page.hasMore ? page.nextCursor : undefined,
     enabled: open, retry: false,
-    refetchOnWindowFocus: true,
+    staleTime: taskContext ? 0 : 60_000,
+    refetchOnWindowFocus: !!taskContext,
     refetchInterval: taskContext && open ? 15000 : false,
   });
   const projects = options.data?.pages.flatMap(page => page.projects) ?? [];
