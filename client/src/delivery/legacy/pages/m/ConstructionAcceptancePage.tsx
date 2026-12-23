@@ -22,42 +22,44 @@ export default function ConstructionAcceptancePage() {
   const query = useQuery({
     queryKey: ['construction-customer', id, token],
     queryFn: async () =>
-      (await axiosForBackend<CustomerAcceptanceView>({ url, method: 'GET' })).data,
+      (await axiosForBackend<CustomerAcceptanceView>({ url, method: 'GET', meta: { autoJumpToLogin: false } })).data,
     retry: false,
     refetchOnWindowFocus: 'always',
     refetchInterval: current => current.state.data?.receivedAt ? false : 10000,
   });
   const mutation = useMutation({
     mutationFn: async (body: ConstructionCustomerEvaluation) =>
-      (await axiosForBackend<CustomerAcceptanceView>({ url, method: 'POST', data: body })).data,
+      (await axiosForBackend<CustomerAcceptanceView>({ url, method: 'POST', data: body, meta: { autoJumpToLogin: false } })).data,
     retry: false,
     onSuccess: () => void query.refetch(),
   });
+  const view = mutation.data ?? query.data;
+  const receivedAt = view?.receivedAt;
+  const evaluationResult = mutation.data?.evaluation ?? query.data?.evaluation;
   return (
     <main className="delivery-mobile mx-auto max-w-md space-y-4 p-6">
       <h1 className="text-lg font-semibold">施工客户评价</h1>
       {query.isLoading ? (
         <Skeleton className="h-40 w-full" />
-      ) : query.data ? (
+      ) : view ? (
         <>
-          <p>工单号：{query.data.ticketNo}</p>
-          <p>项目名称：{query.data.projectName ?? '—'}</p>
-          {query.data.receivedAt ? (
-            <div className="space-y-2"><p>施工客户评价已提交</p><p>提交时间：{new Date(query.data.receivedAt).toLocaleString()}</p>
-              {query.data.evaluation?.submitterAccount && <p>提交账户 {query.data.evaluation.submitterAccount}</p>}
-              {query.data.evaluation?.submitterPhone && <p>提交手机号 {query.data.evaluation.submitterPhone}</p>}
-              {query.data.evaluation?.submitterLoginProvider && <p>登录来源 {query.data.evaluation.submitterLoginProvider}</p>}
-              {query.data.evaluation?.comment && <p>评价意见 {query.data.evaluation.comment}</p>}
-              {query.data.evaluation?.acceptor && <p>验收人 {query.data.evaluation.acceptor}</p>}
-              {query.data.evaluation?.acceptanceNormal && <p>是否验收正常 {query.data.evaluation.acceptanceNormal}</p>}
-              {query.data.evaluation?.acceptanceAt && <p>验收时间 {new Date(query.data.evaluation.acceptanceAt).toLocaleString()}</p>}
-              {query.data.evaluation?.acceptanceResult && <p>验收结果 {query.data.evaluation.acceptanceResult}</p>}
-              {query.data.evaluation?.handoverNote && <p>移交内容说明 {query.data.evaluation.handoverNote}</p>}
-              {query.data.evaluation?.acceptanceMinutes && <p>客户评价时长 {query.data.evaluation.acceptanceMinutes} 分钟</p>}
+          <p>项目名称：{view.projectName ?? '—'}</p>
+          {receivedAt ? (
+            <div className="space-y-2"><p>施工客户评价已提交</p><p>提交时间：{new Date(receivedAt).toLocaleString()}</p>
+              {evaluationResult?.submitterAccount && <p>提交账户 {evaluationResult.submitterAccount}</p>}
+              {evaluationResult?.submitterPhone && <p>提交手机号 {evaluationResult.submitterPhone}</p>}
+              {evaluationResult?.submitterLoginProvider && <p>登录来源 {evaluationResult.submitterLoginProvider}</p>}
+              {evaluationResult?.comment && <p>评价意见 {evaluationResult.comment}</p>}
+              {evaluationResult?.acceptor && <p>验收人 {evaluationResult.acceptor}</p>}
+              {evaluationResult?.acceptanceNormal && <p>是否验收正常 {evaluationResult.acceptanceNormal}</p>}
+              {evaluationResult?.acceptanceAt && <p>验收时间 {new Date(evaluationResult.acceptanceAt).toLocaleString()}</p>}
+              {evaluationResult?.acceptanceResult && <p>验收结果 {evaluationResult.acceptanceResult}</p>}
+              {evaluationResult?.handoverNote && <p>移交内容说明 {evaluationResult.handoverNote}</p>}
+              {evaluationResult?.acceptanceMinutes && <p>客户评价时长 {evaluationResult.acceptanceMinutes} 分钟</p>}
             </div>
           ) : (
-            <form className="space-y-4" onSubmit={event => { event.preventDefault(); const signatureData = captureSignature(); if (!evaluation.contactName.trim() || !signatureDrawn || !signatureData) return; mutation.mutate({...evaluation, signatureData}); }}>
-              <section className="space-y-3 rounded-xl border bg-muted/20 p-4"><h2 className="font-semibold">基本信息</h2><p>项目名称：{query.data.projectName ?? '—'}</p><p>工单编号：{query.data.ticketNo}</p><p>项目地址：{query.data.serviceAddress ?? '—'}</p><label className="block space-y-2"><span>客户联系人 *</span><Input required maxLength={255} placeholder="请输入联系人姓名" value={evaluation.contactName} onChange={event => setEvaluation(value => ({...value, contactName: event.target.value}))}/></label><label className="block space-y-2"><span>联系电话</span><Input maxLength={50} placeholder="手机号码" value={evaluation.contactPhone} onChange={event => setEvaluation(value => ({...value, contactPhone: event.target.value}))}/></label></section>
+            <form className="space-y-4" onSubmit={event => { event.preventDefault(); if (mutation.isPending || mutation.isSuccess) return; const signatureData = captureSignature(); if (!evaluation.contactName.trim() || !signatureDrawn || !signatureData) return; mutation.mutate({...evaluation, signatureData}); }}>
+              <section className="space-y-3 rounded-xl border bg-muted/20 p-4"><h2 className="font-semibold">基本信息</h2><p>项目名称：{query.data.projectName ?? '—'}</p><p>项目地址：{query.data.serviceAddress ?? '—'}</p><label className="block space-y-2"><span>客户联系人 *</span><Input required maxLength={255} placeholder="请输入联系人姓名" value={evaluation.contactName} onChange={event => setEvaluation(value => ({...value, contactName: event.target.value}))}/></label><label className="block space-y-2"><span>联系电话</span><Input maxLength={50} placeholder="手机号码" value={evaluation.contactPhone} onChange={event => setEvaluation(value => ({...value, contactPhone: event.target.value}))}/></label></section>
               <section className="space-y-3 rounded-xl border bg-muted/20 p-4"><h2 className="font-semibold">施工质量评价（可选）</h2>{([['qualityRating','施工质量'],['serviceRating','安装服务星级评价'],['efficiencyRating','施工效率星级评价']] as const).map(([key,label]) => <label key={key} className="block space-y-1"><span>{label} {evaluation[key] ? `${evaluation[key]} 星` : '未选择'}</span><span className="flex gap-2" role="radiogroup" aria-label={label}>{[1,2,3,4,5].map(rating => <button key={rating} type="button" className="text-3xl leading-none" aria-label={`${rating}星`} aria-pressed={evaluation[key]===rating} onClick={() => setRating(key, rating)}>{evaluation[key] !== null && rating <= evaluation[key] ? '★' : '☆'}</button>)}</span></label>)}</section>
               <label className="block space-y-2"><span>评价意见（选填）</span>
                 <Textarea aria-label="评价意见" maxLength={4000} disabled={mutation.isPending || query.data.ready === false} value={evaluation.comment} onChange={event => setEvaluation(value => ({...value, comment: event.target.value}))}/>
@@ -78,7 +80,7 @@ export default function ConstructionAcceptancePage() {
               </>}
               <label className="block space-y-2"><span>验收人电子签名 *</span><canvas ref={signatureCanvas} width={600} height={220} className="h-44 w-full touch-none rounded-lg border border-dashed bg-white" onPointerDown={event => { drawing.current=true; setSignatureDrawn(true); event.currentTarget.setPointerCapture(event.pointerId); const box=event.currentTarget.getBoundingClientRect(),ctx=event.currentTarget.getContext('2d'); ctx?.beginPath(); ctx?.moveTo((event.clientX-box.left)*event.currentTarget.width/box.width,(event.clientY-box.top)*event.currentTarget.height/box.height); }} onPointerMove={event => { if(!drawing.current)return; const box=event.currentTarget.getBoundingClientRect(),ctx=event.currentTarget.getContext('2d'); if(ctx){ctx.lineWidth=3;ctx.strokeStyle='#172b4d';ctx.lineTo((event.clientX-box.left)*event.currentTarget.width/box.width,(event.clientY-box.top)*event.currentTarget.height/box.height);ctx.stroke();}}} onPointerUp={() => {drawing.current=false;}} onPointerCancel={() => {drawing.current=false;}}/><Button type="button" variant="outline" onClick={() => { signatureCanvas.current?.getContext('2d')?.clearRect(0,0,600,220); setSignatureDrawn(false); }}>清除签名</Button></label>
               <label className="block space-y-2"><span>验收日期 *</span><Input type="date" required value={evaluation.evaluationDate} onChange={event => setEvaluation(value => ({...value, evaluationDate: event.target.value}))}/></label>
-              <Button type="submit" disabled={mutation.isPending||query.data.ready===false||!evaluation.contactName.trim()}>
+              <Button type="submit" disabled={mutation.isPending||mutation.isSuccess||view.ready===false||!evaluation.contactName.trim()}>
                 {mutation.isPending ? '正在提交…' : query.data.ready===false?'待施工提交并审核通过后评价':'确认并提交客户评价'}
               </Button>
             </form>

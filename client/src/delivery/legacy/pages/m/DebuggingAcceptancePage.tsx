@@ -67,6 +67,7 @@ export default function DebuggingAcceptancePage() {
         await axiosForBackend<CustomerAcceptanceView<DebuggingCustomerEvaluation>>({
           url,
           method: 'GET',
+          meta: { autoJumpToLogin: false },
         })
       ).data,
     retry: false,
@@ -80,6 +81,7 @@ export default function DebuggingAcceptancePage() {
           url,
           method: 'POST',
           data: body,
+          meta: { autoJumpToLogin: false },
         })
       ).data,
     retry: false,
@@ -95,7 +97,9 @@ export default function DebuggingAcceptancePage() {
     setEvaluation(value => ({ ...value, signatureData }));
     setSignOpen(false);
   };
-  const submitted = query.data?.evaluation;
+  const view = mutation.data ?? query.data;
+  const receivedAt = view?.receivedAt;
+  const submitted = mutation.data?.evaluation ?? query.data?.evaluation;
   return (
     <main className="delivery-mobile mx-auto max-w-md space-y-4">
       <header className="flex items-center gap-2">
@@ -113,7 +117,7 @@ export default function DebuggingAcceptancePage() {
       </header>
       {query.isLoading ? (
         <Skeleton className="h-64 w-full" />
-      ) : query.data ? (
+      ) : view ? (
         <>
           <section
             className="divide-y divide-border rounded-xl border bg-background text-sm"
@@ -121,10 +125,10 @@ export default function DebuggingAcceptancePage() {
           >
             {(
               [
-                ['工单号', query.data.ticketNo],
-                ['提单时间', formatDateTime(query.data.createdAt)],
-                ['解决时间', formatDateTime(query.data.resolvedAt)],
-                ['项目名称', query.data.projectName ?? '—'],
+                ['提单时间', formatDateTime(view.createdAt)],
+                ['解决时间', formatDateTime(view.resolvedAt)],
+                ['项目名称', view.projectName ?? '—'],
+                ['项目地址', view.serviceAddress ?? '—'],
               ] as const
             ).map(([label, value]) => (
               <div
@@ -138,13 +142,13 @@ export default function DebuggingAcceptancePage() {
               </div>
             ))}
           </section>
-          {query.data.receivedAt ? (
+          {receivedAt ? (
             <section
               className="space-y-2 rounded-xl border bg-background p-4 text-sm"
               aria-label="已提交评价"
             >
               <p className="text-base font-semibold text-emerald-700">评价已提交</p>
-              <p>提交时间：{formatDateTime(query.data.receivedAt)}</p>
+              <p>提交时间：{formatDateTime(receivedAt)}</p>
               {submitted?.resolved && <p>是否已解决：{submitted.resolved}</p>}
               {RATING_FIELDS.map(([key, label]) =>
                 submitted?.[key] ? (
@@ -172,7 +176,7 @@ export default function DebuggingAcceptancePage() {
               className="space-y-4"
               onSubmit={event => {
                 event.preventDefault();
-                if (!evaluation.comment.trim() || mutation.isPending) return;
+                if (!evaluation.comment.trim() || mutation.isPending || mutation.isSuccess) return;
                 mutation.mutate(evaluation);
               }}
             >
@@ -284,7 +288,7 @@ export default function DebuggingAcceptancePage() {
               <Button
                 type="submit"
                 className="w-full"
-                disabled={mutation.isPending || !evaluation.comment.trim()}
+                disabled={mutation.isPending || mutation.isSuccess || !evaluation.comment.trim()}
               >
                 {mutation.isPending ? '正在提交…' : '提交'}
               </Button>
