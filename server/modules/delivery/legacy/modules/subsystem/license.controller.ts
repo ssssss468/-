@@ -12,12 +12,12 @@ import {
 } from '@nestjs/common';
 import { NeedLogin, CanRole, DRIZZLE_DATABASE } from '@lark-apaas/fullstack-nestjs-core';
 import type { PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { and, asc, desc, eq, ilike, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, sql } from 'drizzle-orm';
 import { licenseApply, licenseFlowLog, staff } from '../../database/schema';
 import { LicenseApprovalService } from './license-approval.service';
 import { LicenseParkCodeBackfillService } from './license-parkcode-backfill.service';
 import { licenseSubmissionError } from '@shared/delivery-source/license-validation';
-import { LICENSE_REG_TYPE_FALLBACK, LICENSE_SOFTWARE_TYPE_KNOWN, licenseChannelsVisible } from '@shared/delivery-source/license.interface';
+import { LICENSE_REG_TYPE_FALLBACK, LICENSE_SOFTWARE_TYPE_KNOWN, isLicenseApprovalStatus, licenseChannelsVisible } from '@shared/delivery-source/license.interface';
 import { licenseAttachmentsError, licenseUploadPrefix } from '@shared/delivery-source/license-attachments';
 import { LicenseSubsystemSourceService } from './license-subsystem-source.service';
 import { ListQueryDto } from '../../../../service-center/service-center.dto';
@@ -246,8 +246,9 @@ export class LicenseController {
       park_code?: string;
       pro_name?: string;
       license_code?: string;
-      apply_type?: number;
+      apply_type?: number | number[];
       apply_status?: number;
+      feishu_status?: string;
       apply_user?: string;
       update_time?: string[];
       create_time?: string[];
@@ -260,10 +261,21 @@ export class LicenseController {
     if (body?.park_code) conditions.push(ilike(licenseApply.parkCode, `%${body.park_code}%`));
     if (body?.pro_name) conditions.push(ilike(licenseApply.proName, `%${body.pro_name}%`));
     if (body?.license_code) conditions.push(ilike(licenseApply.licenseCode, `%${body.license_code}%`));
-    if (body?.apply_type !== undefined && body?.apply_type !== null && body.apply_type !== -1)
-      conditions.push(eq(licenseApply.applyTypeCode, body.apply_type));
+    const rawApplyTypes = Array.isArray(body?.apply_type)
+      ? body.apply_type
+      : body?.apply_type === undefined || body?.apply_type === null ? [] : [body.apply_type];
+    const applyTypes = rawApplyTypes
+      .map(Number)
+      .filter(value => Number.isInteger(value) && value >= 0 && value <= 4);
+    if (applyTypes.length)
+      conditions.push(inArray(licenseApply.applyTypeCode, applyTypes));
     if (body?.apply_status !== undefined && body?.apply_status !== null && body.apply_status !== -1)
       conditions.push(eq(licenseApply.applyStatus, body.apply_status));
+    if (body?.feishu_status) {
+      if (!isLicenseApprovalStatus(body.feishu_status))
+        throw new BadRequestException('审批状态不合法');
+      conditions.push(eq(licenseApply.feishuStatus, body.feishu_status));
+    }
     const applicant = body?.apply_user?.trim();
     if (applicant) {
       const pattern = `%${applicant.replace(/[\\%_]/g, '\\$&')}%`;

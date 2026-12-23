@@ -22,3 +22,18 @@ export function subsystemRecordLabel(item: BusinessRecord): string {
   const software = String(item.values['软件类型'] ?? '').trim();
   return [subsystemRecordIdentity(item), project || item.name, software].filter(Boolean).join(' · ');
 }
+
+export function subsystemCountNumber(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+export function normalizeSubsystemRecordCounts(record: BusinessRecord): BusinessRecord {
+  const values = { ...record.values };
+  const parkingSpaceCount = subsystemCountNumber(values['车位数']);
+  const channelCount = subsystemCountNumber(values['通道数']);
+  if (parkingSpaceCount !== null) values['车位数'] = parkingSpaceCount;
+  if (channelCount !== null) values['通道数'] = channelCount;
+  return { ...record, values };
+}

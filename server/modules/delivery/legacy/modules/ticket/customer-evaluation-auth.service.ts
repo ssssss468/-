@@ -44,7 +44,7 @@ export class CustomerEvaluationAuthService {
     const phone = normalizeEmployeePhone(value);
     if (!phone) throw new BadRequestException('请输入有效的11位手机号');
     const sent = await this.sms.send(phone, AUDIENCE);
-    if (!sent) throw new HttpException('验证码发送过于频繁，请稍后再试', 429);
+    if (!sent) throw new HttpException('该手机号60秒内只能发送一次验证码，请稍后再试', 429);
     return { retryAfterSeconds: 60, message: '验证码已发送，请查收短信' };
   }
 

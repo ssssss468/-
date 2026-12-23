@@ -20,6 +20,7 @@ import type {
 import {
   LICENSE_APPLY_TYPE_FILTER,
   LICENSE_APPLY_STATUS_OPTIONS,
+  LICENSE_APPROVAL_STATUS_OPTIONS,
   LICENSE_STATUS_LABEL,
   LICENSE_SOFTWARE_TYPE_FALLBACK,
   licenseCoopModeLabel,
@@ -354,12 +355,15 @@ export default function LicensePage() {
         {advancedFilters && <Form.Item name="park_code" label="车场编码">
           <Input placeholder="请输入车场编码" />
         </Form.Item>}
-        {advancedFilters && <Form.Item name="apply_type" label="申请类型">
-          <Select allowClear placeholder="全部" style={{ width: 160 }}
+        <Form.Item name="apply_type" label="申请类型">
+          <Select mode="multiple" maxTagCount="responsive" allowClear placeholder="全部" style={{ width: 240 }}
             options={LICENSE_APPLY_TYPE_FILTER.map(option => ({ label: option.name, value: option.id }))} />
-        </Form.Item>}
+        </Form.Item>
         <Form.Item name="apply_status" label="申请状态">
           <Select allowClear placeholder="全部" style={{ width: 160 }} options={LICENSE_APPLY_STATUS_OPTIONS} />
+        </Form.Item>
+        <Form.Item name="feishu_status" label="审批状态">
+          <Select allowClear placeholder="全部" style={{ width: 140 }} options={LICENSE_APPROVAL_STATUS_OPTIONS} />
         </Form.Item>
         {advancedFilters && <Form.Item name="create_time" label="申请时间">
           <DatePicker.RangePicker />

@@ -51,7 +51,8 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
   const { metadata, version, changed } = useService();
   const connected = Boolean(projectId || metadata?.connected);
   const projectDefinition = metadata?.entities.find((item) => item.key === 'projects');
-  const writesEnabled = !returnTo && Boolean(metadata?.writesEnabled && projectDefinition && !projectDefinition.readOnly);
+  const projectWritesEnabled = Boolean(metadata?.writesEnabled && projectDefinition && !projectDefinition.readOnly);
+  const writesEnabled = !returnTo && projectWritesEnabled;
   const canAddContact = writesEnabled && Boolean(metadata?.access?.write.includes('contacts'));
   const canReadWorkArchive = !returnTo && Boolean(metadata?.access?.read.includes('workArchive'));
   const setTab = (next: string) => setSearchParams((current) => {
@@ -331,7 +332,7 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
             key={id + tab}
             projectId={id}
             kind={tab}
-            canCreateSubsystem={writesEnabled}
+            canCreateSubsystem={projectWritesEnabled}
             project={{
               id: row.id,
               name: row.name,

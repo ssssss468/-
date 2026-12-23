@@ -34,7 +34,7 @@ import {
 } from '@shared/delivery-source/license-approval-fields';
 import type { BusinessRecord, ProjectResourceResult } from '@shared/api.interface';
 import type { Project } from '@shared/delivery-source/api.interface';
-import { subsystemRecordLabel } from '@shared/subsystem-display';
+import { normalizeSubsystemRecordCounts, subsystemRecordLabel } from '@shared/subsystem-display';
 import { SOFTWARE_SYSTEM_OPTIONS, SOFTWARE_TYPES_BY_SYSTEM, type SoftwareSystem } from '@shared/subsystem-management';
 import { Plus, Pencil } from 'lucide-react';
 import ProjectFormDialog from '@client/src/delivery/legacy/pages/projects/ProjectFormDialog';
@@ -49,6 +49,93 @@ interface ErpContractOption {
   approvalStatus?: string;
   owner: string | null;
   salesName?: string | null;
+}
+
+const CONTRACT_OPTIONS_CACHE_MS = 60_000;
+const contractOptionsCache = new Map<string, { expires: number; items: ErpContractOption[] }>();
+const contractOptionsPending = new Map<string, Promise<ErpContractOption[]>>();
+function loadContractOptions(projectName: string, force = false): Promise<ErpContractOption[]> {
+  const key = projectName.trim();
+  if (!force) {
+    const cached = contractOptionsCache.get(key);
+    if (cached && cached.expires > Date.now()) return Promise.resolve(cached.items);
+    const pending = contractOptionsPending.get(key);
+    if (pending) return pending;
+  }
+  const request = http.get<{ items: ErpContractOption[] }>('/api/delivery-migrated/delivery/erp-contracts', {
+    params: { keyword: key, page: 1, pageSize: 50 },
+  }).then(response => {
+    const items = response.data.items ?? [];
+    if (contractOptionsCache.size >= 100) contractOptionsCache.clear();
+    contractOptionsCache.set(key, { expires: Date.now() + CONTRACT_OPTIONS_CACHE_MS, items });
+    return items;
+  });
+  contractOptionsPending.set(key, request);
+  const cleanup = () => {
+    if (contractOptionsPending.get(key) === request) contractOptionsPending.delete(key);
+  };
+  void request.then(cleanup, cleanup);
+  return request;
+}
+
+const DROPDOWN_CACHE_MS = 60_000;
+interface ProjectOptionsPage { items: Project[]; total: number }
+interface SubsystemOptionsPage { items: BusinessRecord[]; nextCursor?: string }
+const projectOptionsCache = new Map<string, { expires: number; value: ProjectOptionsPage }>();
+const projectOptionsPending = new Map<string, Promise<ProjectOptionsPage>>();
+const subsystemOptionsCache = new Map<string, { expires: number; value: SubsystemOptionsPage }>();
+const subsystemOptionsPending = new Map<string, Promise<SubsystemOptionsPage>>();
+function clearProjectOptionsCache() {
+  projectOptionsCache.clear();
+}
+function clearSubsystemOptionsCache(projectId: string) {
+  for (const key of [...subsystemOptionsCache.keys()]) {
+    if (key.startsWith(projectId + '|')) subsystemOptionsCache.delete(key);
+  }
+}
+function loadProjectOptions(search: string, page: number): Promise<ProjectOptionsPage> {
+  const keyword = search.trim().slice(0, 100);
+  const key = [keyword, page].join('|');
+  const cached = projectOptionsCache.get(key);
+  if (cached && cached.expires > Date.now()) return Promise.resolve(cached.value);
+  const pending = projectOptionsPending.get(key);
+  if (pending) return pending;
+  const request = http.get<{ items: Project[]; total: number }>('/api/delivery-migrated/projects', {
+    params: { keyword: keyword || undefined, page, pageSize: 50 },
+  }).then(response => {
+    const items = Array.isArray(response.data.items) ? response.data.items : [];
+    const value = { items, total: Number(response.data.total ?? items.length) };
+    if (projectOptionsCache.size >= 100) projectOptionsCache.clear();
+    projectOptionsCache.set(key, { expires: Date.now() + DROPDOWN_CACHE_MS, value });
+    return value;
+  });
+  projectOptionsPending.set(key, request);
+  const cleanup = () => { if (projectOptionsPending.get(key) === request) projectOptionsPending.delete(key); };
+  void request.then(cleanup, cleanup);
+  return request;
+}
+function loadSubsystemOptions(projectId: string, search: string, cursor?: string): Promise<SubsystemOptionsPage> {
+  const keyword = search.trim();
+  const key = [projectId, keyword, cursor ?? ''].join('|');
+  const cached = subsystemOptionsCache.get(key);
+  if (cached && cached.expires > Date.now()) return Promise.resolve(cached.value);
+  const pending = subsystemOptionsPending.get(key);
+  if (pending) return pending;
+  const request = http.get<{ items: BusinessRecord[]; nextCursor?: string }>('/api/delivery-migrated/software-licenses/subsystems', {
+    params: { search: keyword, cursor, pageSize: 20, projectId },
+  }).then(response => {
+    const value = {
+      items: Array.isArray(response.data.items) ? response.data.items : [],
+      nextCursor: response.data.nextCursor,
+    };
+    if (subsystemOptionsCache.size >= 100) subsystemOptionsCache.clear();
+    subsystemOptionsCache.set(key, { expires: Date.now() + DROPDOWN_CACHE_MS, value });
+    return value;
+  });
+  subsystemOptionsPending.set(key, request);
+  const cleanup = () => { if (subsystemOptionsPending.get(key) === request) subsystemOptionsPending.delete(key); };
+  void request.then(cleanup, cleanup);
+  return request;
 }
 
 interface CloudChannel { id: string; name: string; code: string }
@@ -137,14 +224,18 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const [approvalFieldsRevision, setApprovalFieldsRevision] = useState(0);
   const [contractLoading, setContractLoading] = useState(false);
   const [contractError, setContractError] = useState('');
+  const [contractKeyword, setContractKeyword] = useState('');
   const [contractList, setContractList] = useState<ErpContractOption[]>([]);
   const [contractRevision, setContractRevision] = useState(0);
   const contractRequest = useRef(0);
+  const contractForce = useRef(false);
   const projectSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const subsystemSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const contractSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
     if (projectSearchTimer.current) clearTimeout(projectSearchTimer.current);
     if (subsystemSearchTimer.current) clearTimeout(subsystemSearchTimer.current);
+    if (contractSearchTimer.current) clearTimeout(contractSearchTimer.current);
   }, []);
   const validContractCode = useRef('');
   const apply = Form.useWatch('apply_type', form) ?? restored.apply_type ?? 0,
@@ -271,6 +362,8 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     setSubsystemSearch('');
     setSubsystems([]);
     setSubsystemCursor(undefined);
+    setContractKeyword('');
+    if (contractSearchTimer.current) clearTimeout(contractSearchTimer.current);
     if (relatedProjectId) void searchSubsystems('');
     else setSubsystemLoading(false);
   }, [relatedProjectId]);
@@ -284,10 +377,10 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
       return;
     }
     setContractLoading(true);
-    http.get<{ items: ErpContractOption[] }>('/api/delivery-migrated/delivery/erp-contracts', {
-      params: { keyword: relatedProjectName, page: 1, pageSize: 50 },
-    }).then(response => {
-      if (request === contractRequest.current) setContractList(response.data.items ?? []);
+    const force = contractForce.current;
+    contractForce.current = false;
+    loadContractOptions(relatedProjectName, force).then(items => {
+      if (request === contractRequest.current) setContractList(items);
     }).catch(failure => {
       if (request !== contractRequest.current) return;
       setContractList([]);
@@ -449,13 +542,10 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     const request = ++projectRequest.current;
     setProjectLoading(true);
     try {
-      const response = await http.get<{ items: Project[]; total: number }>('/api/delivery-migrated/projects', {
-        params: { keyword: search.trim().slice(0, 100) || undefined, page, pageSize: 50 },
-      });
+      const result = await loadProjectOptions(search, page);
       if (request !== projectRequest.current) return;
-      const items = Array.isArray(response.data.items) ? response.data.items : [];
-      setProjectOptions(previous => page > 1 ? [...previous, ...items] : items);
-      setProjectTotal(Number(response.data.total ?? items.length));
+      setProjectOptions(previous => page > 1 ? [...previous, ...result.items] : result.items);
+      setProjectTotal(result.total);
       setProjectPage(page);
     } catch (failure) {
       if (request === projectRequest.current) setError(getErrorMessage(failure, '项目档案读取失败，请重试'));
@@ -490,6 +580,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   function projectCreated(project?: Project) {
     setCreatingProject(false);
     if (!project) return;
+    clearProjectOptionsCache();
     setProjectOptions(previous => [project, ...previous.filter(item => item.id !== project.id)]);
     setRestoredProjectOption(undefined);
     setSelectedSubsystem(undefined);
@@ -521,12 +612,10 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     const request = ++subsystemRequest.current;
     setSubsystemLoading(true);
     try {
-      const response = await http.get<ProjectResourceResult>('/api/delivery-migrated/software-licenses/subsystems', {
-        params: { search, cursor, pageSize: 20, projectId: relatedProjectId },
-      });
+      const result = await loadSubsystemOptions(relatedProjectId, search, cursor);
       if (request !== subsystemRequest.current) return;
-      setSubsystems(previous => cursor ? [...previous, ...response.data.items] : response.data.items);
-      setSubsystemCursor(response.data.nextCursor);
+      setSubsystems(previous => cursor ? [...previous, ...result.items] : result.items);
+      setSubsystemCursor(result.nextCursor);
     } catch (failure) {
       if (request === subsystemRequest.current) setError(getErrorMessage(failure, '关联项目的子系统读取失败，请重试'));
     } finally {
@@ -534,7 +623,8 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     }
   }
 
-  function applySubsystemRecord(item: BusinessRecord) {
+  function applySubsystemRecord(record: BusinessRecord) {
+    const item = normalizeSubsystemRecordCounts(record);
     const softwareName = String(item.values['软件类型'] ?? '').trim();
     const softwareType = dict?.software_type.find(option => normalizeLicenseSoftwareName(option.name) === normalizeLicenseSoftwareName(softwareName));
     const archiveSystem = String(item.values['软件系统'] ?? '').trim();
@@ -808,14 +898,16 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
               placeholder="搜索并选择关联项目"
               onOpenChange={open => { if (open && !projectOptions.length) void searchProjects(''); }}
               dropdownRender={menu => (
-                <>
+                <div className="flex flex-col">
                   {menu}
-                  <div className="p-1 pt-2">
-                    <Button block disabled={loading} onClick={() => setCreatingProject(true)}>
+                  <div className="sticky bottom-0 z-10 border-t bg-background p-1.5">
+                    <Button block disabled={loading} className="h-9 justify-center gap-1"
+                      onMouseDown={event => event.preventDefault()}
+                      onClick={() => setCreatingProject(true)}>
                       <Plus size={14} />新增项目
                     </Button>
                   </div>
-                </>
+                </div>
               )}
               onSearch={search => {
                 setProjectSearch(search);
@@ -860,16 +952,16 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
                   void searchSubsystems(subsystemSearch, subsystemCursor);
               }}
               dropdownRender={menu => (
-                <>
+                <div className="flex flex-col">
                   {menu}
-                  {relatedProjectId && <div className="p-1 pt-2">
-                    <Button type="text" block disabled={loading} className="text-primary"
+                  {relatedProjectId && <div className="sticky bottom-0 z-10 border-t bg-background p-1.5">
+                    <Button block disabled={loading} className="h-9 justify-center gap-1"
                       onMouseDown={event => event.preventDefault()}
                       onClick={() => { void openSubsystemCreate(); }}>
-                      <Plus size={14} />创建子系统
+                      <Plus size={14} />新增子系统
                     </Button>
                   </div>}
-                </>
+                </div>
               )}
               options={[
                 ...(restoredSubsystemOption && !subsystems.some(item => item.id === restoredSubsystemOption.value)
@@ -928,7 +1020,20 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
           <Form.Item name="contract_code" label="销售合同" required rules={[{ required: true, message: '请选择销售合同' }]}>
             <Select
               showSearch
-              optionFilterProp="label"
+              filterOption={(_input, option) => {
+                const keyword = contractKeyword.toLowerCase();
+                if (!keyword) return true;
+                return String(option?.label ?? '').toLowerCase().includes(keyword);
+              }}
+              onOpenChange={open => {
+                if (open) return;
+                if (contractSearchTimer.current) clearTimeout(contractSearchTimer.current);
+                setContractKeyword('');
+              }}
+              onSearch={search => {
+                if (contractSearchTimer.current) clearTimeout(contractSearchTimer.current);
+                contractSearchTimer.current = setTimeout(() => setContractKeyword(search.trim()), 300);
+              }}
               disabled={!relatedProjectId}
               onSelect={(_, option: { item?: ErpContractOption }) => {
                 const item = option?.item;
@@ -959,7 +1064,10 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
             />
           </Form.Item>
           {contractError && <Alert type="warning" className="mb-4" message={contractError}
-            action={<Button type="link" size="small" onClick={() => setContractRevision(value => value + 1)}>重试</Button>} />}
+            action={<Button type="link" size="small" onClick={() => {
+              contractForce.current = true;
+              setContractRevision(value => value + 1);
+            }}>重试</Button>} />}
         </div>}
         {show.brand && select('equipment_brand', '设备品牌', LICENSE_BRAND_OPTIONS)}
         {show.otherBrand && input('equipment_brand_other', '设备其他品牌', false, true)}
@@ -1138,7 +1246,8 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
         initialProject={creatingSubsystem}
         onOpenChange={open => { if (!open) setCreatingSubsystem(null); }}
         onCreated={result => {
-          const record = result.record;
+          const record = normalizeSubsystemRecordCounts(result.record);
+          clearSubsystemOptionsCache(relatedProjectId);
           setSubsystems(previous => [record, ...previous.filter(item => item.id !== record.id)]);
           applySubsystemRecord(record);
         }}
@@ -1151,8 +1260,10 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
         onSaved={record => {
           setEditingSubsystem(null);
           if (!record) return;
-          setSubsystems(previous => previous.map(item => item.id === record.id ? record : item));
-          applySubsystemRecord(record);
+          const normalized = normalizeSubsystemRecordCounts(record);
+          clearSubsystemOptionsCache(relatedProjectId);
+          setSubsystems(previous => previous.map(item => item.id === normalized.id ? normalized : item));
+          applySubsystemRecord(normalized);
         }}
       />}
     </Form>

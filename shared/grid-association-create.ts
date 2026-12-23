@@ -42,6 +42,8 @@ export interface GridCreatedRecord {
   softwareType?: string;
   number?: string;
   softwareSystem?: string;
+  channelCount?: number | null;
+  parkingSpaceCount?: number | null;
   legacy?: boolean;
 }
 export type GridSubsystemCreateResult = SubsystemCreateResult & GridCreatedRecord;

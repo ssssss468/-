@@ -34,6 +34,38 @@ const KIND_LABELS: Record<ArchivePickerKind, string> = {
   parties: '运营/使用方',
   contacts: '联系人',
 };
+const ARCHIVE_CACHE_MS = 60_000;
+const archiveOptionsCache = new Map<string, { expires: number; items: ArchivePickerItem[] }>();
+const archiveOptionsPending = new Map<string, Promise<ArchivePickerItem[]>>();
+function clearArchiveOptionsCache(kind: ArchivePickerKind) {
+  for (const key of [...archiveOptionsCache.keys()]) {
+    if (key.startsWith(kind + '|')) archiveOptionsCache.delete(key);
+  }
+}
+function loadArchiveOptions(kind: ArchivePickerKind, term: string): Promise<ArchivePickerItem[]> {
+  const key = [kind, term].join('|');
+  const cached = archiveOptionsCache.get(key);
+  if (cached && cached.expires > Date.now()) return Promise.resolve(cached.items);
+  const pending = archiveOptionsPending.get(key);
+  if (pending) return pending;
+  const request = http.get<ArchivePickerList>(`${ENDPOINT}/${kind}`, {
+    params: { search: term },
+  }).then((response) => {
+    if (response.status === 403) {
+      throw Object.assign(new Error('没有权限读取档案'), { response });
+    }
+    const items = response.data.items;
+    if (archiveOptionsCache.size >= 100) archiveOptionsCache.clear();
+    archiveOptionsCache.set(key, { expires: Date.now() + ARCHIVE_CACHE_MS, items });
+    return items;
+  });
+  archiveOptionsPending.set(key, request);
+  const cleanup = () => {
+    if (archiveOptionsPending.get(key) === request) archiveOptionsPending.delete(key);
+  };
+  void request.then(cleanup, cleanup);
+  return request;
+}
 
 interface DeliveryArchivePickerProps {
   kind: ArchivePickerKind;
@@ -75,15 +107,7 @@ export default function DeliveryArchivePicker({
 
   const options = useQuery({
     queryKey: ['delivery-archive-options', kind, term],
-    queryFn: async () => {
-      const response = await http.get<ArchivePickerList>(`${ENDPOINT}/${kind}`, {
-        params: { search: term },
-      });
-      if (response.status === 403) {
-        throw Object.assign(new Error('没有权限读取档案'), { response });
-      }
-      return response.data.items;
-    },
+    queryFn: () => loadArchiveOptions(kind, term),
     enabled: open && !disabled,
     retry: false,
     staleTime: 60_000,
@@ -132,6 +156,7 @@ export default function DeliveryArchivePicker({
         throw Object.assign(new Error('没有权限新建档案'), { response });
       }
       const created = response.data;
+      clearArchiveOptionsCache(kind);
       await cache.invalidateQueries({ queryKey: ['delivery-archive-options', kind] });
       toast.success(`已新建${label}：${created.name}`);
       onSelect(created);
@@ -178,9 +203,9 @@ export default function DeliveryArchivePicker({
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] space-y-2 p-3"
+          className="flex max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0"
         >
-          <div className="relative">
+          <div className="relative shrink-0 p-3 pb-2">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               aria-label={`搜索${label}`}
@@ -191,7 +216,7 @@ export default function DeliveryArchivePicker({
               autoFocus
             />
           </div>
-          <div className="max-h-64 space-y-1 overflow-y-auto">
+          <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-3">
             {options.isFetching && (
               <p className="flex items-center gap-2 px-2 py-3 text-sm text-muted-foreground">
                 <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -233,16 +258,18 @@ export default function DeliveryArchivePicker({
               );
             })}
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-9 w-full justify-center gap-1"
-            disabled={disabled}
-            onClick={openCreate}
-          >
-            <Plus className="h-4 w-4" />
-            新增{label}
-          </Button>
+          <div className="shrink-0 border-t p-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 w-full justify-center gap-1"
+              disabled={disabled}
+              onClick={openCreate}
+            >
+              <Plus className="h-4 w-4" />
+              新增{label}
+            </Button>
+          </div>
         </PopoverContent>
       </Popover>
       <Dialog

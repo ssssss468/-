@@ -4,14 +4,15 @@ import MobileProviderDispatchDialog from './components/MobileProviderDispatchDia
 import {ChevronLeft, ChevronDown, MapPin, RefreshCw, SlidersHorizontal} from 'lucide-react';
 import type { ExecutionGuard } from '../ticket-detail/useExecutionGuard';
 import { toast } from 'sonner';
-import {Tabs,TabsList,TabsTrigger} from '@client/src/components/ui/tabs';
+import {Tabs,TabsList,TabsTrigger,TabsContent} from '@client/src/components/ui/tabs';
 import WorkInfoDetails, { WorkSubmissionRecords } from './components/WorkInfoDetails';
+import { TicketTimeline } from '../ticket-detail/TicketTimeline';
 import type {MobileWorkInfo} from '@shared/delivery-source/mobile-work-info';
 import {mobileTaskProgress} from '@shared/delivery-source/mobile-task-progress';
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@client/src/delivery/legacy/components/ui/dialog';
 import AcceptanceExecutionPanel from './components/AcceptanceExecutionPanel';
 import {useEffect,useRef,useState} from 'react';import {Link,useNavigate,useParams,useSearchParams} from 'react-router-dom';import {useQuery,useQueryClient} from '@tanstack/react-query';import {axiosForBackend as http} from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';import type {TicketDetail} from '@shared/delivery-source/api.interface';import {Button} from '@client/src/delivery/legacy/components/ui/button';import {Input} from '@client/src/delivery/legacy/components/ui/input';import BriefingPanel from './components/BriefingPanel';import ConstructionExecutionPanel from '../ticket-detail/ConstructionExecutionPanel';import DebuggingExecutionPanel from './components/DebuggingExecutionPanel';import {getErrorMessage} from '@client/src/delivery/legacy/utils/api-error';
-interface Work{ sceneLabel?:string;sceneId?:string;id:string;ticketNo:string;projectName:string|null;serviceAddress:string|null;createdAt:string;tasks:{id:string;label:string;complete?:boolean;progress?:string;skipped?:boolean}[];context:TicketDetail;info?:MobileWorkInfo;viewOnly?:boolean;availableActions?:string[]; }
+interface Work{ sceneLabel?:string;sceneId?:string;id:string;ticketNo:string;projectName:string|null;serviceAddress:string|null;createdAt:string;tasks:{id:string;label:string;complete?:boolean;progress?:string;skipped?:boolean}[];context:TicketDetail;info?:MobileWorkInfo;viewOnly?:boolean;availableActions?:string[];detail?:TicketDetail; }
 interface MobileIdentity {userId:string;staffId:string|null;staffName:string|null;canManage:boolean;canCreate?:boolean;}
 const LIST_PAGE_SIZE=30;
 const visibleWork=(work:Work):Work=>({...work,tasks:work.tasks.filter(task=>!task.skipped)});
@@ -63,6 +64,10 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
  const executionLink=!!task||!!category;
  const manages=!review&&!!identity.data?.canManage;
  const [listLimit,setListLimit]=useState(LIST_PAGE_SIZE);
+ const [detailTab,setDetailTab]=useState<'info'|'execution'|'operations'>('info');
+ const info=params.get('view')==='info';
+ useEffect(()=>{setDetailTab('info');},[id]);
+ useEffect(()=>{scrollPage.current?.scrollTo({top:0});},[id,info]);
  const query=useQuery({
    queryKey:['my-work',review?'review':identity.data?.userId,id,review?.sceneId,review?.role],
    queryFn:async()=>{
@@ -73,7 +78,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
      }
      return (await http.get<Work|Work[]>('/api/delivery-migrated/mobile-work'+(id?'/'+id:''))).data;
    },
-   enabled:identityReady,retry:false,refetchOnWindowFocus:guard?false:'always',refetchOnMount:'always',refetchInterval:id&&!guard?10000:false,
+   enabled:identityReady,retry:false,refetchOnWindowFocus:guard?false:'always',refetchOnMount:'always',refetchInterval:id&&!guard&&!info?10000:false,
  });
  async function refreshList(){
    if(id)return;
@@ -95,8 +100,6 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    }
    if(next.toString()!==params.toString())setParams(next,{replace:true});
  },[id,keyword,project,address,filterType,progress,params,setParams]);
- const info=params.get('view')==='info';
- useEffect(()=>{scrollPage.current?.scrollTo({top:0});},[id,info]);
  const list=identityReady&&!query.isError&&Array.isArray(query.data)?query.data.map(visibleWork).filter(w=>w.tasks.length||w.viewOnly):[];
  const work=identityReady&&!query.isError&&query.data&&!Array.isArray(query.data)?visibleWork(query.data):null;
  const selected=work?preferredTask(work.tasks,task,category):undefined;
@@ -229,7 +232,16 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
      </article>)}
      {filtered.length>visibleList.length&&<Button variant="outline" className="w-full" disabled={query.isFetching} onClick={()=>setListLimit(n=>n+LIST_PAGE_SIZE)}>加载更多（已显示 {visibleList.length} / {filtered.length}）</Button>}
    </>}
-   {work&&<>{!info&&selected?.label.startsWith('协助调试')?<AssistWorkHoursPanel ticketId={work.id}/>:<>{info?<><WorkInfoDetails work={work} showRecords={false} allowProjectAction/><Button asChild className="w-full"><Link to={workLink(work.id)}>查看任务</Link></Button></>:<>
+   {work&&<>{!info&&selected?.label.startsWith('协助调试')?<AssistWorkHoursPanel ticketId={work.id}/>:<>{info?<>{!work.info?.externalRestricted&&work.detail?<>
+     <Tabs value={detailTab} onValueChange={value=>setDetailTab(value as 'info'|'execution'|'operations')} className="gap-3">
+       <TabsList aria-label="工单详情" className="h-auto w-full justify-start gap-4 overflow-x-auto rounded-none border-b bg-transparent p-0">
+         {([['info','工单信息'],['execution','工单轨迹与进度'],['operations','操作日志']] as const).map(([value,label])=><TabsTrigger key={value} value={value} className="h-11 flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 text-muted-foreground shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none">{label}</TabsTrigger>)}
+       </TabsList>
+       <TabsContent value="info"><WorkInfoDetails work={work} showRecords={false} allowProjectAction/></TabsContent>
+       <TabsContent value="execution"><TicketTimeline ticket={work.detail} view="execution"/></TabsContent>
+       <TabsContent value="operations"><TicketTimeline ticket={work.detail} view="operations"/></TabsContent>
+     </Tabs>
+   </>:<WorkInfoDetails work={work} showRecords={false} allowProjectAction/>}<Button asChild className="w-full"><Link to={workLink(work.id)}>查看任务</Link></Button></>:<>
      <section className="work-summary space-y-1">
        {summary(work)}
        {work.tasks.length===0&&work.viewOnly&&<p className="text-sm text-muted-foreground">组内可见：仅可查看工单信息，办理面板仅对任务经办人开放</p>}

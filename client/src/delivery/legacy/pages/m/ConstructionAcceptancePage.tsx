@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import type { CustomerAcceptanceView, ConstructionCustomerEvaluation } from '@shared/delivery-source/api.interface';
+import type { CustomerAcceptanceView, CustomerSubmittedEvaluation, ConstructionCustomerEvaluation } from '@shared/delivery-source/api.interface';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
@@ -13,6 +13,42 @@ import CustomerEvaluationGate, {
   isUnauthorizedError,
   type CustomerEvaluationSession,
 } from './CustomerEvaluationGate';
+import CustomerSubmittedNotice from './CustomerSubmittedNotice';
+
+const CONSTRUCTION_RATINGS = [
+  ['qualityRating', '施工质量'],
+  ['serviceRating', '安装服务星级评价'],
+  ['efficiencyRating', '施工效率星级评价'],
+] as const;
+
+function ConstructionSubmittedDetails({ view }: { view: CustomerAcceptanceView }) {
+  const submitted = view.evaluation;
+  return (
+    <div className="space-y-2">
+      <CustomerSubmittedNotice />
+      <p>施工客户评价已提交</p>
+      <p>提交时间：{view.receivedAt ? new Date(view.receivedAt).toLocaleString() : '—'}</p>
+      {submitted?.contactName && <p>客户联系人：{submitted.contactName}</p>}
+      {submitted?.contactPhone && <p>联系电话：{submitted.contactPhone}</p>}
+      {submitted?.submitterAccount && <p>提交账户：{submitted.submitterAccount}</p>}
+      {submitted?.submitterPhone && <p>提交手机号：{submitted.submitterPhone}</p>}
+      {submitted?.submitterLoginProvider && <p>登录来源：{submitted.submitterLoginProvider}</p>}
+      {CONSTRUCTION_RATINGS.map(([key, label]) =>
+        submitted?.[key] ? <p key={key}>{label}：{submitted[key]} 星</p> : null,
+      )}
+      {submitted?.comment && <p className="break-words">评价意见：{submitted.comment}</p>}
+      {submitted?.additionalComment && <p className="break-words">其他反馈：{submitted.additionalComment}</p>}
+      {submitted?.acceptor && <p>验收人：{submitted.acceptor}</p>}
+      {submitted?.acceptanceNormal && <p>是否验收正常：{submitted.acceptanceNormal}</p>}
+      {submitted?.acceptanceAt && <p>验收时间：{new Date(submitted.acceptanceAt).toLocaleString()}</p>}
+      {submitted?.acceptanceResult && <p className="break-words">验收结果：{submitted.acceptanceResult}</p>}
+      {submitted?.handoverNote && <p className="break-words">移交内容说明：{submitted.handoverNote}</p>}
+      {submitted?.acceptanceMinutes && <p>客户评价时长：{submitted.acceptanceMinutes} 分钟</p>}
+      {submitted?.evaluationDate && <p>验收日期：{submitted.evaluationDate}</p>}
+      {submitted?.signatureData && <p>电子签名：已签名</p>}
+    </div>
+  );
+}
 
 interface ConstructionAcceptanceContentProps {
   id: string;
@@ -54,7 +90,6 @@ function ConstructionAcceptanceContent({ id, token, session, onExpired }: Constr
   });
   const view = mutation.data ?? query.data;
   const receivedAt = view?.receivedAt;
-  const evaluationResult = mutation.data?.evaluation ?? query.data?.evaluation;
   return (
     <main className="delivery-mobile mx-auto max-w-md space-y-4 p-6">
       <h1 className="text-lg font-semibold">施工客户评价</h1>
@@ -64,18 +99,7 @@ function ConstructionAcceptanceContent({ id, token, session, onExpired }: Constr
         <>
           <p>项目名称：{view.projectName ?? '—'}</p>
           {receivedAt ? (
-            <div className="space-y-2"><p>施工客户评价已提交</p><p>提交时间：{new Date(receivedAt).toLocaleString()}</p>
-              {evaluationResult?.submitterAccount && <p>提交账户 {evaluationResult.submitterAccount}</p>}
-              {evaluationResult?.submitterPhone && <p>提交手机号 {evaluationResult.submitterPhone}</p>}
-              {evaluationResult?.submitterLoginProvider && <p>登录来源 {evaluationResult.submitterLoginProvider}</p>}
-              {evaluationResult?.comment && <p>评价意见 {evaluationResult.comment}</p>}
-              {evaluationResult?.acceptor && <p>验收人 {evaluationResult.acceptor}</p>}
-              {evaluationResult?.acceptanceNormal && <p>是否验收正常 {evaluationResult.acceptanceNormal}</p>}
-              {evaluationResult?.acceptanceAt && <p>验收时间 {new Date(evaluationResult.acceptanceAt).toLocaleString()}</p>}
-              {evaluationResult?.acceptanceResult && <p>验收结果 {evaluationResult.acceptanceResult}</p>}
-              {evaluationResult?.handoverNote && <p>移交内容说明 {evaluationResult.handoverNote}</p>}
-              {evaluationResult?.acceptanceMinutes && <p>客户评价时长 {evaluationResult.acceptanceMinutes} 分钟</p>}
-            </div>
+            <ConstructionSubmittedDetails view={view} />
           ) : (
             <form className="space-y-4" onSubmit={event => { event.preventDefault(); if (mutation.isPending || mutation.isSuccess) return; const signatureData = captureSignature(); if (!evaluation.contactName.trim() || !signatureDrawn || !signatureData) return; mutation.mutate({...evaluation, contactPhone: session.phone, signatureData}); }}>
               <section className="space-y-3 rounded-xl border bg-muted/20 p-4"><h2 className="font-semibold">基本信息</h2><p>项目名称：{query.data.projectName ?? '—'}</p><p>项目地址：{query.data.serviceAddress ?? '—'}</p><label className="block space-y-2"><span>客户联系人 *</span><Input required maxLength={255} placeholder="请输入联系人姓名" value={evaluation.contactName} onChange={event => setEvaluation(value => ({...value, contactName: event.target.value}))}/></label><label className="block space-y-2"><span>联系电话（登录手机号）</span><Input aria-label="登录手机号" readOnly maxLength={50} value={session.phone}/></label></section>
@@ -119,6 +143,43 @@ function ConstructionAcceptanceContent({ id, token, session, onExpired }: Constr
 
 export default function ConstructionAcceptancePage() {
   const { id = '', token = '' } = useParams();
+  const submittedQuery = useQuery({
+    queryKey: ['construction-customer-submitted', id, token],
+    queryFn: async () =>
+      (await axiosForBackend<CustomerSubmittedEvaluation>({
+        url: `/api/employee-auth/customer-eval/construction/${id}/${token}/submitted`,
+        method: 'GET',
+        meta: { autoJumpToLogin: false },
+      })).data,
+    retry: false,
+  });
+  if (submittedQuery.isLoading) {
+    return (
+      <main className="delivery-mobile mx-auto max-w-md space-y-4 p-6">
+        <h1 className="text-lg font-semibold">施工客户评价</h1>
+        <Skeleton className="h-40 w-full" />
+      </main>
+    );
+  }
+  if (submittedQuery.isError) {
+    return (
+      <main className="delivery-mobile mx-auto max-w-md space-y-4 p-6">
+        <h1 className="text-lg font-semibold">施工客户评价</h1>
+        <p className="text-sm text-destructive">
+          {getErrorMessage(submittedQuery.error, '验收链接无效')}
+        </p>
+      </main>
+    );
+  }
+  if (submittedQuery.data?.submitted && submittedQuery.data.view) {
+    return (
+      <main className="delivery-mobile mx-auto max-w-md space-y-4 p-6">
+        <h1 className="text-lg font-semibold">施工客户评价</h1>
+        <p>项目名称：{submittedQuery.data.view.projectName ?? '—'}</p>
+        <ConstructionSubmittedDetails view={submittedQuery.data.view} />
+      </main>
+    );
+  }
   return (
     <CustomerEvaluationGate kind="construction" id={id} token={token}>
       {(session, onExpired) => (

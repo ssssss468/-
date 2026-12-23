@@ -7,6 +7,7 @@ import {
   type SubsystemMutationResult, type ValidUpdateSubsystemRequest,
 } from '@shared/subsystem-management';
 import type { BusinessRecord } from '@shared/api.interface';
+import { normalizeSubsystemRecordCounts } from '@shared/subsystem-display';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { canReplaceGridCreationRequest } from '@shared/grid-creation-error';
 import { Button } from '@/components/ui/button';
@@ -157,7 +158,8 @@ export default function SubsystemCreateDialog({
     },
     retry: false,
     onSuccess: async result => {
-      setCreated(result);
+      const normalized = { ...result, record: normalizeSubsystemRecordCounts(result.record) };
+      setCreated(normalized);
       if (taskContext) {
         try { sessionStorage.removeItem(taskStorageKey(taskContext)); } catch { /* storage unavailable */ }
       }
@@ -166,7 +168,7 @@ export default function SubsystemCreateDialog({
         cache.invalidateQueries({ queryKey: ['project-resources'] }),
         cache.invalidateQueries({ queryKey: ['subsystem-association'] }),
       ]);
-      onCreated?.(result);
+      onCreated?.(normalized);
     },
     onError: error => {
       const status = (error as { response?: { status?: number } }).response?.status;
@@ -193,7 +195,7 @@ export default function SubsystemCreateDialog({
         cache.invalidateQueries({ queryKey: ['project-resources'] }),
         cache.invalidateQueries({ queryKey: ['subsystem-association'] }),
       ]);
-      onSaved?.(result?.record);
+      onSaved?.(result?.record ? normalizeSubsystemRecordCounts(result.record) : undefined);
       onOpenChange(false);
     },
   });

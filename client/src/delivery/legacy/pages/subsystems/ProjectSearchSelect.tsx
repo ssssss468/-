@@ -51,19 +51,21 @@ export default function ProjectSearchSelect({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[var(--radix-popover-trigger-width)] p-2"
+        className="flex max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0"
         onOpenAutoFocus={(event) => event.preventDefault()}
       >
-        <div className="search-box mb-2">
-          <Search size={16} />
-          <Input
-            autoFocus
-            aria-label="搜索关联项目"
-            placeholder="输入项目名称或编号模糊搜索"
-            onChange={(event) => onKeywordChange(event.target.value)}
-          />
+        <div className="shrink-0 space-y-2 p-2">
+          <div className="search-box">
+            <Search size={16} />
+            <Input
+              autoFocus
+              aria-label="搜索关联项目"
+              placeholder="输入项目名称或编号模糊搜索"
+              onChange={(event) => onKeywordChange(event.target.value)}
+            />
+          </div>
         </div>
-        <div className="max-h-64 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           {loading && (
             <p className="px-2 py-3 text-sm text-muted-foreground">
               <LoaderCircle size={14} className="spin" /> 正在查找项目…
@@ -90,32 +92,34 @@ export default function ProjectSearchSelect({
               {value === project.id && <Check size={15} className="shrink-0 text-primary" />}
             </button>
           ))}
+          {!loading && hasMore && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="mt-1 w-full"
+              onClick={() => onLoadMore?.()}
+            >
+              加载更多项目
+            </Button>
+          )}
         </div>
-        {!loading && hasMore && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="mt-1 w-full"
-            onClick={() => onLoadMore?.()}
-          >
-            加载更多项目
-          </Button>
-        )}
         {onCreate && (
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-2 h-9 w-full justify-center gap-1"
-            disabled={disabled}
-            onClick={() => {
-              setOpen(false);
-              onCreate();
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            {createLabel}
-          </Button>
+          <div className="shrink-0 border-t p-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 w-full justify-center gap-1"
+              disabled={disabled}
+              onClick={() => {
+                setOpen(false);
+                onCreate();
+              }}
+            >
+              <Plus className="h-4 w-4" />
+              {createLabel}
+            </Button>
+          </div>
         )}
       </PopoverContent>
     </Popover>

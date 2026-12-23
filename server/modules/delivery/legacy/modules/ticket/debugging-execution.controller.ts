@@ -65,6 +65,7 @@ export class DebuggingCustomerController {
   if (!req.path?.includes('/customer-eval/')) return '';
   return this.auth.verify(req.query.auth, 'debugging', id, token);
  }
+ @Get('customer/:id/:token/submitted') async submitted(@Param('id')id:string,@Param('token')token:string){return this.service.submittedCustomerView(id,token);}
  @Get('customer/:id/:token') async customer(@Param('id')id:string,@Param('token')token:string,@Req()req:Request){this.proofPhone(req,id,token);return this.service.customerView(id,token);}
  @Post('customer/:id/:token') async confirm(@Param('id')id:string,@Param('token')token:string,@Body()body:unknown,@Req()req:Request){
   const phone=this.proofPhone(req,id,token);

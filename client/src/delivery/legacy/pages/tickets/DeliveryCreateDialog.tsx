@@ -103,6 +103,39 @@ interface ErpContractItem {
   /** ERP 订单交货地点（CRM_Contract.F_ora_Remarks1）。 */
   deliveryAddress?: string | null;
 }
+interface ContractListResult {
+  items: ErpContractItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+}
+const CONTRACT_SEARCH_CACHE_MS = 60_000;
+const contractSearchCache = new Map<string, { expires: number; value: ContractListResult }>();
+const contractSearchPending = new Map<string, Promise<ContractListResult>>();
+function loadContractSearch(keyword: string, page: number): Promise<ContractListResult> {
+  const key = [keyword.trim(), page].join('|');
+  const cached = contractSearchCache.get(key);
+  if (cached && cached.expires > Date.now()) return Promise.resolve(cached.value);
+  const pending = contractSearchPending.get(key);
+  if (pending) return pending;
+  const request = axiosForBackend<ContractListResult>({
+    url: '/api/delivery-migrated/delivery/erp-contracts',
+    method: 'GET',
+    params: { keyword: keyword.trim(), page, pageSize: 30 },
+  }).then((response) => {
+    const value = response.data;
+    if (contractSearchCache.size >= 100) contractSearchCache.clear();
+    contractSearchCache.set(key, { expires: Date.now() + CONTRACT_SEARCH_CACHE_MS, value });
+    return value;
+  });
+  contractSearchPending.set(key, request);
+  const cleanup = () => {
+    if (contractSearchPending.get(key) === request) contractSearchPending.delete(key);
+  };
+  void request.then(cleanup, cleanup);
+  return request;
+}
 
 export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
   const create = useCreateDeliveryTicket();
@@ -128,23 +161,12 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
     resolveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const contracts = useQuery({
     queryKey: ['delivery-create-erp-contracts', debouncedContractSearch, contractPage],
-    queryFn: async () =>
-      (
-        await axiosForBackend<{
-          items: ErpContractItem[];
-          total: number;
-          page: number;
-          pageSize: number;
-          hasMore: boolean;
-        }>({
-          url: '/api/delivery-migrated/delivery/erp-contracts',
-          method: 'GET',
-          params: { keyword: debouncedContractSearch, page: contractPage, pageSize: 30 },
-        })
-      ).data,
+    queryFn: () => loadContractSearch(debouncedContractSearch, contractPage),
     enabled: open && contractOpen,
     retry: false,
     staleTime: 60_000,
+    gcTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
   });
   const form = useForm<Values, unknown, Result>({
     resolver: zodResolver(manualDeliveryCreateSchema),

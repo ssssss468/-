@@ -123,7 +123,7 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
       {!compact && <h2 className="font-semibold">工单详情</h2>}
       {info?.readonlyDetails ? (
         <div className="space-y-3">
-          <DeliveryReadonlyDetails details={info.readonlyDetails} hideMaterials={externalRestricted} afterBasicInfo={providerSection} hideKeys={[
+          <DeliveryReadonlyDetails details={info.readonlyDetails} hideMaterials={externalRestricted} afterBasicInfo={providerSection} allowProjectNavigation={!externalRestricted} hideKeys={[
             ...(compact ? ['ticketNo', 'projectName', 'serviceAddress', 'plannedConstructionStart'] : []),
             ...(externalRestricted ? (info.debugExternal ? ['subsystems'] : []) : providerHideKeys),
           ]}

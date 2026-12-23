@@ -260,6 +260,7 @@ export class MobileWorkController {
         needConstruction: row.needConstruction,
         checkinAt: row.checkinAt?.toISOString() ?? null,
       },
+      detail: internal ? await this.support.getTicketDetail(id) : undefined,
     };
   }
 }

@@ -312,11 +312,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     return !!id && (await this.bot.groupMember(job.chatId, id));
   }
   private async allow(job: Job, user: string, roles: string[], row?: typeof ticket.$inferSelect) {
-    if (
-      (await this.member(job, user)) ||
-      roles.some((r) => ['aiservice_admin', 'delivery_manager'].includes(r))
-    )
-      return;
+    if (roles.some((r) => ['aiservice_admin', 'delivery_manager'].includes(r))) return;
+    if (await this.member(job, user)) return;
     if (row && await this.debugAssociationAccess(row, user)) return;
     throw new ForbiddenException('仅本任务办理人或管理人员可办理关联');
   }
@@ -457,9 +454,11 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     return context;
   }
   async get(id: string, user: string, roles: string[]) {
-    const [r] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    const [[r], [jobRecord]] = await Promise.all([
+      this.db.select().from(ticket).where(eq(ticket.id, id)),
+      this.db.select().from(sysParam).where(eq(sysParam.paramKey, key(id))),
+    ]);
     if (!r) throw new NotFoundException('工单不存在或已删除');
-    const [jobRecord] = await this.db.select().from(sysParam).where(eq(sysParam.paramKey, key(id)));
     const job = jobRecord ? (JSON.parse(jobRecord.paramValue) as Job) : null;
     const isManager = roles.some((role) => ['aiservice_admin', 'delivery_manager'].includes(role));
     if (job) {
@@ -475,69 +474,73 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       }
       if (!authorized) throw new ForbiddenException('仅本任务办理人或管理人员可办理关联');
     }
-    const [c] = r?.contractId
-      ? await this.db
-          .select({ docNo: contract.docNo, title: contract.title })
-          .from(contract)
-          .where(eq(contract.id, r.contractId))
-      : [];
-    const [project] = r?.projectId
-      ? await this.db.select().from(serviceProject).where(eq(serviceProject.id, r.projectId))
-      : [];
-    const changePermission = r.projectId ? await this.changePermission(r, user, roles) : null;
-    const canChange = !!changePermission?.permitted;
-    const liveGridTask = job?.mode === 'grid-preparation' && ['pending', 'complete'].includes(job.state ?? '') &&
-      !!r && !['cancelled', 'completed', 'closed'].includes(r.status);
-    // 子系统关联权限始终按工单状态计算：网格准备期、待办缺失或待办完成后，项目负责人都能在本页办理子系统。
-    let associationPermission = { canEdit: false, lockedReason: '' };
-    if (this.subsystems && r.ticketType === 'delivery' &&
-        !['cancelled', 'completed', 'closed'].includes(r.status)) {
-      try {
-        associationPermission = await this.subsystems.preparationPermission(id, user, isManager);
-      } catch {
-        associationPermission = { canEdit: false, lockedReason: '' };
-      }
-    }
-    const values = readDeliveryFieldValues(r?.deliveryFields);
-    const missingFields = r ? debugPreparationMissing(r) : [];
-    const assigned = values.debugStaffId || (r?.currentNode === 'debugging' ? r.handlerStaffId : '');
-    const [assignedPerson] = assigned ? await this.db.select().from(staff)
-      .where(eq(staff.id, assigned)).limit(1) : [];
-    const operatorRequired = !!r && r.dispatchMode !== 'none';
-    const canAssociateProject = !!job && job.state === 'pending' &&
-      (r?.status === 'pending_project' || (job.mode === 'grid-preparation' &&
-        gridAssociationStatuses.includes(r?.status as typeof gridAssociationStatuses[number]))) &&
-      ((await this.member(job, user)) ||
-      isManager ||
-      await this.debugAssociationAccess(r, user));
+    const [contractRows, projectRows] = await Promise.all([
+      r.contractId
+        ? this.db.select({ docNo: contract.docNo, title: contract.title })
+            .from(contract).where(eq(contract.id, r.contractId))
+        : Promise.resolve([]),
+      r.projectId
+        ? this.db.select().from(serviceProject).where(eq(serviceProject.id, r.projectId))
+        : Promise.resolve([]),
+    ]);
+    const c = contractRows[0];
+    const project = projectRows[0] ?? null;
+    const values = readDeliveryFieldValues(r.deliveryFields);
+    const missingFields = debugPreparationMissing(r);
+    const assigned = values.debugStaffId || (r.currentNode === 'debugging' ? r.handlerStaffId : '');
+    const operatorRequired = r.dispatchMode !== 'none';
+    const terminal = ['cancelled', 'completed', 'closed'].includes(r.status);
+    const liveGridTask = job?.mode === 'grid-preparation' && ['pending', 'complete'].includes(job.state ?? '') && !terminal;
+    const canAssociateProjectBase = !!job && job.state === 'pending' &&
+      (r.status === 'pending_project' || (job.mode === 'grid-preparation' &&
+        gridAssociationStatuses.includes(r.status as typeof gridAssociationStatuses[number])));
+    const associationPermissionPromise = this.subsystems && r.ticketType === 'delivery' && !terminal
+      ? this.subsystems.preparationPermissionFor(r, project, user, isManager)
+          .catch(() => ({ canEdit: false, lockedReason: '' }))
+      : Promise.resolve({ canEdit: false, lockedReason: '' });
+    const [changePermission, associationPermission, assignedRows, canEditOperator, canAssociateProject] = await Promise.all([
+      r.projectId ? this.changePermission(r, user, roles) : Promise.resolve(null),
+      associationPermissionPromise,
+      assigned
+        ? this.db.select().from(staff).where(eq(staff.id, assigned)).limit(1)
+        : Promise.resolve([]),
+      this.canEditOperator(r, user, isManager),
+      (async () => {
+        if (!canAssociateProjectBase || !job) return false;
+        if (isManager) return true;
+        return (await this.member(job, user)) || await this.debugAssociationAccess(r, user);
+      })(),
+    ]);
+    const assignedPerson = assignedRows[0];
+    const mappedProjectRecordId = project?.source?.match(/^target_base:(rec[a-zA-Z0-9]+)$/)?.[1] ||
+      project?.projectNo?.match(/^BASE-(rec[a-zA-Z0-9]+)$/)?.[1] || null;
     return {
       job,
       contractNo: c?.docNo,
       contractName: c?.title,
-      ticketNo: r?.ticketNo,
-      revision: r?.deliveryRevision,
-      projectId: r?.projectId,
+      ticketNo: r.ticketNo,
+      revision: r.deliveryRevision,
+      projectId: r.projectId,
       projectName: project?.name ?? null,
-      projectRecordId: job?.projectRecordId ?? null,
-      canChange,
+      projectRecordId: mappedProjectRecordId ?? job?.projectRecordId ?? null,
+      canChange: !!changePermission?.permitted,
       changeLockedReason: changePermission?.reason ?? '',
       gridPreparation: job?.mode === 'grid-preparation',
       gridAssociation: job?.mode === 'grid-preparation',
       gridStaffId: job?.gridStaffId ?? null,
-      serviceAddress: values.serviceAddress || r?.serviceAddress || '',
+      serviceAddress: values.serviceAddress || r.serviceAddress || '',
       canAssociateSubsystems: associationPermission.canEdit,
       subsystemLockedReason: associationPermission.lockedReason,
       canCreateProject: liveGridTask && job?.state === 'pending' &&
-        (r?.status === 'pending_project' || (job?.mode === 'grid-preparation' &&
-          gridAssociationStatuses.includes(r?.status as typeof gridAssociationStatuses[number]))),
+        (r.status === 'pending_project' || (job?.mode === 'grid-preparation' &&
+          gridAssociationStatuses.includes(r.status as typeof gridAssociationStatuses[number]))),
       canCreateSubsystem: associationPermission.canEdit,
       canRetry: roles.includes('aiservice_admin'),
       missingFields,
       operatorRequired,
       operatorInfo: values.operatorInfo,
       externalDebugProviderMode: isExternalDebugStaff(assignedPerson),
-      canEditOperator: !!r && await this.canEditOperator(r, user,
-        roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role))),
+      canEditOperator,
       canComplete: canAssociateProject,
     };
   }

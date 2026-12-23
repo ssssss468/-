@@ -1,5 +1,12 @@
 import DeliveryReadonlyDetails from './DeliveryReadonlyDetails';
+import DeliveryProviderFields from './DeliveryProviderFields';
 import type { DeliveryReadonlyDetails as ReadonlyDetails } from '@shared/delivery-source/readonly-details';
+import {
+  resolveConstructionBriefingFiles,
+  resolveDebugBriefingFiles,
+  type DeliveryFieldDocument,
+} from '@shared/delivery-source/delivery-fields';
+import { deliveryRequirementVisibility } from '@shared/delivery-source/requirement-visibility';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -38,7 +45,63 @@ import SubsystemAssociationPanel, { type SubsystemSelectionState } from './legac
 import DeliveryArchivePicker from './DeliveryArchivePicker';
 import { type DeliveryNode } from '@shared/delivery-source/api.interface';
 type ProjectChoice = { id: string; name: string; address?: string };
+type AssociationProjectsResponse = {
+  items: ProjectChoice[];
+  next: string | null;
+  suggestions?: ProjectChoice[];
+  uniqueMatch?: ProjectChoice | null;
+};
 const api = '/api/delivery-migrated/project-association';
+const PROVIDER_DETAIL_KEYS = [
+  'constructionStaffName',
+  'constructionTeamName',
+  'constructionContactPhone',
+  'debugStaffName',
+  'debugTeamName',
+  'debugContactPhone',
+  'assistDebugStaffName',
+  'constructionChecklist',
+  'constructionBriefing',
+  'debugBriefing',
+];
+const PROJECT_LIST_CACHE_MS = 60_000;
+const projectListCache = new Map<string, { expires: number; value: AssociationProjectsResponse }>();
+const projectListPending = new Map<string, Promise<AssociationProjectsResponse>>();
+function clearAssociationProjectCache(ticketId?: string) {
+  if (!ticketId) {
+    projectListCache.clear();
+    return;
+  }
+  for (const key of projectListCache.keys()) {
+    if (key.startsWith(ticketId + '|')) projectListCache.delete(key);
+  }
+}
+function loadAssociationProjects(
+  ticketId: string,
+  keyword: string,
+  cursor: string | undefined,
+  force = false,
+): Promise<AssociationProjectsResponse> {
+  const cacheKey = [ticketId, keyword, cursor ?? ''].join('|');
+  if (!force) {
+    const cached = projectListCache.get(cacheKey);
+    if (cached && cached.expires > Date.now()) return Promise.resolve(cached.value);
+    const pending = projectListPending.get(cacheKey);
+    if (pending) return pending;
+  }
+  const request = http.get<AssociationProjectsResponse>(api + '/' + ticketId + '/projects', {
+    params: { keyword, cursor },
+  }).then(response => {
+    const value = response.data;
+    if (projectListCache.size >= 100) projectListCache.clear();
+    projectListCache.set(cacheKey, { expires: Date.now() + PROJECT_LIST_CACHE_MS, value });
+    return value;
+  });
+  projectListPending.set(cacheKey, request);
+  const cleanup = () => { if (projectListPending.get(cacheKey) === request) projectListPending.delete(cacheKey); };
+  void request.then(cleanup, cleanup);
+  return request;
+}
 const SectionHeading = ({
   icon: Icon,
   title,
@@ -84,6 +147,7 @@ export default function ProjectAssociationPage() {
   const [ticketInfoOpen, setTicketInfoOpen] = useState(false);
   const sending = useRef(false);
   const chosen = useRef(false);
+  const forceProjectList = useRef(false);
   const [creating, setCreating] = useState<'project' | 'subsystem' | null>(null);
   const [subsystemSelection, setSubsystemSelection] = useState<SubsystemSelectionState>({
     ids: [], dirty: false, candidateCount: 0, loading: false,
@@ -130,11 +194,13 @@ export default function ProjectAssociationPage() {
           missingFields?: string[];
           operatorRequired?: boolean;
           operatorInfo?: string | null;
+          serviceAddress?: string;
           canEditOperator?: boolean;
           externalDebugProviderMode?: boolean;
         }>(api + '/' + id)
       ).data,
     retry: false,
+    staleTime: 15_000,
     refetchOnWindowFocus: false,
   });
   useEffect(() => {
@@ -143,18 +209,15 @@ export default function ProjectAssociationPage() {
   }, [keyword]);
   const list = useQuery({
     queryKey: ['association-projects', id, debouncedKeyword, cursor],
-    queryFn: async () =>
-      (
-        await http.get<{
-          items: ProjectChoice[];
-          next: string | null;
-          suggestions?: ProjectChoice[];
-          uniqueMatch?: ProjectChoice | null;
-        }>(api + '/' + id + '/projects', { params: { keyword: debouncedKeyword, cursor } })
-      ).data,
+    queryFn: async () => {
+      const force = forceProjectList.current;
+      forceProjectList.current = false;
+      return loadAssociationProjects(String(id ?? ''), debouncedKeyword, cursor, force);
+    },
     enabled: !!(q.data?.canComplete || q.data?.canChange),
     retry: false,
     staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
   useEffect(() => {
     if (chosen.current || choice) return;
@@ -165,6 +228,7 @@ export default function ProjectAssociationPage() {
     }
   }, [list.data?.uniqueMatch, q.data?.projectName, q.data?.projectRecordId, choice]);
   const refreshAssociation = async () => {
+    clearAssociationProjectCache(id);
     await Promise.all([
       cache.invalidateQueries({ queryKey: ['project-association', id] }),
       cache.invalidateQueries({ queryKey: ['association-ticket', id] }),
@@ -235,6 +299,7 @@ export default function ProjectAssociationPage() {
           ticketNo: string;
           title: string;
           readonlyDetails: ReadonlyDetails;
+          document: DeliveryFieldDocument;
           statusLabel: string;
           currentNode: DeliveryNode | null;
           contractNo: string;
@@ -255,9 +320,34 @@ export default function ProjectAssociationPage() {
           projectManager: string;
         }>(api + '/' + id + '/ticket')
       ).data,
+    enabled: ticketInfoOpen,
     retry: false,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
-  const savedOperator = (q.data?.operatorInfo ?? detail.data?.operatorInfo ?? '').trim();
+  const ticketDocument = detail.data?.document;
+  const ticketVisibility = ticketDocument
+    ? deliveryRequirementVisibility({
+        ...ticketDocument,
+        acceptanceRequirement: ticketDocument.source.acceptanceRequirement,
+      })
+    : null;
+  const ticketProviderSection = ticketDocument && ticketVisibility &&
+    (ticketVisibility.construction || ticketVisibility.debugging) ? (
+    <section aria-label="服务商信息" className="min-w-0 space-y-3 rounded-xl border bg-background p-4 sm:p-5">
+      <h3 className="text-sm font-semibold">服务商信息</h3>
+      <DeliveryProviderFields
+        visible={ticketVisibility}
+        names={ticketDocument.providerStaffNames}
+        constructionChecklistUrl={ticketDocument.values.constructionChecklistUrl}
+        constructionBriefings={resolveConstructionBriefingFiles(ticketDocument.values)}
+        debugBriefings={resolveDebugBriefingFiles(ticketDocument.values)}
+        showBriefings
+        stacked
+      />
+    </section>
+  ) : null;
+  const savedOperator = (q.data?.operatorInfo ?? '').trim();
   const trimmedOperator = operatorInput.trim();
   const effectiveOperator = trimmedOperator || savedOperator;
   const operatorValid = effectiveOperator.length >= 1 && effectiveOperator.length <= 2000;
@@ -413,7 +503,7 @@ export default function ProjectAssociationPage() {
             <div aria-label="服务地址" className="rounded-lg border bg-muted/40 p-4">
               <p className="text-sm text-muted-foreground">服务地址</p>
               <p className="mt-1 break-words font-medium">
-                {detail.isLoading ? '正在读取服务地址…' : detail.data?.serviceAddress || '服务地址暂不可用'}
+                {q.data.serviceAddress || '服务地址暂不可用'}
               </p>
             </div>
             {(q.data.canComplete || hasProject) && (
@@ -454,17 +544,19 @@ export default function ProjectAssociationPage() {
                       <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] max-h-[var(--radix-popover-content-available-height)] space-y-2 overflow-y-auto p-3">
-                    <Input
-                      aria-label="搜索项目档案名称"
-                      placeholder="输入项目名称搜索"
-                      value={keyword}
-                      onChange={(e) => {
-                        setKeyword(e.target.value);
-                        setCursor(undefined);
-                      }}
-                    />
-                    <div className="max-h-52 overflow-y-auto">
+                  <PopoverContent align="start" className="flex max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0">
+                    <div className="shrink-0 p-3 pb-2">
+                      <Input
+                        aria-label="搜索项目档案名称"
+                        placeholder="输入项目名称搜索"
+                        value={keyword}
+                        onChange={(e) => {
+                          setKeyword(e.target.value);
+                          setCursor(undefined);
+                        }}
+                      />
+                    </div>
+                    <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
                       {list.isLoading ? (
                         <div className="space-y-2 p-1">
                           <Skeleton className="h-8 w-full" />
@@ -503,7 +595,7 @@ export default function ProjectAssociationPage() {
                         </p>
                       )}
                     </div>
-                    <div className="flex items-center justify-between gap-2 border-t pt-2">
+                    <div className="flex shrink-0 items-center justify-between gap-2 border-t px-3 py-2">
                       <Button
                         type="button"
                         size="sm"
@@ -524,19 +616,21 @@ export default function ProjectAssociationPage() {
                       </Button>
                     </div>
                     {projectEditable && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="h-9 w-full justify-center gap-1"
-                        disabled={busy || creating !== null}
-                        onClick={() => {
-                          setPickerOpen(false);
-                          setCreating('project');
-                        }}
-                      >
-                        <Plus className="h-4 w-4" />
-                        新增项目
-                      </Button>
+                      <div className="shrink-0 border-t p-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="h-9 w-full justify-center gap-1"
+                          disabled={busy || creating !== null}
+                          onClick={() => {
+                            setPickerOpen(false);
+                            setCreating('project');
+                          }}
+                        >
+                          <Plus className="h-4 w-4" />
+                          新增项目
+                        </Button>
+                      </div>
                     )}
                   </PopoverContent>
                 </Popover>
@@ -545,7 +639,10 @@ export default function ProjectAssociationPage() {
                 )}
                 {projectEditable && (
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <Button variant="outline" size="sm" onClick={() => void list.refetch()}>
+                  <Button variant="outline" size="sm" onClick={() => {
+                    forceProjectList.current = true;
+                    void list.refetch();
+                  }}>
                     <RefreshCw className="mr-1 h-3.5 w-3.5" />
                     刷新
                   </Button>
@@ -553,13 +650,14 @@ export default function ProjectAssociationPage() {
                 )}
                 {projectEditable && creating === 'project' && (
                   <GridAssociationCreate key={`project-${id}`} ticketId={id!} revision={q.data.revision}
-                    kind="project" serviceAddress={detail.data?.serviceAddress}
+                    kind="project" serviceAddress={q.data.serviceAddress}
                     gridScoped={q.data.gridAssociation === true}
                     onCancel={() => setCreating(null)} onCreated={record => {
                       chosen.current = true;
                       setChoice(record);
                       setCreating(null);
                       setMessage('正式项目已创建并选中，请确认关联。');
+                      clearAssociationProjectCache(id);
                       void cache.invalidateQueries({ queryKey: ['association-projects', id] });
                     }} />
                 )}
@@ -683,13 +781,19 @@ export default function ProjectAssociationPage() {
           </Button>
         </CollapsibleTrigger>
         <CollapsibleContent className="space-y-3 border-t p-4">
-          {detail.isFetching ? <Skeleton className="h-64 w-full" /> : detail.isError ? (
+          {detail.isLoading ? <Skeleton className="h-64 w-full" /> : detail.isError ? (
             <div role="alert" className="space-y-2 rounded border p-4 text-sm">
               <p>工单详情加载失败：{getApiErrorMessage(detail.error)}</p>
               <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>重试读取整单信息</Button>
             </div>
           ) : detail.data?.readonlyDetails ? (
-            <section aria-label="工单整单信息"><DeliveryReadonlyDetails details={detail.data.readonlyDetails}/></section>
+            <section aria-label="工单整单信息">
+              <DeliveryReadonlyDetails
+                details={detail.data.readonlyDetails}
+                hideKeys={ticketDocument ? PROVIDER_DETAIL_KEYS : []}
+                afterBasicInfo={ticketProviderSection}
+              />
+            </section>
           ) : <p role="alert">工单详情格式不完整，请刷新后重试。</p>}
         </CollapsibleContent>
       </Collapsible>

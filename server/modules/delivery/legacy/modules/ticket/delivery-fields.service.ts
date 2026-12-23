@@ -94,15 +94,16 @@ export class DeliveryFieldsService {
   async context(id: string) {
     const row: TicketRow = await this.support.getTicketOrThrow(id);
     if (row.ticketType !== 'delivery') throw new BadRequestException('该接口仅用于交付工单');
-    const contracts = row.contractId
-      ? await this.db.select().from(contract).where(eq(contract.id, row.contractId)).limit(1)
-      : [];
-    const sourceContract = contracts[0] ?? null;
     const projectId: string | null = row.status === 'pending_project' ? null : (row.projectId ?? null);
-    const projects = projectId
-      ? await this.db.select().from(serviceProject).where(eq(serviceProject.id, projectId)).limit(1)
-      : [];
-    return { row, sourceContract, project: projects[0] ?? null, projectId };
+    const [contracts, projects] = await Promise.all([
+      row.contractId
+        ? this.db.select().from(contract).where(eq(contract.id, row.contractId)).limit(1)
+        : Promise.resolve([]),
+      projectId
+        ? this.db.select().from(serviceProject).where(eq(serviceProject.id, projectId)).limit(1)
+        : Promise.resolve([]),
+    ]);
+    return { row, sourceContract: contracts[0] ?? null, project: projects[0] ?? null, projectId };
   }
 
   private mapSubsystem(row: SubsystemRow, address: string | null): DeliverySubsystem {

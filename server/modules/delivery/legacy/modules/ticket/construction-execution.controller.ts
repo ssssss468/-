@@ -59,6 +59,9 @@ export class ConstructionCustomerController {
     if (!req.path?.includes('/customer-eval/')) return '';
     return this.auth.verify(req.query.auth, 'construction', id, token);
   }
+  @Get(':id/:token/submitted') async submitted(@Param('id') id: string, @Param('token') token: string) {
+    return this.service.submittedCustomerView(id, token);
+  }
   @Get(':id/:token') async get(@Param('id') id: string, @Param('token') token: string, @Req() req: Request) {
     this.proofPhone(req, id, token);
     return this.service.customerView(id, token);
