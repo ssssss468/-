@@ -30,7 +30,7 @@ export interface ApprovalFormItem {
 
 const PROCESS_FIELDS = new Set(['流水号', '授权说明', '授权附件', '授权激活码', '艾服务销售负责人审批意见', '是否确认开通']);
 /** 申请页面已移除的审批控件：审批定义仍标必填时不再因空值拦截提交。 */
-const REMOVED_FORM_FIELDS = new Set(['服务单位']);
+const REMOVED_FORM_FIELDS = new Set(['服务单位', 'ERP订单明细']);
 const blank = (value: unknown): boolean => value === undefined || value === null || value === '' ||
   (Array.isArray(value) && value.length === 0);
 const record = (value: unknown): Record<string, unknown> =>
