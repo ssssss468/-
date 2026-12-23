@@ -6,7 +6,7 @@ import { mapConcurrent } from '../../../map-concurrent';
 import {Optional} from '@nestjs/common';
 import {DeliveryDirectoryService} from '../../../directory.service';
 import {gridManagerId} from './grid-manager';
-import { DebugReadinessService } from '../../../debug-readiness.service';
+import { DebugReadinessService, type DebugReadiness } from '../../../debug-readiness.service';
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, desc, eq, inArray, like, sql } from 'drizzle-orm';
@@ -60,6 +60,7 @@ export type TicketLogRow = typeof ticketLog.$inferSelect;
 export interface TicketStatusView {
   displayStatus: DeliveryTicketDisplayStatus;
   nodeStatuses?: DeliveryNodeStatus[];
+  readiness?: DebugReadiness | null;
 }
 
 const TICKET_NO_PREFIXES: Record<TicketType, string> = {
@@ -278,6 +279,7 @@ export class TicketSupportService {
       result.set(row.id, {
         displayStatus: deliveryTicketDisplayStatus(input),
         nodeStatuses: deliveryNodeStatuses(input),
+        readiness,
       });
     });
     return result;
@@ -314,7 +316,7 @@ export class TicketSupportService {
     return statuses.get(row.id) ?? this.fallbackDisplayStatus(row);
   }
 
-  async mapTicketItems(rows: TicketRow[],options:{includeReadiness?:boolean;nodeStatuses?:Map<string, DeliveryNodeStatus[]>;statusViews?:Map<string, TicketStatusView>}={}): Promise<TicketItem[]> {
+  async mapTicketItems(rows: TicketRow[],options:{includeReadiness?:boolean;nodeStatuses?:Map<string, DeliveryNodeStatus[]>;statusViews?:Map<string, TicketStatusView>;readinessMap?:Map<string, DebugReadiness|null>}={}): Promise<TicketItem[]> {
     if (rows.length === 0) {
       return [];
     }
@@ -328,9 +330,13 @@ export class TicketSupportService {
       const item = this.toTicketItem(row, maps);
       item.displayStatus = statusViews.get(row.id)?.displayStatus ?? this.fallbackDisplayStatus(row);
       if (row.ticketType === 'delivery') item.nodeStatuses = statusMap.get(row.id) ?? [];
-      if (options.includeReadiness!==false && this.readiness && row.ticketType === 'delivery' && row.currentNode === 'debugging') {
-        const readiness = await this.readiness.inspect(row);
-        if (!readiness.protected) item.status = readiness.status;
+      if (row.ticketType === 'delivery' && row.currentNode === 'debugging') {
+        const readiness = options.readinessMap?.has(row.id)
+          ? options.readinessMap.get(row.id) ?? null
+          : options.includeReadiness !== false && this.readiness
+            ? await this.readiness.inspect(row)
+            : null;
+        if (readiness && !readiness.protected) item.status = readiness.status;
       }
       return item;
     }));
@@ -397,9 +403,19 @@ export class TicketSupportService {
     });
   }
 
-  async getTicketDetail(id: string): Promise<TicketDetail> {
-    const row = await this.getTicketOrThrow(id);
-    const items = await this.mapTicketItems([row]);
+  async getTicketDetail(
+    id: string,
+    options: {
+      row?: TicketRow;
+      statusViews?: Map<string, TicketStatusView>;
+      readinessMap?: Map<string, DebugReadiness | null>;
+    } = {},
+  ): Promise<TicketDetail> {
+    const row = options.row ?? await this.getTicketOrThrow(id);
+    const items = await this.mapTicketItems([row], {
+      statusViews: options.statusViews,
+      readinessMap: options.readinessMap,
+    });
     const base = items[0];
 
     const [dispatchRows, execRows, logRows] = await Promise.all([

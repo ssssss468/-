@@ -1,4 +1,4 @@
-import { Controller, ForbiddenException, Get, Header, Inject, Param, Req, Optional } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Header, Inject, Param, Query, Req, Optional } from '@nestjs/common';
 import { DRIZZLE_DATABASE, NeedLogin, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { Request } from 'express';
@@ -11,10 +11,10 @@ import { DeliveryFieldsService } from './delivery-fields.service';
 import { mobileWorkInfo, mobileWorkStaffIds, restrictMobileWorkInfoForExternal } from './mobile-work.info';
 import { mobileTasks } from './mobile-work.tasks';
 import { completedAssistTickets } from './mobile-work.assist';
-import { TicketSupportService, type TicketRow } from './ticket-support.service';
+import { TicketSupportService, type TicketRow, type TicketStatusView } from './ticket-support.service';
 import type { DeliveryNodeStatus } from '@shared/delivery-source/node-status';
 import { DeliverySurveyApprovalService } from '../../../survey-approval.service';
-import { DebugReadinessService } from '../../../debug-readiness.service';
+import { DebugReadinessService, type DebugReadiness } from '../../../debug-readiness.service';
 import { mapConcurrent } from '../../../map-concurrent';
 import { DeliveryPermissionService } from '../settings/delivery-permission.service';
 import {
@@ -59,13 +59,16 @@ export class MobileWorkController {
     external: boolean,
     actor: string,
     manager = false,
+    actorStaffType?: string | null,
   ): Promise<string[]> {
     if (row.ticketType !== 'delivery') return [];
     const actions: string[] = [];
-    const actorRow = actor
-      ? (await this.db.select({ staffType: staff.staffType }).from(staff).where(eq(staff.id, actor)).limit(1))[0]
-      : undefined;
-    const internalActor = !!actorRow && INTERNAL_STAFF_TYPES.has(actorRow.staffType);
+    const resolvedStaffType = actorStaffType !== undefined
+      ? actorStaffType
+      : actor
+        ? (await this.db.select({ staffType: staff.staffType }).from(staff).where(eq(staff.id, actor)).limit(1))[0]?.staffType ?? null
+        : null;
+    const internalActor = !!resolvedStaffType && INTERNAL_STAFF_TYPES.has(resolvedStaffType);
     const buttons = deliveryProviderButtons(
       row,
       { manager, internal: internalActor, staffId: actor || null, permissions: perms },
@@ -99,21 +102,34 @@ export class MobileWorkController {
     return actions;
   }
 
-  private async tasks(row: TicketRow, actor: string, user: string) {
+  private async tasks(
+    row: TicketRow,
+    actor: string,
+    user: string,
+    statusView?: TicketStatusView,
+    acceptanceContext?: Pick<import('@shared/delivery-source/delivery-fields').DeliveryFieldDocument, 'source' | 'values'>,
+  ) {
     if (row.ticketType !== 'delivery') return [];
-    const completed = await completedAssistTickets(this.db, [row], actor);
-    const statusMap = await this.support.nodeStatusesFor([row]);
-    const tasks = mobileTasks(row, actor, completed.has(row.id), statusMap.get(row.id));
-    if (row.projectId && !['pending_project', 'pending_dispatch'].includes(row.status)) {
-      const item = await this.acceptance.plannedTask(row.id, user);
-      if (item) {
-        const node = statusMap.get(row.id)?.find(status => status.node === 'acceptance');
-        tasks.push({
-          ...item,
-          complete: node ? node.statusCode === 'completed' : item.complete,
-          progress: node?.statusLabel ?? item.progress,
-        });
-      }
+    const needAcceptance = !!row.projectId && !['pending_project', 'pending_dispatch'].includes(row.status);
+    const [completed, statusMap, acceptanceItem]: [
+      Set<string>,
+      DeliveryNodeStatus[] | undefined,
+      { id: string; label: string; complete: boolean; progress: string } | null,
+    ] = await Promise.all([
+      completedAssistTickets(this.db, [row], actor),
+      statusView
+        ? Promise.resolve(statusView.nodeStatuses ?? [])
+        : this.support.nodeStatusesFor([row]).then(map => map.get(row.id)),
+      needAcceptance ? this.acceptance.plannedTask(row.id, user, acceptanceContext) : Promise.resolve(null),
+    ]);
+    const tasks = mobileTasks(row, actor, completed.has(row.id), statusMap);
+    if (acceptanceItem) {
+      const node = statusMap?.find(status => status.node === 'acceptance');
+      tasks.push({
+        ...acceptanceItem,
+        complete: node ? node.statusCode === 'completed' : acceptanceItem.complete,
+        progress: node?.statusLabel ?? acceptanceItem.progress,
+      });
     }
     return tasks;
   }
@@ -219,35 +235,59 @@ export class MobileWorkController {
 
   @Get(':id')
   @Header('Cache-Control', 'private, no-store')
-  async detail(@Param('id') id: string, @Req() req: Request) {
+  async detail(
+    @Param('id') id: string,
+    @Req() req: Request,
+    @Query('includeDetail') includeDetail?: string,
+  ) {
     const user = req.userContext.userId;
-    const actor = await this.briefing.actor(user) ?? '';
-    const row = await this.support.getTicketOrThrow(id);
-    const perms = await this.permission.permissionsForStaff(
-      actor || null,
-      req.userContext.roles,
-    );
+    const withDetail = includeDetail !== '0';
+    const [row, actorResult] = await Promise.all([
+      this.support.getTicketOrThrow(id),
+      this.briefing.actor(user),
+    ]);
+    const actor = actorResult ?? '';
     const manages = !!req.userContext.roles?.some(role => MANAGER_ROLES.includes(role));
-    const tasks = await this.tasks(row, actor, user);
-    const external = await loadExternalDebugTicketFlag(this.db, row.deliveryFields);
+    const [perms, external, statusViews, actorRows] = await Promise.all([
+      this.permission.permissionsForStaff(actor || null, req.userContext.roles),
+      loadExternalDebugTicketFlag(this.db, row.deliveryFields),
+      this.support.statusViewsFor([row]),
+      actor
+        ? this.db.select({ staffType: staff.staffType }).from(staff).where(eq(staff.id, actor)).limit(1)
+        : Promise.resolve([]),
+    ]);
+    const statusView = statusViews.get(row.id);
     const viewScope = this.viewScopeFor(row, perms, external);
+    const actorType = actorRows[0]?.staffType ?? null;
+    const internal = INTERNAL_STAFF_TYPES.has(actorType ?? '');
+    const readiness = row.currentNode === 'debugging' && this.readiness
+      ? statusView?.readiness !== undefined
+        ? statusView.readiness
+        : await this.readiness.inspect(row)
+      : null;
+    const [availableActions, doc, surveyApproval] = await Promise.all([
+      this.availableActions(row, perms, external, actor, manages, actorType),
+      this.fields.get(id, undefined, [], row, { displayStatus: statusView?.displayStatus, readiness }),
+      internal && withDetail && row.contractId && this.surveyApprovals
+        ? this.surveyApprovals.safeForContract(row.contractId)
+        : Promise.resolve(internal ? null : undefined),
+    ]);
+    const tasks = await this.tasks(row, actor, user, statusView, { source: doc.source, values: doc.values });
     // 统一页面：管理员与有查看权限的人员可只读查看非本人工单（任务列表为空时前端只展示工单概览与详情）。
     if (!tasks.length && !manages && !viewScope) throw new ForbiddenException('未获分配本工单任务');
     const viewOnly = !tasks.length && !manages && viewScope;
-    const availableActions = await this.availableActions(row, perms, external, actor, manages);
-
-    const doc = await this.fields.get(id);
-    const actorType = actor ? (await this.db.select({ staffType: staff.staffType }).from(staff).where(eq(staff.id, actor)).limit(1))[0]?.staffType ?? null : null;
-    const internal = ['internal_engineer', 'internal_service', 'grid_staff', 'construction_manager', 'hq_dispatcher'].includes(actorType ?? '');
-    const surveyApproval = internal && row.contractId && this.surveyApprovals
-      ? await this.surveyApprovals.safeForContract(row.contractId)
-      : internal ? null : undefined;
-    const readiness = this.readiness && row.currentNode === 'debugging' ? await this.readiness.inspect(row) : null;
-    const displayStatus = await this.support.displayStatusFor(row);
+    const displayStatus = statusView?.displayStatus ?? await this.support.displayStatusFor(row);
     const ids = mobileWorkStaffIds(row, doc.values);
-    const [staffNames, debugging] = await Promise.all([
-      this.support.loadStaffNames([...new Set([...Object.values(ids), doc.values.assistDebugStaffId].filter((value): value is string => !!value))]),
-      tasks.some(({ id }) => id === 'debugging') ? this.debugging.state(id) : undefined,
+    const staffIds = [...new Set([...Object.values(ids), doc.values.assistDebugStaffId].filter((value): value is string => !!value))];
+    const readinessMap = statusView?.readiness !== undefined
+      ? new Map<string, DebugReadiness | null>([[row.id, statusView.readiness ?? null]])
+      : undefined;
+    const [staffNames, debugging, detail] = await Promise.all([
+      this.support.loadStaffNames(staffIds),
+      tasks.some(({ id }) => id === 'debugging') ? this.debugging.state(id) : Promise.resolve(undefined),
+      withDetail
+        ? this.support.getTicketDetail(id, { row, statusViews, readinessMap })
+        : Promise.resolve(undefined),
     ]);
     return {
       id: row.id,
@@ -277,7 +317,7 @@ export class MobileWorkController {
         needConstruction: row.needConstruction,
         checkinAt: row.checkinAt?.toISOString() ?? null,
       },
-      detail: internal ? await this.support.getTicketDetail(id) : undefined,
+      detail: internal ? detail : undefined,
     };
   }
 }

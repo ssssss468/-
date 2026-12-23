@@ -92,11 +92,11 @@ export class DeliverySurveyApprovalService {
       return this.remember(no,approvals.length?result('matched','',approvals):result('not_found','该合同对应商机暂无勘察工单审批流'));
     }catch(error){
       const message=error instanceof Error?error.message:'源数据读取失败';
-      return result('unavailable',stage+'暂不可读取'+(message.includes('1254302')?'：资料读取应用缺少CRM高级权限，请管理员开放所需表的只读访问':'：'+message));
+      return this.remember(no,result('unavailable',stage+'暂不可读取'+(message.includes('1254302')?'：资料读取应用缺少CRM高级权限，请管理员开放所需表的只读访问':'：'+message)),300000);
     }
   }
-  private remember(no:string,value:SurveyApprovalResult){
+  private remember(no:string,value:SurveyApprovalResult,ttl=30000){
     if(this.cache.size>=200)this.cache.delete(this.cache.keys().next().value!);
-    this.cache.set(no,{expires:Date.now()+30000,value});return value;
+    this.cache.set(no,{expires:Date.now()+ttl,value});return value;
   }
 }

@@ -48,10 +48,10 @@ export class AcceptanceExecutionService {
     if(!row)throw new BadRequestException('本工单的验收任务尚未启动');
     return {row,job:JSON.parse(row.paramValue) as Job};
   }
-  async plannedTask(id:string,user:string){
+  async plannedTask(id:string,user:string,context?:Pick<DeliveryFieldDocument,'source'|'values'>){
     if(!user)return null;
     const [saved]=await this.db.select().from(sysParam).where(eq(sysParam.paramKey,key(id)));
-    const assignment=saved?JSON.parse(saved.paramValue) as Job:await this.plan(id);
+    const assignment=saved?JSON.parse(saved.paramValue) as Job:await this.plan(id, context);
     if(!assignment||!isAssignedEmployee(assignment,user))return null;
     const complete=saved&&(assignment as Job).state==='complete';
     return {id:'acceptance',label:'验收任务',complete:!!complete,progress:complete?'已完成':'待验收'};
