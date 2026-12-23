@@ -36,7 +36,7 @@
   "dependencies": {
     "@alicloud/dysmsapi20170525": "^5.1.0",
     "@alicloud/openapi-core": "^1.0.10",
-    "@lark-apaas/fullstack-nestjs-core": "^1.1.86",
+    "@lark-apaas/fullstack-nestjs-core": "^1.1.87",
     "@larksuiteoapi/node-sdk": "^1.76.0",
     "@nestjs/axios": "^4.0.1",
     "@nestjs/cache-manager": "^3.1.3",
