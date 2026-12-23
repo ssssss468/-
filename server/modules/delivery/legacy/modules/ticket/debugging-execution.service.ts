@@ -17,7 +17,7 @@ import { DRIZZLE_DATABASE,type PostgresJsDatabase } from '@lark-apaas/fullstack-
 import { and,desc,eq,inArray,sql } from 'drizzle-orm';
 import { createHash,randomBytes,randomUUID,timingSafeEqual } from 'node:crypto';
 import { confirmationImagePattern,hoursInput,hoursRecord,makeupInput,visitPoints,pointTime,lockedVisits,type DebugVisit,type VisitPoint,type AssistHours,visitIdAt,type VisitSave,debuggingCommand,debuggingState,debuggingCustomerEvaluationSchema,type DebuggingCustomerEvaluation,DEBUGGING_TASKS,DEBUGGING_VALUE_FIELDS,debugTaskData,isParallelConstructionDebugging,debuggingOwnStatus,type DebuggingState,type DebuggingDraft,type DebuggingTask,type DebuggingDocument } from '@shared/delivery-source/debugging-execution';
-import { type CustomerAcceptanceView } from '@shared/delivery-source/construction-execution';
+import { type CustomerAcceptanceView, type CustomerSubmittedEvaluation } from '@shared/delivery-source/construction-execution';
 import { applyDeviceTemplateView, captureDeviceTemplates, legacyDeviceFiles, pruneRemovedSubsystemDraft } from '@shared/delivery-source/debug-template-state';
 import { device,serviceProject,staff,ticket,ticketExecRecord,ticketLog } from '../../database/schema';
 import { TicketSupportService,type TicketRow } from './ticket-support.service';
@@ -593,6 +593,11 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   if(!a.length||a.length!==b.length||!timingSafeEqual(a,b))throw new ForbiddenException('验收链接无效或已失效');
   if(row.ticketType!=='delivery'||row.status==='cancelled')throw new NotFoundException('验收链接无效');
   return {row,state};
+ }
+ async submittedCustomerView(id:string,token:string):Promise<CustomerSubmittedEvaluation<DebuggingCustomerEvaluation>>{
+  const {state}=await this.customerContext(id,token);
+  if(!state.customerAt)return {submitted:false,view:null};
+  return {submitted:true,view:await this.customerView(id,token)};
  }
  async customerView(id:string,token:string):Promise<CustomerAcceptanceView<DebuggingCustomerEvaluation>>{
   const {row,state}=await this.customerContext(id,token),fields=await this.fields.get(id);

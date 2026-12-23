@@ -6,6 +6,7 @@ import { ArrowLeft, CheckCircle2, Circle, Star } from 'lucide-react';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import type {
   CustomerAcceptanceView,
+  CustomerSubmittedEvaluation,
   DebuggingCustomerEvaluation,
   DebuggingEvaluationRatingKey,
 } from '@shared/delivery-source/api.interface';
@@ -23,6 +24,7 @@ import CustomerEvaluationGate, {
   isUnauthorizedError,
   type CustomerEvaluationSession,
 } from './CustomerEvaluationGate';
+import CustomerSubmittedNotice from './CustomerSubmittedNotice';
 
 const RATING_FIELDS: ReadonlyArray<[DebuggingEvaluationRatingKey, string]> = [
   ['serviceAttitudeRating', '服务态度'],
@@ -51,6 +53,69 @@ const initialEvaluation: DebuggingCustomerEvaluation = {
   comment: '',
   signatureData: '',
 };
+
+function DebuggingTicketSummary({ view }: { view: CustomerAcceptanceView<DebuggingCustomerEvaluation> }) {
+  return (
+    <section
+      className="divide-y divide-border rounded-xl border bg-background text-sm"
+      aria-label="工单信息"
+    >
+      {(
+        [
+          ['提单时间', formatDateTime(view.createdAt)],
+          ['解决时间', formatDateTime(view.resolvedAt)],
+          ['项目名称', view.projectName ?? '—'],
+          ['项目地址', view.serviceAddress ?? '—'],
+        ] as const
+      ).map(([label, value]) => (
+        <div
+          key={label}
+          className="flex items-center justify-between gap-3 px-4 py-3"
+        >
+          <span className="shrink-0">{label}</span>
+          <span className="min-w-0 break-words text-right text-muted-foreground">
+            {value}
+          </span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function DebuggingSubmittedEvaluation({ view }: { view: CustomerAcceptanceView<DebuggingCustomerEvaluation> }) {
+  const submitted = view.evaluation;
+  return (
+    <section
+      className="space-y-2 rounded-xl border bg-background p-4 text-sm"
+      aria-label="已提交评价"
+    >
+      <CustomerSubmittedNotice />
+      <p className="text-base font-semibold text-emerald-700">评价已提交</p>
+      <p>提交时间：{formatDateTime(view.receivedAt)}</p>
+      {submitted?.resolved && <p>是否已解决：{submitted.resolved}</p>}
+      {RATING_FIELDS.map(([key, label]) =>
+        submitted?.[key] ? (
+          <p key={key}>
+            {label}：{submitted[key]} 星
+          </p>
+        ) : null,
+      )}
+      {submitted?.comment && (
+        <p className="break-words">评价说明：{submitted.comment}</p>
+      )}
+      {submitted?.signatureData && <p>签名：已签名</p>}
+      {submitted?.submitterAccount && (
+        <p>提交账户：{submitted.submitterAccount}</p>
+      )}
+      {submitted?.submitterPhone && (
+        <p>提交手机号：{submitted.submitterPhone}</p>
+      )}
+      {submitted?.submitterLoginProvider && (
+        <p>登录来源：{submitted.submitterLoginProvider}</p>
+      )}
+    </section>
+  );
+}
 
 interface DebuggingAcceptanceContentProps {
   id: string;
@@ -144,58 +209,9 @@ function DebuggingAcceptanceContent({ id, token, session, onExpired }: Debugging
         <Skeleton className="h-64 w-full" />
       ) : view ? (
         <>
-          <section
-            className="divide-y divide-border rounded-xl border bg-background text-sm"
-            aria-label="工单信息"
-          >
-            {(
-              [
-                ['提单时间', formatDateTime(view.createdAt)],
-                ['解决时间', formatDateTime(view.resolvedAt)],
-                ['项目名称', view.projectName ?? '—'],
-                ['项目地址', view.serviceAddress ?? '—'],
-              ] as const
-            ).map(([label, value]) => (
-              <div
-                key={label}
-                className="flex items-center justify-between gap-3 px-4 py-3"
-              >
-                <span className="shrink-0">{label}</span>
-                <span className="min-w-0 break-words text-right text-muted-foreground">
-                  {value}
-                </span>
-              </div>
-            ))}
-          </section>
+          <DebuggingTicketSummary view={view} />
           {receivedAt ? (
-            <section
-              className="space-y-2 rounded-xl border bg-background p-4 text-sm"
-              aria-label="已提交评价"
-            >
-              <p className="text-base font-semibold text-emerald-700">评价已提交</p>
-              <p>提交时间：{formatDateTime(receivedAt)}</p>
-              {submitted?.resolved && <p>是否已解决：{submitted.resolved}</p>}
-              {RATING_FIELDS.map(([key, label]) =>
-                submitted?.[key] ? (
-                  <p key={key}>
-                    {label}：{submitted[key]} 星
-                  </p>
-                ) : null,
-              )}
-              {submitted?.comment && (
-                <p className="break-words">评价说明：{submitted.comment}</p>
-              )}
-              {submitted?.signatureData && <p>签名：已签名</p>}
-              {submitted?.submitterAccount && (
-                <p>提交账户：{submitted.submitterAccount}</p>
-              )}
-              {submitted?.submitterPhone && (
-                <p>提交手机号：{submitted.submitterPhone}</p>
-              )}
-              {submitted?.submitterLoginProvider && (
-                <p>登录来源：{submitted.submitterLoginProvider}</p>
-              )}
-            </section>
+            <DebuggingSubmittedEvaluation view={view} />
           ) : (
             <form
               className="space-y-4"
@@ -398,6 +414,62 @@ function DebuggingAcceptanceContent({ id, token, session, onExpired }: Debugging
 
 export default function DebuggingAcceptancePage() {
   const { id = '', token = '' } = useParams();
+  const navigate = useNavigate();
+  const submittedQuery = useQuery({
+    queryKey: ['debugging-customer-submitted', id, token],
+    queryFn: async () =>
+      (await axiosForBackend<CustomerSubmittedEvaluation<DebuggingCustomerEvaluation>>({
+        url: `/api/employee-auth/customer-eval/debugging/customer/${id}/${token}/submitted`,
+        method: 'GET',
+        meta: { autoJumpToLogin: false },
+      })).data,
+    retry: false,
+  });
+  if (submittedQuery.isLoading) {
+    return (
+      <main className="delivery-mobile mx-auto max-w-md space-y-4">
+        <header className="flex items-center gap-2">
+          <Button type="button" variant="ghost" size="icon" aria-label="返回" onClick={() => navigate(-1)}>
+            <ArrowLeft className="size-5" aria-hidden />
+          </Button>
+          <h1 className="flex-1 text-center text-base font-semibold">服务评价</h1>
+          <span className="size-9" aria-hidden />
+        </header>
+        <Skeleton className="h-64 w-full" />
+      </main>
+    );
+  }
+  if (submittedQuery.isError) {
+    return (
+      <main className="delivery-mobile mx-auto max-w-md space-y-4">
+        <header className="flex items-center gap-2">
+          <Button type="button" variant="ghost" size="icon" aria-label="返回" onClick={() => navigate(-1)}>
+            <ArrowLeft className="size-5" aria-hidden />
+          </Button>
+          <h1 className="flex-1 text-center text-base font-semibold">服务评价</h1>
+          <span className="size-9" aria-hidden />
+        </header>
+        <p className="text-sm text-destructive">
+          {getErrorMessage(submittedQuery.error, '调试客户评价链接不可用')}
+        </p>
+      </main>
+    );
+  }
+  if (submittedQuery.data?.submitted && submittedQuery.data.view) {
+    return (
+      <main className="delivery-mobile mx-auto max-w-md space-y-4">
+        <header className="flex items-center gap-2">
+          <Button type="button" variant="ghost" size="icon" aria-label="返回" onClick={() => navigate(-1)}>
+            <ArrowLeft className="size-5" aria-hidden />
+          </Button>
+          <h1 className="flex-1 text-center text-base font-semibold">服务评价</h1>
+          <span className="size-9" aria-hidden />
+        </header>
+        <DebuggingTicketSummary view={submittedQuery.data.view} />
+        <DebuggingSubmittedEvaluation view={submittedQuery.data.view} />
+      </main>
+    );
+  }
   return (
     <CustomerEvaluationGate kind="debugging" id={id} token={token}>
       {(session, onExpired) => (

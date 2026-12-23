@@ -27,6 +27,7 @@ import {
   type ConstructionDocument,
   type ConstructionState,
   type CustomerAcceptanceView,
+  type CustomerSubmittedEvaluation,
   type ConstructionCustomerEvaluation,
 } from '@shared/delivery-source/api.interface';
 import { debuggingState } from '@shared/delivery-source/debugging-execution';
@@ -464,6 +465,11 @@ export class ConstructionExecutionService {
       includesAcceptance: fields.debugMode === 'none' && fields.source.acceptanceRequirement === 'offline_ours',
       evaluation: state.customerEvaluation,
     };
+  }
+  async submittedCustomerView(id: string, token: string): Promise<CustomerSubmittedEvaluation> {
+    const { state } = await this.customerRow(id, token);
+    if (!state.customerReceivedAt) return { submitted: false, view: null };
+    return { submitted: true, view: await this.customerView(id, token) };
   }
   async confirmCustomer(id: string, token: string, input?: unknown, submitter?: Pick<ConstructionCustomerEvaluation, 'submitterAccount' | 'submitterPhone' | 'submitterLoginProvider'>): Promise<CustomerAcceptanceView> {
     const { row, state } = await this.customerRow(id, token);

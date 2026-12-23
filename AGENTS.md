@@ -140,3 +140,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-23 补充：软件授权申请表单「子系统」下拉底部内嵌「创建子系统」入口（弹窗复用 SubsystemCreateDialog，预选当前关联项目并带出服务地址），创建后自动回填子系统列表并选中；SubsystemCreateDialog 支持 initialProject 传入初始关联项目（Base 项目档案 record_id）。
 
 2026-12-23 补充：运营/使用方在创建工单时已填写（如选择现场联系人带出所属单位）后，关联项目页(/delivery/associate/:id)不再展示「运营 / 使用方」区块；提交关联沿用工单已填值（后端 complete 未传 operatorInfo 时回退工单现值），变更项目也不展示该字段。
+
+2026-12-23 补充：客户扫码进入施工/调试客户评价页时，先调用免登录已评价接口（construction `/:id/:token/submitted`、debugging `customer/:id/:token/submitted`）；已评价则直接展示完整已提交评价内容并提示「该工单已提交评价，不能重复提交」，不再进入手机号验证；未评价才展示验证码登录和评价表单。

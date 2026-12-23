@@ -188,3 +188,8 @@ export interface CustomerAcceptanceView<T = ConstructionCustomerEvaluation> {
   includesAcceptance?: boolean;
   evaluation?: T | null;
 }
+
+export interface CustomerSubmittedEvaluation<T = ConstructionCustomerEvaluation> {
+  submitted: boolean;
+  view: CustomerAcceptanceView<T> | null;
+}
