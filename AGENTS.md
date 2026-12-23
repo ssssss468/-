@@ -138,3 +138,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-23 补充：交付工单节点状态统一（shared/delivery-source/node-status.ts 的 deliveryNodeStatuses）：固定施工/调试/验收三行；施工行取施工自身状态（无需施工/待派单/待施工/施工中/待施工客户评价/待审核/已完成/已取消），调试行按 debuggingOwnStatus 调试自身状态（与施工状态分开，不受施工影响：待关联子系统/待审批及编码回填/待调试/待客户验收/待内部验收/已完成；无需调试/已取消），验收行仅待验收/已完成；TicketSupportService.nodeStatusesFor 批量查调试执行快照、验收任务 job（sysParam delivery-acceptance-task:）与 readiness，填充 TicketItem.nodeStatuses。PC 交付工单列表把「当前节点」「节点状态」两列合并为【当前节点和状态】，每节点换行显示「施工-待派单 / 调试-待调试 / 验收-待验收」；H5 mobileTasks 的施工/调试/验收任务进度取同一份 nodeStatuses，H5 与 PC 状态一致。
 
 2026-12-23 补充：软件授权申请表单「子系统」下拉底部内嵌「创建子系统」入口（弹窗复用 SubsystemCreateDialog，预选当前关联项目并带出服务地址），创建后自动回填子系统列表并选中；SubsystemCreateDialog 支持 initialProject 传入初始关联项目（Base 项目档案 record_id）。
+
+2026-12-23 补充：运营/使用方在创建工单时已填写（如选择现场联系人带出所属单位）后，关联项目页(/delivery/associate/:id)不再展示「运营 / 使用方」区块；提交关联沿用工单已填值（后端 complete 未传 operatorInfo 时回退工单现值），变更项目也不展示该字段。
