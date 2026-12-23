@@ -101,8 +101,13 @@ export default function SubsystemAssociationPanel({
   const usingCurrentProject = queryProjectId === '';
   const effectiveSelection = selection ?? (usingCurrentProject && savedId ? [savedId] : []);
   const selectedId = effectiveSelection[0] ?? '';
-  const findItem = (id: string) => items
-    .find(item => item.id === id) ?? doc?.selected.find(item => item.id === id);
+  const findItem = (id: string) => {
+    const candidate = items.find(item => item.id === id);
+    const saved = doc?.selected.find(item => item.id === id);
+    if (!candidate) return saved;
+    if (!usingCurrentProject || !saved) return candidate;
+    return { ...candidate, channelCount: saved.channelCount, parkingSpaceCount: saved.parkingSpaceCount };
+  };
   const selectedItem = selectedId ? findItem(selectedId) : undefined;
   const countRules = subsystemCountRules(systemOf(selectedItem));
   const countRequired = !!selectedId && countRules.channelCount;

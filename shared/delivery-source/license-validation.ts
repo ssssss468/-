@@ -21,11 +21,6 @@ export function licenseSubmissionError(values: Record<string, unknown>): string 
     return '请先完善项目信息-合同信息-销售负责人';
   if (!text('pro_name')) return devEnvTest ? '请输入子系统名称' : '请选择子系统';
   if (!devEnvTest && !text('subsystem_id')) return '请选择子系统';
-  if (apply === 2) {
-    if (!text('service_company')) return '请输入服务单位';
-    if (text('service_company').length > 200 || /[\u0000-\u001f\u007f]/.test(text('service_company')))
-      return '服务单位名称应为200字以内且不含控制字符';
-  }
   if (visibility.contractCode && !text('contract_code')) return '请选择销售合同';
   if (apply === 3) {
     if (![1, 2, 3, 4].includes(number('project_cooperation_mode') ?? -1)) return '请选择项目合作模式';

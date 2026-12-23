@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import './debug-transfer-dialog.css';
 import { deliveryRequirementVisibility } from '@shared/delivery-source/requirement-visibility';
 import { resolveConstructionBriefingFiles, resolveDebugBriefingFiles } from '@shared/delivery-source/delivery-fields';
@@ -10,10 +10,13 @@ import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
 import type { DeliveryFieldDocument } from '@shared/delivery-source/api.interface';
 import type { DebugTransferDocument } from '@shared/delivery-source/debugging-transfer';
+import type { ProviderAssignmentDocument } from '@shared/provider-assignment';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { SearchableOptionSelect } from '@client/src/delivery/SearchableOptionSelect';
+import BriefingChecklistField, { type BriefingOption } from './BriefingChecklistField';
 
 type Option = { id: string; name: string; phone?: string; unavailableReason?: string };
 type ProviderOptionPage = { items: Option[]; hasMore?: boolean };
@@ -104,8 +107,23 @@ export function ConstructionTransferDialog({ document, refresh }: {
 }) {
   const [providerId, setProviderId] = useState('');
   const [staffId, setStaffId] = useState('');
+  const [debugProviderId, setDebugProviderId] = useState('');
+  const [debugStaffId, setDebugStaffId] = useState('');
+  const [checklist, setChecklist] = useState('');
+  const [constructionProjects, setConstructionProjects] = useState<BriefingOption[]>([]);
+  const [debugProjects, setDebugProjects] = useState<BriefingOption[]>([]);
+  const [initialized, setInitialized] = useState(false);
+  const [formError, setFormError] = useState('');
+  const cache = useQueryClient();
   const allowed = document.constructionTransferState.canTransfer;
   const base = '/api/delivery-migrated/provider-assignment/' + document.ticketId;
+  const assignment = useQuery({
+    queryKey: ['provider-assignment', document.ticketId],
+    queryFn: async () => (await http.get<ProviderAssignmentDocument>(base)).data,
+    enabled: allowed,
+    retry: false,
+  });
+  const needsDebug = assignment.data?.needsDebug ?? deliveryRequirementVisibility(document).debugging;
   const allProviders = useInfiniteQuery({
     queryKey: ['provider-transfer-all-providers', document.ticketId],
     queryFn: async ({ pageParam }: { pageParam: number }): Promise<ProviderOptionPage> => {
@@ -133,60 +151,232 @@ export function ConstructionTransferDialog({ document, refresh }: {
   useEffect(() => {
     if (providerId && allStaff.hasNextPage && !allStaff.isFetchingNextPage) void allStaff.fetchNextPage();
   }, [providerId, allStaff.hasNextPage, allStaff.isFetchingNextPage, allStaff.fetchNextPage]);
+  const debugStaff = useInfiniteQuery({
+    queryKey: ['provider-transfer-all-staff', document.ticketId, debugProviderId],
+    queryFn: async ({ pageParam }: { pageParam: number }): Promise<ProviderOptionPage> => {
+      const params = new URLSearchParams({ providerId: debugProviderId });
+      if (pageParam > 1) params.set('page', String(pageParam));
+      return providerOptionPage(base, '/provider-staff', params);
+    },
+    initialPageParam: 1,
+    getNextPageParam: providerPageParam,
+    enabled: allowed && needsDebug && !!debugProviderId,
+  });
+  useEffect(() => {
+    if (allowed && needsDebug && debugProviderId && debugStaff.hasNextPage && !debugStaff.isFetchingNextPage)
+      void debugStaff.fetchNextPage();
+  }, [allowed, needsDebug, debugProviderId, debugStaff.hasNextPage, debugStaff.isFetchingNextPage, debugStaff.fetchNextPage]);
+  const briefingOptions = useQuery({
+    queryKey: ['delivery-briefing-options', document.ticketId],
+    queryFn: async () => (await http.get<{ construction: BriefingOption[]; debugging: BriefingOption[] }>(
+      '/api/delivery-migrated/delivery/tickets/' + document.ticketId + '/briefing-options',
+    )).data,
+    enabled: allowed,
+    retry: false,
+  });
+  useEffect(() => {
+    const data = assignment.data;
+    if (!data || initialized) return;
+    const selected = new Map(data.selectedStaff.map(person => [person.id, person]));
+    const constructionPerson = selected.get(data.constructionStaffId);
+    const debugPerson = data.debugExternal ? selected.get(data.debugStaffId) : undefined;
+    setProviderId(constructionPerson?.providerId ?? '');
+    setStaffId(constructionPerson?.id ?? '');
+    setDebugProviderId(debugPerson?.providerId ?? '');
+    setDebugStaffId(debugPerson?.id ?? '');
+    setChecklist(data.constructionChecklistUrl ?? '');
+    setConstructionProjects(
+      data.constructionProjectLists?.length
+        ? data.constructionProjectLists.map(file => ({ name: file.name, url: file.url }))
+        : resolveConstructionBriefingFiles({
+            constructionProjectList: data.constructionProjectList,
+            constructionProjectListUrl: data.constructionProjectListUrl,
+          }).map(file => ({ name: file.name, url: file.url })),
+    );
+    setDebugProjects(
+      data.debugProjectLists?.length
+        ? data.debugProjectLists.map(file => ({ name: file.name, url: file.url }))
+        : resolveDebugBriefingFiles({
+            debugProjectList: data.debugProjectList,
+            debugProjectListUrl: data.debugProjectListUrl,
+          }).map(file => ({ name: file.name, url: file.url })),
+    );
+    setInitialized(true);
+  }, [assignment.data, initialized]);
+  const providerOptions = useMemo<Option[]>(() => {
+    const options = allProviders.data?.pages.flatMap(page => page.items) ?? [];
+    for (const person of assignment.data?.selectedStaff ?? []) {
+      if (person.providerId && !options.some(option => option.id === person.providerId)) {
+        options.push({ id: person.providerId, name: person.providerName || person.providerId });
+      }
+    }
+    return options;
+  }, [allProviders.data, assignment.data]);
+  const staffOptions = useMemo<Option[]>(() => {
+    const options = allStaff.data?.pages.flatMap(page => page.items) ?? [];
+    const selected = assignment.data?.selectedStaff.find(person => person.id === staffId);
+    if (selected && !options.some(option => option.id === selected.id)) {
+      options.push({ id: selected.id, name: selected.name });
+    }
+    return options;
+  }, [allStaff.data, assignment.data, staffId]);
+  const debugStaffOptions = useMemo<Option[]>(() => {
+    const options = debugStaff.data?.pages.flatMap(page => page.items) ?? [];
+    const selected = assignment.data?.selectedStaff.find(person => person.id === debugStaffId);
+    if (selected && !options.some(option => option.id === selected.id)) {
+      options.push({ id: selected.id, name: selected.name });
+    }
+    return options;
+  }, [debugStaff.data, assignment.data, debugStaffId]);
   const transfer = useMutation({
     mutationFn: async () => (await http.put<DeliveryFieldDocument>(
       '/api/delivery-migrated/delivery/tickets/' + document.ticketId + '/construction-provider',
-      { staffId, revision: document.revision },
+      {
+        constructionProviderId: providerId,
+        constructionStaffId: staffId,
+        constructionChecklistUrl: checklist.trim(),
+        constructionProjectListIds: constructionProjects.map(file => file.name),
+        debugProviderId: needsDebug ? debugProviderId : '',
+        debugStaffId: needsDebug ? debugStaffId : '',
+        debugProjectListIds: needsDebug ? debugProjects.map(file => file.name) : [],
+        revision: document.revision,
+      },
     )).data,
     onSuccess: async () => {
-      toast.success('施工服务商已回填，执行工单通知已排队');
+      toast.success('施工服务商已派单，工单已进入待施工');
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: ['provider-assignment', document.ticketId] }),
+        cache.invalidateQueries({ queryKey: ['delivery-fields', document.ticketId] }),
+        cache.invalidateQueries({ queryKey: ['ticket', document.ticketId] }),
+        cache.invalidateQueries({ queryKey: ['tickets'] }),
+      ]);
       await refresh();
     },
-    onError: error => toast.error(getErrorMessage(error, '施工服务商转派失败')),
+    onError: error => toast.error(getErrorMessage(error, '施工服务商派单失败')),
   });
+  const submit = () => {
+    setFormError('');
+    if (!providerId || !staffId) { setFormError('请选择施工服务商和施工人员'); return; }
+    if (!checklist.trim()) { setFormError('请填写施工清单'); return; }
+    if (!/^https?:\/\//i.test(checklist.trim())) { setFormError('施工清单请填写 http(s) 链接'); return; }
+    if (constructionProjects.length === 0) { setFormError('请选择施工交底资料'); return; }
+    if (needsDebug) {
+      if (debugProviderId && !debugStaffId) { setFormError('请选择调试人员'); return; }
+      if (debugStaffId && !debugProviderId) { setFormError('请选择调试服务商'); return; }
+      if (debugStaffId && debugProjects.length === 0) { setFormError('请选择调试交底资料'); return; }
+    }
+    transfer.mutate();
+  };
+  const briefingError = briefingOptions.isError ? (
+    <p role="alert" className="text-sm text-destructive">
+      {getErrorMessage(briefingOptions.error, '交底资料读取失败')}{' '}
+      <Button variant="ghost" size="sm" onClick={() => void briefingOptions.refetch()}>重试</Button>
+    </p>
+  ) : null;
   return (
-    <DialogContent className={dialogClass}>
+    <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-2xl">
       <DialogHeader className={headerClass}>
-        <DialogTitle>转派施工服务商</DialogTitle>
-        <DialogDescription>选择服务商和实际联系人，明确提交后回写工单并推送执行入口。</DialogDescription>
+        <DialogTitle>施工派单</DialogTitle>
+        <DialogDescription>选择施工服务商并填写施工资料，提交后工单进入待施工并同步飞书卡片。</DialogDescription>
       </DialogHeader>
       <div className={bodyClass}>
-      {!allowed ? <p role="status" className="text-sm text-muted-foreground">{document.constructionTransferState.reason || '当前施工阶段不可转派'}</p> : <>
+      {!allowed ? <p role="status" className="text-sm text-muted-foreground">{document.constructionTransferState.reason || '当前施工阶段不可派单'}</p> : <>
+      {assignment.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(assignment.error, '派单信息读取失败')} <Button variant="ghost" size="sm" onClick={() => void assignment.refetch()}>重试</Button></p>}
       <label className="block space-y-2">
-        <span className="text-sm font-medium">服务商</span>
+        <span className="text-sm font-medium">施工服务商 *</span>
           <OptionSelect
             value={providerId}
-            placeholder="请选择服务商"
+            placeholder="请选择施工服务商"
             ariaLabel="施工服务商单位"
-            options={allProviders.data?.pages.flatMap(page => page.items) ?? []}
+            options={providerOptions}
             onChange={value => { setProviderId(value); setStaffId(''); }}
             emptyHint="暂无可选服务商"
           />
       </label>
       {allProviders.isLoading && <p role="status" className="text-sm text-muted-foreground">正在读取服务商…</p>}
       {allProviders.isFetchingNextPage && <p role="status" className="text-sm text-muted-foreground">正在读取更多服务商…</p>}
-      {allProviders.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(allProviders.error, '服务商读取失败')} <Button variant="ghost" onClick={() => void allProviders.refetch()}>重试</Button></p>}
+      {allProviders.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(allProviders.error, '服务商读取失败')} <Button variant="ghost" size="sm" onClick={() => void allProviders.refetch()}>重试</Button></p>}
       <label className="block space-y-2">
-        <span className="text-sm font-medium">实际执行人员</span>
+        <span className="text-sm font-medium">施工人员 *</span>
           <OptionSelect
             value={staffId}
             disabled={!providerId}
-            placeholder={providerId ? '请选择实际执行人员' : '请先选择服务商'}
+            placeholder={providerId ? '请选择施工人员' : '请先选择施工服务商'}
             ariaLabel="施工实际执行人员"
-            options={allStaff.data?.pages.flatMap(page => page.items) ?? []}
+            options={staffOptions}
             onChange={setStaffId}
-            emptyHint="该服务商暂无可选执行人员"
+            emptyHint="该服务商暂无可选施工人员"
           />
       </label>
-      {allStaff.isFetching && <p role="status" className="text-sm text-muted-foreground">正在读取执行人员…</p>}
-      {allStaff.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(allStaff.error, '执行人员读取失败')} <Button variant="ghost" onClick={() => void allStaff.refetch()}>重试</Button></p>}
-      {providerId && allStaff.isSuccess && !(allStaff.data?.pages.some(page => page.items.length)) && <p className="text-sm text-muted-foreground">该服务商暂无可选执行人员，请选择其他服务商。</p>}
+      {allStaff.isFetching && <p role="status" className="text-sm text-muted-foreground">正在读取施工人员…</p>}
+      {allStaff.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(allStaff.error, '施工人员读取失败')} <Button variant="ghost" size="sm" onClick={() => void allStaff.refetch()}>重试</Button></p>}
+      {providerId && allStaff.isSuccess && !(allStaff.data?.pages.some(page => page.items.length)) && <p className="text-sm text-muted-foreground">该服务商暂无可选施工人员，请选择其他服务商。</p>}
+      {needsDebug && <>
+        <label className="block space-y-2">
+          <span className="text-sm font-medium">调试服务商（可选）</span>
+          <OptionSelect
+            value={debugProviderId}
+            placeholder="请选择调试服务商"
+            ariaLabel="调试服务商单位"
+            options={providerOptions}
+            onChange={value => { setDebugProviderId(value); setDebugStaffId(''); setDebugProjects([]); }}
+            emptyHint="暂无可选服务商"
+          />
+        </label>
+        {debugProviderId && <label className="block space-y-2">
+          <span className="text-sm font-medium">调试人员 *</span>
+          <OptionSelect
+            value={debugStaffId}
+            placeholder="请选择调试人员"
+            ariaLabel="调试实际执行人员"
+            options={debugStaffOptions}
+            onChange={setDebugStaffId}
+            emptyHint="该服务商暂无可选调试人员"
+          />
+        </label>}
+        {debugStaff.isFetching && <p role="status" className="text-sm text-muted-foreground">正在读取调试人员…</p>}
+        {debugStaff.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(debugStaff.error, '调试人员读取失败')} <Button variant="ghost" size="sm" onClick={() => void debugStaff.refetch()}>重试</Button></p>}
+        {debugProviderId && debugStaffId && (
+          <div className="min-w-0 space-y-2">
+            <BriefingChecklistField
+              label="调试交底资料 *"
+              options={briefingOptions.data?.debugging ?? []}
+              value={debugProjects}
+              onChange={setDebugProjects}
+              loading={briefingOptions.isLoading}
+            />
+          </div>
+        )}
+        <p className="text-sm text-muted-foreground">不选择外派调试服务商时，调试任务由项目负责人办理。</p>
+      </>}
+      <div className="space-y-2">
+        <label htmlFor="construction-dispatch-checklist" className="text-sm font-medium">施工清单（飞书在线文档链接） *</label>
+        <Input
+          id="construction-dispatch-checklist"
+          type="url"
+          inputMode="url"
+          placeholder="https://xxx.feishu.cn/docs/..."
+          value={checklist}
+          onChange={event => setChecklist(event.target.value)}
+        />
+      </div>
+      <div className="min-w-0 space-y-2">
+        <BriefingChecklistField
+          label="施工交底资料 *"
+          options={briefingOptions.data?.construction ?? []}
+          value={constructionProjects}
+          onChange={setConstructionProjects}
+          loading={briefingOptions.isLoading}
+        />
+        {briefingError}
+      </div>
+      {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
       </>}
       </div>
       <div className={footerClass}>
         <CancelButton disabled={transfer.isPending} />
-        {allowed && <Button type="button" disabled={!staffId || allStaff.isFetching || allStaff.isError || allProviders.isFetchingNextPage || transfer.isPending} onClick={() => transfer.mutate()}>
-          {transfer.isPending ? '正在提交…' : '确认转派并推送'}
+        {allowed && <Button type="button" disabled={!providerId || !staffId || transfer.isPending} onClick={submit}>
+          {transfer.isPending ? '正在提交…' : '确认派单并推送'}
         </Button>}
       </div>
     </DialogContent>

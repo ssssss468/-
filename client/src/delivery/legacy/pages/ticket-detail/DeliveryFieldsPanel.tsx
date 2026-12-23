@@ -669,21 +669,25 @@ function DeliveryFieldsForm({
                         value={field.value ?? ''}
                         disabled={save.isPending}
                         onSelect={(item) => {
-                          field.onChange(item.name);
                           form.setValue('parkingContactId', item.id, {
                             shouldDirty: true,
-                            shouldValidate: true,
+                            shouldValidate: false,
                           });
                           form.setValue('operatorInfo', item.organization ?? '', {
                             shouldDirty: true,
-                            shouldValidate: true,
+                            shouldValidate: false,
                           });
                           if (item.phone) {
                             form.setValue('parkingContactPhone', item.phone, {
                               shouldDirty: true,
-                              shouldValidate: true,
+                              shouldValidate: false,
                             });
                           }
+                          form.setValue('parkingContact', item.name, {
+                            shouldDirty: true,
+                            shouldTouch: true,
+                            shouldValidate: true,
+                          });
                         }}
                       />
                       <FormMessage />

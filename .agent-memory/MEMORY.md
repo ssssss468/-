@@ -173,3 +173,9 @@
 
 - 飞书审批意见在 instance.get 的 timeline[].comment（带 task_id 可映射 task.node_id）与 comment_list；实例评论区走 SDK `client.approval.v4.instanceComment.list`（资源名 instanceComment，不是 instance.comment；params 需 user_id_type=user_id + user_id=实例发起人 lark id）
 - 进度节点 comments 归集：task_id 精确匹配 → 同审批人任务时间区间 → 评论时间匹配已到达节点 → 兜底最后审批节点；审批意见与 timeline 按 user|content 去重
+
+## 软件授权申请人部门名称取不到导致提交被拦（2026-12-23）
+
+- 现象：管理员/系统管理员提交软件授权申请报 409「飞书通讯录暂无申请人部门，请管理员核对目录可见范围」，但其在飞书架构内且有部门
+- 根因：应用通讯录可见范围不含该部门时，飞书 contact.v3.department.get 返回 code=0 但 department.name 为空（user.get 的 department_ids 仍正常返回）；平台目录 search 也未必返回 department，原 searchCurrent 把部门名称当硬门槛
+- 修复：license-applicant-directory.service.ts 部门名改多级兜底（平台目录 → 飞书 department.get），取不到返回空字符串不阻塞提交（审批表单「部门」字段用 applicant_department_ids）

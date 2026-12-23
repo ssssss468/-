@@ -1,5 +1,5 @@
 import { briefingFilesFor, type BriefingPurpose } from './briefing-files.config';
-import { providerAssignmentSchema } from '@shared/provider-assignment';
+import { providerAssignmentSchema, type ProviderAssignmentRequest } from '@shared/provider-assignment';
 import { associationGroupConfigSchema } from '@shared/delivery-association';
 import { DeliveryBotService } from './delivery-bot.service';
 import { DebugTaskNotificationService } from './debug-task-notification.service';
@@ -14,7 +14,7 @@ import {
 } from './provider-search';
 import { DeliveryFieldsService } from './legacy/modules/ticket/delivery-fields.service';
 import { DeliverySurveyApprovalService } from './survey-approval.service';
-import { buildTicketAudit, buildTransitionChanges } from '@shared/delivery-source/ticket-audit';
+import { buildTicketAudit, buildTransitionChanges, type TicketAuditChange } from '@shared/delivery-source/ticket-audit';
 import {
   Injectable,
   Inject,
@@ -489,79 +489,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         row.deliveryRevision !== body.revision
       )
         throw new ConflictException('工单已更新或开始执行，请刷新后重试');
-      const briefingKeys = body.constructionProjectListIds?.length
-        ? body.constructionProjectListIds
-        : [body.constructionProjectList ?? ''];
-      const constructionBriefings = Array.from(new Set(briefingKeys)).map((briefingKey) => {
-        const file = this.briefingFiles('construction').find(
-          (item) => item.id === briefingKey || item.name === briefingKey,
-        );
-        if (!file) throw new BadRequestException('施工交底资料选项无效，请重新选择');
-        return { name: file.name, url: file.url };
-      });
-      if (body.debugProviderId && !body.debugStaffId)
-        throw new BadRequestException('请选择外派调试人员');
-      if (body.debugStaffId && !body.debugProviderId)
-        throw new BadRequestException('请选择外派调试服务商');
-      const candidates = await this.contacts.eligibleExternalStaff();
-      const resolved = new Map<string, ProviderContactCandidate>();
-      resolved.set(body.constructionStaffId, await this.contacts.resolveExternalStaff(
-        body.constructionStaffId,
-        candidates,
-        body.constructionProviderId,
-      ));
-      if (body.debugStaffId)
-        resolved.set(body.debugStaffId, await this.contacts.resolveExternalStaff(
-          body.debugStaffId,
-          candidates,
-          body.debugProviderId,
-        ));
-      for (const person of new Map([...resolved.values()].map(person => [person.id, person])).values())
-        await this.contacts.materializeExternalStaff(person, tx);
-      const constructionStaffId = resolved.get(body.constructionStaffId)!.id;
-      const existingValues = readDeliveryFieldValues(row.deliveryFields);
-      const debugStaffId = body.debugStaffId
-        ? resolved.get(body.debugStaffId)!.id
-        : existingValues.projectManagerStaffId;
-      if (row.dispatchMode !== 'none' && !debugStaffId)
-        throw new BadRequestException('本工单没有项目负责人，不能分配调试任务');
-      const debugBriefingKeys = body.debugProjectListIds ?? [];
-      if (body.debugStaffId && debugBriefingKeys.length === 0)
-        throw new BadRequestException('请选择调试交底资料');
-      const debugBriefings = body.debugStaffId
-        ? Array.from(new Set(debugBriefingKeys)).map((briefingKey) => {
-            const file = this.briefingFiles('debugging').find(
-              (item) => item.id === briefingKey || item.name === briefingKey,
-            );
-            if (!file) throw new BadRequestException('调试交底资料选项无效，请重新选择');
-            return { name: file.name, url: file.url };
-          })
-        : [];
-      const oldDebugStaffId = existingValues.debugStaffId;
-      const values = {
-        ...existingValues,
-        constructionStaffId,
-        debugStaffId,
-        debugProjectLists: debugBriefings,
-        debugProjectList: debugBriefings.map((file) => file.name).join('、').slice(0, 200),
-        debugProjectListUrl: debugBriefings.length === 1 ? debugBriefings[0].url : '',
-        constructionChecklistUrl: body.constructionChecklistUrl,
-        constructionProjectLists: constructionBriefings,
-        constructionProjectList: constructionBriefings.map((file) => file.name).join('、').slice(0, 200),
-        constructionProjectListUrl: constructionBriefings.length === 1 ? constructionBriefings[0].url : '',
-      };
-      await tx
-        .update(ticket)
-        .set({
-          deliveryFields: values,
-          deliveryRevision: body.revision + 1,
-          handlerStaffId: constructionStaffId,
-          status: 'pending_construction',
-          updatedBy: user,
-          updatedAt: new Date(),
-        })
-        .where(eq(ticket.id, id));
-      const confirmTransition = buildTransitionChanges(row, { status: 'pending_construction' }, 'delivery');
+      const applied = await this.prepareAssignment(tx, row, body, 'pending_construction', user);
+      const confirmTransition = applied.transition;
       const [fresh] = await tx
         .select()
         .from(sysParam)
@@ -582,23 +511,23 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
           updatedAt: new Date(),
         })
         .where(eq(sysParam.paramKey, key(id)));
-      if (oldDebugStaffId && oldDebugStaffId !== debugStaffId)
-        await this.debugNotifications.cancelForStaff(tx, id, oldDebugStaffId, user);
-      if (row.dispatchMode !== 'none' && debugStaffId)
-        await this.debugNotifications.enqueue(tx, id, debugStaffId, user);
-      if (row.dispatchMode !== 'none' && debugStaffId && !body.debugStaffId)
-        await this.debugNotifications.enqueueBriefing(tx, id, debugStaffId, user, body.revision + 1);
-      await this.constructionNotifications.enqueue(tx, id, body.constructionStaffId, user);
+      if (applied.oldDebugStaffId && applied.oldDebugStaffId !== applied.debugStaffId)
+        await this.debugNotifications.cancelForStaff(tx, id, applied.oldDebugStaffId, user);
+      if (row.dispatchMode !== 'none' && applied.debugStaffId)
+        await this.debugNotifications.enqueue(tx, id, applied.debugStaffId, user);
+      if (row.dispatchMode !== 'none' && applied.debugStaffId && !body.debugStaffId)
+        await this.debugNotifications.enqueueBriefing(tx, id, applied.debugStaffId, user, body.revision + 1);
+      await this.constructionNotifications.enqueue(tx, id, applied.constructionStaffId, user);
       await this.managerNotifications.progress(tx, row, 'provider-assignment-completed',
-        row.dispatchMode !== 'none' && debugStaffId
-          ? `施工派单完成，调试任务已分配给：${debugStaffId}。`
+        row.dispatchMode !== 'none' && applied.debugStaffId
+          ? `施工派单完成，调试任务已分配给：${applied.debugStaffId}。`
           : '施工派单完成，施工路线进入待施工。', user);
       const completedText =
         '服务商确认已回填工单：施工服务商 ' +
-        resolved.get(body.constructionStaffId)!.name +
+        applied.constructionStaffName +
         '；施工清单已登记' +
-        '；施工交底资料 ' + constructionBriefings.map((file) => file.name).join('、') +
-        '；调试交底资料 ' + debugBriefings.map((file) => file.name).join('、') +
+        '；施工交底资料 ' + applied.constructionBriefings.map((file) => file.name).join('、') +
+        '；调试交底资料 ' + applied.debugBriefings.map((file) => file.name).join('、') +
         '；施工节点进入待施工';
       await tx
         .insert(ticketLog)
@@ -614,6 +543,198 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     await this.managerNotifications.deliver(id);
     await this.refreshCard(id);
     return { success: true };
+  }
+  private async prepareAssignment(
+    tx: PostgresJsDatabase,
+    row: typeof ticket.$inferSelect,
+    body: ProviderAssignmentRequest,
+    nextStatus: string,
+    user: string,
+  ) {
+    const briefingKeys = body.constructionProjectListIds?.length
+      ? body.constructionProjectListIds
+      : [body.constructionProjectList ?? ''];
+    const constructionBriefings = Array.from(new Set(briefingKeys)).map((briefingKey) => {
+      const file = this.briefingFiles('construction').find(
+        (item) => item.id === briefingKey || item.name === briefingKey,
+      );
+      if (!file) throw new BadRequestException('施工交底资料选项无效，请重新选择');
+      return { name: file.name, url: file.url };
+    });
+    if (body.debugProviderId && !body.debugStaffId)
+      throw new BadRequestException('请选择外派调试人员');
+    if (body.debugStaffId && !body.debugProviderId)
+      throw new BadRequestException('请选择外派调试服务商');
+    const candidates = await this.contacts.eligibleExternalStaff();
+    const resolved = new Map<string, ProviderContactCandidate>();
+    resolved.set(body.constructionStaffId, await this.contacts.resolveExternalStaff(
+      body.constructionStaffId,
+      candidates,
+      body.constructionProviderId,
+    ));
+    if (body.debugStaffId)
+      resolved.set(body.debugStaffId, await this.contacts.resolveExternalStaff(
+        body.debugStaffId,
+        candidates,
+        body.debugProviderId,
+      ));
+    for (const person of new Map([...resolved.values()].map(person => [person.id, person])).values())
+      await this.contacts.materializeExternalStaff(person, tx);
+    const constructionStaffId = resolved.get(body.constructionStaffId)!.id;
+    const constructionStaffName = resolved.get(body.constructionStaffId)!.name;
+    const existingValues = readDeliveryFieldValues(row.deliveryFields);
+    const debugStaffId = body.debugStaffId
+      ? resolved.get(body.debugStaffId)!.id
+      : existingValues.projectManagerStaffId;
+    if (row.dispatchMode !== 'none' && !debugStaffId)
+      throw new BadRequestException('本工单没有项目负责人，不能分配调试任务');
+    const debugBriefingKeys = body.debugProjectListIds ?? [];
+    if (body.debugStaffId && debugBriefingKeys.length === 0)
+      throw new BadRequestException('请选择调试交底资料');
+    const debugBriefings = body.debugStaffId
+      ? Array.from(new Set(debugBriefingKeys)).map((briefingKey) => {
+          const file = this.briefingFiles('debugging').find(
+            (item) => item.id === briefingKey || item.name === briefingKey,
+          );
+          if (!file) throw new BadRequestException('调试交底资料选项无效，请重新选择');
+          return { name: file.name, url: file.url };
+        })
+      : [];
+    const oldDebugStaffId = existingValues.debugStaffId;
+    const values = {
+      ...existingValues,
+      constructionStaffId,
+      debugStaffId,
+      debugProjectLists: debugBriefings,
+      debugProjectList: debugBriefings.map((file) => file.name).join('、').slice(0, 200),
+      debugProjectListUrl: debugBriefings.length === 1 ? debugBriefings[0].url : '',
+      constructionChecklistUrl: body.constructionChecklistUrl,
+      constructionProjectLists: constructionBriefings,
+      constructionProjectList: constructionBriefings.map((file) => file.name).join('、').slice(0, 200),
+      constructionProjectListUrl: constructionBriefings.length === 1 ? constructionBriefings[0].url : '',
+    };
+    await tx
+      .update(ticket)
+      .set({
+        deliveryFields: values,
+        deliveryRevision: body.revision + 1,
+        handlerStaffId: constructionStaffId,
+        status: nextStatus,
+        updatedBy: user,
+        updatedAt: new Date(),
+      })
+      .where(eq(ticket.id, row.id));
+    return {
+      constructionStaffId,
+      constructionStaffName,
+      debugStaffId,
+      oldDebugStaffId,
+      constructionBriefings,
+      debugBriefings,
+      transition: buildTransitionChanges(row, { status: nextStatus }, 'delivery'),
+    };
+  }
+  async assignFromBackend(id: string, input: unknown, user: string, roles: string[] = []) {
+    const parsed = providerAssignmentSchema.safeParse(input);
+    if (!parsed.success)
+      throw new BadRequestException(parsed.error.issues[0]?.message ?? '请填写服务商');
+    const body = parsed.data;
+    const allowedStatuses = [
+      'pending_dispatch',
+      'pending_construction',
+      'pending_accept',
+      'accepted',
+      'appointed',
+      'in_progress',
+    ];
+    const [before] = await this.db.select().from(ticket).where(eq(ticket.id, id));
+    if (!before || before.ticketType !== 'delivery' || !before.needConstruction)
+      throw new BadRequestException('无需施工的工单不能办理施工派单');
+    if (before.currentNode !== 'construction' || !allowedStatuses.includes(before.status))
+      throw new BadRequestException('当前施工阶段不可派单');
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx.select().from(ticket).where(eq(ticket.id, id)).for('update');
+      if (!row || row.ticketType !== 'delivery' || !row.needConstruction ||
+          row.currentNode !== 'construction' || !allowedStatuses.includes(row.status))
+        throw new ConflictException('工单状态已变化，请刷新后重试');
+      if ((row.deliveryRevision ?? 0) !== body.revision)
+        throw new ConflictException('工单已更新，请刷新后重试');
+      const previousValues = readDeliveryFieldValues(row.deliveryFields);
+      const previousStaff = previousValues.constructionStaffId
+        ? await tx.select({ name: staff.name }).from(staff)
+            .where(eq(staff.id, previousValues.constructionStaffId)).limit(1)
+        : [];
+      const previousName = previousStaff[0]?.name || (previousValues.constructionStaffId ? '已指定服务商' : '未指定');
+      const nextStatus = row.status === 'pending_dispatch' ? 'pending_construction' : row.status;
+      const advanced = nextStatus !== row.status;
+      const applied = await this.prepareAssignment(tx, row, body, nextStatus, user);
+      const [fresh] = await tx.select().from(sysParam).where(eq(sysParam.paramKey, key(id))).for('update');
+      const completedAt = new Date().toISOString();
+      if (fresh) {
+        const latest = JSON.parse(fresh.paramValue) as Job;
+        await tx.update(sysParam).set({
+          paramValue: JSON.stringify({
+            ...latest,
+            state: 'complete',
+            constructionStaffId: applied.constructionStaffId,
+            completedBy: user,
+            completedAt,
+          }),
+          updatedBy: user,
+          updatedAt: new Date(),
+        }).where(eq(sysParam.paramKey, key(id)));
+      } else {
+        const [configRow] = await tx.select().from(sysParam).where(eq(sysParam.paramKey, CONFIG));
+        const config = configRow ? JSON.parse(configRow.paramValue) as Partial<Job> : initial;
+        const job: Job = {
+          ...config,
+          name: config.name ?? initial.name,
+          state: 'complete',
+          card: 'pending',
+          constructionStaffId: applied.constructionStaffId,
+          completedBy: user,
+          completedAt,
+        };
+        await tx.insert(sysParam).values({
+          paramKey: key(id),
+          paramValue: JSON.stringify(job),
+          createdBy: user,
+        });
+      }
+      if (applied.oldDebugStaffId && applied.oldDebugStaffId !== applied.debugStaffId)
+        await this.debugNotifications.cancelForStaff(tx, id, applied.oldDebugStaffId, user);
+      if (row.dispatchMode !== 'none' && applied.debugStaffId)
+        await this.debugNotifications.enqueue(tx, id, applied.debugStaffId, user);
+      if (row.dispatchMode !== 'none' && applied.debugStaffId && !body.debugStaffId)
+        await this.debugNotifications.enqueueBriefing(tx, id, applied.debugStaffId, user, body.revision + 1);
+      await this.constructionNotifications.enqueue(tx, id, applied.constructionStaffId, user);
+      if (advanced) {
+        await this.managerNotifications.progress(tx, row, 'provider-assignment-completed',
+          row.dispatchMode !== 'none' && applied.debugStaffId
+            ? `施工派单完成，调试任务已分配给：${applied.debugStaffId}。`
+            : '施工派单完成，施工路线进入待施工。', user);
+      }
+      const changes: TicketAuditChange[] = [
+        { field: '施工服务商', before: previousName, after: applied.constructionStaffName },
+        ...applied.transition,
+      ];
+      await tx.insert(ticketLog).values({
+        ticketId: id,
+        action: 'construction_provider_transfer',
+        operator: user,
+        content: buildTicketAudit(
+          advanced
+            ? '后台派单施工服务商：' + applied.constructionStaffName + '，施工节点进入待施工'
+            : '后台转派施工服务商：' + applied.constructionStaffName,
+          changes,
+        ),
+      });
+    });
+    await this.debugNotifications.deliver(id);
+    await this.constructionNotifications.deliver(id);
+    await this.managerNotifications.deliver(id);
+    await this.refreshCard(id);
+    return this.fields.get(id, undefined, roles);
   }
   async cancelExternalDebug(id: string, user: string, roles: string[]) {
     const assignment = await this.get(id, user, roles);

@@ -8,6 +8,7 @@ import { ErpContractService } from '../../../erp-contract.service';
 import { SaveContractDeliverySourceDto, SaveDeliveryFieldsDto } from './delivery-fields.dto';
 import { SubsystemAssociationService } from './subsystem-association.service';
 import { DeliveryPermissionService } from '../settings/delivery-permission.service';
+import { ProviderAssignmentService } from '../../../provider-assignment.service';
 import { eq } from 'drizzle-orm';
 import { ticket } from '../../database/schema';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
@@ -20,7 +21,7 @@ import { briefingFilesFor } from '../../../briefing-files.config';
 @Controller(['api/delivery-migrated/delivery', 'openapi/employee/delivery-migrated/delivery'])
 @NeedLogin()
 export class DeliveryFieldsController {
-  constructor(private readonly fields: DeliveryFieldsService, private readonly surveyApprovals: DeliverySurveyApprovalService, private readonly erpContracts: ErpContractService, private readonly associations: SubsystemAssociationService, private readonly permission: DeliveryPermissionService, @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
+  constructor(private readonly fields: DeliveryFieldsService, private readonly surveyApprovals: DeliverySurveyApprovalService, private readonly erpContracts: ErpContractService, private readonly associations: SubsystemAssociationService, private readonly permission: DeliveryPermissionService, private readonly providerAssignments: ProviderAssignmentService, @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
 
   @Get('tickets/:id/subsystem-association')
   association(@Param('id') id: string, @Req() req: Request, @Query() query: { search?: string; cursor?: string; pageSize?: string }) {
@@ -250,8 +251,7 @@ export class DeliveryFieldsController {
   @Put('tickets/:id/construction-provider')
   async transferConstruction(
     @Param('id') id: string,
-    @Body('staffId') staffId: string,
-    @Body('revision') revision: number,
+    @Body() body: unknown,
     @Req() req: Request,
   ) {
     const manages = !!req.userContext.roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
@@ -268,7 +268,12 @@ export class DeliveryFieldsController {
         throw new ForbiddenException('仅管理员或具备施工工单转派权限的人员可转派');
       }
     }
-    return this.fields.transferConstruction(id, String(staffId ?? ''), Number(revision), req.userContext.userId, req.userContext.roles ?? []);
+    return this.providerAssignments.assignFromBackend(
+      id,
+      body,
+      req.userContext.userId,
+      req.userContext.roles ?? [],
+    );
   }
 
   @Put('contracts/:id/source-fields')

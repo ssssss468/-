@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AutoComplete, Form, Input, Select, Button, DatePicker, Modal, Skeleton, Checkbox, message, Tabs } from 'antd';
+import { Alert, Form, Input, Select, Button, DatePicker, Modal, Skeleton, Checkbox, message, Tabs } from 'antd';
 import dayjs from 'dayjs';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
@@ -129,7 +129,6 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const [dict, setDict] = useState<LicenseOptionData | null>(null),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(false);
-  const [dictionaryRevision, setDictionaryRevision] = useState(0);
   const [approvalDefinition, setApprovalDefinition] = useState<LicenseApprovalDefinition | null>(null);
   const [approvalFieldsLoading, setApprovalFieldsLoading] = useState(false);
   const [approvalFieldsError, setApprovalFieldsError] = useState('');
@@ -150,6 +149,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const devEnvTest = environment === '测试环境';
   const show = licenseVisibility(apply, software, expiry, brand, devEnvTest);
   const showOpenPlatformSoftware = apply === 3 && devEnvTest;
+  const manualSoftwareSystem = apply === 3 && devEnvTest;
   const approvalSoftwareOptions = approvalDefinition?.fields.find(field => field.name === '软件类型')
     ?.options.map(option => option.text) ?? [];
   const allowedSoftwareNames = apply === 3 && devEnvTest && approvalSoftwareOptions.length
@@ -314,7 +314,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     setError('');
     http
       .post<{ data: LicenseOptionData }>('/api/delivery-migrated/software-licenses/options', {
-        apply_type: apply, refresh: dictionaryRevision > 0,
+        apply_type: apply, refresh: false,
       })
       .then((r) => {
         const data = r.data.data;
@@ -350,7 +350,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     return () => {
       cancelled = true;
     };
-  }, [apply, form, dictionaryRevision]);
+  }, [apply, form]);
 
   /** 切换申请类型：仅清理原类型专属字段，公共字段保留不动 */
   function changeApplyType(val: number) {
@@ -828,9 +828,10 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
           </Form.Item>
         )}
         {show.softwareSystem && <Form.Item name="software_system" label="软件系统" required
-          rules={[{ required: true, message: '所选子系统缺少软件系统，请先编辑子系统补齐' }]}>
+          rules={[{ required: true, message: manualSoftwareSystem ? '请选择软件系统' : '所选子系统缺少软件系统，请先编辑子系统补齐' }]}>
           <Select options={SOFTWARE_SYSTEM_OPTIONS.map(system => ({ label: system, value: system }))}
-            disabled loading={loading} placeholder="由所选子系统带出"
+            disabled={!manualSoftwareSystem || loading} loading={loading}
+            placeholder={manualSoftwareSystem ? '请选择' : '由所选子系统带出'}
             onChange={() => form.setFieldsValue({ software_type: undefined })} />
         </Form.Item>}
         {(show.software || showOpenPlatformSoftware) && <Form.Item name="software_type" label="软件类型" required
@@ -843,22 +844,6 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
         {show.cloud && select('cloudAccesstype', '云门禁类型', LICENSE_CLOUD_OPTIONS)}
         {show.seller && input('seller_user', '销售负责人', true, true)}
         {show.sellerTestEnv && input('seller_user', '销售负责人', false, true)}
-        {show.serviceCompany && apply === 2 && <div>
-          <Form.Item name="service_company" label="服务单位" required
-            rules={[
-              { required: true, whitespace: true, message: '请填写服务单位真实名称' },
-              { max: 200, message: '服务单位名称不得超过200字' },
-            ]}>
-            <AutoComplete options={(dict?.service_company ?? []).map(item => ({ value: item.name }))}
-              filterOption={(inputValue, option) => String(option?.value ?? '').toLowerCase().includes(inputValue.toLowerCase())}
-              placeholder="请填写服务单位真实名称" maxLength={200} />
-          </Form.Item>
-          {dict?.service_company_source?.status !== 'ready' && <p role="status" className="text-sm text-muted-foreground">
-            单位目录暂不可用，请填写真实单位全称。
-            <Button type="link" size="small" loading={loading}
-              onClick={() => setDictionaryRevision(value => value + 1)}>重试目录</Button>
-          </p>}
-        </div>}
         {show.parkCode && initialValues?.id && input('park_code', '车场编码', true)}
         {show.coopMode && select('project_cooperation_mode', '项目合作模式', LICENSE_COOP_MODE_OPTIONS)}
         {show.registration && select('resign_type', '注册类型', regTypeOptions, apply === 0)}

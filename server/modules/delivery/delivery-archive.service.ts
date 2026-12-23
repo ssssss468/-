@@ -82,24 +82,45 @@ export class DeliveryArchiveService {
         ],
       });
     }
-    const page = await this.base.search('contacts', ['姓名', '电话', '所属单位', '状态', '演示数据'], filter, undefined, 30);
-    const partyIds = [...new Set((page.items ?? []).flatMap((row: BaseRow) => ids(row.fields['所属单位'])))];
-    const parties = new Map((await this.base.batchGet('parties', partyIds)).map((row: BaseRow) => [
+    const page = await this.base.search('contacts', ['姓名', '电话', '所属单位', '项目联系关系', '状态', '演示数据'], filter, undefined, 30);
+    const rows = (page.items ?? []).filter((row: BaseRow) => this.isCurrent(row));
+    const relationIds = [...new Set(rows.flatMap((row: BaseRow) => ids(row.fields['项目联系关系'])))];
+    const relationParty = new Map<string, string>();
+    if (relationIds.length) {
+      const relations = await this.base.batchGet('contactRelations', relationIds);
+      for (const relation of relations) {
+        if (!relation.record_id || relation.fields['演示数据'] === true) continue;
+        if (text(relation.fields['关系确认状态']) === '停用') continue;
+        const partyId = ids(relation.fields['对接运营／使用方'])[0];
+        if (partyId) relationParty.set(relation.record_id, partyId);
+      }
+    }
+    const contactParty = new Map<string, string>();
+    for (const row of rows) {
+      const direct = ids(row.fields['所属单位'])[0];
+      if (direct) {
+        contactParty.set(row.record_id ?? '', direct);
+        continue;
+      }
+      const candidates = [...new Set(ids(row.fields['项目联系关系'])
+        .map(id => relationParty.get(id))
+        .filter((id): id is string => Boolean(id)))];
+      if (candidates.length === 1) contactParty.set(row.record_id ?? '', candidates[0]);
+    }
+    const parties = new Map((await this.base.batchGet('parties', [...contactParty.values()])).map((row: BaseRow) => [
       row.record_id ?? '',
       text(row.fields['主体名称']),
     ]));
-    return (page.items ?? [])
-      .filter((row: BaseRow) => this.isCurrent(row))
-      .map((row: BaseRow): ArchivePickerItem => {
-        const partyId = ids(row.fields['所属单位'])[0];
-        return {
-          id: row.record_id ?? '',
-          name: text(row.fields['姓名']),
-          phone: text(row.fields['电话']),
-          ...(partyId ? { partyId } : {}),
-          ...(partyId && parties.get(partyId) ? { organization: parties.get(partyId) } : {}),
-        };
-      });
+    return rows.map((row: BaseRow): ArchivePickerItem => {
+      const partyId = contactParty.get(row.record_id ?? '');
+      return {
+        id: row.record_id ?? '',
+        name: text(row.fields['姓名']),
+        phone: text(row.fields['电话']),
+        ...(partyId ? { partyId } : {}),
+        ...(partyId && parties.get(partyId) ? { organization: parties.get(partyId) } : {}),
+      };
+    });
   }
 
   private async findParty(name: string): Promise<ArchivePickerItem | undefined> {
