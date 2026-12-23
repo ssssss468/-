@@ -130,11 +130,13 @@ export default function ProjectAssociationPage() {
           missingFields?: string[];
           operatorRequired?: boolean;
           operatorInfo?: string | null;
+          serviceAddress?: string;
           canEditOperator?: boolean;
           externalDebugProviderMode?: boolean;
         }>(api + '/' + id)
       ).data,
     retry: false,
+    staleTime: 15_000,
     refetchOnWindowFocus: false,
   });
   useEffect(() => {
@@ -155,6 +157,7 @@ export default function ProjectAssociationPage() {
     enabled: !!(q.data?.canComplete || q.data?.canChange),
     retry: false,
     staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
   useEffect(() => {
     if (chosen.current || choice) return;
@@ -255,9 +258,12 @@ export default function ProjectAssociationPage() {
           projectManager: string;
         }>(api + '/' + id + '/ticket')
       ).data,
+    enabled: ticketInfoOpen,
     retry: false,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
-  const savedOperator = (q.data?.operatorInfo ?? detail.data?.operatorInfo ?? '').trim();
+  const savedOperator = (q.data?.operatorInfo ?? '').trim();
   const trimmedOperator = operatorInput.trim();
   const effectiveOperator = trimmedOperator || savedOperator;
   const operatorValid = effectiveOperator.length >= 1 && effectiveOperator.length <= 2000;
@@ -413,7 +419,7 @@ export default function ProjectAssociationPage() {
             <div aria-label="服务地址" className="rounded-lg border bg-muted/40 p-4">
               <p className="text-sm text-muted-foreground">服务地址</p>
               <p className="mt-1 break-words font-medium">
-                {detail.isLoading ? '正在读取服务地址…' : detail.data?.serviceAddress || '服务地址暂不可用'}
+                {q.data.serviceAddress || '服务地址暂不可用'}
               </p>
             </div>
             {(q.data.canComplete || hasProject) && (
@@ -553,7 +559,7 @@ export default function ProjectAssociationPage() {
                 )}
                 {projectEditable && creating === 'project' && (
                   <GridAssociationCreate key={`project-${id}`} ticketId={id!} revision={q.data.revision}
-                    kind="project" serviceAddress={detail.data?.serviceAddress}
+                    kind="project" serviceAddress={q.data.serviceAddress}
                     gridScoped={q.data.gridAssociation === true}
                     onCancel={() => setCreating(null)} onCreated={record => {
                       chosen.current = true;
@@ -683,7 +689,7 @@ export default function ProjectAssociationPage() {
           </Button>
         </CollapsibleTrigger>
         <CollapsibleContent className="space-y-3 border-t p-4">
-          {detail.isFetching ? <Skeleton className="h-64 w-full" /> : detail.isError ? (
+          {detail.isLoading ? <Skeleton className="h-64 w-full" /> : detail.isError ? (
             <div role="alert" className="space-y-2 rounded border p-4 text-sm">
               <p>工单详情加载失败：{getApiErrorMessage(detail.error)}</p>
               <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>重试读取整单信息</Button>

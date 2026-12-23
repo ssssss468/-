@@ -81,6 +81,8 @@ export default function SubsystemAssociationPanel({
       params: { pageSize: 100, ...(queryProjectId ? { projectRecordId: queryProjectId } : {}) },
     })).data,
     retry: false,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
   useEffect(() => {
     setPickerOpen(false);
@@ -132,13 +134,13 @@ export default function SubsystemAssociationPanel({
   const dirty = usingCurrentProject ? (selectedId !== savedId || countChanged) : effectiveSelection.length > 0;
   const editable = Boolean(doc?.canEdit) && !readOnly;
   const canCreate = Boolean(targetProjectRecordId);
-  const locked = !editable || disabled || query.isFetching || query.isError;
+  const locked = !editable || disabled || query.isLoading || query.isError;
   const triggerLabel = selectedId && selectedItem
     ? subsystemIdentity(selectedItem)
     : selectedId ? selectedId : '请选择子系统';
   const selectedKey = effectiveSelection.join('|');
   const candidateCount = items.length;
-  const loading = query.isLoading || query.isFetching;
+  const loading = query.isLoading;
   useEffect(() => {
     onSelectionChange?.({
       ids: selectedKey ? selectedKey.split('|') : [],
