@@ -25,16 +25,15 @@ export const DEBUGGING_STEPS = [['checkin','签到'],['service','调试服务'],
 export const DEBUGGING_TASKS = [['inspection','现场核查'],['training','客户培训'],['acceptance','客户评价']] as const;
 export type DebuggingTask = (typeof DEBUGGING_TASKS)[number][0];
 export function isParallelConstructionDebugging(currentNode:string|null|undefined,needConstruction:boolean|null|undefined,debugMode:string|null|undefined){return currentNode==='construction'&&!!needConstruction&&['onsite','remote'].includes(debugMode??'');}
-export type DebuggingOwnStatus='pending_subsystem'|'pending_debug_approval'|'pending_debugging'|'pending_customer_acceptance'|'pending_internal_acceptance'|'completed';
-export function debuggingOwnStatus(input:{state:{receiptAt?:string|null;customerAt?:string|null;reviewRequired?:boolean|null;reviewResult?:string|null};readiness?:{ready:boolean;status:string}|null;currentNode?:string|null;status?:string|null}):DebuggingOwnStatus{
- const {state,readiness,currentNode,status}=input;
+export type DebuggingOwnStatus='pending_debugging'|'pending_customer_acceptance'|'pending_internal_acceptance'|'completed';
+export function debuggingOwnStatus(input:{state:{receiptAt?:string|null;customerAt?:string|null;reviewRequired?:boolean|null;reviewResult?:string|null};currentNode?:string|null;status?:string|null}):DebuggingOwnStatus{
+ const {state,currentNode,status}=input;
  if(currentNode==='acceptance'||['completed','closed'].includes(status??''))return 'completed';
  if(state.receiptAt){
   if(state.reviewRequired&&state.reviewResult!=='approved')return 'pending_internal_acceptance';
   if(!state.customerAt)return 'pending_customer_acceptance';
   return 'completed';
  }
- if(readiness&&!readiness.ready&&(readiness.status==='pending_subsystem'||readiness.status==='pending_debug_approval'))return readiness.status;
  return 'pending_debugging';
 }
 export const debugFile = z.object({name:z.string().min(1).max(255),url:z.url().refine(v=>/^https?:\/\//i.test(v)),filePath:z.string().min(1).max(2000)}).strict();

@@ -112,8 +112,8 @@ export const TICKET_STATUSES = [
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
   pending_project: '待关联项目',
-  pending_subsystem: '待关联子系统',
-  pending_debug_approval: '待审批及编码回填',
+  pending_subsystem: '待调试',
+  pending_debug_approval: '待调试',
   pending_debugging: '待调试',
   pending_internal_acceptance: '待审核',
   completed: '已完成',
@@ -1101,8 +1101,7 @@ export const getTicketStatusLabel = (
       if (['pending_accept', 'accepted', 'appointed'].includes(status)) return '待施工';
     }
     if (currentNode === 'debugging') {
-      if (status === 'pending_dispatch') return '待关联子系统';
-      if (['pending_accept', 'accepted', 'appointed', 'in_progress'].includes(status))
+      if (['pending_dispatch', 'pending_subsystem', 'pending_debug_approval', 'pending_accept', 'accepted', 'appointed', 'in_progress'].includes(status))
         return '待调试';
       if (status === 'pending_customer_acceptance') return '待客户评价';
       if (status === 'pending_internal_acceptance' || status === 'pending_acceptance')

@@ -284,7 +284,6 @@ export class TicketSupportService {
         dispatchMode: row.dispatchMode,
         constructionExecution: row.constructionExecution,
         debugging,
-        debuggingReadiness: readiness ? { ready: readiness.ready, status: readiness.status } : null,
         acceptanceComplete: acceptanceComplete.has(row.id),
         acceptanceRequirement: acceptanceRequirementFor(row),
       };
