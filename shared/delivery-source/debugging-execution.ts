@@ -25,15 +25,24 @@ export const DEBUGGING_STEPS = [['checkin','签到'],['service','调试服务'],
 export const DEBUGGING_TASKS = [['inspection','现场核查'],['training','客户培训'],['acceptance','客户评价']] as const;
 export type DebuggingTask = (typeof DEBUGGING_TASKS)[number][0];
 export function isParallelConstructionDebugging(currentNode:string|null|undefined,needConstruction:boolean|null|undefined,debugMode:string|null|undefined){return currentNode==='construction'&&!!needConstruction&&['onsite','remote'].includes(debugMode??'');}
-export type DebuggingOwnStatus='pending_debugging'|'pending_customer_acceptance'|'pending_internal_acceptance'|'completed';
-export function debuggingOwnStatus(input:{state:{receiptAt?:string|null;customerAt?:string|null;reviewRequired?:boolean|null;reviewResult?:string|null};currentNode?:string|null;status?:string|null}):DebuggingOwnStatus{
+type DebuggingStartState={draft?:{values?:Record<string,unknown>|null;files?:Record<string,unknown[]|null>|null}|null;done?:readonly unknown[]|null;appointmentAt?:string|null;departedAt?:string|null;pendingDeparture?:unknown;returnPunch?:unknown;visits?:readonly unknown[]|null;submittedVisitCount?:number|null;started?:boolean};
+export function debuggingStarted(value:unknown):boolean{
+ if(!value||typeof value!=='object')return false;
+ const state=value as DebuggingStartState;
+ if(state.started||state.appointmentAt||state.departedAt||state.pendingDeparture||state.returnPunch)return true;
+ if((state.visits?.length??0)>0||(state.submittedVisitCount??0)>0)return true;
+ if(state.done?.some(task=>task!=='acceptance'))return true;
+ const draft=state.draft;
+ if(!draft)return false;
+ if(Object.values(draft.values??{}).some(value=>typeof value==='string'?value.trim()!=='':value!==null&&value!==undefined))return true;
+ return Object.values(draft.files??{}).some(files=>Array.isArray(files)&&files.length>0);
+}
+export type DebuggingOwnStatus='pending_debugging'|'in_progress'|'pending_customer_acceptance'|'completed';
+export function debuggingOwnStatus(input:{state:DebuggingStartState&{receiptAt?:string|null;customerAt?:string|null;reviewRequired?:boolean|null;reviewResult?:string|null};currentNode?:string|null;status?:string|null}):DebuggingOwnStatus{
  const {state,currentNode,status}=input;
  if(currentNode==='acceptance'||['completed','closed'].includes(status??''))return 'completed';
- if(state.receiptAt){
-  if(state.reviewRequired&&state.reviewResult!=='approved')return 'pending_internal_acceptance';
-  if(!state.customerAt)return 'pending_customer_acceptance';
-  return 'completed';
- }
+ if(state.receiptAt)return state.customerAt?'completed':'pending_customer_acceptance';
+ if(debuggingStarted(state))return 'in_progress';
  return 'pending_debugging';
 }
 export const debugFile = z.object({name:z.string().min(1).max(255),url:z.url().refine(v=>/^https?:\/\//i.test(v)),filePath:z.string().min(1).max(2000)}).strict();

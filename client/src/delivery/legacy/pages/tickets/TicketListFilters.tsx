@@ -73,8 +73,8 @@ export default function TicketListFilters({
     ],
     debugging: [
       'pending_debugging',
+      'in_progress',
       'pending_customer_acceptance',
-      'pending_internal_acceptance',
       'completed',
     ],
     acceptance: ['pending_acceptance', 'completed'],

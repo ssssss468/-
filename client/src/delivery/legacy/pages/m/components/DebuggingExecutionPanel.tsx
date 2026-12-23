@@ -316,7 +316,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
      history={visit.arrivalHistory} address={visit.address} />;
  };
  const progressNodes=progressNodesFor(requiresDebugging);
- const managerReview=readOnly&&!reviewAccess&&doc.debuggingStatus==='pending_internal_acceptance'&&<div className="space-y-2"><Textarea aria-label="审核意见或退回原因" value={note} onChange={e=>setNote(e.target.value)}/><Button disabled={mutation.isPending} onClick={()=>command({action:'review',approve:true,note})}>{mutation.isPending?'处理中…':'审核通过'}</Button><Button variant="outline" disabled={mutation.isPending||!note.trim()} onClick={()=>command({action:'review',approve:false,note})}>{mutation.isPending?'处理中…':'退回整改'}</Button></div>;
+ const managerReview=readOnly&&!reviewAccess&&!!state.receiptAt&&!!state.reviewRequired&&state.reviewResult!=='approved'&&<div className="space-y-2"><Textarea aria-label="审核意见或退回原因" value={note} onChange={e=>setNote(e.target.value)}/><Button disabled={mutation.isPending} onClick={()=>command({action:'review',approve:true,note})}>{mutation.isPending?'处理中…':'审核通过'}</Button><Button variant="outline" disabled={mutation.isPending||!note.trim()} onClick={()=>command({action:'review',approve:false,note})}>{mutation.isPending?'处理中…':'退回整改'}</Button></div>;
  return <section className="min-w-0 space-y-4 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
   <h3 className="font-semibold">调试执行情况</h3>
   {state.receiptAt ? <p className="text-sm text-emerald-700">调试回单已提交</p> :
