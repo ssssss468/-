@@ -100,7 +100,7 @@ function GridSubsystemCreate({ ticketId, revision, projectRecordId = '', onCreat
   return <SubsystemCreateDialog open onOpenChange={open => { if (!open) onCancel(); }}
     taskContext={{ ticketId, revision, projectId: projectRecordId }}
     onCreated={result => onCreated({
-      id: `base:${result.record.id}`, recordId: result.record.id, name: result.number, number: result.number,
+      id: `base:${result.record.id}`, recordId: result.record.id, name: result.record.name || result.number, number: result.number,
       softwareSystem: String(result.record.values['软件系统'] ?? ''),
       softwareType: String(result.record.values['软件类型'] ?? ''),
       parkcode: String(result.record.values['业务系统parkcode'] ?? '') || null,

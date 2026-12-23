@@ -7,7 +7,7 @@ const { SubsystemManageService } = require('../dist/server/modules/service-cente
 const { SubsystemNumberService, subsystemNumber } = require('../dist/server/modules/service-center/subsystem-number.service.js');
 const { createSubsystemSchema, updateSubsystemSchema } = require('../dist/shared/subsystem-management.js');
 const payload = (requestId = '00000000-0000-4000-8000-000000000001') => ({
-  requestId, projectId: 'recProject', name: '隔离子系统', softwareSystem: '停车收费系统', parkingSpaceCount: 100, channelCount: 2,
+  requestId, projectId: 'recProject', softwareSystem: '停车收费系统', parkingSpaceCount: 100, channelCount: 2,
   softwareType: 'ACMS', solution: '', note: '隔离资料',
 });
 const setup = () => {
@@ -24,7 +24,7 @@ test('实际创建服务保存正式档案、子系统名称、服务地址经�
   const result = await service.create(payload(), 'actor', '操作人');
   assert.match(result.number, /^SYS-\d{6}-000001$/);
   assert.equal(result.record.values['子系统编号'], result.number);
-  assert.equal(result.record.values['子系统名称'], '隔离子系统');
+  assert.equal(result.record.values['子系统名称'], '停车收费系统+ACMS');
   assert.equal(result.record.values['服务地址'], '隔离项目地址');
   assert.equal(result.record.values['经度'], 113.264);
   assert.equal(result.record.values['纬度'], 23.132);
@@ -35,7 +35,7 @@ test('实际创建服务保存正式档案、子系统名称、服务地址经�
   assert.deepEqual(result.record.labels['所属项目'], ['隔离项目']);
   const write = base.calls.find(call => call.operation === 'create').fields;
   assert.equal(write['实例核实状态'], '待核实');
-  assert.equal(write['子系统名称'], '隔离子系统');
+  assert.equal(write['子系统名称'], '停车收费系统+ACMS');
   assert.equal(write['服务地址'], '隔离项目地址');
   assert.equal(write['经度'], 113.264);
   assert.equal(write['纬度'], 23.132);
@@ -55,23 +55,25 @@ test('创建时允许手动编辑服务地址和经纬度，经纬度需成对�
   await assert.rejects(service.create({ ...payload('00000000-0000-4000-8000-000000000009'), longitude: 114.5, latitude: null }, 'actor'));
   assert.equal(base.calls.filter(call => call.operation === 'create').length, 1);
 });
-test('同项目同软件可多建，同次请求在新服务实例重试仍回同记录和编号', async () => {
+test('同项目同软件系统与类型只能建一个，同次请求在新服务实例重试仍回同记录和编号', async () => {
   const { service, base, numbers, database } = setup();
   const one = await service.create(payload(), 'actor');
   const again = await new SubsystemCreateService(base, numbers, database).create(payload(), 'actor');
   assert.equal(one.record.id, again.record.id);
   assert.equal(one.number, again.number);
   assert.equal(again.reused, true);
-  const two = await service.create(payload('00000000-0000-4000-8000-000000000002'), 'actor');
+  await assert.rejects(service.create(payload('00000000-0000-4000-8000-000000000002'), 'actor'), /同一项目下已存在/);
+  const two = await service.create({ ...payload('00000000-0000-4000-8000-000000000003'), softwareType: '智汇云' }, 'actor');
   assert.notEqual(one.number, two.number);
   assert.notEqual(one.record.id, two.record.id);
+  assert.equal(two.record.values['子系统名称'], '停车收费系统+智汇云');
   assert.equal(base.calls.filter(call => call.operation === 'create').length, 2);
 });
 test('并发新请求获得不同编号，同请求仅外部创建一次', async () => {
   const { service, base } = setup();
   const input = payload();
   const results = await Promise.all([service.create(input, 'actor'), service.create(input, 'actor'),
-    service.create(payload('00000000-0000-4000-8000-000000000002'), 'actor')]);
+    service.create({ ...payload('00000000-0000-4000-8000-000000000002'), softwareType: '智汇云' }, 'actor')]);
   assert.equal(results[0].number, results[1].number);
   assert.notEqual(results[0].number, results[2].number);
   assert.equal(base.calls.filter(call => call.operation === 'create').length, 2);
@@ -122,11 +124,11 @@ test('响应丢失后编号查回仍拒绝项目或软件归属改变，不伪�
     assert.equal(base.calls.filter(call => call.operation === 'create').length, 1);
   }
 });
-test('真实项目、名称、服务地址和软件组合在保存前校验，额外字段被拒', async () => {
+test('真实项目、服务地址和软件组合在保存前校验，额外字段与手填名称被拒', async () => {
   const { service, base } = setup();
   for (const patch of [
     { projectId: 'recMissing' }, { softwareSystem: '车位引导系统' }, { solution: ['出入口', '充电'] },
-    { name: '' }, { parkcode: '不收编码' }, { note: 'x'.repeat(2001) },
+    { name: '手工名称' }, { parkcode: '不收编码' }, { note: 'x'.repeat(2001) },
   ]) await assert.rejects(service.create({ ...payload(), ...patch }, 'actor'));
   assert.equal(base.calls.filter(call => call.operation === 'create').length, 0);
 });
@@ -139,10 +141,10 @@ test('编辑、变更项目和删除走 Base 正式档案并同步服务地址',
   const created = await service.create(payload(), 'actor', '操作人');
   const id = created.record.id;
   const updated = await manage.update(id, {
-    projectId: 'recProject', name: '改名子系统', address: '手改地址', longitude: 113.5, latitude: 23.5,
+    projectId: 'recProject', address: '手改地址', longitude: 113.5, latitude: 23.5,
     softwareSystem: '停车收费系统', parkingSpaceCount: 100, channelCount: 2, softwareType: '智汇云',
   });
-  assert.equal(updated.record.values['子系统名称'], '改名子系统');
+  assert.equal(updated.record.values['子系统名称'], '停车收费系统+智汇云');
   assert.equal(updated.record.values['服务地址'], '手改地址');
   assert.equal(updated.record.values['软件类型'], '智汇云');
   assert.equal(updated.record.values['经度'], 113.5);
@@ -152,13 +154,13 @@ test('编辑、变更项目和删除走 Base 正式档案并同步服务地址',
   assert.equal(changed.record.values['服务地址'], '新项目地址');
   assert.equal(changed.record.values['经度'], 114.1);
   assert.equal(changed.record.values['纬度'], 22.6);
-  assert.equal(changed.record.values['子系统名称'], '改名子系统');
+  assert.equal(changed.record.values['子系统名称'], '停车收费系统+智汇云');
   assert.deepEqual(await manage.remove(id), { success: true });
   assert.equal(base.calls.filter(call => call.operation === 'delete').length, 1);
   await assert.rejects(manage.update(id, {
-    projectId: 'recProject', name: '改名', address: '', longitude: null, latitude: null,
+    projectId: 'recProject', address: '', longitude: null, latitude: null,
     softwareSystem: '停车收费系统', parkingSpaceCount: 100, channelCount: 2, softwareType: '不存在',
-  }), /软件类型/);
+  }), /不存在或不可编辑|软件类型/);
 });
 test('被工单或授权申请引用的子系统不能删除', async () => {
   const { service, manage, base, database } = setup();

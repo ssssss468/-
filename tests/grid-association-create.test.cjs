@@ -158,7 +158,7 @@ function fixture(linked = false) {
 const projectBody = { requestId: '00000000-0000-4000-8000-000000000001', revision: 2,
   values: { 项目名称: '新项目', 详细地址: '广东省佛山市禅城区真实地址', 接单责任归属: '我方网格负责' } };
 const subsystemBody = { requestId: '00000000-0000-4000-8000-000000000002', revision: 2,
-  projectId: 'recProject', name: '新子系统', softwareSystem: '停车收费系统', softwareType: 'ACMS', solution: '', note: '' };
+  projectId: 'recProject', softwareSystem: '停车收费系统', softwareType: 'ACMS', solution: '', note: '' };
 
 test('正式项目创建写正式表并回读，不推进工单', async () => {
   const env = fixture(), before = structuredClone(env.row);
@@ -209,7 +209,7 @@ test('子系统创建正式Base并留空ParkCode和授权时间', async () => {
   assert.equal(saved.id, 'base:recCreated1'); assert.equal(saved.parkcode, null);
   const written = env.writes[0].data.records[0].fields;
   assert.deepEqual(written['所属项目'], ['recProject']); assert.equal(written['实例核实状态'], '待核实');
-  assert.equal(written['子系统名称'], '新子系统');
+  assert.equal(written['子系统名称'], '停车收费系统+ACMS');
   assert.equal(written['业务系统名称'], undefined);
   assert.equal(written['业务系统parkcode'], undefined); assert.equal(written['授权有效期'], undefined);
   assert.ok(env.writes[0].url.includes('tbloAMJfYOKuXrxI'));

@@ -31,7 +31,8 @@ const CURRENT_LABEL = (status, currentNode) => {
   if (currentNode === 'debugging') {
     if (status === 'pending_dispatch') return '待关联子系统';
     if (['pending_accept', 'accepted', 'appointed', 'in_progress'].includes(status)) return '待调试';
-    if (status === 'pending_acceptance') return '待内部验收';
+    if (status === 'pending_customer_acceptance') return '待客户评价';
+    if (status === 'pending_acceptance' || status === 'pending_internal_acceptance') return '待审核';
   }
   if (status === 'completed') return '已完成';
   return api.TICKET_STATUS_LABELS[status] ?? status;

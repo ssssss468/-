@@ -1,38 +1,196 @@
 import {baseContractDebugMode} from '@shared/delivery-source/debug-mode';
 import {Inject, Injectable, ServiceUnavailableException} from '@nestjs/common';
 import {DRIZZLE_DATABASE, type PostgresJsDatabase} from '@lark-apaas/fullstack-nestjs-core';
-import {eq, sql, and, like, notInArray, count} from 'drizzle-orm';
+import {eq, sql, and, like, notInArray, count, inArray} from 'drizzle-orm';
 import {createHash} from 'node:crypto';
 import {DeliveryBaseReader} from './base-reader.service';
 import {ids, text, type BaseRow} from '../service-center/base-value';
 import {staff, serviceProject, serviceGrid, serviceProvider, contract} from './legacy/database/schema';
 import { normalizeEmployeePhone } from '../employee-auth/employee-session';
+
+type DirectoryKey = 'projects'|'staff'|'grids'|'providers'|'contracts'|'providerArchive'|'providerContacts';
+type ExternalProvider = {key:string; id:string; name:string};
+type ExternalContact = {
+  recordId:string;
+  name:string;
+  phone:string;
+  userId:string;
+  provider:ExternalProvider|null;
+  roleEnabled:boolean;
+};
+type StaffRow = typeof staff.$inferSelect;
+
 const uuid = (kind: string, id: string) => {const h=createHash('sha256').update('delivery:'+kind+':'+id).digest('hex');return h.slice(0,8)+'-'+h.slice(8,12)+'-4'+h.slice(13,16)+'-8'+h.slice(17,20)+'-'+h.slice(20,32)};
 const excluded = (column: string) => sql`excluded.${sql.identifier(column)}`;
 const chunks = <T>(items: T[]) => Array.from({length: Math.ceil(items.length / 1000)}, (_, i) => items.slice(i * 1000, (i + 1) * 1000));
+const EXTERNAL_DIRECTORY_TTL = 10000;
+const IDENTITY_SYNC_TTL = 10000;
+
 @Injectable()
 export class DeliveryDirectoryService {
   private at=0;
   private pending: Promise<unknown>|null=null;
   private readonly identityAt=new Map<string,number>();
   private readonly identityPending=new Map<string,Promise<void>>();
+  private externalContactsCache: {expiresAt:number; contacts:ExternalContact[]}|null=null;
+  private externalContactsPending: Promise<ExternalContact[]>|null=null;
   private failure: string|null=null;
   private counts: Record<string, number>={};
   constructor(private readonly base: DeliveryBaseReader, @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
+
+  private async externalDirectoryRows(key: DirectoryKey, fields: string[]) {
+    const rows: BaseRow[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await this.base.search(key, fields, undefined, cursor, 500);
+      rows.push(...(page.items ?? []));
+      const next = page.has_more ? page.page_token : undefined;
+      if (next && next === cursor) throw new ServiceUnavailableException('施工管理系统人员分页异常');
+      cursor = next;
+    } while (cursor);
+    return rows;
+  }
+
+  private async externalDirectory(): Promise<ExternalContact[]> {
+    if (this.externalContactsCache && this.externalContactsCache.expiresAt > Date.now())
+      return this.externalContactsCache.contacts;
+    if (this.externalContactsPending) return this.externalContactsPending;
+    const pending = (async () => {
+      const [providerRows, contactRows] = await Promise.all([
+        this.externalDirectoryRows('providerArchive', ['服务商名称', '服务商ID', '准入状态']),
+        this.externalDirectoryRows('providerContacts', ['姓名', '服务商ID', '角色状态', '飞书用户ID', '手机号']),
+      ]);
+      const providers = new Map<string, ExternalProvider>();
+      for (const row of providerRows) {
+        const key = text(row.fields['服务商ID']).trim() || row.record_id || '';
+        const name = text(row.fields['服务商名称']).trim();
+        if (!key || !name || text(row.fields['准入状态']).trim() !== '通过') continue;
+        providers.set(key, { key, id: uuid('providers', key), name });
+      }
+      const contacts: ExternalContact[] = [];
+      for (const row of contactRows) {
+        const recordId = row.record_id || '';
+        if (!recordId) continue;
+        const providerKey = text(row.fields['服务商ID']).trim();
+        contacts.push({
+          recordId,
+          name: text(row.fields['姓名']).trim(),
+          phone: text(row.fields['手机号']).trim(),
+          userId: text(row.fields['飞书用户ID']).trim(),
+          provider: providers.get(providerKey) ?? null,
+          roleEnabled: text(row.fields['角色状态']).trim() === '启用',
+        });
+      }
+      this.externalContactsCache = { expiresAt: Date.now() + EXTERNAL_DIRECTORY_TTL, contacts };
+      return contacts;
+    })().finally(() => { this.externalContactsPending = null; });
+    this.externalContactsPending = pending;
+    return pending;
+  }
+
+  private async ensureExternalProvider(provider: ExternalProvider) {
+    await this.db.insert(serviceProvider).values({
+      id: provider.id, providerNo: 'BASE-' + provider.key,
+      name: provider.name, providerType: 'external',
+    }).onConflictDoUpdate({
+      target: serviceProvider.id,
+      set: { name: provider.name, updatedAt: new Date() },
+    });
+  }
+
+  private async saveExternalContact(contact: ExternalContact, existingId?: string, userId?: string | null) {
+    if (!contact.provider) throw new ServiceUnavailableException('施工管理系统联系人所属服务商未准入');
+    await this.ensureExternalProvider(contact.provider);
+    const targetId = existingId ?? uuid('staff', contact.recordId);
+    let [existing] = await this.db.select().from(staff).where(eq(staff.id, targetId)).limit(1);
+    if (!existing && !existingId) {
+      const [byNo] = await this.db.select().from(staff)
+        .where(eq(staff.staffNo, 'BASE-' + contact.recordId)).limit(1);
+      existing = byNo;
+    }
+    const phone = contact.phone || existing?.phone || '-';
+    const values = {
+      name: contact.name,
+      phone,
+      staffType: 'provider_engineer',
+      providerId: contact.provider.id,
+      status: 'active',
+      platformUserId: userId ?? null,
+      staffSource: 'construction_management',
+      updatedAt: new Date(),
+    };
+    if (existing) {
+      await this.db.update(staff).set(values).where(eq(staff.id, existing.id));
+      return existing.id;
+    }
+    await this.db.insert(staff).values({
+      id: targetId,
+      staffNo: 'BASE-' + contact.recordId,
+      ...values,
+    });
+    return targetId;
+  }
+
+  private async boundStaff(userId: string): Promise<StaffRow | undefined> {
+    const [row] = await this.db.select().from(staff).where(eq(staff.platformUserId, userId)).limit(1);
+    return row;
+  }
+
+  private async syncExternalIdentity(userId: string, bound?: StaffRow) {
+    const current = bound ?? await this.boundStaff(userId);
+    if (current?.staffSource === 'internal') return;
+    const contacts = await this.externalDirectory();
+    const active = contacts.filter(contact =>
+      contact.userId === userId && contact.provider && contact.roleEnabled && contact.name);
+    if (!active.length) {
+      if (current?.staffSource === 'construction_management' && current.status !== 'disabled') {
+        await this.db.update(staff).set({ status: 'disabled', updatedAt: new Date() })
+          .where(eq(staff.id, current.id));
+      }
+      return;
+    }
+    const existingId = current?.staffSource === 'construction_management' ? current.id : undefined;
+    await this.saveExternalContact(active[0], existingId, userId);
+  }
+
   async loginStaff(phone: string) {
     const candidates = await this.db.select().from(staff).where(sql`
       regexp_replace(${staff.phone}, '[[:space:]()+-]', '', 'g') IN (${phone}, ${'86' + phone}, ${'0086' + phone})
-    `).limit(21);
-    if (!candidates.length || candidates.length > 20) return null;
-    const recordIds = candidates.flatMap(person => person.staffNo.startsWith('BASE-') ? [person.staffNo.slice(5)] : []);
-    if (!recordIds.length) return null;
-    const rows = await this.base.batchGet('staff', recordIds);
-    const matches = rows.map(row => this.person(row)).filter(person =>
-      person.status === 'active' && normalizeEmployeePhone(person.phone) === phone);
-    if (matches.length !== 1) return null;
-    await this.people(rows);
-    return (await this.db.select().from(staff).where(and(eq(staff.id, matches[0].id!), eq(staff.status, 'active'))).limit(1))[0] ?? null;
+    `).limit(50);
+    const normalized = candidates.filter(person => normalizeEmployeePhone(person.phone) === phone);
+    const internal = normalized.filter(person => person.staffSource === 'internal');
+    if (internal.length) {
+      const active = internal.filter(person => person.status === 'active');
+      return active.length === 1 ? active[0] : null;
+    }
+    const contacts = await this.externalDirectory();
+    const contact = contacts.find(item =>
+      item.provider && item.roleEnabled && item.name &&
+      item.phone && normalizeEmployeePhone(item.phone) === phone);
+    if (!contact) {
+      const stale = normalized.filter(person =>
+        person.staffSource === 'construction_management' && person.status === 'active');
+      if (stale.length) {
+        await this.db.update(staff).set({ status: 'disabled', updatedAt: new Date() })
+          .where(inArray(staff.id, stale.map(person => person.id)));
+      }
+      return null;
+    }
+    if (contact.userId) {
+      const bound = await this.boundStaff(contact.userId);
+      if (bound?.staffSource === 'internal')
+        return bound.status === 'active' && normalizeEmployeePhone(bound.phone) === phone ? bound : null;
+      if (bound) {
+        const id = await this.saveExternalContact(contact, bound.id, contact.userId);
+        const [saved] = await this.db.select().from(staff).where(eq(staff.id, id)).limit(1);
+        return saved?.status === 'active' ? saved : null;
+      }
+    }
+    const id = await this.saveExternalContact(contact, undefined, contact.userId || null);
+    const [saved] = await this.db.select().from(staff).where(eq(staff.id, id)).limit(1);
+    return saved?.status === 'active' ? saved : null;
   }
+
   private async all(key:'projects'|'staff'|'grids'|'providers'|'contracts', _name:string) {
     const rows:BaseRow[]=[];let cursor:string|undefined;
     do {const page=await this.base.search(key,[],undefined,cursor,500);rows.push(...(page.items??[]));const next=page.has_more?page.page_token:undefined;if(next&&next===cursor)throw new ServiceUnavailableException('基础资料分页异常');cursor=next;}while(cursor);
@@ -40,10 +198,10 @@ export class DeliveryDirectoryService {
   }
   private person(row: BaseRow): typeof staff.$inferInsert {
     const f=row.fields, provider=ids(f['所属服务商'])[0], active=text(f['状态'])==='在岗', user=text(f['妙搭用户ID']);
-    return {id:uuid('staff',row.record_id!),staffNo:'BASE-'+row.record_id,name:text(f['姓名']),phone:text(f['对外服务电话'])||text(f['电话']),staffType:text(f['人员类型'])==='外部'?'provider_engineer':text(f['人员类型'])==='内部'?'internal_engineer':'unknown',providerId:provider?uuid('providers',provider):null,status:active?'active':'disabled',platformUserId:active&&user?user:null,department:text(f['所属部门'])};
+    return {id:uuid('staff',row.record_id!),staffNo:'BASE-'+row.record_id,name:text(f['姓名']),phone:text(f['对外服务电话'])||text(f['电话']),staffType:text(f['人员类型'])==='外部'?'provider_engineer':text(f['人员类型'])==='内部'?'internal_engineer':'unknown',providerId:provider?uuid('providers',provider):null,status:active?'active':'disabled',platformUserId:active&&user?user:null,department:text(f['所属部门']),staffSource:'internal'};
   }
   async syncStaffRecords(rows: BaseRow[], database: PostgresJsDatabase = this.db) {
-    for (const part of chunks(rows.map(r=>this.person(r)))) await database.insert(staff).values(part).onConflictDoUpdate({target:staff.id,set:{name:excluded('name'),phone:excluded('phone'),staffType:excluded('staff_type'),status:excluded('status'),platformUserId:excluded('platform_user_id'),providerId:excluded('provider_id'),department:excluded('department'),updatedAt:new Date()}});
+    for (const part of chunks(rows.map(r=>this.person(r)))) await database.insert(staff).values(part).onConflictDoUpdate({target:staff.id,set:{name:excluded('name'),phone:excluded('phone'),staffType:excluded('staff_type'),status:excluded('status'),platformUserId:excluded('platform_user_id'),providerId:excluded('provider_id'),department:excluded('department'),staffSource:excluded('staff_source'),updatedAt:new Date()}});
   }
   private people(rows: BaseRow[]) { return this.syncStaffRecords(rows); }
   private gridAt=0;
@@ -80,7 +238,7 @@ export class DeliveryDirectoryService {
   }
   async syncIdentity(userId:string) {
     const syncedAt=this.identityAt.get(userId);
-    if(syncedAt&&Date.now()-syncedAt<300000)return;
+    if(syncedAt&&Date.now()-syncedAt<IDENTITY_SYNC_TTL)return;
     const pending=this.identityPending.get(userId);
     if(pending)return pending;
     const promise=this.syncIdentityUncached(userId).then(()=>{
@@ -91,14 +249,21 @@ export class DeliveryDirectoryService {
     return promise;
   }
   private async syncIdentityUncached(userId:string) {
-    const [known]=await this.db.select({id:staff.id}).from(staff)
-      .where(and(eq(staff.platformUserId,userId),eq(staff.status,'active'))).limit(1);
-    if(known)return;
+    const bound = await this.boundStaff(userId);
+    if (bound?.staffSource === 'internal') return;
     const page=await this.base.search('staff',['姓名'],{conjunction:'and',conditions:[{field_name:'妙搭用户ID',operator:'is',value:[userId]}]},undefined,2);
     if(page.has_more||(page.items?.length??0)>1)throw new ServiceUnavailableException('登录账号对应多个服务人员，请核查基础资料');
-    if(!page.items?.length){await this.db.update(staff).set({status:'disabled',platformUserId:null}).where(eq(staff.platformUserId,userId));return;}
-    const rows=await this.base.batchGet('staff',[page.items[0].record_id!]);
-    if(rows[0])await this.people(rows);else await this.db.update(staff).set({status:'disabled',platformUserId:null}).where(eq(staff.platformUserId,userId));
+    if(page.items?.length){
+      const rows=await this.base.batchGet('staff',[page.items[0].record_id!]);
+      if(rows[0]){
+        if(bound){
+          await this.db.update(staff).set({platformUserId:null,status:'disabled',updatedAt:new Date()}).where(eq(staff.id,bound.id));
+        }
+        await this.people(rows);
+        return;
+      }
+    }
+    await this.syncExternalIdentity(userId, bound);
   }
   async ensure() {
     if(this.pending)return this.pending;

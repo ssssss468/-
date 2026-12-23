@@ -23,8 +23,8 @@ export async function canCreateDeliveryTicket(
   const userId = actor.userContext?.userId ?? '';
   const staffId = await permission.resolveStaffIdByUserId(userId);
   if (!staffId) return false;
-  const staffType = await permission.staffType(staffId);
-  return staffType !== null && INTERNAL_STAFF_TYPES.has(staffType);
+  const staffSource = await permission.staffSource(staffId);
+  return staffSource !== null && staffSource !== 'construction_management';
 }
 
 export async function assertCanCreateDeliveryTicket(

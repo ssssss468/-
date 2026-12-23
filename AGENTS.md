@@ -97,7 +97,7 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 
 2026-12-22 补充：关联项目页（/delivery/associate/:id）项目下拉统一按本人负责网格过滤（serviceGrid 的 staffId/backupStaffId/本人 gridId，网格编号 BASE-rec 映射 Base 项目档案「所属服务网格」；管理员 aiservice_admin 不限；本人无可识别网格时回退本单服务地址网格），网格准备期与非网格待关联流程一致，complete/change 提交也按同一范围校验。服务地址与项目详细地址匹配改为规范化（忽略空白/标点/大小写）后相等或互相包含（较短方 ≥4 字）：唯一匹配自动选中、多个匹配展示「关联项目建议」列表，所有流程均返回 suggestions/uniqueMatch。关联页「新建项目」弹窗字段与项目列表新建项目一致（项目名称、详细地址并防抖调 /project-association/:id/resolve-project-address 显示省市区与网格、售后责任归属总部/经销商单选、项目指定接单人/经销商与售后接单负责人、备注），地址识别不在本人负责网格内不可提交；创建成功回填并自动选中新项目。
 
-2026-12-22 补充：H5「我的工单」调试任务状态与任务状态下拉统一为图二调试状态集合（待关联子系统、待审批及编码回填、待调试、待客户验收、待内部验收、已完成）：shared/delivery-source/mobile-task-progress.ts 移除筛选下拉的「待施工完成后办理」；新增 debuggingTaskProgress 供 mobile-work.tasks.ts 使用，并行施工阶段的调试任务不再显示「可与施工并行办理」，改为按 readiness 覆盖后的实际状态显示（无匹配状态时回退「待调试」）。调试执行面板施工阶段就绪提示的「待施工完成后办理」仍保留（debug-readiness.service 非并行分支）。
+2026-12-22 补充：H5「我的工单」调试任务状态与任务状态下拉统一为图二调试状态集合（待关联子系统、待审批及编码回填、待调试、待客户评价、待审核、已完成）：shared/delivery-source/mobile-task-progress.ts 移除筛选下拉的「待施工完成后办理」；新增 debuggingTaskProgress 供 mobile-work.tasks.ts 使用，并行施工阶段的调试任务不再显示「可与施工并行办理」，改为按 readiness 覆盖后的实际状态显示（无匹配状态时回退「待调试」）。调试执行面板施工阶段就绪提示的「待施工完成后办理」仍保留（debug-readiness.service 非并行分支）。
 
 2026-12-22 补充：编辑工单改为按角色/权限字段级可编辑（shared/delivery-source/ticket-edit-permissions.ts 的 editableDeliveryFields）。GET tickets/:id/fields 返回当前操作人 editableFields；PUT tickets/:id/fields 不再用管理员角色硬门禁，改为逐字段校验（无权字段返回 403），管理角色（aiservice_admin/delivery_manager）可编辑全部字段，施工组/调试主管/调试人员按权限点位、项目负责人/当前施工/调试/协助调试人员按工单关系开放对应字段（服务等级、预期施工时间、施工清单链接、服务地址、项目负责人、运营/使用方、现场联系人及联系方式、施工/调试/协助调试服务商）；终态工单仅管理员可改。编辑面板按 editableFields 渲染可编辑控件，无可编辑字段时只读并提示；项目负责人不再允许手动编辑（已从 DELIVERY_EDITABLE_FIELDS 移除，编辑面板只读展示并提示「根据服务地址自动匹配」，后端非地址变更改动 projectManagerStaffId 返回 400），仅随服务地址变更按网格自动匹配覆盖；运营/使用方在通用保存中按权限可改（无权限仍保留原值）。
 
@@ -135,7 +135,7 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 
 2026-12-23 补充：软件授权申请移除「服务单位」字段（表单、shared 校验、licenseVisibility.serviceCompany、选项刷新）；审批表单构建时「服务单位」即使审批定义标必填也不再因空值拦截提交（REMOVED_FORM_FIELDS）；「业务员」「ERP订单明细」在 LICENSE_APPROVAL_HIDDEN_FIELDS 中隐藏不展示（ERP订单明细为审批必填但申请页不填，同样在 REMOVED_FORM_FIELDS 豁免空值拦截）。「软件系统」显示规则：平台功能申请（apply=2）非测试环境也显示；开放平台接口申请（apply=3）测试环境手动选择软件系统（必填提示「请选择软件系统」），正式环境仍由子系统带出且只读。申请详情页不再读取审批定义/展示历史审批字段、流转意见、申请人部门，并删除未使用的 DebuggingReadinessNotice 组件。
 
-2026-12-23 补充：交付工单节点状态统一（shared/delivery-source/node-status.ts 的 deliveryNodeStatuses）：固定施工/调试/验收三行；施工行取施工自身状态（无需施工/待派单/待施工/施工中/待施工客户评价/待审核/已完成/已取消），调试行按 debuggingOwnStatus 调试自身状态（与施工状态分开，不受施工影响：待关联子系统/待审批及编码回填/待调试/待客户验收/待内部验收/已完成；无需调试/已取消），验收行仅待验收/已完成；TicketSupportService.nodeStatusesFor 批量查调试执行快照、验收任务 job（sysParam delivery-acceptance-task:）与 readiness，填充 TicketItem.nodeStatuses。PC 交付工单列表把「当前节点」「节点状态」两列合并为【当前节点和状态】，每节点换行显示「施工-待派单 / 调试-待调试 / 验收-待验收」；H5 mobileTasks 的施工/调试/验收任务进度取同一份 nodeStatuses，H5 与 PC 状态一致。无需施工、无需调试、无需验收的节点不在 PC 列表【当前节点和状态】列展示（验收要求为 none 时验收状态为「无需验收」并隐藏；shared/delivery-source/node-status.ts 的 visibleDeliveryNodeStatuses）。
+2026-12-23 补充：交付工单节点状态统一（shared/delivery-source/node-status.ts 的 deliveryNodeStatuses）：固定施工/调试/验收三行；施工行取施工自身状态（无需施工/待派单/待施工/施工中/待施工客户评价/待审核/已完成/已取消），调试行按 debuggingOwnStatus 调试自身状态（与施工状态分开，不受施工影响：待关联子系统/待审批及编码回填/待调试/待客户评价/待审核/已完成；无需调试/已取消），验收行仅待验收/已完成；TicketSupportService.nodeStatusesFor 批量查调试执行快照、验收任务 job（sysParam delivery-acceptance-task:）与 readiness，填充 TicketItem.nodeStatuses。PC 交付工单列表把「当前节点」「节点状态」两列合并为【当前节点和状态】，每节点换行显示「施工-待派单 / 调试-待调试 / 验收-待验收」；H5 mobileTasks 的施工/调试/验收任务进度取同一份 nodeStatuses，H5 与 PC 状态一致。无需施工、无需调试、无需验收的节点不在 PC 列表【当前节点和状态】列展示（验收要求为 none 时验收状态为「无需验收」并隐藏；shared/delivery-source/node-status.ts 的 visibleDeliveryNodeStatuses）。
 
 2026-12-23 补充：软件授权申请表单「子系统」下拉底部内嵌「创建子系统」入口（弹窗复用 SubsystemCreateDialog，预选当前关联项目并带出服务地址），创建后自动回填子系统列表并选中；SubsystemCreateDialog 支持 initialProject 传入初始关联项目（Base 项目档案 record_id）。
 
@@ -145,4 +145,8 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 
 2026-12-23 补充：关联项目页工单信息、服务商确认/调试转派工单详情弹窗与 PC 工单详情统一：服务商信息区块展示施工/调试服务商、施工清单、施工交底资料、调试交底资料（按施工/调试要求显隐），资料与子系统区块不再重复展示这些字段；H5 我的工单保持同一结构。
 
-2026-12-23 补充：施工派单选项性能优化：ProviderContactDirectoryService 对服务商档案/联系人/员工 Base 目录使用 TtlCache（120s）并在启动预热，选项接口轻量授权且支持 pageSize（上限 200）；施工派单页一次分页拉取完整选项并预取，输入搜索改为本地过滤，不再逐字请求后端。
+2026-12-23 补充：施工派单选项性能优化：ProviderContactDirectoryService 对服务商档案/联系人/员工 Base 目录使用 TtlCache（10s，确保施工管理系统联系人变更尽快生效）并在启动预热，选项接口轻量授权且支持 pageSize（上限 200）；施工派单页一次分页拉取完整选项并预取，输入搜索改为本地过滤，不再逐字请求后端。
+
+2026-12-23 补充：子系统名称自动取「软件系统+软件类型」，创建/编辑弹窗不再手填名称；同一项目下「软件系统+软件类型」组合唯一，创建、编辑、变更项目均校验重复；子系统下拉选项与关联触发器展示子系统名称。
+
+2026-12-23 补充：人员档案与施工管理系统统一维护外部人员：`dly_staff` 新增 `staff_source`（`internal`/`construction_management`）；施工管理系统（服务商档案/服务商联系人）为外部人员唯一最新来源，派单选择、H5 平台登录与手机号验证码登录时按施工管理系统最新联系人（服务商准入通过且角色启用）同步或停用外部档案；同一账号同时存在内部档案与外部联系人身份时内部优先（派单候选人映射到内部人员档案、登录和身份解析走内部档案）；后台人员档案对施工管理系统来源人员只读展示，禁止本地编辑；创建交付工单与 H5 工单详情/按钮的内外部判定按 `staff_source` 而非 `staff_type`。

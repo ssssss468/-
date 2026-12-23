@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getApiErrorMessage } from '@/lib/api-error';
-import { subsystemIdentity } from '@shared/subsystem-display';
+import { subsystemIdentity, subsystemOptionLabel } from '@shared/subsystem-display';
 import { subsystemCountRules } from '@shared/subsystem-management';
 import type { GridCreatedRecord } from '@shared/grid-association-create';
 import type { SubsystemAssociationDocument, AssociationSubsystem } from './subsystem-association-contract';
@@ -31,7 +31,7 @@ export interface SubsystemSelectionState {
 function createdItem(record: GridCreatedRecord): AssociationSubsystem {
   return {
     id: record.id,
-    name: record.number || record.name,
+    name: record.name || record.number || '',
     number: record.number,
     softwareSystem: record.softwareSystem || '',
     systemSoftware: record.softwareType || '',
@@ -137,7 +137,7 @@ export default function SubsystemAssociationPanel({
   const canCreate = Boolean(createProjectRecordId);
   const locked = !editable || disabled || query.isLoading || query.isError;
   const triggerLabel = selectedId && selectedItem
-    ? subsystemIdentity(selectedItem)
+    ? subsystemOptionLabel(selectedItem)
     : selectedId ? selectedId : '请选择子系统';
   const selectedKey = effectiveSelection.join('|');
   const candidateCount = items.length;
@@ -271,7 +271,8 @@ export default function SubsystemAssociationPanel({
                           disabled={disabledItem}
                         />
                         <label htmlFor={inputId} className={`min-w-0 flex-1 space-y-0.5 ${disabledItem ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
-                          <span className="block text-sm font-medium [overflow-wrap:anywhere]">{subsystemIdentity(item)}</span>
+                          <span className="block text-sm font-medium [overflow-wrap:anywhere]">{subsystemOptionLabel(item)}</span>
+                          <span className="block text-xs text-muted-foreground">子系统编号：{subsystemIdentity(item)}</span>
                           <span className="block text-xs text-muted-foreground">ParkCode：{item.parkcode || '未取得'}</span>
                           {item.parkingSpaceCount != null && (
                             <span className="block text-xs text-muted-foreground">车位数：{item.parkingSpaceCount}</span>

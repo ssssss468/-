@@ -22,7 +22,6 @@ import {
   DISPATCH_REASON_LABELS,
   FAULT_REASON_LABELS,
   SURVEY_CONCLUSION_LABELS,
-  TICKET_STATUS_LABELS,
   TICKET_TYPE_LABELS,
   getTicketStatusLabel,
   type DeliveryNode,
@@ -1087,7 +1086,7 @@ export class TicketFlowService {
     const row = await this.support.getTicketOrThrow(id);
     if (row.status === 'closed' || row.status === 'cancelled') {
       throw new BadRequestException(
-        `工单当前状态为「${TICKET_STATUS_LABELS[row.status as TicketStatus] ?? row.status}」，不允许作废`,
+        `工单当前状态为「${getTicketStatusLabel(row.status, (row.ticketType ?? 'delivery') as TicketType, (row.currentNode ?? null) as DeliveryNode | null)}」，不允许作废`,
       );
     }
 
@@ -1136,7 +1135,7 @@ export class TicketFlowService {
   private assertStatus(row: TicketRow, allowed: TicketStatus[], action: string): void {
     const current = row.status as TicketStatus;
     if (!allowed.includes(current)) {
-      const label = TICKET_STATUS_LABELS[current] ?? row.status;
+      const label = getTicketStatusLabel(current, (row.ticketType ?? 'delivery') as TicketType, (row.currentNode ?? null) as DeliveryNode | null);
       throw new BadRequestException(`工单当前状态为「${label}」，不允许${action}`);
     }
   }

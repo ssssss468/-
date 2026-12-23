@@ -121,7 +121,7 @@ const template={submitterAccount:'隔离客户',submitterPhone:'13800000000',sub
   assert.equal(test.row.currentNode,'construction');assert.equal(test.row.status,'pending_customer_acceptance');assert.equal(test.row.constructionExecution.completedAt,null);
   const token=test.row.constructionExecution.customerToken;assert.match(token,/^[a-f0-9]{64}$/);
   const view=await test.service.customerView(test.row.id,token);assert.equal(view.ready,true);assert.equal(view.includesAcceptance,before.customerIncludesAcceptance);
-  const response=await test.service.confirmCustomer(test.row.id,token,before.customerIncludesAcceptance?template:{comment:'施工服务已确认',acceptanceResult:'不应混入评价'});
+  const response=await test.service.confirmCustomer(test.row.id,token,before.customerIncludesAcceptance?template:{comment:'施工服务已确认',acceptanceResult:'不应混入评价',qualityRating:5,serviceRating:5,efficiencyRating:4});
   assert(response.receivedAt);assert.equal(test.row.constructionExecution.completedAt,response.receivedAt);
   assert.equal(response.evaluation.comment,before.customerIncludesAcceptance?template.comment:'施工服务已确认');
   assert.equal(response.evaluation.acceptanceResult,before.customerIncludesAcceptance?'验收合格':'');
@@ -134,7 +134,7 @@ const template={submitterAccount:'隔离客户',submitterPhone:'13800000000',sub
  });
  await check('template acceptance validates real existing fields without writing invalid input',async()=>{
   const test=fixture({debugMode:'none',acceptance:'offline_ours'});await test.review(true);const token=test.row.constructionExecution.customerToken;const before=structuredClone(test.row);
-  for(const input of [{},{...template,acceptor:''},{...template,acceptanceNormal:'否'},{...template,acceptanceAt:'bad-time'},{...template,acceptanceMinutes:'0'},{...template,acceptanceMinutes:'Infinity'},{...template,acceptanceResult:''},{...template,handoverNote:''},{...template,comment:'字'.repeat(4001)}]) {
+  for(const input of [{},{...template,qualityRating:null},{...template,serviceRating:null},{...template,efficiencyRating:null},{...template,acceptor:''},{...template,acceptanceNormal:'否'},{...template,acceptanceAt:'bad-time'},{...template,acceptanceMinutes:'0'},{...template,acceptanceMinutes:'Infinity'},{...template,acceptanceResult:''},{...template,handoverNote:''},{...template,comment:'字'.repeat(4001)}]) {
    await assert.rejects(test.service.confirmCustomer(test.row.id,token,input));assert.deepEqual(test.row,before);
   }
   const view=await test.service.confirmCustomer(test.row.id,token,template);assert.deepEqual(view.evaluation,template);
@@ -143,9 +143,9 @@ const template={submitterAccount:'隔离客户',submitterPhone:'13800000000',sub
   const test=fixture();await test.review(true);const token=test.row.constructionExecution.customerToken;
   await test.review(false,'施工影像整改');assert.equal(test.row.constructionExecution.customerToken,token);
   assert.equal((await test.service.customerView(test.row.id,token)).ready,true);
-  await test.service.confirmCustomer(test.row.id,token,{contactName:'提前填写'});
+  await test.service.confirmCustomer(test.row.id,token,{contactName:'提前填写',qualityRating:5,serviceRating:5,efficiencyRating:5});
   assert.equal(test.row.constructionExecution.customerToken,token);
-  await test.service.confirmCustomer(test.row.id,token,{});assert(test.row.constructionExecution.customerReceivedAt);
+  await test.service.confirmCustomer(test.row.id,token,{qualityRating:5,serviceRating:5,efficiencyRating:5});assert(test.row.constructionExecution.customerReceivedAt);
  });
  await check('early QR is stable and does not submit or advance, while legacy completed rows remain untouched',async()=>{
   const test=fixture();test.service.briefing={requireWorker:async()=>{}};
@@ -157,14 +157,14 @@ const template={submitterAccount:'隔离客户',submitterPhone:'13800000000',sub
   await assert.rejects(send(),/当前不能办理/);
  });
  await check('cross-node and unapproved customer evaluation remain accepted; invalid token and cancelled order stay blocked',async()=>{
-  for(const currentNode of ['debugging','acceptance']) {const test=fixture();await test.review(true);const token=test.row.constructionExecution.customerToken;test.row.currentNode=currentNode;assert.equal((await test.service.customerView(test.row.id,token)).ready,true);await test.service.confirmCustomer(test.row.id,token,{contactName:'跨节点客户'});}
+  for(const currentNode of ['debugging','acceptance']) {const test=fixture();await test.review(true);const token=test.row.constructionExecution.customerToken;test.row.currentNode=currentNode;assert.equal((await test.service.customerView(test.row.id,token)).ready,true);await test.service.confirmCustomer(test.row.id,token,{contactName:'跨节点客户',qualityRating:5,serviceRating:5,efficiencyRating:5});}
   const test=fixture();await test.review(true);const token=test.row.constructionExecution.customerToken;
   await assert.rejects(test.service.confirmCustomer(test.row.id,'0'.repeat(64),{}),/链接无效/);
-  test.row.constructionExecution.review.result='pending';await test.service.confirmCustomer(test.row.id,token,{contactName:'未审核客户'});
+  test.row.constructionExecution.review.result='pending';await test.service.confirmCustomer(test.row.id,token,{contactName:'未审核客户',qualityRating:5,serviceRating:5,efficiencyRating:5});
   test.row.status='cancelled';await assert.rejects(test.service.customerView(test.row.id,token),/链接无效/);
  });
  await check('atomic revision conflict leaves customer result, flow and notifications untouched',async()=>{
-  const test=fixture({debugMode:'none',acceptance:'offline_customer'});await test.review(true);const token=test.row.constructionExecution.customerToken;const before=structuredClone(test.row);test.effects.casConflict=true;await assert.rejects(test.service.confirmCustomer(test.row.id,token,{}),error=>error.getStatus?.()===409);assert.deepEqual(test.row,before);assert.equal(test.effects.acceptanceEnqueues,0);assert.equal(test.effects.acceptanceNotifies,0);
+  const test=fixture({debugMode:'none',acceptance:'offline_customer'});await test.review(true);const token=test.row.constructionExecution.customerToken;const before=structuredClone(test.row);test.effects.casConflict=true;await assert.rejects(test.service.confirmCustomer(test.row.id,token,{qualityRating:5,serviceRating:5,efficiencyRating:5}),error=>error.getStatus?.()===409);assert.deepEqual(test.row,before);assert.equal(test.effects.acceptanceEnqueues,0);assert.equal(test.effects.acceptanceNotifies,0);
  });
  await check('QR scan submission is anonymous and wired to the customer page',async()=>{
   const controller=fs.readFileSync(root+'/server/modules/delivery/legacy/modules/ticket/construction-execution.controller.ts','utf8');

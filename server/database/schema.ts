@@ -520,6 +520,7 @@ export const dlyStaff = pgTable("dly_staff", {
   score: numeric("score"),
   busyStatus: varchar("busy_status"),
   platformUserId: varchar("platform_user_id").unique(),
+  staffSource: varchar("staff_source", { length: 32 }).notNull().default('internal'),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

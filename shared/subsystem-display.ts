@@ -23,6 +23,14 @@ export function subsystemRecordLabel(item: BusinessRecord): string {
   return [subsystemRecordIdentity(item), project || item.name, software].filter(Boolean).join(' · ');
 }
 
+export function subsystemRecordOptionLabel(item: BusinessRecord): string {
+  return String(item.values['子系统名称'] ?? '').trim() || item.name?.trim() || subsystemRecordIdentity(item);
+}
+
+export function subsystemOptionLabel(item: SubsystemDisplayIdentity): string {
+  return item.name?.trim() || subsystemIdentity(item);
+}
+
 export function subsystemCountNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
   const parsed = Number(value);

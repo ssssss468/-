@@ -16,6 +16,12 @@ export const SOFTWARE_TYPES_BY_SYSTEM: Record<SoftwareSystem, readonly string[]>
 };
 export const SOLUTION_OPTIONS = ['出入口', '车位引导', '人行门禁', '充电', '城市停车', '其他'] as const;
 export const SUBSYSTEM_NUMBER_PATTERN = /^SYS-\d{6}-\d{6,}$/;
+export function subsystemDisplayName(softwareSystem: string, softwareType: string): string {
+  const system = softwareSystem.trim();
+  const type = softwareType.trim();
+  if (system && type) return `${system}+${type}`;
+  return system || type;
+}
 
 export const channelCountSchema = z.number().int('通道数须为正整数').positive('通道数须为正整数').max(1000, '通道数不能超过1000').nullable();
 export const parkingSpaceCountSchema = z.number().int('车位数须为正整数').positive('车位数须为正整数').max(1000000, '车位数不能超过1000000').nullable();
@@ -52,7 +58,6 @@ const subsystemContent = {
   channelCount: channelCountSchema.optional().default(null),
   parkingSpaceCount: parkingSpaceCountSchema.optional().default(null),
   projectId: z.string().regex(/^rec[a-zA-Z0-9]+$/, '请选择有效的关联项目'),
-  name: z.string().trim().min(1, '请填写子系统名称').max(100, '子系统名称最多100字'),
   address: z.string().trim().max(500, '服务地址最多500字').optional().default(''),
   longitude: z.number().finite().min(-180).max(180).nullable().optional().default(null),
   latitude: z.number().finite().min(-90).max(90).nullable().optional().default(null),
@@ -96,13 +101,23 @@ export const createSubsystemBaseSchema = z.object({
   note: z.string().trim().max(2000, '备注最多2000字').optional().default(''),
 }).strict().superRefine(checkSubsystemContent).superRefine(checkSubsystemCounts);
 export const createSubsystemSchema = createSubsystemBaseSchema
-  .transform(value => ({ ...value, ...normalizeSubsystemCounts(value.softwareSystem, value) }));
+  .transform(value => ({
+    ...value,
+    ...normalizeSubsystemCounts(value.softwareSystem, value),
+    name: subsystemDisplayName(value.softwareSystem, value.softwareType),
+  }));
 export type CreateSubsystemRequest = z.input<typeof createSubsystemSchema>;
 export type ValidCreateSubsystemRequest = z.output<typeof createSubsystemSchema>;
 
-export const existingSubsystemSchema = z.object(subsystemContent).strict().superRefine(checkSubsystemContent);
-export const updateSubsystemSchema = existingSubsystemSchema.superRefine(checkSubsystemCounts)
-  .transform(value => ({ ...value, ...normalizeSubsystemCounts(value.softwareSystem, value) }));
+const existingSubsystemBase = z.object(subsystemContent).strict().superRefine(checkSubsystemContent);
+export const existingSubsystemSchema = existingSubsystemBase
+  .transform(value => ({ ...value, name: subsystemDisplayName(value.softwareSystem, value.softwareType) }));
+export const updateSubsystemSchema = existingSubsystemBase.superRefine(checkSubsystemCounts)
+  .transform(value => ({
+    ...value,
+    ...normalizeSubsystemCounts(value.softwareSystem, value),
+    name: subsystemDisplayName(value.softwareSystem, value.softwareType),
+  }));
 export type UpdateSubsystemRequest = z.input<typeof updateSubsystemSchema>;
 export type ValidUpdateSubsystemRequest = z.output<typeof updateSubsystemSchema>;
 

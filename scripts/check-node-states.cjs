@@ -13,8 +13,8 @@ assert.equal(S.DELIVERY_FLOW_STATE_LABELS.pending_subsystem,'待关联子系统'
 assert.equal(S.DELIVERY_FLOW_STATE_LABELS.pending_dispatch,'待派单');
 assert.equal(S.DELIVERY_FLOW_STATE_LABELS.pending_construction,'待施工');
 assert.equal(S.DELIVERY_FLOW_STATE_LABELS.pending_debugging,'待调试');
-assert.equal(S.DELIVERY_FLOW_STATE_LABELS.pending_customer_acceptance,'待客户验收');
-assert.equal(S.DELIVERY_FLOW_STATE_LABELS.pending_internal_acceptance,'待内部验收');
+assert.equal(S.DELIVERY_FLOW_STATE_LABELS.pending_customer_acceptance,'待客户评价');
+assert.equal(S.DELIVERY_FLOW_STATE_LABELS.pending_internal_acceptance,'待审核');
 assert.equal(S.DELIVERY_FLOW_STATE_LABELS.pending_acceptance,'待验收');
 assert.equal(S.DELIVERY_FLOW_STATE_LABELS.completed,'已完成');
 

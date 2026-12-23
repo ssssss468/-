@@ -100,7 +100,7 @@ const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
   }else if(kind==='customer'){
    await this.support.writeLog(mapping.ticketId,'review_external_result','管理员模拟客户回传，仅评审样例，不代表真实客户提交',operator);
    if(row.currentNode==='construction'){
-    const briefing=new BriefingService(this.db,this.support,this.fields),service=new ConstructionExecutionService(this.db,this.support,this.fields,briefing,this.acceptance,this.budget,this.managerNotifications),state=(await service.get(mapping.ticketId)).state;if(!state.customerToken)throw new BadRequestException('当前没有客户验收任务');await service.confirmCustomer(mapping.ticketId,state.customerToken);
+    const briefing=new BriefingService(this.db,this.support,this.fields),service=new ConstructionExecutionService(this.db,this.support,this.fields,briefing,this.acceptance,this.budget,this.managerNotifications),state=(await service.get(mapping.ticketId)).state;if(!state.customerToken)throw new BadRequestException('当前没有客户验收任务');await service.confirmCustomer(mapping.ticketId,state.customerToken,{qualityRating:5,serviceRating:5,efficiencyRating:5});
    }else if(row.currentNode==='debugging'){
     const service=new DebuggingExecutionService(this.db,this.support,this.fields,this.managerNotifications,undefined,this.acceptance,undefined,undefined,undefined),token=await service.ensureCustomerToken(mapping.ticketId,operator);if(!token)throw new BadRequestException('当前没有客户验收任务');await service.confirmCustomer(mapping.ticketId,token,{},{userId:operator});
    }else throw new BadRequestException('当前没有客户验收任务');

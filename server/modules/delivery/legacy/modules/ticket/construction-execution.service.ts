@@ -476,6 +476,8 @@ export class ConstructionExecutionService {
     if (state.customerReceivedAt) return this.customerView(id, token);
     const parsed = constructionCustomerEvaluationSchema.safeParse({ ...(input && typeof input === 'object' ? input : {}), ...(submitter ?? {}) });
     if (!parsed.success) throw new BadRequestException('客户评价内容格式不正确或超出长度要求');
+    if (parsed.data.qualityRating === null || parsed.data.serviceRating === null || parsed.data.efficiencyRating === null)
+      throw new BadRequestException('请完成全部施工质量评价');
     const fields = await this.fields.get(id);
     const includesAcceptance = fields.debugMode === 'none' && fields.source.acceptanceRequirement === 'offline_ours';
     if (includesAcceptance) {
@@ -487,7 +489,7 @@ export class ConstructionExecutionService {
     }
     const evaluation = {
       ...parsed.data,
-      contactPhone: parsed.data.contactPhone || submitter?.submitterPhone || '',
+      contactPhone: submitter?.submitterPhone || parsed.data.contactPhone || '',
     };
     state.customerEvaluation = includesAcceptance
       ? evaluation

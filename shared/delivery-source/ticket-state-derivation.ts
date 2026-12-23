@@ -8,7 +8,7 @@
  *   应改为消费本模块，不得再自行拼接状态文案；
  * - 与现状的 1 处有意差异（现状展示的退化输出，推导视图按节点状态机口径修正）：
  *   ① 验收节点 in_progress 现状显示通用文案「进行中」，推导视图修正为「验收办理中」（DELIVERY_NODE_STATE_LABELS 口径）；
- *   其余全部组合与现状展示函数逐字一致（含施工「审核中/施工中」、调试「待调试/待关联子系统/待内部验收」等临时映射）。
+ *   其余全部组合与现状展示函数逐字一致（含施工「审核中/施工中」、调试「待调试/待关联子系统/待审核」等临时映射）。
  *
  * 口径以基线 §4.8 为准；修改本文件前先改基线。
  */
@@ -53,7 +53,7 @@ const NODE_STATE_BY_STORED: {
     in_progress: ['pending_debugging', '待调试'], // 现状口径：调试执行中展示仍为「待调试」
     pending_customer_acceptance: ['pending_customer_acceptance'],
     pending_internal_acceptance: ['pending_internal_acceptance'],
-    pending_acceptance: ['pending_internal_acceptance'], // 历史遗留：现状展示「待内部验收」
+    pending_acceptance: ['pending_internal_acceptance'], // 历史遗留：现状展示「待审核」
     done: ['done', '调试完成'],
     completed: ['done', '调试完成'],
     pending_accept: ['pending_debugging', '待调试'], // 历史遗留

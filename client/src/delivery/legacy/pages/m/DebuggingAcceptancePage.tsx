@@ -62,8 +62,6 @@ function DebuggingTicketSummary({ view }: { view: CustomerAcceptanceView<Debuggi
     >
       {(
         [
-          ['提单时间', formatDateTime(view.createdAt)],
-          ['解决时间', formatDateTime(view.resolvedAt)],
           ['项目名称', view.projectName ?? '—'],
           ['项目地址', view.serviceAddress ?? '—'],
         ] as const

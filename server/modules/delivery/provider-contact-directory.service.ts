@@ -2,15 +2,13 @@ import {
   BadRequestException,
   Inject,
   Injectable,
-  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { TtlCache } from '../../common/ttl-cache';
 import { DeliveryBaseReader } from './base-reader.service';
-import { DeliveryDirectoryService } from './directory.service';
 import { text, type BaseRow } from '../service-center/base-value';
 import { serviceProvider, staff } from './legacy/database/schema';
 
@@ -24,7 +22,7 @@ export type ProviderContactCandidate = {
   providerName: string;
   userId?: string;
   phone?: string;
-  staffRecord?: BaseRow;
+  internalStaffId?: string;
   unavailableReason?: string;
 };
 
@@ -36,11 +34,10 @@ const uuidKind = (kind: string, id: string) => {
 
 @Injectable()
 export class ProviderContactDirectoryService {
-  private readonly directoryRowsCache = new TtlCache<BaseRow[]>(120_000, 8);
+  private readonly directoryRowsCache = new TtlCache<BaseRow[]>(10_000, 8);
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
     private readonly base: DeliveryBaseReader,
-    @Optional() private readonly directory?: DeliveryDirectoryService,
   ) {}
 
   private async providerDirectoryRows(key: 'providerArchive' | 'providerContacts' | 'staff', fields: string[]) {
@@ -97,13 +94,16 @@ export class ProviderContactDirectoryService {
     if (providerId && !selected)
       throw new BadRequestException('所选服务商未通过准入或已移除，请重新选择');
     const byKey = new Map(providers.map(provider => [provider.key, provider]));
-    const staffRows = contacts.some(row => text(row.fields['飞书用户ID']).trim())
-      ? await this.providerDirectoryRowsCached('staff', []) : [];
-    const byUser = new Map<string, BaseRow[]>();
-    for (const row of staffRows) {
-      const userId = text(row.fields['妙搭用户ID']).trim();
-      if (userId) byUser.set(userId, [...(byUser.get(userId) ?? []), row]);
-    }
+    const userIds = [...new Set(contacts
+      .map(row => text(row.fields['飞书用户ID']).trim())
+      .filter(Boolean))];
+    const boundRows = userIds.length
+      ? await this.db.select({
+          id: staff.id, name: staff.name, status: staff.status,
+          platformUserId: staff.platformUserId, staffSource: staff.staffSource,
+        }).from(staff).where(inArray(staff.platformUserId, userIds))
+      : [];
+    const boundByUser = new Map(boundRows.map(row => [row.platformUserId ?? '', row]));
     const seen = new Set<string>();
     const people: ProviderContactCandidate[] = [];
     for (const row of contacts) {
@@ -117,16 +117,19 @@ export class ProviderContactDirectoryService {
       if (!provider || !name || text(row.fields['角色状态']).trim() !== '启用') continue;
       const sourceStaffId = uuidKind('staff', recordId);
       const userId = text(row.fields['飞书用户ID']).trim();
-      const matches = byUser.get(userId) ?? [];
-      const staffRecord = matches.length === 1 ? matches[0] : undefined;
+      const boundProfile = userId ? boundByUser.get(userId) : undefined;
+      const internalProfile = boundProfile?.staffSource === 'internal' ? boundProfile : undefined;
       people.push({
-        id: staffRecord?.record_id ? uuidKind('staff', staffRecord.record_id) : sourceStaffId,
-        name: staffRecord ? text(staffRecord.fields['姓名']).trim() || name : name,
+        id: boundProfile ? boundProfile.id : sourceStaffId,
+        name: internalProfile ? internalProfile.name : name,
         providerId: provider.id, sourceStaffId, sourceRecordId: recordId,
         providerKey: provider.key, providerName: provider.name,
         ...(text(row.fields['手机号']).trim() ? { phone: text(row.fields['手机号']).trim() } : {}),
         ...(userId ? { userId } : {}),
-        ...(staffRecord ? { staffRecord } : {}),
+        ...(internalProfile ? {
+          internalStaffId: internalProfile.id,
+          ...(internalProfile.status !== 'active' ? { unavailableReason: '内部人员档案已停用' } : {}),
+        } : {}),
       });
     }
     return people.filter(person => !selected || person.providerId === selected.id)
@@ -143,34 +146,60 @@ export class ProviderContactDirectoryService {
   }
 
   async materializeExternalStaff(person: ProviderContactCandidate, database: PostgresJsDatabase = this.db) {
-    if (person.staffRecord) {
-      if (this.directory)
-        await this.directory.syncStaffRecords([person.staffRecord], database);
+    if (person.internalStaffId) {
+      const [record] = await database.select().from(staff)
+        .where(eq(staff.id, person.internalStaffId)).limit(1);
+      if (!record || record.status !== 'active')
+        throw new BadRequestException('该人员内部人员档案已停用，请核对后重试');
+      return record;
+    }
+    await database.insert(serviceProvider).values({
+      id: person.providerId, providerNo: 'BASE-' + person.providerKey,
+      name: person.providerName, providerType: 'external',
+    }).onConflictDoUpdate({
+      target: serviceProvider.id,
+      set: { name: person.providerName, updatedAt: new Date() },
+    });
+    let existing: typeof staff.$inferSelect | undefined;
+    if (person.userId) {
+      const [bound] = await database.select().from(staff)
+        .where(eq(staff.platformUserId, person.userId)).limit(1);
+      if (bound?.staffSource === 'internal') {
+        if (bound.status !== 'active')
+          throw new BadRequestException('该人员内部人员档案已停用，请核对后重试');
+        return bound;
+      }
+      existing = bound;
+    }
+    if (!existing) {
+      const [byId] = await database.select().from(staff)
+        .where(eq(staff.id, person.id)).limit(1);
+      existing = byId;
+    }
+    if (!existing) {
+      const [byNo] = await database.select().from(staff)
+        .where(eq(staff.staffNo, 'BASE-' + person.sourceRecordId)).limit(1);
+      existing = byNo;
+    }
+    const now = new Date();
+    const phone = person.phone || existing?.phone || '-';
+    if (existing) {
       await database.update(staff).set({
-        name: person.name, providerId: person.providerId, status: 'active',
-        platformUserId: person.userId ?? null,
-        ...(person.phone ? { phone: person.phone } : {}),
-        updatedAt: new Date(),
-      })
-        .where(eq(staff.id, person.id));
+        name: person.name, phone, staffType: 'provider_engineer',
+        providerId: person.providerId, status: 'active',
+        platformUserId: person.userId ?? null, staffSource: 'construction_management',
+        updatedAt: now,
+      }).where(eq(staff.id, existing.id));
     } else {
-      await database.insert(serviceProvider).values({
-        id: person.providerId, providerNo: 'BASE-' + person.providerKey,
-        name: person.providerName, providerType: 'external',
-      }).onConflictDoNothing();
       await database.insert(staff).values({
         id: person.id, staffNo: 'BASE-' + person.sourceRecordId,
-        name: person.name, phone: person.phone || '-', staffType: 'provider_engineer',
-        providerId: person.providerId, status: 'active', platformUserId: null,
-      }).onConflictDoUpdate({
-        target: staff.id, set: {
-          name: person.name, providerId: person.providerId,
-          ...(person.phone ? { phone: person.phone } : {}),
-          status: 'active', platformUserId: null, updatedAt: new Date(),
-        },
+        name: person.name, phone, staffType: 'provider_engineer',
+        providerId: person.providerId, status: 'active',
+        platformUserId: person.userId ?? null, staffSource: 'construction_management',
       });
     }
-    const [record] = await database.select().from(staff).where(eq(staff.id, person.id));
+    const [record] = await database.select().from(staff)
+      .where(eq(staff.id, existing?.id ?? person.id));
     if (!record || record.status !== 'active' || (person.userId && record.platformUserId !== person.userId))
       throw new BadRequestException('执行人员账号同步结果不一致，请刷新后重试');
     return record;

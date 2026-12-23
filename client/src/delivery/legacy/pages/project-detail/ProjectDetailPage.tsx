@@ -41,8 +41,8 @@ import {
   PROJECT_SOURCE_LABELS,
   PROJECT_STATUS_LABELS,
   TICKET_PRIORITY_LABELS,
-  TICKET_STATUS_LABELS,
   TICKET_TYPE_LABELS,
+  getTicketStatusLabel,
   WARRANTY_START_RULE_LABELS,
   WARRANTY_STATE_LABELS,
   type Contract,
@@ -276,9 +276,9 @@ const ProjectDetailPage = () => {
       title: '状态',
       dataIndex: 'status',
       width: 100,
-      render: (value: TicketStatus) => (
+      render: (value: TicketStatus, record: TicketItem) => (
         <Badge variant="outline" className={ticketStatusClass(value)}>
-          {TICKET_STATUS_LABELS[value]}
+          {record.displayStatus?.label ?? getTicketStatusLabel(value, record.ticketType, record.currentNode)}
         </Badge>
       ),
     },

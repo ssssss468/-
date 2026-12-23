@@ -339,8 +339,8 @@ export class GridAssociationCreateService {
     return { row, gridIds, project };
   }
 
-  private async performSubsystem(id: string, body: ValidCreateSubsystemRequest & { revision: number }, user: string, roles: string[], actorName?: string): Promise<GridSubsystemCreateResult> {
-    const { revision, ...values } = body;
+  private async performSubsystem(id: string, body: Omit<ValidCreateSubsystemRequest, 'name'> & { revision: number; name?: string }, user: string, roles: string[], actorName?: string): Promise<GridSubsystemCreateResult> {
+    const { revision, name: _generatedName, ...values } = body;
     await this.subsystemContext(id, user, roles, revision, body.projectId);
     if (process.env.AISERVICE_GRID_ASSOCIATION_CREATE_MODE === 'disabled')
       throw new ForbiddenException('工单内正式档案创建已暂停');

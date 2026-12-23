@@ -7,12 +7,13 @@ const {debuggingNodeComplete} = require('../dist/shared/delivery-source/task-sub
 const {debuggingSaveFields} = require('../dist/shared/delivery-source/debugging-save-fields.js');
 const file = name => ({name,url:`https://files.test/${name}`,filePath:`debugging/order-1/${name}`});
 test('count fields follow the software system rules', () => {
-  const base = {requestId:crypto.randomUUID(),projectId:'recP',name:'停车场',softwareSystem:'停车收费系统',softwareType:'ACMS'};
+  const base = {requestId:crypto.randomUUID(),projectId:'recP',softwareSystem:'停车收费系统',softwareType:'ACMS'};
   for (const channelCount of [undefined,null,0,-1,1.5])
     assert.equal(createSubsystemSchema.safeParse({...base,parkingSpaceCount:100,channelCount}).success,false);
   for (const parkingSpaceCount of [undefined,null,0,-1,1.5])
     assert.equal(createSubsystemSchema.safeParse({...base,parkingSpaceCount,channelCount:2}).success,false);
   const parking = createSubsystemSchema.parse({...base,parkingSpaceCount:100,channelCount:2});
+  assert.equal(parking.name,'停车收费系统+ACMS');
   assert.equal(parking.parkingSpaceCount,100);
   assert.equal(parking.channelCount,2);
   for (const softwareSystem of ['车位引导系统','路边停车系统']) {

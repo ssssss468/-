@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -28,6 +29,7 @@ import type {
   ListResult,
   SaveRecordRequest,
 } from '@shared/api.interface';
+import { STAFF_SOURCE_LABELS } from '@shared/delivery-source/api.interface';
 import {
   dlyServiceGrid,
   dlyServiceProvider,
@@ -264,6 +266,8 @@ export class PgDirectoryService {
     const values: Record<string, FieldValue> = body.values ?? {};
     const existing: StaffRow | undefined = id ? await this.findStaff(id) : undefined;
     if (id && !existing) throw new NotFoundException('档案不存在');
+    if (existing?.staffSource === 'construction_management')
+      throw new ForbiddenException('该人员由施工管理系统维护，请到施工管理系统修改');
     const creating: boolean = !existing;
     const name: string = '姓名' in values
       ? stringValue(values['姓名']) || stringValue(account?.name)
@@ -326,6 +330,7 @@ export class PgDirectoryService {
             department,
             status,
             platformUserId: account ? account.userId : null,
+            staffSource: 'internal',
           })
           .returning();
         return this.getStaff(inserted.id);
@@ -530,6 +535,12 @@ export class PgDirectoryService {
         人员类型: staffType,
         所属服务商: providerId ? [providerId] : [],
         所属部门: row.department ?? '',
+        来源:
+          STAFF_SOURCE_LABELS[
+            row.staffSource === 'construction_management'
+              ? 'construction_management'
+              : 'internal'
+          ],
         状态: row.status === 'active' ? '在岗' : '停用',
         备注: '',
       },
