@@ -293,7 +293,7 @@ function DeliveryFieldsForm({
   const constructionBriefings = resolveConstructionBriefingFiles(document.values);
   const debugBriefings = resolveDebugBriefingFiles(document.values);
   if (!editing) return <>
-    <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo(true)} allowProjectNavigation hideKeys={['ticketNo', 'title', 'createdAt', 'status', 'currentNode', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName', 'constructionChecklist', 'constructionBriefing', 'debugBriefing']} projectAction={(
+    <DeliveryReadonlyFields document={document} afterBasicInfo={providerInfo(true)} allowProjectNavigation hideKeys={['ticketNo', 'ticketType', 'title', 'createdAt', 'closedAt', 'status', 'currentNode', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName', 'constructionChecklist', 'constructionBriefing', 'debugBriefing']} projectAction={(
     <Button asChild size="sm" variant="outline"><Link to={'/delivery/associate/' + ticket.id}>{document.projectId ? '变更项目' : '关联项目'}</Link></Button>
   )} documentsAction={(
     <Button type="button" size="sm" variant="outline" onClick={() => setSubsystemDialogOpen(true)}>

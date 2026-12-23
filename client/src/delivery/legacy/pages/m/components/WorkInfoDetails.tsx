@@ -4,12 +4,13 @@ import { briefingFile } from '../../../../BriefingFile';
 import { resolveConstructionBriefingFiles, resolveDebugBriefingFiles } from '@shared/delivery-source/delivery-fields';
 import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source/api.interface';
 import { isExternalWorkDetailField, type MobileWorkInfo } from '@shared/delivery-source/mobile-work-info';
-import { isDeliveryFieldVisible } from '@shared/delivery-source/requirement-visibility';
+import { isDeliveryFieldVisible, deliveryRequirementVisibility } from '@shared/delivery-source/requirement-visibility';
 import { TicketAttachment } from '../../ticket-detail/TicketAttachment';
 import { detailDate as formatDateTime } from '@shared/delivery-source/readonly-details';
 import SubsystemParkCodeList from '../../../../SubsystemParkCodeList';
 import { UserDisplay } from '../../../components/business-ui/user-display';
 import DeliveryReadonlyDetails from '../../../../DeliveryReadonlyDetails';
+import DeliveryProviderFields from '../../../../DeliveryProviderFields';
 
 interface WorkDetails {
   id: string;
@@ -23,6 +24,7 @@ interface WorkDetails {
 
 export default function WorkInfoDetails({ work, compact = false, showRecords = true, allowProjectAction = false }: { work: WorkDetails; compact?: boolean; showRecords?: boolean; allowProjectAction?: boolean }) {
   const { info, context } = work;
+  const externalRestricted = !!info?.externalRestricted;
   const constructionBriefings = resolveConstructionBriefingFiles({
     constructionProjectLists: info?.constructionProjectLists,
     constructionProjectList: info?.constructionProjectList,
@@ -75,7 +77,7 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
           <span key={index} className="block">{briefingFile(file.name, file.url)}</span>
         ))
       : null],
-    ...(!info?.debugExternal ? [['关联子系统', info?.subsystemDetails?.length
+    ...(!(externalRestricted && info?.debugExternal) ? [['关联子系统', info?.subsystemDetails?.length
       ? <SubsystemParkCodeList items={info.subsystemDetails} />
       : info?.subsystems?.join('、')] as [string, ReactNode]] : []),
   ];
@@ -86,23 +88,45 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
     '销售合同', '合同名称', '销售员',
     '施工服务商', '施工队', '施工服务商联系方式', '调试服务商', '调试队', '调试服务商联系方式', '协助调试服务商', '施工清单', '施工交底资料', '调试交底资料', '关联子系统',
   ]);
-  const externalRestricted = !!info?.externalRestricted;
   const displayedRows = rows.filter(([label, value]) =>
     isDeliveryFieldVisible(label, info ?? {}) &&
     !(externalRestricted && !isExternalWorkDetailField(label)) &&
     !(compact && summaryFields.has(label)) &&
-    !(optionalFields.has(label) && (value === null || value === undefined || value === '')),
+    !(externalRestricted && optionalFields.has(label) && (value === null || value === undefined || value === '')),
   );
+  const providerVisibility = deliveryRequirementVisibility({
+    constructionRequirement: info?.constructionRequirement,
+    debugRequirement: info?.debugRequirement,
+  });
+  const providerSection = !externalRestricted && info &&
+    (providerVisibility.construction || providerVisibility.debugging) ? (
+    <section aria-label="服务商信息" className="min-w-0 space-y-4 rounded-xl border bg-background p-4 sm:p-5">
+      <h3 className="text-sm font-semibold">服务商信息</h3>
+      <DeliveryProviderFields
+        visible={providerVisibility}
+        names={info}
+        constructionChecklistUrl={info.constructionChecklistUrl}
+        constructionBriefings={constructionBriefings}
+        debugBriefings={debugBriefings}
+        showBriefings
+      />
+    </section>
+  ) : null;
+  const providerHideKeys = [
+    'constructionStaffName', 'constructionTeamName', 'constructionContactPhone',
+    'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName',
+    'constructionChecklist', 'constructionBriefing', 'debugBriefing',
+  ];
   return (
     <section className={compact ? 'work-details min-w-0 space-y-4' : 'work-details min-w-0 space-y-4 rounded-xl border bg-background p-4'}>
       {!compact && <h2 className="font-semibold">工单详情</h2>}
       {info?.readonlyDetails ? (
         <div className="space-y-3">
-          <DeliveryReadonlyDetails details={info.readonlyDetails} hideMaterials={externalRestricted} hideKeys={[
+          <DeliveryReadonlyDetails details={info.readonlyDetails} hideMaterials={externalRestricted} afterBasicInfo={providerSection} hideKeys={[
             ...(compact ? ['ticketNo', 'projectName', 'serviceAddress', 'plannedConstructionStart'] : []),
-            ...(info.debugExternal ? ['subsystems'] : []),
+            ...(externalRestricted ? (info.debugExternal ? ['subsystems'] : []) : providerHideKeys),
           ]}
-            hideEmptyKeys={['contractNo', 'contractName', 'salesName', 'operatorInfo', 'serviceLevel', 'createdAt', 'plannedConstructionStart', 'plannedConstructionEnd', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName', 'constructionChecklist', 'constructionBriefing', 'debugBriefing', 'subsystems']} />
+            hideEmptyKeys={externalRestricted ? ['contractNo', 'contractName', 'salesName', 'operatorInfo', 'serviceLevel', 'createdAt', 'plannedConstructionStart', 'plannedConstructionEnd', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName', 'constructionChecklist', 'constructionBriefing', 'debugBriefing', 'subsystems'] : []} />
           {allowProjectAction && !compact && !externalRestricted && (
             <nav aria-label="项目关联操作" className="border-t pt-3">
               <Link className="text-primary underline" to={`/delivery/associate/${work.id}`}>
