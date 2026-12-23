@@ -131,7 +131,7 @@ export default function SubsystemAssociationPanel({
       (countRules.parkingSpaceCount && spaceValue.trim() !== savedSpaceText));
   const dirty = usingCurrentProject ? (selectedId !== savedId || countChanged) : effectiveSelection.length > 0;
   const editable = Boolean(doc?.canEdit) && !readOnly;
-  const canCreate = Boolean(doc?.projectRecordId);
+  const canCreate = Boolean(targetProjectRecordId);
   const locked = !editable || disabled || query.isFetching || query.isError;
   const triggerLabel = selectedId && selectedItem
     ? subsystemIdentity(selectedItem)
@@ -356,7 +356,21 @@ export default function SubsystemAssociationPanel({
         </div>
       )}
       {items.length === 0 && !query.isFetching && (
-        <p className="text-sm text-muted-foreground">该项目暂无子系统档案。</p>
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">该项目暂无子系统档案。</p>
+          {canCreate && !pickerOpen && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 w-full justify-center gap-1"
+              disabled={locked}
+              onClick={() => setCreating(true)}
+            >
+              <Plus className="h-4 w-4" />
+              新增子系统
+            </Button>
+          )}
+        </div>
       )}
       {creating && (
         <GridAssociationCreate

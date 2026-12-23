@@ -141,7 +141,7 @@ export class SubsystemAssociationService {
       item.channelCount = snapshot?.channelCount ?? null;
       item.parkingSpaceCount = snapshot?.parkingSpaceCount ?? item.parkingSpaceCount ?? null;
     }
-    return { ticketId: id, revision: row.deliveryRevision ?? 0, projectRecordId: mapped, canEdit: !lockedReason, lockedReason, selected, items: page.items, hasMore: page.hasMore, nextCursor: page.nextCursor };
+    return { ticketId: id, revision: row.deliveryRevision ?? 0, projectRecordId: targetRecordId || mapped, canEdit: !lockedReason, lockedReason, selected, items: page.items, hasMore: page.hasMore, nextCursor: page.nextCursor };
   }
   async validateProjectRecordSelection(
     ids: string[], projectRecordId: string, projectId: string, address: string | null,
