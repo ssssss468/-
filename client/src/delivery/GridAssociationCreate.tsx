@@ -7,6 +7,7 @@ import type {
   GridProjectAddressResolution,
 } from '@shared/grid-association-create';
 import { canReplaceGridCreationRequest } from '@shared/grid-creation-error';
+import { subsystemCountNumber } from '@shared/subsystem-display';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -57,11 +58,6 @@ export function GridAssociationCreate(props: Props) {
   return props.kind === 'subsystem' ? <GridSubsystemCreate {...props} /> : <GridProjectCreate {...props} />;
 }
 
-function countOrNull(value: unknown): number | null {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-}
-
 function GridSubsystemCreate({ ticketId, revision, projectRecordId = '', onCreated, onCancel }: Props) {
   const storageKey = `ais-grid-creation:${ticketId}:subsystem:${projectRecordId}`;
   const [legacy, setLegacy] = useState(() => readPending(storageKey));
@@ -108,8 +104,8 @@ function GridSubsystemCreate({ ticketId, revision, projectRecordId = '', onCreat
       softwareSystem: String(result.record.values['软件系统'] ?? ''),
       softwareType: String(result.record.values['软件类型'] ?? ''),
       parkcode: String(result.record.values['业务系统parkcode'] ?? '') || null,
-      channelCount: countOrNull(result.record.values['通道数']),
-      parkingSpaceCount: countOrNull(result.record.values['车位数']),
+      channelCount: subsystemCountNumber(result.record.values['通道数']),
+      parkingSpaceCount: subsystemCountNumber(result.record.values['车位数']),
     })} />;
 }
 

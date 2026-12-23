@@ -34,7 +34,7 @@ import {
 } from '@shared/delivery-source/license-approval-fields';
 import type { BusinessRecord, ProjectResourceResult } from '@shared/api.interface';
 import type { Project } from '@shared/delivery-source/api.interface';
-import { subsystemRecordLabel } from '@shared/subsystem-display';
+import { normalizeSubsystemRecordCounts, subsystemRecordLabel } from '@shared/subsystem-display';
 import { SOFTWARE_SYSTEM_OPTIONS, SOFTWARE_TYPES_BY_SYSTEM, type SoftwareSystem } from '@shared/subsystem-management';
 import { Plus, Pencil } from 'lucide-react';
 import ProjectFormDialog from '@client/src/delivery/legacy/pages/projects/ProjectFormDialog';
@@ -623,7 +623,8 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     }
   }
 
-  function applySubsystemRecord(item: BusinessRecord) {
+  function applySubsystemRecord(record: BusinessRecord) {
+    const item = normalizeSubsystemRecordCounts(record);
     const softwareName = String(item.values['软件类型'] ?? '').trim();
     const softwareType = dict?.software_type.find(option => normalizeLicenseSoftwareName(option.name) === normalizeLicenseSoftwareName(softwareName));
     const archiveSystem = String(item.values['软件系统'] ?? '').trim();
@@ -897,14 +898,16 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
               placeholder="搜索并选择关联项目"
               onOpenChange={open => { if (open && !projectOptions.length) void searchProjects(''); }}
               dropdownRender={menu => (
-                <>
+                <div className="flex flex-col">
                   {menu}
-                  <div className="p-1 pt-2">
-                    <Button block disabled={loading} onClick={() => setCreatingProject(true)}>
+                  <div className="sticky bottom-0 z-10 border-t bg-background p-1.5">
+                    <Button block disabled={loading} className="h-9 justify-center gap-1"
+                      onMouseDown={event => event.preventDefault()}
+                      onClick={() => setCreatingProject(true)}>
                       <Plus size={14} />新增项目
                     </Button>
                   </div>
-                </>
+                </div>
               )}
               onSearch={search => {
                 setProjectSearch(search);
@@ -949,16 +952,16 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
                   void searchSubsystems(subsystemSearch, subsystemCursor);
               }}
               dropdownRender={menu => (
-                <>
+                <div className="flex flex-col">
                   {menu}
-                  {relatedProjectId && <div className="p-1 pt-2">
-                    <Button type="text" block disabled={loading} className="text-primary"
+                  {relatedProjectId && <div className="sticky bottom-0 z-10 border-t bg-background p-1.5">
+                    <Button block disabled={loading} className="h-9 justify-center gap-1"
                       onMouseDown={event => event.preventDefault()}
                       onClick={() => { void openSubsystemCreate(); }}>
-                      <Plus size={14} />创建子系统
+                      <Plus size={14} />新增子系统
                     </Button>
                   </div>}
-                </>
+                </div>
               )}
               options={[
                 ...(restoredSubsystemOption && !subsystems.some(item => item.id === restoredSubsystemOption.value)
@@ -1243,7 +1246,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
         initialProject={creatingSubsystem}
         onOpenChange={open => { if (!open) setCreatingSubsystem(null); }}
         onCreated={result => {
-          const record = result.record;
+          const record = normalizeSubsystemRecordCounts(result.record);
           clearSubsystemOptionsCache(relatedProjectId);
           setSubsystems(previous => [record, ...previous.filter(item => item.id !== record.id)]);
           applySubsystemRecord(record);
@@ -1257,9 +1260,10 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
         onSaved={record => {
           setEditingSubsystem(null);
           if (!record) return;
+          const normalized = normalizeSubsystemRecordCounts(record);
           clearSubsystemOptionsCache(relatedProjectId);
-          setSubsystems(previous => previous.map(item => item.id === record.id ? record : item));
-          applySubsystemRecord(record);
+          setSubsystems(previous => previous.map(item => item.id === normalized.id ? normalized : item));
+          applySubsystemRecord(normalized);
         }}
       />}
     </Form>

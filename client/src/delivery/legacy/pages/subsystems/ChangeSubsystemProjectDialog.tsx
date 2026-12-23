@@ -116,7 +116,7 @@ export default function ChangeSubsystemProjectDialog({ record, open, onOpenChang
                 <SelectContent className="max-w-[calc(100vw-2rem)]">
                   {projectId && !projects.some(project => project.id === projectId) && <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" value={projectId}>{projectName || '当前关联项目'}</SelectItem>}
                   {projects.map(project => <SelectItem className="min-h-11 whitespace-normal [overflow-wrap:anywhere]" key={project.id} value={project.id}>{project.name}{project.number ? ' · ' + project.number : ''}</SelectItem>)}
-                  {canCreateProject && <SelectItem className="min-h-11 font-medium text-primary" value="__create_project__"><Plus size={15} className="mr-1 inline" />新增项目</SelectItem>}
+                  {canCreateProject && <SelectItem className="sticky bottom-0 z-10 min-h-11 border-t bg-popover font-medium text-primary" value="__create_project__"><Plus size={15} className="mr-1 inline" />新增项目</SelectItem>}
                 </SelectContent>
               </Select>
             </div>

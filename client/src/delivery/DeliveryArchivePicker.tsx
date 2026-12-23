@@ -203,9 +203,9 @@ export default function DeliveryArchivePicker({
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] space-y-2 p-3"
+          className="flex max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0"
         >
-          <div className="relative">
+          <div className="relative shrink-0 p-3 pb-2">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               aria-label={`搜索${label}`}
@@ -216,7 +216,7 @@ export default function DeliveryArchivePicker({
               autoFocus
             />
           </div>
-          <div className="max-h-64 space-y-1 overflow-y-auto">
+          <div className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-3">
             {options.isFetching && (
               <p className="flex items-center gap-2 px-2 py-3 text-sm text-muted-foreground">
                 <LoaderCircle className="h-4 w-4 animate-spin" />
@@ -258,16 +258,18 @@ export default function DeliveryArchivePicker({
               );
             })}
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-9 w-full justify-center gap-1"
-            disabled={disabled}
-            onClick={openCreate}
-          >
-            <Plus className="h-4 w-4" />
-            新增{label}
-          </Button>
+          <div className="shrink-0 border-t p-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 w-full justify-center gap-1"
+              disabled={disabled}
+              onClick={openCreate}
+            >
+              <Plus className="h-4 w-4" />
+              新增{label}
+            </Button>
+          </div>
         </PopoverContent>
       </Popover>
       <Dialog

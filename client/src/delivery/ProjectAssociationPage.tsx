@@ -502,17 +502,19 @@ export default function ProjectAssociationPage() {
                       <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] max-h-[var(--radix-popover-content-available-height)] space-y-2 overflow-y-auto p-3">
-                    <Input
-                      aria-label="搜索项目档案名称"
-                      placeholder="输入项目名称搜索"
-                      value={keyword}
-                      onChange={(e) => {
-                        setKeyword(e.target.value);
-                        setCursor(undefined);
-                      }}
-                    />
-                    <div className="max-h-52 overflow-y-auto">
+                  <PopoverContent align="start" className="flex max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0">
+                    <div className="shrink-0 p-3 pb-2">
+                      <Input
+                        aria-label="搜索项目档案名称"
+                        placeholder="输入项目名称搜索"
+                        value={keyword}
+                        onChange={(e) => {
+                          setKeyword(e.target.value);
+                          setCursor(undefined);
+                        }}
+                      />
+                    </div>
+                    <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
                       {list.isLoading ? (
                         <div className="space-y-2 p-1">
                           <Skeleton className="h-8 w-full" />
@@ -551,7 +553,7 @@ export default function ProjectAssociationPage() {
                         </p>
                       )}
                     </div>
-                    <div className="flex items-center justify-between gap-2 border-t pt-2">
+                    <div className="flex shrink-0 items-center justify-between gap-2 border-t px-3 py-2">
                       <Button
                         type="button"
                         size="sm"
@@ -572,19 +574,21 @@ export default function ProjectAssociationPage() {
                       </Button>
                     </div>
                     {projectEditable && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="h-9 w-full justify-center gap-1"
-                        disabled={busy || creating !== null}
-                        onClick={() => {
-                          setPickerOpen(false);
-                          setCreating('project');
-                        }}
-                      >
-                        <Plus className="h-4 w-4" />
-                        新增项目
-                      </Button>
+                      <div className="shrink-0 border-t p-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="h-9 w-full justify-center gap-1"
+                          disabled={busy || creating !== null}
+                          onClick={() => {
+                            setPickerOpen(false);
+                            setCreating('project');
+                          }}
+                        >
+                          <Plus className="h-4 w-4" />
+                          新增项目
+                        </Button>
+                      </div>
                     )}
                   </PopoverContent>
                 </Popover>
