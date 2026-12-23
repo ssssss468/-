@@ -2,9 +2,9 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import {
-  createSubsystemSchema, updateSubsystemSchema, subsystemCountRules, SOFTWARE_SYSTEM_OPTIONS, SOFTWARE_TYPES_BY_SYSTEM,
+  createSubsystemSchema, updateSubsystemSchema, subsystemCountRules, subsystemDisplayName, SOFTWARE_SYSTEM_OPTIONS, SOFTWARE_TYPES_BY_SYSTEM,
   type CreateSubsystemRequest, type SoftwareSystem, type SubsystemCreateOptions, type SubsystemCreateResult,
-  type SubsystemMutationResult, type ValidUpdateSubsystemRequest,
+  type SubsystemMutationResult, type UpdateSubsystemRequest,
 } from '@shared/subsystem-management';
 import type { BusinessRecord } from '@shared/api.interface';
 import { normalizeSubsystemRecordCounts } from '@shared/subsystem-display';
@@ -42,7 +42,7 @@ function numberOrNull(value: unknown): number | null {
 }
 function initial(projectId = '', address = ''): CreateSubsystemRequest {
   return {
-    requestId: crypto.randomUUID(), projectId, name: '', address, longitude: null, latitude: null,
+    requestId: crypto.randomUUID(), projectId, address, longitude: null, latitude: null,
     channelCount: null, parkingSpaceCount: null,
     softwareSystem: '停车收费系统', softwareType: '', solution: '', note: '',
   };
@@ -55,7 +55,6 @@ function editInitial(record: BusinessRecord): CreateSubsystemRequest {
     ? rawSystem as SoftwareSystem : '停车收费系统';
   return {
     requestId: crypto.randomUUID(), projectId,
-    name: String(record.values['子系统名称'] || record.name || ''),
     address: String(record.values['服务地址'] || ''),
     longitude: numberOrNull(record.values['经度']),
     latitude: numberOrNull(record.values['纬度']),
@@ -71,7 +70,10 @@ function restoredTask(context?: TaskContext): CreateSubsystemRequest | null {
   if (!context) return null;
   try {
     const stored = JSON.parse(sessionStorage.getItem(taskStorageKey(context)) || 'null') as { version?: number; draft?: unknown } | null;
-    const parsed = createSubsystemSchema.safeParse(stored?.draft);
+    const legacy = stored?.draft && typeof stored.draft === 'object'
+      ? (() => { const { name: _legacyName, ...rest } = stored.draft as Record<string, unknown>; return rest; })()
+      : stored?.draft;
+    const parsed = createSubsystemSchema.safeParse(legacy);
     return stored?.version === 2 && parsed.success && parsed.data.projectId === context.projectId ? parsed.data : null;
   } catch { return null; }
 }
@@ -184,7 +186,7 @@ export default function SubsystemCreateDialog({
     },
   });
   const update = useMutation({
-    mutationFn: async (body: ValidUpdateSubsystemRequest) => {
+    mutationFn: async (body: UpdateSubsystemRequest) => {
       if (!record) throw new Error('缺少子系统档案');
       return (await http.put<SubsystemMutationResult>(`/api/delivery-migrated/subsystem-management/${record.id}`, body)).data;
     },
@@ -213,7 +215,7 @@ export default function SubsystemCreateDialog({
     }
     if (editing) {
       const parsed = updateSubsystemSchema.safeParse({
-        projectId: draft.projectId, name: draft.name, address: draft.address,
+        projectId: draft.projectId, address: draft.address,
         longitude: draft.longitude, latitude: draft.latitude,
         channelCount: draft.channelCount, parkingSpaceCount: draft.parkingSpaceCount,
         softwareSystem: draft.softwareSystem, softwareType: draft.softwareType,
@@ -223,7 +225,8 @@ export default function SubsystemCreateDialog({
         return;
       }
       setValidation('');
-      update.mutate(parsed.data);
+      const { name: _generatedName, ...payload } = parsed.data;
+      update.mutate(payload);
       return;
     }
     const parsed = createSubsystemSchema.safeParse(draft);
@@ -232,15 +235,16 @@ export default function SubsystemCreateDialog({
       return;
     }
     setValidation('');
+    const { name: _generatedName, ...payload } = parsed.data;
     if (taskContext) {
-      try { sessionStorage.setItem(taskStorageKey(taskContext), JSON.stringify({ version: 2, draft: parsed.data })); }
+      try { sessionStorage.setItem(taskStorageKey(taskContext), JSON.stringify({ version: 2, draft: payload })); }
       catch {
         setValidation('浏览器无法保留创建请求，请恢复存储后重试。本次尚未发送创建请求。');
         return;
       }
     }
     setAttempted(true);
-    create.mutate(parsed.data);
+    create.mutate(payload);
   };
   const changeOpen = (value: boolean) => {
     if (create.isPending || update.isPending) return;
@@ -288,7 +292,7 @@ export default function SubsystemCreateDialog({
             <p>子系统已创建</p>
             <p className="font-semibold">子系统编号：{created.number}</p>
             <p>关联项目：{selectedProjectName}</p>
-            <p>{draft.softwareSystem} · {draft.softwareType}</p>
+            <p>{created.record.name || subsystemDisplayName(draft.softwareSystem, draft.softwareType)}</p>
             {countRules.parkingSpaceCount && <p>车位数：{draft.parkingSpaceCount ?? '—'}</p>}
             {countRules.channelCount && <p>通道数：{draft.channelCount ?? '—'}</p>}
             <p className="text-sm text-muted-foreground">已同步到后台子系统管理，软件授权可另行申请。</p>
@@ -299,11 +303,6 @@ export default function SubsystemCreateDialog({
               <Label>子系统编号</Label>
               <p className="text-sm text-muted-foreground">{String(record.values['子系统编号'] ?? '') || '—'}</p>
             </div> : null}
-            <div className="min-w-0 space-y-2 sm:col-span-2">
-              <Label htmlFor="subsystem-name">子系统名称 *</Label>
-              <Input id="subsystem-name" className="h-11" maxLength={100} value={draft.name} disabled={locked}
-                onChange={event => setDraft({ ...draft, name: event.target.value })} placeholder="请输入子系统名称" />
-            </div>
             {taskContext ? <div className="min-w-0 space-y-2 [overflow-wrap:anywhere] sm:col-span-2">
               <Label>关联项目 *</Label>
               <p>{selectedProjectName || (options.isError ? '关联项目读取失败' : options.isLoading ? '正在读取本单正式项目…' : '未读取到本单关联项目')}</p>
@@ -347,6 +346,13 @@ export default function SubsystemCreateDialog({
                 <SelectTrigger id="subsystem-software-type" className="min-h-11 w-full" aria-label="软件类型"><SelectValue placeholder="请选择软件类型" /></SelectTrigger>
                 <SelectContent>{SOFTWARE_TYPES_BY_SYSTEM[draft.softwareSystem].map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}</SelectContent>
               </Select>
+            </div>
+            <div className="min-w-0 space-y-2 sm:col-span-2">
+              <Label>子系统名称</Label>
+              <p className="min-h-11 rounded-md border bg-muted/40 px-3 py-2 text-sm [overflow-wrap:anywhere]">
+                {draft.softwareType ? subsystemDisplayName(draft.softwareSystem, draft.softwareType) : '选择软件系统与软件类型后自动生成'}
+              </p>
+              <p className="text-sm text-muted-foreground">自动取「软件系统」拼接「软件类型」，无需填写。</p>
             </div>
             {countRules.channelCount && <div className="min-w-0 space-y-2">
               <Label htmlFor="subsystem-channels">通道数 *</Label>

@@ -17,7 +17,7 @@ import { callLarkJson, LarkOpenApiException } from '../../common/lark-openapi';
 import { BASE_TOKEN, TABLES, definition } from './service-center.config';
 import { ids, text, type BaseRow } from './base-value';
 import type { Client } from '@larksuiteoapi/node-sdk';
-import { createSubsystemSchema, existingSubsystemSchema, updateSubsystemSchema, SUBSYSTEM_NUMBER_PATTERN, SOFTWARE_SYSTEM_OPTIONS } from '@shared/subsystem-management';
+import { createSubsystemSchema, existingSubsystemSchema, updateSubsystemSchema, subsystemDisplayName, SUBSYSTEM_NUMBER_PATTERN, SOFTWARE_SYSTEM_OPTIONS } from '@shared/subsystem-management';
 
 type SearchData = NonNullable<
   Parameters<Client['bitable']['appTableRecord']['search']>[0]
@@ -190,6 +190,28 @@ export class BaseRepository {
     await this.assertSubsystemCreateSchema();
     return { created };
   }
+  async assertSubsystemCombinationAvailable(projectId: string, softwareSystem: string, softwareType: string, excludeId?: string): Promise<void> {
+    const page = await this.search('subsystems',
+      ['子系统编号', '子系统名称', '所属项目', '软件系统', '软件类型', '演示数据', '删除标记'], {
+        conjunction: 'and',
+        conditions: [
+          { field_name: '演示数据', operator: 'is', value: ['false'] },
+          { field_name: '删除标记', operator: 'is', value: ['false'] },
+          { field_name: '所属项目', operator: 'contains', value: [projectId] },
+          { field_name: '软件系统', operator: 'is', value: [softwareSystem] },
+          { field_name: '软件类型', operator: 'is', value: [softwareType] },
+        ],
+      }, undefined, 5);
+    const conflict = (page.items ?? []).find((row: BaseRow) =>
+      row.record_id !== excludeId &&
+      row.fields['演示数据'] !== true && row.fields['删除标记'] !== true &&
+      ids(row.fields['所属项目']).includes(projectId) &&
+      text(row.fields['软件系统']).trim() === softwareSystem &&
+      text(row.fields['软件类型']).trim() === softwareType);
+    if (conflict) throw new BadRequestException(
+      `同一项目下已存在「${subsystemDisplayName(softwareSystem, softwareType)}」子系统，软件系统与软件类型组合不能重复`,
+    );
+  }
   /** Only the approved create service may call this narrow INSERT capability. */
   async createOfficialSubsystem(values: Record<string, FieldValue>, requestId: string): Promise<BaseRow> {
     if (!this.configured()) throw new ServiceUnavailableException('正式子系统数据访问尚未连接');
@@ -205,25 +227,28 @@ export class BaseRepository {
       ? null : Number(values['纬度']);
     const parsed = createSubsystemSchema.safeParse({
       requestId: '00000000-0000-4000-8000-000000000001', projectId: projectIds[0],
-      name: values['子系统名称'], address: values['服务地址'] ?? '', longitude, latitude,
+      address: values['服务地址'] ?? '', longitude, latitude,
       channelCount: values['通道数'], parkingSpaceCount: values['车位数'],
       softwareSystem: values['软件系统'], softwareType: values['软件类型'],
       solution: Array.isArray(solution) && solution.length <= 1 ? solution[0] ?? '' : null,
       note: values['备注'],
     });
+    const suppliedName = text(values['子系统名称']).trim();
     if (!requestId || !parsed.success || projectIds.length !== 1 ||
       typeof values['子系统编号'] !== 'string' || !SUBSYSTEM_NUMBER_PATTERN.test(values['子系统编号']) ||
       typeof values['创建时间'] !== 'number' || !Number.isFinite(values['创建时间']) ||
       typeof values['创建人'] !== 'string' || !values['创建人'].trim() ||
-      values['实例核实状态'] !== '待核实' || values['演示数据'] !== false || values['删除标记'] !== false)
+      values['实例核实状态'] !== '待核实' || values['演示数据'] !== false || values['删除标记'] !== false ||
+      (suppliedName && suppliedName !== parsed.data.name))
       throw new BadRequestException('正式子系统创建参数无效');
+    const fields: Record<string, FieldValue> = { ...values, 子系统名称: parsed.data.name };
     const hash = createHash('sha256').update('official-subsystem:' + requestId).digest('hex');
     const clientToken = `${hash.slice(0, 8)}-${hash.slice(8, 12)}-4${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
     const result: NativeResult = await callLarkJson(
       { operation: 'bitable.appTableRecord.batchCreate' },
       (client: Client) => client.request<NativeResult>({
         url: `/open-apis/bitable/v1/apps/${BASE_TOKEN}/tables/${READ_TABLES.subsystems}/records/batch_create`,
-        method: 'POST', params: { client_token: clientToken }, data: { records: [{ fields: values }] },
+        method: 'POST', params: { client_token: clientToken }, data: { records: [{ fields }] },
       }),
     );
     const row = result.data?.records?.[0];
@@ -249,7 +274,7 @@ export class BaseRepository {
     const preserveCount = !Object.hasOwn(values, '通道数') && !Object.hasOwn(values, '车位数') &&
       values['软件系统'] === text(before.fields['软件系统']);
     const parsed = (preserveCount ? existingSubsystemSchema : updateSubsystemSchema).safeParse({
-      projectId: projectIds[0], name: values['子系统名称'], address: values['服务地址'] ?? '',
+      projectId: projectIds[0], address: values['服务地址'] ?? '',
       longitude, latitude,
       channelCount: preserveCount ? before.fields['通道数'] : values['通道数'],
       parkingSpaceCount: preserveCount ? before.fields['车位数'] : values['车位数'],
@@ -257,11 +282,16 @@ export class BaseRepository {
     });
     if (!parsed.success || projectIds.length !== 1)
       throw new BadRequestException(parsed.success ? '请选择有效的关联项目' : parsed.error.issues[0]?.message ?? '子系统资料无效');
+    const suppliedName = text(values['子系统名称']).trim();
+    if (suppliedName && suppliedName !== parsed.data.name)
+      throw new BadRequestException('子系统名称需由软件系统与软件类型自动生成');
+    await this.assertSubsystemCombinationAvailable(parsed.data.projectId, parsed.data.softwareSystem, parsed.data.softwareType, id);
+    const fields: Record<string, FieldValue> = { ...values, 子系统名称: parsed.data.name };
     const result: NativeResult = await callLarkJson(
       { operation: 'bitable.appTableRecord.update' },
       (client: Client) => client.request<NativeResult>({
         url: `/open-apis/bitable/v1/apps/${BASE_TOKEN}/tables/${READ_TABLES.subsystems}/records/${id}`,
-        method: 'PUT', data: { fields: values },
+        method: 'PUT', data: { fields },
       }),
     );
     if (result.data?.record?.record_id !== id)

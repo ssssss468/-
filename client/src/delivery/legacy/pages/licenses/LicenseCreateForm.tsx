@@ -34,7 +34,7 @@ import {
 } from '@shared/delivery-source/license-approval-fields';
 import type { BusinessRecord, ProjectResourceResult } from '@shared/api.interface';
 import type { Project } from '@shared/delivery-source/api.interface';
-import { normalizeSubsystemRecordCounts, subsystemRecordLabel } from '@shared/subsystem-display';
+import { normalizeSubsystemRecordCounts, subsystemRecordOptionLabel } from '@shared/subsystem-display';
 import { SOFTWARE_SYSTEM_OPTIONS, SOFTWARE_TYPES_BY_SYSTEM, type SoftwareSystem } from '@shared/subsystem-management';
 import { Plus, Pencil } from 'lucide-react';
 import ProjectFormDialog from '@client/src/delivery/legacy/pages/projects/ProjectFormDialog';
@@ -340,7 +340,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
       setSelectedSubsystem(reference as { source: 'base'; id: string; [key: string]: unknown });
       setRestoredSubsystemOption({
         value: reference.id,
-        label: [restored.pro_name ?? restored.project_name, restored.related_project_name].filter(Boolean).join(' · ') || '原申请所选子系统',
+        label: String(restored.pro_name ?? restored.project_name ?? '').trim() || '原申请所选子系统',
       });
     } else {
       setSelectedSubsystem(undefined);
@@ -968,7 +968,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
                   ? [restoredSubsystemOption] : []),
                 ...(selectedSubsystemRecord && !subsystems.some(item => item.id === selectedSubsystemRecord.id)
                 ? [selectedSubsystemRecord, ...subsystems] : subsystems).map(item => ({
-                value: item.id, label: subsystemRecordLabel(item),
+                value: item.id, label: subsystemRecordOptionLabel(item),
               }))]} />
           </Form.Item>
           <Button className="mb-5 shrink-0" disabled={loading || !editableSubsystem}

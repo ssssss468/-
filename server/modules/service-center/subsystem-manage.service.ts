@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Inject, Injectable } from '@nes
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { sql } from 'drizzle-orm';
 import {
-  changeSubsystemProjectSchema, normalizeSubsystemCounts, updateSubsystemSchema, type SubsystemMutationResult,
+  changeSubsystemProjectSchema, normalizeSubsystemCounts, subsystemDisplayName, updateSubsystemSchema, type SubsystemMutationResult,
 } from '@shared/subsystem-management';
 import type { BusinessRecord } from '@shared/api.interface';
 import { BaseRepository } from './base.repository';
@@ -65,10 +65,12 @@ export class SubsystemManageService {
     if (!before || before.record_id !== id || before.fields['演示数据'] === true)
       throw new BadRequestException('正式子系统不存在或不可变更');
     const info = projectAddressInfo(project);
+    const softwareSystem = text(before.fields['软件系统']);
+    const softwareType = text(before.fields['软件类型']);
     const row = await this.base.updateOfficialSubsystem(id, {
-      子系统名称: text(before.fields['子系统名称']).trim() || text(before.fields['业务系统名称']).trim(),
+      子系统名称: subsystemDisplayName(softwareSystem, softwareType),
       服务地址: info.address, 经度: info.longitude, 纬度: info.latitude,
-      软件系统: text(before.fields['软件系统']), 软件类型: text(before.fields['软件类型']),
+      软件系统: softwareSystem, 软件类型: softwareType,
       所属项目: [parsed.data.projectId],
     });
     return { record: await this.record(row) };

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createSubsystemBaseSchema, normalizeSubsystemCounts, type SubsystemCreateResult } from './subsystem-management';
+import { createSubsystemBaseSchema, normalizeSubsystemCounts, subsystemDisplayName, type SubsystemCreateResult } from './subsystem-management';
 import type { ProjectAddressResolution } from './project-creation';
 
 export interface GridProjectAddressResolution extends ProjectAddressResolution {
@@ -32,7 +32,11 @@ export const legacyGridSubsystemCreateSchema = z.object({
 }).strict();
 export const gridSubsystemCreateSchema = createSubsystemBaseSchema
   .safeExtend({ revision: baseRequest.revision })
-  .transform(value => ({ ...value, ...normalizeSubsystemCounts(value.softwareSystem, value) }));
+  .transform(value => ({
+    ...value,
+    ...normalizeSubsystemCounts(value.softwareSystem, value),
+    name: subsystemDisplayName(value.softwareSystem, value.softwareType),
+  }));
 export interface GridCreatedRecord {
   id: string;
   recordId: string;

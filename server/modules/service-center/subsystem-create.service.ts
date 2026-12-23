@@ -3,7 +3,7 @@ import { BadGatewayException, BadRequestException, ConflictException, Inject, In
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, sql } from 'drizzle-orm';
 import {
-  createSubsystemSchema, normalizeSubsystemCounts, SOFTWARE_SYSTEM_OPTIONS, SOFTWARE_TYPES_BY_SYSTEM, SOLUTION_OPTIONS,
+  createSubsystemSchema, normalizeSubsystemCounts, subsystemDisplayName, SOFTWARE_SYSTEM_OPTIONS, SOFTWARE_TYPES_BY_SYSTEM, SOLUTION_OPTIONS,
   type SubsystemCreateOptions, type SubsystemCreateResult, type ValidCreateSubsystemRequest,
 } from '@shared/subsystem-management';
 import type { ListQuery } from '@shared/api.interface';
@@ -124,6 +124,27 @@ export class SubsystemCreateService {
     }
     return row;
   }
+  private async assertCombinationAvailable(projectId: string, softwareSystem: string, softwareType: string): Promise<void> {
+    const page = await this.base.search('subsystems',
+      ['子系统编号', '子系统名称', '所属项目', '软件系统', '软件类型', '演示数据', '删除标记'], {
+        conjunction: 'and',
+        conditions: [
+          { field_name: '演示数据', operator: 'is', value: ['false'] },
+          { field_name: '删除标记', operator: 'is', value: ['false'] },
+          { field_name: '所属项目', operator: 'contains', value: [projectId] },
+          { field_name: '软件系统', operator: 'is', value: [softwareSystem] },
+          { field_name: '软件类型', operator: 'is', value: [softwareType] },
+        ],
+      }, undefined, 5);
+    const conflict = (page.items ?? []).some((row: BaseRow) =>
+      row.fields['演示数据'] !== true && row.fields['删除标记'] !== true &&
+      ids(row.fields['所属项目']).includes(projectId) &&
+      text(row.fields['软件系统']).trim() === softwareSystem &&
+      text(row.fields['软件类型']).trim() === softwareType);
+    if (conflict) throw new BadRequestException(
+      `同一项目下已存在「${subsystemDisplayName(softwareSystem, softwareType)}」子系统，软件系统与软件类型组合不能重复`,
+    );
+  }
   private async availableNumber(identity: string, actorId: string): Promise<string> {
     let number = await this.numbers.reserve('create:' + identity, actorId);
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -196,15 +217,21 @@ export class SubsystemCreateService {
         row = found.items?.[0];
       }
       const reused = Boolean(row);
-      if (!row) row = await this.base.createOfficialSubsystem({
-        子系统编号: number, 子系统名称: body.name, 服务地址: address,
-        经度: longitude, 纬度: latitude,
-        通道数: counts.channelCount, 车位数: counts.parkingSpaceCount,
-        软件系统: body.softwareSystem, 软件类型: body.softwareType,
-        所属项目: [body.projectId], 解决方案标签: body.solution ? [body.solution] : [],
-        备注: body.note, 实例核实状态: '待核实', 演示数据: false, 删除标记: false,
-        创建时间: Date.now(), 创建人: (actorName || actorId).trim(),
-      }, identity);
+      if (!row) {
+        const combination = `subsystem-combination:${body.projectId}:${body.softwareSystem}:${body.softwareType}`;
+        await transaction.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${combination}))::text AS locked`);
+        await this.assertCombinationAvailable(body.projectId, body.softwareSystem, body.softwareType);
+        row = await this.base.createOfficialSubsystem({
+          子系统编号: number, 子系统名称: body.name, 服务地址: address,
+          经度: longitude, 纬度: latitude,
+          通道数: counts.channelCount, 车位数: counts.parkingSpaceCount,
+          软件系统: body.softwareSystem, 软件类型: body.softwareType,
+          所属项目: [body.projectId], 解决方案标签: body.solution ? [body.solution] : [],
+          备注: body.note, 实例核实状态: '待核实', 演示数据: false, 删除标记: false,
+          创建时间: Date.now(), 创建人: (actorName || actorId).trim(),
+        }, identity);
+      }
+      if (!row) throw new BadGatewayException('子系统创建结果待核对，请保留本次表单重试');
       // A recovered row may already have valid verification/authorization updates.
       // Only a row just inserted in this attempt must still have creation defaults.
       row = this.verify(await this.base.get('subsystems', row.record_id!), effective, number, !reused);
