@@ -142,7 +142,7 @@ async function check(name,action) {await action();checks++;console.log('PASS '+n
   await check('same conclusion reason correction preserves downstream state and acceptance effects',async()=>{
     const test=fixture({debugMode:'none',acceptance:'offline_customer'});
     await test.review(true);
-    await test.service.confirmCustomer(test.row.id,test.row.constructionExecution.customerToken,{});
+    await test.service.confirmCustomer(test.row.id,test.row.constructionExecution.customerToken,{qualityRating:5,serviceRating:5,efficiencyRating:5});
     assert.equal(test.effects.acceptancePlans,1);
     const after={node:test.row.currentNode,status:test.row.status,handler:test.row.handlerStaffId,completedAt:test.row.constructionExecution.completedAt};
     await test.review(true,'补充审核说明');
