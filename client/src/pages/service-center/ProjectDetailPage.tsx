@@ -327,7 +327,17 @@ export default function ProjectDetailPage({ projectId, returnTo }: { projectId?:
         {(tab === 'subsystems' ||
           tab === 'contracts' ||
           tab === 'responsibilities') && (
-          <ProjectResourcesPanel key={id + tab} projectId={id} kind={tab} />
+          <ProjectResourcesPanel
+            key={id + tab}
+            projectId={id}
+            kind={tab}
+            canCreateSubsystem={writesEnabled}
+            project={{
+              id: row.id,
+              name: row.name,
+              address: typeof row.values['详细地址'] === 'string' ? row.values['详细地址'] : undefined,
+            }}
+          />
         )}
         {tab === 'overview' && (
           <div className="project-overview">
