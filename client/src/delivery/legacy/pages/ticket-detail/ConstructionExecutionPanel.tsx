@@ -32,6 +32,7 @@ import { SubmissionFeedback, type SubmissionIssue } from './SubmissionFeedback';
 import AppointmentStep from './AppointmentStep';
 import { NodeCompletionStatus } from './NodeCompletionStatus';
 import { ConstructionSaveHistory } from './ConstructionSaveHistory';
+import ExecutionSaveBar from './ExecutionSaveBar';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 const EMPTY_CONSTRUCTION_DRAFT: ConstructionDraft = {
@@ -464,20 +465,23 @@ export default function ConstructionExecutionPanel({
           {query.isError && <p className="text-sm text-destructive">最新记录读取失败，本地草稿仍保留，请重试读取。</p>}
         </div>
       )}
-      {!readOnly && ticket.currentNode === 'construction' && <footer aria-label="施工全局操作" className="sticky bottom-0 z-10 space-y-3 border-t bg-background py-3">
-        <p role="status" className="text-sm text-muted-foreground">
-            {locked ? '施工资料已提交，待审核或退回后继续办理。'
-              : mutation.isPending ? (mutation.variables?.action === 'submit' ? '正在提交…' : '正在保存…')
-              : mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') ? materialsFailureMessage(mutation.error)
-              : autoSave && auto.status === 'saving' ? '正在自动保存…'
-              : autoSave && auto.status === 'saved' ? `已自动保存 ${auto.savedAt}，可次日继续填写`
-              : autoSave && auto.status === 'error' ? `自动保存失败：${getErrorMessage(auto.error, '请点击暂存')}`
-              : dirty ? '资料有变更，正在自动保存' : mutation.isSuccess && mutation.variables.action === 'save' ? '资料已暂存，可次日继续填写；完成后仍需正式提交' : '暂存后可次日继续填写，完成后仍需正式提交'}
-        </p>
-        <div className="flex flex-wrap justify-end gap-3">
-          <Button type="button" variant="outline" className="min-h-11 w-full sm:w-36" disabled={busy || locked} onClick={() => saveMaterials('save')}>暂存</Button>
-        </div>
-      </footer>}
+      {!readOnly && ticket.currentNode === 'construction' && <ExecutionSaveBar
+        ariaLabel="施工全局操作"
+        message={locked ? '施工资料已提交，待审核或退回后继续办理。'
+          : mutation.isPending ? (mutation.variables?.action === 'submit' ? '正在提交…' : '正在保存…')
+          : mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') ? materialsFailureMessage(mutation.error)
+          : autoSave && auto.status === 'saving' ? '正在自动保存…'
+          : autoSave && auto.status === 'saved' ? `已自动保存 ${auto.savedAt}`
+          : autoSave && auto.status === 'error' ? `自动保存失败：${getErrorMessage(auto.error, '请点击暂存')}`
+          : dirty ? (autoSave ? '资料有变更，正在自动保存' : '资料有变更，请点击暂存')
+          : mutation.isSuccess && mutation.variables?.action === 'save' ? '已暂存，可次日继续填写；完成后仍需正式提交'
+          : '暂存后可次日继续填写，完成后仍需正式提交'}
+        tone={(mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '')) || (autoSave && auto.status === 'error') ? 'error'
+          : (autoSave && auto.status === 'saved') || (mutation.isSuccess && mutation.variables?.action === 'save') ? 'success' : 'muted'}
+        disabled={busy || locked}
+        saving={mutation.isPending && mutation.variables?.action === 'save'}
+        onSave={() => saveMaterials('save')}
+      />}
       <SubmissionFeedback title="施工任务" issues={submitMissing} close={() => setSubmitMissing([])} />
       {stage === 'customer' ? qrBlock : null}
       <Dialog open={qrOpen} onOpenChange={setQrOpen}>

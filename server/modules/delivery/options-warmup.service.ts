@@ -2,6 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ProjectAssociationService } from './project-association.service';
 import { SubsystemCatalogService } from '../service-center/subsystem-catalog.service';
 import { SubsystemCreateService } from '../service-center/subsystem-create.service';
+import { ProviderContactDirectoryService } from './provider-contact-directory.service';
 
 @Injectable()
 export class OptionsWarmupService implements OnApplicationBootstrap {
@@ -11,6 +12,7 @@ export class OptionsWarmupService implements OnApplicationBootstrap {
     private readonly associations: ProjectAssociationService,
     private readonly catalog: SubsystemCatalogService,
     private readonly subsystemCreate: SubsystemCreateService,
+    private readonly contacts: ProviderContactDirectoryService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -23,6 +25,7 @@ export class OptionsWarmupService implements OnApplicationBootstrap {
       ['project-options', () => this.associations.warmProjectOptions()],
       ['subsystem-create-options', () => this.subsystemCreate.warmOptions()],
       ['subsystem-catalog', () => this.catalog.warm()],
+      ['provider-assignment-options', () => this.contacts.warmOptions()],
     ];
     const results = await Promise.allSettled(tasks.map(([, load]) => load()));
     results.forEach((result, index) => {

@@ -14,6 +14,8 @@ import { licenseApply, serviceProject, ticket, ticketExecRecord, ticketLog } fro
 type TicketRow = typeof ticket.$inferSelect;
 type ReadStore = Pick<PostgresJsDatabase, 'select'>;
 type PreparationStatus = 'pending_subsystem' | 'pending_debug_approval' | 'pending_debugging';
+type DebuggingExecutionRecord = { payload: unknown; kind: string | null; node: string | null };
+
 export interface DebugReadiness {
   ready: boolean;
   status: PreparationStatus;
@@ -66,88 +68,166 @@ export class DebugReadinessService implements OnModuleInit, OnModuleDestroy {
   }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
 
-  private async protected(row: TicketRow, store: ReadStore): Promise<boolean> {
+  private protectedByRecords(row: TicketRow, records: DebuggingExecutionRecord[]): boolean {
     if (!waitingStatuses.includes(row.status)) return true;
-    const records = await store.select({ payload: ticketExecRecord.executionPayload, kind: ticketExecRecord.recordType, node: ticketExecRecord.deliveryNode })
-      .from(ticketExecRecord).where(and(eq(ticketExecRecord.ticketId, row.id), eq(ticketExecRecord.deliveryNode, 'debugging')));
     return records.some(record => hasDebugExecution(record.payload) ||
-      (!object(record.payload).debugging && ['checkin', 'checkout', 'procedure'].includes(record.kind)));
+      (!object(record.payload).debugging && ['checkin', 'checkout', 'procedure'].includes(record.kind ?? '')));
+  }
+
+  /** 批量投影调试准备状态：调试执行记录、软件授权申请、项目映射与正式子系统各查一次。 */
+  async inspectMany(rows: TicketRow[], store: ReadStore = this.db): Promise<Map<string, DebugReadiness>> {
+    const views = new Map<string, DebugReadiness>();
+    const result = (ready: boolean, status: PreparationStatus, reason: string, targets: DebugReadiness['targets'], protectedState = false): DebugReadiness =>
+      ({ ready, status, reason, reasons: reason ? [reason] : [], targets, protected: protectedState, preserved: protectedState });
+    const pending: { row: TicketRow; parallel: boolean }[] = [];
+    for (const row of rows) {
+      if (row.ticketType !== 'delivery' || normalizeDebugMode(row.dispatchMode) !== 'onsite') {
+        views.set(row.id, result(false, 'pending_subsystem', '本工单无需调试', [], true));
+        continue;
+      }
+      const parallelConstruction = isParallelConstructionDebugging(
+        row.currentNode,
+        row.needConstruction,
+        normalizeDebugMode(row.dispatchMode),
+      );
+      if (row.currentNode !== 'debugging' && !parallelConstruction) {
+        views.set(row.id, result(false, 'pending_debug_approval', row.currentNode === 'construction' ? '待施工完成后办理' : '尚未进入调试节点', [], true));
+        continue;
+      }
+      pending.push({ row, parallel: parallelConstruction });
+    }
+    if (!pending.length) return views;
+    const ticketIds = [...new Set(pending.map(item => item.row.id))];
+    const waitingIds = [...new Set(pending.filter(item => waitingStatuses.includes(item.row.status)).map(item => item.row.id))];
+    const records = waitingIds.length
+      ? await store.select({
+          ticketId: ticketExecRecord.ticketId,
+          payload: ticketExecRecord.executionPayload,
+          kind: ticketExecRecord.recordType,
+          node: ticketExecRecord.deliveryNode,
+        }).from(ticketExecRecord).where(and(inArray(ticketExecRecord.ticketId, waitingIds), eq(ticketExecRecord.deliveryNode, 'debugging')))
+      : [];
+    const recordsByTicket = new Map<string, DebuggingExecutionRecord[]>();
+    for (const record of records) {
+      const recordTicketId = record.ticketId || (ticketIds.length === 1 ? ticketIds[0] : '');
+      if (!recordTicketId) continue;
+      const list = recordsByTicket.get(recordTicketId) ?? [];
+      list.push({ payload: record.payload, kind: record.kind, node: record.node });
+      recordsByTicket.set(recordTicketId, list);
+    }
+    const needChecks: { row: TicketRow; selected: string[] }[] = [];
+    for (const { row, parallel } of pending) {
+      if (this.protectedByRecords(row, recordsByTicket.get(row.id) ?? [])) {
+        views.set(row.id, result(true, 'pending_debugging', '', [], true));
+        continue;
+      }
+      if (!row.projectId) {
+        views.set(row.id, result(false, 'pending_subsystem', '请先关联项目', []));
+        continue;
+      }
+      const values = readDeliveryFieldValues(row.deliveryFields ?? {});
+      const selected = [...new Set(values.subsystemIds)];
+      if (!selected.length) {
+        views.set(row.id, result(false, 'pending_subsystem', '请先关联子系统', []));
+        continue;
+      }
+      if (!values.operatorInfo.trim()) {
+        views.set(row.id, result(false, 'pending_subsystem', '请填写' + DEBUG_PREPARATION_LABELS.operatorInfo, []));
+        continue;
+      }
+      if (row.needConstruction && !parallel && !object(row.constructionExecution).completedAt) {
+        views.set(row.id, result(false, 'pending_debug_approval', '待施工完成后办理', []));
+        continue;
+      }
+      needChecks.push({ row, selected });
+    }
+    if (!needChecks.length) return views;
+    const subsystemIds = [...new Set(needChecks.flatMap(item => item.selected).map(id => id.slice(5)))];
+    const projectIds = [...new Set(needChecks.map(item => item.row.projectId).filter((id): id is string => !!id))];
+    const [applications, projectRows] = await Promise.all([
+      subsystemIds.length
+        ? store.select().from(licenseApply).where(sql`
+            ${licenseApply.applyPayload} IS NOT NULL AND (
+              ${licenseApply.applyPayload}->'subsystem_ref'->>'id' IN (${sql.join(subsystemIds.map(id => sql`${id}`), sql`,`)})
+              OR EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(${licenseApply.applyPayload}->'extension_projects') = 'array' THEN ${licenseApply.applyPayload}->'extension_projects' ELSE '[]'::jsonb END) extension
+                WHERE extension->'subsystem_ref'->>'id' IN (${sql.join(subsystemIds.map(id => sql`${id}`), sql`,`)}))
+            )`).orderBy(desc(licenseApply.createdAt), desc(licenseApply.id))
+        : Promise.resolve([] as (typeof licenseApply.$inferSelect)[]),
+      projectIds.length
+        ? store.select().from(serviceProject).where(inArray(serviceProject.id, projectIds))
+        : Promise.resolve([] as (typeof serviceProject.$inferSelect)[]),
+    ]);
+    const projectById = new Map(projectRows.map(project => [project.id, project]));
+    const formalIds = [...new Set(needChecks.flatMap(item => item.selected)
+      .filter(id => id.startsWith('base:')).map(id => id.slice(5)))];
+    let formal: Awaited<ReturnType<BaseRepository['batchGet']>> = [];
+    let formalFailed = false;
+    if (formalIds.length) {
+      try { formal = await this.base.batchGet('subsystems', formalIds); }
+      catch { formalFailed = true; }
+    }
+    for (const { row, selected } of needChecks) {
+      if (formalFailed && selected.some(id => id.startsWith('base:'))) {
+        views.set(row.id, result(false, 'pending_debug_approval', '正式子系统编码读取失败，请稍后重试', []));
+        continue;
+      }
+      const project = projectById.get(row.projectId ?? '');
+      const source = project?.source?.match(/^target_base:(rec[a-zA-Z0-9]+)$/)?.[1];
+      const number = project?.projectNo?.match(/^BASE-(rec[a-zA-Z0-9]+)$/)?.[1];
+      const expectedProject = source && number && source !== number ? '' : source || number || '';
+      if (!expectedProject) {
+        views.set(row.id, result(false, 'pending_debug_approval', '工单项目缺少可核实的正式映射', []));
+        continue;
+      }
+      const targets: DebugReadiness['targets'] = [];
+      for (const id of selected) {
+        let reason = '';
+        if (!id.startsWith('base:')) reason = '历史子系统缺少正式审批回填依据';
+        const target = formal.find(item => 'base:' + item.record_id === id);
+        const official = target ? text(target.fields['业务系统parkcode']).trim() : '';
+        if (!reason && (!target || !official)) reason = '正式ParkCode尚未回填';
+        const application = applications.find(item => references(item.applyPayload).includes(id));
+        const payload = object(application?.applyPayload), backfill = object(payload.parkcode_backfill);
+        if (!reason && (!application || application.feishuStatus !== 'APPROVED' || application.applyStatus === 6))
+          reason = '等待当前软件授权审批通过';
+        if (!reason && (backfill.version !== 1 || !application?.feishuInstanceCode || backfill.instanceCode !== application.feishuInstanceCode || backfill.approvalStatus !== 'APPROVED'))
+          reason = '当前审批实例尚未确认正式回填';
+        const sourceKind = object(payload.subsystem_ref).id === id.slice(5) ? 'main' : 'extension';
+        const extensionIndex = array(payload.extension_projects).findIndex(item => object(object(item).subsystem_ref).id === id.slice(5));
+        const submitted = sourceKind === 'main' ? payload : object(array(payload.extension_projects)[extensionIndex]);
+        const targetReference = object(submitted.subsystem_ref);
+        if (!reason && (submitted.subsystem_id !== id.slice(5) || targetReference.source !== 'base' ||
+          array(targetReference.projectIds).length !== 1 || array(targetReference.projectIds)[0] !== expectedProject))
+          reason = '审批原目标与工单正式子系统不一致';
+        const evidence = array(backfill.results).map(object).find(item => item.targetId === id.slice(5));
+        if (!reason && (!evidence || !successful.has(String(evidence.status)) ||
+          evidence.source !== sourceKind || evidence.rowIndex !== (sourceKind === 'main' ? null : extensionIndex) ||
+          object(evidence.evidence).widgetId !== (sourceKind === 'main' ? LICENSE_PARK_CODE_WIDGET : LICENSE_EXTENSION_PARK_CODE_WIDGET) ||
+          object(evidence.evidence).instanceCode !== application?.feishuInstanceCode))
+          reason = '审批已通过，等待正式ParkCode回填成功';
+        if (!reason && (evidence?.officialCode !== official || evidence?.approvedCode !== official))
+          reason = '正式ParkCode与审批回填结果不一致，请核实';
+        if (!reason && target && (target.fields['演示数据'] === true || ids(target.fields['所属项目']).length !== 1 || ids(target.fields['所属项目'])[0] !== expectedProject))
+          reason = '正式子系统项目归属待核实';
+        targets.push({ id, ready: !reason, reason });
+      }
+      const missing = targets.filter(item => !item.ready);
+      views.set(row.id, missing.length
+        ? result(false, 'pending_debug_approval', missing.map(item => {
+          const formalTarget = formal.find(target => 'base:' + target.record_id === item.id);
+          const label = formalTarget ? (text(formalTarget.fields['子系统名称']).trim() || text(formalTarget.fields['业务系统名称']).trim()) : '';
+          return `${label || `关联子系统第${selected.indexOf(item.id) + 1}项`}：${item.reason}`;
+        }).join('；'), targets)
+        : result(true, 'pending_debugging', '', targets));
+    }
+    return views;
   }
 
   async inspect(row: TicketRow, store: ReadStore = this.db): Promise<DebugReadiness> {
-    const values = readDeliveryFieldValues(row.deliveryFields ?? {});
-    const parallelConstruction = isParallelConstructionDebugging(
-      row.currentNode,
-      row.needConstruction,
-      normalizeDebugMode(row.dispatchMode),
-    );
-    const targets: DebugReadiness['targets'] = [];
-    const result = (ready: boolean, status: PreparationStatus, reason: string, protectedState = false): DebugReadiness =>
-      ({ ready, status, reason, reasons: reason ? [reason] : [], targets, protected: protectedState, preserved: protectedState });
-    if (row.ticketType !== 'delivery' || normalizeDebugMode(row.dispatchMode) !== 'onsite')
-      return result(false, 'pending_subsystem', '本工单无需调试', true);
-    if (row.currentNode !== 'debugging' && !parallelConstruction)
-      return result(false, 'pending_debug_approval', row.currentNode === 'construction' ? '待施工完成后办理' : '尚未进入调试节点', true);
-    if (await this.protected(row, store)) return result(true, 'pending_debugging', '', true);
-    if (!row.projectId) return result(false, 'pending_subsystem', '请先关联项目');
-    const selected = [...new Set(values.subsystemIds)];
-    if (!selected.length) return result(false, 'pending_subsystem', '请先关联子系统');
-    if (!values.operatorInfo.trim()) return result(false, 'pending_subsystem', '请填写' + DEBUG_PREPARATION_LABELS.operatorInfo);
-    if (row.needConstruction && !parallelConstruction && !object(row.constructionExecution).completedAt)
-      return result(false, 'pending_debug_approval', '待施工完成后办理');
-    const applications = await store.select().from(licenseApply).where(sql`
-      ${licenseApply.applyPayload} IS NOT NULL AND (
-        ${licenseApply.applyPayload}->'subsystem_ref'->>'id' IN (${sql.join(selected.map(id => sql`${id.slice(5)}`), sql`,`)})
-        OR EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(${licenseApply.applyPayload}->'extension_projects') = 'array' THEN ${licenseApply.applyPayload}->'extension_projects' ELSE '[]'::jsonb END) extension
-          WHERE extension->'subsystem_ref'->>'id' IN (${sql.join(selected.map(id => sql`${id.slice(5)}`), sql`,`)}))
-      )`).orderBy(desc(licenseApply.createdAt), desc(licenseApply.id));
-    const [project] = await store.select().from(serviceProject).where(eq(serviceProject.id, row.projectId)).limit(1);
-    const source = project?.source?.match(/^target_base:(rec[a-zA-Z0-9]+)$/)?.[1];
-    const number = project?.projectNo?.match(/^BASE-(rec[a-zA-Z0-9]+)$/)?.[1];
-    const expectedProject = source && number && source !== number ? '' : source || number || '';
-    if (!expectedProject) return result(false, 'pending_debug_approval', '工单项目缺少可核实的正式映射');
-    let formal: Awaited<ReturnType<BaseRepository['batchGet']>> = [];
-    try { formal = await this.base.batchGet('subsystems', selected.filter(id => id.startsWith('base:')).map(id => id.slice(5))); }
-    catch { return result(false, 'pending_debug_approval', '正式子系统编码读取失败，请稍后重试'); }
-    for (const id of selected) {
-      let reason = '';
-      if (!id.startsWith('base:')) reason = '历史子系统缺少正式审批回填依据';
-      const target = formal.find(item => 'base:' + item.record_id === id);
-      const official = target ? text(target.fields['业务系统parkcode']).trim() : '';
-      if (!reason && (!target || !official)) reason = '正式ParkCode尚未回填';
-      const application = applications.find(item => references(item.applyPayload).includes(id));
-      const payload = object(application?.applyPayload), backfill = object(payload.parkcode_backfill);
-      if (!reason && (!application || application.feishuStatus !== 'APPROVED' || application.applyStatus === 6))
-        reason = '等待当前软件授权审批通过';
-      if (!reason && (backfill.version !== 1 || !application?.feishuInstanceCode || backfill.instanceCode !== application.feishuInstanceCode || backfill.approvalStatus !== 'APPROVED'))
-        reason = '当前审批实例尚未确认正式回填';
-      const source = object(payload.subsystem_ref).id === id.slice(5) ? 'main' : 'extension';
-      const extensionIndex = array(payload.extension_projects).findIndex(item => object(object(item).subsystem_ref).id === id.slice(5));
-      const submitted = source === 'main' ? payload : object(array(payload.extension_projects)[extensionIndex]);
-      const targetReference = object(submitted.subsystem_ref);
-      if (!reason && (submitted.subsystem_id !== id.slice(5) || targetReference.source !== 'base' ||
-        array(targetReference.projectIds).length !== 1 || array(targetReference.projectIds)[0] !== expectedProject))
-        reason = '审批原目标与工单正式子系统不一致';
-      const evidence = array(backfill.results).map(object).find(item => item.targetId === id.slice(5));
-      if (!reason && (!evidence || !successful.has(String(evidence.status)) ||
-        evidence.source !== source || evidence.rowIndex !== (source === 'main' ? null : extensionIndex) ||
-        object(evidence.evidence).widgetId !== (source === 'main' ? LICENSE_PARK_CODE_WIDGET : LICENSE_EXTENSION_PARK_CODE_WIDGET) ||
-        object(evidence.evidence).instanceCode !== application?.feishuInstanceCode))
-        reason = '审批已通过，等待正式ParkCode回填成功';
-      if (!reason && (evidence?.officialCode !== official || evidence?.approvedCode !== official))
-        reason = '正式ParkCode与审批回填结果不一致，请核实';
-      if (!reason && target && (target.fields['演示数据'] === true || ids(target.fields['所属项目']).length !== 1 || ids(target.fields['所属项目'])[0] !== expectedProject))
-        reason = '正式子系统项目归属待核实';
-      targets.push({ id, ready: !reason, reason });
-    }
-    const missing = targets.filter(item => !item.ready);
-    return missing.length
-      ? result(false, 'pending_debug_approval', missing.map(item => {
-        const formalTarget = formal.find(target => 'base:' + target.record_id === item.id);
-        const label = formalTarget ? (text(formalTarget.fields['子系统名称']).trim() || text(formalTarget.fields['业务系统名称']).trim()) : '';
-        return `${label || `关联子系统第${selected.indexOf(item.id) + 1}项`}：${item.reason}`;
-      }).join('；'))
-      : result(true, 'pending_debugging', '');
+    const views = await this.inspectMany([row], store);
+    const view = views.get(row.id);
+    if (view) return view;
+    return { ready: false, status: 'pending_subsystem', reason: '本工单无需调试', reasons: ['本工单无需调试'], targets: [], protected: true, preserved: true };
   }
 
   async requireReady(row: TicketRow) {

@@ -286,8 +286,8 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     return this.providerOptionsPage(id, user, roles, '');
   }
 
-  async providerOptionsPage(id: string, user: string, roles: string[], keyword: string, page = 1) {
-    await this.get(id, user, roles);
+  async providerOptionsPage(id: string, user: string, roles: string[], keyword: string, page = 1, pageSize?: number) {
+    await this.allow(await this.job(id), user, roles);
     let search: string;
     let pageNumber: number;
     try {
@@ -296,10 +296,18 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     } catch {
       throw new BadRequestException('搜索参数不正确');
     }
+    const limit = this.optionPageSize(pageSize);
     const providers = (await this.contacts.approvedProviderArchive())
       .map(({ id, name }) => ({ id, name }))
       .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
-    return boundedFuzzySearch(providers, search, option => option.name, pageNumber);
+    return boundedFuzzySearch(providers, search, option => option.name, pageNumber, limit);
+  }
+
+  private optionPageSize(pageSize?: number) {
+    if (pageSize === undefined) return SEARCH_PAGE_SIZE;
+    if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 200)
+      throw new BadRequestException('搜索参数不正确');
+    return pageSize;
   }
   /** 与施工/调试转派共用的 Base 服务商联系人校验入口（ProviderContactDirectoryService）。 */
   eligibleExternalStaff(providerId?: string) {
@@ -324,8 +332,9 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     roles: string[],
     keyword: string,
     page = 1,
+    pageSize?: number,
   ) {
-    await this.get(id, user, roles);
+    await this.allow(await this.job(id), user, roles);
     let search: string;
     let pageNumber: number;
     try {
@@ -334,6 +343,7 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
     } catch {
       throw new BadRequestException('搜索参数不正确');
     }
+    const limit = this.optionPageSize(pageSize);
     if (!providerId) return { items: [], hasMore: false };
     const people = (await this.eligibleExternalStaff(providerId))
       .map(({ id, name, phone, unavailableReason }) => ({
@@ -341,10 +351,10 @@ export class ProviderAssignmentService implements OnModuleInit, OnModuleDestroy 
         ...(unavailableReason ? { unavailableReason } : {}),
       }))
       .sort((left, right) => left.name.localeCompare(right.name, 'zh-Hans-CN'));
-    return boundedFuzzySearch(people, search, option => `${option.name} ${option.phone ?? ''}`, pageNumber);
+    return boundedFuzzySearch(people, search, option => `${option.name} ${option.phone ?? ''}`, pageNumber, limit);
   }
   async projectListOptions(id: string, user: string, roles: string[], purpose: BriefingPurpose) {
-    await this.get(id, user, roles);
+    await this.allow(await this.job(id), user, roles);
     return { items: this.briefingFiles(purpose) };
   }
 

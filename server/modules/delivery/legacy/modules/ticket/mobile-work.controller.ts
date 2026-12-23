@@ -190,9 +190,13 @@ export class MobileWorkController {
       and(eq(ticket.ticketType, 'delivery'), scope),
     ).orderBy(desc(ticket.createdAt)).limit(200);
     if(!rows.length)return [];
-    const acceptanceTasks=await this.acceptance.plannedTasks(rows,user);
-    const completed = await completedAssistTickets(this.db, rows, actor);
-    const statusViews=await this.support.statusViewsFor(rows);
+    const [completed, statusViews] = await Promise.all([
+      completedAssistTickets(this.db, rows, actor),
+      this.support.statusViewsFor(rows),
+    ]);
+    const preloadedAcceptanceJobs=new Map<string,unknown>();
+    for(const [id,view] of statusViews)if(view.acceptanceJob!==undefined)preloadedAcceptanceJobs.set(id,view.acceptanceJob);
+    const acceptanceTasks=await this.acceptance.plannedTasks(rows,user,preloadedAcceptanceJobs);
     const statusMap=new Map<string, DeliveryNodeStatus[]>(
       [...statusViews].map(([id,view])=>[id,view.nodeStatuses??[]] as [string, DeliveryNodeStatus[]]),
     );

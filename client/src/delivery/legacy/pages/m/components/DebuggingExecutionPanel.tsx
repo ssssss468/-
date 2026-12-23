@@ -31,6 +31,7 @@ import { Link } from 'react-router-dom';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { DebuggingVisitHistory } from './DebuggingVisitHistory';
 import { DebuggingSaveHistory } from './DebuggingSaveHistory';
+import ExecutionSaveBar from '../../ticket-detail/ExecutionSaveBar';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 const templateLabels:Record<string,string>={'0':'出入口','1':'车位引导','2':'路边停车','3':'人行门禁'};
 export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSave=false,reviewSceneId,reviewAccess=false,externalDebug=false,onGuardChange,beforeHistory}:{onGuardChange?:(value:ExecutionGuard)=>void;ticketId:string;readOnly?:boolean;autoSave?:boolean;reviewSceneId?:string;reviewAccess?:boolean;externalDebug?:boolean;beforeHistory?:ReactNode}){
@@ -524,16 +525,24 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
   </>:managerReview}
   {checkoutError&&!checkoutOpen&&<p role="alert">{checkoutError}</p>}
   {(stale||mutation.isError)&&editable&&<Button variant="outline" onClick={async()=>{const latest=await query.refetch();if(latest.data&&!latest.isError){editRevision.current=null;pendingSave.current=null;setDraft(latest.data.state.draft);setDirty(false);mutation.reset();}}}>重新载入已保存资料</Button>}
-  {editable && <footer aria-label="调试全局操作" className="mt-4 space-y-2 border-t pt-3">
-   {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
-   {autoSave && auto.status==='saving' && <p role="status" className="text-sm text-muted-foreground">正在自动保存…</p>}
-   {autoSave && auto.status==='saved' && <p role="status" className="text-sm text-emerald-700">已自动保存 {auto.savedAt}</p>}
-   {autoSave && auto.status==='error' && <p role="alert" className="text-sm text-destructive">自动保存失败：{getErrorMessage(auto.error,'请点击暂存')}</p>}
-   {editable && !canSaveDraft && <p className="text-sm text-muted-foreground">请先完成签退后再暂存。</p>}
-   <div className="mx-auto w-full max-w-3xl pb-[env(safe-area-inset-bottom)]">
-    <Button className="min-h-11 w-full" variant="outline" disabled={locked||!canSaveDraft} onClick={()=>void saveVisit()}>暂存</Button>
-   </div>
-  </footer>}
+  {editable && <ExecutionSaveBar
+   ariaLabel="调试全局操作"
+   message={locked ? (lockedReason || '当前记录仅可查看')
+    : mutation.isPending ? (mutation.variables?.action === 'save' ? '正在保存…' : '正在处理，请稍候…')
+    : mutation.isError && mutation.variables?.action === 'save' ? getErrorMessage(mutation.error, '操作失败，请重试')
+    : autoSave && auto.status==='saving' ? '正在自动保存…'
+    : autoSave && auto.status==='saved' ? `已自动保存 ${auto.savedAt}`
+    : autoSave && auto.status==='error' ? `自动保存失败：${getErrorMessage(auto.error,'请点击暂存')}`
+    : dirty ? (autoSave ? '资料有变更，正在自动保存' : '资料有变更，请点击暂存')
+    : mutation.isSuccess && mutation.variables?.action === 'save' ? '已暂存，可次日继续填写；完成后仍需正式提交'
+    : '暂存后可次日继续填写，完成后仍需正式提交'}
+   tone={(mutation.isError && mutation.variables?.action === 'save') || (autoSave && auto.status === 'error') ? 'error'
+    : (autoSave && auto.status === 'saved') || (mutation.isSuccess && mutation.variables?.action === 'save') ? 'success' : 'muted'}
+   hint={!canSaveDraft ? '请先完成签退后再暂存。' : undefined}
+   disabled={locked||!canSaveDraft}
+   saving={mutation.isPending && mutation.variables?.action === 'save'}
+   onSave={()=>void saveVisit()}
+  />}
   <Dialog open={deviceDialog!==null} onOpenChange={open=>{if(!open&&!deviceBusy)setDeviceDialog(null);}}>
    <DialogContent>
     <DialogTitle>{deviceDialog==='scan'?'整机扫码':'手动录入设备'}</DialogTitle>

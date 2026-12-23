@@ -31,6 +31,7 @@ export class ProviderAssignmentController {
     @Param('id') id: string,
     @Query('keyword') keyword = '',
     @Query('page') page = '1',
+    @Query('pageSize') pageSize = '',
     @Req() r: Request,
   ) {
     return this.service.providerOptionsPage(
@@ -39,6 +40,7 @@ export class ProviderAssignmentController {
       r.userContext.roles ?? [],
       String(keyword ?? ''),
       Number(page),
+      pageSize === '' ? undefined : Number(pageSize),
     );
   }
   /** 某服务商下的联系人姓名（第二级）：按服务商过滤的启用执行人员。 */
@@ -47,6 +49,7 @@ export class ProviderAssignmentController {
     @Query('providerId') providerId = '',
     @Query('keyword') keyword = '',
     @Query('page') page = '1',
+    @Query('pageSize') pageSize = '',
     @Req() r: Request,
   ) {
     return this.service.providerStaffOptionsPage(
@@ -56,6 +59,7 @@ export class ProviderAssignmentController {
       r.userContext.roles ?? [],
       String(keyword ?? ''),
       Number(page),
+      pageSize === '' ? undefined : Number(pageSize),
     );
   }
   /** 施工交底资料/调试交底资料下拉选项（施工管理后台底表）。 */
