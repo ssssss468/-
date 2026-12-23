@@ -1,4 +1,5 @@
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
+import { DELIVERY_NODE_STATUS_FILTERS } from '@shared/delivery-source/node-status';
 import { Transform, Type } from 'class-transformer';
 import {
   IsISO8601,
@@ -70,6 +71,9 @@ export class TicketListQueryDto implements TicketListParams {
   @IsOptional() @Transform(emptyToUndefined) @IsString() @MaxLength(100) salesName?:string;
   @IsOptional() @Transform(emptyToUndefined) @IsString() @MaxLength(100) contractNo?:string;
   @IsOptional() @Transform(emptyToUndefined) @IsIn(['construction','debugging','acceptance']) currentNode?:string;
+  @IsOptional() @Transform(emptyToUndefined) @IsIn([...DELIVERY_NODE_STATUS_FILTERS.construction]) constructionStatus?:string;
+  @IsOptional() @Transform(emptyToUndefined) @IsIn([...DELIVERY_NODE_STATUS_FILTERS.debugging]) debuggingStatus?:string;
+  @IsOptional() @Transform(emptyToUndefined) @IsIn([...DELIVERY_NODE_STATUS_FILTERS.acceptance]) acceptanceStatus?:string;
   @IsOptional() @Transform(emptyToUndefined) @IsISO8601() createdFrom?:string;
   @IsOptional() @Transform(emptyToUndefined) @IsISO8601() createdTo?:string;
   @IsOptional()

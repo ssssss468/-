@@ -100,6 +100,20 @@ test('current APPROVED and confirmed formal ParkCode makes preparation ready wit
   assert.deepEqual(result.reasons, []);
 });
 
+test('unsubmitted software authorization stays out of approval status', async () => {
+  const env = fixture({ applications: [] });
+  const result = await env.service.inspect(env.row);
+  assert.equal(result.ready, false);
+  assert.equal(result.status, 'pending_subsystem');
+  assert.match(result.reason, /请先发起软件授权/);
+  const pending = approved();
+  pending.feishuStatus = 'PENDING';
+  const submitted = fixture({ applications: [pending] });
+  const waiting = await submitted.service.inspect(submitted.row);
+  assert.equal(waiting.status, 'pending_debug_approval');
+  assert.match(waiting.reason, /等待当前软件授权审批通过/);
+});
+
 test('approval pending, rejected, canceled, old instance, failed write and changed code fail closed', async () => {
   for (const mutation of [
     app => app.feishuStatus = 'PENDING',
@@ -199,7 +213,7 @@ test('real execution or terminal states preserve progress; legacy in_progress wi
     assert.equal(env.writes, 0);
   }
   const legacy = fixture({ applications: [], row: { status: 'in_progress' } });
-  assert.equal((await legacy.service.inspect(legacy.row)).status, 'pending_debug_approval');
+  assert.equal((await legacy.service.inspect(legacy.row)).status, 'pending_subsystem');
   for (const status of ['completed', 'closed', 'cancelled', 'pending_customer_acceptance', 'pending_internal_acceptance']) {
     const env = fixture({ row: { status } });
     await env.service.reconcileTicket(env.row.id);
@@ -279,7 +293,7 @@ test('construction transition uses approved readiness without reusing the incomp
   assert.equal(next.status, 'pending_debugging');
   assert.equal(next.handlerStaffId, 'debug-worker');
   env.rows.dly_license_apply = [];
-  assert.equal((await service.nextNode(ticketId)).status, 'pending_debug_approval');
+  assert.equal((await service.nextNode(ticketId)).status, 'pending_subsystem');
   assert.equal(env.writes, 0);
 });
 

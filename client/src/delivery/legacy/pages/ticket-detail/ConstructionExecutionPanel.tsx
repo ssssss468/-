@@ -99,9 +99,14 @@ export default function ConstructionExecutionPanel({
   useEffect(() => {
     if (doc && !dirty) setDraft(doc.state.draft);
   }, [doc, dirty]);
+  const initializedTicket = useRef('');
+  const stageRef = useRef<ConstructionStep>('appointment');
+  stageRef.current = stage;
+  const completionRef = useRef<Record<ConstructionStep, boolean> | null>(null);
   useEffect(() => {
-    if (!doc) return;
-    if (stage === 'sign' && signed && !doc.state.submittedAt) return;
+    if (!doc || initializedTicket.current === ticket.id) return;
+    initializedTicket.current = ticket.id;
+    completionRef.current = null;
     setStage(
       doc.state.submittedAt
         ? (doc.needsCustomer?'customer':'finish')
@@ -111,7 +116,23 @@ export default function ConstructionExecutionPanel({
             ? 'sign'
             : 'appointment',
     );
-  }, [doc?.state.submittedAt, doc?.needsCustomer, signed]);
+  }, [doc, signed, ticket.id]);
+  useEffect(() => {
+    if (!doc || !draft) return;
+    const current = Object.fromEntries(CONSTRUCTION_STEPS.map(([value]) => [
+      value, constructionNodeComplete(doc, draft, value, signed),
+    ])) as Record<ConstructionStep, boolean>;
+    const previous = completionRef.current;
+    completionRef.current = current;
+    if (!previous) return;
+    const index = CONSTRUCTION_STEPS.findIndex(([value]) => value === stageRef.current);
+    if (index < 0) return;
+    const step = CONSTRUCTION_STEPS[index][0];
+    if (previous[step] === false && current[step]) {
+      const next = CONSTRUCTION_STEPS[index + 1]?.[0];
+      if (next && !(next === 'customer' && !doc.needsCustomer)) setStage(next);
+    }
+  }, [doc, draft, signed]);
   const token = doc?.state.customerToken;
   const acceptanceUrl = token
     ? customerPageUrl(`/delivery/construction-acceptance/${ticket.id}/${token}`)
@@ -447,15 +468,15 @@ export default function ConstructionExecutionPanel({
                 ) : null}
               </section>
             ))}
-          {stage === 'finish' && !readOnly && !locked && ticket.currentNode === 'construction' && (
-            <div className="flex flex-wrap justify-end gap-3 border-t pt-4">
-              <Button type="button" aria-label="提交施工资料" className="min-h-11 w-full sm:w-36" disabled={busy} onClick={() => saveMaterials('submit')}>
-                {mutation.isPending && mutation.variables?.action === 'submit' ? '正在提交…' : '提交'}
-              </Button>
-            </div>
-          )}
         </div>
       ) : null}
+      {(stage === 'finish' || stage === 'customer') && !readOnly && !locked && ticket.currentNode === 'construction' && (
+        <div className="flex flex-wrap justify-end gap-3 border-t pt-4">
+          <Button type="button" aria-label="提交施工资料" className="min-h-11 w-full sm:w-36" disabled={busy} onClick={() => saveMaterials('submit')}>
+            {mutation.isPending && mutation.variables?.action === 'submit' ? '正在提交…' : '提交'}
+          </Button>
+        </div>
+      )}
       {!locked && mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') && (
         <div role="alert" aria-label="施工保存异常" className="space-y-2 rounded-lg border p-3">
           <p className="text-sm text-destructive">{materialsFailureMessage(mutation.error)}</p>

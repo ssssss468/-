@@ -422,7 +422,8 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   else if(cmd.action==='sign'){
    if(active&&!active.outAt)throw new BadRequestException('已签到，请勿重复签到');
    if(doc.fields.debugMode==='none')throw new BadRequestException('当前工单无需调试或调试要求不正确');
-   if(cmd.file)this.file(id,cmd.file.filePath);const address=await resolveCheckinAddress(cmd.longitude,cmd.latitude);state.visits.push({arrivalSource:'location',id:state.pendingDeparture?.visitId??randomUUID(),departure:state.pendingDeparture?.point,departedAt:state.departedAt,at:now,longitude:cmd.longitude,latitude:cmd.latitude,address,staffId:actor!.id,userId,outAt:null,outFile:null,signFile:cmd.file??null});delete state.pendingDeparture;
+   if(!state.pendingDeparture)throw new BadRequestException('请先完成出发打卡，再到场打卡');
+   if(cmd.file)this.file(id,cmd.file.filePath);const address=await resolveCheckinAddress(cmd.longitude,cmd.latitude);state.visits.push({arrivalSource:'location',id:state.pendingDeparture.visitId,departure:state.pendingDeparture.point,departedAt:state.departedAt,at:now,longitude:cmd.longitude,latitude:cmd.latitude,address,staffId:actor!.id,userId,outAt:null,outFile:null,signFile:cmd.file??null});delete state.pendingDeparture;
   }  else if(cmd.action==='receipt'){
    if(state.submittedVisitCount!==undefined&&state.submittedVisitCount>state.visits.length)throw new BadRequestException('已提交到访记录不可修改，请刷新后重试');
    const receiptBlockers=debuggingReceiptBlockers(doc,state.draft);

@@ -84,6 +84,10 @@ export class TicketService {
     if(query.ticketType==='delivery')await this.directory?.refreshGridReferences();
     const page = query.page ?? DEFAULT_PAGE;
     const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+    const hasNodeStatusFilter = !!(query.constructionStatus || query.debuggingStatus || query.acceptanceStatus);
+    if (hasNodeStatusFilter && query.ticketType && query.ticketType !== 'delivery') {
+      return { items: [], total: 0, page, pageSize };
+    }
     const conditions: SQL[] = ticketColumnConditions(query);
     if (!access.all) {
       if (query.ticketType && query.ticketType !== 'delivery') {
@@ -116,10 +120,14 @@ export class TicketService {
       conditions.push(eq(ticket.ticketType, 'delivery'));
       conditions.push(scope.length ? or(...scope)! : sql`false`);
     }
-    const projectedStatusFilter = query.ticketType === 'delivery' && !!query.status;
+    const projectedStatusFilter =
+      (query.ticketType === 'delivery' || (!query.ticketType && hasNodeStatusFilter)) &&
+      (!!query.status || hasNodeStatusFilter);
 
     if (query.ticketType) {
       conditions.push(eq(ticket.ticketType, query.ticketType));
+    } else if (hasNodeStatusFilter) {
+      conditions.push(eq(ticket.ticketType, 'delivery'));
     }
     if (query.status && !projectedStatusFilter) {
       conditions.push(eq(ticket.status, query.status));
@@ -143,7 +151,20 @@ export class TicketService {
     if (projectedStatusFilter) {
       const candidates = await this.db.select().from(ticket).where(where).orderBy(desc(ticket.createdAt));
       const projected = await this.support.mapTicketItems(candidates as TicketRow[]);
-      const matching = projected.filter(item => item.displayStatus?.code === query.status);
+      const nodeStatusFilters = [
+        ['construction', query.constructionStatus],
+        ['debugging', query.debuggingStatus],
+        ['acceptance', query.acceptanceStatus],
+      ] as const;
+      const matching = projected.filter(item => {
+        if (query.status && item.displayStatus?.code !== query.status) return false;
+        for (const [node, expected] of nodeStatusFilters) {
+          if (!expected) continue;
+          const current = item.nodeStatuses?.find(status => status.node === node);
+          if (current?.statusCode !== expected) return false;
+        }
+        return true;
+      });
       return { items: matching.slice((page - 1) * pageSize, page * pageSize), total: matching.length, page, pageSize };
     }
 

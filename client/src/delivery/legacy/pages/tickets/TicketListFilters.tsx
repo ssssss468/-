@@ -15,7 +15,11 @@ import {
   type TicketType,
   type DeliveryNode,
 } from '@shared/delivery-source/api.interface';
-import { deliveryDisplayStatusLabel, type DeliveryNodeKey } from '@shared/delivery-source/node-status';
+import {
+  deliveryDisplayStatusLabel,
+  deliveryNodeStatusFilterOptions,
+  type DeliveryNodeKey,
+} from '@shared/delivery-source/node-status';
 import { TICKET_TYPE_STATUSES } from './format';
 export interface TicketColumnFilters {
   ticketNo: string;
@@ -25,6 +29,9 @@ export interface TicketColumnFilters {
   contractNo: string;
   currentNode: string;
   status: string;
+  constructionStatus: string;
+  debuggingStatus: string;
+  acceptanceStatus: string;
   createdStart: string;
   createdEnd: string;
 }
@@ -36,6 +43,9 @@ export const emptyTicketFilters: TicketColumnFilters = {
   contractNo: '',
   currentNode: 'all',
   status: 'all',
+  constructionStatus: 'all',
+  debuggingStatus: 'all',
+  acceptanceStatus: 'all',
   createdStart: '',
   createdEnd: '',
 };
@@ -77,6 +87,11 @@ export default function TicketListFilters({
       value.currentNode === 'all' ||
       allowed[value.currentNode]?.includes(v),
   );
+  const nodeStatusFilters = [
+    ['constructionStatus', 'construction', '施工状态'],
+    ['debuggingStatus', 'debugging', '调试状态'],
+    ['acceptanceStatus', 'acceptance', '验收状态'],
+  ] as const;
   const update = (key: keyof TicketColumnFilters, v: string) => onChange({ ...value, [key]: v });
   return (
     <form
@@ -131,6 +146,24 @@ export default function TicketListFilters({
           onChange={(e) => update('contractNo', e.target.value)}
         />
       </div>
+      {ticketType === 'delivery' && nodeStatusFilters.map(([key, node, label]) => (
+        <div className="space-y-1.5" key={key}>
+          <Label htmlFor={`filter-${key}`}>{label}</Label>
+          <Select value={value[key]} onValueChange={(v) => update(key, v)}>
+            <SelectTrigger className="w-full" id={`filter-${key}`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">全部状态</SelectItem>
+              {deliveryNodeStatusFilterOptions(node).map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ))}
       <div className="space-y-1.5">
         <Label htmlFor="filter-node">当前节点</Label>
         <Select
@@ -152,7 +185,7 @@ export default function TicketListFilters({
         </Select>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="filter-status">节点状态</Label>
+        <Label htmlFor="filter-status">当前节点状态</Label>
         <Select value={value.status} onValueChange={(v) => update('status', v)}>
           <SelectTrigger className="w-full" id="filter-status">
             <SelectValue />
