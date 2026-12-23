@@ -3,8 +3,6 @@ import { DRIZZLE_DATABASE, NeedLogin, type PostgresJsDatabase } from '@lark-apaa
 import { and, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import type { Request } from 'express';
 import { readDeliveryFieldValues } from '@shared/delivery-source/delivery-fields';
-import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
-import { debuggingOwnStatus, isParallelConstructionDebugging } from '@shared/delivery-source/debugging-execution';
 import { staff, ticket } from '../../database/schema';
 import { AcceptanceExecutionService } from './acceptance-execution.service';
 import { BriefingService } from './briefing.service';
@@ -100,20 +98,11 @@ export class MobileWorkController {
     return actions;
   }
 
-  private async debugStatusFor(row: TicketRow) {
-    if (row.ticketType !== 'delivery' || normalizeDebugMode(row.dispatchMode) !== 'onsite') return undefined;
-    const state = await this.debugging.state(row.id);
-    const terminal = !!state.receiptAt || row.currentNode === 'acceptance' || ['completed', 'closed', 'cancelled'].includes(row.status);
-    const parallel = isParallelConstructionDebugging(row.currentNode, row.needConstruction, normalizeDebugMode(row.dispatchMode));
-    const readiness = !terminal && this.readiness && (row.currentNode === 'debugging' || parallel) ? await this.readiness.inspect(row) : null;
-    return debuggingOwnStatus({ state, readiness, currentNode: row.currentNode, status: row.status });
-  }
-
   private async tasks(row: TicketRow, actor: string, user: string) {
     if (row.ticketType !== 'delivery') return [];
     const completed = await completedAssistTickets(this.db, [row], actor);
-    const debuggingStatus = await this.debugStatusFor(row);
-    const tasks = mobileTasks(row, actor, completed.has(row.id), debuggingStatus);
+    const statusMap = await this.support.nodeStatusesFor([row]);
+    const tasks = mobileTasks(row, actor, completed.has(row.id), statusMap.get(row.id));
     if (row.projectId && !['pending_project', 'pending_dispatch'].includes(row.status)) {
       const item = await this.acceptance.plannedTask(row.id, user);
       if (item) tasks.push(item);
@@ -179,9 +168,9 @@ export class MobileWorkController {
     if(!rows.length)return [];
     const acceptanceTasks=await this.acceptance.plannedTasks(rows,user);
     const completed = await completedAssistTickets(this.db, rows, actor);
+    const statusMap=await this.support.nodeStatusesFor(rows);
     const projected=await mapConcurrent(rows,4,async row=>{
-      const debuggingStatus=await this.debugStatusFor(row);
-      const tasks=mobileTasks(row,actor,completed.has(row.id),debuggingStatus);
+      const tasks=mobileTasks(row,actor,completed.has(row.id),statusMap.get(row.id));
       const acceptance=acceptanceTasks.get(row.id);
       if(acceptance)tasks.push(acceptance);
       return {row,tasks};
@@ -194,7 +183,7 @@ export class MobileWorkController {
       : new Set<string>();
     const visible=projected.filter(item=>manages||item.tasks.length||this.viewScopeFor(item.row, perms, isExternalDebugTicket(item.row.deliveryFields, externalProviders)));
     if(!visible.length)return [];
-    const items=await this.support.mapTicketItems(visible.map(item=>item.row),{includeReadiness:false});
+    const items=await this.support.mapTicketItems(visible.map(item=>item.row),{includeReadiness:false,nodeStatuses:statusMap});
     return visible.map(({row,tasks},index)=>{
       const item=items[index];
       const values = readDeliveryFieldValues(row.deliveryFields);

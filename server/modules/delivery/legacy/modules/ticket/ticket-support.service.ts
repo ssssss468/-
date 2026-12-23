@@ -1,11 +1,14 @@
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
+import { isParallelConstructionDebugging } from '@shared/delivery-source/debugging-execution';
+import { deliveryNodeStatuses, type DeliveryNodeStatus } from '@shared/delivery-source/node-status';
+import { mapConcurrent } from '../../../map-concurrent';
 import {Optional} from '@nestjs/common';
 import {DeliveryDirectoryService} from '../../../directory.service';
 import {gridManagerId} from './grid-manager';
 import { DebugReadinessService } from '../../../debug-readiness.service';
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { desc, eq, inArray, like, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, like, sql } from 'drizzle-orm';
 
 import {
   contract,
@@ -189,14 +192,77 @@ export class TicketSupportService {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_RESPONSE_TIMEOUT_MINUTES;
   }
 
-  async mapTicketItems(rows: TicketRow[],options:{includeReadiness?:boolean}={}): Promise<TicketItem[]> {
+  async nodeStatusesFor(rows: TicketRow[]): Promise<Map<string, DeliveryNodeStatus[]>> {
+    const result = new Map<string, DeliveryNodeStatus[]>();
+    const delivery = rows.filter(row => row.ticketType === 'delivery');
+    if (!delivery.length) return result;
+    const ids = delivery.map(row => row.id);
+    const [snapshots, acceptanceJobs] = await Promise.all([
+      this.db.select({ ticketId: ticketExecRecord.ticketId, payload: ticketExecRecord.executionPayload })
+        .from(ticketExecRecord)
+        .where(and(inArray(ticketExecRecord.ticketId, ids), eq(ticketExecRecord.procedureName, '调试执行快照')))
+        .orderBy(desc(ticketExecRecord.happenedAt), desc(ticketExecRecord.id)),
+      this.db.select({ paramKey: sysParam.paramKey, paramValue: sysParam.paramValue })
+        .from(sysParam)
+        .where(inArray(sysParam.paramKey, ids.map(id => 'delivery-acceptance-task:' + id))),
+    ]);
+    const debugSnapshots = new Map<string, Record<string, unknown>>();
+    for (const snapshot of snapshots) {
+      if (debugSnapshots.has(snapshot.ticketId)) continue;
+      const payload = snapshot.payload as { debugging?: unknown } | null;
+      if (payload?.debugging && typeof payload.debugging === 'object' && !Array.isArray(payload.debugging)) {
+        debugSnapshots.set(snapshot.ticketId, payload.debugging as Record<string, unknown>);
+      }
+    }
+    const acceptanceComplete = new Set<string>();
+    for (const job of acceptanceJobs) {
+      try {
+        const parsed = JSON.parse(job.paramValue) as { state?: string };
+        if (parsed.state === 'complete') acceptanceComplete.add(job.paramKey.slice('delivery-acceptance-task:'.length));
+      } catch {
+        // 无效的旧参数不影响工单列表
+      }
+    }
+    await mapConcurrent(delivery, 4, async row => {
+      const node = row.currentNode ?? '';
+      const debugMode = normalizeDebugMode(row.dispatchMode);
+      const parallel = isParallelConstructionDebugging(node, row.needConstruction, debugMode);
+      const readiness = this.readiness && (node === 'debugging' || parallel)
+        ? await this.readiness.inspect(row).catch(() => null)
+        : null;
+      const snapshot = debugSnapshots.get(row.id);
+      const debugging = snapshot
+        ? {
+            receiptAt: typeof snapshot.receiptAt === 'string' ? snapshot.receiptAt : null,
+            customerAt: typeof snapshot.customerAt === 'string' ? snapshot.customerAt : null,
+            reviewRequired: typeof snapshot.reviewRequired === 'boolean' ? snapshot.reviewRequired : null,
+            reviewResult: typeof snapshot.reviewResult === 'string' ? snapshot.reviewResult : null,
+          }
+        : null;
+      result.set(row.id, deliveryNodeStatuses({
+        status: row.status,
+        currentNode: node,
+        needConstruction: row.needConstruction,
+        dispatchMode: row.dispatchMode,
+        constructionExecution: row.constructionExecution,
+        debugging,
+        debuggingReadiness: readiness ? { ready: readiness.ready, status: readiness.status } : null,
+        acceptanceComplete: acceptanceComplete.has(row.id),
+      }));
+    });
+    return result;
+  }
+
+  async mapTicketItems(rows: TicketRow[],options:{includeReadiness?:boolean;nodeStatuses?:Map<string, DeliveryNodeStatus[]>}={}): Promise<TicketItem[]> {
     if (rows.length === 0) {
       return [];
     }
     if(rows.some(r=>r.ticketType==='delivery'))await this.directory?.refreshGridReferences();
     const maps = await this.loadNameMaps(rows);
+    const statusMap = options.nodeStatuses ?? await this.nodeStatusesFor(rows);
     const items = await Promise.all(rows.map(async (row: TicketRow) => {
       const item = this.toTicketItem(row, maps);
+      if (row.ticketType === 'delivery') item.nodeStatuses = statusMap.get(row.id) ?? [];
       if (options.includeReadiness!==false && this.readiness && row.ticketType === 'delivery' && row.currentNode === 'debugging') {
         const readiness = await this.readiness.inspect(row);
         if (!readiness.protected) item.status = readiness.status;
