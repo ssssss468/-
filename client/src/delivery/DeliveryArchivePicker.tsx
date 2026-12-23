@@ -69,7 +69,7 @@ export default function DeliveryArchivePicker({
   const label = KIND_LABELS[kind];
 
   useEffect(() => {
-    const timer = setTimeout(() => setTerm(search.trim()), 250);
+    const timer = setTimeout(() => setTerm(search.trim()), 300);
     return () => clearTimeout(timer);
   }, [search]);
 
@@ -86,7 +86,8 @@ export default function DeliveryArchivePicker({
     },
     enabled: open && !disabled,
     retry: false,
-    staleTime: 30_000,
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
   });
 
   const select = (item: ArchivePickerItem): void => {

@@ -29,6 +29,9 @@ export class SubsystemCatalogService {
       .filter(row => row.record_id && row.fields['演示数据'] !== true)
       .map(row => row.record_id as string);
   }
+  async warm(): Promise<void> {
+    await this.list({ demo: false });
+  }
   async list(query: ListQuery = {}): Promise<ProjectResourceResult> {
     return this.listCache.get(query, () => this.loadList(query));
   }

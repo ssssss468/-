@@ -54,6 +54,10 @@ export class SubsystemCreateService {
     return { numbers };
   }
 
+  async warmOptions(): Promise<void> {
+    await this.options({});
+  }
+
   async options(query: ListQuery): Promise<SubsystemCreateOptions> {
     const filter = {
       conjunction: 'and' as const,
