@@ -901,7 +901,7 @@ export interface ContractListParams extends PageParams {
 
 // ==================== 工单请求 ====================
 export interface TicketListParams extends PageParams {
-  ticketNo?:string; projectName?:string; projectManagerName?:string; salesUserId?:string; salesName?:string; contractNo?:string; currentNode?:string; createdFrom?:string; createdTo?:string;
+  ticketNo?:string; projectName?:string; projectManagerName?:string; salesUserId?:string; salesName?:string; contractNo?:string; currentNode?:string; constructionStatus?:string; debuggingStatus?:string; acceptanceStatus?:string; createdFrom?:string; createdTo?:string;
   ticketType?: string;
   status?: string;
   keyword?: string;

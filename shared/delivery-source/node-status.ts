@@ -175,3 +175,44 @@ export function deliveryDisplayStatusLabel(code: string, node?: DeliveryNodeKey 
   if (node) return getTicketStatusLabel(code, 'delivery', node as DeliveryNode);
   return DELIVERY_DISPLAY_STATUS_LABELS[code] ?? code;
 }
+
+export const DELIVERY_NODE_STATUS_FILTERS: Record<DeliveryNodeKey, readonly string[]> = {
+  construction: [
+    'pending_dispatch',
+    'pending_construction',
+    'in_progress',
+    'pending_internal_acceptance',
+    'pending_customer_acceptance',
+    'completed',
+    'skipped',
+    'cancelled',
+  ],
+  debugging: [
+    'pending_subsystem',
+    'pending_debug_approval',
+    'pending_debugging',
+    'pending_customer_acceptance',
+    'pending_internal_acceptance',
+    'completed',
+    'skipped',
+    'cancelled',
+  ],
+  acceptance: ['pending_acceptance', 'completed', 'skipped', 'cancelled'],
+};
+
+const DELIVERY_NODE_SKIPPED_LABELS: Record<DeliveryNodeKey, string> = {
+  construction: '无需施工',
+  debugging: '无需调试',
+  acceptance: '无需验收',
+};
+
+export function deliveryNodeStatusFilterOptions(
+  node: DeliveryNodeKey,
+): { value: string; label: string }[] {
+  return DELIVERY_NODE_STATUS_FILTERS[node].map((value) => ({
+    value,
+    label: value === 'skipped'
+      ? DELIVERY_NODE_SKIPPED_LABELS[node]
+      : deliveryDisplayStatusLabel(value, node),
+  }));
+}
