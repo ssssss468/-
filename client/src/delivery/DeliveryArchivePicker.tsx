@@ -34,6 +34,38 @@ const KIND_LABELS: Record<ArchivePickerKind, string> = {
   parties: '运营/使用方',
   contacts: '联系人',
 };
+const ARCHIVE_CACHE_MS = 60_000;
+const archiveOptionsCache = new Map<string, { expires: number; items: ArchivePickerItem[] }>();
+const archiveOptionsPending = new Map<string, Promise<ArchivePickerItem[]>>();
+function clearArchiveOptionsCache(kind: ArchivePickerKind) {
+  for (const key of [...archiveOptionsCache.keys()]) {
+    if (key.startsWith(kind + '|')) archiveOptionsCache.delete(key);
+  }
+}
+function loadArchiveOptions(kind: ArchivePickerKind, term: string): Promise<ArchivePickerItem[]> {
+  const key = [kind, term].join('|');
+  const cached = archiveOptionsCache.get(key);
+  if (cached && cached.expires > Date.now()) return Promise.resolve(cached.items);
+  const pending = archiveOptionsPending.get(key);
+  if (pending) return pending;
+  const request = http.get<ArchivePickerList>(`${ENDPOINT}/${kind}`, {
+    params: { search: term },
+  }).then((response) => {
+    if (response.status === 403) {
+      throw Object.assign(new Error('没有权限读取档案'), { response });
+    }
+    const items = response.data.items;
+    if (archiveOptionsCache.size >= 100) archiveOptionsCache.clear();
+    archiveOptionsCache.set(key, { expires: Date.now() + ARCHIVE_CACHE_MS, items });
+    return items;
+  });
+  archiveOptionsPending.set(key, request);
+  const cleanup = () => {
+    if (archiveOptionsPending.get(key) === request) archiveOptionsPending.delete(key);
+  };
+  void request.then(cleanup, cleanup);
+  return request;
+}
 
 interface DeliveryArchivePickerProps {
   kind: ArchivePickerKind;
@@ -75,15 +107,7 @@ export default function DeliveryArchivePicker({
 
   const options = useQuery({
     queryKey: ['delivery-archive-options', kind, term],
-    queryFn: async () => {
-      const response = await http.get<ArchivePickerList>(`${ENDPOINT}/${kind}`, {
-        params: { search: term },
-      });
-      if (response.status === 403) {
-        throw Object.assign(new Error('没有权限读取档案'), { response });
-      }
-      return response.data.items;
-    },
+    queryFn: () => loadArchiveOptions(kind, term),
     enabled: open && !disabled,
     retry: false,
     staleTime: 60_000,
@@ -132,6 +156,7 @@ export default function DeliveryArchivePicker({
         throw Object.assign(new Error('没有权限新建档案'), { response });
       }
       const created = response.data;
+      clearArchiveOptionsCache(kind);
       await cache.invalidateQueries({ queryKey: ['delivery-archive-options', kind] });
       toast.success(`已新建${label}：${created.name}`);
       onSelect(created);

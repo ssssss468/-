@@ -69,8 +69,12 @@ function loadContractOptions(projectName: string, force = false): Promise<ErpCon
     if (contractOptionsCache.size >= 100) contractOptionsCache.clear();
     contractOptionsCache.set(key, { expires: Date.now() + CONTRACT_OPTIONS_CACHE_MS, items });
     return items;
-  }).finally(() => { contractOptionsPending.delete(key); });
+  });
   contractOptionsPending.set(key, request);
+  const cleanup = () => {
+    if (contractOptionsPending.get(key) === request) contractOptionsPending.delete(key);
+  };
+  void request.then(cleanup, cleanup);
   return request;
 }
 
@@ -220,15 +224,18 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const [approvalFieldsRevision, setApprovalFieldsRevision] = useState(0);
   const [contractLoading, setContractLoading] = useState(false);
   const [contractError, setContractError] = useState('');
+  const [contractKeyword, setContractKeyword] = useState('');
   const [contractList, setContractList] = useState<ErpContractOption[]>([]);
   const [contractRevision, setContractRevision] = useState(0);
   const contractRequest = useRef(0);
   const contractForce = useRef(false);
   const projectSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const subsystemSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const contractSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
     if (projectSearchTimer.current) clearTimeout(projectSearchTimer.current);
     if (subsystemSearchTimer.current) clearTimeout(subsystemSearchTimer.current);
+    if (contractSearchTimer.current) clearTimeout(contractSearchTimer.current);
   }, []);
   const validContractCode = useRef('');
   const apply = Form.useWatch('apply_type', form) ?? restored.apply_type ?? 0,
@@ -355,6 +362,8 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     setSubsystemSearch('');
     setSubsystems([]);
     setSubsystemCursor(undefined);
+    setContractKeyword('');
+    if (contractSearchTimer.current) clearTimeout(contractSearchTimer.current);
     if (relatedProjectId) void searchSubsystems('');
     else setSubsystemLoading(false);
   }, [relatedProjectId]);
@@ -1008,7 +1017,20 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
           <Form.Item name="contract_code" label="销售合同" required rules={[{ required: true, message: '请选择销售合同' }]}>
             <Select
               showSearch
-              optionFilterProp="label"
+              filterOption={(_input, option) => {
+                const keyword = contractKeyword.toLowerCase();
+                if (!keyword) return true;
+                return String(option?.label ?? '').toLowerCase().includes(keyword);
+              }}
+              onOpenChange={open => {
+                if (open) return;
+                if (contractSearchTimer.current) clearTimeout(contractSearchTimer.current);
+                setContractKeyword('');
+              }}
+              onSearch={search => {
+                if (contractSearchTimer.current) clearTimeout(contractSearchTimer.current);
+                contractSearchTimer.current = setTimeout(() => setContractKeyword(search.trim()), 300);
+              }}
               disabled={!relatedProjectId}
               onSelect={(_, option: { item?: ErpContractOption }) => {
                 const item = option?.item;
