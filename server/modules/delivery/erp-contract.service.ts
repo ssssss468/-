@@ -86,14 +86,44 @@ interface LedgerContractRow {
   deliveryAddress: string;
 }
 
+export interface ErpContractSearchResult {
+  items: ErpContractItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+}
+
+const K3_QUERY_CACHE_TTL = 120_000;
+
 @Injectable()
 export class ErpContractService {
+  private readonly k3QueryCache = new Map<string, { expires: number; value: unknown }>();
+  private readonly searchCache = new Map<string, { expires: number; value: ErpContractSearchResult }>();
+  private readonly searchPending = new Map<string, Promise<ErpContractSearchResult>>();
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
   ) {}
 
   /** 关键字搜索合同（合同号/项目名），透传分页。下拉展示 = docNo + title（合同号+工程项目）。 */
-  async search(keyword: string, page: number, pageSize: number, exactContractNo = false) {
+  async search(keyword: string, page: number, pageSize: number, exactContractNo = false): Promise<ErpContractSearchResult> {
+    const cacheKey = [keyword, page, pageSize, exactContractNo].join('|');
+    const cached = this.searchCache.get(cacheKey);
+    if (cached && cached.expires > Date.now()) return cached.value;
+    const pending = this.searchPending.get(cacheKey);
+    if (pending) return pending;
+    const promise = this.searchUncached(keyword, page, pageSize, exactContractNo)
+      .then((value) => {
+        if (this.searchCache.size >= 200) this.searchCache.clear();
+        this.searchCache.set(cacheKey, { expires: Date.now() + K3_QUERY_CACHE_TTL, value });
+        return value;
+      })
+      .finally(() => this.searchPending.delete(cacheKey));
+    this.searchPending.set(cacheKey, promise);
+    return promise;
+  }
+
+  private async searchUncached(keyword: string, page: number, pageSize: number, exactContractNo: boolean): Promise<ErpContractSearchResult> {
     const data = await this.queryLedger(keyword, page, pageSize, exactContractNo);
     const items: ErpContractItem[] = data.items
       .filter((row) => Boolean(row.crmContractNo) && /^\d+$/.test(row.id))
@@ -267,6 +297,9 @@ export class ErpContractService {
       await this.k3Login();
     }
     const base = process.env.ERP_K3CLOUD_URL || '';
+    const cacheKey = api + '|' + JSON.stringify(data);
+    const cached = this.k3QueryCache.get(cacheKey);
+    if (cached && cached.expires > Date.now()) return cached.value as T;
     const response = await fetch(base + api, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Cookie: this.k3Cookie },
@@ -283,6 +316,10 @@ export class ErpContractService {
         return this.k3Call<T>(api, data, false);
       }
       throw new BadGatewayException('金蝶 ERP 接口响应异常');
+    }
+    if (response.ok && payload !== null && typeof payload === 'object') {
+      if (this.k3QueryCache.size >= 500) this.k3QueryCache.clear();
+      this.k3QueryCache.set(cacheKey, { expires: Date.now() + K3_QUERY_CACHE_TTL, value: payload });
     }
     return payload as T;
   }

@@ -307,7 +307,24 @@ export class GridAssociationCreateService {
       row = prepared.row;
     }
     await this.subsystemPermission(id, user, roles);
-    if (!row.projectId) throw new BadRequestException('请先保存本单关联项目，再创建子系统');
+    if (!row.projectId) {
+      const requested = (projectId ?? '').trim();
+      if (!requested || !/^rec[a-zA-Z0-9]+$/.test(requested))
+        throw new BadRequestException('请先选择关联项目，再创建子系统');
+      const project = await this.base.get('projects', requested);
+      if (!project || project.record_id !== requested || project.fields['演示数据'] === true)
+        throw new ForbiddenException('只能在本人负责网格内的正式项目下创建子系统');
+      if (gridIds.length) {
+        await this.association.assertGridProject(id, user, roles, project);
+      } else {
+        const scopeReferences = await this.association.scopeGridReferences(id, user, roles);
+        const projectGrids = ids(project.fields['所属服务网格']);
+        if (scopeReferences !== null && scopeReferences.length > 0 &&
+          (projectGrids.length !== 1 || !scopeReferences.includes(projectGrids[0])))
+          throw new ForbiddenException('只能关联本人负责网格内的正式项目');
+      }
+      return { row, gridIds, project };
+    }
     const [mapped] = await this.db.select().from(serviceProject)
       .where(eq(serviceProject.id, row.projectId));
     const recordIds = [...new Set([mapped?.source?.replace(/^target_base:/, ''), mapped?.projectNo?.replace(/^BASE-/, '')]

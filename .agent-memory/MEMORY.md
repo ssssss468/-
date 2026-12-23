@@ -179,3 +179,9 @@
 - 现象：管理员/系统管理员提交软件授权申请报 409「飞书通讯录暂无申请人部门，请管理员核对目录可见范围」，但其在飞书架构内且有部门
 - 根因：应用通讯录可见范围不含该部门时，飞书 contact.v3.department.get 返回 code=0 但 department.name 为空（user.get 的 department_ids 仍正常返回）；平台目录 search 也未必返回 department，原 searchCurrent 把部门名称当硬门槛
 - 修复：license-applicant-directory.service.ts 部门名改多级兜底（平台目录 → 飞书 department.get），取不到返回空字符串不阻塞提交（审批表单「部门」字段用 applicant_department_ids）
+
+## 调试/施工客户评价二维码扫码提示链接不可用（2026-12-23）
+
+- 现象：扫码客户评价二维码后页面提示「调试客户评价链接不可用」，无法提交评价
+- 根因：client/src/employee-auth/employee-links.ts 的 customerPageUrl 被误改为旧外派应用 app_17m3k7g91jy，旧应用无法读取当前应用工单的 customerToken
+- 修复：恢复为当前应用 app_17jva2s4uvj（portal 场景硬编码当前应用公网地址，其余 resolveAppUrl），调试与施工客户评价二维码共用该函数，已重新生成二维码即可扫码

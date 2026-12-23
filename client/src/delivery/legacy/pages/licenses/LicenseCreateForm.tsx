@@ -140,6 +140,12 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const [contractList, setContractList] = useState<ErpContractOption[]>([]);
   const [contractRevision, setContractRevision] = useState(0);
   const contractRequest = useRef(0);
+  const projectSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const subsystemSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (projectSearchTimer.current) clearTimeout(projectSearchTimer.current);
+    if (subsystemSearchTimer.current) clearTimeout(subsystemSearchTimer.current);
+  }, []);
   const validContractCode = useRef('');
   const apply = Form.useWatch('apply_type', form) ?? restored.apply_type ?? 0,
     software = Form.useWatch('software_type', form) ?? restored.software_type,
@@ -811,7 +817,11 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
                   </div>
                 </>
               )}
-              onSearch={search => { setProjectSearch(search); void searchProjects(search); }}
+              onSearch={search => {
+                setProjectSearch(search);
+                if (projectSearchTimer.current) clearTimeout(projectSearchTimer.current);
+                projectSearchTimer.current = setTimeout(() => void searchProjects(search), 300);
+              }}
               onPopupScroll={event => {
                 const element = event.currentTarget;
                 if (projectOptions.length < projectTotal && !projectLoading &&
@@ -838,7 +848,11 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
                 if (open && !subsystems.length && relatedProjectId) void searchSubsystems('');
               }}
               placeholder={relatedProjectId ? '搜索并选择关联该项目的子系统' : '请先选择关联项目'}
-              onSearch={search => { setSubsystemSearch(search); void searchSubsystems(search); }}
+              onSearch={search => {
+                setSubsystemSearch(search);
+                if (subsystemSearchTimer.current) clearTimeout(subsystemSearchTimer.current);
+                subsystemSearchTimer.current = setTimeout(() => void searchSubsystems(search), 300);
+              }}
               onSelect={chooseSubsystem}
               onPopupScroll={event => {
                 const element = event.currentTarget;

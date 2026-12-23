@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import './debug-transfer-dialog.css';
 import { deliveryRequirementVisibility } from '@shared/delivery-source/requirement-visibility';
 import { resolveConstructionBriefingFiles, resolveDebugBriefingFiles } from '@shared/delivery-source/delivery-fields';
-import { briefingFile } from '@client/src/delivery/BriefingFile';
-import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+import DeliveryProviderFields from '@client/src/delivery/DeliveryProviderFields';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { toast } from 'sonner';
@@ -29,22 +28,6 @@ type AssistInfo = {
   assistDebugStaffName: string | null;
   options: Option[];
 };
-
-function FieldRow({ label, value, action }: {
-  label: string;
-  value: React.ReactNode;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
-      <div className="min-w-0 flex-1 space-y-1.5">
-        <p className="text-xs text-muted-foreground">{label}</p>
-        <div className="min-h-6 whitespace-pre-wrap break-words text-sm leading-6">{value}</div>
-      </div>
-      {action}
-    </div>
-  );
-}
 
 function TransferButton({ open, onClick }: { open: boolean; onClick: () => void }) {
   return (
@@ -538,10 +521,6 @@ export default function DeliveryProviderTransferFields({ document, refresh, show
   const [dialog, setDialog] = useState<'construction' | 'debug' | 'assist' | null>(null);
   const { providerStaffNames: names, constructionTransferState: construction } = document;
   const visible = deliveryRequirementVisibility(document);
-  const checklistRaw = document.values.constructionChecklistUrl?.trim() ?? '';
-  const checklistUrl = /^https?:\/\//i.test(checklistRaw) ? checklistRaw : undefined;
-  const constructionBriefings = resolveConstructionBriefingFiles(document.values);
-  const debugBriefings = resolveDebugBriefingFiles(document.values);
   const canReviewConstruction = document.availableActions?.includes('construction:review') ?? false;
   const canReviewDebugging = document.availableActions?.includes('debugging:review') ?? false;
   const canTransferConstruction = document.availableActions?.includes('construction:transfer') ?? true;
@@ -564,68 +543,24 @@ export default function DeliveryProviderTransferFields({ document, refresh, show
           )}
         </nav>
       )}
-      <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2">
-      {visible.construction && <FieldRow
-        label="施工服务商"
-        value={names.constructionStaffName || (construction.reason === '无需施工' ? '无需施工' : '未指定')}
-        action={canTransferConstruction && (
+      <DeliveryProviderFields
+        visible={visible}
+        names={names}
+        constructionReason={construction.reason}
+        constructionChecklistUrl={document.values.constructionChecklistUrl}
+        constructionBriefings={resolveConstructionBriefingFiles(document.values)}
+        debugBriefings={resolveDebugBriefingFiles(document.values)}
+        showBriefings={showBriefings}
+        constructionAction={canTransferConstruction && (
           <TransferButton open={dialog === 'construction'} onClick={() => setDialog('construction')} />
         )}
-      />}
-      {visible.construction && showBriefings && <FieldRow
-        label="施工清单"
-        value={checklistUrl ? (
-          <UniversalLink className="break-all text-primary hover:underline" to={checklistUrl} target="_blank" rel="noreferrer">
-            点击查看文档
-          </UniversalLink>
-        ) : (checklistRaw || '—')}
-      />}
-      {visible.construction && showBriefings && <FieldRow
-        label="施工交底资料"
-        value={constructionBriefings.length
-          ? constructionBriefings.map((file, index) => (
-              <span key={index} className="block">{briefingFile(file.name, file.url)}</span>
-            ))
-          : '—'}
-      />}
-      {visible.construction && <FieldRow
-        label="施工队"
-        value={names.constructionTeamName || '—'}
-      />}
-      {visible.construction && <FieldRow
-        label="施工服务商联系方式"
-        value={names.constructionContactPhone || '—'}
-      />}
-      {visible.debugging && <FieldRow
-        label="调试服务商"
-        value={names.debugStaffName || '未指定'}
-        action={canTransferDebugging && document.debugMode !== 'none' && (
+        debugAction={canTransferDebugging && document.debugMode !== 'none' && (
           <TransferButton open={dialog === 'debug'} onClick={() => setDialog('debug')} />
         )}
-      />}
-      {visible.debugging && showBriefings && <FieldRow
-        label="调试交底资料"
-        value={debugBriefings.length
-          ? debugBriefings.map((file, index) => (
-              <span key={index} className="block">{briefingFile(file.name, file.url)}</span>
-            ))
-          : '—'}
-      />}
-      {visible.debugging && names.debugExternal && <FieldRow
-        label="调试队"
-        value={names.debugTeamName || '—'}
-      />}
-      {visible.debugging && names.debugExternal && <FieldRow
-        label="调试服务商联系方式"
-        value={names.debugContactPhone || '—'}
-      />}
-      {visible.debugging && <FieldRow
-        label="协助调试服务商"
-        value={names.assistDebugStaffName || '未指定'}
-        action={canTransferDebugging && document.debugMode !== 'none' && (
+        assistAction={canTransferDebugging && document.debugMode !== 'none' && (
           <TransferButton open={dialog === 'assist'} onClick={() => setDialog('assist')} />
         )}
-      />}
+      />
       {visible.construction && dialog === 'construction' && (
         <Dialog open onOpenChange={value => { if (!value) close(); }}>
           <ConstructionTransferDialog document={document} refresh={async () => { close(); await refresh(); }} />
@@ -641,7 +576,6 @@ export default function DeliveryProviderTransferFields({ document, refresh, show
           <AssistTransferDialog document={document} refresh={async () => { close(); await refresh(); }} />
         </Dialog>
       )}
-      </div>
     </div>
   );
 }

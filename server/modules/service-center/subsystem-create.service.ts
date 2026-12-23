@@ -7,7 +7,8 @@ import {
   type SubsystemCreateOptions, type SubsystemCreateResult, type ValidCreateSubsystemRequest,
 } from '@shared/subsystem-management';
 import type { ListQuery } from '@shared/api.interface';
-import { BaseRepository } from './base.repository';
+import { BaseRepository, type RowsResult } from './base.repository';
+import { TtlCache } from '../../common/ttl-cache';
 import { dateTime, ids, numberField, projectRow, text, type BaseRow } from './base-value';
 import { SUBSYSTEM_FIELDS } from './project-resource-values';
 import { projectAddressInfo } from './subsystem-project';
@@ -23,6 +24,7 @@ interface CreateJob {
 }
 @Injectable()
 export class SubsystemCreateService {
+  private readonly projectOptionsCache = new TtlCache<RowsResult>(60_000);
   constructor(
     private readonly base: BaseRepository,
     private readonly numbers: SubsystemNumberService,
@@ -52,6 +54,10 @@ export class SubsystemCreateService {
     return { numbers };
   }
 
+  async warmOptions(): Promise<void> {
+    await this.options({});
+  }
+
   async options(query: ListQuery): Promise<SubsystemCreateOptions> {
     const filter = {
       conjunction: 'and' as const,
@@ -60,8 +66,8 @@ export class SubsystemCreateService {
         ...(query.search?.trim() ? [{ field_name: '项目名称', operator: 'contains' as const, value: [query.search.trim()] }] : []),
       ],
     };
-    const page = await this.base.search('projects',
-      ['项目名称', '项目编号', '详细地址', '签到经度', '签到纬度', '定位', '演示数据'], filter, query.cursor, 50);
+    const page = await this.projectOptionsCache.get(query, () => this.base.search('projects',
+      ['项目名称', '项目编号', '详细地址', '签到经度', '签到纬度', '定位', '演示数据'], filter, query.cursor, 50));
     return {
       projects: (page.items ?? []).filter(row => row.record_id && row.fields['演示数据'] !== true).map(row => {
         const info = projectAddressInfo(row);

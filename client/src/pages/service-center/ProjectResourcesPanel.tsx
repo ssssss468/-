@@ -8,6 +8,7 @@ import {
   FileText,
   Layers3,
   LoaderCircle,
+  Plus,
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ import { display } from './RecordEditor';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import ContractResponsibilitiesPanel from './ContractResponsibilitiesPanel';
 import { subsystemRecordIdentity } from '@shared/subsystem-display';
+import SubsystemCreateDialog from '@client/src/delivery/legacy/pages/subsystems/SubsystemCreateDialog';
 
 const TITLES: Record<ProjectResourceKey, string> = {
   subsystems: '子系统',
@@ -39,7 +41,12 @@ const TITLES: Record<ProjectResourceKey, string> = {
 };
 const period = (row: BusinessRecord): string =>
   `${display(row, '服务开始日期')} 至 ${display(row, '服务结束日期')}`;
-export default function ProjectResourcesPanel(props: { projectId: string; kind: ProjectResourceKey }) {
+export default function ProjectResourcesPanel(props: {
+  projectId: string;
+  kind: ProjectResourceKey;
+  project?: { id: string; name: string; address?: string };
+  canCreateSubsystem?: boolean;
+}) {
   return props.kind === 'responsibilities'
     ? <ContractResponsibilitiesPanel projectId={props.projectId} />
     : <ProjectResourceListing {...props} />;
@@ -47,10 +54,16 @@ export default function ProjectResourcesPanel(props: { projectId: string; kind: 
 function ProjectResourceListing({
   projectId,
   kind,
+  project,
+  canCreateSubsystem,
 }: {
   projectId: string;
   kind: ProjectResourceKey;
+  project?: { id: string; name: string; address?: string };
+  canCreateSubsystem?: boolean;
 }) {
+  const [creatingSubsystem, setCreatingSubsystem] = useState(false);
+  const canCreate = Boolean(canCreateSubsystem && project);
   const [cursor, setCursor] = useState<string | undefined>();
   const [previous, setPrevious] = useState<(string | undefined)[]>([]);
   const [status, setStatus] = useState('all');
@@ -119,6 +132,17 @@ function ProjectResourceListing({
                 ))}
               </SelectContent>
             </Select>
+          )}
+          {kind === 'subsystems' && canCreate && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => setCreatingSubsystem(true)}
+            >
+              <Plus size={14} aria-hidden />
+              创建子系统
+            </Button>
           )}
           {url && (
             <UniversalLink
@@ -342,7 +366,7 @@ function ProjectResourceListing({
               </div>
             </>
           ) : (
-            <ResourceEmpty kind={kind} />
+            <ResourceEmpty kind={kind} onCreate={kind === 'subsystems' && canCreate ? () => setCreatingSubsystem(true) : undefined} />
           )}
         </>
       )}
@@ -350,10 +374,22 @@ function ProjectResourceListing({
         selected={selected}
         onClose={() => setSelected(null)}
       />
+      {creatingSubsystem && project && (
+        <SubsystemCreateDialog
+          open
+          initialProject={project}
+          onOpenChange={(open: boolean) => {
+            if (!open) setCreatingSubsystem(false);
+          }}
+          onCreated={() => {
+            void data.refetch();
+          }}
+        />
+      )}
     </div>
   );
 }
-function ResourceEmpty({ kind }: { kind: ProjectResourceKey }) {
+function ResourceEmpty({ kind, onCreate }: { kind: ProjectResourceKey; onCreate?: () => void }) {
   const Icon =
     kind === 'subsystems'
       ? Layers3
@@ -370,6 +406,12 @@ function ResourceEmpty({ kind }: { kind: ProjectResourceKey }) {
             ? '暂无可打开的关联合同'
             : '暂无匹配的服务责任'}
       </h3>
+      {onCreate && (
+        <Button variant="outline" size="sm" className="mt-3 gap-1.5" onClick={onCreate}>
+          <Plus size={14} aria-hidden />
+          创建子系统
+        </Button>
+      )}
     </div>
   );
 }

@@ -45,7 +45,7 @@ export default function ChangeSubsystemProjectDialog({ record, open, onOpenChang
       params: { cursor: pageParam },
     })).data,
     getNextPageParam: page => page.hasMore ? page.nextCursor : undefined,
-    enabled: open, retry: false,
+    enabled: open, retry: false, staleTime: 60_000,
   });
   const projects = options.data?.pages.flatMap(page => page.projects) ?? [];
   const selected = projects.find(project => project.id === projectId);

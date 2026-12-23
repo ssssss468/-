@@ -1,13 +1,12 @@
 import './mobile.css';
 import AssistWorkHoursPanel from './components/AssistWorkHoursPanel';
 import MobileProviderDispatchDialog from './components/MobileProviderDispatchDialog';
-import {ChevronLeft, ChevronDown, Clock3, MapPin, RefreshCw, SlidersHorizontal} from 'lucide-react';
+import {ChevronLeft, ChevronDown, MapPin, RefreshCw, SlidersHorizontal} from 'lucide-react';
 import type { ExecutionGuard } from '../ticket-detail/useExecutionGuard';
 import { toast } from 'sonner';
 import {Tabs,TabsList,TabsTrigger} from '@client/src/components/ui/tabs';
 import WorkInfoDetails, { WorkSubmissionRecords } from './components/WorkInfoDetails';
 import type {MobileWorkInfo} from '@shared/delivery-source/mobile-work-info';
-import {deliveryRequirementVisibility} from '@shared/delivery-source/requirement-visibility';
 import {mobileTaskProgress} from '@shared/delivery-source/mobile-task-progress';
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@client/src/delivery/legacy/components/ui/dialog';
 import AcceptanceExecutionPanel from './components/AcceptanceExecutionPanel';
@@ -153,7 +152,6 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    <h2 className="text-base font-semibold">{w.projectName||'未关联项目'}</h2>
    <p className="text-xs text-muted-foreground">{w.ticketNo}{review&&w.sceneLabel&&` · ${w.sceneLabel}`}</p>
    <p className="flex items-start gap-1 text-sm text-muted-foreground"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden/>{w.serviceAddress||'未填写地址'}</p>
-   {deliveryRequirementVisibility(w.info??{}).construction&&w.info?.plannedConstructionStart&&<p className="flex items-start gap-1 text-sm text-muted-foreground"><Clock3 className="mt-0.5 size-4 shrink-0" aria-hidden/>计划施工 {new Date(w.info.plannedConstructionStart).toLocaleString('zh-CN',{year:'numeric',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}</p>}
  </>;
  return <main ref={scrollPage} className={'delivery-mobile work-page mx-auto min-h-screen w-full min-w-0 space-y-3 '+(id?'max-w-4xl':'max-w-xl')}>
    <header className="flex flex-wrap items-center justify-between gap-2">

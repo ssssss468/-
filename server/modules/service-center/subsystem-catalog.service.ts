@@ -9,11 +9,13 @@ import type {
 import { BaseRepository, type BaseFilter } from './base.repository';
 import { dateTime, ids, numberField, projectRow, text, type BaseRow } from './base-value';
 import { SUBSYSTEM_FIELDS } from './project-resource-values';
+import { TtlCache } from '../../common/ttl-cache';
 
 type Conditions = NonNullable<BaseFilter>['conditions'];
 
 @Injectable()
 export class SubsystemCatalogService {
+  private readonly listCache = new TtlCache<ProjectResourceResult>(60_000);
   constructor(private readonly base: BaseRepository) {}
   private async projectMatches(keyword: string, limit: number): Promise<string[]> {
     const page = await this.base.search('projects', ['项目名称', '演示数据'], {
@@ -27,7 +29,13 @@ export class SubsystemCatalogService {
       .filter(row => row.record_id && row.fields['演示数据'] !== true)
       .map(row => row.record_id as string);
   }
+  async warm(): Promise<void> {
+    await this.list({ demo: false });
+  }
   async list(query: ListQuery = {}): Promise<ProjectResourceResult> {
+    return this.listCache.get(query, () => this.loadList(query));
+  }
+  private async loadList(query: ListQuery = {}): Promise<ProjectResourceResult> {
     if (query.projectId && !/^rec[a-zA-Z0-9]+$/.test(query.projectId))
       throw new BadRequestException('项目标识无效');
     const softwareSystem = query.softwareSystem?.trim();

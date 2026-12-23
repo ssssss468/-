@@ -302,7 +302,8 @@ export class DeliveryFieldsService {
     const readiness = this.readiness && row.currentNode === 'debugging'
       ? await this.readiness.inspect(row) : null;
     doc.readonlyDetails = buildDeliveryReadonlyDetails(doc, {
-      ticketNo: row.ticketNo, title: row.title, createdAt: row.createdAt,
+      ticketNo: row.ticketNo, ticketType: row.ticketType, title: row.title, createdAt: row.createdAt,
+      closedAt: row.closedAt,
       status: readiness && !readiness.protected ? readiness.status : row.status, currentNode: row.currentNode,
       contractName: sourceContract?.title,
       salesName,

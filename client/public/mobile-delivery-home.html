@@ -1609,18 +1609,29 @@ function openContactSheet(){
   });
   fetchContactOptions('');
 }
+var contactArchiveCache = {};
+var CONTACT_ARCHIVE_CACHE_MS = 60000;
+function renderContactOptions(kw, items){
+  var list = items.map(function(item){
+    return { text: item.name, sub: item.phone || '', raw: item };
+  });
+  list.unshift({ text: kw ? '＋ 新建联系人「' + kw + '」' : '＋ 新建联系人', sub: '可创建，创建后回填到后台【联系人】列表，并自动选中', raw: { create: true, name: kw } });
+  sheet.renderSearchResults(list);
+}
 function fetchContactOptions(keyword){
   var seq = ++contactSearchSeq;
   var kw = (keyword || '').trim();
+  var cached = contactArchiveCache[kw];
+  if (cached && Date.now() - cached.at < CONTACT_ARCHIVE_CACHE_MS){
+    renderContactOptions(kw, cached.items);
+    return;
+  }
   sheet.renderSearchResults([{text: '正在查找…', raw: null}]);
   contactArchiveRequest('GET', CONTACT_ARCHIVE_API + '?search=' + encodeURIComponent(kw)).then(function(data){
     if (seq !== contactSearchSeq) return;
     var items = (data && data.items) || [];
-    var list = items.map(function(item){
-      return { text: item.name, sub: item.phone || '', raw: item };
-    });
-    list.unshift({ text: kw ? '＋ 新建联系人「' + kw + '」' : '＋ 新建联系人', sub: '可创建，创建后回填到后台【联系人】列表，并自动选中', raw: { create: true, name: kw } });
-    sheet.renderSearchResults(list);
+    contactArchiveCache[kw] = { at: Date.now(), items: items };
+    renderContactOptions(kw, items);
   }).catch(function(e){
     if (seq !== contactSearchSeq) return;
     sheet.renderSearchResults([{text: '联系人档案加载失败：' + (e.message || e), raw: null}]);
@@ -1645,6 +1656,7 @@ function openContactCreate(prefillName){
     errorEl.hidden = true;
     saveBtn.disabled = true; saveBtn.textContent = '正在保存…';
     contactArchiveRequest('POST', CONTACT_ARCHIVE_API, { name: name, phone: phone }).then(function(created){
+      contactArchiveCache = {};
       applyPickedContact(created.name, created.phone || phone, created);
       sheet.close();
       showToast('已新建联系人并回填');

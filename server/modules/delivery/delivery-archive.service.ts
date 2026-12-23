@@ -11,6 +11,7 @@ import { callLarkJson } from '../../common/lark-openapi';
 import { BaseRepository, type BaseFilter } from '../service-center/base.repository';
 import { BASE_TOKEN, TABLES } from '../service-center/service-center.config';
 import { ids, text, type BaseRow } from '../service-center/base-value';
+import { TtlCache } from '../../common/ttl-cache';
 
 interface LarkCreateResult {
   code?: number;
@@ -19,6 +20,7 @@ interface LarkCreateResult {
 
 @Injectable()
 export class DeliveryArchiveService {
+  private readonly listCache = new TtlCache<ArchivePickerItem[]>(60_000, 200);
   constructor(private readonly base: BaseRepository) {}
 
   private keyword(search?: string): string {
@@ -45,6 +47,10 @@ export class DeliveryArchiveService {
 
   async parties(search?: string): Promise<ArchivePickerItem[]> {
     const keyword = this.keyword(search);
+    return this.listCache.get('parties:' + keyword, () => this.loadParties(keyword));
+  }
+
+  private async loadParties(keyword: string): Promise<ArchivePickerItem[]> {
     const conditions: NonNullable<NonNullable<BaseFilter>['conditions']> = [
       { field_name: '演示数据', operator: 'is', value: ['false'] },
     ];
@@ -67,6 +73,10 @@ export class DeliveryArchiveService {
 
   async contacts(search?: string): Promise<ArchivePickerItem[]> {
     const keyword = this.keyword(search);
+    return this.listCache.get('contacts:' + keyword, () => this.loadContacts(keyword));
+  }
+
+  private async loadContacts(keyword: string): Promise<ArchivePickerItem[]> {
     const filter: BaseFilter = {
       conjunction: 'and',
       conditions: [

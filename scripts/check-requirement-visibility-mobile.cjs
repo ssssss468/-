@@ -111,7 +111,7 @@ for (const construction of [true, false]) for (const debugging of [true, false])
   };
   const component = loadComponent('MyWorkPage.tsx', work, true).exports.default;
   const summary = renderToStaticMarkup(React.createElement(component));
-  eq(summary.includes('计划施工'), construction && populated, 'summary follows requirement');
+  eq(summary.includes('计划施工'), false, 'summary no longer shows planned construction');
 }
 const unknown = renderInfo(mobileInfo(null, null, true));
 for (const label of [...constructionLabels, ...debuggingLabels]) eq(unknown.includes(label), true, 'unknown is not a negative requirement');

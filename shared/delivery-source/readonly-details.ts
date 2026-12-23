@@ -1,5 +1,5 @@
 import { ACCEPTANCE_REQUIREMENT_LABELS, resolveConstructionBriefingFiles, resolveDebugBriefingFiles, type DeliveryFieldDocument } from './delivery-fields';
-import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from './api.interface';
+import { DELIVERY_NODE_LABELS, TICKET_TYPE_LABELS, getTicketStatusLabel, type DeliveryNode, type TicketType } from './api.interface';
 import { debugModeLabel } from './debug-mode';
 import { subsystemIdentity } from '../subsystem-display';
 import { subsystemChannelVisible } from '../subsystem-management';
@@ -37,7 +37,8 @@ export interface DeliveryReadonlyDetails {
   materialRows: DeliveryMaterialRow[];
 }
 export interface DeliveryDetailSummary {
-  ticketNo?: string; title?: string; createdAt?: string | Date | null;
+  ticketNo?: string; ticketType?: string; title?: string; createdAt?: string | Date | null;
+  closedAt?: string | Date | null;
   status?: string; currentNode?: string | null; contractName?: string | null;
   salesName?: string | null;
   /** 工单快照缺失时，从关联合同行快照兜底展示的销售员电话。 */
@@ -90,8 +91,11 @@ export function buildDeliveryReadonlyDetails(d: DeliveryFieldDocument, summary: 
     sections: [
       { key: 'summary', title: '工单摘要', fields: [
         field('ticketNo', '工单号', summary.ticketNo),
+        field('ticketType', '工单类型', summary.ticketType
+          ? (TICKET_TYPE_LABELS[summary.ticketType as TicketType] ?? summary.ticketType) : null),
         field('title', '工单标题', summary.title),
         field('createdAt', '创建时间', detailDate(summary.createdAt)),
+        ...(summary.closedAt ? [field('closedAt', '闭环时间', detailDate(summary.closedAt))] : []),
         field('status', '工单状态', summary.status ? getTicketStatusLabel(summary.status, 'delivery', summary.currentNode as DeliveryNode | null) : null),
         field('currentNode', '当前节点', summary.currentNode ? DELIVERY_NODE_LABELS[summary.currentNode as DeliveryNode] : null),
       ] },

@@ -49,6 +49,7 @@ import { staffForEmployee } from '../employee-auth/employee-actor';
 import { hasDebugExecution } from './debug-readiness.service';
 import { buildTicketAudit, buildTransitionChanges, type TicketAuditChange } from '@shared/delivery-source/ticket-audit';
 import { buildDeliveryFieldChanges } from './legacy/modules/ticket/delivery-change-log';
+import { TtlCache } from '../../common/ttl-cache';
 const CONFIG = 'delivery-project-associator',
   key = (id: string) => 'delivery-project-association:' + id;
 const normalizeAddress = (address: string): string =>
@@ -109,6 +110,7 @@ const operatorEditableStatuses = [
 const gridAssociationStatuses = ['pending_dispatch', 'pending_construction', 'pending_debug_approval'] as const;
 @Injectable()
 export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy {
+  private readonly projectListCache = new TtlCache<{ id: string; name: string; address: string; gridIds: string[] }[]>(60_000);
   private timer?: ReturnType<typeof setInterval>;
   private running = false;
   onModuleInit() {
@@ -713,6 +715,27 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       projectManager: document.projectManagerName || '',
     };
   }
+  private async loadAllProjects() {
+    const all: BaseRow[] = [];
+    let next: string | undefined;
+    const seen = new Set<string>();
+    do {
+      const page = await this.base.search('projects', ['项目名称', '详细地址', '所属服务网格', '演示数据'],
+        { conjunction: 'and', conditions: [{ field_name: '演示数据', operator: 'is', value: ['false'] }] },
+        next, 500);
+      all.push(...(page.items ?? []).filter(project => project.fields['演示数据'] !== true));
+      if (!page.has_more) break;
+      if (!page.page_token || seen.has(page.page_token) || all.length >= 5000 || seen.size >= 10)
+        break;
+      seen.add(page.page_token);
+      next = page.page_token;
+    } while (next);
+    return all.map(project => ({ id: project.record_id!, name: text(project.fields['项目名称']),
+      address: text(project.fields['详细地址']), gridIds: ids(project.fields['所属服务网格']) }));
+  }
+  async warmProjectOptions(): Promise<void> {
+    await this.projectListCache.get('all', () => this.loadAllProjects());
+  }
   async projects(id: string, user: string, roles: string[], keyword: string, cursor?: string) {
     const context = await this.get(id, user, roles);
     if (keyword.length > 200) throw new BadRequestException('搜索内容过长');
@@ -721,22 +744,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       const isAdmin = roles.includes('aiservice_admin');
       if (isAdmin) {
         if (cursor && !/^all:\d+$/.test(cursor)) throw new BadRequestException('项目分页参数无效，请重新查询');
-        const all: BaseRow[] = [];
-        let next: string | undefined;
-        const seen = new Set<string>();
-        do {
-          const page = await this.base.search('projects', ['项目名称', '详细地址', '所属服务网格', '演示数据'],
-            { conjunction: 'and', conditions: [{ field_name: '演示数据', operator: 'is', value: ['false'] }] },
-            next, 500);
-          all.push(...(page.items ?? []).filter(project => project.fields['演示数据'] !== true));
-          if (!page.has_more) break;
-          if (!page.page_token || seen.has(page.page_token) || all.length >= 5000 || seen.size >= 10)
-            break;
-          seen.add(page.page_token);
-          next = page.page_token;
-        } while (next);
-        const mapped = all.map(project => ({ id: project.record_id!, name: text(project.fields['项目名称']),
-          address: text(project.fields['详细地址']) }));
+        const mapped = (await this.projectListCache.get('all', () => this.loadAllProjects()))
+          .map(({ id, name, address }) => ({ id, name, address }));
         const serviceAddress = normalizeAddress(context.serviceAddress ?? '');
         const suggestions = serviceAddress
           ? mapped.filter(project => addressMatches(serviceAddress, normalizeAddress(project.address)))
@@ -753,32 +762,12 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       }
       const references = scopeReferences ?? [];
       if (cursor && !/^grid:\d+$/.test(cursor)) throw new BadRequestException('项目分页参数无效，请重新查询');
-      const all: BaseRow[] = [];
-      let next: string | undefined;
-      const seen = new Set<string>();
-      if (references.length) {
-        do {
-          const page = await this.base.search('projects',
-            ['项目名称', '详细地址', '所属服务网格', '演示数据'],
-            { conjunction: 'and',
-              conditions: [{ field_name: '演示数据', operator: 'is', value: ['false'] }],
-              children: [{ conjunction: 'or', conditions: references.map(reference => ({
-                field_name: '所属服务网格', operator: 'contains' as const, value: [reference],
-              })) }],
-            }, next, 500);
-          all.push(...(page.items ?? []).filter(project => {
-            const links = ids(project.fields['所属服务网格']);
-            return project.fields['演示数据'] !== true && links.length === 1 && references.includes(links[0]);
-          }));
-          if (!page.has_more) break;
-          if (!page.page_token || seen.has(page.page_token) || all.length >= 5000 || seen.size >= 10)
-            break;
-          seen.add(page.page_token);
-          next = page.page_token;
-        } while (next);
-      }
-      const mapped = all.map(project => ({ id: project.record_id!, name: text(project.fields['项目名称']),
-        address: text(project.fields['详细地址']) }));
+      const allProjects = await this.projectListCache.get('all', () => this.loadAllProjects());
+      const mapped = references.length
+        ? allProjects
+          .filter(project => project.gridIds.length === 1 && references.includes(project.gridIds[0]))
+          .map(({ id, name, address }) => ({ id, name, address }))
+        : [];
       const serviceAddress = normalizeAddress(context.serviceAddress ?? '');
       const suggestions = serviceAddress
         ? mapped.filter(project => addressMatches(serviceAddress, normalizeAddress(project.address)))

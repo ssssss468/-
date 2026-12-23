@@ -38,6 +38,7 @@ export interface DeliveryNodeStatusInput {
   debugging?: DeliveryDebuggingSnapshot | null;
   debuggingReadiness?: { ready: boolean; status: string } | null;
   acceptanceComplete?: boolean;
+  acceptanceRequirement?: string | null;
 }
 
 export function deliveryNodeStatuses(input: DeliveryNodeStatusInput): DeliveryNodeStatus[] {
@@ -73,6 +74,7 @@ export function deliveryNodeStatuses(input: DeliveryNodeStatusInput): DeliveryNo
 
   let acceptance: string;
   if (cancelled) acceptance = '已取消';
+  else if (input.acceptanceRequirement === 'none' || input.acceptanceRequirement === '无需验收') acceptance = '无需验收';
   else if (ended || input.acceptanceComplete) acceptance = '已完成';
   else acceptance = '待验收';
 
@@ -81,4 +83,12 @@ export function deliveryNodeStatuses(input: DeliveryNodeStatusInput): DeliveryNo
     { node: 'debugging', label: DELIVERY_NODE_STATUS_LABELS.debugging, statusLabel: debugging },
     { node: 'acceptance', label: DELIVERY_NODE_STATUS_LABELS.acceptance, statusLabel: acceptance },
   ];
+}
+
+export const SKIPPED_NODE_STATUS_LABELS = ['无需施工', '无需调试', '无需验收'] as const;
+
+export function visibleDeliveryNodeStatuses(list: DeliveryNodeStatus[]): DeliveryNodeStatus[] {
+  return list.filter(
+    item => !(SKIPPED_NODE_STATUS_LABELS as readonly string[]).includes(item.statusLabel),
+  );
 }
