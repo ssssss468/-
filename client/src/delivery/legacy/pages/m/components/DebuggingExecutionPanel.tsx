@@ -1,5 +1,7 @@
 import { deviceGroups, deviceGroupErrors } from '@shared/delivery-source/device-channels';
 import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-upload';
+import { useDebouncedAutoSave } from '@client/src/delivery/legacy/hooks/use-debounced-auto-save';
+import { watermarkImageFile } from '@client/src/delivery/legacy/utils/watermark-image';
 import { subsystemIdentity } from '@shared/subsystem-display';
 import { subsystemChannelVisible } from '@shared/subsystem-management';
 import { debuggingReadinessBlocked } from '@shared/delivery-source/debugging-readiness';
@@ -31,7 +33,7 @@ import { DebuggingVisitHistory } from './DebuggingVisitHistory';
 import { DebuggingSaveHistory } from './DebuggingSaveHistory';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 const templateLabels:Record<string,string>={'0':'出入口','1':'车位引导','2':'路边停车','3':'人行门禁'};
-export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewSceneId,reviewAccess=false,externalDebug=false,onGuardChange,beforeHistory}:{onGuardChange?:(value:ExecutionGuard)=>void;ticketId:string;readOnly?:boolean;reviewSceneId?:string;reviewAccess?:boolean;externalDebug?:boolean;beforeHistory?:ReactNode}){
+export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSave=false,reviewSceneId,reviewAccess=false,externalDebug=false,onGuardChange,beforeHistory}:{onGuardChange?:(value:ExecutionGuard)=>void;ticketId:string;readOnly?:boolean;autoSave?:boolean;reviewSceneId?:string;reviewAccess?:boolean;externalDebug?:boolean;beforeHistory?:ReactNode}){
  // reviewAccess：审核群成员经调试审核页进入，数据与审核均走群成员校验的 review 接口，不再使用管理人员接口。
  const endpoint=reviewAccess?'/api/delivery-migrated/debugging/tickets/'+ticketId+'/review-execution':reviewSceneId?'/api/delivery-migrated/review-scenes/'+reviewSceneId+'/task/debugging?role=trainer':null;
  const cache=useQueryClient(),key=['debugging-execution',ticketId,readOnly?'manager':'worker',reviewSceneId,reviewAccess];
@@ -54,6 +56,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const [checkoutOpen,setCheckoutOpen]=useState(false),[checkoutFile,setCheckoutFile]=useState<File|null>(null);
  const stepNav=useRef<HTMLElement>(null);
  const doc=query.data,state=doc?.state,active=state?.visits.at(-1);
+ const revisionRef=useRef(0);revisionRef.current=doc?.revision??revisionRef.current;
+ const draftRef=useRef(draft);draftRef.current=draft;
  const locationScope=JSON.stringify([ticketId,step,checkoutOpen,active?.at,active?.outAt,doc?.revision]);
  useEffect(()=>{setPreview(undefined);setPreviewError('');},[locationScope]);
  const checkoutAt=active?pointTime(active,'checkout'):null;
@@ -105,11 +109,31 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   if(body.action==='temporary'){setCheckoutOpen(false);setCheckoutFile(null);setStep('checkin');}
   cache.setQueryData(key,d);
   if(body.action==='save')await query.refetch();
-  await Promise.all([cache.invalidateQueries({queryKey:['ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-delivery-list']}),cache.invalidateQueries({queryKey:['m-tickets']}),cache.invalidateQueries({queryKey:['my-work']})]);if(!['appointment','qr'].includes(String(body.action)))toast.success(body.action==='save'?(body.endVisit?'已暂存，下次到访需重新填写出发、到场、签退、回到驻点时间':'进度已保存'):body.action==='task'?'当前任务已完成':body.action==='receipt'?'回单已提交':body.action==='temporary'?'暂存签退成功':body.action==='checkout'?'签退成功':body.action==='sign'?'已签到':body.action==='depart'?'已出发打卡':body.action==='return'?'已回到驻点':'操作成功');},onError:(e,body)=>{if(body.action==='sign'||body.action==='correctArrival'||body.action==='checkout'||body.action==='return')void query.refetch();if(body.action!=='appointment'&&body.action!=='qr')toast.error(getErrorMessage(e,'调试操作失败'));}});
+  await Promise.all([cache.invalidateQueries({queryKey:['ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-ticket',ticketId]}),cache.invalidateQueries({queryKey:['m-delivery-list']}),cache.invalidateQueries({queryKey:['m-tickets']}),cache.invalidateQueries({queryKey:['my-work']})]);if(!['appointment','qr'].includes(String(body.action)))toast.success(body.action==='save'?(body.endVisit?'已暂存，下次到访需重新填写出发、到场、签退、回到驻点时间':'进度已保存'):body.action==='task'?'当前任务已完成':body.action==='receipt'?'回单已提交':body.action==='temporary'?'暂存签退成功':body.action==='checkout'?'签退成功':body.action==='sign'?'已签到':body.action==='depart'?'已出发打卡':body.action==='return'?'已回到驻点':'操作成功');}, onError:(e,body)=>{if(body.action==='sign'||body.action==='correctArrival'||body.action==='checkout'||body.action==='return')void query.refetch();if(body.action!=='appointment'&&body.action!=='qr')toast.error(getErrorMessage(e,'调试操作失败'));}});
+ const autoEditable=!readOnly&&!!doc?.canEdit&&!['closed','cancelled'].includes(doc?.status??'')&&normalizeDebugMode(doc?.fields.debugMode)==='onsite';
+ const auto=useDebouncedAutoSave<DebuggingDraft>({
+  enabled:autoSave&&autoEditable,
+  dirty,
+  value:draft,
+  busy:busy||mutation.isPending,
+  delayMs:1000,
+  save:async value=>{
+   const response=await http.post<DebuggingDocument>(endpoint??('/api/delivery-migrated/debugging/tickets/'+ticketId),{action:'autosave',revision:editRevision.current??revisionRef.current,draft:value});
+   return response.data;
+  },
+  onSaved:(result,sent,latest)=>{
+   const value=result as DebuggingDocument;
+   editRevision.current=null;
+   revisionRef.current=value.revision;
+   const keepLocal=JSON.stringify(latest)!==JSON.stringify(sent);
+   cache.setQueryData<DebuggingDocument>(key,{...value,state:{...value.state,draft:keepLocal?latest:value.state.draft}});
+   setDirty(keepLocal);
+  },
+ });
  useEffect(()=>{
   if(!doc||!state||reviewAccess||state.customerToken||state.customerAt||qrAttempted.current||mutation.isPending)return;
   qrAttempted.current=true;
-  mutation.mutate({action:'qr',revision:doc.revision});
+  mutation.mutate({action:'qr',revision:revisionRef.current});
  },[doc,state,reviewAccess,mutation.isPending]);
  useExecutionGuard(!!summary || dirty, busy || mutation.isPending, onGuardChange);
  if(query.isLoading)return <p>正在读取调试资料…</p>;
@@ -143,12 +167,13 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const locked=!editable||processing;
  const lockedReason = !editable ? (state.receiptAt?'调试回单已提交，当前只可查看':'当前记录仅可查看') : processing ? '正在处理，请稍候' : '';
  const associationPath='/delivery/associate/'+ticketId;
- const markDirty=()=>{editRevision.current??=doc.revision;setDirty(true);};
+ const markDirty=()=>{editRevision.current??=revisionRef.current;setDirty(true);};
  const stale=editRevision.current!==null&&editRevision.current!==doc.revision;
- const command=(body:Record<string,unknown>)=>{
+ const command=async(body:Record<string,unknown>)=>{
   if(sending.current || mutation.isPending)return;
   sending.current=true;
-  mutation.mutate({...body,revision:'draft' in body ? editRevision.current??doc.revision : doc.revision});
+  if(autoSave)await auto.flush();
+  mutation.mutate({...body,revision:'draft' in body ? editRevision.current??revisionRef.current : revisionRef.current});
  };
  const submitReceipt = async () => {
   if (!editable || mutation.isPending || busy || sending.current) return;
@@ -162,9 +187,10 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   sending.current=true;
   setBusy(true);
   try {
+   if(autoSave)await auto.flush();
    let latest=doc;
    if(dirty||summary.trim())latest=await mutation.mutateAsync({
-    action:'save',draft,summary,requestId:crypto.randomUUID(),revision:editRevision.current??doc.revision,
+    action:'save',draft:draftRef.current,summary,requestId:crypto.randomUUID(),revision:editRevision.current??revisionRef.current,
    });
    await mutation.mutateAsync({action:'receipt',revision:latest.revision});
   } catch {
@@ -176,8 +202,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  };
  const value=(name:string)=>draft.values[name]??'';
  const update=(name:string,v:string)=>{setDraft(d=>({...d,values:{...d.values,[name]:v}}));markDirty();};
- const field=(name:string,label?:string,placeholder?:string)=>{const rule=DEBUGGING_VALUE_FIELDS[name],title=label??rule?.label??name,options=name==='constructionResult'?debuggingConstructionResults(doc.inspectionContext):rule?.options;return <label key={name} className="block space-y-1 text-sm"><span>{title}</span>{!editable?<p className="whitespace-pre-wrap">{value(name)||'未填写'}</p>:options?<select className="w-full rounded border bg-background p-2" value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}><option value="">请选择</option>{options.map(v=><option key={v}>{v}</option>)}</select>:rule?.type==='textarea'||name.startsWith('subsystem:')?<Textarea placeholder={placeholder??rule?.placeholder} value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}/>:<Input type={rule?.type??'text'} placeholder={placeholder??rule?.placeholder} value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)}/>}</label>;};
- const upload=async(file:File)=>{const path='debugging/'+ticketId+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^\p{L}\p{N}._-]/gu,'_'),result=await uploadEmployeeAwareFile(file,path);if(result.error!==null)throw result.error;if(!result.data?.download_url)throw Error('上传未返回地址');return {name:file.name,url:deliveryStorageUrl(result.data.download_url,window.location.origin),filePath:result.data.file_path??path};};
+ const field=(name:string,label?:string,placeholder?:string)=>{const rule=DEBUGGING_VALUE_FIELDS[name],title=label??rule?.label??name,options=name==='constructionResult'?debuggingConstructionResults(doc.inspectionContext):rule?.options;const blur=()=>{if(autoSave)void auto.flush();};return <label key={name} className="block space-y-1 text-sm"><span>{title}</span>{!editable?<p className="whitespace-pre-wrap">{value(name)||'未填写'}</p>:options?<select className="w-full rounded border bg-background p-2" value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)} onBlur={blur}><option value="">请选择</option>{options.map(v=><option key={v}>{v}</option>)}</select>:rule?.type==='textarea'||name.startsWith('subsystem:')?<Textarea placeholder={placeholder??rule?.placeholder} value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)} onBlur={blur}/>:<Input type={rule?.type??'text'} placeholder={placeholder??rule?.placeholder} value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)} onBlur={blur}/>}</label>;};
+ const upload=async(file:File)=>{const prepared=await watermarkImageFile(file);const path='debugging/'+ticketId+'/'+crypto.randomUUID()+'-'+prepared.name.replace(/[^\p{L}\p{N}._-]/gu,'_'),result=await uploadEmployeeAwareFile(prepared,path);if(result.error!==null)throw result.error;if(!result.data?.download_url)throw Error('上传未返回地址');return {name:prepared.name,url:deliveryStorageUrl(result.data.download_url,window.location.origin),filePath:result.data.file_path??path};};
  const refreshProjectDevices=async()=>{const response=await http.get<typeof projectDevices>(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices`);setProjectDevices(response.data);};
  const bindProjectDevice=async()=>{const sn=deviceSn.trim();if(!sn)return;setDeviceBusy(true);try{await http.post(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices`,{sn});await refreshProjectDevices();setDeviceSn('');setDeviceDialog(null);toast.success('设备绑定成功');}catch(error){toast.error(getErrorMessage(error,'设备绑定失败'));}finally{setDeviceBusy(false);}};
  const unbindProjectDevice=async(deviceId:string)=>{if(!await showConfirm('确定解绑这台项目设备吗？'))return;setDeviceBusy(true);try{await http.post(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices/${deviceId}/unbind`);await refreshProjectDevices();toast.success('设备解绑成功');}catch(error){toast.error(getErrorMessage(error,'设备解绑失败'));}finally{setDeviceBusy(false);}};
@@ -216,16 +242,18 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
  const saveVisit=async(checkout=false)=>{
   if(locked||sending.current)return;
   if(!checkout&&!canSaveDraft){toast.error('请先完成签退后再暂存');return;}
+  if(autoSave)await auto.flush();
   const lastSave=doc.saves?.at(-1);
-  if(checkout&&!dirty&&!summary.trim()&&lastSave?.visitId===visitIdAt(state,state.visits.length-1)&&lastSave.requestRevision===doc.revision-1){
-   checkoutRevision.current=doc.revision;setCheckoutError('');setCheckoutFile(null);setCheckoutOpen(true);return;
+  if(checkout&&!dirty&&!summary.trim()&&lastSave?.visitId===visitIdAt(state,state.visits.length-1)&&lastSave.requestRevision===revisionRef.current-1){
+   checkoutRevision.current=revisionRef.current;setCheckoutError('');setCheckoutFile(null);setCheckoutOpen(true);return;
   }
-  const revision=editRevision.current??doc.revision;
-  const key=JSON.stringify([ticketId,summary,draft,revision]);
+  const revision=editRevision.current??revisionRef.current;
+  const latestDraft=draftRef.current;
+  const key=JSON.stringify([ticketId,summary,latestDraft,revision]);
   if(pendingSave.current?.key!==key)pendingSave.current={key,requestId:crypto.randomUUID(),revision};
   sending.current=true;setCheckoutError('');setCheckoutFile(null);
   try{
-   const saved=await mutation.mutateAsync({action:'save',draft,summary,requestId:pendingSave.current.requestId,revision,endVisit:!checkout});
+   const saved=await mutation.mutateAsync({action:'save',draft:latestDraft,summary,requestId:pendingSave.current.requestId,revision,endVisit:!checkout});
    if(checkout){checkoutRevision.current=saved.revision;setCheckoutOpen(true);}
   }catch{/* 保存失败由 mutation 展示错误，不打开签退页。 */}
  };
@@ -263,13 +291,15 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   if(processing||sending.current)return;
   setLocationError(null);setBusy(true);sending.current=true;
   try{
+   if(autoSave)await auto.flush();
    const {longitude,latitude}=await (action==='sign'||action==='checkout'||action==='return'?currentLocation():locateForCheckin());
-   await mutation.mutateAsync({action,revision:doc.revision,longitude,latitude,...(action==='return'||action==='checkout'?{visitId:visitIdAt(state,state.visits.length-1)}:{})});
+   await mutation.mutateAsync({action,revision:revisionRef.current,longitude,latitude,...(action==='return'||action==='checkout'?{visitId:visitIdAt(state,state.visits.length-1)}:{})});
   }catch(error){setLocationError({action,message:getErrorMessage(error,error instanceof Error?error.message:'定位失败，请重试')});}
   finally{setBusy(false);sending.current=false;}
  };
  const correctPunch=async(point:'departure'|'arrival'|'checkout'|'returned',visitIndex:number,recordedAt:string,value:{actualAt:string;longitude:number;latitude:number;address:string})=>{
-  await mutation.mutateAsync({action:'correctPunch',revision:doc.revision,point,visitIndex,recordedAt,...value});
+  if(autoSave)await auto.flush();
+  await mutation.mutateAsync({action:'correctPunch',revision:revisionRef.current,point,visitIndex,recordedAt,...value});
  };
  function goToTask(id: DebuggingTask){
    setStep('service');
@@ -288,14 +318,14 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   ...(requiresDebugging?[{id:'return',label:'签退'}]:[]),
   ...DEBUGGING_TASKS.filter(([id])=>id==='acceptance').map(([id,label])=>({id,label,task:id})),
  ];
- const managerReview=readOnly&&!reviewAccess&&doc.status==='pending_internal_acceptance'&&<div className="space-y-2"><Textarea aria-label="审核意见或退回原因" value={note} onChange={e=>setNote(e.target.value)}/><Button disabled={mutation.isPending} onClick={()=>command({action:'review',approve:true,note})}>审核通过</Button><Button variant="outline" disabled={mutation.isPending||!note.trim()} onClick={()=>command({action:'review',approve:false,note})}>退回整改</Button></div>;
+ const managerReview=readOnly&&!reviewAccess&&doc.debuggingStatus==='pending_internal_acceptance'&&<div className="space-y-2"><Textarea aria-label="审核意见或退回原因" value={note} onChange={e=>setNote(e.target.value)}/><Button disabled={mutation.isPending} onClick={()=>command({action:'review',approve:true,note})}>审核通过</Button><Button variant="outline" disabled={mutation.isPending||!note.trim()} onClick={()=>command({action:'review',approve:false,note})}>退回整改</Button></div>;
  return <section className="min-w-0 space-y-4 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
   <h3 className="font-semibold">调试执行情况</h3>
   {state.receiptAt ? <p className="text-sm text-emerald-700">调试回单已提交</p> :
     !editable && <p className="text-sm text-muted-foreground">{doc.assistHoursStaffId&&!readOnly?'协助调试人员无需填写调试执行资料，请在客户端协助任务中登记执行工时。':'当前调试资料仅可查看。'}</p>}
   {(busy || mutation.isPending) && <p role="status" className="text-sm">{mutation.isPending ? '正在保存操作结果…' : '正在处理，请稍候…'}</p>}
   {mutation.isError && <p role="alert" className="text-sm text-destructive">{getErrorMessage(mutation.error,'操作失败，请重试')}</p>}
-  {doc.currentNode!=='construction'&&!state.receiptAt&&<p className="text-sm">节点状态：{getTicketStatusLabel(doc.status,'delivery','debugging')}</p>}
+  {doc.debuggingStatus&&<p className="text-sm">节点状态：{getTicketStatusLabel(doc.debuggingStatus,'delivery','debugging')}</p>}
   {externalDebug&&!punchStep&&readinessBlocked&&!state.receiptAt&&<p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">调试准备由内部人员补齐后继续办理。</p>}
 
   {missingPreparation.length>0 && editable && <section aria-label="调试准备待补项" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
@@ -311,7 +341,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
    <p className="text-xs text-muted-foreground">这些附件已保留在原记录中，可继续查看。当前设备调试按软件系统对应的资料要求核对。</p>
    {preservedTemplateFiles.map(file=><div key={file.filePath} className="py-1"><TicketAttachment name={file.name} url={file.url}/></div>)}
   </details>}
-  {dirty&&<p role="status" className="text-sm text-amber-700">当前修改尚未保存。</p>}
+  {dirty&&<p role="status" className="text-sm text-amber-700">{autoSave ? '修改待自动保存' : '当前修改尚未保存。'}</p>}
   <nav ref={stepNav} aria-label="服务进度，可左右滑动" className="work-steps debugging-steps grid grid-cols-4 gap-1 pb-1">
    {progressNodes.map((node,index)=>{
     const current=step==='service'?task:step;
@@ -487,7 +517,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
      <p className="text-sm text-muted-foreground">客户可随时扫码填写评价信息并提交，无需等待调试回单。</p>
      {qr ? <CustomerEvaluationQr key={qr} src={qr} label="调试客户评价二维码"/> : <div className="space-y-2">
       <p className="text-sm text-muted-foreground">{mutation.isPending ? '二维码生成中…' : '客户评价二维码暂未取得。'}</p>
-      {!readOnly&&!reviewAccess&&<Button variant="outline" disabled={mutation.isPending} onClick={()=>mutation.mutate({action:'qr',revision:doc.revision})}>生成客户评价二维码</Button>}
+      {!readOnly&&!reviewAccess&&<Button variant="outline" disabled={mutation.isPending} onClick={()=>mutation.mutate({action:'qr',revision:revisionRef.current})}>生成客户评价二维码</Button>}
      </div>}
     </>}
    </div>}
@@ -496,6 +526,9 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,reviewS
   {(stale||mutation.isError)&&editable&&<Button variant="outline" onClick={async()=>{const latest=await query.refetch();if(latest.data&&!latest.isError){editRevision.current=null;pendingSave.current=null;setDraft(latest.data.state.draft);setDirty(false);mutation.reset();}}}>重新载入已保存资料</Button>}
   {editable && <footer aria-label="调试全局操作" className="mt-4 space-y-2 border-t pt-3">
    {lockedReason && <p className="text-sm text-muted-foreground">{lockedReason}</p>}
+   {autoSave && auto.status==='saving' && <p role="status" className="text-sm text-muted-foreground">正在自动保存…</p>}
+   {autoSave && auto.status==='saved' && <p role="status" className="text-sm text-emerald-700">已自动保存 {auto.savedAt}</p>}
+   {autoSave && auto.status==='error' && <p role="alert" className="text-sm text-destructive">自动保存失败：{getErrorMessage(auto.error,'请点击暂存')}</p>}
    {editable && !canSaveDraft && <p className="text-sm text-muted-foreground">请先完成签退后再暂存。</p>}
    <div className="mx-auto w-full max-w-3xl pb-[env(safe-area-inset-bottom)]">
     <Button className="min-h-11 w-full" variant="outline" disabled={locked||!canSaveDraft} onClick={()=>void saveVisit()}>暂存</Button>
