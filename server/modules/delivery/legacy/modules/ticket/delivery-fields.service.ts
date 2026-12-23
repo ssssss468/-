@@ -6,7 +6,6 @@ import { DeliveryPermissionService, DELIVERY_MANAGER_ROLES } from '../settings/d
 import { gridAddressCondition } from './grid-manager';
 import { DebugTaskNotificationService } from '../../../debug-task-notification.service';
 import { ConstructionTaskNotificationService } from '../../../construction-task-notification.service';
-import { ProviderContactDirectoryService } from '../../../provider-contact-directory.service';
 import { erpContractRequirementIssues } from '@shared/delivery-source/erp-contract-source';
 import { Optional } from '@nestjs/common';
 import { DeliveryDirectoryService } from '../../../directory.service';
@@ -70,7 +69,7 @@ import {
 } from '../../database/schema';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { describeContractSourceChanges, describeDeliveryChanges } from './delivery-change-log';
-import { buildTicketAudit, buildTransitionChanges } from '@shared/delivery-source/ticket-audit';
+import { buildTransitionChanges } from '@shared/delivery-source/ticket-audit';
 import { serviceAddressChanged, validateAddressSource, validateServiceAddress } from './amap-geocode';
 
 type SubsystemRow = typeof serviceSubsystem.$inferSelect;
@@ -90,7 +89,6 @@ export class DeliveryFieldsService {
     @Optional() private readonly readiness?: DebugReadinessService,
     @Optional() private readonly deliveryPermissions?: DeliveryPermissionService,
     @Optional() private readonly base?: DeliveryBaseReader,
-    @Optional() private readonly providerContacts?: ProviderContactDirectoryService,
   ) {}
 
   async context(id: string) {
@@ -404,79 +402,6 @@ export class DeliveryFieldsService {
     if (!this.deliveryPermissions || !staffId) return false;
     const perms = await this.deliveryPermissions.permissionsForStaff(staffId, roles);
     return perms.has('delivery_construction:transfer');
-  }
-
-  async transferConstruction(
-    id: string,
-    staffId: string,
-    revision: number,
-    operatorId: string,
-    roles: string[] = [],
-  ): Promise<DeliveryFieldDocument> {
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(staffId) ||
-      !Number.isInteger(revision) || revision < 0)
-      throw new BadRequestException('施工服务商转派参数不正确');
-    const { row } = await this.context(id);
-    const currentValues = readDeliveryFieldValues(row.deliveryFields);
-    const operatorStaffId = await this.deliveryPermissions?.resolveStaffIdByUserId(operatorId);
-    const state = await this.constructionTransferState(
-      row,
-      operatorStaffId || currentValues.constructionStaffId,
-      roles,
-    );
-    if (!state.canTransfer) throw new BadRequestException(state.reason || '当前施工阶段不可转派');
-    if ((row.deliveryRevision ?? 0) !== revision)
-      throw new ConflictException('工单已被其他人修改，请刷新后重试');
-    const contacts = this.providerContacts;
-    if (!contacts)
-      throw new ServiceUnavailableException('服务商联系人校验暂不可用，请稍后重试');
-    const candidate = await contacts.resolveExternalStaff(staffId);
-    const [previousStaff] = currentValues.constructionStaffId
-      ? await this.db.select({ name: staff.name }).from(staff)
-          .where(eq(staff.id, currentValues.constructionStaffId)).limit(1)
-      : [];
-    const previousName = previousStaff?.name || (currentValues.constructionStaffId ? '已指定服务商' : '未指定');
-    await this.db.transaction(async tx => {
-      const person = await contacts.materializeExternalStaff(candidate, tx);
-      const updated = await tx
-        .update(ticket)
-        .set({
-          deliveryFields: { ...currentValues, constructionStaffId: person.id },
-          handlerStaffId: person.id,
-          deliveryRevision: revision + 1,
-          updatedAt: new Date(),
-          updatedBy: operatorId,
-        })
-        .where(
-          and(
-            eq(ticket.id, id),
-            eq(ticket.currentNode, 'construction'),
-            sql`COALESCE(${ticket.deliveryRevision}, 0) = ${revision}`,
-          ),
-        )
-        .returning({ id: ticket.id });
-      if (!updated.length) throw new ConflictException('工单已被其他人修改，请刷新后重试');
-      await this.debugNotifications?.enqueueConstructionTransfer(
-        tx,
-        id,
-        person.id,
-        operatorId,
-        revision + 1,
-      );
-      await this.constructionNotifications?.enqueue(tx, id, person.id, operatorId);
-      await tx.insert(ticketLog).values({
-        ticketId: id,
-        action: 'construction_provider_transfer',
-        operator: operatorId,
-        content: buildTicketAudit(
-          '施工服务商由 ' + previousName + ' 转派给 ' + person.name + '，施工任务通知已排队',
-          [{ field: '施工服务商', before: previousName, after: person.name }],
-        ),
-      });
-    });
-    await this.debugNotifications?.deliver(id);
-    await this.constructionNotifications?.deliver(id);
-    return this.get(id);
   }
 
   async save(

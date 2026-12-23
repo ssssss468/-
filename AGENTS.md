@@ -130,3 +130,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-22 补充：关联项目页首次关联项目时也展示「关联子系统」区块（不再仅变更项目页显示）：选择项目档案后按所选项目加载子系统候选，可单选子系统并填写车位数/通道数，随「确认关联并回填工单」一并保存（POST /project-association/:id/complete 支持 subsystemIds/counts，提交后不再自动全量关联项目子系统）；未选择项目时提示先选择项目；未关联项目前隐藏「新增子系统」入口。
 
 2026-12-23 补充：软件授权申请提交时申请人部门名称改为多级兜底（平台目录 search → 飞书 contact.v3.department.get），取不到时不再阻塞提交（审批表单「部门」字段实际用 applicant_department_ids，不依赖名称）；此前部门对应用通讯录不可见的管理员（如罗劲贤）会被「飞书通讯录暂无申请人部门」拦截。
+
+2026-12-23 补充：后台工单详情/H5 的施工派单弹窗与飞书施工派单页字段统一：施工服务商+施工人员、调试服务商/调试人员（可选，需调试时）、调试交底资料、施工清单链接、施工交底资料；后台提交走同一 ProviderAssignmentService 字段校验。待派单工单通过后台施工派单后自动进入待施工（pending_construction），同步把服务商确认任务置为 complete 并更新飞书卡片为已确认；后续阶段转派保留原状态，仅回填施工/调试资料并通知施工服务商。
