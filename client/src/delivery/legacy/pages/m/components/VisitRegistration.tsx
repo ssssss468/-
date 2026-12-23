@@ -4,6 +4,8 @@ import { lockedVisits, pointTime, visitPoints, type DebuggingDocument, type Visi
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
+import { Dialog } from '@/components/ui/dialog';
+import { DateTimePickerDialog } from '@client/src/delivery/legacy/components/DateTimePickerDialog';
 import { getErrorMessage } from '../../../utils/api-error';
 
 type Props = {doc:DebuggingDocument; index:number; visitId:string; onSaved?:(doc:DebuggingDocument)=>void};
@@ -17,7 +19,7 @@ export function VisitRegistration({doc,index,visitId,onSaved}:Props){
  const hours=doc.assistHours?.filter(r=>r.visitId===visitId)??[];
  const [conflict,setConflict]=useState(false);
  const [mode,setMode]=useState<'makeup'|'assist-hours'>(),[point,setPoint]=useState<VisitPoint>('arrival');
- const [value,setValue]=useState(''),[note,setNote]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [value,setValue]=useState(''),[note,setNote]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[pickerOpen,setPickerOpen]=useState(false);
  const attempt=useRef({revision:0,requestId:''}),sending=useRef(false);
  const begin=(kind:'makeup'|'assist-hours')=>{
   const own=hours.filter(r=>r.staffId===doc.assistHoursStaffId).at(-1);
@@ -42,7 +44,12 @@ export function VisitRegistration({doc,index,visitId,onSaved}:Props){
   {!mode&&canHours&&<Button variant="outline" onClick={()=>begin('assist-hours')}>登记本人工时</Button>}
   {mode&&(mode==='makeup'?canMakeup:canHours)&&<fieldset disabled={busy} className="space-y-2">
    {mode==='makeup'&&<label>漏卡节点<select value={point} onChange={e=>setPoint(e.target.value as VisitPoint)}>{points.map(p=><option key={p} value={p}>{visitPoints[p]}</option>)}</select></label>}
-   <label>{mode==='makeup'?'补卡实际时间':'本次工时（小时）'}<Input type={mode==='makeup'?'datetime-local':'number'} step="any" value={value} onChange={e=>setValue(e.target.value)}/></label>
+   <label>{mode==='makeup'?'补卡实际时间':'本次工时（小时）'}{mode==='makeup'
+    ? <Button type="button" variant="outline" className="w-full justify-between" disabled={busy}
+        onClick={()=>setPickerOpen(true)}>
+        <span>{value?value.replace('T',' '):'选择日期和时间'}</span><span>选择</span>
+      </Button>
+    : <Input type="number" step="any" value={value} onChange={e=>setValue(e.target.value)}/>}</label>
    <label>{mode==='makeup'?'补卡原因':'工时说明'}<Textarea value={note} maxLength={1000} onChange={e=>setNote(e.target.value)}/></label>
    {error&&<p role="alert">{error}</p>}{conflict&&<Button variant="outline" onClick={async()=>{
     setBusy(true);
@@ -50,7 +57,17 @@ export function VisitRegistration({doc,index,visitId,onSaved}:Props){
      const latest=await http.get<DebuggingDocument>('/api/delivery-migrated/debugging/tickets/'+doc.ticketId);
      onSaved?.(latest.data);attempt.current={revision:latest.data.revision,requestId:crypto.randomUUID()};setConflict(false);setError('已读取最新记录，请核对后保存');
     }catch(e){setError(getErrorMessage(e,'读取失败，请重试'));}finally{setBusy(false);}
-   }}>读取最新记录</Button>}<Button disabled={conflict} onClick={()=>void save()}>保存登记</Button> <Button variant="outline" onClick={()=>setMode(undefined)}>取消登记</Button>
+   }}>读取最新记录</Button>}<Button disabled={conflict} onClick={()=>void save()}>保存登记</Button> <Button variant="outline" onClick={()=>{setMode(undefined);setPickerOpen(false);}}>取消登记</Button>
   </fieldset>}
+  {mode==='makeup'&&pickerOpen&&<Dialog open onOpenChange={open=>{if(!busy)setPickerOpen(open);}}>
+    <DateTimePickerDialog
+      title="选择补卡实际时间"
+      description="选择漏卡节点对应的实际日期和时间。"
+      initialValue={value}
+      busy={busy}
+      onCancel={()=>{if(!busy)setPickerOpen(false);}}
+      onConfirm={selected=>{setValue(selected);setPickerOpen(false);}}
+    />
+  </Dialog>}
  </section>;
 }

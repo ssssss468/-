@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react';
 import { format } from 'date-fns';
-import { zhCN } from 'date-fns/locale';
 import { CalendarClock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Calendar } from '@/components/ui/calendar';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogTrigger } from '@/components/ui/dialog';
+import { DateTimePickerDialog } from '@client/src/delivery/legacy/components/DateTimePickerDialog';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 
 type Snapshot = { appointmentAt: string | null; revision: number };
@@ -22,19 +21,6 @@ type Attempt = {
 };
 
 const display = (iso: string) => format(new Date(iso), 'yyyy年M月d日 HH:mm');
-const twoDigits = (value: number) => String(value).padStart(2, '0');
-
-function TimePart({ label, count, value, change }: {
-  label: string; count: number; value: string; change: (part: string) => void;
-}) {
-  return (
-    <select aria-label={label} className="h-11 flex-1 rounded-md border bg-background px-3 text-center text-base"
-      value={value} onChange={event => change(event.target.value)}>
-      <option disabled value="">{label}</option>
-      {Array.from({ length: count }, (_, n) => <option key={n}>{twoDigits(n)}</option>)}
-    </select>
-  );
-}
 
 // Only confirming the complete selection may write. Focus, wheel and calendar events are local.
 function AppointmentPicker({ appointmentAt, revision, onConfirm, onCancel }: Snapshot & {
@@ -42,35 +28,18 @@ function AppointmentPicker({ appointmentAt, revision, onConfirm, onCancel }: Sna
   onCancel: () => void;
 }) {
   const [base] = useState(revision);
-  const [day, setDay] = useState(() => appointmentAt ? new Date(appointmentAt) : new Date());
-  const [hour, setHour] = useState(() => appointmentAt ? twoDigits(day.getHours()) : '');
-  const [minute, setMinute] = useState(() => appointmentAt ? twoDigits(day.getMinutes()) : '');
-  const local = format(day, 'yyyy-MM-dd') + 'T' + hour + ':' + minute;
-  const time = new Date(local);
-  const valid = hour !== '' && minute !== '' && Number.isFinite(time.getTime())
-    && format(time, "yyyy-MM-dd'T'HH:mm") === local;
   return (
-    <DialogContent className="max-h-[95dvh] max-w-sm gap-3 overflow-y-auto p-4" showCloseButton={false}>
-      <DialogHeader>
-        <DialogTitle>预约上门时间</DialogTitle>
-        <DialogDescription>选好日期和时间，点「确定」即自动保存。</DialogDescription>
-      </DialogHeader>
-      <Calendar mode="single" required locale={zhCN} defaultMonth={day} selected={day} onSelect={setDay}
-        className="mx-auto p-0 [--cell-size:clamp(2rem,10vw,2.5rem)]" classNames={{ week: 'mt-1 flex w-full' }} />
-      <div className="flex items-center gap-2">
-        <span className="text-sm">{format(day, 'M月d日')}</span>
-        <TimePart label="小时" count={24} value={hour} change={setHour} />
-        <span>:</span>
-        <TimePart label="分钟" count={60} value={minute} change={setMinute} />
-      </div>
-      <div className="flex gap-3">
-        <Button type="button" className="min-h-11 flex-1" variant="outline" onClick={onCancel}>取消</Button>
-        <Button type="button" className="min-h-11 flex-1" disabled={!valid}
-          onClick={() => onConfirm({ action: 'appointment', appointmentAt: time.toISOString(), revision: base })}>
-          确定
-        </Button>
-      </div>
-    </DialogContent>
+    <DateTimePickerDialog
+      title="预约上门时间"
+      description="选好日期和时间，点「确定」即自动保存。"
+      initialValue={appointmentAt}
+      onCancel={onCancel}
+      onConfirm={value => onConfirm({
+        action: 'appointment',
+        appointmentAt: new Date(value).toISOString(),
+        revision: base,
+      })}
+    />
   );
 }
 
