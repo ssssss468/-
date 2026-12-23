@@ -57,6 +57,11 @@ export function GridAssociationCreate(props: Props) {
   return props.kind === 'subsystem' ? <GridSubsystemCreate {...props} /> : <GridProjectCreate {...props} />;
 }
 
+function countOrNull(value: unknown): number | null {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
 function GridSubsystemCreate({ ticketId, revision, projectRecordId = '', onCreated, onCancel }: Props) {
   const storageKey = `ais-grid-creation:${ticketId}:subsystem:${projectRecordId}`;
   const [legacy, setLegacy] = useState(() => readPending(storageKey));
@@ -103,6 +108,8 @@ function GridSubsystemCreate({ ticketId, revision, projectRecordId = '', onCreat
       softwareSystem: String(result.record.values['软件系统'] ?? ''),
       softwareType: String(result.record.values['软件类型'] ?? ''),
       parkcode: String(result.record.values['业务系统parkcode'] ?? '') || null,
+      channelCount: countOrNull(result.record.values['通道数']),
+      parkingSpaceCount: countOrNull(result.record.values['车位数']),
     })} />;
 }
 

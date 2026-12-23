@@ -43,8 +43,8 @@ function createdItem(record: GridCreatedRecord): AssociationSubsystem {
     createdAt: new Date().toISOString(),
     authorizationTime: null,
     carparkCount: null,
-    channelCount: null,
-    parkingSpaceCount: null,
+    channelCount: record.channelCount ?? null,
+    parkingSpaceCount: record.parkingSpaceCount ?? null,
     address: null,
   };
 }
@@ -133,7 +133,8 @@ export default function SubsystemAssociationPanel({
       (countRules.parkingSpaceCount && spaceValue.trim() !== savedSpaceText));
   const dirty = usingCurrentProject ? (selectedId !== savedId || countChanged) : effectiveSelection.length > 0;
   const editable = Boolean(doc?.canEdit) && !readOnly;
-  const canCreate = Boolean(targetProjectRecordId);
+  const createProjectRecordId = targetProjectRecordId || doc?.projectRecordId || '';
+  const canCreate = Boolean(createProjectRecordId);
   const locked = !editable || disabled || query.isLoading || query.isError;
   const triggerLabel = selectedId && selectedItem
     ? subsystemIdentity(selectedItem)
@@ -240,66 +241,70 @@ export default function SubsystemAssociationPanel({
           </PopoverTrigger>
           <PopoverContent
             align="start"
-            className="max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] space-y-2 overflow-y-auto p-2"
+            className="flex max-h-[var(--radix-popover-content-available-height)] w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)] flex-col gap-0 overflow-hidden p-0"
           >
-            {items.length === 0 ? (
-              <p className="px-2 py-3 text-sm text-muted-foreground">
-                {canCreate ? '该项目暂无子系统，可点击下方「新增子系统」。' : '该项目暂无子系统档案。'}
-              </p>
-            ) : (
-              <RadioGroup
-                aria-label="选择关联子系统"
-                value={selectedId}
-                onValueChange={value => {
-                  if (!value) return;
-                  setSelection([value]);
-                  setPickerOpen(false);
-                }}
-                className="gap-1"
-              >
-                {items.map(item => {
-                  const disabledItem = locked || !item.id.startsWith('base:') || !!item.missingFields?.length;
-                  const inputId = `subsystem-radio-${ticketId}-${item.id}`;
-                  return (
-                    <div key={item.id} className="flex min-w-0 items-start gap-3 rounded-md px-2 py-2 hover:bg-muted/50">
-                      <RadioGroupItem
-                        id={inputId}
-                        className="mt-0.5 shrink-0"
-                        value={item.id}
-                        disabled={disabledItem}
-                      />
-                      <label htmlFor={inputId} className={`min-w-0 flex-1 space-y-0.5 ${disabledItem ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
-                        <span className="block text-sm font-medium [overflow-wrap:anywhere]">{subsystemIdentity(item)}</span>
-                        <span className="block text-xs text-muted-foreground">ParkCode：{item.parkcode || '未取得'}</span>
-                        {item.parkingSpaceCount != null && (
-                          <span className="block text-xs text-muted-foreground">车位数：{item.parkingSpaceCount}</span>
-                        )}
-                        {systemOf(item) === '停车收费系统' && item.channelCount != null && (
-                          <span className="block text-xs text-muted-foreground">通道数：{item.channelCount}</span>
-                        )}
-                        {!!item.missingFields?.length && (
-                          <span className="block text-xs text-amber-700">资料缺失：{item.missingFields.join('、')}</span>
-                        )}
-                      </label>
-                    </div>
-                  );
-                })}
-              </RadioGroup>
-            )}
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
+              {items.length === 0 ? (
+                <p className="px-2 py-3 text-sm text-muted-foreground">
+                  {canCreate ? '该项目暂无子系统，可点击下方「新增子系统」。' : '该项目暂无子系统档案。'}
+                </p>
+              ) : (
+                <RadioGroup
+                  aria-label="选择关联子系统"
+                  value={selectedId}
+                  onValueChange={value => {
+                    if (!value) return;
+                    setSelection([value]);
+                    setPickerOpen(false);
+                  }}
+                  className="gap-1"
+                >
+                  {items.map(item => {
+                    const disabledItem = locked || !item.id.startsWith('base:') || !!item.missingFields?.length;
+                    const inputId = `subsystem-radio-${ticketId}-${item.id}`;
+                    return (
+                      <div key={item.id} className="flex min-w-0 items-start gap-3 rounded-md px-2 py-2 hover:bg-muted/50">
+                        <RadioGroupItem
+                          id={inputId}
+                          className="mt-0.5 shrink-0"
+                          value={item.id}
+                          disabled={disabledItem}
+                        />
+                        <label htmlFor={inputId} className={`min-w-0 flex-1 space-y-0.5 ${disabledItem ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+                          <span className="block text-sm font-medium [overflow-wrap:anywhere]">{subsystemIdentity(item)}</span>
+                          <span className="block text-xs text-muted-foreground">ParkCode：{item.parkcode || '未取得'}</span>
+                          {item.parkingSpaceCount != null && (
+                            <span className="block text-xs text-muted-foreground">车位数：{item.parkingSpaceCount}</span>
+                          )}
+                          {systemOf(item) === '停车收费系统' && item.channelCount != null && (
+                            <span className="block text-xs text-muted-foreground">通道数：{item.channelCount}</span>
+                          )}
+                          {!!item.missingFields?.length && (
+                            <span className="block text-xs text-amber-700">资料缺失：{item.missingFields.join('、')}</span>
+                          )}
+                        </label>
+                      </div>
+                    );
+                  })}
+                </RadioGroup>
+              )}
+            </div>
             {canCreate && (
-              <Button
-                type="button"
-                variant="outline"
-                className="h-9 w-full justify-center gap-1"
-                disabled={locked || query.isFetching}
-                onClick={() => {
-                  setPickerOpen(false);
-                  setCreating(true);
-                }}
-              >
-                <Plus className="h-4 w-4" />
-                新增子系统
-              </Button>
+              <div className="shrink-0 border-t p-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-9 w-full justify-center gap-1"
+                  disabled={locked || query.isFetching}
+                  onClick={() => {
+                    setPickerOpen(false);
+                    setCreating(true);
+                  }}
+                >
+                  <Plus className="h-4 w-4" />
+                  新增子系统
+                </Button>
+              </div>
             )}
           </PopoverContent>
         </Popover>
@@ -379,7 +384,7 @@ export default function SubsystemAssociationPanel({
           ticketId={ticketId}
           revision={doc.revision}
           kind="subsystem"
-          projectRecordId={targetProjectRecordId}
+          projectRecordId={createProjectRecordId}
           onCreated={handleCreated}
           onCancel={() => setCreating(false)}
         />
