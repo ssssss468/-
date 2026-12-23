@@ -574,21 +574,25 @@ export default function DeliveryCreateDialog({ open, onOpenChange }: Props) {
                         value={field.value || ''}
                         disabled={create.isPending}
                         onSelect={(item) => {
-                          field.onChange(item.name);
                           form.setValue('values.parkingContactId', item.id, {
                             shouldDirty: true,
-                            shouldValidate: true,
+                            shouldValidate: false,
                           });
                           form.setValue('values.operatorInfo', item.organization ?? '', {
                             shouldDirty: true,
-                            shouldValidate: true,
+                            shouldValidate: false,
                           });
                           if (item.phone) {
                             form.setValue('values.parkingContactPhone', item.phone, {
                               shouldDirty: true,
-                              shouldValidate: true,
+                              shouldValidate: false,
                             });
                           }
+                          form.setValue('values.parkingContact', item.name, {
+                            shouldDirty: true,
+                            shouldTouch: true,
+                            shouldValidate: true,
+                          });
                         }}
                       />
                       <FormMessage />
