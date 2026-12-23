@@ -935,7 +935,7 @@ export class TicketFlowService {
 
     const contractUpdated = await this.db
       .update(contract)
-      .set({ status: 'completed' })
+      .set({ status: 'completed', projectId: project.id, updatedBy: operatorId, updatedAt: new Date() })
       .where(eq(contract.id, contractRow.id))
       .returning({ id: contract.id });
     if (!contractUpdated[0]) {

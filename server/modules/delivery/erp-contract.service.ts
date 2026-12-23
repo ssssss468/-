@@ -1,7 +1,7 @@
 import { BadGatewayException, BadRequestException, ConflictException, Injectable, Inject } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, or } from 'drizzle-orm';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { contract } from './legacy/database/schema';
+import { contract, ticket } from './legacy/database/schema';
 import { readContractDeliverySource } from '@shared/delivery-source/delivery-fields';
 import { mapErpContractRequirements, type ErpContractSource } from '@shared/delivery-source/erp-contract-source';
 import { ERP_CONTRACT_APPROVED_STATUS, erpContractStatusRejectMessage } from '@shared/delivery-source/erp-contract-status';
@@ -104,6 +104,68 @@ export class ErpContractService {
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
   ) {}
+
+  /** 按项目查询关联销售合同：合同已回写 projectId，或交付工单同时关联该项目与合同。 */
+  async searchByProject(projectId: string, page: number, pageSize: number): Promise<ErpContractSearchResult> {
+    const pid = projectId.trim();
+    if (!pid) return { items: [], total: 0, page, pageSize, hasMore: false };
+    return this.searchProjectUncached(pid, page, pageSize);
+  }
+
+  private async searchProjectUncached(projectId: string, page: number, pageSize: number): Promise<ErpContractSearchResult> {
+    const ticketRows = await this.db
+      .select({ contractId: ticket.contractId })
+      .from(ticket)
+      .where(and(eq(ticket.projectId, projectId), isNotNull(ticket.contractId)));
+    const ticketContractIds = [...new Set(ticketRows
+      .map((row: { contractId: string | null }) => row.contractId)
+      .filter((id: string | null): id is string => Boolean(id)))];
+    const scope = ticketContractIds.length
+      ? or(eq(contract.projectId, projectId), inArray(contract.id, ticketContractIds))
+      : eq(contract.projectId, projectId);
+    const rows = await this.db
+      .select()
+      .from(contract)
+      .where(and(eq(contract.docType, 'sales_contract'), scope))
+      .orderBy(desc(contract.createdAt))
+      .limit(100);
+    const items: ErpContractItem[] = [];
+    const seen = new Set<string>();
+    for (const row of rows) {
+      const docNo = row.docNo.trim();
+      if (!docNo || seen.has(docNo.toUpperCase())) continue;
+      seen.add(docNo.toUpperCase());
+      let item: ErpContractItem | null = null;
+      if (/^AKE/i.test(docNo)) {
+        const exact = await this.search(docNo, 1, 1, true);
+        item = exact.items.find((candidate: ErpContractItem) =>
+          candidate.docNo.toUpperCase() === docNo.toUpperCase()) ?? null;
+      }
+      if (!item) {
+        const source = readContractDeliverySource(row.deliverySource);
+        const salesName = source.salesName || null;
+        item = {
+          recordId: row.crmDocId ?? '',
+          docNo,
+          title: row.title || docNo,
+          customerName: null,
+          approvalStatus: '',
+          owner: salesName,
+          salesName,
+        };
+      }
+      items.push(item);
+    }
+    const total = items.length;
+    const start = (page - 1) * pageSize;
+    return {
+      items: items.slice(start, start + pageSize),
+      total,
+      page,
+      pageSize,
+      hasMore: page * pageSize < total,
+    };
+  }
 
   /** 关键字搜索合同（合同号/项目名），透传分页。下拉展示 = docNo + title（合同号+工程项目）。 */
   async search(keyword: string, page: number, pageSize: number, exactContractNo = false): Promise<ErpContractSearchResult> {

@@ -10,7 +10,7 @@ import {
   DRIZZLE_DATABASE,
   type PostgresJsDatabase,
 } from '@lark-apaas/fullstack-nestjs-core';
-import { and, desc, eq, inArray, like, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, like, or, sql, type SQL } from 'drizzle-orm';
 
 import {
   contact,
@@ -307,10 +307,18 @@ export class ProjectService {
 
   async listContractsByProject(projectId: string): Promise<Contract[]> {
     const project = await this.loadProjectBrief(projectId);
+    const linkedTicketRows = await this.db
+      .select({ contractId: ticket.contractId })
+      .from(ticket)
+      .where(and(eq(ticket.projectId, projectId), isNotNull(ticket.contractId)));
+    const linkedContractIds = uniqueIds(linkedTicketRows.map((row: { contractId: string | null }) => row.contractId));
+    const scope = linkedContractIds.length > 0
+      ? or(eq(contract.projectId, projectId), inArray(contract.id, linkedContractIds))
+      : eq(contract.projectId, projectId);
     const rows = await this.db
       .select()
       .from(contract)
-      .where(eq(contract.projectId, projectId))
+      .where(scope)
       .orderBy(desc(contract.createdAt))
       .limit(50);
     const customerNames = await this.loadCustomerNames(
@@ -528,7 +536,7 @@ export class ProjectService {
         tickets: new Map<string, number>(),
       };
     }
-    const [deviceRows, contractRows, ticketRows] = await Promise.all([
+    const [deviceRows, contractRows, ticketRows, ticketContractRows] = await Promise.all([
       this.db
         .select({
           projectId: device.projectId,
@@ -538,13 +546,9 @@ export class ProjectService {
         .where(inArray(device.projectId, projectIds))
         .groupBy(device.projectId),
       this.db
-        .select({
-          projectId: contract.projectId,
-          value: sql<number>`count(*)::int`,
-        })
+        .select({ projectId: contract.projectId, id: contract.id })
         .from(contract)
-        .where(inArray(contract.projectId, projectIds))
-        .groupBy(contract.projectId),
+        .where(inArray(contract.projectId, projectIds)),
       this.db
         .select({
           projectId: ticket.projectId,
@@ -553,10 +557,27 @@ export class ProjectService {
         .from(ticket)
         .where(inArray(ticket.projectId, projectIds))
         .groupBy(ticket.projectId),
+      this.db
+        .select({ projectId: ticket.projectId, contractId: ticket.contractId })
+        .from(ticket)
+        .where(and(inArray(ticket.projectId, projectIds), isNotNull(ticket.contractId))),
     ]);
+    const contractIdsByProject = new Map<string, Set<string>>();
+    const addProjectContract = (projectId: string | null, contractId: string | null) => {
+      if (!projectId || !contractId) return;
+      const current = contractIdsByProject.get(projectId) ?? new Set<string>();
+      current.add(contractId);
+      contractIdsByProject.set(projectId, current);
+    };
+    contractRows.forEach((row: { projectId: string | null; id: string }) => addProjectContract(row.projectId, row.id));
+    ticketContractRows.forEach((row: { projectId: string | null; contractId: string | null }) => addProjectContract(row.projectId, row.contractId));
+    const contractCounts = new Map<string, number>();
+    contractIdsByProject.forEach((contractIds: Set<string>, projectId: string) => {
+      contractCounts.set(projectId, contractIds.size);
+    });
     return {
       devices: countMap(deviceRows),
-      contracts: countMap(contractRows),
+      contracts: contractCounts,
       tickets: countMap(ticketRows),
     };
   }
