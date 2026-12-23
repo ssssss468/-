@@ -148,59 +148,68 @@ export default function CustomerEvaluationGate({ kind, id, token, children }: Cu
   if (session) return <>{children(session, clearSession)}</>;
 
   return (
-    <main className="delivery-mobile mx-auto max-w-md space-y-4 p-6">
-      <header className="space-y-1">
-        <h1 className="text-lg font-semibold">手机号验证登录</h1>
-        <p className="text-sm text-muted-foreground">请输入手机号获取验证码，登录后填写客户评价。</p>
-      </header>
-      <form
-        className="space-y-4 rounded-xl border bg-background p-4"
-        onSubmit={event => {
-          event.preventDefault();
-          void login();
-        }}
-      >
-        <label className="block space-y-2">
-          <span>手机号</span>
-          <Input
-            aria-label="手机号"
-            inputMode="tel"
-            autoComplete="tel"
-            maxLength={11}
-            placeholder="请输入11位手机号"
-            value={phone}
-            onChange={event => setPhone(event.target.value.replace(/\D/g, ''))}
-          />
-        </label>
-        <label className="block space-y-2">
-          <span>验证码</span>
-          <span className="flex gap-2">
+    <main className="delivery-mobile customer-eval-gate">
+      <div className="customer-eval-shell">
+        <header className="customer-eval-brand">
+          <span className="customer-eval-brand-mark" aria-hidden="true">艾</span>
+          <span className="customer-eval-brand-name">艾服务</span>
+        </header>
+        <div className="customer-eval-intro">
+          <h1>手机号验证</h1>
+          <p>请输入手机号获取验证码，验证后填写客户评价。</p>
+        </div>
+        <form
+          className="customer-eval-card"
+          onSubmit={event => {
+            event.preventDefault();
+            void login();
+          }}
+        >
+          <label className="customer-eval-field" htmlFor="customer-eval-phone">
+            <span>手机号</span>
             <Input
-              aria-label="验证码"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              placeholder="请输入6位验证码"
-              value={code}
-              onChange={event => setCode(event.target.value.replace(/\D/g, ''))}
+              id="customer-eval-phone"
+              aria-label="手机号"
+              inputMode="tel"
+              autoComplete="tel"
+              maxLength={11}
+              placeholder="请输入11位手机号"
+              value={phone}
+              onChange={event => setPhone(event.target.value.replace(/\D/g, ''))}
             />
-            <Button
-              type="button"
-              variant="outline"
-              className="shrink-0"
-              disabled={busy !== null || remaining > 0}
-              onClick={() => void sendCode()}
-            >
-              {remaining > 0 ? `${remaining}秒后重发` : '获取验证码'}
-            </Button>
-          </span>
-        </label>
-        {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
-        {message ? <p className="text-sm text-emerald-700" role="status">{message}</p> : null}
-        <Button type="submit" className="w-full" disabled={busy !== null}>
-          {busy === 'login' ? '正在登录…' : '验证并登录'}
-        </Button>
-      </form>
+          </label>
+          <label className="customer-eval-field" htmlFor="customer-eval-code">
+            <span>验证码</span>
+            <span className="customer-eval-code-row">
+              <Input
+                id="customer-eval-code"
+                aria-label="验证码"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                placeholder="请输入6位验证码"
+                value={code}
+                onChange={event => setCode(event.target.value.replace(/\D/g, ''))}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                className="customer-eval-send"
+                disabled={busy !== null || remaining > 0}
+                onClick={() => void sendCode()}
+              >
+                {remaining > 0 ? `${remaining}秒后重发` : busy === 'send' ? '发送中…' : '获取验证码'}
+              </Button>
+            </span>
+          </label>
+          {error ? <p className="customer-eval-error" role="alert">{error}</p> : null}
+          {message ? <p className="customer-eval-message" role="status">{message}</p> : null}
+          <Button type="submit" className="customer-eval-submit" disabled={busy !== null}>
+            {busy === 'login' ? '正在验证…' : '验证并登录'}
+          </Button>
+        </form>
+        <p className="customer-eval-help">验证码仅用于本次客户评价身份验证</p>
+      </div>
     </main>
   );
 }
