@@ -20,6 +20,7 @@ import type {
 import {
   LICENSE_APPLY_TYPE_FILTER,
   LICENSE_APPLY_STATUS_OPTIONS,
+  LICENSE_APPROVAL_STATUS_OPTIONS,
   LICENSE_STATUS_LABEL,
   LICENSE_SOFTWARE_TYPE_FALLBACK,
   licenseCoopModeLabel,
@@ -360,6 +361,9 @@ export default function LicensePage() {
         </Form.Item>
         <Form.Item name="apply_status" label="申请状态">
           <Select allowClear placeholder="全部" style={{ width: 160 }} options={LICENSE_APPLY_STATUS_OPTIONS} />
+        </Form.Item>
+        <Form.Item name="feishu_status" label="审批状态">
+          <Select allowClear placeholder="全部" style={{ width: 140 }} options={LICENSE_APPROVAL_STATUS_OPTIONS} />
         </Form.Item>
         {advancedFilters && <Form.Item name="create_time" label="申请时间">
           <DatePicker.RangePicker />

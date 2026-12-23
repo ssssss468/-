@@ -17,7 +17,7 @@ import { licenseApply, licenseFlowLog, staff } from '../../database/schema';
 import { LicenseApprovalService } from './license-approval.service';
 import { LicenseParkCodeBackfillService } from './license-parkcode-backfill.service';
 import { licenseSubmissionError } from '@shared/delivery-source/license-validation';
-import { LICENSE_REG_TYPE_FALLBACK, LICENSE_SOFTWARE_TYPE_KNOWN, licenseChannelsVisible } from '@shared/delivery-source/license.interface';
+import { LICENSE_REG_TYPE_FALLBACK, LICENSE_SOFTWARE_TYPE_KNOWN, isLicenseApprovalStatus, licenseChannelsVisible } from '@shared/delivery-source/license.interface';
 import { licenseAttachmentsError, licenseUploadPrefix } from '@shared/delivery-source/license-attachments';
 import { LicenseSubsystemSourceService } from './license-subsystem-source.service';
 import { ListQueryDto } from '../../../../service-center/service-center.dto';
@@ -248,6 +248,7 @@ export class LicenseController {
       license_code?: string;
       apply_type?: number | number[];
       apply_status?: number;
+      feishu_status?: string;
       apply_user?: string;
       update_time?: string[];
       create_time?: string[];
@@ -270,6 +271,11 @@ export class LicenseController {
       conditions.push(inArray(licenseApply.applyTypeCode, applyTypes));
     if (body?.apply_status !== undefined && body?.apply_status !== null && body.apply_status !== -1)
       conditions.push(eq(licenseApply.applyStatus, body.apply_status));
+    if (body?.feishu_status) {
+      if (!isLicenseApprovalStatus(body.feishu_status))
+        throw new BadRequestException('审批状态不合法');
+      conditions.push(eq(licenseApply.feishuStatus, body.feishu_status));
+    }
     const applicant = body?.apply_user?.trim();
     if (applicant) {
       const pattern = `%${applicant.replace(/[\\%_]/g, '\\$&')}%`;

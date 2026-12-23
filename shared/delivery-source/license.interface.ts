@@ -266,6 +266,20 @@ export const LICENSE_APPLY_STATUS_OPTIONS = [
   { label: '拒绝', value: 5 },
   { label: '撤回', value: 6 },
 ];
+export const LICENSE_APPROVAL_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
+export type LicenseApprovalStatus = (typeof LICENSE_APPROVAL_STATUSES)[number];
+export const isLicenseApprovalStatus = (value: string): value is LicenseApprovalStatus =>
+  (LICENSE_APPROVAL_STATUSES as readonly string[]).includes(value);
+export const LICENSE_APPROVAL_STATUS_LABELS: Record<LicenseApprovalStatus, string> = {
+  PENDING: '审批中',
+  APPROVED: '通过',
+  REJECTED: '驳回',
+};
+export const LICENSE_APPROVAL_STATUS_OPTIONS = LICENSE_APPROVAL_STATUSES.map(value => ({
+  label: LICENSE_APPROVAL_STATUS_LABELS[value],
+  value,
+}));
+
 export const LICENSE_STATUS_LABEL: Record<number, string> = {
   0: '待审批',
   1: '审批中',
