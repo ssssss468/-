@@ -45,11 +45,14 @@ import { SubsystemAssociationService } from './subsystem-association.service';
 import { DebugReadinessModule } from '../../../debug-readiness.module';
 import { EmployeeFileAccess, EmployeeFilesController, EmployeeFileResponseInterceptor } from '../../../../employee-auth/employee-files';
 import { SettingsModule } from '../settings/settings.module';
+import { WorkOrdersModule } from '../../../../work-orders/work-orders.module';
+import { CustomerEvaluationAuthService } from './customer-evaluation-auth.service';
+import { CustomerEvaluationAuthController } from './customer-evaluation-auth.controller';
 
 @Module({
-  imports:[ArchiveModule,ProjectModule,ServiceCenterModule,DebugReadinessModule,SettingsModule],
-  controllers: [EmployeeFilesController,GridAssociationCreateController,AcceptanceExecutionController,DeliveryMapController,ProviderAssignmentController,ProjectAssociationController,ReviewScenesController,ReviewChatConfigController,MobileWorkController,DebuggingExecutionController,DebuggingCustomerController,DebuggingTransferController,BriefingController,ConstructionExecutionController, ConstructionCustomerController, DeliveryDispatchOpenapiController, TicketController, TicketFlowController, DeliveryFieldsController],
-  providers: [EmployeeFileAccess,EmployeeFileResponseInterceptor,GridAssociationCreateService,DeliverySubsystemReader,SubsystemAssociationService,ReviewChatConfigService,ConstructionReviewNotificationsService,DebuggingReviewNotificationsService,DeliverySurveyApprovalService,ErpContractService,AcceptanceExecutionService,ProviderAssignmentService,ProviderContactDirectoryService,ProjectAssociationService,OptionsWarmupService,ReviewScenesService,DebuggingExecutionService,DebuggingTransferService,BriefingService,ConstructionBudgetService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
+  imports:[ArchiveModule,ProjectModule,ServiceCenterModule,DebugReadinessModule,SettingsModule,WorkOrdersModule],
+  controllers: [CustomerEvaluationAuthController,EmployeeFilesController,GridAssociationCreateController,AcceptanceExecutionController,DeliveryMapController,ProviderAssignmentController,ProjectAssociationController,ReviewScenesController,ReviewChatConfigController,MobileWorkController,DebuggingExecutionController,DebuggingCustomerController,DebuggingTransferController,BriefingController,ConstructionExecutionController, ConstructionCustomerController, DeliveryDispatchOpenapiController, TicketController, TicketFlowController, DeliveryFieldsController],
+  providers: [CustomerEvaluationAuthService,EmployeeFileAccess,EmployeeFileResponseInterceptor,GridAssociationCreateService,DeliverySubsystemReader,SubsystemAssociationService,ReviewChatConfigService,ConstructionReviewNotificationsService,DebuggingReviewNotificationsService,DeliverySurveyApprovalService,ErpContractService,AcceptanceExecutionService,ProviderAssignmentService,ProviderContactDirectoryService,ProjectAssociationService,OptionsWarmupService,ReviewScenesService,DebuggingExecutionService,DebuggingTransferService,BriefingService,ConstructionBudgetService,ConstructionExecutionService, TicketService, TicketFlowService, TicketSupportService, DeliveryFieldsService],
   exports: [TicketService,EmployeeFileResponseInterceptor],
 })
 export class TicketModule {}

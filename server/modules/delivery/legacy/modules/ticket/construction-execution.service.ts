@@ -479,10 +479,14 @@ export class ConstructionExecutionService {
       if (!Number.isFinite(Date.parse(parsed.data.acceptanceAt))) throw new BadRequestException('请填写有效验收时间');
       if (!Number.isFinite(Number(parsed.data.acceptanceMinutes)) || !(Number(parsed.data.acceptanceMinutes) > 0)) throw new BadRequestException('客户评价时长须为大于0的有效数字');
     }
+    const evaluation = {
+      ...parsed.data,
+      contactPhone: parsed.data.contactPhone || submitter?.submitterPhone || '',
+    };
     state.customerEvaluation = includesAcceptance
-      ? parsed.data
+      ? evaluation
       : constructionCustomerEvaluationSchema.parse({
-        ...parsed.data,
+        ...evaluation,
         acceptanceNormal: '',
         acceptor: '',
         acceptanceAt: '',

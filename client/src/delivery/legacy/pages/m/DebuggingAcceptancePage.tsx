@@ -19,6 +19,10 @@ import {
 import { Skeleton } from '@client/src/delivery/legacy/components/ui/skeleton';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { Textarea } from '@client/src/components/ui/textarea';
+import CustomerEvaluationGate, {
+  isUnauthorizedError,
+  type CustomerEvaluationSession,
+} from './CustomerEvaluationGate';
 
 const RATING_FIELDS: ReadonlyArray<[DebuggingEvaluationRatingKey, string]> = [
   ['serviceAttitudeRating', '服务态度'],
@@ -48,12 +52,22 @@ const initialEvaluation: DebuggingCustomerEvaluation = {
   signatureData: '',
 };
 
-export default function DebuggingAcceptancePage() {
-  const { id, token } = useParams(),
-    navigate = useNavigate(),
+interface DebuggingAcceptanceContentProps {
+  id: string;
+  token: string;
+  session: CustomerEvaluationSession;
+  onExpired: () => void;
+}
+
+function DebuggingAcceptanceContent({ id, token, session, onExpired }: DebuggingAcceptanceContentProps) {
+  const navigate = useNavigate(),
     url = `/api/employee-auth/customer-eval/debugging/customer/${id}/${token}`;
-  const [evaluation, setEvaluation] =
-    useState<DebuggingCustomerEvaluation>(initialEvaluation);
+  const [evaluation, setEvaluation] = useState<DebuggingCustomerEvaluation>({
+    ...initialEvaluation,
+    submitterAccount: session.phone,
+    submitterPhone: session.phone,
+    submitterLoginProvider: '手机号验证码登录',
+  });
   const [signOpen, setSignOpen] = useState(false);
   const [signatureDrawn, setSignatureDrawn] = useState(false);
   const signatureCanvas = useRef<HTMLCanvasElement>(null);
@@ -62,14 +76,21 @@ export default function DebuggingAcceptancePage() {
     setEvaluation(value => ({ ...value, [key]: rating }));
   const query = useQuery({
     queryKey: ['debugging-customer', id, token],
-    queryFn: async () =>
-      (
-        await axiosForBackend<CustomerAcceptanceView<DebuggingCustomerEvaluation>>({
-          url,
-          method: 'GET',
-          meta: { autoJumpToLogin: false },
-        })
-      ).data,
+    queryFn: async () => {
+      try {
+        return (
+          await axiosForBackend<CustomerAcceptanceView<DebuggingCustomerEvaluation>>({
+            url,
+            method: 'GET',
+            params: { auth: session.auth },
+            meta: { autoJumpToLogin: false },
+          })
+        ).data;
+      } catch (error) {
+        if (isUnauthorizedError(error)) onExpired();
+        throw error;
+      }
+    },
     retry: false,
     refetchOnWindowFocus: 'always',
     refetchInterval: current => (current.state.data?.receivedAt ? false : 10000),
@@ -81,11 +102,15 @@ export default function DebuggingAcceptancePage() {
           url,
           method: 'POST',
           data: body,
+          params: { auth: session.auth },
           meta: { autoJumpToLogin: false },
         })
       ).data,
     retry: false,
     onSuccess: () => void query.refetch(),
+    onError: error => {
+      if (isUnauthorizedError(error)) onExpired();
+    },
   });
   const clearSignature = () => {
     signatureCanvas.current?.getContext('2d')?.clearRect(0, 0, 600, 220);
@@ -177,9 +202,10 @@ export default function DebuggingAcceptancePage() {
               onSubmit={event => {
                 event.preventDefault();
                 if (!evaluation.comment.trim() || mutation.isPending || mutation.isSuccess) return;
-                mutation.mutate(evaluation);
+                mutation.mutate({ ...evaluation, submitterAccount: session.phone, submitterPhone: session.phone, submitterLoginProvider: '手机号验证码登录' });
               }}
             >
+              <p className="text-sm text-muted-foreground">登录手机号：{session.phone}</p>
               <section className="divide-y divide-border rounded-xl border bg-background text-sm">
                 <div className="flex items-center justify-between gap-3 px-4 py-3">
                   <span>是否已解决</span>
@@ -367,5 +393,16 @@ export default function DebuggingAcceptancePage() {
         </DialogContent>
       </Dialog>
     </main>
+  );
+}
+
+export default function DebuggingAcceptancePage() {
+  const { id = '', token = '' } = useParams();
+  return (
+    <CustomerEvaluationGate kind="debugging" id={id} token={token}>
+      {(session, onExpired) => (
+        <DebuggingAcceptanceContent id={id} token={token} session={session} onExpired={onExpired} />
+      )}
+    </CustomerEvaluationGate>
   );
 }
