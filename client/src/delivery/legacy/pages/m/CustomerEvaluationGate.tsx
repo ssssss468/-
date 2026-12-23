@@ -32,6 +32,12 @@ export function isUnauthorizedError(error: unknown) {
   return response?.status === 401;
 }
 
+function isRateLimitedError(error: unknown) {
+  if (!error || typeof error !== 'object' || !('response' in error)) return false;
+  const response = (error as { response?: { status?: unknown } }).response;
+  return response?.status === 429;
+}
+
 export default function CustomerEvaluationGate({ kind, id, token, children }: CustomerEvaluationGateProps) {
   const storageKey = `aiservice-customer-evaluation:${kind}:${id}:${token}`;
   const readStored = (): CustomerEvaluationSession | null => {
@@ -96,7 +102,8 @@ export default function CustomerEvaluationGate({ kind, id, token, children }: Cu
       setRemaining(response.data.retryAfterSeconds ?? 60);
       setMessage(response.data.message || '验证码已发送，请查收短信');
     } catch (reason) {
-      setError(getErrorMessage(reason, '验证码发送失败，请重试'));
+      if (isRateLimitedError(reason)) setRemaining(60);
+      setError(getErrorMessage(reason, '验证码发送过于频繁，请稍后再试'));
     } finally {
       setBusy(null);
     }
