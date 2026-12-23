@@ -115,9 +115,9 @@ export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
   pending_subsystem: '待关联子系统',
   pending_debug_approval: '待审批及编码回填',
   pending_debugging: '待调试',
-  pending_internal_acceptance: '待内部验收',
+  pending_internal_acceptance: '待审核',
   completed: '已完成',
-  pending_customer_acceptance: '待客户验收',
+  pending_customer_acceptance: '待客户评价',
   pending_construction: '待施工',
   pending_dispatch: '待派单',
   pending_accept: '待接单',
@@ -1104,7 +1104,9 @@ export const getTicketStatusLabel = (
       if (status === 'pending_dispatch') return '待关联子系统';
       if (['pending_accept', 'accepted', 'appointed', 'in_progress'].includes(status))
         return '待调试';
-      if (status === 'pending_acceptance') return '待内部验收';
+      if (status === 'pending_customer_acceptance') return '待客户评价';
+      if (status === 'pending_internal_acceptance' || status === 'pending_acceptance')
+        return '待审核';
     }
   }
   return TICKET_STATUS_LABELS[status as TicketStatus] ?? status;

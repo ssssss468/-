@@ -24,7 +24,7 @@ export function mobileTasks(row:TicketRow,actor:string,assistComplete=false,node
  const execution=row.constructionExecution as {briefing?:{signature?:unknown};completedAt?:string;submittedAt?:string;signIn?:unknown}|null;
  const debuggingLabel=nodeLabel('debugging'),constructionLabel=nodeLabel('construction'),acceptanceLabel=nodeLabel('acceptance');
  for(const t of tasks)t.complete=t.skipped?true:t.id==='briefing'||t.id==='signature'?!!execution?.briefing?.signature:t.id==='construction'?!!execution?.completedAt:t.id==='debugging'?(debuggingLabel?debuggingLabel==='已完成':row.currentNode==='acceptance'||['completed','closed'].includes(row.status)):['completed','closed'].includes(row.status);
- const constructionProgress=constructionLabel??(row.currentNode==='construction'?getTicketStatusLabel(row.status,'delivery','construction'):execution?.completedAt?'已完成':execution?.submittedAt?'待客户验收':execution?.signIn?'施工中':'');
+ const constructionProgress=constructionLabel??(row.currentNode==='construction'?getTicketStatusLabel(row.status,'delivery','construction'):execution?.completedAt?'已完成':execution?.submittedAt?'待施工客户评价':execution?.signIn?'施工中':'');
  const parallelConstruction=isParallelConstructionDebugging(row.currentNode,row.needConstruction,debugMode);
  for(const t of tasks)t.progress=t.id==='acceptance'?acceptanceLabel??getTicketStatusLabel(row.status,'delivery','acceptance'):t.id==='debugging'?(debuggingLabel??debuggingTaskProgress(t.skipped||row.currentNode==='acceptance'?'completed':row.status,parallelConstruction)):constructionProgress;
  for(const task of tasks)if(task.label.startsWith('协助调试')){task.complete=assistComplete;task.progress=assistComplete?'已完成':'待完成';}

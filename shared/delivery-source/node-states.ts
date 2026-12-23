@@ -19,8 +19,8 @@ export const DELIVERY_FLOW_STATE_LABELS = {
   pending_dispatch: '待派单',
   pending_construction: '待施工',
   pending_debugging: '待调试',
-  pending_customer_acceptance: '待客户验收',
-  pending_internal_acceptance: '待内部验收',
+  pending_customer_acceptance: '待客户评价',
+  pending_internal_acceptance: '待审核',
   pending_acceptance: '待验收',
   completed: '已完成',
 } as const;
@@ -60,8 +60,8 @@ export const DELIVERY_NODE_STATE_LABELS = {
     pending_debug_approval: '待审批及编码回填',
     pending_debugging: '待调试',
     in_progress: '调试执行中',
-    pending_customer_acceptance: '待客户验收',
-    pending_internal_acceptance: '待内部验收',
+    pending_customer_acceptance: '待客户评价',
+    pending_internal_acceptance: '待审核',
     done: '调试完成',
   },
   acceptance: {

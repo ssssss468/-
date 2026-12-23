@@ -6,7 +6,7 @@ import {Button} from '@client/src/components/ui/button';
 import {Input} from '@client/src/components/ui/input';
 import {getTicket, listTickets} from './legacy/api/ticket';
 import {getErrorMessage} from './legacy/utils/api-error';
-import {DELIVERY_NODE_LABELS, TICKET_STATUS_LABELS, type TicketItem} from '@shared/delivery-source/api.interface';
+import {DELIVERY_NODE_LABELS, getTicketStatusLabel, type TicketItem} from '@shared/delivery-source/api.interface';
 import {deliveryRequirementVisibility} from '@shared/delivery-source/requirement-visibility';
 import {assistBlockedReason} from '@shared/delivery-source/assist-eligibility';
 
@@ -41,7 +41,7 @@ function Assignment({ticket}:{ticket:TicketItem}) {
   const doc=info.data;
   return <section className="space-y-4 rounded-xl border bg-background p-4">
     <h2 className="font-semibold">{ticket.ticketNo} · {ticket.title}</h2>
-    <p className="text-sm text-muted-foreground">{DELIVERY_NODE_LABELS[ticket.currentNode!]} · {TICKET_STATUS_LABELS[ticket.status]}</p>
+    <p className="text-sm text-muted-foreground">{DELIVERY_NODE_LABELS[ticket.currentNode!]} · {getTicketStatusLabel(ticket.status, ticket.ticketType, ticket.currentNode)}</p>
     <Link className="text-sm text-primary underline" to={'/delivery/tickets/'+ticket.id}>查看工单详情</Link>
     {info.isLoading&&<p role="status">正在读取协助调试信息…</p>}
     {info.error&&<p role="alert">{getErrorMessage(info.error,'无法读取协助调试信息')}</p>}

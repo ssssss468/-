@@ -39,7 +39,7 @@ import {
   ACCEPTANCE_REQUIREMENT_LABELS,
   type DeliveryFieldValues,
 } from '@shared/delivery-source/delivery-fields';
-import { TICKET_STATUS_LABELS, getTicketStatusLabel, type TicketStatus, type DeliveryNode } from '@shared/delivery-source/api.interface';
+import { getTicketStatusLabel, type TicketType, type DeliveryNode } from '@shared/delivery-source/api.interface';
 import { SubsystemAssociationService } from './legacy/modules/ticket/subsystem-association.service';
 import { projectAddressInfo } from '../service-center/subsystem-project';
 import { channelCountSchema, parkingSpaceCountSchema } from '@shared/subsystem-management';
@@ -256,7 +256,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     if (latest.state === 'voided' || (row && latest.state === 'complete')) return latest;
     const reason = !row
       ? '工单已删除，关联任务自动作废'
-      : `工单已离开待关联项目状态（当前状态：${TICKET_STATUS_LABELS[row.status as TicketStatus] ?? row.status}），关联任务自动作废`;
+      : `工单已离开待关联项目状态（当前状态：${getTicketStatusLabel(row.status, (row.ticketType ?? 'delivery') as TicketType, (row.currentNode ?? null) as DeliveryNode | null)}），关联任务自动作废`;
     const marked: Job = { ...latest, state: 'voided', voidReason: reason };
     const claimed = await this.db
       .update(sysParam)
