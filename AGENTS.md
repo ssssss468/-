@@ -144,3 +144,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-23 补充：客户扫码进入施工/调试客户评价页时，先调用免登录已评价接口（construction `/:id/:token/submitted`、debugging `customer/:id/:token/submitted`）；已评价则直接展示完整已提交评价内容并提示「该工单已提交评价，不能重复提交」，不再进入手机号验证；未评价才展示验证码登录和评价表单。
 
 2026-12-23 补充：关联项目页工单信息、服务商确认/调试转派工单详情弹窗与 PC 工单详情统一：服务商信息区块展示施工/调试服务商、施工清单、施工交底资料、调试交底资料（按施工/调试要求显隐），资料与子系统区块不再重复展示这些字段；H5 我的工单保持同一结构。
+
+2026-12-23 补充：施工派单选项性能优化：ProviderContactDirectoryService 对服务商档案/联系人/员工 Base 目录使用 TtlCache（120s）并在启动预热，选项接口轻量授权且支持 pageSize（上限 200）；施工派单页一次分页拉取完整选项并预取，输入搜索改为本地过滤，不再逐字请求后端。

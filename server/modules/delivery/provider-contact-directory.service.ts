@@ -8,6 +8,7 @@ import {
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
+import { TtlCache } from '../../common/ttl-cache';
 import { DeliveryBaseReader } from './base-reader.service';
 import { DeliveryDirectoryService } from './directory.service';
 import { text, type BaseRow } from '../service-center/base-value';
@@ -35,6 +36,7 @@ const uuidKind = (kind: string, id: string) => {
 
 @Injectable()
 export class ProviderContactDirectoryService {
+  private readonly directoryRowsCache = new TtlCache<BaseRow[]>(120_000, 8);
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
     private readonly base: DeliveryBaseReader,
@@ -59,8 +61,13 @@ export class ProviderContactDirectoryService {
     return rows;
   }
 
+  private providerDirectoryRowsCached(key: 'providerArchive' | 'providerContacts' | 'staff', fields: string[]) {
+    return this.directoryRowsCache.get(`${key}:${fields.join(',')}`, () =>
+      this.providerDirectoryRows(key, fields));
+  }
+
   async approvedProviderArchive() {
-    const rows = await this.providerDirectoryRows('providerArchive', ['服务商名称', '服务商ID', '准入状态']);
+    const rows = await this.providerDirectoryRowsCached('providerArchive', ['服务商名称', '服务商ID', '准入状态']);
     const providers: { key: string; id: string; name: string }[] = [];
     const seen = new Set<string>();
     for (const row of rows) {
@@ -77,15 +84,21 @@ export class ProviderContactDirectoryService {
     return providers;
   }
 
+  async warmOptions(): Promise<void> {
+    await Promise.allSettled([this.approvedProviderArchive(), this.eligibleExternalStaff()]);
+  }
+
   async eligibleExternalStaff(providerId?: string) {
-    const providers = await this.approvedProviderArchive();
+    const [providers, contacts] = await Promise.all([
+      this.approvedProviderArchive(),
+      this.providerDirectoryRowsCached('providerContacts', ['姓名', '服务商ID', '角色状态', '飞书用户ID', '手机号']),
+    ]);
     const selected = providerId ? providers.find(provider => provider.id === providerId || provider.key === providerId) : null;
     if (providerId && !selected)
       throw new BadRequestException('所选服务商未通过准入或已移除，请重新选择');
     const byKey = new Map(providers.map(provider => [provider.key, provider]));
-    const contacts = await this.providerDirectoryRows('providerContacts', ['姓名', '服务商ID', '角色状态', '飞书用户ID', '手机号']);
     const staffRows = contacts.some(row => text(row.fields['飞书用户ID']).trim())
-      ? await this.providerDirectoryRows('staff', []) : [];
+      ? await this.providerDirectoryRowsCached('staff', []) : [];
     const byUser = new Map<string, BaseRow[]>();
     for (const row of staffRows) {
       const userId = text(row.fields['妙搭用户ID']).trim();

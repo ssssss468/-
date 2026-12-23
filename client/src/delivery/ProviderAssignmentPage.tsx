@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { X } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
@@ -26,8 +26,13 @@ const api = '/api/delivery-migrated/provider-assignment';
 type DirectoryOption = { id: string; name: string; phone?: string; unavailableReason?: string };
 type DirectoryValue = { id: string; name: string; phone?: string; unavailableReason?: string };
 
-async function fetchDirectoryOptions(url: string, keyword: string) {
-  return (await http.get<{ items: DirectoryOption[] }>(url, { params: { keyword } })).data;
+function filterDirectoryOptions(options: DirectoryOption[], keyword: string, withPhone = false) {
+  const value = keyword.trim().toLocaleLowerCase('zh-Hans-CN');
+  if (!value) return options;
+  return options.filter((option) =>
+    (withPhone ? `${option.name} ${option.phone ?? ''}` : option.name)
+      .toLocaleLowerCase('zh-Hans-CN')
+      .includes(value));
 }
 
 const directoryValue = (item: DirectoryOption): DirectoryValue => ({
@@ -112,6 +117,29 @@ export default function ProviderAssignmentPage() {
     queryFn: async () => (await http.get<ProviderAssignmentDocument>(api + '/' + id)).data,
     retry: false,
   });
+  const directoryRequests = useRef(new Map<string, Promise<DirectoryOption[]>>());
+  const loadDirectoryOptions = useCallback((url: string, params: Record<string, string> = {}) => {
+    const query = new URLSearchParams({ ...params, pageSize: '200' }).toString();
+    const cacheKey = `${url}?${query}`;
+    const cached = directoryRequests.current.get(cacheKey);
+    if (cached) return cached;
+    const request = (async () => {
+      const items: DirectoryOption[] = [];
+      for (let page = 1; page <= 10; page += 1) {
+        const { data } = await http.get<{ items: DirectoryOption[]; hasMore?: boolean }>(url, {
+          params: { ...params, page, pageSize: 200 },
+        });
+        items.push(...data.items);
+        if (!data.hasMore) break;
+      }
+      return items;
+    })().catch((error) => {
+      directoryRequests.current.delete(cacheKey);
+      throw error;
+    });
+    directoryRequests.current.set(cacheKey, request);
+    return request;
+  }, []);
   useEffect(() => {
     if (q.data) {
       const selected = new Map(q.data.selectedStaff.map(person => [person.id, person]));
@@ -185,29 +213,47 @@ export default function ProviderAssignmentPage() {
     retry: false,
   });
   const providerFetcher = useCallback(
-    (keyword: string) => fetchDirectoryOptions(api + '/' + id + '/providers', keyword),
-    [id],
+    async (keyword: string) => ({
+      items: filterDirectoryOptions(await loadDirectoryOptions(api + '/' + id + '/providers'), keyword),
+    }),
+    [id, loadDirectoryOptions],
   );
   const constructionStaffFetcher = useCallback(
-    (keyword: string) => {
-      if (!constructionProvider) return Promise.resolve({ items: [] });
-      return (async () => (await http.get<{ items: DirectoryOption[] }>(
-        api + '/' + id + '/provider-staff',
-        { params: { providerId: constructionProvider.id, keyword } },
-      )).data)();
+    async (keyword: string) => {
+      if (!constructionProvider) return { items: [] };
+      const items = await loadDirectoryOptions(api + '/' + id + '/provider-staff', {
+        providerId: constructionProvider.id,
+      });
+      return { items: filterDirectoryOptions(items, keyword, true) };
     },
-    [id, constructionProvider],
+    [id, constructionProvider, loadDirectoryOptions],
   );
   const debugStaffFetcher = useCallback(
-    (keyword: string) => {
-      if (!debugProvider) return Promise.resolve({ items: [] });
-      return (async () => (await http.get<{ items: DirectoryOption[] }>(
-        api + '/' + id + '/provider-staff',
-        { params: { providerId: debugProvider?.id, keyword } },
-      )).data)();
+    async (keyword: string) => {
+      if (!debugProvider) return { items: [] };
+      const items = await loadDirectoryOptions(api + '/' + id + '/provider-staff', {
+        providerId: debugProvider.id,
+      });
+      return { items: filterDirectoryOptions(items, keyword, true) };
     },
-    [id, debugProvider],
+    [id, debugProvider, loadDirectoryOptions],
   );
+  useEffect(() => {
+    if (!q.data?.canComplete) return;
+    void loadDirectoryOptions(api + '/' + id + '/providers').catch(() => undefined);
+  }, [id, q.data?.canComplete, loadDirectoryOptions]);
+  useEffect(() => {
+    if (!q.data?.canComplete || !constructionProvider) return;
+    void loadDirectoryOptions(api + '/' + id + '/provider-staff', {
+      providerId: constructionProvider.id,
+    }).catch(() => undefined);
+  }, [id, q.data?.canComplete, constructionProvider, loadDirectoryOptions]);
+  useEffect(() => {
+    if (!q.data?.canComplete || !debugProvider) return;
+    void loadDirectoryOptions(api + '/' + id + '/provider-staff', {
+      providerId: debugProvider.id,
+    }).catch(() => undefined);
+  }, [id, q.data?.canComplete, debugProvider, loadDirectoryOptions]);
   const selectedPerson = (personId: string) =>
     q.data?.selectedStaff?.find(person => person.id === personId) ?? null;
   const providerField = (
@@ -220,6 +266,7 @@ export default function ProviderAssignmentPage() {
       <Label>{label.replace('服务商', '') + '服务商'}{required ? ' *' : ''}</Label>
       <BaseCombobox
         triggerType="search"
+        debounce={120}
         className="w-full min-w-0"
         classNames={{ trigger: 'min-h-11 sm:min-h-9', popover: 'w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)]', listItem: 'min-h-11 whitespace-normal [overflow-wrap:anywhere]' }}
         fetchFn={providerFetcher}
@@ -249,6 +296,7 @@ export default function ProviderAssignmentPage() {
       <Label>{label.replace('服务商', '')}人员{required ? ' *' : ''}</Label>
       <BaseCombobox
         triggerType="search"
+        debounce={120}
         className="w-full min-w-0"
         classNames={{ trigger: 'min-h-11 sm:min-h-9', popover: 'w-[var(--radix-popover-trigger-width)] max-w-[calc(100vw-2rem)]', listItem: 'min-h-11 whitespace-normal [overflow-wrap:anywhere]' }}
         fetchFn={fetchFn}
