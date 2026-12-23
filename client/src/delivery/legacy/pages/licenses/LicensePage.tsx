@@ -355,7 +355,7 @@ export default function LicensePage() {
           <Input placeholder="请输入车场编码" />
         </Form.Item>}
         <Form.Item name="apply_type" label="申请类型">
-          <Select allowClear placeholder="全部" style={{ width: 180 }}
+          <Select mode="multiple" maxTagCount="responsive" allowClear placeholder="全部" style={{ width: 240 }}
             options={LICENSE_APPLY_TYPE_FILTER.map(option => ({ label: option.name, value: option.id }))} />
         </Form.Item>
         <Form.Item name="apply_status" label="申请状态">
