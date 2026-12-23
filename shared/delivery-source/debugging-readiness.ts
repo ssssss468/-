@@ -5,9 +5,8 @@ export interface DebuggingReadiness {
 }
 
 export function debuggingReadinessBlocked(doc: {
-  status: string;
   readiness?: DebuggingReadiness;
 }): boolean {
   if (doc.readiness?.preserved) return false;
-  return doc.status === 'pending_debug_approval' || doc.readiness?.ready === false;
+  return doc.readiness?.ready === false;
 }

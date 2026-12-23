@@ -1332,6 +1332,13 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         updatedBy: user,
         updatedAt: new Date(),
       }).where(and(eq(ticket.id, id), eq(ticket.projectId, row.projectId), sql`COALESCE(${ticket.deliveryRevision}, 0) = ${body.data.revision}`));
+      if (row.contractId) {
+        await tx.update(contract).set({
+          projectId,
+          updatedBy: user,
+          updatedAt: new Date(),
+        }).where(eq(contract.id, row.contractId));
+      }
       const changedTickets = await tx.select({ id: ticket.id }).from(ticket)
         .where(and(eq(ticket.id, id), eq(ticket.projectId, projectId)));
       if (!changedTickets.length) throw new ConflictException('工单已更新，请刷新');

@@ -39,9 +39,6 @@ export class DebuggingExecutionController {
  @Get('tickets/:id/assist-work-hours') async assistWork(@Param('id')id:string,@Req()req:Request){return this.service.assistWork(id,req.userContext.userId,await this.isManager(id,req));}
  @Post('tickets/:id/assist-work-hours') async submitAssistWork(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.submitAssistWork(id,body,req.userContext.userId,await this.isManager(id,req));}
  @Get('tickets/:id') async get(@Param('id')id:string,@Req()req:Request){return this.service.get(id,req.userContext.userId,await this.isManager(id,req));}
- @Get('tickets/:id/project-devices') async projectDevices(@Param('id')id:string,@Req()req:Request){return this.service.projectDevices(id,req.userContext.userId,await this.isManager(id,req));}
- @Post('tickets/:id/project-devices') async bindProjectDevice(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.bindProjectDevice(id,body,req.userContext.userId,await this.isManager(id,req));}
- @Post('tickets/:id/project-devices/:deviceId/unbind') async unbindProjectDevice(@Param('id')id:string,@Param('deviceId')deviceId:string,@Req()req:Request){return this.service.unbindProjectDevice(id,deviceId,req.userContext.userId,await this.isManager(id,req));}
  @Get('tickets/:id/review') reviewInfo(@Param('id')id:string,@Req()req:Request){return this.service.reviewInfo(id,req.userContext.userId,req.userContext.roles);}
  @Get('tickets/:id/review-execution') async reviewExecution(@Param('id')id:string,@Req()req:Request){return (await this.service.reviewInfo(id,req.userContext.userId,req.userContext.roles)).execution;}
  @Put('tickets/:id/operator-info') async saveOperatorInfo(@Param('id')id:string,@Body()body:unknown,@Req()req:Request){return this.service.saveOperatorInfo(id,body,req.userContext.userId,await this.isManager(id,req));}

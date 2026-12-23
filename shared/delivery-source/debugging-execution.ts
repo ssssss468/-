@@ -22,19 +22,18 @@ export const debuggingCustomerEvaluationSchema = z.object({
 });
 export type DebuggingCustomerEvaluation = z.infer<typeof debuggingCustomerEvaluationSchema>;
 export const DEBUGGING_STEPS = [['checkin','签到'],['service','调试服务'],['receipt','验收回单'],['checkout','签退']] as const;
-export const DEBUGGING_TASKS = [['inspection','现场核查'],['devices','设备调试'],['training','客户培训'],['acceptance','客户评价']] as const;
+export const DEBUGGING_TASKS = [['inspection','现场核查'],['training','客户培训'],['acceptance','客户评价']] as const;
 export type DebuggingTask = (typeof DEBUGGING_TASKS)[number][0];
 export function isParallelConstructionDebugging(currentNode:string|null|undefined,needConstruction:boolean|null|undefined,debugMode:string|null|undefined){return currentNode==='construction'&&!!needConstruction&&['onsite','remote'].includes(debugMode??'');}
-export type DebuggingOwnStatus='pending_subsystem'|'pending_debug_approval'|'pending_debugging'|'pending_customer_acceptance'|'pending_internal_acceptance'|'completed';
-export function debuggingOwnStatus(input:{state:{receiptAt?:string|null;customerAt?:string|null;reviewRequired?:boolean|null;reviewResult?:string|null};readiness?:{ready:boolean;status:string}|null;currentNode?:string|null;status?:string|null}):DebuggingOwnStatus{
- const {state,readiness,currentNode,status}=input;
+export type DebuggingOwnStatus='pending_debugging'|'pending_customer_acceptance'|'pending_internal_acceptance'|'completed';
+export function debuggingOwnStatus(input:{state:{receiptAt?:string|null;customerAt?:string|null;reviewRequired?:boolean|null;reviewResult?:string|null};currentNode?:string|null;status?:string|null}):DebuggingOwnStatus{
+ const {state,currentNode,status}=input;
  if(currentNode==='acceptance'||['completed','closed'].includes(status??''))return 'completed';
  if(state.receiptAt){
   if(state.reviewRequired&&state.reviewResult!=='approved')return 'pending_internal_acceptance';
   if(!state.customerAt)return 'pending_customer_acceptance';
   return 'completed';
  }
- if(readiness&&!readiness.ready&&(readiness.status==='pending_subsystem'||readiness.status==='pending_debug_approval'))return readiness.status;
  return 'pending_debugging';
 }
 export const debugFile = z.object({name:z.string().min(1).max(255),url:z.url().refine(v=>/^https?:\/\//i.test(v)),filePath:z.string().min(1).max(2000)}).strict();
@@ -62,8 +61,8 @@ export function debuggingSubsystemDescription(productType: string) {
 }
 export function debugTaskData(task:DebuggingTask,draft:DebuggingDraft,acceptanceRequirement?:string|null):string {
  const skipAcceptance=task==='acceptance'&&acceptanceRequirement==='none';
- const keys=task==='inspection'?['equipmentConsistent',...(draft.values.equipmentConsistent==='不一致'?['inconsistentNote']:[]),'constructionResult',...(['非我司施工不合格','我司施工不合格'].includes(draft.values.constructionResult)?['abnormalNote']:[])]:task==='devices'?Object.keys(draft.values).filter(k=>k.startsWith('subsystem:')):task==='training'?['trainingStart','trainingEnd']:skipAcceptance?[]:['acceptanceNormal','acceptor','acceptanceAt','acceptanceResult','handoverNote','acceptanceMinutes'];
- const fileKeys=task==='inspection'?['constructionInspection','constructionConfirmation']:task==='training'?['training']:skipAcceptance?[]:task==='acceptance'?['acceptance']:Object.keys(draft.files).filter(k=>k==='debugInspection'||k.startsWith('sub:'));
+ const keys=task==='inspection'?['equipmentConsistent',...(draft.values.equipmentConsistent==='不一致'?['inconsistentNote']:[]),'constructionResult',...(['非我司施工不合格','我司施工不合格'].includes(draft.values.constructionResult)?['abnormalNote']:[])]:task==='training'?['trainingStart','trainingEnd']:skipAcceptance?[]:['acceptanceNormal','acceptor','acceptanceAt','acceptanceResult','handoverNote','acceptanceMinutes'];
+ const fileKeys=task==='inspection'?['constructionInspection','constructionConfirmation']:task==='training'?['training']:skipAcceptance?[]:task==='acceptance'?['acceptance']:[];
  return JSON.stringify({values:keys.sort().map(k=>[k,draft.values[k]??'']),files:fileKeys.sort().map(k=>[k,draft.files[k]??[]])});
 }
 const coordinates = {longitude:z.number().min(-180).max(180),latitude:z.number().min(-90).max(90)};
@@ -89,7 +88,7 @@ export const debuggingState=z.object({
   receiptConfirmations:z.array(z.object({at:z.string(),files:z.array(debugFile)})).optional(),
   deviceTemplates:z.record(z.string(),z.object({softwareSystem:z.string(),photoCategories:z.array(z.string())})).optional(),
   draft:debuggingDraft.default({values:{},files:{}}),
-  done:z.array(z.enum(['inspection','devices','training','acceptance'])).default([]),
+  done:z.array(z.enum(['inspection','devices','training','acceptance'])).default([]).transform(tasks=>tasks.filter((task):task is DebuggingTask=>task!=='devices')),
   appointmentAt:z.string().nullable().default(null),
   departedAt:z.string().nullable().default(null),
   pendingDeparture:z.object({visitId:z.string(),point:travelPunch}).optional(),
@@ -135,7 +134,7 @@ export const debuggingCommand=z.discriminatedUnion('action',[
   z.object({action:z.literal('save'),revision,draft:debuggingDraft,summary:z.string().trim().max(4000).optional(),requestId:z.uuid().optional(),endVisit:z.boolean().optional()}).strict(),
   z.object({action:z.literal('autosave'),revision,draft:debuggingDraft}).strict(),
   z.object({action:z.literal('temporary'),revision,...coordinates,draft:debuggingDraft.optional(),file:debugFile}).strict(),
-  z.object({action:z.literal('task'),revision,draft:debuggingDraft,task:z.enum(['inspection','devices','training','acceptance'])}).strict(),
+  z.object({action:z.literal('task'),revision,draft:debuggingDraft,task:z.enum(['inspection','training','acceptance'])}).strict(),
   z.object({action:z.literal('receipt'),revision}).strict(),
   z.object({action:z.literal('review'),revision,approve:z.boolean(),note:z.string().trim().max(4000)}).strict(),
   z.object({action:z.literal('qr'),revision}).strict(),
@@ -167,10 +166,6 @@ export function debuggingTaskErrors(task:DebuggingTask,draft:DebuggingDraft,subs
     }
     if(context?.checklistStatus==='missing'||context?.checklistStatus==='available'&&!context.files.length)errors.push('请先由施工服务商在施工节点上传施工检查清单');
     if(context?.checklistStatus==='unavailable')errors.push('施工检查清单读取失败，请刷新重试');
-  }
-  if(task==='devices'){
-    file('debugInspection','调试检查清单');if(!subsystemIds.length)errors.push('关联子系统');
-    subsystemIds.forEach(id=>{if(!v['subsystem:'+id]?.trim())errors.push('子系统调试说明');});
   }
   if(task==='training'){
     required(['trainingStart','trainingEnd']);file('training','客户签字培训记录');

@@ -243,6 +243,8 @@ export default function ProjectAssociationPage() {
       cache.invalidateQueries({ queryKey: ['provider-assignment', id] }),
       cache.invalidateQueries({ queryKey: ['provider-assignment-details', id] }),
       cache.invalidateQueries({ queryKey: ['assignment-project-lists', id] }),
+      cache.invalidateQueries({ queryKey: ['projects'] }),
+      cache.invalidateQueries({ queryKey: ['project'] }),
       ...['tickets', 'm-tickets', 'm-delivery-list', 'my-work', 'my-work-list',
         'mobile-work', 'work-list', 'work-detail', 'work-project', 'delivery-acceptance'].map(key =>
         cache.invalidateQueries({ queryKey: [key] })),

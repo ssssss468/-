@@ -23,8 +23,6 @@ const DELIVERY_STATUSES: TicketStatus[] = [
   'pending_dispatch',
   'pending_construction',
   'in_progress',
-  'pending_subsystem',
-  'pending_debug_approval',
   'pending_debugging',
   'pending_customer_acceptance',
   'pending_internal_acceptance',

@@ -192,6 +192,13 @@ const ProjectsPage = () => {
       align: 'right',
     },
     {
+      title: '关联合同',
+      dataIndex: 'contractCount',
+      width: 100,
+      align: 'right',
+      render: (value: number) => `${value ?? 0} 份`,
+    },
+    {
       title: '工单数',
       dataIndex: 'ticketCount',
       width: 90,

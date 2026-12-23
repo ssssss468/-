@@ -2,7 +2,6 @@ import { getTicketStatusLabel, type DeliveryNode } from './api.interface';
 import { normalizeDebugMode } from './debug-mode';
 import {
   debuggingOwnStatus,
-  isParallelConstructionDebugging,
   type DebuggingOwnStatus,
 } from './debugging-execution';
 
@@ -44,7 +43,6 @@ export interface DeliveryNodeStatusInput {
   dispatchMode?: string | null;
   constructionExecution?: unknown;
   debugging?: DeliveryDebuggingSnapshot | null;
-  debuggingReadiness?: { ready: boolean; status: string } | null;
   acceptanceComplete?: boolean;
   acceptanceRequirement?: string | null;
 }
@@ -66,7 +64,6 @@ export function deliveryNodeStatuses(input: DeliveryNodeStatusInput): DeliveryNo
   const needConstruction = !!input.needConstruction;
   const debugMode = normalizeDebugMode(dispatchMode);
   const execution = (input.constructionExecution ?? {}) as { completedAt?: string; submittedAt?: string };
-  const parallelDebug = isParallelConstructionDebugging(node, needConstruction, debugMode);
 
   let constructionCode: string;
   let construction: string;
@@ -96,10 +93,8 @@ export function deliveryNodeStatuses(input: DeliveryNodeStatusInput): DeliveryNo
     debuggingCode = 'skipped';
     debugging = '无需调试';
   } else {
-    const readiness = node === 'debugging' || parallelDebug ? input.debuggingReadiness ?? null : null;
     const own: DebuggingOwnStatus = debuggingOwnStatus({
       state: input.debugging ?? {},
-      readiness,
       currentNode: node,
       status,
     });
@@ -160,8 +155,8 @@ const DELIVERY_DISPLAY_STATUS_LABELS: Record<string, string> = {
   pending_dispatch: '待派单',
   pending_construction: '待施工',
   in_progress: '施工中',
-  pending_subsystem: '待关联子系统',
-  pending_debug_approval: '待审批及编码回填',
+  pending_subsystem: '待调试',
+  pending_debug_approval: '待调试',
   pending_debugging: '待调试',
   pending_customer_acceptance: '待施工客户评价/待客户评价',
   pending_internal_acceptance: '待审核',
@@ -188,8 +183,6 @@ export const DELIVERY_NODE_STATUS_FILTERS: Record<DeliveryNodeKey, readonly stri
     'cancelled',
   ],
   debugging: [
-    'pending_subsystem',
-    'pending_debug_approval',
     'pending_debugging',
     'pending_customer_acceptance',
     'pending_internal_acceptance',

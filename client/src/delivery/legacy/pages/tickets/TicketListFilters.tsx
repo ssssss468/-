@@ -72,8 +72,6 @@ export default function TicketListFilters({
       'completed',
     ],
     debugging: [
-      'pending_subsystem',
-      'pending_debug_approval',
       'pending_debugging',
       'pending_customer_acceptance',
       'pending_internal_acceptance',

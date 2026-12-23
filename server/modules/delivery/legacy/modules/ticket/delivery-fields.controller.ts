@@ -52,11 +52,14 @@ export class DeliveryFieldsController {
   @CanRole(['aiservice_admin','delivery_manager'])
   listErpContracts(
     @Query('keyword') keyword = '',
+    @Query('projectId') projectId = '',
     @Query('page') page = '1',
     @Query('pageSize') pageSize = '30',
   ) {
     const p = Math.max(1, Math.min(200, Number(page) || 1));
     const size = Math.max(1, Math.min(100, Number(pageSize) || 30));
+    const linkedProjectId = String(projectId ?? '').trim();
+    if (linkedProjectId) return this.erpContracts.searchByProject(linkedProjectId, p, size);
     return this.erpContracts.search(String(keyword ?? ''), p, size);
   }
 

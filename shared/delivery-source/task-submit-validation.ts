@@ -54,10 +54,10 @@ export function debuggingPhotoErrors(draft: DebuggingDraft, subsystems: Delivery
 }
 
 export function debuggingSubmitErrors(task: DebuggingTask, draft: DebuggingDraft, fields: Pick<DeliveryFieldDocument, 'values' | 'subsystems'>, acceptanceRequirement?: string | null, inspectionContext?: DebuggingInspectionContext): string[] {
-  return [...debuggingTaskErrors(task, draft, fields.values.subsystemIds, acceptanceRequirement, inspectionContext), ...(task === 'devices' ? debuggingPhotoErrors(draft, fields.subsystems) : [])];
+  return debuggingTaskErrors(task, draft, fields.values.subsystemIds, acceptanceRequirement, inspectionContext);
 }
 
-const DEBUGGING_RECEIPT_TASKS: [DebuggingTask, string][] = [['inspection', '现场核查'], ['devices', '设备调试'], ['training', '客户培训']];
+const DEBUGGING_RECEIPT_TASKS: [DebuggingTask, string][] = [['inspection', '现场核查'], ['training', '客户培训']];
 
 export interface DebuggingReceiptBlocker {
   key:string;
@@ -67,7 +67,7 @@ export interface DebuggingReceiptBlocker {
 }
 
 export function debuggingReceiptBlockers(
-  doc: Pick<DebuggingDocument, 'state' | 'templateChanges' | 'fields' | 'inspectionContext'>,
+  doc: Pick<DebuggingDocument, 'state' | 'fields' | 'inspectionContext'>,
   draft: DebuggingDraft,
 ): DebuggingReceiptBlocker[] {
   const blockers: DebuggingReceiptBlocker[] = [];
@@ -83,10 +83,6 @@ export function debuggingReceiptBlockers(
   }
   for (const [task, label] of DEBUGGING_RECEIPT_TASKS) {
     const errors = debuggingSubmitErrors(task, draft, doc.fields, doc.fields.source.acceptanceRequirement, doc.inspectionContext);
-    if (task === 'devices') {
-      if (doc.templateChanges?.length) errors.push('设备调试模板已变更，请核对设备调试资料后重新提交');
-      if (doc.fields.values.subsystemIds.some(id => !doc.fields.subsystems.some(item => item.id === id))) errors.push('关联子系统档案不可用');
-    }
     if (errors.length) blockers.push({ key: task, task, label, errors: [...new Set(errors)] });
   }
   return blockers;
@@ -107,9 +103,7 @@ export function debuggingNodeComplete(doc: DebuggingDocument, draft: DebuggingDr
     return !!visit && !visit.closedBySave && !!pointTime(visit, 'checkout') && !!pointTime(visit, 'returned') && !doc.state.pendingDeparture;
   }
   if (node === 'acceptance') return !!doc.state.customerAt;
-  if (node !== 'inspection' && node !== 'devices' && node !== 'training') return false;
+  if (node !== 'inspection' && node !== 'training') return false;
   if (doc.state.receiptAt) return true;
-  if (node === 'devices' && doc.templateChanges?.length) return false;
-  if (node === 'devices' && doc.fields.values.subsystemIds.some(id => !doc.fields.subsystems.some(item => item.id === id))) return false;
   return debuggingSubmitErrors(node, draft, doc.fields, doc.fields.source.acceptanceRequirement, doc.inspectionContext).length === 0;
 }

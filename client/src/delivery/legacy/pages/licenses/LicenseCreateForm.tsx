@@ -51,25 +51,16 @@ interface ErpContractOption {
   salesName?: string | null;
 }
 
-const CONTRACT_OPTIONS_CACHE_MS = 60_000;
-const contractOptionsCache = new Map<string, { expires: number; items: ErpContractOption[] }>();
 const contractOptionsPending = new Map<string, Promise<ErpContractOption[]>>();
-function loadContractOptions(projectName: string, force = false): Promise<ErpContractOption[]> {
-  const key = projectName.trim();
+function loadContractOptions(projectId: string, force = false): Promise<ErpContractOption[]> {
+  const key = projectId.trim();
   if (!force) {
-    const cached = contractOptionsCache.get(key);
-    if (cached && cached.expires > Date.now()) return Promise.resolve(cached.items);
     const pending = contractOptionsPending.get(key);
     if (pending) return pending;
   }
   const request = http.get<{ items: ErpContractOption[] }>('/api/delivery-migrated/delivery/erp-contracts', {
-    params: { keyword: key, page: 1, pageSize: 50 },
-  }).then(response => {
-    const items = response.data.items ?? [];
-    if (contractOptionsCache.size >= 100) contractOptionsCache.clear();
-    contractOptionsCache.set(key, { expires: Date.now() + CONTRACT_OPTIONS_CACHE_MS, items });
-    return items;
-  });
+    params: { projectId: key, page: 1, pageSize: 50 },
+  }).then(response => response.data.items ?? []);
   contractOptionsPending.set(key, request);
   const cleanup = () => {
     if (contractOptionsPending.get(key) === request) contractOptionsPending.delete(key);
@@ -372,14 +363,14 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     const request = ++contractRequest.current;
     setContractList([]);
     setContractError('');
-    if (!relatedProjectId || !relatedProjectName) {
+    if (!relatedProjectId) {
       setContractLoading(false);
       return;
     }
     setContractLoading(true);
     const force = contractForce.current;
     contractForce.current = false;
-    loadContractOptions(relatedProjectName, force).then(items => {
+    loadContractOptions(relatedProjectId, force).then(items => {
       if (request === contractRequest.current) setContractList(items);
     }).catch(failure => {
       if (request !== contractRequest.current) return;
@@ -388,7 +379,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     }).finally(() => {
       if (request === contractRequest.current) setContractLoading(false);
     });
-  }, [relatedProjectId, relatedProjectName, contractRevision]);
+  }, [relatedProjectId, contractRevision]);
 
   useEffect(() => {
     let cancelled = false;
