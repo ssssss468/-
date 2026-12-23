@@ -15,6 +15,7 @@ import {
   type TicketType,
   type DeliveryNode,
 } from '@shared/delivery-source/api.interface';
+import { deliveryDisplayStatusLabel, type DeliveryNodeKey } from '@shared/delivery-source/node-status';
 import { TICKET_TYPE_STATUSES } from './format';
 export interface TicketColumnFilters {
   ticketNo: string;
@@ -56,6 +57,7 @@ export default function TicketListFilters({
       'pending_dispatch',
       'pending_construction',
       'in_progress',
+      'pending_internal_acceptance',
       'pending_customer_acceptance',
       'completed',
     ],
@@ -159,13 +161,12 @@ export default function TicketListFilters({
             <SelectItem value="all">全部状态</SelectItem>
             {statuses.map((status) => (
               <SelectItem key={status} value={status}>
-                {getTicketStatusLabel(
-                  status,
-                  ticketType,
-                  value.currentNode === 'all'
-                    ? 'construction'
-                    : (value.currentNode as DeliveryNode),
-                )}
+                {ticketType === 'delivery'
+                  ? deliveryDisplayStatusLabel(
+                      status,
+                      value.currentNode === 'all' ? null : (value.currentNode as DeliveryNodeKey),
+                    )
+                  : getTicketStatusLabel(status, ticketType, null)}
               </SelectItem>
             ))}
           </SelectContent>

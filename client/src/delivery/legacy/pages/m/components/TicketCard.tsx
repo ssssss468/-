@@ -24,7 +24,7 @@ export const TicketCard = ({ ticket }: { ticket: TicketItem }) => (
     </p>
     <div className="mt-3 flex flex-wrap items-center gap-2">
       <TicketTypeBadge type={ticket.ticketType} />
-      <TicketStatusBadge status={ticket.status} ticketType={ticket.ticketType} currentNode={ticket.currentNode} />
+      <TicketStatusBadge status={ticket.status} ticketType={ticket.ticketType} currentNode={ticket.currentNode} displayStatus={ticket.displayStatus} />
     </div>
     <div className="mt-3 space-y-1.5 text-xs text-muted-foreground">
       <p>创建时间：{formatDateTime(ticket.createdAt)}</p>

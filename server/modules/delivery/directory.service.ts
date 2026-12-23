@@ -48,9 +48,8 @@ export class DeliveryDirectoryService {
   private people(rows: BaseRow[]) { return this.syncStaffRecords(rows); }
   private gridAt=0;
   private gridPending:Promise<void>|null=null;
-  async refreshGridReferences(){
+  private syncGridReferences(){
     if(this.gridPending)return this.gridPending;
-    if(Date.now()-this.gridAt<15000)return;
     this.gridPending=(async()=>{
       const people=await this.all('staff','姓名'),grids=await this.all('grids','网格名称');
       if(!grids.length)throw new ServiceUnavailableException('系统服务网格为空，请先维护网格员');
@@ -62,9 +61,26 @@ export class DeliveryDirectoryService {
     })().finally(()=>{this.gridPending=null});
     return this.gridPending;
   }
+  private async hasGridReferences(){
+    if(this.gridAt)return true;
+    const rows=await this.db.select({id:serviceGrid.id}).from(serviceGrid).limit(1);
+    if(rows.length){this.gridAt=Date.now()-15000;return true;}
+    return false;
+  }
+  async refreshGridReferences(){
+    if(this.gridPending){
+      if(this.gridAt)return;
+      return this.gridPending;
+    }
+    if(await this.hasGridReferences()){
+      if(Date.now()-this.gridAt>=15000)void this.syncGridReferences().catch(()=>{});
+      return;
+    }
+    return this.syncGridReferences();
+  }
   async syncIdentity(userId:string) {
     const syncedAt=this.identityAt.get(userId);
-    if(syncedAt&&Date.now()-syncedAt<60000)return;
+    if(syncedAt&&Date.now()-syncedAt<300000)return;
     const pending=this.identityPending.get(userId);
     if(pending)return pending;
     const promise=this.syncIdentityUncached(userId).then(()=>{

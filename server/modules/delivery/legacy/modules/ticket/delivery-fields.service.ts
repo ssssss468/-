@@ -1,6 +1,7 @@
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { buildDeliveryReadonlyDetails } from '@shared/delivery-source/readonly-details';
-import { DebugReadinessService } from '../../../debug-readiness.service';
+import { DebugReadinessService, type DebugReadiness } from '../../../debug-readiness.service';
+import type { DeliveryTicketDisplayStatus } from '@shared/delivery-source/node-status';
 import { DeliverySubsystemReader } from './delivery-subsystem-reader.service';
 import { DeliveryPermissionService, DELIVERY_MANAGER_ROLES } from '../settings/delivery-permission.service';
 import { gridAddressCondition } from './grid-manager';
@@ -91,8 +92,8 @@ export class DeliveryFieldsService {
     @Optional() private readonly base?: DeliveryBaseReader,
   ) {}
 
-  async context(id: string) {
-    const row: TicketRow = await this.support.getTicketOrThrow(id);
+  async context(id: string, preloadedRow?: TicketRow) {
+    const row: TicketRow = preloadedRow ?? await this.support.getTicketOrThrow(id);
     if (row.ticketType !== 'delivery') throw new BadRequestException('该接口仅用于交付工单');
     const projectId: string | null = row.status === 'pending_project' ? null : (row.projectId ?? null);
     const [contracts, projects] = await Promise.all([
@@ -124,8 +125,14 @@ export class DeliveryFieldsService {
     };
   }
 
-  async get(id: string, survey?: { approval: import('@shared/delivery-source/survey-approvals').SurveyApprovalResult | null }, roles: string[] = []): Promise<DeliveryFieldDocument> {
-    const { row, sourceContract, project, projectId } = await this.context(id);
+  async get(
+    id: string,
+    survey?: { approval: import('@shared/delivery-source/survey-approvals').SurveyApprovalResult | null },
+    roles: string[] = [],
+    preloadedRow?: TicketRow,
+    statusContext?: { displayStatus?: DeliveryTicketDisplayStatus; readiness?: DebugReadiness | null },
+  ): Promise<DeliveryFieldDocument> {
+    const { row, sourceContract, project, projectId } = await this.context(id, preloadedRow);
     const values: DeliveryFieldValues =
       row.deliveryFields === null
         ? readDeliveryFieldValues({
@@ -147,32 +154,7 @@ export class DeliveryFieldsService {
       ...(values.manualSource ?? readContractDeliverySource(sourceContract?.deliverySource)),
       ...(values.serviceLevel ? { serviceLevel: values.serviceLevel } : {}),
     };
-    const matchedManager = await this.resolveManager(
-      values.province || row.province || '',
-      values.city || row.city || '',
-      values.district || row.district || '', values.town,
-    );
     const storedManagerId = values.projectManagerStaffId;
-    let managerId = storedManagerId;
-    let managerRows = managerId
-      ? await this.db
-          .select({ name: staff.name })
-          .from(staff)
-          .where(eq(staff.id, managerId))
-          .limit(1)
-      : [];
-    if (!managerRows.length) {
-      managerId = matchedManager.staffId || '';
-      managerRows = managerId
-        ? await this.db
-            .select({ name: staff.name })
-            .from(staff)
-            .where(eq(staff.id, managerId))
-            .limit(1)
-        : [];
-    }
-    values.projectManagerStaffId = managerId;
-    const legacyIds = values.subsystemIds.filter(id => !id.startsWith('base:'));
     const constructionStaffId =
       values.constructionStaffId ||
       (row.currentNode === 'construction' && ['pending_dispatch', 'pending_construction', 'pending_accept', 'accepted', 'appointed', 'in_progress'].includes(row.status)
@@ -186,36 +168,59 @@ export class DeliveryFieldsService {
       debugStaffId,
       values.assistDebugStaffId,
     ].filter(Boolean))];
-    const providerRows = providerIds.length
-      ? await this.db
-          .select({
-            id: staff.id,
-            name: staff.name,
-            phone: staff.phone,
-            staffNo: staff.staffNo,
-            staffType: staff.staffType,
-            providerId: staff.providerId,
-          })
-          .from(staff)
-          .where(inArray(staff.id, providerIds))
-      : [];
+    const legacyIds = values.subsystemIds.filter(id => !id.startsWith('base:'));
+    const [matchedManager, storedManagerRows, providerRows, selected, salesRows] = await Promise.all([
+      this.resolveManager(
+        values.province || row.province || '',
+        values.city || row.city || '',
+        values.district || row.district || '', values.town,
+      ),
+      storedManagerId
+        ? this.db.select({ name: staff.name }).from(staff).where(eq(staff.id, storedManagerId)).limit(1)
+        : Promise.resolve([] as { name: string }[]),
+      providerIds.length
+        ? this.db
+            .select({
+              id: staff.id,
+              name: staff.name,
+              phone: staff.phone,
+              staffNo: staff.staffNo,
+              staffType: staff.staffType,
+              providerId: staff.providerId,
+              teamName: serviceProvider.name,
+            })
+            .from(staff)
+            .leftJoin(serviceProvider, eq(serviceProvider.id, staff.providerId))
+            .where(inArray(staff.id, providerIds))
+        : Promise.resolve([] as {
+            id: string; name: string; phone: string; staffNo: string; staffType: string;
+            providerId: string | null; teamName: string | null;
+          }[]),
+      this.subsystemReader
+        ? this.subsystemReader.selected(values.subsystemIds, projectId ?? '', project?.address ?? null, this.subsystemReader.projectReference(project, false))
+        : legacyIds.length
+          ? this.db.select().from(serviceSubsystem).where(inArray(serviceSubsystem.id, legacyIds))
+              .then(rows => rows.map((item: SubsystemRow) => this.mapSubsystem(item, project?.address ?? null)))
+          : Promise.resolve([] as DeliverySubsystem[]),
+      !source.salesName && source.salesUserId
+        ? this.db.select({ name: staff.name }).from(staff).where(eq(staff.platformUserId, source.salesUserId)).limit(2)
+        : Promise.resolve([] as { name: string }[]),
+    ]);
+    let managerId = storedManagerId;
+    let managerRows = storedManagerRows;
+    if (!managerRows.length) {
+      managerId = matchedManager.staffId || '';
+      managerRows = managerId && matchedManager.staffName ? [{ name: matchedManager.staffName }] : [];
+      if (!managerRows.length && managerId) {
+        managerRows = await this.db.select({ name: staff.name }).from(staff).where(eq(staff.id, managerId)).limit(1);
+      }
+    }
+    values.projectManagerStaffId = managerId;
     const contactPhones = await this.providerContactPhones(providerRows);
-    const teamIds = [...new Set(
-      providerRows.map(person => person.providerId).filter((id): id is string => !!id),
-    )];
-    const teamRows = teamIds.length
-      ? await this.db
-          .select({ id: serviceProvider.id, name: serviceProvider.name })
-          .from(serviceProvider)
-          .where(inArray(serviceProvider.id, teamIds))
-      : [];
     const providerPerson = (staffId: string) =>
       providerRows.find(person => person.id === staffId) ?? null;
     const providerName = (staffId: string) => providerPerson(staffId)?.name ?? null;
-    const providerTeamName = (staffId: string) => {
-      const providerId = providerPerson(staffId)?.providerId;
-      return providerId ? teamRows.find(team => team.id === providerId)?.name ?? null : null;
-    };
+    const providerTeamName = (staffId: string) => providerPerson(staffId)?.teamName ?? null;
     const providerPhone = (staffId: string) => {
       const person = providerPerson(staffId);
       if (!person) return null;
@@ -224,10 +229,6 @@ export class DeliveryFieldsService {
       return contactPhones.get(person.id) ?? null;
     };
     const debugExternal = isExternalDebugStaff(providerPerson(debugStaffId));
-    const selected: DeliverySubsystem[] = this.subsystemReader
-      ? await this.subsystemReader.selected(values.subsystemIds, projectId ?? '', project?.address ?? null, this.subsystemReader.projectReference(project, false))
-      : legacyIds.length ? (await this.db.select().from(serviceSubsystem).where(inArray(serviceSubsystem.id, legacyIds)))
-          .map((item: SubsystemRow) => this.mapSubsystem(item, project?.address ?? null)) : [];
     if (!this.subsystemReader && values.subsystemIds.some(id => id.startsWith('base:')))
       throw new ServiceUnavailableException('正式子系统读取服务未配置');
     const doc: DeliveryFieldDocument = {
@@ -285,10 +286,6 @@ export class DeliveryFieldsService {
     };
     doc.missingFields = this.missing(doc);
     // Resolve an explicitly associated platform account, never a guessed name.
-    const salesRows = !source.salesName && source.salesUserId
-      ? await this.db.select({ name: staff.name }).from(staff)
-          .where(eq(staff.platformUserId, source.salesUserId)).limit(2)
-      : [];
     let salesName = source.salesName || (salesRows.length === 1 ? salesRows[0].name : null);
     if (!salesName && /^\d{1,30}$/.test(source.salesUserId) && this.accounts) {
       try {
@@ -300,12 +297,17 @@ export class DeliveryFieldsService {
       }
     }
     doc.salesDisplayName = salesName || null;
-    const readiness = this.readiness && row.currentNode === 'debugging'
-      ? await this.readiness.inspect(row) : null;
+    const readiness = statusContext?.readiness !== undefined
+      ? statusContext.readiness
+      : this.readiness && row.currentNode === 'debugging'
+        ? await this.readiness.inspect(row)
+        : null;
+    const displayStatus = statusContext?.displayStatus ?? await this.support.displayStatusFor(row);
     doc.readonlyDetails = buildDeliveryReadonlyDetails(doc, {
       ticketNo: row.ticketNo, ticketType: row.ticketType, title: row.title, createdAt: row.createdAt,
       closedAt: row.closedAt,
       status: readiness && !readiness.protected ? readiness.status : row.status, currentNode: row.currentNode,
+      displayStatus,
       contractName: sourceContract?.title,
       salesName,
       salesPhone: sourceContract
@@ -313,6 +315,10 @@ export class DeliveryFieldsService {
         : null,
     }, { surveyApproval: survey?.approval });
     return doc;
+  }
+
+  async displayStatusFor(row: TicketRow) {
+    return this.support.displayStatusFor(row);
   }
 
   private async providerContactPhones(

@@ -34,15 +34,17 @@ export const TicketStatusBadge = ({
   status,
   ticketType,
   currentNode,
+  displayStatus,
 }: {
   status: TicketStatus | string;
   ticketType?: TicketType;
   currentNode?: DeliveryNode | null;
+  displayStatus?: import('@shared/delivery-source/node-status').DeliveryTicketDisplayStatus;
 }) => {
-  const tone = STATUS_TONE[status as TicketStatus] ?? 'bg-muted text-muted-foreground';
+  const tone = STATUS_TONE[(displayStatus?.code ?? status) as TicketStatus] ?? 'bg-muted text-muted-foreground';
   return (
     <Badge variant="outline" className={`border-transparent font-normal ${tone}`}>
-      {getTicketStatusLabel(status, ticketType, currentNode)}
+      {displayStatus?.label ?? getTicketStatusLabel(status, ticketType, currentNode)}
     </Badge>
   );
 };

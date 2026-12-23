@@ -68,15 +68,15 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
  const info=params.get('view')==='info';
  useEffect(()=>{setDetailTab('info');},[id]);
  useEffect(()=>{scrollPage.current?.scrollTo({top:0});},[id,info]);
- const query=useQuery({
-   queryKey:['my-work',review?'review':identity.data?.userId,id,review?.sceneId,review?.role],
+  const query=useQuery({
+   queryKey:['my-work',review?'review':identity.data?.userId,id,review?.sceneId,review?.role,id&&info?'detail':'task'],
    queryFn:async()=>{
      if(review){
        const items=(await http.get<Work[]>('/api/delivery-migrated/review-scenes/mobile-work?role='+review.role)).data;
        if(id){const found=items.find(item=>item.id===id);if(!found)throw Error('该工单不属于当前评审角色');return found;}
        return items;
      }
-     return (await http.get<Work|Work[]>('/api/delivery-migrated/mobile-work'+(id?'/'+id:''))).data;
+     return (await http.get<Work|Work[]>('/api/delivery-migrated/mobile-work'+(id?'/'+id:''),id?{params:{includeDetail:info?'1':'0'}}:undefined)).data;
    },
    enabled:identityReady,retry:false,refetchOnWindowFocus:guard?false:'always',refetchOnMount:'always',refetchInterval:id&&!guard&&!info?10000:false,
  });

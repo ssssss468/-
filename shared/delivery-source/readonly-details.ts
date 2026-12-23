@@ -39,7 +39,10 @@ export interface DeliveryReadonlyDetails {
 export interface DeliveryDetailSummary {
   ticketNo?: string; ticketType?: string; title?: string; createdAt?: string | Date | null;
   closedAt?: string | Date | null;
-  status?: string; currentNode?: string | null; contractName?: string | null;
+  status?: string; currentNode?: string | null;
+  /** 后端统一投影后的展示状态；存在时优先于 status/currentNode 推导 */
+  displayStatus?: { code: string; label: string } | null;
+  contractName?: string | null;
   salesName?: string | null;
   /** 工单快照缺失时，从关联合同行快照兜底展示的销售员电话。 */
   salesPhone?: string | null;
@@ -96,7 +99,7 @@ export function buildDeliveryReadonlyDetails(d: DeliveryFieldDocument, summary: 
         field('title', '工单标题', summary.title),
         field('createdAt', '创建时间', detailDate(summary.createdAt)),
         ...(summary.closedAt ? [field('closedAt', '闭环时间', detailDate(summary.closedAt))] : []),
-        field('status', '工单状态', summary.status ? getTicketStatusLabel(summary.status, 'delivery', summary.currentNode as DeliveryNode | null) : null),
+        field('status', '工单状态', summary.displayStatus?.label ?? (summary.status ? getTicketStatusLabel(summary.status, 'delivery', summary.currentNode as DeliveryNode | null) : null)),
         field('currentNode', '当前节点', summary.currentNode ? DELIVERY_NODE_LABELS[summary.currentNode as DeliveryNode] : null),
       ] },
       { key: 'base', title: '基础信息', fields: [

@@ -833,24 +833,7 @@ function formatDate(value){
   return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes());
 }
 function statusLabel(t){
-  var labels = {pending_project:'待关联项目',pending_dispatch:'待派单',pending_subsystem:'待关联子系统',pending_debug_approval:'待审批及编码回填',
-    pending_construction:'待施工',pending_debugging:'待调试',pending_internal_acceptance:'待内部验收',
-    pending_customer_acceptance:'待客户验收',pending_accept:'待接单',accepted:'已接单',appointed:'已预约',
-    in_progress:'进行中',pending_acceptance:'待验收',pending_follow_up:'已完成',pending_settle:'已完成',
-    completed:'已完成',closed:'已完成',cancelled:'已作废'};
-  if(t.currentNode==='construction'){
-    if(t.status==='pending_internal_acceptance') return '待审核';
-    if(t.status==='pending_customer_acceptance') return '待施工客户评价';
-    if(['pending_accept','accepted','appointed'].includes(t.status)) return '待施工';
-    if(t.status==='in_progress') return '施工中';
-  }
-  if(t.currentNode==='debugging'){
-    if(t.status==='pending_dispatch') return '待关联子系统';
-    if(['pending_accept','accepted','appointed'].includes(t.status)) return '待调试';
-    if(t.status==='in_progress') return '待调试';
-    if(t.status==='pending_acceptance') return '待内部验收';
-  }
-  return labels[t.status] || t.status || '—';
+  return (t && t.displayStatus && t.displayStatus.label) || '—';
 }
 async function requestSubmittedJson(path, signal){
   var controller=new AbortController(), timedOut=false;
