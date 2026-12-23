@@ -20,6 +20,11 @@ import ProjectSearchSelect from './ProjectSearchSelect';
 const api = '/api/delivery-migrated/subsystem-management';
 const RecordEditor = lazy(() => import('@/pages/service-center/RecordEditor'));
 interface TaskContext { ticketId: string; revision: number; projectId: string }
+interface InitialProject {
+  id: string;
+  name: string;
+  address?: string;
+}
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -27,15 +32,16 @@ interface Props {
   onSaved?: (record?: BusinessRecord) => void;
   taskContext?: TaskContext;
   record?: BusinessRecord | null;
+  initialProject?: InitialProject;
 }
 function numberOrNull(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
-function initial(projectId = ''): CreateSubsystemRequest {
+function initial(projectId = '', address = ''): CreateSubsystemRequest {
   return {
-    requestId: crypto.randomUUID(), projectId, name: '', address: '', longitude: null, latitude: null,
+    requestId: crypto.randomUUID(), projectId, name: '', address, longitude: null, latitude: null,
     channelCount: null, parkingSpaceCount: null,
     softwareSystem: '停车收费系统', softwareType: '', solution: '', note: '',
   };
@@ -69,7 +75,7 @@ function restoredTask(context?: TaskContext): CreateSubsystemRequest | null {
   } catch { return null; }
 }
 export default function SubsystemCreateDialog({
-  open, onOpenChange, onCreated, onSaved, taskContext, record,
+  open, onOpenChange, onCreated, onSaved, taskContext, record, initialProject,
 }: Props) {
   const editing = Boolean(record);
   const cache = useQueryClient();
@@ -79,9 +85,10 @@ export default function SubsystemCreateDialog({
   const [creatingProject, setCreatingProject] = useState(false);
   const [restored] = useState(() => editing ? null : restoredTask(taskContext));
   const [draft, setDraft] = useState<CreateSubsystemRequest>(() =>
-    record ? editInitial(record) : restored || initial(taskContext?.projectId));
+    record ? editInitial(record)
+      : restored || initial(taskContext?.projectId || initialProject?.id, initialProject?.address));
   const [projectName, setProjectName] = useState(() =>
-    record ? (record.labels['所属项目']?.[0] || '') : '');
+    record ? (record.labels['所属项目']?.[0] || '') : initialProject?.name || '');
   const [keywordInput, setKeywordInput] = useState('');
   const [keyword, setKeyword] = useState('');
   useEffect(() => {
@@ -191,7 +198,8 @@ export default function SubsystemCreateDialog({
   });
   const locked = editing ? update.isPending : (attempted || create.isPending);
   const reset = () => {
-    setDraft(initial(taskContext?.projectId)); setProjectName(''); setValidation('');
+    setDraft(initial(taskContext?.projectId || initialProject?.id, initialProject?.address));
+    setProjectName(initialProject?.name || ''); setValidation('');
     setAttempted(false); setCreated(null); create.reset(); update.reset(); autoFilled.current = '';
     addressTouched.current = false; syncedTicketProject.current = '';
   };

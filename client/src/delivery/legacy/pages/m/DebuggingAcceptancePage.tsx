@@ -51,7 +51,7 @@ const initialEvaluation: DebuggingCustomerEvaluation = {
 export default function DebuggingAcceptancePage() {
   const { id, token } = useParams(),
     navigate = useNavigate(),
-    url = `/api/delivery-migrated/debugging/customer/${id}/${token}`;
+    url = `/api/employee-auth/customer-eval/debugging/customer/${id}/${token}`;
   const [evaluation, setEvaluation] =
     useState<DebuggingCustomerEvaluation>(initialEvaluation);
   const [signOpen, setSignOpen] = useState(false);

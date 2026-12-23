@@ -12,7 +12,6 @@ import {ArchiveService} from '../archive/archive.service';import {ProjectService
 import {TicketFlowService} from './ticket-flow.service';import {DeliveryFieldsService} from './delivery-fields.service';import {TicketSupportService} from './ticket-support.service';
 import {readDeliveryFieldValues,readContractDeliverySource} from '../../../../../../shared/delivery-source/delivery-fields';
 import {BriefingService} from './briefing.service';import {ConstructionExecutionService} from './construction-execution.service';import {DebuggingExecutionService} from './debugging-execution.service';
-import {debuggingOwnStatus} from '../../../../../../shared/delivery-source/debugging-execution';
 import {ConstructionBudgetService} from '../../../construction-budget.service';
 const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
 @Injectable() export class ReviewScenesService {
@@ -65,7 +64,8 @@ const PREFIX='【评审测试20261207】',KEY='review-scene-v1:';
   const actor=(await this.db.select().from(staff).where(eq(staff.name,PREFIX+(role==='worker'?'施工人员':'调试人员'))).limit(1))[0];if(!actor)throw new BadRequestException('评审人员未创建');
   const doc=await this.fields.get(row.id),ids=mobileWorkStaffIds(row,doc.values);
   const debugState=await this.debugging.state(row.id);
-  const tasks=mobileTasks(row,actor.id,false,debuggingOwnStatus({state:debugState,currentNode:row.currentNode,status:row.status}));
+  const statusMap=await this.support.nodeStatusesFor([row]);
+  const tasks=mobileTasks(row,actor.id,false,statusMap.get(row.id));
   const [staffNames,debugging]=await Promise.all([
    this.support.loadStaffNames([...Object.values(ids),doc.values.assistDebugStaffId].filter((value):value is string=>!!value)),
    tasks.some(({id})=>id==='debugging')?debugState:undefined,

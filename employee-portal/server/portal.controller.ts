@@ -20,6 +20,10 @@ const appPath = (req: Request) => {
   return path;
 };
 const route = (req: Request) => req.path.replace(/^\/app\/app_[^/]+/, '');
+const isCustomerPage = (path: string) =>
+  /^\/delivery\/(?:construction-acceptance|m\/debugging-acceptance)\/[^/]+\/[^/]+$/.test(path);
+const isCustomerApi = (path: string) =>
+  /^\/api\/delivery-migrated\/(?:construction-customer|debugging\/customer)\/[^/]+\/[^/]+$/.test(path);
 const fileName = (name: string) => {
   if ([...name].some(char => char.charCodeAt(0) > 255)) return name;
   const decoded = Buffer.from(name, 'latin1').toString('utf8');
@@ -76,7 +80,8 @@ export class PortalApiController {
       return res.json({ authenticated: false });
     }
     const token = req.cookies?.[cookieName];
-    if (!path.startsWith('/api/employee-auth/') && (typeof token !== 'string' || !token || token.length > 1024))
+    if (!path.startsWith('/api/employee-auth/') && !isCustomerApi(path) &&
+      (typeof token !== 'string' || !token || token.length > 1024))
       return res.status(401).json({ message: '请先完成手机验证码登录' });
     const suffix = path.startsWith('/api/employee-auth/') ? 'auth/' + path.slice('/api/employee-auth/'.length) : path.slice('/api/'.length);
     const target = new URL(main + '/openapi/employee/' + suffix);
@@ -134,7 +139,7 @@ export class PortalViewController {
   @Get(['/', '*'])
   async render(@Req() req: Request, @Res() res: Response) {
     const path = route(req);
-    if (/(?:Lark|Feishu)\//i.test(req.get('user-agent') || '')) {
+    if (/(?:Lark|Feishu)\//i.test(req.get('user-agent') || '') && !isCustomerPage(path)) {
       const query = new URL(req.originalUrl, 'https://portal.invalid').search;
       res.redirect(302, main + (path === '/' ? '/delivery/m/start' : path) + query);
       return;

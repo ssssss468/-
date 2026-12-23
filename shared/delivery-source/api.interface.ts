@@ -1,4 +1,5 @@
 export * from './debugging-execution';
+export * from './node-status';
 export * from './subsystem-association';
 export * from './construction-execution';
 export {
@@ -709,6 +710,8 @@ export interface TicketItem {
   inWarranty: WarrantyState | null;
   closedAt: string | null;
   createdAt: string;
+  /** 交付工单各节点(施工/调试/验收)当前状态，与 H5 展示一致 */
+  nodeStatuses?: import('./node-status').DeliveryNodeStatus[];
   /** 创建人，dly_ticket._created_by 解析出的用户 ID */
   createdBy?: string | null;
 }

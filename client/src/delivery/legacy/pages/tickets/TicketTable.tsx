@@ -4,8 +4,8 @@ import { LifeBuoy } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Table, type TableColumnsType } from '@lark-apaas/client-toolkit/antd-table';
 import { DELIVERY_NODE_LABELS, type TicketItem } from '@shared/delivery-source/api.interface';
-import { UserDisplay } from '@client/src/delivery/legacy/components/business-ui/user-display';
 import { TicketStatusBadge } from '@client/src/delivery/legacy/components/ticket/badges';
+import { UserDisplay } from '@client/src/delivery/legacy/components/business-ui/user-display';
 import {
   Empty,
   EmptyDescription,
@@ -105,23 +105,28 @@ const deliveryColumns = (onEdit:(id:string)=>void):TableColumnsType<TicketItem> 
     render: (value: string | null) => value || '待关联',
   },
   {
-    title: '当前节点',
-    key: 'currentNode',
-    width: 100,
+    title: '当前节点和状态',
+    key: 'nodeStatus',
+    width: 180,
     render: (_value: unknown, record: TicketItem) =>
-      record.currentNode ? DELIVERY_NODE_LABELS[record.currentNode] : '—',
-  },
-  {
-    title: '节点状态',
-    key: 'status',
-    width: 120,
-    render: (_value: unknown, record: TicketItem) => (
-      <TicketStatusBadge
-        status={record.status}
-        ticketType={record.ticketType}
-        currentNode={record.currentNode}
-      />
-    ),
+      record.nodeStatuses?.length ? (
+        <div className="space-y-0.5">
+          {record.nodeStatuses.map((item) => (
+            <div key={item.node} className="whitespace-nowrap">
+              {item.label}-{item.statusLabel}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-0.5">
+          <div>{record.currentNode ? DELIVERY_NODE_LABELS[record.currentNode] : '—'}</div>
+          <TicketStatusBadge
+            status={record.status}
+            ticketType={record.ticketType}
+            currentNode={record.currentNode}
+          />
+        </div>
+      ),
   },
   columns[1],
   columns[2],

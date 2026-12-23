@@ -57,7 +57,7 @@ export class DebuggingExecutionController {
  @Post('manager/tickets/:id/review') async managerReview(@Param('id')id:string,@Body()body:{revision:number;approve:boolean;note:string},@Req()req:Request){await this.requireReviewer(id,req);return this.service.command(id,{...body,action:'review'},req.userContext.userId,true,true);}
 }
 
-@Controller(['api/delivery-migrated/debugging', 'openapi/employee/delivery-migrated/debugging'])
+@Controller(['api/delivery-migrated/debugging', 'openapi/employee/delivery-migrated/debugging', 'api/employee-auth/customer-eval/debugging', 'openapi/employee/auth/customer-eval/debugging'])
 export class DebuggingCustomerController {
  constructor(private readonly service: DebuggingExecutionService) {}
  @Get('customer/:id/:token') customer(@Param('id')id:string,@Param('token')token:string){return this.service.customerView(id,token);}
