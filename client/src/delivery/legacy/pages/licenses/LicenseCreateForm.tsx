@@ -852,25 +852,6 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
             <Input value="特殊注册" disabled />
           </Form.Item>
         )}
-        {show.extensionProjects && registration === 1 && <div>
-          <Form.Item name="extension_projects" label="其他申请延期子系统"
-            getValueProps={value => ({ value: Array.isArray(value) ? value.map(row => row.subsystem_id) : [] })}
-            getValueFromEvent={() => form.getFieldValue('extension_projects')}>
-            <Select mode="multiple" showSearch filterOption={false} loading={extensionLoading}
-              placeholder="搜索并选择正式子系统，可选择多项"
-              onOpenChange={open => { if (open && !extensionOptions.length) void searchExtensions(''); }}
-              onSearch={search => { void searchExtensions(search); }} onChange={chooseExtensions}
-              options={[...new Map([
-                ...(Array.isArray(extensions) ? extensions : []).map(row => ({
-                  value: row.subsystem_id, label: `${row.pro_name} · ${row.park_code}`,
-                })),
-                ...extensionOptions.filter(item => item.id !== selectedSubsystem?.id).map(item => ({
-                  value: item.id, label: `${subsystemRecordLabel(item)} · ${String(item.values['业务系统parkcode'] ?? '缺少业务编码')}`,
-                })),
-              ].map(option => [option.value, option])).values()]} />
-          </Form.Item>
-          {extensionError && <Alert type="warning" message={extensionError} />}
-        </div>}
         {(cloudRequired || cloudConditionError) && <div>
           <Form.Item name="cloud_channel_ids" label="云车场通道明细"
             rules={[{ required: true, message: '请选择正式云通道' }]}>
