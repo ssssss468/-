@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { useForm, type SubmitHandler } from 'react-hook-form';
@@ -22,13 +23,7 @@ import {
   FormMessage,
 } from '@client/src/delivery/legacy/components/ui/form';
 import { Input } from '@client/src/delivery/legacy/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@client/src/delivery/legacy/components/ui/select';
+import { SearchableOptionSelect } from '@client/src/delivery/SearchableOptionSelect';
 import { useCreateProjectFromTicket } from './useTicketDetail';
 
 const projectSchema = z.object({
@@ -73,6 +68,14 @@ const ProjectConfirmDialog = ({
   });
 
   const contacts: Contact[] = contactData?.items ?? [];
+  const contactOptions = useMemo(
+    () => contacts.map((contact: Contact) => ({
+      id: contact.id,
+      name: contact.name,
+      phone: contact.phone,
+    })),
+    [contactData?.items],
+  );
 
   const onSubmit: SubmitHandler<ProjectFormValues> = async (values) => {
     const body: ProjectConfirmRequest = {
@@ -204,26 +207,15 @@ const ProjectConfirmDialog = ({
                       *
                     </span>
                   </FormLabel>
-                  <Select
-                    value={field.value === '' ? undefined : field.value}
-                    onValueChange={field.onChange}
+                  <SearchableOptionSelect
+                    value={field.value}
+                    onChange={field.onChange}
                     disabled={contactsLoading}
-                  >
-                    <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue
-                          placeholder={contactsLoading ? '联系人加载中…' : '请选择管理方联系人'}
-                        />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {contacts.map((contact: Contact) => (
-                        <SelectItem key={contact.id} value={contact.id}>
-                          {contact.name} · {contact.phone}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    ariaLabel="管理方联系人"
+                    placeholder={contactsLoading ? '联系人加载中…' : '请选择管理方联系人'}
+                    emptyText="没有匹配联系人"
+                    options={contactOptions}
+                  />
                   <FormMessage />
                 </FormItem>
               )}

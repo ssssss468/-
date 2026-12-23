@@ -31,6 +31,7 @@ import {
 } from '@client/src/delivery/legacy/components/ui/select';
 import { Switch } from '@client/src/delivery/legacy/components/ui/switch';
 import { Textarea } from '@client/src/delivery/legacy/components/ui/textarea';
+import { SearchableOptionSelect } from '@client/src/delivery/SearchableOptionSelect';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import {
   WARRANTY_START_RULES,
@@ -129,8 +130,17 @@ const ProjectFormDialog = ({
     () => optionsQuery.data?.contacts ?? [],
     [optionsQuery.data?.contacts],
   );
-  const contactLabel = (contact: { name: string; phone?: string }): string =>
-    contact.phone ? `${contact.name}（${contact.phone}）` : contact.name;
+  const contactSelectOptions = useMemo(
+    () => [
+      { id: '', name: '暂不关联' },
+      ...contactOptions.map((contact) => ({
+        id: contact.id,
+        name: contact.name,
+        phone: contact.phone,
+      })),
+    ],
+    [contactOptions],
+  );
 
   const customers = optionsQuery.data?.customers ?? [];
   const grids = optionsQuery.data?.grids ?? [];
@@ -334,26 +344,15 @@ const ProjectFormDialog = ({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>管理方联系人</FormLabel>
-                    <Select
-                      value={field.value || SELECT_NONE}
-                      onValueChange={(value) =>
-                        field.onChange(value === SELECT_NONE ? '' : value)
-                      }
-                    >
-                      <FormControl>
-                        <SelectTrigger onBlur={field.onBlur} ref={field.ref}>
-                          <SelectValue placeholder="请选择联系人" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value={SELECT_NONE}>暂不关联</SelectItem>
-                        {contactOptions.map((contact) => (
-                          <SelectItem key={contact.id} value={contact.id}>
-                            {contactLabel(contact)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <SearchableOptionSelect
+                      value={field.value}
+                      onChange={field.onChange}
+                      disabled={optionsQuery.isLoading}
+                      ariaLabel="管理方联系人"
+                      placeholder="请选择联系人"
+                      emptyText="没有匹配联系人"
+                      options={contactSelectOptions}
+                    />
                     <FormMessage />
                   </FormItem>
                 )}
@@ -365,26 +364,15 @@ const ProjectFormDialog = ({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>现场联系人</FormLabel>
-                    <Select
-                      value={field.value || SELECT_NONE}
-                      onValueChange={(value) =>
-                        field.onChange(value === SELECT_NONE ? '' : value)
-                      }
-                    >
-                      <FormControl>
-                        <SelectTrigger onBlur={field.onBlur} ref={field.ref}>
-                          <SelectValue placeholder="请选择联系人" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value={SELECT_NONE}>暂不关联</SelectItem>
-                        {contactOptions.map((contact) => (
-                          <SelectItem key={contact.id} value={contact.id}>
-                            {contactLabel(contact)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <SearchableOptionSelect
+                      value={field.value}
+                      onChange={field.onChange}
+                      disabled={optionsQuery.isLoading}
+                      ariaLabel="现场联系人"
+                      placeholder="请选择联系人"
+                      emptyText="没有匹配联系人"
+                      options={contactSelectOptions}
+                    />
                     <FormMessage />
                   </FormItem>
                 )}
