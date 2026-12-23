@@ -57,13 +57,19 @@ export class AcceptanceExecutionService {
     return {id:'acceptance',label:'验收任务',complete:!!complete,progress:complete?'已完成':'待验收'};
   }
   /** List projection only. No subsystem, sales-name or complete ticket document reads. */
-  async plannedTasks(rows:TicketRow[],user:string) {
+  async plannedTasks(rows:TicketRow[],user:string,preloadedJobs?:Map<string,unknown>) {
     const tasks=new Map<string,{id:string;label:string;complete:boolean;progress:string}>();
     const eligible=rows.filter(row=>row.projectId&&!['pending_project','pending_dispatch'].includes(row.status));
     if(!user||!eligible.length)return tasks;
-    const saved=await this.db.select({paramKey:sysParam.paramKey,paramValue:sysParam.paramValue})
-      .from(sysParam).where(inArray(sysParam.paramKey,eligible.map(row=>key(row.id))));
-    const jobs=new Map(saved.map(row=>[row.paramKey,JSON.parse(row.paramValue) as Job]));
+    let jobs:Map<string,Job>;
+    if(preloadedJobs){
+      jobs=new Map<string,Job>();
+      for(const [id,value] of preloadedJobs)if(value&&typeof value==='object')jobs.set(key(id),value as Job);
+    }else{
+      const saved=await this.db.select({paramKey:sysParam.paramKey,paramValue:sysParam.paramValue})
+        .from(sysParam).where(inArray(sysParam.paramKey,eligible.map(row=>key(row.id))));
+      jobs=new Map(saved.map(row=>[row.paramKey,JSON.parse(row.paramValue) as Job]));
+    }
     const contractIds=[...new Set(eligible.filter(row=>!jobs.has(key(row.id))).map(row=>row.contractId).filter((id):id is string=>!!id))];
     const contracts=contractIds.length
       ? await this.db.select({id:contract.id,deliverySource:contract.deliverySource}).from(contract).where(inArray(contract.id,contractIds))

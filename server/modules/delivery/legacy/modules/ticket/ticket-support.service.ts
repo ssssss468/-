@@ -2,7 +2,6 @@ import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { isParallelConstructionDebugging } from '@shared/delivery-source/debugging-execution';
 import { deliveryNodeStatuses, deliveryTicketDisplayStatus, type DeliveryNodeStatus, type DeliveryTicketDisplayStatus } from '@shared/delivery-source/node-status';
 import { contractDeliverySourceSchema } from '@shared/delivery-source/delivery-fields';
-import { mapConcurrent } from '../../../map-concurrent';
 import {Optional} from '@nestjs/common';
 import {DeliveryDirectoryService} from '../../../directory.service';
 import {gridManagerId} from './grid-manager';
@@ -61,6 +60,8 @@ export interface TicketStatusView {
   displayStatus: DeliveryTicketDisplayStatus;
   nodeStatuses?: DeliveryNodeStatus[];
   readiness?: DebugReadiness | null;
+  /** 已批量读取的验收任务参数，供列表任务投影复用，避免重复查询。 */
+  acceptanceJob?: unknown;
 }
 
 const TICKET_NO_PREFIXES: Record<TicketType, string> = {
@@ -241,20 +242,31 @@ export class TicketSupportService {
       return parsed.success ? parsed.data.acceptanceRequirement : null;
     };
     const acceptanceComplete = new Set<string>();
+    const acceptanceJobsById = new Map<string, unknown>();
     for (const job of acceptanceJobs) {
       try {
         const parsed = JSON.parse(job.paramValue) as { state?: string };
-        if (parsed.state === 'complete') acceptanceComplete.add(job.paramKey.slice('delivery-acceptance-task:'.length));
+        const ticketId = job.paramKey.slice('delivery-acceptance-task:'.length);
+        acceptanceJobsById.set(ticketId, parsed);
+        if (parsed.state === 'complete') acceptanceComplete.add(ticketId);
       } catch {
         // 无效的旧参数不影响工单列表
       }
     }
-    await mapConcurrent(delivery, 4, async row => {
+    let readinessMap = new Map<string, DebugReadiness>();
+    if (this.readiness) {
+      try {
+        readinessMap = await this.readiness.inspectMany(delivery);
+      } catch {
+        readinessMap = new Map();
+      }
+    }
+    for (const row of delivery) {
       const node = row.currentNode ?? '';
       const debugMode = normalizeDebugMode(row.dispatchMode);
       const parallel = isParallelConstructionDebugging(node, row.needConstruction, debugMode);
       const readiness = this.readiness && (node === 'debugging' || parallel)
-        ? await this.readiness.inspect(row).catch(() => null)
+        ? readinessMap.get(row.id) ?? null
         : null;
       const snapshot = debugSnapshots.get(row.id);
       const debugging = snapshot
@@ -280,8 +292,9 @@ export class TicketSupportService {
         displayStatus: deliveryTicketDisplayStatus(input),
         nodeStatuses: deliveryNodeStatuses(input),
         readiness,
+        acceptanceJob: acceptanceJobsById.get(row.id),
       });
-    });
+    }
     return result;
   }
 
@@ -328,14 +341,17 @@ export class TicketSupportService {
     );
     const items = await Promise.all(rows.map(async (row: TicketRow) => {
       const item = this.toTicketItem(row, maps);
-      item.displayStatus = statusViews.get(row.id)?.displayStatus ?? this.fallbackDisplayStatus(row);
+      const statusView = statusViews.get(row.id);
+      item.displayStatus = statusView?.displayStatus ?? this.fallbackDisplayStatus(row);
       if (row.ticketType === 'delivery') item.nodeStatuses = statusMap.get(row.id) ?? [];
       if (row.ticketType === 'delivery' && row.currentNode === 'debugging') {
-        const readiness = options.readinessMap?.has(row.id)
-          ? options.readinessMap.get(row.id) ?? null
-          : options.includeReadiness !== false && this.readiness
-            ? await this.readiness.inspect(row)
-            : null;
+        const readiness = statusView?.readiness !== undefined
+          ? statusView.readiness ?? null
+          : options.readinessMap?.has(row.id)
+            ? options.readinessMap.get(row.id) ?? null
+            : options.includeReadiness !== false && this.readiness
+              ? await this.readiness.inspect(row)
+              : null;
         if (readiness && !readiness.protected) item.status = readiness.status;
       }
       return item;
