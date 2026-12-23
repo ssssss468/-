@@ -1,5 +1,12 @@
 import DeliveryReadonlyDetails from './DeliveryReadonlyDetails';
+import DeliveryProviderFields from './DeliveryProviderFields';
 import type { DeliveryReadonlyDetails as ReadonlyDetails } from '@shared/delivery-source/readonly-details';
+import {
+  resolveConstructionBriefingFiles,
+  resolveDebugBriefingFiles,
+  type DeliveryFieldDocument,
+} from '@shared/delivery-source/delivery-fields';
+import { deliveryRequirementVisibility } from '@shared/delivery-source/requirement-visibility';
 import { useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -45,6 +52,18 @@ type AssociationProjectsResponse = {
   uniqueMatch?: ProjectChoice | null;
 };
 const api = '/api/delivery-migrated/project-association';
+const PROVIDER_DETAIL_KEYS = [
+  'constructionStaffName',
+  'constructionTeamName',
+  'constructionContactPhone',
+  'debugStaffName',
+  'debugTeamName',
+  'debugContactPhone',
+  'assistDebugStaffName',
+  'constructionChecklist',
+  'constructionBriefing',
+  'debugBriefing',
+];
 const PROJECT_LIST_CACHE_MS = 60_000;
 const projectListCache = new Map<string, { expires: number; value: AssociationProjectsResponse }>();
 const projectListPending = new Map<string, Promise<AssociationProjectsResponse>>();
@@ -280,6 +299,7 @@ export default function ProjectAssociationPage() {
           ticketNo: string;
           title: string;
           readonlyDetails: ReadonlyDetails;
+          document: DeliveryFieldDocument;
           statusLabel: string;
           currentNode: DeliveryNode | null;
           contractNo: string;
@@ -305,6 +325,28 @@ export default function ProjectAssociationPage() {
     staleTime: 30_000,
     refetchOnWindowFocus: false,
   });
+  const ticketDocument = detail.data?.document;
+  const ticketVisibility = ticketDocument
+    ? deliveryRequirementVisibility({
+        ...ticketDocument,
+        acceptanceRequirement: ticketDocument.source.acceptanceRequirement,
+      })
+    : null;
+  const ticketProviderSection = ticketDocument && ticketVisibility &&
+    (ticketVisibility.construction || ticketVisibility.debugging) ? (
+    <section aria-label="服务商信息" className="min-w-0 space-y-3 rounded-xl border bg-background p-4 sm:p-5">
+      <h3 className="text-sm font-semibold">服务商信息</h3>
+      <DeliveryProviderFields
+        visible={ticketVisibility}
+        names={ticketDocument.providerStaffNames}
+        constructionChecklistUrl={ticketDocument.values.constructionChecklistUrl}
+        constructionBriefings={resolveConstructionBriefingFiles(ticketDocument.values)}
+        debugBriefings={resolveDebugBriefingFiles(ticketDocument.values)}
+        showBriefings
+        stacked
+      />
+    </section>
+  ) : null;
   const savedOperator = (q.data?.operatorInfo ?? '').trim();
   const trimmedOperator = operatorInput.trim();
   const effectiveOperator = trimmedOperator || savedOperator;
@@ -745,7 +787,13 @@ export default function ProjectAssociationPage() {
               <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>重试读取整单信息</Button>
             </div>
           ) : detail.data?.readonlyDetails ? (
-            <section aria-label="工单整单信息"><DeliveryReadonlyDetails details={detail.data.readonlyDetails}/></section>
+            <section aria-label="工单整单信息">
+              <DeliveryReadonlyDetails
+                details={detail.data.readonlyDetails}
+                hideKeys={ticketDocument ? PROVIDER_DETAIL_KEYS : []}
+                afterBasicInfo={ticketProviderSection}
+              />
+            </section>
           ) : <p role="alert">工单详情格式不完整，请刷新后重试。</p>}
         </CollapsibleContent>
       </Collapsible>
