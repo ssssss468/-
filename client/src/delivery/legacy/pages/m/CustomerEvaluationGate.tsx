@@ -1,5 +1,6 @@
 import './mobile.css';
 import { useEffect, useState, type ReactNode } from 'react';
+import { Loader2 } from 'lucide-react';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -198,6 +199,7 @@ export default function CustomerEvaluationGate({ kind, id, token, children }: Cu
                 disabled={busy !== null || remaining > 0}
                 onClick={() => void sendCode()}
               >
+                {busy === 'send' && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
                 {remaining > 0 ? `${remaining}秒后重发` : busy === 'send' ? '发送中…' : '获取验证码'}
               </Button>
             </span>
@@ -205,6 +207,7 @@ export default function CustomerEvaluationGate({ kind, id, token, children }: Cu
           {error ? <p className="customer-eval-error" role="alert">{error}</p> : null}
           {message ? <p className="customer-eval-message" role="status">{message}</p> : null}
           <Button type="submit" className="customer-eval-submit" disabled={busy !== null}>
+            {busy === 'login' && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
             {busy === 'login' ? '正在验证…' : '验证并登录'}
           </Button>
         </form>

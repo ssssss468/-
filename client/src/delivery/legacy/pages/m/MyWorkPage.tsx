@@ -1,7 +1,7 @@
 import './mobile.css';
 import AssistWorkHoursPanel from './components/AssistWorkHoursPanel';
 import MobileProviderDispatchDialog from './components/MobileProviderDispatchDialog';
-import {ChevronLeft, ChevronDown, MapPin, RefreshCw, SlidersHorizontal} from 'lucide-react';
+import {ChevronLeft, ChevronDown, Loader2, MapPin, RefreshCw, SlidersHorizontal} from 'lucide-react';
 import type { ExecutionGuard } from '../ticket-detail/useExecutionGuard';
 import { toast } from 'sonner';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '@client/src/components/ui/tabs';
@@ -163,7 +163,8 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
      <h1 className={id?'text-base font-semibold':'flex-1 text-xl font-semibold'}>{id?(info?'工单详情':'我的任务'):'我的工单'}</h1>
 
      {!id&&identityReady&&!query.isLoading&&!query.isError&&<span role="status" className="text-sm text-muted-foreground">共 {filtered.length} 条</span>}
-     {!id&&<Button variant="ghost" aria-label="刷新工单" title="刷新工单" className="min-h-11 min-w-11 shrink-0" disabled={query.isFetching||!review&&identity.isFetching} onClick={()=>void refreshList()}><RefreshCw size={18}/></Button>}
+     {!id&&identityReady&&!query.isLoading&&(query.isFetching||(!review&&identity.isFetching))&&<span role="status" className="flex items-center gap-1 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true"/>正在刷新…</span>}
+     {!id&&<Button variant="ghost" aria-label={query.isFetching||(!review&&identity.isFetching)?'正在刷新工单':'刷新工单'} title="刷新工单" className="min-h-11 min-w-11 shrink-0" disabled={query.isFetching||!review&&identity.isFetching} onClick={()=>void refreshList()}><RefreshCw size={18} className={query.isFetching||(!review&&identity.isFetching)?'animate-spin':''}/></Button>}
    </header>
    {review?<section aria-label="评审预览范围" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
      <p className="font-medium">管理员评审 · PC测试工单</p>
@@ -174,11 +175,11 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
      </nav>
    </section>:<>
      {identityReady&&!identity.data?.staffId&&<p className="text-sm text-muted-foreground">尚未绑定执行人员档案，可查看已获授权的任务。</p>}
-     {identity.isError&&<div role="alert">{getErrorMessage(identity.error,'当前登录身份读取失败，请重新登录或重试')} <Button variant="outline" disabled={identity.isFetching} onClick={()=>void identity.refetch()}>重新读取身份</Button></div>}
+     {identity.isError&&<div role="alert">{getErrorMessage(identity.error,'当前登录身份读取失败，请重新登录或重试')} <Button variant="outline" disabled={identity.isFetching} onClick={()=>void identity.refetch()}>{identity.isFetching?'正在读取…':'重新读取身份'}</Button></div>}
    </>}
    {discardDialog}
-   {(!review&&(identity.isPending||identity.isFetching)||identityReady&&query.isLoading)&&<p role="status">正在读取…</p>}
-   {query.isError&&<div role="alert">{getErrorMessage(query.error,'读取失败')} <Button variant="outline" disabled={query.isFetching} onClick={()=>void query.refetch()}>重新加载</Button></div>}
+   {(!review&&(identity.isPending||identity.isFetching)||identityReady&&query.isLoading)&&<p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true"/>正在加载…</p>}
+   {query.isError&&<div role="alert">{getErrorMessage(query.error,'读取失败')} <Button variant="outline" disabled={query.isFetching} onClick={()=>void query.refetch()}>{query.isFetching?'正在加载…':'重新加载'}</Button></div>}
    {unavailableTask&&!info&&<p role="alert" className="rounded border p-3 text-sm">链接指定的任务已失效或不属于本人，当前显示本人可查看的任务。请选择需要办理的任务。</p>}
    {!id&&<>
      <div className="delivery-work-filters">

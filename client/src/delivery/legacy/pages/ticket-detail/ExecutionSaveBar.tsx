@@ -1,4 +1,4 @@
-import { Save } from 'lucide-react';
+import { Loader2, Save } from 'lucide-react';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 
 interface ExecutionSaveBarProps {
@@ -40,7 +40,7 @@ export default function ExecutionSaveBar({
           disabled={disabled || saving}
           onClick={onSave}
         >
-          <Save size={16} aria-hidden="true" />
+          {saving ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}
           {saving ? '正在保存…' : '暂存'}
         </Button>
       </div>

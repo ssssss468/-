@@ -323,7 +323,7 @@ export default function ConstructionExecutionPanel({
         <p className="font-medium text-amber-700">客户评价结果：尚未提交</p>
       </>}
       {qr && <CustomerEvaluationQr key={qr} src={qr} label="施工客户评价二维码" />}
-      {!token&&!readOnly&&!reviewAccess&&ticket.currentNode==='construction'&&!doc.state.completedAt&&!['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)?<Button variant="outline" disabled={mutation.isPending} onClick={()=>mutation.mutate({action:'qr',revision:revisionRef.current})}>生成客户评价二维码</Button>:<Button variant="outline" onClick={()=>void query.refetch()}>刷新结果</Button>}
+      {!token&&!readOnly&&!reviewAccess&&ticket.currentNode==='construction'&&!doc.state.completedAt&&!['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)?<Button variant="outline" disabled={mutation.isPending} onClick={()=>mutation.mutate({action:'qr',revision:revisionRef.current})}>{mutation.isPending?'生成中…':'生成客户评价二维码'}</Button>:<Button variant="outline" disabled={query.isFetching} onClick={()=>void query.refetch()}>{query.isFetching?'读取中…':'刷新结果'}</Button>}
     </div>
   );
   return (

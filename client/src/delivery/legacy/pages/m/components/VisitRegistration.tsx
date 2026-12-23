@@ -57,7 +57,7 @@ export function VisitRegistration({doc,index,visitId,onSaved}:Props){
      const latest=await http.get<DebuggingDocument>('/api/delivery-migrated/debugging/tickets/'+doc.ticketId);
      onSaved?.(latest.data);attempt.current={revision:latest.data.revision,requestId:crypto.randomUUID()};setConflict(false);setError('已读取最新记录，请核对后保存');
     }catch(e){setError(getErrorMessage(e,'读取失败，请重试'));}finally{setBusy(false);}
-   }}>读取最新记录</Button>}<Button disabled={conflict} onClick={()=>void save()}>保存登记</Button> <Button variant="outline" onClick={()=>{setMode(undefined);setPickerOpen(false);}}>取消登记</Button>
+   }} disabled={busy}>{busy?'正在读取…':'读取最新记录'}</Button>}<Button disabled={conflict||busy} onClick={()=>void save()}>{busy?'保存中…':'保存登记'}</Button> <Button variant="outline" disabled={busy} onClick={()=>{setMode(undefined);setPickerOpen(false);}}>取消登记</Button>
   </fieldset>}
   {mode==='makeup'&&pickerOpen&&<Dialog open onOpenChange={open=>{if(!busy)setPickerOpen(open);}}>
     <DateTimePickerDialog
