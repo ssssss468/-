@@ -154,3 +154,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-23 补充：施工/调试任务的预约上门、签到签退时间选择统一复用 `DateTimePickerDialog`（日历在上，底部日期在左、小时/分钟在右左右排列），覆盖预约上门时间、施工到场时间修改、调试出发/到场/签退/回到驻点打卡时间修改及调试补录漏卡时间。
 
 2026-12-23 补充：交付工单列表新增施工/调试/验收三个独立节点状态筛选（`constructionStatus`/`debuggingStatus`/`acceptanceStatus`），按后端 `deliveryNodeStatuses` 投影后的节点状态码过滤，可与当前节点、当前节点状态条件组合；保留原「当前节点 / 当前节点状态」筛选。
+
+2026-12-23 补充：调试任务【签到】节点强制先出发打卡再到场打卡：后端 `sign` 无 `pendingDeparture` 时拒绝并提示「请先完成出发打卡，再到场打卡」；H5/PC 共用的 `DebuggingExecutionPanel` 未出发时禁用到场打卡并展示提示。

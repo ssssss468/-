@@ -380,7 +380,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
         address: active.address,
       } : null;
       const canDepart = editable && !state.receiptAt && needsCheckin && !state.departedAt;
-      const canArrive = editable && !state.receiptAt && needsCheckin;
+      const canArrive = editable && !state.receiptAt && needsCheckin && !!state.pendingDeparture;
       return <>
         <DebuggingPunchField
           label="出发打卡"
@@ -402,6 +402,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
           onPunch={() => void punch('sign')}
           onCorrect={value => correctPunch('arrival', state.visits.length - 1, arrivalPunch!.at, value)}
         />
+        {editable&&needsCheckin&&!state.receiptAt&&!arrivalPunch&&!state.pendingDeparture&&<p className="text-sm text-muted-foreground">请先完成出发打卡，再进行到场打卡。</p>}
         {editable&&needsCheckin&&!state.receiptAt&&relocateControl}
       </>;
     })()}
