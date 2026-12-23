@@ -34,6 +34,7 @@ export interface DeliveryDebuggingSnapshot {
   customerAt?: string | null;
   reviewRequired?: boolean | null;
   reviewResult?: string | null;
+  started?: boolean;
 }
 
 export interface DeliveryNodeStatusInput {
@@ -184,8 +185,8 @@ export const DELIVERY_NODE_STATUS_FILTERS: Record<DeliveryNodeKey, readonly stri
   ],
   debugging: [
     'pending_debugging',
+    'in_progress',
     'pending_customer_acceptance',
-    'pending_internal_acceptance',
     'completed',
     'skipped',
     'cancelled',

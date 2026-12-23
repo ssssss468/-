@@ -50,12 +50,12 @@ const NODE_STATE_BY_STORED: {
     pending_debug_approval: ['pending_debugging', '待调试'],
     pending_dispatch: ['pending_debugging', '待调试'], // 历史遗留：准备类状态统一按待调试展示
     pending_debugging: ['pending_debugging'],
-    in_progress: ['pending_debugging', '待调试'], // 现状口径：调试执行中展示仍为「待调试」
+    in_progress: ['in_progress', '调试中'],
     pending_customer_acceptance: ['pending_customer_acceptance'],
-    pending_internal_acceptance: ['pending_internal_acceptance'],
-    pending_acceptance: ['pending_internal_acceptance'], // 历史遗留：现状展示「待审核」
-    done: ['done', '调试完成'],
-    completed: ['done', '调试完成'],
+    pending_internal_acceptance: ['done', '已完成'],
+    pending_acceptance: ['done', '已完成'],
+    done: ['done', '已完成'],
+    completed: ['done', '已完成'],
     pending_accept: ['pending_debugging', '待调试'], // 历史遗留
     accepted: ['pending_debugging', '待调试'], // 历史遗留
     appointed: ['pending_debugging', '待调试'], // 历史遗留

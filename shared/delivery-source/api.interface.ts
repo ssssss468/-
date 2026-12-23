@@ -1101,11 +1101,12 @@ export const getTicketStatusLabel = (
       if (['pending_accept', 'accepted', 'appointed'].includes(status)) return '待施工';
     }
     if (currentNode === 'debugging') {
-      if (['pending_dispatch', 'pending_subsystem', 'pending_debug_approval', 'pending_accept', 'accepted', 'appointed', 'in_progress'].includes(status))
+      if (['pending_dispatch', 'pending_subsystem', 'pending_debug_approval', 'pending_accept', 'accepted', 'appointed'].includes(status))
         return '待调试';
+      if (status === 'in_progress') return '调试中';
       if (status === 'pending_customer_acceptance') return '待客户评价';
       if (status === 'pending_internal_acceptance' || status === 'pending_acceptance')
-        return '待审核';
+        return '已完成';
     }
   }
   return TICKET_STATUS_LABELS[status as TicketStatus] ?? status;

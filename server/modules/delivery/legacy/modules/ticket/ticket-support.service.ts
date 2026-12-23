@@ -1,5 +1,5 @@
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
-import { isParallelConstructionDebugging } from '@shared/delivery-source/debugging-execution';
+import { debuggingStarted, isParallelConstructionDebugging } from '@shared/delivery-source/debugging-execution';
 import { deliveryNodeStatuses, deliveryTicketDisplayStatus, type DeliveryNodeStatus, type DeliveryTicketDisplayStatus } from '@shared/delivery-source/node-status';
 import { contractDeliverySourceSchema } from '@shared/delivery-source/delivery-fields';
 import {Optional} from '@nestjs/common';
@@ -275,6 +275,7 @@ export class TicketSupportService {
             customerAt: typeof snapshot.customerAt === 'string' ? snapshot.customerAt : null,
             reviewRequired: typeof snapshot.reviewRequired === 'boolean' ? snapshot.reviewRequired : null,
             reviewResult: typeof snapshot.reviewResult === 'string' ? snapshot.reviewResult : null,
+            started: debuggingStarted(snapshot),
           }
         : null;
       const input = {
