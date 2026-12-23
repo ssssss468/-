@@ -64,7 +64,10 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
  const checkoutRevision=useRef<number|null>(null);
  const [checkoutError,setCheckoutError]=useState('');
  const [checkoutOpen,setCheckoutOpen]=useState(false),[checkoutFile,setCheckoutFile]=useState<File|null>(null);
+ const [highlightNode,setHighlightNode]=useState<string|null>(null);
  const stepNav=useRef<HTMLElement>(null);
+ const highlightTimer=useRef<number|null>(null);
+ const autoJumpRef=useRef(false);
  const initializedTicket=useRef(''),currentNodeRef=useRef('appointment'),completionRef=useRef<Record<string,boolean>|null>(null);
  const doc=query.data,state=doc?.state,active=state?.visits.at(-1);
  const revisionRef=useRef(0);revisionRef.current=doc?.revision??revisionRef.current;
@@ -75,11 +78,18 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
  const returnedAt=active?pointTime(active,'returned'):null;
  const requiresDebugging=normalizeDebugMode(doc?.fields.debugMode)==='onsite';
  currentNodeRef.current=step==='service'?task:step;
+ function pulseNode(id:string){
+  setHighlightNode(id);
+  if(highlightTimer.current)window.clearTimeout(highlightTimer.current);
+  highlightTimer.current=window.setTimeout(()=>setHighlightNode(null),2000);
+ }
+ useEffect(()=>()=>{if(highlightTimer.current)window.clearTimeout(highlightTimer.current);},[]);
  useEffect(()=>{
   const nav=stepNav.current,selected=nav?.querySelector<HTMLElement>('[aria-current="step"]');
   if(!nav||!selected)return;
   const navRect=nav.getBoundingClientRect(),selectedRect=selected.getBoundingClientRect();
   nav.scrollLeft+=selectedRect.left-navRect.left-(nav.clientWidth-selected.clientWidth)/2;
+  if(autoJumpRef.current){autoJumpRef.current=false;nav.scrollIntoView({behavior:'smooth',block:'start'});}
  },[step,task,doc?.fields.debugMode]);
  useEffect(()=>{if(doc&&!dirty)setDraft(doc.state.draft);},[doc,dirty]);
  useEffect(()=>{
@@ -107,7 +117,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
   const node=nodes[index];
   if(previous[node.id]===false&&current[node.id]){
    const next=nodes[index+1];
-   if(next){if(next.task){setStep('service');setTask(next.task);}else setStep(next.id);}
+   if(next){autoJumpRef.current=true;pulseNode(next.id);if(next.task){setStep('service');setTask(next.task);}else setStep(next.id);}
   }
  },[doc,draft,dirty,requiresDebugging]);
  useEffect(()=>{let live=true;if(!doc?.fields.projectId){setProjectDevices([]);return;}void http.get<typeof projectDevices>(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices`).then(response=>{if(live)setProjectDevices(response.data);}).catch(()=>{if(live)setProjectDevices([]);});return()=>{live=false;};},[ticketId,doc?.fields.projectId,doc?.revision]);
@@ -367,14 +377,14 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
    {preservedTemplateFiles.map(file=><div key={file.filePath} className="py-1"><TicketAttachment name={file.name} url={file.url}/></div>)}
   </details>}
   {dirty&&<p role="status" className="text-sm text-amber-700">{autoSave ? '修改待自动保存' : '当前修改尚未保存。'}</p>}
-  <nav ref={stepNav} aria-label="服务进度，可左右滑动" className="work-steps debugging-steps grid grid-cols-4 gap-1 pb-1">
+  <nav ref={stepNav} aria-label="服务进度，可左右滑动" className="work-steps debugging-steps grid scroll-mt-16 grid-cols-4 gap-1 pb-1">
    {progressNodes.map((node,index)=>{
     const current=step==='service'?task:step;
     const selected=current===node.id;
     const completed=debuggingNodeComplete(doc,draft,node.id);
-    return <Button key={node.id} variant="ghost" aria-current={selected?'step':undefined}
+    return <Button key={node.id} variant="ghost" aria-current={selected?'step':undefined} data-highlighted={highlightNode===node.id?'true':undefined}
      disabled={processing} className="flex h-auto min-h-24 min-w-0 flex-col gap-1 whitespace-normal px-1 py-2 text-xs"
-     onClick={()=>{if(node.task)goToTask(node.task);else setStep(node.id);}}>
+     onClick={()=>{if(highlightTimer.current){window.clearTimeout(highlightTimer.current);highlightTimer.current=null;}setHighlightNode(null);if(node.task)goToTask(node.task);else setStep(node.id);}}>
      <span className={'step-index flex size-7 items-center justify-center rounded-full text-sm '+(selected?'bg-primary text-primary-foreground':completed?'bg-emerald-100 text-emerald-700':'bg-muted text-muted-foreground')}>{completed?'✓':index+1}</span>
      <span className={'node-label ' + (selected?'text-primary':'text-muted-foreground')}>{node.label}</span>
      <NodeCompletionStatus complete={completed} />

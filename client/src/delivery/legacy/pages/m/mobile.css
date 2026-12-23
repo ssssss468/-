@@ -352,6 +352,18 @@
   background: #ecf4ff;
 }
 
+.delivery-mobile .work-steps button[data-highlighted="true"] {
+  background: #dbeafe;
+  box-shadow: 0 0 0 2px var(--primary);
+  animation: debugging-step-highlight 0.8s ease-in-out 2;
+}
+
+@keyframes debugging-step-highlight {
+  50% {
+    background: #bfdbfe;
+  }
+}
+
 .delivery-mobile .work-steps [aria-current="step"] .step-index {
   color: white;
   background: var(--primary);
