@@ -109,6 +109,8 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const [selectedSubsystem, setSelectedSubsystem] = useState<{ source: 'base'; id: string; [key: string]: unknown }>();
   const [selectedSubsystemRecord, setSelectedSubsystemRecord] = useState<BusinessRecord>();
   const [editingSubsystem, setEditingSubsystem] = useState<BusinessRecord | null>(null);
+  const [creatingSubsystem, setCreatingSubsystem] = useState<{ id: string; name: string; address?: string } | null>(null);
+  const [subsystemDropdownOpen, setSubsystemDropdownOpen] = useState(false);
   const [restoredSubsystemOption, setRestoredSubsystemOption] = useState<{ value: string; label: string }>();
   const subsystemRequest = useRef(0);
   const [extensionOptions, setExtensionOptions] = useState<BusinessRecord[]>([]);
@@ -537,6 +539,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     setSelectedSubsystemRecord(item);
     setRestoredSubsystemOption(undefined);
     form.setFieldsValue({
+      subsystem_id: item.id,
       pro_name: item.name,
       related_project_name: (item.labels['所属项目'] ?? []).join('、') || relatedProjectName,
       park_code: String(item.values['业务系统parkcode'] ?? ''),
@@ -554,6 +557,31 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
     const item = subsystems.find(record => record.id === id);
     if (!item) return;
     applySubsystemRecord(item);
+  }
+  function baseProjectRecordId(project: Project | undefined, fallbackId?: string) {
+    const fromNo = /^BASE-(rec[a-zA-Z0-9]+)$/.exec(project?.projectNo ?? '');
+    if (fromNo) return fromNo[1];
+    return fallbackId && /^rec[a-zA-Z0-9]+$/.test(fallbackId) ? fallbackId : '';
+  }
+  async function openSubsystemCreate() {
+    setSubsystemDropdownOpen(false);
+    if (!relatedProjectId) return;
+    const local = projectOptions.find(item => item.id === relatedProjectId);
+    const name = local?.name || relatedProjectName || '';
+    const localBaseId = baseProjectRecordId(local, relatedProjectId);
+    if (localBaseId) {
+      setCreatingSubsystem({ id: localBaseId, name, address: local?.address });
+      return;
+    }
+    try {
+      const detail = (await http.get<Project>(`/api/delivery-migrated/projects/${relatedProjectId}`)).data;
+      const baseId = baseProjectRecordId(detail, relatedProjectId);
+      if (baseId) {
+        setCreatingSubsystem({ id: baseId, name: detail.name || name, address: detail.address || undefined });
+        return;
+      }
+    } catch { /* fallthrough */ }
+    message.warning('关联项目尚未关联正式项目档案，无法创建子系统');
   }
   /** 9527 changeSoftwareType：非 MQTT 清空通道 */
   function changeSoftwareType(val: number) {
@@ -770,6 +798,11 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
         {!devEnvTest && <div className="flex items-end gap-2">
           <Form.Item name="subsystem_id" label="子系统" required className="mb-5 min-w-0 flex-1" rules={[{ required: true, message: '请选择子系统' }]}>
             <Select showSearch filterOption={false} loading={subsystemLoading} disabled={!relatedProjectId}
+              open={subsystemDropdownOpen}
+              onDropdownVisibleChange={open => {
+                setSubsystemDropdownOpen(open);
+                if (open && !subsystems.length && relatedProjectId) void searchSubsystems('');
+              }}
               placeholder={relatedProjectId ? '搜索并选择关联该项目的子系统' : '请先选择关联项目'}
               onSearch={search => { setSubsystemSearch(search); void searchSubsystems(search); }}
               onSelect={chooseSubsystem}
@@ -778,6 +811,18 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
                 if (subsystemCursor && !subsystemLoading && element.scrollTop + element.clientHeight >= element.scrollHeight - 12)
                   void searchSubsystems(subsystemSearch, subsystemCursor);
               }}
+              dropdownRender={menu => (
+                <>
+                  {menu}
+                  {relatedProjectId && <div className="p-1 pt-2">
+                    <Button type="text" block disabled={loading} className="text-primary"
+                      onMouseDown={event => event.preventDefault()}
+                      onClick={() => { void openSubsystemCreate(); }}>
+                      <Plus size={14} />创建子系统
+                    </Button>
+                  </div>}
+                </>
+              )}
               options={[
                 ...(restoredSubsystemOption && !subsystems.some(item => item.id === restoredSubsystemOption.value)
                   ? [restoredSubsystemOption] : []),
@@ -1073,6 +1118,17 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
         提交申请（将自动发起飞书审批）
       </Button>
       {creatingProject && <ProjectFormDialog open onOpenChange={open => setCreatingProject(open)} onSaved={projectCreated} />}
+      {creatingSubsystem && <SubsystemCreateDialog
+        key={`create-${creatingSubsystem.id}`}
+        open
+        initialProject={creatingSubsystem}
+        onOpenChange={open => { if (!open) setCreatingSubsystem(null); }}
+        onCreated={result => {
+          const record = result.record;
+          setSubsystems(previous => [record, ...previous.filter(item => item.id !== record.id)]);
+          applySubsystemRecord(record);
+        }}
+      />}
       {editingSubsystem && <SubsystemCreateDialog
         key={editingSubsystem.id}
         open
