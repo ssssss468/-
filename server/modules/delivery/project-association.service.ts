@@ -1227,6 +1227,12 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     if ((before.deliveryRevision ?? 0) !== body.data.revision) throw new ConflictException('工单已更新，请刷新');
     const permission = await this.changePermission(before, user, roles);
     if (!permission.permitted) throw new ForbiddenException(permission.reason || '无项目变更权限');
+    const beforeValues = readDeliveryFieldValues(before.deliveryFields);
+    const operatorChanged = body.data.operatorInfo !== undefined &&
+      body.data.operatorInfo.trim() !== beforeValues.operatorInfo;
+    if (operatorChanged && !await this.canEditOperator(before, user,
+      roles.some(role => ['aiservice_admin', 'delivery_manager'].includes(role))))
+      throw new ForbiddenException('无权修改运营/使用方');
     const [project] = await this.base.batchGet('projects', [body.data.projectRecordId]);
     const projectName = text(project?.fields['项目名称']);
     if (!project || !projectName) throw new BadRequestException('项目档案不存在，请重新选择');
@@ -1284,6 +1290,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
         ? { longitude: addressInfo.longitude, latitude: addressInfo.latitude } : {};
       const nextValues = {
         ...values,
+        ...(body.data.operatorInfo !== undefined ? { operatorInfo: body.data.operatorInfo } : {}),
         province: text(project.fields['省']) || values.province,
         city: text(project.fields['市']) || values.city,
         district: text(project.fields['区／县']) || values.district,
@@ -1368,6 +1375,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       result = { success: true, projectId, revision: body.data.revision + 1 };
     });
     if (selectedSubsystems === undefined) await this.subsystems?.autoAssociateProjectSubsystems(id, user);
+    if (operatorChanged && body.data.operatorInfo)
+      await this.syncContactParty(beforeValues.parkingContactId, body.data.operatorInfo);
     await this.readiness?.reconcileTicket(id);
     await this.debugNotifications.notifyProjectChanged(id, user, {
       changeSequence,

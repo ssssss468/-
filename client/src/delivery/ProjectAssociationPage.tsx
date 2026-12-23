@@ -80,8 +80,6 @@ export default function ProjectAssociationPage() {
     [message, setMessage] = useState('');
   const [operatorInput, setOperatorInput] = useState('');
   const [operatorTouched, setOperatorTouched] = useState(false);
-  const [operatorSaving, setOperatorSaving] = useState(false);
-  const [operatorError, setOperatorError] = useState('');
   const [ticketInfoOpen, setTicketInfoOpen] = useState(false);
   const sending = useRef(false);
   const chosen = useRef(false);
@@ -99,7 +97,6 @@ export default function ProjectAssociationPage() {
     setCreating(null);
     setOperatorInput('');
     setOperatorTouched(false);
-    setOperatorError('');
     setSubsystemSelection({
       ids: [], dirty: false, candidateCount: 0, loading: false,
       channelCount: '', channelCountValid: true, channelCountRequired: false,
@@ -282,37 +279,14 @@ export default function ProjectAssociationPage() {
   const subsystemLoading = subsystemEditable && subsystemSelection.loading;
   const subsystemCountInvalid = subsystemEditable && subsystemSelection.ids.length > 0 &&
     (!subsystemSelection.channelCountValid || !subsystemSelection.parkingSpaceCountValid);
+  const operatorPending = canEditOperator && operatorDirty;
+  const operatorInvalid = operatorPending && !operatorValid;
 
-  const saveOperator = async () => {
-    if (!q.data || !canEditOperator || operatorSaving || sending.current) return;
-    sending.current = true;
-    setOperatorSaving(true);
-    setOperatorError('');
-    setMessage('');
-    try {
-      await http.put(`${api}/${id}/operator-info`, {
-        revision: q.data.revision,
-        operatorInfo: trimmedOperator,
-      });
-      setMessage('运营/使用方已保存');
-      await refreshAssociation();
-    } catch (error) {
-      const status = (error as { response?: { status?: number } }).response?.status;
-      if (status === 409) {
-        await refreshAssociation();
-        setOperatorError('工单已更新，本次未保存。已保留你的修改，请核对最新资料后再保存。');
-      } else {
-        setOperatorError(getApiErrorMessage(error, '运营/使用方保存失败，请重试'));
-      }
-    } finally {
-      sending.current = false;
-      setOperatorSaving(false);
-    }
-  };
   const changeProject = async () => {
     if (!q.data || busy || sending.current || creating !== null || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid) return;
     if (!sameProject && !choice?.id) return;
-    if (sameProject && (!subsystemSelection.dirty || !subsystemSelection.ids.length)) return;
+    if (operatorPending && !operatorValid) return;
+    if (sameProject && (!subsystemSelection.dirty || !subsystemSelection.ids.length) && !operatorPending) return;
     sending.current = true;
     setBusy(true);
     setMessage('');
@@ -326,16 +300,29 @@ export default function ProjectAssociationPage() {
           ? null : Number(subsystemSelection.parkingSpaceCount),
       }] : [];
       if (sameProject) {
-        await http.put(`/api/delivery-migrated/delivery/tickets/${id}/subsystem-association`, {
-          revision: q.data.revision,
-          subsystemIds: selectedSubsystemIds ?? [],
-          counts: selectedCounts,
-        });
-        setMessage('子系统关联已保存，工单资料已同步');
+        let revision = q.data.revision;
+        if (operatorPending) {
+          const response = await http.put<{ revision?: number }>(`${api}/${id}/operator-info`, {
+            revision,
+            operatorInfo: trimmedOperator,
+          });
+          revision = typeof response.data?.revision === 'number' ? response.data.revision : revision + 1;
+        }
+        if (subsystemSelection.dirty && selectedSubsystemIds?.length) {
+          await http.put(`/api/delivery-migrated/delivery/tickets/${id}/subsystem-association`, {
+            revision,
+            subsystemIds: selectedSubsystemIds,
+            counts: selectedCounts,
+          });
+        }
+        setMessage(operatorPending && subsystemSelection.dirty
+          ? '运营/使用方与子系统关联已保存'
+          : operatorPending ? '运营/使用方已保存' : '子系统关联已保存，工单资料已同步');
       } else {
         await http.post(api + '/' + id + '/change', {
           projectRecordId: choice.id,
           revision: q.data.revision,
+          ...(operatorPending ? { operatorInfo: trimmedOperator } : {}),
           ...(selectedSubsystemIds !== undefined ? {
             subsystemIds: selectedSubsystemIds,
             counts: selectedCounts,
@@ -589,36 +576,19 @@ export default function ProjectAssociationPage() {
                     ariaLabel="运营/使用方"
                     placeholder="请选择运营/使用方"
                     value={operatorInput}
-                    disabled={operatorSaving || busy || creating !== null}
+                    disabled={busy || creating !== null}
                     onSelect={(item) => {
                       setOperatorInput(item.name);
                       setOperatorTouched(true);
-                      setOperatorError('');
                     }}
                   />
                     {q.data.canComplete && operatorRequired && !operatorValid && (
                       <p className="text-destructive">请填写运营/使用方。</p>
                     )}
-                    {canEditOperator && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="min-h-11"
-                        disabled={!operatorDirty || !operatorValid || operatorSaving || busy || creating !== null}
-                        onClick={() => void saveOperator()}
-                      >
-                        {operatorSaving ? '正在保存…' : '保存运营/使用方'}
-                      </Button>
-                    )}
                 </>
                 {externalDebugProviderMode && (
                   <p className="text-muted-foreground">
                     当前调试服务商来自外部施工管理系统，由项目经理代为填写运营/使用方。
-                  </p>
-                )}
-                {operatorError && (
-                  <p id="association-operator-error" role="alert" className="text-destructive">
-                    {operatorError}
                   </p>
                 )}
                 </div>
@@ -663,7 +633,7 @@ export default function ProjectAssociationPage() {
                 <Button
                   className="h-auto min-h-11 whitespace-normal sm:min-h-9"
                   disabled={changeMode
-                    ? !subsystemChanged || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid || (!sameProject && !choice?.id) || busy || creating !== null
+                    ? !(subsystemChanged || operatorPending) || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid || (!sameProject && !choice?.id) || operatorInvalid || busy || creating !== null
                     : !choice || (operatorRequired && !operatorValid) || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid || busy || creating !== null}
                   onClick={() => void submitAssociation()}
                 >
@@ -677,11 +647,8 @@ export default function ProjectAssociationPage() {
                 {subsystemCountInvalid && (
                   <p role="alert" className="text-sm text-amber-700">请核对所选子系统的车位数（1–1000000）与通道数（1–1000）。</p>
                 )}
-                {changeMode && sameProject && !subsystemSelection.dirty && (
+                {changeMode && sameProject && !subsystemSelection.dirty && !operatorPending && (
                   <p className="text-sm text-muted-foreground">选择其他项目或调整关联子系统后提交。</p>
-                )}
-                {canEditOperator && operatorDirty && (
-                  <p role="alert" className="text-sm text-amber-700">运营/使用方有未保存修改，请先点击「保存运营/使用方」。</p>
                 )}
                 <p role="status" className="text-sm text-muted-foreground">
                   {message}
