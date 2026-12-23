@@ -8,7 +8,7 @@ import { AcceptanceExecutionService } from './acceptance-execution.service';
 import { BriefingService } from './briefing.service';
 import { DebuggingExecutionService } from './debugging-execution.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
-import { mobileWorkInfo, mobileWorkStaffIds } from './mobile-work.info';
+import { mobileWorkInfo, mobileWorkStaffIds, restrictMobileWorkInfoForExternal } from './mobile-work.info';
 import { mobileTasks } from './mobile-work.tasks';
 import { completedAssistTickets } from './mobile-work.assist';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
@@ -242,11 +242,14 @@ export class MobileWorkController {
       tasks,
       viewOnly,
       availableActions,
-      info: mobileWorkInfo(row, doc, staffNames, {
-        debugging,
-        canViewAcceptanceFiles: tasks.some(({ id }) => id === 'acceptance'),
-        surveyApproval,
-      }),
+      info: (() => {
+        const info = mobileWorkInfo(row, doc, staffNames, {
+          debugging,
+          canViewAcceptanceFiles: tasks.some(({ id }) => id === 'acceptance'),
+          surveyApproval,
+        });
+        return internal ? info : restrictMobileWorkInfoForExternal(info);
+      })(),
       context: {
         id: row.id,
         ticketNo: row.ticketNo,

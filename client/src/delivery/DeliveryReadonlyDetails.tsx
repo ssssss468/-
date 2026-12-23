@@ -27,8 +27,8 @@ function SubsystemReadonlyCard({ subsystem }: { subsystem: DeliveryDetailSubsyst
 }
 
 /** Rendering only. Each caller must keep its own authorized read endpoint. */
-export default function DeliveryReadonlyDetails({ details, hideKeys = [], hideEmptyKeys = [], afterBasicInfo, allowProjectNavigation = false, projectAction, documentsAction }: {
-  details: Details; hideKeys?: string[]; hideEmptyKeys?: string[]; afterBasicInfo?: ReactNode; allowProjectNavigation?: boolean; projectAction?: ReactNode; documentsAction?: ReactNode;
+export default function DeliveryReadonlyDetails({ details, hideKeys = [], hideEmptyKeys = [], afterBasicInfo, allowProjectNavigation = false, projectAction, documentsAction, hideMaterials = false }: {
+  details: Details; hideKeys?: string[]; hideEmptyKeys?: string[]; afterBasicInfo?: ReactNode; allowProjectNavigation?: boolean; projectAction?: ReactNode; documentsAction?: ReactNode; hideMaterials?: boolean;
 }) {
   const values = new Map(details.sections.flatMap(section => section.fields.map(field => [field.key, field.value] as const)));
   const requirements = {
@@ -65,7 +65,7 @@ export default function DeliveryReadonlyDetails({ details, hideKeys = [], hideEm
         </dl>
       </section>{section.key === 'base' && afterBasicInfo}</Fragment>;
     })}
-    <section className="min-w-0 space-y-3 rounded-xl border bg-background p-4 sm:p-5" data-detail-section="materials">
+    {!hideMaterials && <section className="min-w-0 space-y-3 rounded-xl border bg-background p-4 sm:p-5" data-detail-section="materials">
       <h3 className="text-sm font-semibold">物料清单</h3>
       {details.materialRows.length ? <div className="overflow-x-auto"><table className="w-full table-fixed text-left text-sm">
         <thead><tr><th className="w-24 p-2 font-medium">产品类型</th><th className="w-40 p-2 font-medium">物料编码</th><th className="p-2 font-medium">物料名称</th><th className="w-32 p-2 font-medium">规格型号</th><th className="w-20 p-2 font-medium">销售数量</th></tr></thead>
@@ -77,6 +77,6 @@ export default function DeliveryReadonlyDetails({ details, hideKeys = [], hideEm
           <td className="whitespace-pre-wrap break-words p-2 [overflow-wrap:anywhere]">{row.quantity === null || row.quantity === undefined ? '—' : row.quantity}</td>
         </tr>)}</tbody>
       </table></div> : <p className="text-sm text-muted-foreground">—</p>}
-    </section>
+    </section>}
   </div>;
 }

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { briefingFile } from '../../../../BriefingFile';
 import { resolveConstructionBriefingFiles, resolveDebugBriefingFiles } from '@shared/delivery-source/delivery-fields';
 import { DELIVERY_NODE_LABELS, getTicketStatusLabel, type DeliveryNode } from '@shared/delivery-source/api.interface';
-import type { MobileWorkInfo } from '@shared/delivery-source/mobile-work-info';
+import { isExternalWorkDetailField, type MobileWorkInfo } from '@shared/delivery-source/mobile-work-info';
 import { isDeliveryFieldVisible } from '@shared/delivery-source/requirement-visibility';
 import { TicketAttachment } from '../../ticket-detail/TicketAttachment';
 import { detailDate as formatDateTime } from '@shared/delivery-source/readonly-details';
@@ -86,8 +86,10 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
     '销售合同', '合同名称', '销售员',
     '施工服务商', '施工队', '施工服务商联系方式', '调试服务商', '调试队', '调试服务商联系方式', '协助调试服务商', '施工清单', '施工交底资料', '调试交底资料', '关联子系统',
   ]);
+  const externalRestricted = !!info?.externalRestricted;
   const displayedRows = rows.filter(([label, value]) =>
     isDeliveryFieldVisible(label, info ?? {}) &&
+    !(externalRestricted && !isExternalWorkDetailField(label)) &&
     !(compact && summaryFields.has(label)) &&
     !(optionalFields.has(label) && (value === null || value === undefined || value === '')),
   );
@@ -96,12 +98,12 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
       {!compact && <h2 className="font-semibold">工单详情</h2>}
       {info?.readonlyDetails ? (
         <div className="space-y-3">
-          <DeliveryReadonlyDetails details={info.readonlyDetails} hideKeys={[
+          <DeliveryReadonlyDetails details={info.readonlyDetails} hideMaterials={externalRestricted} hideKeys={[
             ...(compact ? ['ticketNo', 'projectName', 'serviceAddress', 'plannedConstructionStart'] : []),
             ...(info.debugExternal ? ['subsystems'] : []),
           ]}
             hideEmptyKeys={['contractNo', 'contractName', 'salesName', 'operatorInfo', 'serviceLevel', 'createdAt', 'plannedConstructionStart', 'plannedConstructionEnd', 'constructionStaffName', 'constructionTeamName', 'constructionContactPhone', 'debugStaffName', 'debugTeamName', 'debugContactPhone', 'assistDebugStaffName', 'constructionChecklist', 'constructionBriefing', 'debugBriefing', 'subsystems']} />
-          {allowProjectAction && !compact && (
+          {allowProjectAction && !compact && !externalRestricted && (
             <nav aria-label="项目关联操作" className="border-t pt-3">
               <Link className="text-primary underline" to={`/delivery/associate/${work.id}`}>
                 {work.projectName ? '变更项目' : '关联项目'}
@@ -118,11 +120,11 @@ export default function WorkInfoDetails({ work, compact = false, showRecords = t
           </div>
         ))}
       </dl>}
-      {!info?.readonlyDetails && !!info?.materialRows?.length && <section className="space-y-2 border-t pt-4" aria-label="物料清单">
+      {!info?.readonlyDetails && !externalRestricted && !!info?.materialRows?.length && <section className="space-y-2 border-t pt-4" aria-label="物料清单">
         <h3 className="font-medium">物料清单</h3>
         {info.materialRows.map((row, index) => <div key={index} className="whitespace-pre-wrap break-words text-sm">{row.productType || '—'}　{row.serviceMaterialCode || '—'}　{row.materialList || '—'}　{row.specification || '—'}{row.quantity === null || row.quantity === undefined ? '' : `　数量 ${row.quantity}`}</div>)}
       </section>}
-      {showRecords && <WorkSubmissionRecords info={info} />}
+      {showRecords && !externalRestricted && <WorkSubmissionRecords info={info} />}
     </section>
   );
 }
