@@ -156,3 +156,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-23 补充：交付工单列表新增施工/调试/验收三个独立节点状态筛选（`constructionStatus`/`debuggingStatus`/`acceptanceStatus`），按后端 `deliveryNodeStatuses` 投影后的节点状态码过滤，可与当前节点、当前节点状态条件组合；保留原「当前节点 / 当前节点状态」筛选。
 
 2026-12-23 补充：调试任务【签到】节点强制先出发打卡再到场打卡：后端 `sign` 无 `pendingDeparture` 时拒绝并提示「请先完成出发打卡，再到场打卡」；H5/PC 共用的 `DebuggingExecutionPanel` 未出发时禁用到场打卡并展示提示。
+
+2026-12-23 补充：未发起软件授权申请时不显示调试节点「待审批及编码回填」，保持待关联子系统并提示「请先发起软件授权」；检测到对应软件授权申请后，未审批通过或未完成正式 ParkCode 回填才显示待审批及编码回填。

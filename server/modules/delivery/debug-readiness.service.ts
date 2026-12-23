@@ -182,11 +182,12 @@ export class DebugReadinessService implements OnModuleInit, OnModuleDestroy {
       const targets: DebugReadiness['targets'] = [];
       for (const id of selected) {
         let reason = '';
+        const application = applications.find(item => references(item.applyPayload).includes(id));
         if (!id.startsWith('base:')) reason = '历史子系统缺少正式审批回填依据';
+        else if (!application) reason = '请先发起软件授权';
         const target = formal.find(item => 'base:' + item.record_id === id);
         const official = target ? text(target.fields['业务系统parkcode']).trim() : '';
         if (!reason && (!target || !official)) reason = '正式ParkCode尚未回填';
-        const application = applications.find(item => references(item.applyPayload).includes(id));
         const payload = object(application?.applyPayload), backfill = object(payload.parkcode_backfill);
         if (!reason && (!application || application.feishuStatus !== 'APPROVED' || application.applyStatus === 6))
           reason = '等待当前软件授权审批通过';
@@ -212,8 +213,11 @@ export class DebugReadinessService implements OnModuleInit, OnModuleDestroy {
         targets.push({ id, ready: !reason, reason });
       }
       const missing = targets.filter(item => !item.ready);
+      const initiated = selected.some(id =>
+        applications.some(item => references(item.applyPayload).includes(id)),
+      );
       views.set(row.id, missing.length
-        ? result(false, 'pending_debug_approval', missing.map(item => {
+        ? result(false, initiated ? 'pending_debug_approval' : 'pending_subsystem', missing.map(item => {
           const formalTarget = formal.find(target => 'base:' + target.record_id === item.id);
           const label = formalTarget ? (text(formalTarget.fields['子系统名称']).trim() || text(formalTarget.fields['业务系统名称']).trim()) : '';
           return `${label || `关联子系统第${selected.indexOf(item.id) + 1}项`}：${item.reason}`;
