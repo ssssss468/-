@@ -199,7 +199,7 @@ export default function ProjectAssociationPage() {
       }] : [];
       await http.post(api + '/' + id + '/complete', {
         projectRecordId: choice.id,
-        operatorInfo: operatorRequired ? trimmedOperator : '',
+        operatorInfo: operatorRequired ? effectiveOperator : '',
         revision: q.data.revision,
         ...(selectedSubsystemIds !== undefined ? {
           subsystemIds: selectedSubsystemIds,
@@ -253,13 +253,14 @@ export default function ProjectAssociationPage() {
   });
   const savedOperator = (q.data?.operatorInfo ?? detail.data?.operatorInfo ?? '').trim();
   const trimmedOperator = operatorInput.trim();
-  const operatorValid = trimmedOperator.length >= 1 && trimmedOperator.length <= 2000;
+  const effectiveOperator = trimmedOperator || savedOperator;
+  const operatorValid = effectiveOperator.length >= 1 && effectiveOperator.length <= 2000;
   const operatorDirty = operatorTouched && trimmedOperator !== savedOperator;
   const canEditOperator = q.data?.canEditOperator === true;
   const externalDebugProviderMode = q.data?.externalDebugProviderMode === true;
   const operatorRequired = q.data?.operatorRequired === true;
   const operatorEditable = (q.data?.canComplete === true && operatorRequired) || canEditOperator;
-  const showOperatorField = operatorEditable;
+  const showOperatorField = operatorEditable && !savedOperator;
   const hasProject = !!(q.data?.projectId || q.data?.projectName || q.data?.projectRecordId);
   const changeMode = !!(q.data?.projectId || q.data?.projectName);
   const changeEditable = changeMode && q.data?.canChange === true;

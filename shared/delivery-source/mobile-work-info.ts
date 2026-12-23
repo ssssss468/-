@@ -23,8 +23,20 @@ export interface MobileWorkSubsystem {
   systemSoftware: string;
 }
 
+/** 外部施工/调试人员在 H5 工单详情可看到的字段（按需施工/调试动态展示）。 */
+export const EXTERNAL_WORK_DETAIL_FIELD_LABELS: readonly string[] = [
+  '销售员', '销售员联系方式', '预期施工开始时间', '预期施工结束时间',
+  '施工交底资料', '施工清单', '合同名称', '调试交底资料',
+  '运营/使用方', '现场联系人', '现场联系人联系方式', '服务地址',
+];
+
+export const isExternalWorkDetailField = (label: string): boolean =>
+  EXTERNAL_WORK_DETAIL_FIELD_LABELS.includes(label);
+
 /** Read-only operational information for staff assigned to this work order. */
 export interface MobileWorkInfo {
+  /** 外部人员视图：服务端已裁剪字段，前端仅展示白名单字段。 */
+  externalRestricted?: boolean;
   /** Complete current details from the caller's existing authorized fields read. */
   readonlyDetails?: DeliveryReadonlyDetails;
   contractNo?: string | null;

@@ -1023,9 +1023,11 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       throw new ConflictException('工单已更新，请刷新');
     const needsDirectDebugging = !pending.needConstruction && pending.dispatchMode !== 'none';
     const operatorRequired = pending.dispatchMode !== 'none';
-    if (operatorRequired && !p.data.operatorInfo?.trim())
-      throw new BadRequestException('请填写运营/使用方');
     const pendingValues = readDeliveryFieldValues(pending.deliveryFields);
+    const submittedOperator = p.data.operatorInfo?.trim() ?? '';
+    const effectiveOperator = submittedOperator || (pendingValues.operatorInfo ?? '').trim();
+    if (operatorRequired && !effectiveOperator)
+      throw new BadRequestException('请填写运营/使用方');
     const selectedSubsystems = p.data.subsystemIds;
     const selectedSubsystemCounts = selectedSubsystems?.length
       ? await this.subsystems?.validateProjectRecordSelection(
@@ -1103,7 +1105,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
           subsystemIds: selectedSubsystems,
           subsystemCounts: selectedSubsystemCounts,
         } : {}),
-        operatorInfo: operatorRequired ? p.data.operatorInfo!.trim() : '',
+        operatorInfo: operatorRequired ? (submittedOperator || (values.operatorInfo ?? '').trim()) : '',
       });
       const completeStaffIds = [...new Set([
         values.projectManagerStaffId, nextFields.projectManagerStaffId,
@@ -1198,8 +1200,8 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
     });
     if (selectedSubsystems === undefined)
       await this.subsystems?.autoAssociateProjectSubsystems(id, user);
-    if (operatorRequired && p.data.operatorInfo)
-      await this.syncContactParty(pendingValues.parkingContactId, p.data.operatorInfo);
+    if (operatorRequired && effectiveOperator)
+      await this.syncContactParty(pendingValues.parkingContactId, effectiveOperator);
     await this.debugNotifications.deliver(id);
     await this.managerNotifications.deliver(id);
     if (acceptancePlan) await this.acceptance.notify(id);

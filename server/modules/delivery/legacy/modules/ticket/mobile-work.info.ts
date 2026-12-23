@@ -9,8 +9,44 @@ import {
 import type { DebuggingState } from '@shared/delivery-source/debugging-execution';
 import { relatedSurveyApprovalDetail, relatedSurveyApprovalItems, type SurveyApprovalResult } from '@shared/delivery-source/survey-approvals';
 import type { DeliveryDetailField } from '@shared/delivery-source/readonly-details';
-import type { MobileWorkInfo, MobileWorkRecord } from '@shared/delivery-source/mobile-work-info';
+import { isExternalWorkDetailField, type MobileWorkInfo, type MobileWorkRecord } from '@shared/delivery-source/mobile-work-info';
 import type { TicketRow } from './ticket-support.service';
+
+/** 外部施工/调试人员只保留白名单字段，隐藏其余工单信息。 */
+export function restrictMobileWorkInfoForExternal(info: MobileWorkInfo): MobileWorkInfo {
+  const readonlyDetails = info.readonlyDetails ? {
+    ...info.readonlyDetails,
+    sections: info.readonlyDetails.sections
+      .map(section => ({
+        ...section,
+        fields: section.fields.filter(field => isExternalWorkDetailField(field.label)),
+      }))
+      .filter(section => section.fields.length > 0),
+    materialRows: [],
+  } : undefined;
+  return {
+    ...info,
+    externalRestricted: true,
+    readonlyDetails,
+    contractNo: null,
+    salesUserId: null,
+    materialRows: [],
+    longitude: null,
+    latitude: null,
+    projectManagerName: null,
+    serviceLevel: null,
+    constructionStaffName: null,
+    debugStaffName: null,
+    assistDebugStaffName: null,
+    constructionTeamName: null,
+    constructionContactPhone: null,
+    debugTeamName: null,
+    debugContactPhone: null,
+    subsystems: [],
+    subsystemDetails: [],
+    records: [],
+  };
+}
 
 export const debugRequirements: Record<string, string> = {
   none: '无需调试',
