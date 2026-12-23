@@ -1,6 +1,7 @@
 import { normalizeDebugMode } from '@shared/delivery-source/debug-mode';
 import { isParallelConstructionDebugging } from '@shared/delivery-source/debugging-execution';
 import { deliveryNodeStatuses, type DeliveryNodeStatus } from '@shared/delivery-source/node-status';
+import { contractDeliverySourceSchema } from '@shared/delivery-source/delivery-fields';
 import { mapConcurrent } from '../../../map-concurrent';
 import {Optional} from '@nestjs/common';
 import {DeliveryDirectoryService} from '../../../directory.service';
@@ -197,7 +198,8 @@ export class TicketSupportService {
     const delivery = rows.filter(row => row.ticketType === 'delivery');
     if (!delivery.length) return result;
     const ids = delivery.map(row => row.id);
-    const [snapshots, acceptanceJobs] = await Promise.all([
+    const contractIds = delivery.map(row => row.contractId).filter((id): id is string => !!id);
+    const [snapshots, acceptanceJobs, contractRows] = await Promise.all([
       this.db.select({ ticketId: ticketExecRecord.ticketId, payload: ticketExecRecord.executionPayload })
         .from(ticketExecRecord)
         .where(and(inArray(ticketExecRecord.ticketId, ids), eq(ticketExecRecord.procedureName, '调试执行快照')))
@@ -205,7 +207,13 @@ export class TicketSupportService {
       this.db.select({ paramKey: sysParam.paramKey, paramValue: sysParam.paramValue })
         .from(sysParam)
         .where(inArray(sysParam.paramKey, ids.map(id => 'delivery-acceptance-task:' + id))),
+      contractIds.length
+        ? this.db.select({ id: contract.id, deliverySource: contract.deliverySource })
+          .from(contract).where(inArray(contract.id, contractIds))
+        : Promise.resolve([] as { id: string; deliverySource: unknown }[]),
     ]);
+    const contractSources = new Map<string, unknown>();
+    for (const item of contractRows) contractSources.set(item.id, item.deliverySource);
     const debugSnapshots = new Map<string, Record<string, unknown>>();
     for (const snapshot of snapshots) {
       if (debugSnapshots.has(snapshot.ticketId)) continue;
@@ -214,6 +222,17 @@ export class TicketSupportService {
         debugSnapshots.set(snapshot.ticketId, payload.debugging as Record<string, unknown>);
       }
     }
+    const acceptanceRequirementFor = (row: TicketRow): string | null => {
+      const raw = (row.deliveryFields ?? {}) as { manualSource?: unknown };
+      if (raw.manualSource) {
+        const parsed = contractDeliverySourceSchema.safeParse(raw.manualSource);
+        if (parsed.success) return parsed.data.acceptanceRequirement;
+      }
+      const contractSource = row.contractId ? contractSources.get(row.contractId) : undefined;
+      if (!contractSource) return null;
+      const parsed = contractDeliverySourceSchema.safeParse(contractSource);
+      return parsed.success ? parsed.data.acceptanceRequirement : null;
+    };
     const acceptanceComplete = new Set<string>();
     for (const job of acceptanceJobs) {
       try {
@@ -248,6 +267,7 @@ export class TicketSupportService {
         debugging,
         debuggingReadiness: readiness ? { ready: readiness.ready, status: readiness.status } : null,
         acceptanceComplete: acceptanceComplete.has(row.id),
+        acceptanceRequirement: acceptanceRequirementFor(row),
       }));
     });
     return result;
