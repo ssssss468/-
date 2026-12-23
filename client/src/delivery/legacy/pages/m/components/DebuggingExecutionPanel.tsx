@@ -49,6 +49,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
  const cache=useQueryClient(),key=['debugging-execution',ticketId,readOnly?'manager':'worker',reviewSceneId,reviewAccess];
  const query=useQuery({queryKey:key,queryFn:async()=>(await http.get<DebuggingDocument>(endpoint??('/api/delivery-migrated/debugging/'+(readOnly?'manager/':'')+'tickets/'+ticketId))).data,retry:false,refetchOnWindowFocus:'always',refetchOnMount:'always',refetchInterval:reviewAccess?false:query=>{const d=query.state.data;return d?.canEdit===false||(d&&debuggingReadinessBlocked(d))||(d?.state.customerToken&&!d.state.customerAt)?10000:false;}});
  const [draft,setDraft]=useState<DebuggingDraft>({values:{},files:{}}),[dirty,setDirty]=useState(false),[step,setStep]=useState('service'),[task,setTask]=useState<DebuggingTask>('inspection'),[busy,setBusy]=useState(false),[qr,setQr]=useState(''),[note,setNote]=useState('');
+ const [punchingAction,setPunchingAction]=useState<'depart'|'sign'|'checkout'|'return'|null>(null);
+ const [reloading,setReloading]=useState(false);
  const [summary,setSummary]=useState('');
  const [receiptErrors,setReceiptErrors]=useState<Array<{key:string;task?:DebuggingTask;label:string;errors:string[]}>>([]);
  const [projectDevices,setProjectDevices]=useState<Array<{id:string;sn:string;name:string;model:string|null;partsBom:string|null;projectName:string|null}>>([]);
@@ -64,7 +66,10 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
  const checkoutRevision=useRef<number|null>(null);
  const [checkoutError,setCheckoutError]=useState('');
  const [checkoutOpen,setCheckoutOpen]=useState(false),[checkoutFile,setCheckoutFile]=useState<File|null>(null);
+ const [highlightNode,setHighlightNode]=useState<string|null>(null);
  const stepNav=useRef<HTMLElement>(null);
+ const highlightTimer=useRef<number|null>(null);
+ const autoJumpRef=useRef(false);
  const initializedTicket=useRef(''),currentNodeRef=useRef('appointment'),completionRef=useRef<Record<string,boolean>|null>(null);
  const doc=query.data,state=doc?.state,active=state?.visits.at(-1);
  const revisionRef=useRef(0);revisionRef.current=doc?.revision??revisionRef.current;
@@ -75,11 +80,18 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
  const returnedAt=active?pointTime(active,'returned'):null;
  const requiresDebugging=normalizeDebugMode(doc?.fields.debugMode)==='onsite';
  currentNodeRef.current=step==='service'?task:step;
+ function pulseNode(id:string){
+  setHighlightNode(id);
+  if(highlightTimer.current)window.clearTimeout(highlightTimer.current);
+  highlightTimer.current=window.setTimeout(()=>setHighlightNode(null),2000);
+ }
+ useEffect(()=>()=>{if(highlightTimer.current)window.clearTimeout(highlightTimer.current);},[]);
  useEffect(()=>{
   const nav=stepNav.current,selected=nav?.querySelector<HTMLElement>('[aria-current="step"]');
   if(!nav||!selected)return;
   const navRect=nav.getBoundingClientRect(),selectedRect=selected.getBoundingClientRect();
   nav.scrollLeft+=selectedRect.left-navRect.left-(nav.clientWidth-selected.clientWidth)/2;
+  if(autoJumpRef.current){autoJumpRef.current=false;nav.scrollIntoView({behavior:'smooth',block:'start'});}
  },[step,task,doc?.fields.debugMode]);
  useEffect(()=>{if(doc&&!dirty)setDraft(doc.state.draft);},[doc,dirty]);
  useEffect(()=>{
@@ -107,7 +119,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
   const node=nodes[index];
   if(previous[node.id]===false&&current[node.id]){
    const next=nodes[index+1];
-   if(next){if(next.task){setStep('service');setTask(next.task);}else setStep(next.id);}
+   if(next){autoJumpRef.current=true;pulseNode(next.id);if(next.task){setStep('service');setTask(next.task);}else setStep(next.id);}
   }
  },[doc,draft,dirty,requiresDebugging]);
  useEffect(()=>{let live=true;if(!doc?.fields.projectId){setProjectDevices([]);return;}void http.get<typeof projectDevices>(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices`).then(response=>{if(live)setProjectDevices(response.data);}).catch(()=>{if(live)setProjectDevices([]);});return()=>{live=false;};},[ticketId,doc?.fields.projectId,doc?.revision]);
@@ -168,7 +180,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
  },[doc,state,reviewAccess,mutation.isPending]);
  useExecutionGuard(!!summary || dirty, busy || mutation.isPending, onGuardChange);
  if(query.isLoading)return <p>正在读取调试资料…</p>;
- if(!doc||!state)return <div className="rounded-xl border p-4"><p>{getErrorMessage(query.error,'调试资料读取失败')}</p><Button onClick={()=>void query.refetch()}>重试</Button></div>;
+ if(!doc||!state)return <div className="rounded-xl border p-4"><p>{getErrorMessage(query.error,'调试资料读取失败')}</p><Button disabled={query.isFetching} onClick={()=>void query.refetch()}>{query.isFetching?'正在重试…':'重试'}</Button></div>;
  if(!requiresDebugging)return <section className="space-y-3 rounded-xl border bg-background p-4"><h3 className="font-semibold">调试执行情况</h3><p>{normalizeDebugMode(doc.fields.debugMode)==='none'?'本工单无需调试，调试任务已跳过。':'调试要求未确认，当前不可办理。'}</p></section>;
  const editable=!readOnly&&doc.canEdit&&!['closed','cancelled'].includes(doc.status);
  const readinessBlocked = debuggingReadinessBlocked(doc);
@@ -320,13 +332,13 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
  };
  const punch=async(action:'depart'|'sign'|'checkout'|'return')=>{
   if(processing||sending.current)return;
-  setLocationError(null);setBusy(true);sending.current=true;
+  setLocationError(null);setPunchingAction(action);setBusy(true);sending.current=true;
   try{
    if(autoSave)await auto.flush();
    const {longitude,latitude}=await (action==='sign'||action==='checkout'||action==='return'?currentLocation():locateForCheckin());
    await mutation.mutateAsync({action,revision:revisionRef.current,longitude,latitude,...(action==='return'||action==='checkout'?{visitId:visitIdAt(state,state.visits.length-1)}:{})});
   }catch(error){setLocationError({action,message:getErrorMessage(error,error instanceof Error?error.message:'定位失败，请重试')});}
-  finally{setBusy(false);sending.current=false;}
+  finally{setPunchingAction(null);setBusy(false);sending.current=false;}
  };
  const correctPunch=async(point:'departure'|'arrival'|'checkout'|'returned',visitIndex:number,recordedAt:string,value:{actualAt:string;longitude:number;latitude:number;address:string})=>{
   if(autoSave)await auto.flush();
@@ -343,7 +355,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
      history={visit.arrivalHistory} address={visit.address} />;
  };
  const progressNodes=progressNodesFor(requiresDebugging);
- const managerReview=readOnly&&!reviewAccess&&doc.debuggingStatus==='pending_internal_acceptance'&&<div className="space-y-2"><Textarea aria-label="审核意见或退回原因" value={note} onChange={e=>setNote(e.target.value)}/><Button disabled={mutation.isPending} onClick={()=>command({action:'review',approve:true,note})}>审核通过</Button><Button variant="outline" disabled={mutation.isPending||!note.trim()} onClick={()=>command({action:'review',approve:false,note})}>退回整改</Button></div>;
+ const managerReview=readOnly&&!reviewAccess&&doc.debuggingStatus==='pending_internal_acceptance'&&<div className="space-y-2"><Textarea aria-label="审核意见或退回原因" value={note} onChange={e=>setNote(e.target.value)}/><Button disabled={mutation.isPending} onClick={()=>command({action:'review',approve:true,note})}>{mutation.isPending?'处理中…':'审核通过'}</Button><Button variant="outline" disabled={mutation.isPending||!note.trim()} onClick={()=>command({action:'review',approve:false,note})}>{mutation.isPending?'处理中…':'退回整改'}</Button></div>;
  return <section className="min-w-0 space-y-4 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
   <h3 className="font-semibold">调试执行情况</h3>
   {state.receiptAt ? <p className="text-sm text-emerald-700">调试回单已提交</p> :
@@ -367,14 +379,14 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
    {preservedTemplateFiles.map(file=><div key={file.filePath} className="py-1"><TicketAttachment name={file.name} url={file.url}/></div>)}
   </details>}
   {dirty&&<p role="status" className="text-sm text-amber-700">{autoSave ? '修改待自动保存' : '当前修改尚未保存。'}</p>}
-  <nav ref={stepNav} aria-label="服务进度，可左右滑动" className="work-steps debugging-steps grid grid-cols-4 gap-1 pb-1">
+  <nav ref={stepNav} aria-label="服务进度，可左右滑动" className="work-steps debugging-steps grid scroll-mt-16 grid-cols-4 gap-1 pb-1">
    {progressNodes.map((node,index)=>{
     const current=step==='service'?task:step;
     const selected=current===node.id;
     const completed=debuggingNodeComplete(doc,draft,node.id);
-    return <Button key={node.id} variant="ghost" aria-current={selected?'step':undefined}
+    return <Button key={node.id} variant="ghost" aria-current={selected?'step':undefined} data-highlighted={highlightNode===node.id?'true':undefined}
      disabled={processing} className="flex h-auto min-h-24 min-w-0 flex-col gap-1 whitespace-normal px-1 py-2 text-xs"
-     onClick={()=>{if(node.task)goToTask(node.task);else setStep(node.id);}}>
+     onClick={()=>{if(highlightTimer.current){window.clearTimeout(highlightTimer.current);highlightTimer.current=null;}setHighlightNode(null);if(node.task)goToTask(node.task);else setStep(node.id);}}>
      <span className={'step-index flex size-7 items-center justify-center rounded-full text-sm '+(selected?'bg-primary text-primary-foreground':completed?'bg-emerald-100 text-emerald-700':'bg-muted text-muted-foreground')}>{completed?'✓':index+1}</span>
      <span className={'node-label ' + (selected?'text-primary':'text-muted-foreground')}>{node.label}</span>
      <NodeCompletionStatus complete={completed} />
@@ -413,6 +425,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
           longitude={departure?.longitude}
           latitude={departure?.latitude}
           disabled={processing || !editable || !!state.receiptAt || (!departure && !canDepart)}
+          loading={punchingAction === 'depart'}
           onPunch={() => void punch('depart')}
           onCorrect={value => correctPunch('departure', state.pendingDeparture ? state.visits.length : state.visits.length - 1, departure!.at, value)}
         />
@@ -423,6 +436,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
           longitude={arrivalPunch?.longitude}
           latitude={arrivalPunch?.latitude}
           disabled={processing || !editable || !!state.receiptAt || (!arrivalPunch && !canArrive)}
+          loading={punchingAction === 'sign'}
           onPunch={() => void punch('sign')}
           onCorrect={value => correctPunch('arrival', state.visits.length - 1, arrivalPunch!.at, value)}
         />
@@ -447,6 +461,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
        longitude={active?.checkout?.longitude}
        latitude={active?.checkout?.latitude}
        disabled={processing || !canPunchExit || active?.makeups?.some(entry=>entry.point==='checkout')}
+       loading={punchingAction === 'checkout'}
        onPunch={() => void punch('checkout')}
        onCorrect={value => correctPunch('checkout', state.visits.length - 1, checkoutAt!, value)}
      />
@@ -457,13 +472,14 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
        longitude={active?.returned?.longitude}
        latitude={active?.returned?.latitude}
        disabled={processing || !canPunchExit || !checkoutAt || active?.makeups?.some(entry=>entry.point==='returned')}
+       loading={punchingAction === 'return'}
        onPunch={() => void punch('return')}
        onCorrect={value => correctPunch('returned', state.visits.length - 1, returnedAt!, value)}
      />
      {canPunchExit && !returnedAt && relocateControl}
      {canPunchExit && !checkoutAt && <p className="text-sm text-muted-foreground">签退后即可打卡回到驻点。</p>}
-     {locationError?.action==='checkout'&&<p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive"><span>{locationError.message}</span><Button variant="outline" onClick={()=>void punch('checkout')}>重新定位</Button></p>}
-     {locationError?.action==='return'&&<p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive"><span>{locationError.message}</span><Button variant="outline" onClick={()=>void punch('return')}>重新定位</Button></p>}
+     {locationError?.action==='checkout'&&<p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive"><span>{locationError.message}</span><Button variant="outline" disabled={processing} onClick={()=>void punch('checkout')}>{punchingAction==='checkout'?'正在处理…':'重新定位'}</Button></p>}
+     {locationError?.action==='return'&&<p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive"><span>{locationError.message}</span><Button variant="outline" disabled={processing} onClick={()=>void punch('return')}>{punchingAction==='return'?'正在处理…':'重新定位'}</Button></p>}
     </div>
    ):step==='service'?<>
 
@@ -480,7 +496,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
         : doc.inspectionContext?.checklistStatus==='missing'
          ? '工单未配置施工清单'
          : '施工清单读取失败，请刷新重试'}</p>}
-      {(!doc.inspectionContext||doc.inspectionContext.checklistStatus==='unavailable')&&<Button variant="outline" disabled={processing} onClick={()=>void query.refetch()}>重新读取清单</Button>}
+      {(!doc.inspectionContext||doc.inspectionContext.checklistStatus==='unavailable')&&<Button variant="outline" disabled={processing||query.isFetching} onClick={()=>void query.refetch()}>{query.isFetching?'正在读取…':'重新读取清单'}</Button>}
      </section>
      {(editable||currentPhotos.length>0||!confirmations.length)&&<section className="space-y-2 rounded-lg border p-3">
       <div className="flex justify-between text-sm"><span>施工确认表</span><span>本次 {currentPhotos.length} 张</span></div>
@@ -507,7 +523,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
     <section className="space-y-3 rounded-lg border p-3" aria-label="项目设备">
      <div className="flex items-center justify-between gap-2"><strong>项目设备 {projectDevices.length} 台</strong><span className="text-xs text-muted-foreground">绑定到当前关联项目</span></div>
      <div className="flex gap-2"><Button variant="outline" disabled={locked||!doc.fields.projectId||deviceBusy} onClick={()=>{setDeviceSn('');setDeviceDialog('scan');}}>整机扫码</Button><Button variant="outline" disabled={locked||!doc.fields.projectId||deviceBusy} onClick={()=>{setDeviceSn('');setDeviceDialog('manual');}}>手动录入</Button></div>
-     {!projectDevices.length?<p className="text-sm text-muted-foreground">尚未绑定项目设备</p>:<div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead><tr className="border-b"><th className="p-2">序号</th><th className="p-2">设备名称</th><th className="p-2">规格型号</th><th className="p-2">物料编码</th><th className="p-2">产品唯一编码</th><th className="p-2">所属项目</th><th className="p-2">操作</th></tr></thead><tbody>{projectDevices.map((item,index)=><tr key={item.id} className="border-b"><td className="p-2">{index+1}</td><td className="p-2">{item.name}</td><td className="p-2">{item.model||'—'}</td><td className="p-2">{item.partsBom||'—'}</td><td className="p-2">{item.sn}</td><td className="p-2">{item.projectName||'当前关联项目'}</td><td className="p-2"><Button variant="ghost" disabled={locked||deviceBusy} onClick={()=>void unbindProjectDevice(item.id)}>解绑</Button></td></tr>)}</tbody></table></div>}
+     {!projectDevices.length?<p className="text-sm text-muted-foreground">尚未绑定项目设备</p>:<div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead><tr className="border-b"><th className="p-2">序号</th><th className="p-2">设备名称</th><th className="p-2">规格型号</th><th className="p-2">物料编码</th><th className="p-2">产品唯一编码</th><th className="p-2">所属项目</th><th className="p-2">操作</th></tr></thead><tbody>{projectDevices.map((item,index)=><tr key={item.id} className="border-b"><td className="p-2">{index+1}</td><td className="p-2">{item.name}</td><td className="p-2">{item.model||'—'}</td><td className="p-2">{item.partsBom||'—'}</td><td className="p-2">{item.sn}</td><td className="p-2">{item.projectName||'当前关联项目'}</td><td className="p-2"><Button variant="ghost" disabled={locked||deviceBusy} onClick={()=>void unbindProjectDevice(item.id)}>{deviceBusy?'处理中…':'解绑'}</Button></td></tr>)}</tbody></table></div>}
     </section>
     {!doc.fields.subsystems.length&&<p className="text-sm">可先上传调试检查清单并保存进度，关联子系统后补充各系统调试资料。</p>}
     {files('debugInspection','调试检查清单',1)}
@@ -537,7 +553,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
      <p className="text-sm text-muted-foreground">客户可随时扫码填写评价信息并提交，无需等待调试回单。</p>
      {qr ? <CustomerEvaluationQr key={qr} src={qr} label="调试客户评价二维码"/> : <div className="space-y-2">
       <p className="text-sm text-muted-foreground">{mutation.isPending ? '二维码生成中…' : '客户评价二维码暂未取得。'}</p>
-      {!readOnly&&!reviewAccess&&<Button variant="outline" disabled={mutation.isPending} onClick={()=>mutation.mutate({action:'qr',revision:revisionRef.current})}>生成客户评价二维码</Button>}
+      {!readOnly&&!reviewAccess&&<Button variant="outline" disabled={mutation.isPending} onClick={()=>mutation.mutate({action:'qr',revision:revisionRef.current})}>{mutation.isPending?'生成中…':'生成客户评价二维码'}</Button>}
      </div>}
     </>}
    </div>}
@@ -549,7 +565,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
    <Button className="min-h-11 w-full" disabled={busy || mutation.isPending} onClick={submitReceipt}>{mutation.isPending && mutation.variables?.action==='receipt'?'正在提交…':'提交调试回单'}</Button>
   </div>}
   {checkoutError&&!checkoutOpen&&<p role="alert">{checkoutError}</p>}
-  {(stale||mutation.isError)&&editable&&<Button variant="outline" onClick={async()=>{const latest=await query.refetch();if(latest.data&&!latest.isError){editRevision.current=null;pendingSave.current=null;setDraft(latest.data.state.draft);setDirty(false);mutation.reset();}}}>重新载入已保存资料</Button>}
+  {(stale||mutation.isError)&&editable&&<Button variant="outline" disabled={reloading} onClick={async()=>{setReloading(true);try{const latest=await query.refetch();if(latest.data&&!latest.isError){editRevision.current=null;pendingSave.current=null;setDraft(latest.data.state.draft);setDirty(false);mutation.reset();}}finally{setReloading(false);}}}>{reloading?'正在重新载入…':'重新载入已保存资料'}</Button>}
   {editable && <ExecutionSaveBar
    ariaLabel="调试全局操作"
    message={locked ? (lockedReason || '当前记录仅可查看')

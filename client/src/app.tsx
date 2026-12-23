@@ -38,6 +38,7 @@ import DirectoryDetailPage from './pages/service-center/DirectoryDetailPage';
 import ProviderDetailPage from './pages/service-center/ProviderDetailPage';
 import { Navigate } from 'react-router-dom';
 import { Skeleton } from '@client/src/components/ui/skeleton';
+import H5LoadingIndicator from './delivery/legacy/pages/m/components/H5LoadingIndicator';
 
 function PageFallback() {
   return (
@@ -55,7 +56,9 @@ function page(element: ReactElement) {
 
 const RoutesComponent = () => {
   return (
-    <Routes><Route path="delivery/construction-review/:id" element={<ConstructionReviewPage/>}/>
+    <>
+      <H5LoadingIndicator />
+      <Routes><Route path="delivery/construction-review/:id" element={<ConstructionReviewPage/>}/>
       <Route path="delivery/debugging-review/:id" element={<DebuggingReviewPage/>}/>
       <Route path="delivery/debugging-assist/:id/:requestId" element={<DebuggingAssistAssignmentPage/>}/>
       <Route path="delivery/debugging-assist" element={<DebuggingAssistTriggerPage/>}/>
@@ -104,6 +107,7 @@ const RoutesComponent = () => {
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </>
   );
 };
 

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { Input } from '@client/src/delivery/legacy/components/ui/input';
 import { Textarea } from '@client/src/delivery/legacy/components/ui/textarea';
@@ -15,13 +16,14 @@ type Props = {
   longitude?: number | null;
   latitude?: number | null;
   disabled?: boolean;
+  loading?: boolean;
   onPunch: () => void;
   onCorrect: (value: { actualAt: string; longitude: number; latitude: number; address: string }) => Promise<void>;
 };
 
 const localValue = (value?: string | null) => toDateTimeLocalValue(value);
 
-export function DebuggingPunchField({ label, recordedAt, address, longitude, latitude, disabled, onPunch, onCorrect }: Props) {
+export function DebuggingPunchField({ label, recordedAt, address, longitude, latitude, disabled, loading, onPunch, onCorrect }: Props) {
   const [open, setOpen] = useState(false);
   const [editedAddress, setEditedAddress] = useState(address ?? '');
   const [editedLongitude, setEditedLongitude] = useState(longitude == null ? '' : String(longitude));
@@ -71,7 +73,10 @@ export function DebuggingPunchField({ label, recordedAt, address, longitude, lat
         <span>修改</span>
       </Button>
       <p className="break-words text-sm text-muted-foreground">{address || '未记录地址'} · {longitude ?? '—'}，{latitude ?? '—'}</p>
-    </> : <Button type="button" className="w-full" disabled={disabled} onClick={onPunch}>{label}</Button>}
+    </> : <Button type="button" className="inline-flex w-full items-center justify-center gap-2" disabled={disabled || loading} onClick={onPunch}>
+      {loading && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+      {loading ? `正在${label}…` : label}
+    </Button>}
     {open && <Dialog open onOpenChange={value => { if (!saving) setOpen(value); }}>
       <DateTimePickerDialog
         title={`修改${label}`}

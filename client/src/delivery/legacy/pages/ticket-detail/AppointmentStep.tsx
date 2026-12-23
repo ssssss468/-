@@ -30,6 +30,7 @@ function AppointmentPicker({ appointmentAt, revision, onConfirm, onCancel }: Sna
   const [base] = useState(revision);
   return (
     <DateTimePickerDialog
+      picker="wheel"
       title="预约上门时间"
       description="选好日期和时间，点「确定」即自动保存。"
       initialValue={appointmentAt}

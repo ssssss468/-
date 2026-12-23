@@ -271,6 +271,18 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
   opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;max-width:86vw;
 }
 .toast.show{opacity:1;}
+.global-loading{
+  position:fixed;top:calc(12px + env(safe-area-inset-top, 0px));left:50%;transform:translateX(-50%);z-index:400;
+  display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid #dfe5ed;border-radius:999px;
+  background:rgba(255,255,255,.96);box-shadow:0 4px 16px rgba(16,24,40,.14);
+  color:#202a3a;font-size:13px;font-weight:500;line-height:1.4;pointer-events:none;
+}
+.global-loading[hidden]{display:none;}
+.global-loading-spinner{
+  width:14px;height:14px;border:2px solid #c9d4e3;border-top-color:#1261ce;border-radius:50%;
+  animation:global-loading-spin .7s linear infinite;
+}
+@keyframes global-loading-spin{to{transform:rotate(360deg);}}
 /* PC 浏览（宽视口）：居中收窄模拟手机 */
 @media (min-width:600px){
   body{background:#eef1f5;}
@@ -311,6 +323,8 @@ body[data-client-create="true"] #createEntryGate:not([hidden]){display:block;}
 </style>
 </head>
 <body>
+
+<div class="global-loading" id="globalLoading" role="status" aria-live="polite" hidden><span class="global-loading-spinner"></span>加载中…</div>
 
 <div id="createEntryGate">
   <header class="topbar">
@@ -505,6 +519,21 @@ body[data-client-create="true"] #createEntryGate:not([hidden]){display:block;}
   </section>
 </div>
 <script>
+(function(){
+  var nativeFetch=window.fetch ? window.fetch.bind(window) : null;
+  if(!nativeFetch) return;
+  var pending=0;
+  function syncLoading(){
+    var el=document.getElementById('globalLoading');
+    if(el) el.hidden=pending<=0;
+  }
+  window.fetch=function(){
+    pending+=1; syncLoading();
+    var result=nativeFetch.apply(this, arguments);
+    result.then(function(){ pending=Math.max(0,pending-1); syncLoading(); },function(){ pending=Math.max(0,pending-1); syncLoading(); });
+    return result;
+  };
+})();
 /* =========================================================
  * 艾服务 · 交付工单（单文件应用：列表视图 + 创建表单视图）
  * 字段契约来源：妙搭 PC 端创建弹窗实测（2026-12-09）

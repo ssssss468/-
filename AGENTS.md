@@ -151,10 +151,12 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 
 2026-12-23 补充：人员档案与施工管理系统统一维护外部人员：`dly_staff` 新增 `staff_source`（`internal`/`construction_management`）；施工管理系统（服务商档案/服务商联系人）为外部人员唯一最新来源，派单选择、H5 平台登录与手机号验证码登录时按施工管理系统最新联系人（服务商准入通过且角色启用）同步或停用外部档案；同一账号同时存在内部档案与外部联系人身份时内部优先（派单候选人映射到内部人员档案、登录和身份解析走内部档案）；后台人员档案对施工管理系统来源人员只读展示，禁止本地编辑；创建交付工单与 H5 工单详情/按钮的内外部判定按 `staff_source` 而非 `staff_type`。
 
-2026-12-23 补充：施工/调试任务的预约上门、签到签退时间选择统一复用 `DateTimePickerDialog`（日历在上，底部日期在左、小时/分钟在右左右排列），覆盖预约上门时间、施工到场时间修改、调试出发/到场/签退/回到驻点打卡时间修改及调试补录漏卡时间。
+2026-12-23 补充：施工/调试任务的预约上门时间选择复用 `DateTimePickerDialog` 的三列滚轮样式（日期、小时、分钟，选中行居中高亮，上下灰显）；其余施工到场时间修改、调试出发/到场/签退/回到驻点打卡时间修改及调试补录漏卡时间仍使用日历+时间选择样式。
 
 2026-12-23 补充：交付工单列表新增施工/调试/验收三个独立节点状态筛选（`constructionStatus`/`debuggingStatus`/`acceptanceStatus`），按后端 `deliveryNodeStatuses` 投影后的节点状态码过滤，可与当前节点、当前节点状态条件组合；保留原「当前节点 / 当前节点状态」筛选。
 
 2026-12-23 补充：调试任务【签到】节点强制先出发打卡再到场打卡：后端 `sign` 无 `pendingDeparture` 时拒绝并提示「请先完成出发打卡，再到场打卡」；H5/PC 共用的 `DebuggingExecutionPanel` 未出发时禁用到场打卡并展示提示。
 
 2026-12-23 补充：未发起软件授权申请时不显示调试节点「待审批及编码回填」，保持待关联子系统并提示「请先发起软件授权」；检测到对应软件授权申请后，未审批通过或未完成正式 ParkCode 回填才显示待审批及编码回填。
+
+2026-12-23 补充：客户评价二维码固定指向独立手机入口应用 app_17m3k7g91jy，不指回有平台前置登录的主应用 app_17jva2s4uvj；手机入口 EMPLOYEE_PORTAL_KEYRING 与主应用对应开放接口密钥须授权 8 条客户评价路由（auth/send、auth/login、construction/:id/:token 与 /submitted、debugging/customer/:id/:token 与 /submitted），否则验证码发送 503、已评价查询 403。

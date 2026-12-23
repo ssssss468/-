@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 import { isImageAttachment, TicketAttachment } from '../../ticket-detail/TicketAttachment';
 import { useExecutionGuard, type ExecutionGuard } from '../../ticket-detail/useExecutionGuard';
 import { getErrorMessage } from '../../../utils/api-error';
-import { FileText, Upload } from 'lucide-react';
+import { FileText, Loader2, Upload } from 'lucide-react';
 import './acceptance-execution.css';
 
 interface AcceptancePanelProps {
@@ -77,10 +77,10 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
     },
   });
   useExecutionGuard(dirty, uploading || mutation.isPending, onGuardChange);
-  if (query.isLoading) return <p>正在读取验收任务…</p>;
+  if (query.isLoading) return <p role="status" className="flex items-center gap-2"><Loader2 className="size-4 animate-spin" aria-hidden="true"/>正在读取验收任务…</p>;
   if (!doc) return <div role="alert">
     <p className="text-sm text-muted-foreground">{getErrorMessage(query.error, '验收任务尚未启动')}</p>
-    <Button variant="outline" onClick={() => void query.refetch()}>重新读取验收任务</Button>
+    <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? '正在读取…' : '重新读取验收任务'}</Button>
   </div>;
   const stale = !!baseline && baseline.revision !== doc.revision;
   const editable = doc.canEdit && !readOnly && !query.isError;
@@ -88,7 +88,7 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
   return <section className="acceptance-editor space-y-5 rounded-xl border bg-background p-4">
     {query.isError && <div role="alert" className="space-y-2 rounded border p-3 text-sm">
       <p>{getErrorMessage(query.error, '验收任务读取失败')}，当前资料尚未重新核验。本次填写已保留，请重新读取后继续办理。</p>
-      <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>重新读取验收任务</Button>
+      <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? '正在读取…' : '重新读取验收任务'}</Button>
     </div>}
     {stale && <div role="alert" className="space-y-2 rounded border p-3 text-sm">
       <p>工单已更新，本次填写已保留。请核对服务器资料后选择继续填写或重新载入。</p>
@@ -145,8 +145,8 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
       {editable ? <Textarea aria-label="验收备注" placeholder="填写需要补充的验收说明（选填）" maxLength={4000} value={note} onChange={event => setNote(event.target.value)} disabled={disabled}/> : <p className="whitespace-pre-wrap">{note || '—'}</p>}
     </label>
     {!readOnly && <div className="acceptance-actions">
-      <Button type="button" variant="outline" disabled={disabled || stale} onClick={() => mutation.mutate('save')}>暂存</Button>
-      <Button type="button" disabled={disabled || stale || doc.canSubmit === false} onClick={() => mutation.mutate('submit')}>提交</Button>
+      <Button type="button" variant="outline" disabled={disabled || stale} onClick={() => mutation.mutate('save')}>{mutation.isPending && mutation.variables === 'save' ? '保存中…' : '暂存'}</Button>
+      <Button type="button" disabled={disabled || stale || doc.canSubmit === false} onClick={() => mutation.mutate('submit')}>{mutation.isPending && mutation.variables === 'submit' ? '提交中…' : '提交'}</Button>
     </div>}
     {!!doc.submissionHistory?.length && <details className="rounded border p-3 text-sm">
       <summary className="min-h-11 cursor-pointer">历史提交（{doc.submissionHistory.length}次）</summary>

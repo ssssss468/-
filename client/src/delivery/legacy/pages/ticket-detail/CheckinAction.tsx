@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 import { locateForCheckin, type CheckinLocation } from './amap-checkin';
@@ -64,6 +65,7 @@ export function CheckinAction(props: Props) {
   return <section className="space-y-2" aria-label="现场签到">
     <Button className="w-full" type="button" disabled={props.busy || sending || !point}
       onClick={() => props.photo ? fileInput.current?.click() : void send()}>
+      {(sending || locating) && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
       {sending ? '正在签到…' : locating ? '正在定位…' : label}
     </Button>
     {props.photo && <input ref={fileInput} type="file" accept="image/*" className="hidden" aria-label="到场打卡照片"
@@ -72,6 +74,8 @@ export function CheckinAction(props: Props) {
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {props.photo && <p className="text-sm text-muted-foreground">选择到场照片后自动签到</p>}
     <Button type="button" variant="outline" disabled={locating || sending || props.busy}
-      onClick={() => { generation.current++; setPoint(undefined); setError(''); setAttempt(v => v + 1); }}>重新定位</Button>
+      onClick={() => { generation.current++; setPoint(undefined); setError(''); setAttempt(v => v + 1); }}>
+      {locating && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}{locating ? '正在定位…' : '重新定位'}
+    </Button>
   </section>;
 }
