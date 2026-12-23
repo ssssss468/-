@@ -31,8 +31,7 @@ export function applyDeviceTemplateView(fields: DeliveryFieldDocument, state: De
       restored.missingFields = subsystemPhotoRules(restored).errors;
       return restored;
     }
-    const hasData = state.done.includes('devices')
-      || !!state.draft.values['subsystem:' + subsystem.id]?.trim()
+    const hasData = !!state.draft.values['subsystem:' + subsystem.id]?.trim()
       || Object.entries(state.draft.files).some(([key, files]) => key.startsWith('sub:' + subsystem.id + ':') && files.length);
     if (hasData && previous !== undefined && !same(previous, subsystem.photoCategories ?? [])) {
       changes.push({subsystemId:subsystem.id, name:subsystem.number ?? subsystem.name,
@@ -40,8 +39,6 @@ export function applyDeviceTemplateView(fields: DeliveryFieldDocument, state: De
     }
     return subsystem;
   });
-  // This removes a stale completion marker from the returned projection, not the stored snapshot.
-  if (changes.length && !state.receiptAt) state.done = state.done.filter(task => task !== 'devices');
   return changes;
 }
 export function legacyDeviceFiles(draft: DebuggingState['draft'], subsystems: DeliverySubsystem[], activeKeys: Set<string>) {

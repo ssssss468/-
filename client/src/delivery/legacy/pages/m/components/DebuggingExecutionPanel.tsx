@@ -1,9 +1,6 @@
-import { deviceGroups, deviceGroupErrors } from '@shared/delivery-source/device-channels';
 import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-upload';
 import { useDebouncedAutoSave } from '@client/src/delivery/legacy/hooks/use-debounced-auto-save';
 import { watermarkImageFile } from '@client/src/delivery/legacy/utils/watermark-image';
-import { subsystemIdentity } from '@shared/subsystem-display';
-import { subsystemChannelVisible } from '@shared/subsystem-management';
 import { debuggingReadinessBlocked } from '@shared/delivery-source/debugging-readiness';
 import { confirmationImagePattern, pointTime, visitIdAt } from '@shared/delivery-source/debugging-execution';
 import { locateForCheckin } from '../../ticket-detail/amap-checkin';
@@ -18,8 +15,7 @@ import { useQuery,useMutation,useQueryClient } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { customerPageUrl as resolveAppUrl } from '@client/src/employee-auth/employee-links';
 import QRCode from 'qrcode';import { toast } from 'sonner';
-import { DEBUGGING_STEPS,DEBUGGING_TASKS,DEBUGGING_VALUE_FIELDS,DEBUGGING_EVALUATION_RATINGS,debuggingConstructionResults,debuggingSubsystemDescription,type DebuggingDocument,type DebuggingDraft,type DebuggingTask } from '@shared/delivery-source/debugging-execution';
-import { subsystemPhotoRules } from '@shared/delivery-source/subsystem-association';
+import { DEBUGGING_STEPS,DEBUGGING_TASKS,DEBUGGING_VALUE_FIELDS,DEBUGGING_EVALUATION_RATINGS,debuggingConstructionResults,type DebuggingDocument,type DebuggingDraft,type DebuggingTask } from '@shared/delivery-source/debugging-execution';
 import { getTicketStatusLabel } from '@shared/delivery-source/api.interface';
 import { Button } from '@client/src/delivery/legacy/components/ui/button';import { Input } from '@client/src/delivery/legacy/components/ui/input';
 import { Textarea } from '@client/src/delivery/legacy/components/ui/textarea';
@@ -32,8 +28,6 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/compone
 import { DebuggingVisitHistory } from './DebuggingVisitHistory';
 import { DebuggingSaveHistory } from './DebuggingSaveHistory';
 import ExecutionSaveBar from '../../ticket-detail/ExecutionSaveBar';
-import { showConfirm } from '@lark-apaas/client-toolkit';
-const templateLabels:Record<string,string>={'0':'出入口','1':'车位引导','2':'路边停车','3':'人行门禁'};
 function progressNodesFor(requiresDebugging:boolean):Array<{id:string;label:string;task?:DebuggingTask}>{
  return [
   {id:'appointment',label:'预约上门'},
@@ -53,9 +47,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
  const [reloading,setReloading]=useState(false);
  const [summary,setSummary]=useState('');
  const [receiptErrors,setReceiptErrors]=useState<Array<{key:string;task?:DebuggingTask;label:string;errors:string[]}>>([]);
- const [projectDevices,setProjectDevices]=useState<Array<{id:string;sn:string;name:string;model:string|null;partsBom:string|null;projectName:string|null}>>([]);
- const [deviceDialog,setDeviceDialog]=useState<'scan'|'manual'|null>(null),[deviceSn,setDeviceSn]=useState(''),[deviceBusy,setDeviceBusy]=useState(false);
- const scanVideo=useRef<HTMLVideoElement|null>(null),scanStream=useRef<MediaStream|null>(null);
  const pendingSave=useRef<{key:string;requestId:string;revision:number}|null>(null);
  const qrAttempted=useRef(false);
  const editRevision=useRef<number|null>(null);
@@ -122,26 +113,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
    if(next){autoJumpRef.current=true;pulseNode(next.id);if(next.task){setStep('service');setTask(next.task);}else setStep(next.id);}
   }
  },[doc,draft,dirty,requiresDebugging]);
- useEffect(()=>{let live=true;if(!doc?.fields.projectId){setProjectDevices([]);return;}void http.get<typeof projectDevices>(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices`).then(response=>{if(live)setProjectDevices(response.data);}).catch(()=>{if(live)setProjectDevices([]);});return()=>{live=false;};},[ticketId,doc?.fields.projectId,doc?.revision]);
- useEffect(()=>{
-  if(deviceDialog!=='scan')return;
-  let cancelled=false,frame=0;
-  const stop=()=>{cancelled=true;if(frame)cancelAnimationFrame(frame);scanStream.current?.getTracks().forEach(track=>track.stop());scanStream.current=null;if(scanVideo.current)scanVideo.current.srcObject=null;};
-  const start=async()=>{
-   const Detector=(window as Window & {BarcodeDetector?:new (options?:{formats:string[]})=>{detect:(source:HTMLVideoElement)=>Promise<Array<{rawValue?:string}>>}}).BarcodeDetector;
-   if(!Detector||!navigator.mediaDevices?.getUserMedia)return;
-   try{
-    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
-    if(cancelled){stream.getTracks().forEach(track=>track.stop());return;}
-    scanStream.current=stream;if(scanVideo.current){scanVideo.current.srcObject=stream;await scanVideo.current.play();}
-    const detector=new Detector({formats:['qr_code']});
-    const tick=async()=>{if(cancelled||!scanVideo.current)return;try{const result=await detector.detect(scanVideo.current);const raw=result[0]?.rawValue?.trim();if(raw){setDeviceSn(raw);toast.success('已识别二维码，请确认绑定');return;}}catch{}frame=requestAnimationFrame(()=>void tick());};
-    frame=requestAnimationFrame(()=>void tick());
-   }catch{toast.error('无法打开摄像头，请手动输入设备编码');}
-  };
-  void start();
-  return stop;
- },[deviceDialog]);
  useEffect(()=>{let live=true;setQr('');if(state?.customerToken)void QRCode.toDataURL(resolveAppUrl('/delivery/m/debugging-acceptance/'+ticketId+'/'+state.customerToken),{width:220,margin:2}).then(v=>{if(live)setQr(v);}).catch(()=>toast.error('二维码生成失败'));return()=>{live=false;};},[state?.customerToken,ticketId]);
  const sending = useRef(false);
  const mutation=useMutation({onSettled:()=>{sending.current=false;},mutationFn:async(body:Record<string,unknown>)=>(await http.post<DebuggingDocument>(endpoint??('/api/delivery-migrated/debugging/'+(body.action==='review'?'manager/tickets/'+ticketId+'/review':'tickets/'+ticketId)),body.action==='review'?{revision:body.revision,approve:body.approve,note:body.note}:body)).data,onSuccess:async(d,body)=>{
@@ -197,12 +168,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
   !externalDebug&&!subsystemIds.length?'关联子系统':'',
   !operatorInfo?'运营/使用方':'',
  ].filter(Boolean);
- const associationErrors = doc.fields.values.subsystemIds.flatMap(id => {
-   const subsystem = doc.fields.subsystems.find(item => item.id === id);
-   return subsystem ? subsystemPhotoRules(subsystem).errors.map(error => subsystemIdentity(subsystem) + '：' + error) : ['关联的子系统档案不可用'];
- });
- const currentDeviceFileKeys=new Set(doc.fields.subsystems.flatMap(deviceGroups).flatMap(g=>g.photos.map(r=>r.fileKey)));
- const preservedTemplateFiles=Object.entries(draft.files).filter(([key])=>key.startsWith('sub:')&&!currentDeviceFileKeys.has(key)).flatMap(([,files])=>files);
  const processing = mutation.isPending || busy;
  const canSaveDraft = !!active && !active.closedBySave && !state.pendingDeparture && !!checkoutAt;
  const canPunchExit = !readOnly && !['closed','cancelled'].includes(doc.status) && !!active && !active.closedBySave && !state.pendingDeparture && (editable || !!state.receiptAt);
@@ -247,10 +212,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
  const update=(name:string,v:string)=>{setDraft(d=>({...d,values:{...d.values,[name]:v}}));markDirty();};
  const field=(name:string,label?:string,placeholder?:string)=>{const rule=DEBUGGING_VALUE_FIELDS[name],title=label??rule?.label??name,options=name==='constructionResult'?debuggingConstructionResults(doc.inspectionContext):rule?.options;const blur=()=>{if(autoSave)void auto.flush();};return <label key={name} className="block space-y-1 text-sm"><span>{title}</span>{!editable?<p className="whitespace-pre-wrap">{value(name)||'未填写'}</p>:options?<select className="w-full rounded border bg-background p-2" value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)} onBlur={blur}><option value="">请选择</option>{options.map(v=><option key={v}>{v}</option>)}</select>:rule?.type==='textarea'||name.startsWith('subsystem:')?<Textarea placeholder={placeholder??rule?.placeholder} value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)} onBlur={blur}/>:<Input type={rule?.type??'text'} placeholder={placeholder??rule?.placeholder} value={value(name)} disabled={locked} onChange={e=>update(name,e.target.value)} onBlur={blur}/>}</label>;};
  const upload=async(file:File)=>{const prepared=await watermarkImageFile(file);const path='debugging/'+ticketId+'/'+crypto.randomUUID()+'-'+prepared.name.replace(/[^\p{L}\p{N}._-]/gu,'_'),result=await uploadEmployeeAwareFile(prepared,path);if(result.error!==null)throw result.error;if(!result.data?.download_url)throw Error('上传未返回地址');return {name:prepared.name,url:deliveryStorageUrl(result.data.download_url,window.location.origin),filePath:result.data.file_path??path};};
- const refreshProjectDevices=async()=>{const response=await http.get<typeof projectDevices>(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices`);setProjectDevices(response.data);};
- const bindProjectDevice=async()=>{const sn=deviceSn.trim();if(!sn)return;setDeviceBusy(true);try{await http.post(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices`,{sn});await refreshProjectDevices();setDeviceSn('');setDeviceDialog(null);toast.success('设备绑定成功');}catch(error){toast.error(getErrorMessage(error,'设备绑定失败'));}finally{setDeviceBusy(false);}};
- const unbindProjectDevice=async(deviceId:string)=>{if(!await showConfirm('确定解绑这台项目设备吗？'))return;setDeviceBusy(true);try{await http.post(`/api/delivery-migrated/debugging/tickets/${ticketId}/project-devices/${deviceId}/unbind`);await refreshProjectDevices();toast.success('设备解绑成功');}catch(error){toast.error(getErrorMessage(error,'设备解绑失败'));}finally{setDeviceBusy(false);}};
-
  const uploadFiles=async(name:string,selected:File[],max:number)=>{
   if(!selected.length||locked)return;
   if(selected.length+(draft.files[name]?.length??0)>max){toast.error('超出附件数量上限');return;}
@@ -263,8 +224,8 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
   finally{setBusy(false);}
  };
 
- const fileInput=(name:string,label:string,max:number,imagesOnly=false)=><Input aria-label={label} type="file" multiple accept={imagesOnly?'image/*':undefined} disabled={locked} className={['debugInspection','training'].includes(name)?'sr-only':undefined} onChange={event=>{const selected=Array.from(event.target.files??[]);event.target.value='';void uploadFiles(name,selected,max);}}/>;
- const files=(name:string,label:string,min=0,max=30,hint='')=><section key={name} className="space-y-2 rounded-lg border p-3"><div className="flex justify-between text-sm"><span>{label}</span><span>已上传 {draft.files[name]?.length??0} 份</span></div>{min>0&&<p className="text-xs text-muted-foreground">{name==='debugInspection'?'支持附件和图片，合计至少 1 份，最多 30 份':`需上传 ${min}–${max} 份`}</p>}{hint&&<p className="text-xs text-muted-foreground">{hint}</p>}<div className="ticket-attachment-grid compact-ticket-attachment-grid grid grid-cols-2 gap-2">{(draft.files[name]??[]).map((f,i)=><div className="min-w-0 rounded-md border bg-muted/20 p-2" key={f.filePath}><TicketAttachment name={f.name} url={f.url} removeDisabled={locked} onRemove={editable&&isImageAttachment(f.name,f.filePath)?()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));markDirty();}:undefined}/>{editable&&!isImageAttachment(f.name,f.filePath)&&<Button variant="ghost" disabled={locked} onClick={()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));markDirty();}}>移除</Button>}</div>)}</div>{editable&&(['debugInspection','training'].includes(name)?<div className="flex flex-wrap gap-3">{[false,true].map(imagesOnly=><Button key={String(imagesOnly)} asChild variant="outline" className="min-h-11 cursor-pointer focus-within:ring-2" aria-disabled={locked}><label>{imagesOnly?'上传图片':'上传文件'}{fileInput(name,label+(imagesOnly?'：上传图片':'：上传文件'),max,imagesOnly)}</label></Button>)}</div>:fileInput(name,label,max))}</section>;
+ const fileInput=(name:string,label:string,max:number,imagesOnly=false)=><Input aria-label={label} type="file" multiple accept={imagesOnly?'image/*':undefined} disabled={locked} className={name==='training'?'sr-only':undefined} onChange={event=>{const selected=Array.from(event.target.files??[]);event.target.value='';void uploadFiles(name,selected,max);}}/>;
+ const files=(name:string,label:string,min=0,max=30,hint='')=><section key={name} className="space-y-2 rounded-lg border p-3"><div className="flex justify-between text-sm"><span>{label}</span><span>已上传 {draft.files[name]?.length??0} 份</span></div>{min>0&&<p className="text-xs text-muted-foreground">需上传 {min}–{max} 份</p>}{hint&&<p className="text-xs text-muted-foreground">{hint}</p>}<div className="ticket-attachment-grid compact-ticket-attachment-grid grid grid-cols-2 gap-2">{(draft.files[name]??[]).map((f,i)=><div className="min-w-0 rounded-md border bg-muted/20 p-2" key={f.filePath}><TicketAttachment name={f.name} url={f.url} removeDisabled={locked} onRemove={editable&&isImageAttachment(f.name,f.filePath)?()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));markDirty();}:undefined}/>{editable&&!isImageAttachment(f.name,f.filePath)&&<Button variant="ghost" disabled={locked} onClick={()=>{setDraft(d=>({...d,files:{...d.files,[name]:d.files[name].filter((_,j)=>j!==i)}}));markDirty();}}>移除</Button>}</div>)}</div>{editable&&(name==='training'?<div className="flex flex-wrap gap-3">{[false,true].map(imagesOnly=><Button key={String(imagesOnly)} asChild variant="outline" className="min-h-11 cursor-pointer focus-within:ring-2" aria-disabled={locked}><label>{imagesOnly?'上传图片':'上传文件'}{fileInput(name,label+(imagesOnly?'：上传图片':'：上传文件'),max,imagesOnly)}</label></Button>)}</div>:fileInput(name,label,max))}</section>;
 
  const currentPhotos=draft.files.constructionConfirmation??[];
  const addConfirmationPhotos=async(selected:File[])=>{
@@ -369,15 +330,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
     <p>调试准备待补齐：{missingPreparation.join('、')}。</p>
     <Button asChild className="w-full min-h-11"><Link to={associationPath}>前往关联页补齐</Link></Button>
   </section>}
-  {!!doc.templateChanges?.length && <section aria-label="设备调试模板变更" className="space-y-1 rounded-lg border border-amber-300 p-3 text-sm text-amber-900">
-   <p>设备调试资料现按软件系统选择模板。以下子系统的要求已变化，原附件保留，请核对本页资料后重新提交设备调试。</p>
-   {doc.templateChanges.map(change=><p key={change.subsystemId}>{change.name}：{change.previous.map(value=>templateLabels[value]??value).join('、')||'未确定'} → {change.current.map(value=>templateLabels[value]??value).join('、')||'待补档'}</p>)}
-  </section>}
-  {!!preservedTemplateFiles.length && <details className="space-y-2 rounded-lg border p-3">
-   <summary className="text-sm font-medium">原模板保留附件（{preservedTemplateFiles.length}份）</summary>
-   <p className="text-xs text-muted-foreground">这些附件已保留在原记录中，可继续查看。当前设备调试按软件系统对应的资料要求核对。</p>
-   {preservedTemplateFiles.map(file=><div key={file.filePath} className="py-1"><TicketAttachment name={file.name} url={file.url}/></div>)}
-  </details>}
   {dirty&&<p role="status" className="text-sm text-amber-700">{autoSave ? '修改待自动保存' : '当前修改尚未保存。'}</p>}
   <nav ref={stepNav} aria-label="服务进度，可左右滑动" className="work-steps debugging-steps grid scroll-mt-16 grid-cols-4 gap-1 pb-1">
    {progressNodes.map((node,index)=>{
@@ -448,8 +400,7 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
     {active && !active.outAt ? <>
       <p role="status" className="text-emerald-700">已签到</p>
       {active.signFile && <TicketAttachment name={active.signFile.name} url={active.signFile.url}/> }
-    </> : !editable ? <p>{active?.outAt ? '上次到访已暂存签退，当前仅可查看' : '尚未签到，当前仅可查看'}</p>
-      : associationErrors.length > 0 && <div className="text-sm text-amber-700">{associationErrors.map(error=><p key={error}>{error}</p>)}</div>}
+    </> : !editable && <p>{active?.outAt ? '上次到访已暂存签退，当前仅可查看' : '尚未签到，当前仅可查看'}</p>}
     {active?.outAt && <p className="text-sm text-muted-foreground">{active.makeups?.some(r=>r.point==='checkout')?'上次签退（人工补录）':active.closedBySave?'上次暂存':'上次暂存签退'}：{new Date(active.outAt).toLocaleString()}。{active.closedBySave?'再次到访需重新填写出发、到场、签退、回到驻点时间。':'再次到访需重新定位签到。'}</p>}
   </div>:step==='return'&&requiresDebugging?(
     <div className="space-y-4">
@@ -519,27 +470,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
      </div>)}
     </section>}
    </div>}
-   {task==='devices'&&<div className="space-y-3">
-    <section className="space-y-3 rounded-lg border p-3" aria-label="项目设备">
-     <div className="flex items-center justify-between gap-2"><strong>项目设备 {projectDevices.length} 台</strong><span className="text-xs text-muted-foreground">绑定到当前关联项目</span></div>
-     <div className="flex gap-2"><Button variant="outline" disabled={locked||!doc.fields.projectId||deviceBusy} onClick={()=>{setDeviceSn('');setDeviceDialog('scan');}}>整机扫码</Button><Button variant="outline" disabled={locked||!doc.fields.projectId||deviceBusy} onClick={()=>{setDeviceSn('');setDeviceDialog('manual');}}>手动录入</Button></div>
-     {!projectDevices.length?<p className="text-sm text-muted-foreground">尚未绑定项目设备</p>:<div className="overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead><tr className="border-b"><th className="p-2">序号</th><th className="p-2">设备名称</th><th className="p-2">规格型号</th><th className="p-2">物料编码</th><th className="p-2">产品唯一编码</th><th className="p-2">所属项目</th><th className="p-2">操作</th></tr></thead><tbody>{projectDevices.map((item,index)=><tr key={item.id} className="border-b"><td className="p-2">{index+1}</td><td className="p-2">{item.name}</td><td className="p-2">{item.model||'—'}</td><td className="p-2">{item.partsBom||'—'}</td><td className="p-2">{item.sn}</td><td className="p-2">{item.projectName||'当前关联项目'}</td><td className="p-2"><Button variant="ghost" disabled={locked||deviceBusy} onClick={()=>void unbindProjectDevice(item.id)}>{deviceBusy?'处理中…':'解绑'}</Button></td></tr>)}</tbody></table></div>}
-    </section>
-    {!doc.fields.subsystems.length&&<p className="text-sm">可先上传调试检查清单并保存进度，关联子系统后补充各系统调试资料。</p>}
-    {files('debugInspection','调试检查清单',1)}
-    {doc.fields.subsystems.map(s=>{const description=debuggingSubsystemDescription(s.productType),photoRules=subsystemPhotoRules(s);
-      const groups = deviceGroups(s).map(group => ({ ...group, complete: !photoRules.errors.length && !deviceGroupErrors(group, draft).length }));
-      const photos = (group: typeof groups[number]) => group.photos.map(r => files(r.fileKey, r.name, r.required ? r.min : 0, r.max, r.requirement ?? r.description ?? ''));
-      return <section key={s.id} className="space-y-3 rounded-lg border p-3"><strong>{subsystemIdentity(s)}</strong>{s.name&&s.name!==s.number&&<p className="text-xs text-muted-foreground">子系统名称　{s.name}</p>}<p className="text-sm">正式 parkcode：{s.parkcode||'未取得'} · {s.systemSoftware}</p><p className="text-xs text-muted-foreground">来源 parkcode（待核实）：{s.sourceParkcode||'未提供'}</p>{s.parkingSpaceCount != null && <p className="text-xs text-muted-foreground">车位数　{s.parkingSpaceCount}</p>}{subsystemChannelVisible(s.softwareSystem || s.productType) && s.channelCount != null && <p className="text-xs text-muted-foreground">通道数　{s.channelCount}</p>}{photoRules.errors.map(error=><p key={error} className="text-sm text-amber-700">资料缺失：{error}，请联系档案维护人员。</p>)}{field('subsystem:'+s.id,description.label,description.placeholder)}{groups[0].title ? <>
-        <div className="flex items-center justify-between text-sm font-medium"><span>通道调试</span><span aria-live="polite">{groups.filter(g=>g.complete).length}/{groups.length} 通道已完成</span></div>
-        {groups.map(group => <details key={group.valueKey} className="rounded-lg border">
-          <summary className="cursor-pointer bg-muted/30 p-3 text-sm font-medium">{group.title}
-            <span className={group.complete ? 'float-right text-emerald-700' : 'float-right text-muted-foreground'}>{group.complete ? '已完成' : '待完善'}</span>
-          </summary>
-          <div className="space-y-3 p-2">{field(group.valueKey, group.title + ' 调试说明', '请填写本通道调试情况')}{photos(group)}</div>
-        </details>)}
-      </> : photos(groups[0])}</section>;})}
-   </div>}
    {task==='training'&&<div className="space-y-3">{field('trainingStart')}{field('trainingEnd')}<p className="text-sm">培训时长：{Date.parse(value('trainingEnd'))>Date.parse(value('trainingStart'))?((Date.parse(value('trainingEnd'))-Date.parse(value('trainingStart')))/60000)+' 分钟':'待填写时间'}</p>{files('training','客户签字培训记录',1,1)}</div>}
    {task==='acceptance'&&<div className="space-y-3">
     {state.customerAt ? <div className="space-y-1 text-sm">
@@ -584,15 +514,6 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
    saving={mutation.isPending && mutation.variables?.action === 'save'}
    onSave={()=>void saveVisit()}
   />}
-  <Dialog open={deviceDialog!==null} onOpenChange={open=>{if(!open&&!deviceBusy)setDeviceDialog(null);}}>
-   <DialogContent>
-    <DialogTitle>{deviceDialog==='scan'?'整机扫码':'手动录入设备'}</DialogTitle>
-    <DialogDescription>{deviceDialog==='scan'?'扫描设备二维码后，将产品唯一编码填入下方确认绑定。':'填写设备产品唯一编码，系统会直接绑定到当前项目。'}</DialogDescription>
-    {deviceDialog==='scan'&&<video ref={scanVideo} muted playsInline className="max-h-56 w-full rounded-lg bg-black" aria-label="设备二维码扫描预览"/>}
-    <Input autoFocus value={deviceSn} placeholder="产品唯一编码 / 设备 SN" disabled={deviceBusy} onChange={e=>setDeviceSn(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')void bindProjectDevice();}} />
-    <div className="flex gap-2"><Button variant="outline" className="flex-1" disabled={deviceBusy} onClick={()=>setDeviceDialog(null)}>取消</Button><Button className="flex-1" disabled={deviceBusy||!deviceSn.trim()} onClick={()=>void bindProjectDevice()}>{deviceBusy?'处理中…':'确认绑定'}</Button></div>
-   </DialogContent>
-  </Dialog>
   <Dialog open={checkoutOpen} onOpenChange={open=>{if(!processing)setCheckoutOpen(open);}}>
    <DialogContent showCloseButton={!processing} onInteractOutside={e=>{if(processing)e.preventDefault();}} onEscapeKeyDown={e=>{if(processing)e.preventDefault();}}>
     <DialogTitle>本次到访签退</DialogTitle>

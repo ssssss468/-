@@ -18,8 +18,8 @@ import { and,desc,eq,inArray,sql } from 'drizzle-orm';
 import { createHash,randomBytes,randomUUID,timingSafeEqual } from 'node:crypto';
 import { confirmationImagePattern,hoursInput,hoursRecord,makeupInput,visitPoints,pointTime,lockedVisits,type DebugVisit,type VisitPoint,type AssistHours,visitIdAt,type VisitSave,debuggingCommand,debuggingState,debuggingCustomerEvaluationSchema,type DebuggingCustomerEvaluation,DEBUGGING_TASKS,DEBUGGING_VALUE_FIELDS,debugTaskData,isParallelConstructionDebugging,debuggingOwnStatus,type DebuggingState,type DebuggingDraft,type DebuggingTask,type DebuggingDocument } from '@shared/delivery-source/debugging-execution';
 import { type CustomerAcceptanceView, type CustomerSubmittedEvaluation } from '@shared/delivery-source/construction-execution';
-import { applyDeviceTemplateView, captureDeviceTemplates, legacyDeviceFiles, pruneRemovedSubsystemDraft } from '@shared/delivery-source/debug-template-state';
-import { device,serviceProject,staff,ticket,ticketExecRecord,ticketLog } from '../../database/schema';
+import { legacyDeviceFiles, pruneRemovedSubsystemDraft } from '@shared/delivery-source/debug-template-state';
+import { staff,ticket,ticketExecRecord,ticketLog } from '../../database/schema';
 import { TicketSupportService,type TicketRow } from './ticket-support.service';
 import { DeliveryFieldsService } from './delivery-fields.service';
 import {resolveCheckinAddress} from './amap-checkin-address';
@@ -106,11 +106,10 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   if(index>=0)state.visits[index].returned??=state.returnPunch;
  }
  this.normalizeInspectionNotes(state.draft.values,inspectionContext.checklistStatus!=='not_applicable');
- const templateChanges=applyDeviceTemplateView(fields,state);
  const assistHours=manager||assistant ? await this.readHours(id,manager?undefined:actor!.id) : undefined;
  const readiness=await this.readinessService?.inspect(row);
  const debuggingStatus=debuggingOwnStatus({state,readiness,currentNode:row.currentNode,status:row.status});
- return {templateChanges,readiness,debuggingStatus,assistHours,assistHoursStaffId:assistant?actor!.id:undefined,makeupStaffId:assignedActor?actor!.id:undefined,saves,ticketId:id,revision:row.deliveryRevision??0,status:row.currentNode==='acceptance'?'completed':parallelConstruction&&!state.receiptAt?(fields.values.subsystemIds.length?'pending_debugging':'pending_subsystem'):readiness&&!readiness.protected?readiness.status:row.status,currentNode:row.currentNode,state,canEdit,parallelConstruction,inspectionContext,fields:manager?fields:{ticketId:id,revision:fields.revision,contractId:null,contractNo:null,projectId:fields.projectId,projectName:fields.projectName,projectAddress:fields.projectAddress,projectManagerName:null,erpOrderNo:null,needConstruction:null,debugMode:fields.debugMode,surveyTicketNo:null,materialRows:[],surveyAttachments:fields.surveyAttachments.map(({name,url})=>({name,url})),source:contractDeliverySourceSchema.parse({acceptanceRequirement:fields.source.acceptanceRequirement}),values:deliveryFieldValuesSchema.parse({debugStaffId:fields.values.debugStaffId,subsystemIds:fields.values.subsystemIds,subsystemCounts:fields.values.subsystemCounts,operatorInfo:fields.values.operatorInfo}),subsystems:fields.subsystems.map(s=>({...s,contractId:''})),missingFields:[],providerStaffNames:{constructionStaffName:null,debugStaffName:null,assistDebugStaffName:null,constructionTeamName:null,constructionContactPhone:null,debugTeamName:null,debugContactPhone:null,debugExternal:false},constructionTransferState:{canTransfer:false,reason:'请通过工单信息办理施工转派'}}};}
+ return {readiness,debuggingStatus,assistHours,assistHoursStaffId:assistant?actor!.id:undefined,makeupStaffId:assignedActor?actor!.id:undefined,saves,ticketId:id,revision:row.deliveryRevision??0,status:row.currentNode==='acceptance'?'completed':parallelConstruction&&!state.receiptAt?(fields.values.subsystemIds.length?'pending_debugging':'pending_subsystem'):readiness&&!readiness.protected?readiness.status:row.status,currentNode:row.currentNode,state,canEdit,parallelConstruction,inspectionContext,fields:manager?fields:{ticketId:id,revision:fields.revision,contractId:null,contractNo:null,projectId:fields.projectId,projectName:fields.projectName,projectAddress:fields.projectAddress,projectManagerName:null,erpOrderNo:null,needConstruction:null,debugMode:fields.debugMode,surveyTicketNo:null,materialRows:[],surveyAttachments:fields.surveyAttachments.map(({name,url})=>({name,url})),source:contractDeliverySourceSchema.parse({acceptanceRequirement:fields.source.acceptanceRequirement}),values:deliveryFieldValuesSchema.parse({debugStaffId:fields.values.debugStaffId,subsystemIds:fields.values.subsystemIds,subsystemCounts:fields.values.subsystemCounts,operatorInfo:fields.values.operatorInfo}),subsystems:fields.subsystems.map(s=>({...s,contractId:''})),missingFields:[],providerStaffNames:{constructionStaffName:null,debugStaffName:null,assistDebugStaffName:null,constructionTeamName:null,constructionContactPhone:null,debugTeamName:null,debugContactPhone:null,debugExternal:false},constructionTransferState:{canTransfer:false,reason:'请通过工单信息办理施工转派'}}};}
  /** 当前调试服务商填写工单运营方；独立于调试草稿与正式执行门槛，普通整单编辑不得覆盖。 */
  async saveOperatorInfo(id:string,input:unknown,userId:string,manager=false){
   const parsed=operatorInfoInput.safeParse(input);
@@ -129,46 +128,6 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    await tx.insert(ticketLog).values({ticketId:id,operator:userId,action:'debugging_operator_info',content:buildTicketAudit('保存运营/使用方',[{field:'运营/使用方',before:previous?previous.slice(0,1000):'未填写',after:value?value.slice(0,1000):'未填写'}])});
   });
   return this.get(id,userId,manager);
- }
- private async requireDeviceEditor(id:string,userId:string,manager=false){
-  const row=await this.support.getTicketOrThrow(id),actor=await this.actor(userId),fields=await this.fields.get(id);
-  const assigned=fields.values.debugStaffId||(row.currentNode==='debugging'?row.handlerStaffId:null);
-  if(!manager&&(!actor||actor.id!==assigned))throw new ForbiddenException('仅本工单调试人员可办理项目设备');
-  if(!row.projectId)throw new BadRequestException('当前工单尚未关联项目');
-  if(!['debugging','construction'].includes(row.currentNode??''))throw new BadRequestException('当前节点不可办理项目设备');
-  if(['completed','closed','cancelled'].includes(row.status))throw new BadRequestException('工单已结束，项目设备仅可查看');
-  return {row,actor};
- }
- async projectDevices(id:string,userId:string,manager=false){
-  const {row}=await this.requireDeviceEditor(id,userId,manager);
-  const project=await this.db.select({name:serviceProject.name}).from(serviceProject).where(eq(serviceProject.id,row.projectId!)).limit(1);
-  const rows=await this.db.select().from(device).where(eq(device.projectId,row.projectId!)).orderBy(desc(device.createdAt)).limit(200);
-  return rows.map(item=>({id:item.id,sn:item.sn,name:item.name,model:item.model??null,projectId:item.projectId??null,projectName:project[0]?.name??null,contractId:item.contractId??null,status:item.status,warrantyStart:item.warrantyStart??null,warrantyEnd:item.warrantyEnd??null,warrantyState:item.warrantyState??null,maintenanceEnd:item.maintenanceEnd??null,lastRepairAt:item.lastRepairAt?.toISOString()??null,installedAt:item.installedAt??null,partsBom:item.partsBom??null,createdAt:item.createdAt.toISOString()}));
- }
- async bindProjectDevice(id:string,input:unknown,userId:string,manager=false){
-  const {row,actor}=await this.requireDeviceEditor(id,userId,manager);
-  const body=z.object({sn:z.string().trim().min(1).max(200)}).strict().safeParse(input);
-  if(!body.success)throw new BadRequestException('请输入设备产品唯一编码');
-  let item=(await this.db.select().from(device).where(eq(device.sn,body.data.sn)).limit(1))[0];
-  if(!item){
-   const created=await this.db.insert(device).values({sn:body.data.sn,name:body.data.sn,projectId:row.projectId}).onConflictDoNothing().returning();
-   item=created[0]??(await this.db.select().from(device).where(eq(device.sn,body.data.sn)).limit(1))[0];
-   if(!item)throw new BadRequestException('设备录入失败，请重试');
-   if(item.projectId===row.projectId)await this.support.writeLog(id,'debugging_device_bind',`绑定项目设备：${item.name}（${item.sn}）`,userId);
-  }
-  if(item.projectId===row.projectId)return this.projectDevices(id,userId,manager);
-  if(item.projectId)throw new ConflictException('该设备已绑定其他项目，无法重复绑定');
-  await this.db.update(device).set({projectId:row.projectId,updatedAt:new Date(),updatedBy:userId}).where(eq(device.id,item.id));
-  await this.support.writeLog(id,'debugging_device_bind',`绑定项目设备：${item.name}（${item.sn}）`,userId);
-  return this.projectDevices(id,userId,manager);
- }
- async unbindProjectDevice(id:string,deviceId:string,userId:string,manager=false){
-  const {row}=await this.requireDeviceEditor(id,userId,manager);
-  const item=(await this.db.select().from(device).where(eq(device.id,deviceId)).limit(1))[0];
-  if(!item||item.projectId!==row.projectId)throw new NotFoundException('项目设备不存在');
-  await this.db.update(device).set({projectId:null,updatedAt:new Date(),updatedBy:userId}).where(eq(device.id,deviceId));
-  await this.support.writeLog(id,'debugging_device_unbind',`解绑项目设备：${item.name}（${item.sn}）`,userId);
-  return this.projectDevices(id,userId,manager);
  }
  private async readHours(id:string,staffId?:string):Promise<AssistHours[]>{
   const rows=await this.db.select({hoursPayload:sql<unknown>`${ticketExecRecord.executionPayload}->'assistHours'`}).from(ticketExecRecord)
@@ -319,7 +278,6 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    return this.get(id,userId,manager);
   }
   const active=state.visits.at(-1),now=new Date().toISOString();
-  if(!state.deviceTemplates&&!doc.templateChanges?.length)state.deviceTemplates=captureDeviceTemplates(doc.fields.subsystems);
   const locate=async(point:{longitude:number;latitude:number})=>({source:'location' as const,longitude:point.longitude,latitude:point.latitude,address:await resolveCheckinAddress(point.longitude,point.latitude),at:now,staffId:actor!.id,userId});
   const correctExit=cmd.action==='correctPunch'&&(cmd.point==='checkout'||cmd.point==='returned');
   if(correctExit||cmd.action==='checkout'||cmd.action==='return'||cmd.action==='temporary'&&state.receiptAt){
@@ -429,7 +387,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    const receiptBlockers=debuggingReceiptBlockers(doc,state.draft);
    if(receiptBlockers.length)throw new BadRequestException(debuggingReceiptErrorText(receiptBlockers));
    state.done=[...new Set([...state.done,...DEBUGGING_TASKS.filter(([task])=>task!=='acceptance').map(([task])=>task)])];
-   state.deviceTemplates=captureDeviceTemplates(doc.fields.subsystems);state.submittedVisitCount=state.visits.length;state.receiptAt=now;state.customerToken??=randomBytes(24).toString('hex');
+   state.submittedVisitCount=state.visits.length;state.receiptAt=now;state.customerToken??=randomBytes(24).toString('hex');
    // 内部/外派身份取现有人员档案，不由执行人选择或自行改变审核分支。
    if(['provider_engineer','provider_dispatcher','dealer_service'].includes(actor!.staffType))state.reviewRequired=true;
    else if(['internal_engineer','internal_service','grid_staff','construction_manager','hq_dispatcher'].includes(actor!.staffType))state.reviewRequired=false;
@@ -451,7 +409,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    }
   }else{
    this.applyDraftUpdate(doc,state,cmd.draft);
-   if(cmd.action==='task'){if(cmd.task==='acceptance')throw new BadRequestException('客户评价由客户扫码提交后自动完成，无需人工提交');if(cmd.task==='devices'){state.deviceTemplates=captureDeviceTemplates(doc.fields.subsystems);}state.done=[...new Set([...state.done,cmd.task])];if(state.submittedVisitCount!==undefined)state.submittedVisitCount=Math.min(state.submittedVisitCount,state.visits.length);}
+   if(cmd.action==='task'){if(cmd.task==='acceptance')throw new BadRequestException('客户评价由客户扫码提交后自动完成，无需人工提交');state.done=[...new Set([...state.done,cmd.task])];if(state.submittedVisitCount!==undefined)state.submittedVisitCount=Math.min(state.submittedVisitCount,state.visits.length);}
   }
   if(cmd.action==='receipt'&&state.draft.files.constructionConfirmation?.length){
    state.receiptConfirmations=[...(state.receiptConfirmations??[]),{at:now,files:state.draft.files.constructionConfirmation}];

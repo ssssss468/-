@@ -25,7 +25,7 @@ export function DebuggingSaveHistory({ document: doc }: { document: DebuggingDoc
             appointmentAt={save.appointmentAt} values={save.draft.values}
             valueFields={Array.from(values, ([key, label]) => ({ key, label }))}
             files={files} fileFields={fields.files} inferred={!save.fields}
-            fileLabel={key => key === 'acceptance' ? '验收附件' : '历史设备调试附件'}>
+            fileLabel={key => key === 'acceptance' ? '验收附件' : '历史调试附件'}>
             {save.summary && <p className="whitespace-pre-wrap">本次完成情况：{save.summary}</p>}
             <p>当时已完成任务：{DEBUGGING_TASKS.filter(([task]) => save.done.includes(task)).map(([, name]) => name).join('、') || '无'}</p>
             {!!constructionInspection?.length && <section>施工检查清单（参考）

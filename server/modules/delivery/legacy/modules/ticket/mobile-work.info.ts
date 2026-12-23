@@ -92,12 +92,6 @@ export function mobileWorkInfo(
       Object.values(construction.draft.files).flat());
   }
   if (debugging?.done.includes('inspection')) addRecord('现场核查已提交', null);
-  if (debugging?.done.includes('devices')) {
-    const files = Object.entries(debugging.draft.files)
-      .filter(([key]) => key === 'debugInspection' || key.startsWith('sub:'))
-      .flatMap(([, files]) => files);
-    addRecord('设备调试已提交', null, files);
-  }
   if (debugging?.done.includes('training')) {
     addRecord('客户培训已提交', null, debugging.draft.files.training);
   }
