@@ -1,4 +1,5 @@
 import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-upload';
+import { watermarkImageFile } from '@client/src/delivery/legacy/utils/watermark-image';
 import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
 import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -124,11 +125,12 @@ function AcceptanceEditor({ ticketId, managerView = false, readOnly = false, onG
         setUploading(true);
         try {
           for (const file of selected) {
-            const path = 'delivery-acceptance/' + ticketId + '/' + crypto.randomUUID() + '-' + file.name.replace(/[^\p{L}\p{N}._-]/gu, '_');
-            const result = await uploadEmployeeAwareFile(file, path);
+            const prepared = await watermarkImageFile(file);
+            const path = 'delivery-acceptance/' + ticketId + '/' + crypto.randomUUID() + '-' + prepared.name.replace(/[^\p{L}\p{N}._-]/gu, '_');
+            const result = await uploadEmployeeAwareFile(prepared, path);
             if (result.error !== null) throw result.error;
             if (!result.data?.download_url || !result.data.file_path) throw Error('附件上传未返回有效地址');
-            const added = { name: file.name, url: deliveryStorageUrl(result.data.download_url, window.location.origin), filePath: result.data.file_path };
+            const added = { name: prepared.name, url: deliveryStorageUrl(result.data.download_url, window.location.origin), filePath: result.data.file_path };
             setFiles(old => [...old, added]);
           }
         } catch (error) {

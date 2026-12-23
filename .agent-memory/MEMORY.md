@@ -135,7 +135,7 @@
 
 - LicenseCreateForm：关联项目下拉取后台项目列表 /api/delivery-migrated/projects（keyword+page，pageSize=50 滚动加载，label=name · projectNo）；创建项目复用后台 ProjectFormDialog（onSaved 回传 Project），创建后插入下拉首位并自动选中
 - PG 项目 id(uuid) → Base 项目档案 record_id 映射：dly_service_project.source='target_base:recXXX' 或 projectNo='BASE-recXXX'（项目列表 API 返回的 source 被 PROJECT_SOURCES 收窄成 null，不能拿接口值判断）；LicenseSubsystemSourceService.linkedBaseProject 统一映射，list(projectId) 与 resolve(related_project_id) 都先转 Base rec id 再过滤/校验，无映射的后台新建项目返回空子系统
-- 后端必填 related_project_id/software_system；常规/特批不再要求服务单位，平台功能申请(apply_type=2)保留服务单位必填
+- 后端必填 related_project_id/software_system；服务单位已全面移除（表单/shared 校验/licenseVisibility），审批定义仍必填的「服务单位」「ERP订单明细」在 server license-approval-form.ts 的 REMOVED_FORM_FIELDS 豁免空值拦截；申请页审批动态字段按 LICENSE_APPROVAL_HIDDEN_FIELDS（shared/delivery-source/license-approval-fields.ts）隐藏，已含「业务员」「ERP订单明细」等
 
 ## 项目档案指定接单人报「请选择一条有效档案」（2026-12-22）
 

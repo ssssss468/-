@@ -195,6 +195,14 @@ export class ConstructionExecutionService {
     }
     if (state.completedAt || state.submittedAt)
       throw new BadRequestException('施工资料已提交，不能重复修改');
+    if (body.action === 'autosave') {
+      const checklist = body.draft.files.checklist ?? [];
+      if (checklist.some(file => !file.filePath.startsWith('construction/' + id + '/')))
+        throw new BadRequestException('施工检查清单必须上传到当前工单');
+      state.draft = body.draft;
+      await this.persist(row, state, { updatedBy: operatorId }, body.revision, false);
+      return this.get(id);
+    }
     const now = new Date(),
       patch: Partial<typeof ticket.$inferInsert> = { updatedBy: operatorId };
     let snapshot: ChecklistSnapshot | undefined;

@@ -132,7 +132,7 @@ export const constructionCommandSchema = z.discriminatedUnion('action', [
     .strict(),
   z
     .object({
-      action: z.enum(['save', 'progress', 'submit']),
+      action: z.enum(['save', 'autosave', 'progress', 'submit']),
       revision: z.number().int().nonnegative(),
       draft: constructionDraftSchema,
     })

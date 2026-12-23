@@ -112,6 +112,8 @@ export const LICENSE_APPROVAL_HIDDEN_FIELDS = new Set([
   '合同总金额',
   '验收时间',
   '付款方式',
+  '业务员',
+  'ERP订单明细',
 ]);
 
 /** 与审批定义AND/OR及is/is_not保持一致，未知条件不猜测为已满足。 */

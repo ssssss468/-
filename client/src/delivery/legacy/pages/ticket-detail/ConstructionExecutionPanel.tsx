@@ -1,4 +1,6 @@
 import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-upload';
+import { useDebouncedAutoSave } from '@client/src/delivery/legacy/hooks/use-debounced-auto-save';
+import { watermarkImageFile } from '@client/src/delivery/legacy/utils/watermark-image';
 import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
 import { CheckinAction } from './CheckinAction';
 import { ArrivalRecord } from './ArrivalRecord';
@@ -32,6 +34,14 @@ import { NodeCompletionStatus } from './NodeCompletionStatus';
 import { ConstructionSaveHistory } from './ConstructionSaveHistory';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
+const EMPTY_CONSTRUCTION_DRAFT: ConstructionDraft = {
+  files: {},
+  hiddenRecords: [],
+  progressPct: '',
+  progressNote: '',
+  abnormalReason: '',
+};
+
 function materialsFailureMessage(error: unknown) {
   const status = (error as { response?: { status?: number } } | null)?.response?.status;
   const reason = getErrorMessage(error, '请求失败或超时，保存结果尚未确认');
@@ -45,13 +55,14 @@ export default function ConstructionExecutionPanel({
   ticket,
   onGuardChange,
   readOnly = false,
+  autoSave = false,
   reviewSceneId,reviewGps,reviewAccess=false,
   beforeHistory,
   beforeContent,
 }: {
   ticket: TicketDetail;
   onGuardChange?: (value: ExecutionGuard) => void;
-  readOnly?: boolean;reviewAccess?:boolean;reviewSceneId?:string;reviewGps?:string;
+  readOnly?: boolean;autoSave?: boolean;reviewAccess?:boolean;reviewSceneId?:string;reviewGps?:string;
   beforeHistory?: ReactNode;
   beforeContent?: ReactNode;
 }) {
@@ -80,6 +91,10 @@ export default function ConstructionExecutionPanel({
   const doc = query.data,
     signed = Boolean(doc?.state.signIn ? !(doc.state.signIn.longitude===0&&doc.state.signIn.latitude===0) : ticket.checkinAt),
     locked = readOnly || Boolean(doc?.state.submittedAt) || Boolean(doc?.state.completedAt);
+  const revisionRef = useRef(0);
+  revisionRef.current = doc?.revision ?? revisionRef.current;
+  const draftRef = useRef<ConstructionDraft | null>(null);
+  draftRef.current = draft;
   useEffect(() => {
     if (doc && !dirty) setDraft(doc.state.draft);
   }, [doc, dirty]);
@@ -154,17 +169,18 @@ export default function ConstructionExecutionPanel({
     },
   });
   const qrAttempted=useRef(false);
-  useEffect(()=>{if(stage!=='customer'){qrAttempted.current=false;return;}if(!readOnly&&!reviewAccess&&ticket.currentNode==='construction'&&!doc?.state.completedAt&&!['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)&&doc?.needsCustomer&&!doc.state.customerToken&&!doc.state.customerReceivedAt&&!mutation.isPending&&!qrAttempted.current){qrAttempted.current=true;mutation.mutate({action:'qr',revision:doc.revision});}},[stage,doc?.needsCustomer,doc?.state.customerToken,doc?.state.completedAt,readOnly,reviewAccess,ticket.currentNode,ticket.status,mutation.isPending]);
+  useEffect(()=>{if(stage!=='customer'){qrAttempted.current=false;return;}if(!readOnly&&!reviewAccess&&ticket.currentNode==='construction'&&!doc?.state.completedAt&&!['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)&&doc?.needsCustomer&&!doc.state.customerToken&&!doc.state.customerReceivedAt&&!mutation.isPending&&!qrAttempted.current){qrAttempted.current=true;mutation.mutate({action:'qr',revision:revisionRef.current});}},[stage,doc?.needsCustomer,doc?.state.customerToken,doc?.state.completedAt,readOnly,reviewAccess,ticket.currentNode,ticket.status,mutation.isPending]);
   const upload = useMutation({
     mutationFn: async ({ category, file }: { category: string; file: File }) => {
-      const path = `construction/${ticket.id}/${crypto.randomUUID()}-${file.name.replace(/[^\p{L}\p{N}._-]/gu, '_')}`;
-      const result = await uploadEmployeeAwareFile(file,path);
+      const prepared = await watermarkImageFile(file);
+      const path = `construction/${ticket.id}/${crypto.randomUUID()}-${prepared.name.replace(/[^\p{L}\p{N}._-]/gu, '_')}`;
+      const result = await uploadEmployeeAwareFile(prepared,path);
       if (result.error !== null) throw result.error;
       if (!result.data?.download_url) throw new Error('上传未返回有效地址');
       return {
         category,
         file: {
-          name: file.name,
+          name: prepared.name,
           url: deliveryStorageUrl(result.data.download_url, window.location.origin),
           filePath: result.data.file_path ?? path,
         },
@@ -186,6 +202,32 @@ export default function ConstructionExecutionPanel({
     onError: (error: unknown) => toast.error(getErrorMessage(error, '上传失败')),
   });
   const busy = mutation.isPending || upload.isPending;
+  const auto = useDebouncedAutoSave<ConstructionDraft>({
+    enabled: autoSave && !!doc && !!draft && !locked && ticket.currentNode === 'construction',
+    dirty,
+    value: draft ?? EMPTY_CONSTRUCTION_DRAFT,
+    busy: busy || upload.isPending,
+    delayMs: 800,
+    save: async (value) => {
+      const response = await axiosForBackend<ConstructionDocument>({
+        url: endpoint,
+        method: 'POST',
+        data: { action: 'autosave', revision: revisionRef.current, draft: value },
+      });
+      return response.data;
+    },
+    onSaved: (result, sent, latest) => {
+      const value = result as ConstructionDocument;
+      revisionRef.current = value.revision;
+      const keepLocal = JSON.stringify(latest) !== JSON.stringify(sent);
+      cache.setQueryData<ConstructionDocument>(key, {
+        ...value,
+        state: { ...value.state, draft: keepLocal ? latest : value.state.draft },
+      });
+      setDraft(latest);
+      setDirty(keepLocal);
+    },
+  });
   useExecutionGuard(dirty, busy, onGuardChange);
   const panel = useRef<HTMLElement>(null);
   function jump(next: ConstructionStep, key?: string) {
@@ -220,7 +262,7 @@ export default function ConstructionExecutionPanel({
         </Button>
       </div>
     );
-  function saveMaterials(action: 'save'|'submit') {
+  async function saveMaterials(action: 'save'|'submit') {
     if (saving.current || busy || locked || !doc || !draft) return;
     if (action === 'submit') {
       const issues: SubmissionIssue[] = [];
@@ -232,8 +274,11 @@ export default function ConstructionExecutionPanel({
       }
       if (issues.length) { setSubmitMissing(issues); return; }
     }
+    await auto.flush();
+    const latestDraft = draftRef.current ?? draft;
+    if (saving.current || locked) return;
     saving.current = true;
-    mutation.mutate({ action, revision: doc.revision, draft });
+    mutation.mutate({ action, revision: revisionRef.current, draft: latestDraft });
   }
   const materials = stage === 'execution' || stage === 'process' || stage === 'finish';
   const recordedAt = doc.state.signIn?.time ?? ticket.checkinAt;
@@ -256,13 +301,13 @@ export default function ConstructionExecutionPanel({
         <p className="font-medium text-amber-700">客户评价结果：尚未提交</p>
       </>}
       {qr && <CustomerEvaluationQr key={qr} src={qr} label="施工客户评价二维码" />}
-      {!token&&!readOnly&&!reviewAccess&&ticket.currentNode==='construction'&&!doc.state.completedAt&&!['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)?<Button variant="outline" disabled={mutation.isPending} onClick={()=>mutation.mutate({action:'qr',revision:doc.revision})}>生成客户评价二维码</Button>:<Button variant="outline" onClick={()=>void query.refetch()}>刷新结果</Button>}
+      {!token&&!readOnly&&!reviewAccess&&ticket.currentNode==='construction'&&!doc.state.completedAt&&!['closed','completed','cancelled','pending_dispatch'].includes(ticket.status)?<Button variant="outline" disabled={mutation.isPending} onClick={()=>mutation.mutate({action:'qr',revision:revisionRef.current})}>生成客户评价二维码</Button>:<Button variant="outline" onClick={()=>void query.refetch()}>刷新结果</Button>}
     </div>
   );
   return (
     <section ref={panel} className="min-w-0 space-y-5 rounded-xl border bg-background p-4 [overflow-wrap:anywhere]">
       {!reviewAccess&&doc.state.review&&<p>施工审核：{doc.state.review.result==='pending'?'待审核':doc.state.review.result==='approved'?'已通过':'不通过：'+doc.state.review.reason}</p>}
-      {dirty&&<p role="status" className="text-sm text-amber-700">当前修改尚未保存，请暂存或提交。</p>}
+      {dirty&&<p role="status" className="text-sm text-amber-700">{autoSave && auto.status === 'saving' ? '正在自动保存…' : '当前修改尚未保存，请暂存或提交。'}</p>}
       {beforeContent}
       <nav aria-label="施工服务进度" className="work-steps construction-node-grid grid grid-cols-3 gap-2 scroll-mt-16">
         {CONSTRUCTION_STEPS.map(([value, label], index) => {
@@ -307,7 +352,7 @@ export default function ConstructionExecutionPanel({
             <>
               <CheckinAction photo={false} key={ticket.id} busy={busy} repair={!!doc.state.signIn} submit={getPoint => {
                 const { longitude, latitude } = getPoint();
-                return mutation.mutateAsync({ action: 'sign', revision: doc.revision, longitude, latitude });
+                return mutation.mutateAsync({ action: 'sign', revision: revisionRef.current, longitude, latitude });
               }} />
               {doc.state.signIn && <p className="text-sm">请补充真实定位，保留原签到时间。</p>}
             </>
@@ -424,7 +469,10 @@ export default function ConstructionExecutionPanel({
             {locked ? '施工资料已提交，待审核或退回后继续办理。'
               : mutation.isPending ? (mutation.variables?.action === 'submit' ? '正在提交…' : '正在保存…')
               : mutation.isError && ['save','progress','submit'].includes(mutation.variables?.action ?? '') ? materialsFailureMessage(mutation.error)
-              : dirty ? '资料有变更，尚未暂存' : mutation.isSuccess && mutation.variables.action === 'save' ? '资料已暂存，可次日继续填写；完成后仍需正式提交' : '暂存后可次日继续填写，完成后仍需正式提交'}
+              : autoSave && auto.status === 'saving' ? '正在自动保存…'
+              : autoSave && auto.status === 'saved' ? `已自动保存 ${auto.savedAt}，可次日继续填写`
+              : autoSave && auto.status === 'error' ? `自动保存失败：${getErrorMessage(auto.error, '请点击暂存')}`
+              : dirty ? '资料有变更，正在自动保存' : mutation.isSuccess && mutation.variables.action === 'save' ? '资料已暂存，可次日继续填写；完成后仍需正式提交' : '暂存后可次日继续填写，完成后仍需正式提交'}
         </p>
         <div className="flex flex-wrap justify-end gap-3">
           <Button type="button" variant="outline" className="min-h-11 w-full sm:w-36" disabled={busy || locked} onClick={() => saveMaterials('save')}>暂存</Button>

@@ -1,4 +1,5 @@
 import { uploadEmployeeAwareFile } from '@client/src/employee-auth/employee-upload';
+import { watermarkImageFile } from '@client/src/delivery/legacy/utils/watermark-image';
 import {briefingSubmitErrors} from '@shared/delivery-source/task-submit-validation';
 import { deliveryStorageUrl } from '@shared/delivery-source/storage-url';
 import QRCode from 'qrcode';import { employeePageUrl as resolveAppUrl } from '@client/src/employee-auth/employee-links';import { Image } from '@client/src/delivery/legacy/components/ui/image';
@@ -9,7 +10,7 @@ import { toast } from 'sonner';import type { BriefingDocument,BriefingState } fr
 import { Button } from '@client/src/delivery/legacy/components/ui/button';import { Input } from '@client/src/delivery/legacy/components/ui/input';
 import { isImageAttachment, TicketAttachment } from '../../ticket-detail/TicketAttachment';import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
 type FileRef=BriefingState['files'][number];
-async function upload(id:string,file:File,signature=false):Promise<FileRef>{const path='briefing/'+id+'/'+(signature?'signatures/':'materials/')+crypto.randomUUID()+'-'+file.name.replace(/[^\p{L}\p{N}._-]/gu,'_');const result=await uploadEmployeeAwareFile(file,path);if(result.error!==null)throw result.error;if(!result.data?.download_url)throw Error('上传未返回有效地址');return {name:file.name,url:deliveryStorageUrl(result.data.download_url,window.location.origin),filePath:result.data.file_path??path};}
+async function upload(id:string,file:File,signature=false):Promise<FileRef>{const prepared=signature?file:await watermarkImageFile(file);const path='briefing/'+id+'/'+(signature?'signatures/':'materials/')+crypto.randomUUID()+'-'+prepared.name.replace(/[^\p{L}\p{N}._-]/gu,'_');const result=await uploadEmployeeAwareFile(prepared,path);if(result.error!==null)throw result.error;if(!result.data?.download_url)throw Error('上传未返回有效地址');return {name:prepared.name,url:deliveryStorageUrl(result.data.download_url,window.location.origin),filePath:result.data.file_path??path};}
 export default function BriefingPanel({ticketId,purpose,readOnly=false,reviewSceneId,reviewRole="trainer"}:{ticketId:string;purpose?:'briefing'|'signature';readOnly?:boolean;reviewSceneId?:string;reviewRole?:string}){
  const endpoint=reviewSceneId?'/api/delivery-migrated/review-scenes/'+reviewSceneId+'/task/briefing?role='+reviewRole:'/api/delivery-migrated/briefing/'+(readOnly?'manager/':'')+'tickets/'+ticketId;
  const cache=useQueryClient(),key=['briefing',ticketId,readOnly?'manager':'execution',reviewSceneId,reviewRole];const query=useQuery({queryKey:key,queryFn:async()=>(await http.get<BriefingDocument>(endpoint)).data,refetchOnWindowFocus:'always',refetchInterval:5000,retry:false});
