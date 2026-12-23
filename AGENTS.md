@@ -132,3 +132,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-23 补充：软件授权申请提交时申请人部门名称改为多级兜底（平台目录 search → 飞书 contact.v3.department.get），取不到时不再阻塞提交（审批表单「部门」字段实际用 applicant_department_ids，不依赖名称）；此前部门对应用通讯录不可见的管理员（如罗劲贤）会被「飞书通讯录暂无申请人部门」拦截。
 
 2026-12-23 补充：后台工单详情/H5 的施工派单弹窗与飞书施工派单页字段统一：施工服务商+施工人员、调试服务商/调试人员（可选，需调试时）、调试交底资料、施工清单链接、施工交底资料；后台提交走同一 ProviderAssignmentService 字段校验。待派单工单通过后台施工派单后自动进入待施工（pending_construction），同步把服务商确认任务置为 complete 并更新飞书卡片为已确认；后续阶段转派保留原状态，仅回填施工/调试资料并通知施工服务商。
+
+2026-12-23 补充：软件授权申请移除「服务单位」字段（表单、shared 校验、licenseVisibility.serviceCompany、选项刷新）；审批表单构建时「服务单位」即使审批定义标必填也不再因空值拦截提交（REMOVED_FORM_FIELDS）。「软件系统」显示规则：平台功能申请（apply=2）非测试环境也显示；开放平台接口申请（apply=3）测试环境手动选择软件系统（必填提示「请选择软件系统」），正式环境仍由子系统带出且只读。申请详情页不再读取审批定义/展示历史审批字段、流转意见、申请人部门，并删除未使用的 DebuggingReadinessNotice 组件。

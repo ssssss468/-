@@ -25,7 +25,6 @@ import {
   licenseCoopModeLabel,
 } from '@shared/delivery-source/license.interface';
 import { LICENSE_PARK_CODE_STATUS_LABELS, type LicenseParkCodeBackfillState, type LicenseParkCodeTargetResult } from '@shared/delivery-source/license-parkcode-backfill';
-import type { LicenseApprovalDefinition, LicenseApprovalField } from '@shared/delivery-source/license-approval-fields';
 
 function hasSavedValue(value: unknown): boolean {
   return value !== undefined && value !== null && value !== '' &&
@@ -113,41 +112,6 @@ function SavedDetailRows({ label, value }: { label: string; value: unknown }) {
   </section>;
 }
 
-function SavedApprovalField({ field, value, path, labels }: {
-  field: LicenseApprovalField; value: unknown; path: string; labels: Record<string, unknown>;
-}) {
-  if (!hasSavedValue(value)) return null;
-  const label = field.name === 'DateInterval' ? '开通时间' : field.name;
-  if (field.type === 'fieldList' && Array.isArray(value)) return <section className="mt-4 space-y-2">
-    <h3 className="text-sm font-medium">{label}</h3>
-    {value.map((row, index) => <div key={index} className="rounded border p-3">
-      <p className="text-sm">第 {index + 1} 项</p>
-      {(field.children ?? []).map(child => <SavedApprovalField key={child.id} field={child}
-        value={row?.[child.id]} path={`${path}.${index}.${child.id}`} labels={labels} />)}
-    </div>)}
-  </section>;
-  const format = () => {
-    if (field.type === 'date') return savedDate(value);
-    if (field.type === 'dateInterval' && value && typeof value === 'object') {
-      const range = value as Record<string, unknown>;
-      return `${savedDate(range.start)} 至 ${savedDate(range.end)}`;
-    }
-    if (field.type === 'radioV2' || field.type === 'checkboxV2') {
-      return (Array.isArray(value) ? value : [value]).map(item =>
-        field.options.find(option => String(option.value) === String(item))?.text ?? savedText(item)).join('、');
-    }
-    if (field.type === 'contact' || field.type === 'department') {
-      const saved = Array.isArray(labels[path]) ? labels[path] as Array<{ value: string; label: string }> : [];
-      return (Array.isArray(value) ? value : [value]).map(item => {
-        const name = saved.find(option => String(option.value) === String(item))?.label;
-        return name ? `${name}（${String(item)}）` : String(item);
-      }).join('、');
-    }
-    return savedText(value);
-  };
-  return <Descriptions size="small" column={1} items={[{ key: path, label, children: format() }]} />;
-}
-
 export default function LicensePage() {
   const [rows, setRows] = useState<LicenseItem[]>([]),
     [total, setTotal] = useState(0),
@@ -168,8 +132,6 @@ export default function LicensePage() {
   const [progressApprovalName, setProgressApprovalName] = useState('');
   const [form] = Form.useForm(),
     [filters] = Form.useForm();
-  const [detailDefinition, setDetailDefinition] = useState<LicenseApprovalDefinition | null>(null);
-  const [detailDefinitionError, setDetailDefinitionError] = useState('');
   const [retryingParkCodeId, setRetryingParkCodeId] = useState<string | null>(null);
   const [advancedFilters, setAdvancedFilters] = useState(false);
   const detailRequest = useRef(0);
@@ -177,17 +139,6 @@ export default function LicensePage() {
   const currentPage = useRef(page);
   const currentPageSize = useRef(pageSize);
   useEffect(() => () => { listRequest.current += 1; }, []);
-  useEffect(() => {
-    let cancelled = false;
-    setDetailDefinition(null);
-    setDetailDefinitionError('');
-    if (mode !== '查看' || !detail.id) return;
-    http.get<LicenseApprovalDefinition>('/api/delivery-migrated/software-licenses/approval-fields', {
-      params: { apply_type: detail.apply_type_code ?? detail.apply_type },
-    }).then(response => { if (!cancelled) setDetailDefinition(response.data); })
-      .catch(() => { if (!cancelled) setDetailDefinitionError('审批字段名称读取失败，以下保留原申请资料供核对'); });
-    return () => { cancelled = true; };
-  }, [mode, detail.id, detail.apply_type_code, detail.apply_type]);
 
   async function load(current = currentPage.current) {
     if (!config?.readConfigured) return;
@@ -572,16 +523,6 @@ export default function LicensePage() {
             }] : [])} />
             <SavedDetailRows label="其他申请延期子系统" value={detail.extension_projects} />
             <SavedDetailRows label="云通道明细" value={detail.channel_rows ?? detail.cloud_channel_rows ?? detail.cloud_channel_ids} />
-            <SavedDetailRows label="申请人部门" value={detail.applicant_departments ?? detail.applicant_department_ids} />
-            {detailDefinitionError && <Alert className="mt-3" type="warning" message={detailDefinitionError} />}
-            {detail.approval_fields && typeof detail.approval_fields === 'object' &&
-              Object.entries(detail.approval_fields).map(([id, value], index) => {
-                const field = detailDefinition?.fields.find(item => item.id === id);
-                return field ? <SavedApprovalField key={id} field={field} value={value}
-                  path={`approval_fields.${id}`}
-                  labels={(detail.approval_field_labels ?? {}) as Record<string, unknown>} />
-                  : <SavedDetailRows key={id} label={`历史申请资料 ${index + 1}`} value={value} />;
-              })}
             {Array.isArray(detail.file_list) && !licenseAttachmentsError(detail.file_list) && <section className="mt-3 space-y-2">
               <h3 className="text-sm font-medium">申请文件</h3>
               {(detail.file_list as LicenseAttachment[]).map(file => <TicketAttachment key={file.filePath} name={file.name} url={file.url} />)}
@@ -594,19 +535,6 @@ export default function LicensePage() {
                 bordered
                 column={1}
                 items={[{ key: 'ac', label: '授权激活码', children: String(detail.activation_code) }]}
-              />
-            )}
-            {/* 9527：流转意见逐条展示 */}
-            {Array.isArray(detail.examine_opinion_list) && detail.examine_opinion_list.length > 0 && (
-              <Descriptions
-                className="mt-3"
-                bordered
-                column={1}
-                items={detail.examine_opinion_list!.map((op, i) => ({
-                  key: String(i),
-                  label: `流转意见 ${i + 1}`,
-                  children: String(op),
-                }))}
               />
             )}
           </>
