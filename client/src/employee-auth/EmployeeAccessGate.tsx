@@ -4,7 +4,7 @@ import { authClient } from '@lark-apaas/client-toolkit/auth';
 import { ArrowRight, CircleAlert, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { employeeApiBase, employeeRequest, isEmployeePage, setEmployeeAuthMode } from './employee-http';
+import { employeeApiBase, employeeRequest, isCustomerEvaluationPage, isEmployeePage, setEmployeeAuthMode } from './employee-http';
 import { EmployeeAccountContext } from './EmployeeAccountContext';
 import './employee-login.css';
 
@@ -30,7 +30,7 @@ function LoginShell({ children }: { children: ReactNode }) {
 export default function EmployeeAccessGate({ children }: { children: ReactNode }) {
   const location = useLocation();
   const portal = (window as unknown as { __platform__?: { employeePortal?: boolean } }).__platform__?.employeePortal === true;
-  const applicable = portal || isEmployeePage(location.pathname);
+  const applicable = !isCustomerEvaluationPage(location.pathname) && (portal || isEmployeePage(location.pathname));
   const [state, setState] = useState<'loading' | 'ready' | 'sms' | 'error'>('loading');
   const [enabled, setEnabled] = useState(false);
   const [phone, setPhone] = useState('');

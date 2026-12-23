@@ -34,6 +34,11 @@ export async function employeeRequest(path: string, body?: unknown) {
   return payload as { enabled?: boolean; authenticated?: boolean; retryAfterSeconds?: number; message?: string; uploadPrefix?: string | null };
 }
 
+export function isCustomerEvaluationPage(path: string) {
+  return /^\/delivery\/construction-acceptance\/[^/]+\/[^/]+$/.test(path) ||
+    /^\/delivery\/m\/debugging-acceptance\/[^/]+\/[^/]+$/.test(path);
+}
+
 export function isEmployeePage(path: string) {
   return path === '/delivery/m' || path === '/delivery/m/home' || path === '/delivery/m/start' || path === '/delivery/m/create' ||
     /^\/delivery\/m\/(?:work|tickets)\//.test(path) ||

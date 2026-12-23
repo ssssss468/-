@@ -48,7 +48,7 @@ export class ConstructionExecutionController {
 }
 
 // 随机验收凭据只允许读取该单据最小摘要和提交一次验收确认。
-@Controller(['api/delivery-migrated/construction-customer', 'openapi/employee/delivery-migrated/construction-customer'])
+@Controller(['api/delivery-migrated/construction-customer', 'openapi/employee/delivery-migrated/construction-customer', 'api/employee-auth/customer-eval/construction', 'openapi/employee/auth/customer-eval/construction'])
 export class ConstructionCustomerController {
   constructor(private readonly service: ConstructionExecutionService) {}
   @Get(':id/:token') get(@Param('id') id: string, @Param('token') token: string) {

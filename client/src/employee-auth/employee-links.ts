@@ -6,5 +6,5 @@ export function employeePageUrl(path: string) {
   return portal() ? window.location.origin + employeeApiBase() + path : resolveAppUrl(path);
 }
 export function customerPageUrl(path: string) {
-  return portal() ? 'https://m9odojouw5.feishuapp.com/app/app_17jva2s4uvj' + path : resolveAppUrl(path);
+  return 'https://m9odojouw5.feishuapp.com/app/app_17m3k7g91jy' + path;
 }

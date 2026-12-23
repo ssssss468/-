@@ -12,7 +12,7 @@ import { Input } from '@client/src/components/ui/input';
 
 export default function ConstructionAcceptancePage() {
   const { id, token } = useParams(),
-    url = `/api/delivery-migrated/construction-customer/${id}/${token}`;
+    url = `/api/employee-auth/customer-eval/construction/${id}/${token}`;
   const [evaluation, setEvaluation] = useState<ConstructionCustomerEvaluation>({ submitterAccount: '', submitterPhone: '', submitterLoginProvider: '', contactName: '', contactPhone: '', qualityRating: null, serviceRating: null, efficiencyRating: null, comment: '', additionalComment: '', signatureData: '', evaluationDate: new Date().toISOString().slice(0, 10), acceptanceNormal: '', acceptor: '', acceptanceAt: '', acceptanceResult: '', handoverNote: '', acceptanceMinutes: '' });
   const signatureCanvas = useRef<HTMLCanvasElement>(null);
   const [signatureDrawn, setSignatureDrawn] = useState(false);
