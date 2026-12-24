@@ -7,7 +7,6 @@ export type DebugPreparationSource = {
 
 export const DEBUG_PREPARATION_LABELS = {
   project: '关联项目',
-  subsystems: '关联子系统',
   operatorInfo: '运营/使用方',
 } as const;
 
@@ -15,7 +14,6 @@ export function debugPreparationMissing(source: DebugPreparationSource): string[
   const values = readDeliveryFieldValues(source.deliveryFields ?? {});
   return [
     ...(!source.projectId ? [DEBUG_PREPARATION_LABELS.project] : []),
-    ...(!values.subsystemIds.length ? [DEBUG_PREPARATION_LABELS.subsystems] : []),
     ...(!values.operatorInfo.trim() ? [DEBUG_PREPARATION_LABELS.operatorInfo] : []),
   ];
 }

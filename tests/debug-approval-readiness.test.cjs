@@ -187,12 +187,19 @@ test('each associated main and extension requires its own matching successful ta
   assert.equal((await env.service.inspect(env.row)).ready, false);
 });
 
-test('unassociated state precedes construction gate, completion cannot be bypassed by approval', async () => {
-  const none = fixture({ row: { needConstruction: true, deliveryFields: { subsystemIds: [] } } });
-  assert.equal((await none.service.inspect(none.row)).status, 'pending_subsystem');
-  const building = fixture({ row: { currentNode: 'construction', needConstruction: true } });
-  await building.service.reconcileTicket(building.row.id);
-  assert.equal(building.writes, 0);
+test('unassociated subsystem no longer blocks readiness, construction gate still applies', async () => {
+  const unlinked = fixture({ row: { deliveryFields: { subsystemIds: [], operatorInfo: '运营方/管理方' } } });
+  const ready = await unlinked.service.inspect(unlinked.row);
+  assert.equal(ready.ready, true);
+  assert.equal(ready.status, 'pending_debugging');
+  const none = fixture({ row: { needConstruction: true, deliveryFields: { subsystemIds: [], operatorInfo: '运营方/管理方' } } });
+  const building = await none.service.inspect(none.row);
+  assert.equal(building.ready, false);
+  assert.equal(building.status, 'pending_debug_approval');
+  assert.match(building.reason, /施工完成/);
+  const pendingConstruction = fixture({ row: { currentNode: 'construction', needConstruction: true } });
+  await pendingConstruction.service.reconcileTicket(pendingConstruction.row.id);
+  assert.equal(pendingConstruction.writes, 0);
   const incomplete = fixture({ row: { needConstruction: true } });
   assert.match((await incomplete.service.inspect(incomplete.row)).reason, /施工完成/);
   const complete = fixture({ row: { needConstruction: true, constructionExecution: { completedAt: new Date().toISOString() } } });

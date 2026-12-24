@@ -374,7 +374,6 @@ export class DeliveryFieldsService {
     if (doc.debugMode && doc.debugMode !== 'none') {
       if (!doc.materialRows.length) fields.push('物料清单');
       if (!doc.values.debugStaffId) fields.push('调试服务商');
-      if (!doc.values.subsystemIds.length) fields.push('关联子系统');
     }
     return fields;
   }

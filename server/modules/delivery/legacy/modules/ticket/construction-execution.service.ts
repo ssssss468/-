@@ -423,7 +423,7 @@ export class ConstructionExecutionService {
     let debugStatus: string = row && this.readiness ? await this.readiness.preparationStatus({
       ...row, currentNode: 'debugging', status: 'pending_subsystem',
       constructionExecution: { ...(row.constructionExecution as object ?? {}), completedAt: new Date().toISOString() },
-    }) : fields.values.subsystemIds.length ? 'pending_debugging' : 'pending_subsystem';
+    }) : 'pending_debugging';
     const debugState = await this.debugState(id);
     if (debugState?.receiptAt) {
       if (!debugState.customerAt) debugStatus = 'pending_customer_acceptance';

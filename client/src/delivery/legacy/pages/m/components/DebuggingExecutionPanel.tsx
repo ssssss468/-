@@ -161,11 +161,9 @@ export default function DebuggingExecutionPanel({ticketId,readOnly=false,autoSav
   ...(state.receiptConfirmations??[]).map(entry=>({...entry,kind:'回单'})),
  ].filter(entry=>entry.files.length).sort((a,b)=>b.at.localeCompare(a.at));
  const needsCheckin = requiresDebugging&&(!active||!!active.outAt);
- const subsystemIds=doc.fields.values.subsystemIds;
  const operatorInfo=(doc.fields.values.operatorInfo??'').trim();
  const missingPreparation=[
   !doc.fields.projectId?.trim()?'关联项目':'',
-  !externalDebug&&!subsystemIds.length?'关联子系统':'',
   !operatorInfo?'运营/使用方':'',
  ].filter(Boolean);
  const processing = mutation.isPending || busy;
