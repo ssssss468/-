@@ -1,18 +1,27 @@
-import {Optional} from '@nestjs/common';
+import {Optional, NotFoundException} from '@nestjs/common';
 import {DeliveryDirectoryService} from '../../../directory.service';
 import { Inject, Injectable } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { and, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import {
+  LICENSE_APPLY_TYPE_FALLBACK,
+  LICENSE_STATUS_LABEL,
+  type TicketLicenseApplicationProgress,
+  type TicketLicenseApplicationSummary,
+} from '@shared/delivery-source/license.interface';
+import { LicenseApprovalService } from '../subsystem/license-approval.service';
 
 import type {
+  MyCreatedTicketsResponse,
   PageResponse,
   TicketDetail,
   TicketItem,
+  TicketNodeCounts,
   TicketStatus,
   TicketType,
   WorkbenchStats,
 } from '@shared/delivery-source/api.interface';
-import { staff, ticket } from '../../database/schema';
+import { contract, licenseApply, licenseFlowLog, staff, ticket } from '../../database/schema';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { ticketColumnConditions } from './ticket-column-filters';
 import { monthStart } from './ticket-utils';
@@ -69,6 +78,7 @@ export class TicketService {
     @Inject(DRIZZLE_DATABASE)
     private readonly db: PostgresJsDatabase,
     private readonly support: TicketSupportService,
+    private readonly licenseApproval: LicenseApprovalService,
     @Optional()private readonly directory?:DeliveryDirectoryService,
   ) {}
 
@@ -188,12 +198,7 @@ export class TicketService {
     };
   }
 
-  async listMyCreatedTickets(
-    userId: string,
-    query: TicketListQueryDto,
-  ): Promise<PageResponse<TicketItem>> {
-    const page = query.page ?? DEFAULT_PAGE;
-    const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+  private myCreatedTicketConditions(userId: string, query: TicketListQueryDto): SQL[] {
     const conditions: SQL[] = [
       sql`(${ticket.createdBy}).user_id = ${userId}`,
       ...ticketColumnConditions(query),
@@ -213,8 +218,46 @@ export class TicketService {
       );
       if (keywordCondition) conditions.push(keywordCondition);
     }
-    const where = and(...conditions);
-    const [rows, countRows] = await Promise.all([
+    return conditions;
+  }
+
+  private async countMyCreatedTicketNodes(where: SQL | undefined): Promise<TicketNodeCounts> {
+    const source = sql`COALESCE(
+      NULLIF(${ticket.deliveryFields}->'manualSource', 'null'::jsonb),
+      (SELECT ${contract.deliverySource} FROM ${contract} WHERE ${contract.id} = ${ticket.contractId})
+    )`;
+    const counts = await this.db
+      .select({
+        construction: sql<number>`(count(*) filter (where
+          ${ticket.ticketType} <> 'delivery'
+          or ${ticket.status} = 'cancelled'
+          or ${ticket.needConstruction} = true))::int`,
+        debugging: sql<number>`(count(*) filter (where
+          ${ticket.ticketType} <> 'delivery'
+          or ${ticket.status} = 'cancelled'
+          or COALESCE(${ticket.dispatchMode}, '') <> 'none'))::int`,
+        acceptance: sql<number>`(count(*) filter (where
+          ${ticket.ticketType} <> 'delivery'
+          or ${ticket.status} = 'cancelled'
+          or COALESCE(${source}->>'acceptanceRequirement', '') not in ('none', '无需验收')))::int`,
+      })
+      .from(ticket)
+      .where(where);
+    return {
+      construction: counts[0]?.construction ?? 0,
+      debugging: counts[0]?.debugging ?? 0,
+      acceptance: counts[0]?.acceptance ?? 0,
+    };
+  }
+
+  async listMyCreatedTickets(
+    userId: string,
+    query: TicketListQueryDto,
+  ): Promise<MyCreatedTicketsResponse> {
+    const page = query.page ?? DEFAULT_PAGE;
+    const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+    const where = and(...this.myCreatedTicketConditions(userId, query));
+    const [rows, countRows, nodeCounts] = await Promise.all([
       this.db
         .select()
         .from(ticket)
@@ -223,6 +266,7 @@ export class TicketService {
         .limit(pageSize)
         .offset((page - 1) * pageSize),
       this.db.select({ total: totalCount }).from(ticket).where(where),
+      page === DEFAULT_PAGE ? this.countMyCreatedTicketNodes(where) : Promise.resolve(undefined),
     ]);
     const items = await this.support.mapTicketItems(rows as TicketRow[]);
     return {
@@ -230,11 +274,78 @@ export class TicketService {
       total: countRows[0]?.total ?? 0,
       page,
       pageSize,
+      ...(nodeCounts ? { nodeCounts } : {}),
     };
   }
 
   async getTicketDetail(id: string): Promise<TicketDetail> {
     return this.support.getTicketDetail(id);
+  }
+
+  async listTicketLicenseApplications(ticketId: string): Promise<TicketLicenseApplicationSummary[]> {
+    const rows = await this.db
+      .select()
+      .from(licenseApply)
+      .where(sql`${licenseApply.applyPayload}->>'source_ticket_id' = ${ticketId}`)
+      .orderBy(desc(licenseApply.createdAt));
+    return rows.map(row => {
+      const payload = (row.applyPayload ?? {}) as Record<string, unknown>;
+      const applyTypeName = LICENSE_APPLY_TYPE_FALLBACK.find(option => option.id === row.applyTypeCode)?.name;
+      return {
+        id: row.id,
+        licenseCode: row.licenseCode,
+        applyType: applyTypeName ?? String(row.applyTypeCode),
+        proName: row.proName,
+        applyStatus: row.applyStatus === 1 && row.feishuStatus === 'APPROVED'
+          ? '审批通过，待授权'
+          : LICENSE_STATUS_LABEL[row.applyStatus] ?? String(row.applyStatus),
+        applyStatusCode: row.applyStatus,
+        feishuStatus: row.feishuStatus ?? null,
+        applicantName: String(payload.applicant_name ?? ''),
+        createdAt: row.createdAt.toISOString(),
+      };
+    });
+  }
+
+  async getTicketLicenseApplicationProgress(
+    ticketId: string,
+    applyId: string,
+  ): Promise<TicketLicenseApplicationProgress> {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(applyId)) {
+      throw new NotFoundException('授权申请不存在或不属于当前工单');
+    }
+    const [row] = await this.db
+      .select()
+      .from(licenseApply)
+      .where(and(
+        eq(licenseApply.id, applyId),
+        sql`${licenseApply.applyPayload}->>'source_ticket_id' = ${ticketId}`,
+      ))
+      .limit(1);
+    if (!row) throw new NotFoundException('授权申请不存在或不属于当前工单');
+    const [logs, progress] = await Promise.all([
+      this.db
+        .select()
+        .from(licenseFlowLog)
+        .where(eq(licenseFlowLog.applyId, applyId))
+        .orderBy(asc(licenseFlowLog.occurredAt)),
+      this.licenseApproval.progressNodes(applyId),
+    ]);
+    return {
+      ...progress,
+      logs: [
+        {
+          title: `提交申请（${row.licenseCode}）`,
+          description: row.createdAt ? row.createdAt.toISOString().slice(0, 19).replace('T', ' ') : '',
+        },
+        ...logs.map(log => ({
+          title: `${log.nodeName} · ${log.action}`,
+          description: `${log.operatorName ?? ''} ${log.opinion ?? ''} ${
+            log.occurredAt ? log.occurredAt.toISOString().slice(0, 19).replace('T', ' ') : ''
+          }`.trim(),
+        })),
+      ],
+    };
   }
 
   async canReadTicket(id: string, access: DeliveryTicketAccess, userId?: string): Promise<boolean> {

@@ -725,6 +725,17 @@ export interface TicketItem {
   createdBy?: string | null;
 }
 
+export interface TicketNodeCounts {
+  construction: number;
+  debugging: number;
+  acceptance: number;
+}
+
+export interface MyCreatedTicketsResponse extends PageResponse<TicketItem> {
+  /** 当前查询条件下施工/调试/验收三个Tab的工单数量角标，首屏聚合返回 */
+  nodeCounts?: TicketNodeCounts;
+}
+
 export interface TicketDetail extends TicketItem {
   contractId: string | null;
   contractNo: string | null;

@@ -1,7 +1,7 @@
 import './mobile.css';
 import AssistWorkHoursPanel from './components/AssistWorkHoursPanel';
 import MobileProviderDispatchDialog from './components/MobileProviderDispatchDialog';
-import {ChevronLeft, ChevronDown, Loader2, MapPin, RefreshCw, SlidersHorizontal} from 'lucide-react';
+import {ChevronLeft, ChevronDown, Loader2, MapPin, RefreshCw, Search, SlidersHorizontal} from 'lucide-react';
 import type { ExecutionGuard } from '../ticket-detail/useExecutionGuard';
 import { toast } from 'sonner';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '@client/src/components/ui/tabs';
@@ -11,14 +11,14 @@ import type {MobileWorkInfo} from '@shared/delivery-source/mobile-work-info';
 import {mobileTaskProgress} from '@shared/delivery-source/mobile-task-progress';
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@client/src/delivery/legacy/components/ui/dialog';
 import AcceptanceExecutionPanel from './components/AcceptanceExecutionPanel';
-import {useEffect,useRef,useState} from 'react';import {Link,useNavigate,useParams,useSearchParams} from 'react-router-dom';import {useQuery,useQueryClient} from '@tanstack/react-query';import {axiosForBackend as http} from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';import type {TicketDetail} from '@shared/delivery-source/api.interface';import type {DeliveryNodeStatus} from '@shared/delivery-source/node-status';import {Button} from '@client/src/delivery/legacy/components/ui/button';import {Input} from '@client/src/delivery/legacy/components/ui/input';import BriefingPanel from './components/BriefingPanel';import ConstructionExecutionPanel from '../ticket-detail/ConstructionExecutionPanel';import DebuggingExecutionPanel from './components/DebuggingExecutionPanel';import {getErrorMessage} from '@client/src/delivery/legacy/utils/api-error';
+import {useEffect,useRef,useState} from 'react';import {Link,useNavigate,useParams,useSearchParams} from 'react-router-dom';import {useQuery,useQueryClient} from '@tanstack/react-query';import {axiosForBackend as http} from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';import type {TicketDetail} from '@shared/delivery-source/api.interface';import {visibleDeliveryNodeStatuses} from '@shared/delivery-source/node-status';import type {DeliveryNodeStatus} from '@shared/delivery-source/node-status';import {Button} from '@client/src/delivery/legacy/components/ui/button';import {Input} from '@client/src/delivery/legacy/components/ui/input';import BriefingPanel from './components/BriefingPanel';import ConstructionExecutionPanel from '../ticket-detail/ConstructionExecutionPanel';import DebuggingExecutionPanel from './components/DebuggingExecutionPanel';import {getErrorMessage} from '@client/src/delivery/legacy/utils/api-error';
 interface Work{ sceneLabel?:string;sceneId?:string;id:string;ticketNo:string;contractNo?:string|null;nodeStatuses?:DeliveryNodeStatus[];projectName:string|null;serviceAddress:string|null;createdAt:string;tasks:{id:string;label:string;complete?:boolean;progress?:string;skipped?:boolean}[];context:TicketDetail;info?:MobileWorkInfo;viewOnly?:boolean;availableActions?:string[];detail?:TicketDetail; }
 interface MobileIdentity {userId:string;staffId:string|null;staffName:string|null;canManage:boolean;canCreate?:boolean;}
 const LIST_PAGE_SIZE=30;
 const visibleWork=(work:Work):Work=>({...work,tasks:work.tasks.filter(task=>!task.skipped)});
 type TaskType='construction'|'debugging'|'acceptance';
 const groups=[['construction','施工任务'],['debugging','调试任务'],['acceptance','验收任务']];
-const NODE_TABS:{value:TaskType;label:string}[]=[{value:'construction',label:'施工'},{value:'debugging',label:'调试'},{value:'acceptance',label:'验收'}];
+const WORK_TABS:{value:TaskType|'all';label:string}[]=[{value:'all',label:'全部'},{value:'construction',label:'施工'},{value:'debugging',label:'调试'},{value:'acceptance',label:'验收'}];
 const nodeStatusTone=(code?:string)=>code==='completed'?'bg-emerald-100 text-emerald-700':code==='in_progress'?'bg-blue-100 text-blue-700':code==='skipped'||code==='cancelled'?'bg-slate-200 text-slate-600':code?.startsWith('pending')?'bg-amber-100 text-amber-800':'bg-slate-100 text-slate-600';
 const belongs=(id:string,group:string)=>group==='construction'?['signature','construction'].includes(id):id===group;
 function preferredTask(tasks:Work['tasks'],task:string,category:string) {
@@ -139,13 +139,22 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    if(workId)q.set('work',workId);
    return '/delivery/m/review?'+q.toString();
  };
- const contractText=contract.trim().toLowerCase(),addressText=address.trim().toLowerCase();
- const filtered=list.filter(w=>w.ticketNo.includes(keyword)&&(w.projectName??'').includes(project)&&(w.serviceAddress??'').toLowerCase().includes(addressText)&&(!contractText||(w.contractNo??'').toLowerCase().includes(contractText))&&(!filterType&&!progress||w.tasks.some(t=>(!filterType||belongs(t.id,filterType))&&(!progress||(t.progress||(t.complete?'已完成':'—'))===progress))));
+ const keywordText=keyword.trim().toLowerCase(),projectText=project.trim().toLowerCase(),contractText=contract.trim().toLowerCase(),addressText=address.trim().toLowerCase();
+ const filtered=list.filter(w=>{
+  const searchable=[w.ticketNo,w.projectName??'',w.serviceAddress??'',w.contractNo??''].join(' ').toLowerCase();
+  return (!keywordText||searchable.includes(keywordText))&&(!projectText||(w.projectName??'').toLowerCase().includes(projectText))&&(!addressText||(w.serviceAddress??'').toLowerCase().includes(addressText))&&(!contractText||(w.contractNo??'').toLowerCase().includes(contractText))&&(!filterType&&!progress||w.tasks.some(t=>(!filterType||belongs(t.id,filterType))&&(!progress||(t.progress||(t.complete?'已完成':'—'))===progress)));
+ });
  const visibleList=filtered.slice(0,listLimit);
- const [draft,setDraft]=useState({keyword:'',project:''});
+ const activeTabLabel=WORK_TABS.find(tab=>tab.value===(filterType||'all'))?.label??'全部';
+ const progressOptions=filterType?mobileTaskProgress(filterType):Array.from(new Set(groups.flatMap(([type])=>mobileTaskProgress(type as TaskType))));
+ const [draft,setDraft]=useState({project:'',contract:'',address:'',progress:''});
  const taskTypeLabel=groups.find(([type])=>type===filterType)?.[1]||'';
- const activeFilters=[keyword&&'编号 '+keyword,project&&'项目 '+project,contract&&'合同 '+contract,address&&'地址 '+address,filterType?`任务类型 ${taskTypeLabel}`:'',progress].filter(Boolean);
- function reset(){setKeyword('');setProject('');setContract('');setAddress('');setFilterType('');setProgress('');setExpanded(false);}
+ const activeFilters=[keyword&&'搜索 '+keyword,project&&'项目 '+project,contract&&'合同 '+contract,address&&'地址 '+address,filterType?`节点 ${activeTabLabel}`:'',progress].filter(Boolean);
+ function reset(){setKeyword('');setProject('');setContract('');setAddress('');setFilterType('');setProgress('');setExpanded(false);setListLimit(LIST_PAGE_SIZE);}
+ function changeTab(value:TaskType|'all'){setFilterType(value==='all'?'':value);setProgress('');setListLimit(LIST_PAGE_SIZE);}
+ function openFilters(){setDraft({project,contract,address,progress});setExpanded(true);}
+ function applyFilters(){setProject(draft.project.trim());setContract(draft.contract.trim());setAddress(draft.address.trim());setProgress(draft.progress);setExpanded(false);setListLimit(LIST_PAGE_SIZE);}
+ useEffect(()=>{setListLimit(LIST_PAGE_SIZE);},[keyword,project,contract,address,filterType,progress]);
  const roles=groups.filter(([group])=>work?.tasks.some(t=>belongs(t.id,group)));
  const availableActions:string[]=work?.availableActions??[];
  const canReviewConstruction=availableActions.includes('construction:review');
@@ -186,33 +195,15 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    {query.isError&&<div role="alert">{getErrorMessage(query.error,'读取失败')} <Button variant="outline" disabled={query.isFetching} onClick={()=>void query.refetch()}>{query.isFetching?'正在加载…':'重新加载'}</Button></div>}
    {unavailableTask&&!info&&<p role="alert" className="rounded border p-3 text-sm">链接指定的任务已失效或不属于本人，当前显示本人可查看的任务。请选择需要办理的任务。</p>}
    {!id&&<>
-     <section aria-label="搜索我的任务" className="space-y-3">
-       <label className="block space-y-1.5">
-         <span className="block text-xs text-muted-foreground">销售合同</span>
-         <Input aria-label="搜索销售合同" placeholder="输入合同编号搜索" value={contract} onChange={e=>setContract(e.target.value)}/>
+     <div role="search" aria-label="搜索我的任务" className="work-search-row">
+       <label className="work-search-field">
+         <Search size={20} aria-hidden="true"/>
+         <Input aria-label="搜索我的任务" type="search" placeholder="搜索工单号、项目或地址" value={keyword} onChange={e=>setKeyword(e.target.value)}/>
        </label>
-       <label className="block space-y-1.5">
-         <span className="block text-xs text-muted-foreground">服务地址</span>
-         <Input aria-label="搜索服务地址" placeholder="输入服务地址关键字搜索" value={address} onChange={e=>setAddress(e.target.value)}/>
-       </label>
-       {(contract||address)&&<div className="flex justify-end"><Button variant="ghost" size="sm" className="text-primary" onClick={()=>{setContract('');setAddress('');}}>清空搜索</Button></div>}
-     </section>
-     <div className="delivery-work-filters">
-       <label className="block min-w-0 space-y-1">
-         <span className="block text-xs text-muted-foreground">任务类型</span>
-         <select aria-label="任务类型" className="h-9 w-full rounded-lg border bg-background px-2 text-sm" value={filterType} onChange={e=>{const type=e.target.value as TaskType|'';setFilterType(type);setProgress('');}}>
-           <option value="">全部</option>
-           {groups.map(([type,label])=><option key={type} value={type}>{label}</option>)}
-         </select>
-       </label>
-       <label className="block min-w-0 space-y-1">
-         <span className="block text-xs text-muted-foreground">任务状态</span>
-         <select aria-label="任务状态" className="h-9 w-full rounded-lg border bg-background px-2 text-sm disabled:cursor-not-allowed disabled:opacity-60" disabled={!filterType} value={progress} onChange={e=>setProgress(e.target.value)}>
-           <option value="">{filterType?'全部':'请先选任务类型'}</option>
-           {filterType&&mobileTaskProgress(filterType).map(v=><option key={v}>{v}</option>)}
-         </select>
-       </label>
-       <Button variant="outline" className="bg-background" onClick={()=>{setDraft({keyword,project});setExpanded(true);}}><SlidersHorizontal/>筛选</Button>
+       <Button type="button" variant="outline" className="work-filter-button" onClick={openFilters}><SlidersHorizontal size={18} aria-hidden="true"/>筛选</Button>
+     </div>
+     <div className="work-node-tabs" role="group" aria-label="按节点筛选">
+       {WORK_TABS.map(tab=><button key={tab.value} type="button" aria-pressed={(filterType||'all')===tab.value} className={(filterType||'all')===tab.value?'active':''} onClick={()=>changeTab(tab.value)}>{tab.label}</button>)}
      </div>
      {activeFilters.length>0&&<div className="flex items-center justify-between gap-2 text-sm">
        <span>{activeFilters.join(' · ')}</span>
@@ -221,30 +212,39 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
      <Dialog open={expanded} onOpenChange={setExpanded}>
        <DialogContent className="delivery-dialog">
          <DialogHeader><DialogTitle>筛选工单</DialogTitle></DialogHeader>
-         <form className="space-y-4" onSubmit={e=>{e.preventDefault();setKeyword(draft.keyword.trim());setProject(draft.project.trim());setExpanded(false);}}>
-           {(['keyword','project'] as const).map((key,i)=>{
-             const label=['工单编号','项目名称'][i];
+         <form className="space-y-4" onSubmit={e=>{e.preventDefault();applyFilters();}}>
+           {(['project','contract','address'] as const).map(key=>{
+             const label={project:'项目名称',contract:'销售合同',address:'服务地址'}[key];
              return <label className="block space-y-2" key={key}><span>{label}</span>
                <Input aria-label={label} placeholder={'请输入'+label} value={draft[key]} onChange={e=>setDraft({...draft,[key]:e.target.value})}/>
              </label>;
            })}
+           <label className="block space-y-2"><span>任务状态</span>
+             <select aria-label="任务状态" className="h-11 w-full rounded-lg border bg-background px-3 text-base" value={draft.progress} onChange={e=>setDraft({...draft,progress:e.target.value})}>
+               <option value="">全部</option>
+               {progressOptions.map(v=><option key={v}>{v}</option>)}
+             </select>
+           </label>
            <div className="grid grid-cols-2 gap-3"><Button type="button" variant="outline" onClick={reset}>重置</Button><Button type="submit">确定</Button></div>
          </form>
        </DialogContent>
      </Dialog>
      {identityReady&&!query.isLoading&&!query.isError&&list.length===0&&<p className="py-8 text-center text-sm text-muted-foreground">{review?'当前评审角色暂无适用的样例任务':'暂无分配给你的任务。可以刷新列表核对最新分工。'}</p>}
-     {identityReady&&!query.isLoading&&!query.isError&&list.length>0&&<Tabs defaultValue="construction" className="gap-3">
-       <TabsList aria-label="节点进度" className="grid w-full grid-cols-3">{NODE_TABS.map(tab=><TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>)}</TabsList>
-       {NODE_TABS.map(tab=><TabsContent key={tab.value} value={tab.value} className="mt-3 space-y-3">
-         {filtered.length===0&&<p className="py-8 text-center text-sm text-muted-foreground">没有匹配的工单，请调整或清空筛选条件</p>}
-         {filtered.length>0&&visibleList.map(w=>{const nodeStatus=w.nodeStatuses?.find(status=>status.node===tab.value);return <article className="relative space-y-2" key={w.id}>
+     {identityReady&&!query.isLoading&&!query.isError&&list.length>0&&<div className="space-y-3">
+       {filtered.length===0&&<p className="py-8 text-center text-sm text-muted-foreground">{activeFilters.length>0?'没有匹配的工单，请调整或清空筛选条件':`暂无${activeTabLabel}任务`}</p>}
+       {visibleList.map(w=>{const nodeStatus=filterType?w.nodeStatuses?.find(status=>status.node===filterType):undefined;const allStatuses=filterType?[]:visibleDeliveryNodeStatuses(w.nodeStatuses??[]);return <article className="relative space-y-2" key={w.id}>
        <Link to={workLink(w.id)} aria-label={'查看工单 '+w.ticketNo} className="absolute inset-0 z-10 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"/>
        {summary(w)}
        {w.contractNo&&<p className="text-xs text-muted-foreground">销售合同：{w.contractNo}</p>}
-       <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2">
-         <span className="text-xs text-muted-foreground">{tab.label}节点状态</span>
+       {filterType&&<div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2">
+         <span className="text-xs text-muted-foreground">{activeTabLabel}节点状态</span>
          <span className={'rounded-full px-2.5 py-1 text-xs font-medium '+nodeStatusTone(nodeStatus?.statusCode)}>{nodeStatus?.statusLabel??'暂无节点状态'}</span>
-       </div>
+       </div>}
+       {!filterType&&allStatuses.length>0&&<div className="flex flex-wrap gap-2">
+         {allStatuses.map(status=><span key={status.node} className={'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium '+nodeStatusTone(status.statusCode)}>
+           <span>{status.label}</span><span aria-hidden>·</span><span>{status.statusLabel}</span>
+         </span>)}
+       </div>}
        {w.tasks.length>0&&<ul className="space-y-2 border-y py-3 text-sm">{w.tasks.map(t=><li key={t.id} className="flex items-center justify-between gap-2">
          <span>{t.label}</span><span className={t.complete?'text-emerald-700':'text-primary'}>{t.progress||(t.complete?'已完成':'—')}</span>
        </li>)}</ul>}
@@ -255,9 +255,8 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
          {!w.viewOnly&&<Button asChild><Link to={workLink(w.id)}>查看任务</Link></Button>}
        </div>
      </article>;})}
-         {filtered.length>visibleList.length&&<Button variant="outline" className="w-full" disabled={query.isFetching} onClick={()=>setListLimit(n=>n+LIST_PAGE_SIZE)}>加载更多（已显示 {visibleList.length} / {filtered.length}）</Button>}
-       </TabsContent>)}
-     </Tabs>}
+       {filtered.length>visibleList.length&&<Button variant="outline" className="w-full" disabled={query.isFetching} onClick={()=>setListLimit(n=>n+LIST_PAGE_SIZE)}>加载更多（已显示 {visibleList.length} / {filtered.length}）</Button>}
+     </div>}
    </>}
    {work&&<>{!info&&selected?.label.startsWith('协助调试')?<AssistWorkHoursPanel ticketId={work.id}/>:<>{info?<>{work.info&&!work.info.externalRestricted&&work.detail?<>
      <Tabs value={detailTab} onValueChange={value=>setDetailTab(value as 'info'|'execution'|'operations')} className="gap-3">

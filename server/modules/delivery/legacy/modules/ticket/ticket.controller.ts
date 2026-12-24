@@ -1,11 +1,16 @@
 import { Controller, Get, Header, Param, Query,Req,ForbiddenException } from '@nestjs/common';
 
 import type {
+  MyCreatedTicketsResponse,
   PageResponse,
   TicketDetail,
   TicketItem,
   WorkbenchStats,
 } from '@shared/delivery-source/api.interface';
+import type {
+  TicketLicenseApplicationList,
+  TicketLicenseApplicationProgress,
+} from '@shared/delivery-source/license.interface';
 import { NeedLogin,CanRole } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import { TicketListQueryDto } from './ticket.dto';
@@ -70,17 +75,42 @@ export class TicketController {
   listMyTickets(
     @Query() query: TicketListQueryDto,
     @Req() req: Request,
-  ): Promise<PageResponse<TicketItem>> {
+  ): Promise<MyCreatedTicketsResponse> {
     return this.ticketService.listMyCreatedTickets(req.userContext.userId, query);
+  }
+
+  private async assertCanRead(id: string, req: Request): Promise<void> {
+    const access = await this.access(req);
+    if (!await this.ticketService.canReadTicket(id, access, req.userContext.userId)) {
+      throw new ForbiddenException('当前角色没有查看此交付工单的权限');
+    }
+  }
+
+  @Get(':id/license-applications')
+  @Header('Cache-Control', 'private, no-store')
+  async listLicenseApplications(
+    @Param('id') id: string,
+    @Req() req: Request,
+  ): Promise<TicketLicenseApplicationList> {
+    await this.assertCanRead(id, req);
+    return { items: await this.ticketService.listTicketLicenseApplications(id) };
+  }
+
+  @Get(':id/license-applications/:applyId/progress')
+  @Header('Cache-Control', 'private, no-store')
+  async licenseApplicationProgress(
+    @Param('id') id: string,
+    @Param('applyId') applyId: string,
+    @Req() req: Request,
+  ): Promise<TicketLicenseApplicationProgress> {
+    await this.assertCanRead(id, req);
+    return this.ticketService.getTicketLicenseApplicationProgress(id, applyId);
   }
 
   @Get(':id')
   @Header('Cache-Control', 'private, no-store')
   async getTicket(@Param('id') id: string,@Req() req:Request): Promise<TicketDetail> {
-    const access = await this.access(req);
-    if (!await this.ticketService.canReadTicket(id, access, req.userContext.userId)) {
-      throw new ForbiddenException('当前角色没有查看此交付工单的权限');
-    }
+    await this.assertCanRead(id, req);
     return this.ticketService.getTicketDetail(id);
   }
 }

@@ -41,7 +41,7 @@ export function isCustomerEvaluationPage(path: string) {
 
 export function isEmployeePage(path: string) {
   return path === '/delivery/m' || path === '/delivery/m/home' || path === '/delivery/m/start' || path === '/delivery/m/create' ||
-    path === '/delivery/m/mine' || /^\/delivery\/m\/(?:work|tickets|mine)\//.test(path) ||
+    path === '/delivery/m/mine' || path === '/delivery/m/license' || /^\/delivery\/m\/(?:work|tickets|mine)\//.test(path) ||
     /^\/delivery\/(?:associate|provider-assignment|construction-review|debugging-review|debugging-transfer|debugging-briefing)\//.test(path) ||
     /^\/delivery\/debugging-assist(?:\/|$)/.test(path) ||
     /^\/my-work-orders(?:\/|$)/.test(path);

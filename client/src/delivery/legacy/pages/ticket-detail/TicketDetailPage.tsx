@@ -19,6 +19,7 @@ import { TicketTimeline } from './TicketTimeline';
 import { useTicketDetail } from './useTicketDetail';
 import DeliveryFieldsPanel from './DeliveryFieldsPanel';
 import TicketInfoEditor from './TicketInfoEditor';
+import TicketLicenseApplications from './TicketLicenseApplications';
 
 const DetailSkeleton = () => (
   <div className="mt-4 grid gap-6">
@@ -156,6 +157,7 @@ const TicketDetailPage = ({ mobileBackTo }: { mobileBackTo?: string } = {}) => {
             <TabsContent value="info" forceMount className="data-[state=inactive]:hidden">
               {ticket.ticketType === 'delivery' ? (
                 <div className="space-y-4">
+                  <TicketLicenseApplications ticketId={ticket.id} />
                   <DeliveryFieldsPanel ticket={ticket} />
                 </div>
               ) : (

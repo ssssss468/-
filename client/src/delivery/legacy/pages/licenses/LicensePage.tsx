@@ -7,7 +7,9 @@ import { TicketAttachment } from '../ticket-detail/TicketAttachment';
 import { licenseAttachmentsError, type LicenseAttachment } from '@shared/delivery-source/license-attachments';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import type { Dayjs } from 'dayjs';
-import { Table, Modal, Form, Input, Select, Button, Alert, Descriptions, Steps, DatePicker } from 'antd';
+import { Table, Modal, Form, Input, Select, Button, Alert, Descriptions, Steps, DatePicker, message } from 'antd';
+import { Copy } from 'lucide-react';
+import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import type { TableColumnsType } from 'antd';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import type {
@@ -319,19 +321,33 @@ export default function LicensePage() {
       },
     },
   ];
+  async function copyMobileLink() {
+    const url = resolveAppUrl('/delivery/m/license');
+    try {
+      await navigator.clipboard.writeText(url);
+      message.success('手机端申请链接已复制');
+    } catch {
+      Modal.info({ title: '软件授权申请手机端链接', content: <span className="break-all">{url}</span>, okText: '关闭' });
+    }
+  }
   return (
     <div className="space-y-5 p-6">
-      <div className="flex justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">软件授权申请</h1>
-        <Button
-          type="primary"
-          onClick={() => {
-            form.resetFields();
-            setMode('创建');
-          }}
-        >
-          创建软件授权申请
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button icon={<Copy size={15} />} onClick={() => void copyMobileLink()}>
+            手机端链接
+          </Button>
+          <Button
+            type="primary"
+            onClick={() => {
+              form.resetFields();
+              setMode('创建');
+            }}
+          >
+            创建软件授权申请
+          </Button>
+        </div>
       </div>
       {error && <Alert type="error" message={error} closable onClose={() => setError('')} />}
       <Form
