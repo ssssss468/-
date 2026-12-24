@@ -17,16 +17,15 @@ async function main() {
   let uploads = 0;
   let fail = false;
   Module._load = function(name, ...rest) {
-    if (name === '@lark-apaas/client-toolkit/dataloom') return { getDataloom: async () => ({ storage: { from: () => ({
-      uploadFile: async (file, options) => {
+    if (name === '@client/src/employee-auth/employee-upload') return {
+      uploadEmployeeAwareFile: async (file, filePath) => {
         uploads++;
         if (fail) return { error: Error('controlled storage failure') };
         assert(file instanceof File);
-        assert(options.filePath.startsWith(prefix));
-        return { error: null, data: { file_path: options.filePath, download_url: 'https://files.example.test/proof.pdf' } };
+        assert(filePath.startsWith(prefix));
+        return { error: null, data: { file_path: filePath, download_url: 'https://files.example.test/proof.pdf' } };
       },
-    }) } }) };
-    if (name === '@lark-apaas/client-toolkit/tools/storage') return { getDefaultBucketId: () => 'controlled-bucket' };
+    };
     return originalLoad.call(this, name, ...rest);
   };
   const { uploadLicenseAttachment } = require('../client/src/delivery/legacy/pages/licenses/license-file-upload.ts');
@@ -61,13 +60,17 @@ async function main() {
   assert.equal(resolved.payload.software_system, '停车收费系统');
   assert.equal(resolved.payload.subsystem_ref.source, 'base');
   await assert.rejects(source.resolve({ ...basePayload, related_project_id: 'recOtherProject' }), /不属于关联项目/);
-  await assert.rejects(source.resolve({ ...basePayload, software_type: 1 }), /不一致/);
+  const changed = await source.resolve({ ...basePayload, software_type: 1 });
+  assert.equal(changed.payload.software_type, 1);
+  assert.equal(changed.payload.archive_software_type, 'ACMS');
+  await assert.rejects(source.resolve({ ...basePayload, software_type: 99 }), /字典映射/);
   await assert.rejects(source.resolve({ ...basePayload, subsystem_id: 'recAnother' }), /引用无效/);
   row.fields.演示数据 = true;
   await assert.rejects(source.resolve(basePayload), /不可用于申请/);
   row.fields.演示数据 = false;
   row.fields.所属项目 = [];
-  await assert.rejects(source.resolve(basePayload), /待补充/);
+  await assert.rejects(source.resolve(basePayload), /不属于关联项目/);
+  assert.equal((await source.resolve({ ...basePayload, related_project_id: undefined })).payload.related_project_id, undefined);
   row.fields.所属项目 = ['recProject'];
   project.fields.项目名称 = '';
   await assert.rejects(source.resolve(basePayload), /所属项目/);
@@ -108,11 +111,12 @@ async function main() {
   metadata = null;
   await assert.rejects(fileService.verify([uploaded], 'tester'), /不存在/);
   metadata = { filePath: uploaded.filePath, metadata: { contentLength: String(uploaded.size) }, downloadURL: uploaded.url };
+  source.contractFields = async () => ({ seller_user: '销售', contract_code: 'DEMO' });
   const controller = new LicenseController(db, {
     preflight: async () => ({ missing: [], errors: [] }),
     createInstance: async () => { launches++; },
   }, source, fileService,
-    new LicenseInputSourceService(db));
+    new LicenseInputSourceService(db), { searchCurrent: async () => ({ phone: '13000000000', departments: ['od_fixture'], departmentName: '测试部' }) });
   const payload = { ...basePayload, apply_type: 0, seller_user: '销售', service_company: '服务单位', contract_code: 'DEMO',
     resign_type: 0, mac_addr: '00:11:22:33:44:55', expire_time: -1, equipment_brand: 1, file_list: [uploaded] };
   await controller.submit(payload, { userContext: { userId: 'tester', userName: '测试人' } });

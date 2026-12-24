@@ -22,7 +22,7 @@ const input = () => ({
   applicant_phone: '13800000000', applicant_organization: '经销商', applicant_dealer_name: '隔离测试经销商',
   check_func: ['ACMS项目上线一点停(3.0)'], follow_up_user_ids: ['user_test'],
   time_range: ['2026-12-16', '2026-12-17'],
-  approval_fields: { [id('ERP订单明细')]: [{ [regular.find(widget => widget.name === 'ERP订单明细').children[0].id]: 'ISOLATED-ORDER' }] },
+  erp_order_list: [{ erp_number: 'ISOLATED-ORDER' }], approval_fields: {},
 });
 
 test('真实36控件定义构造实际ID/类型/value，省略后续节点结果字段', () => {
@@ -80,7 +80,7 @@ test('身份不能被额外字段替换，未知控件和审批结果输入明�
 
 test('不猜默认选项、任意contact、空明细或无效日期', () => {
   const payload = { ...input(), applicant_organization: '0', follow_up_user_ids: 'user_test', time_range: ['2026-12-17', '2026-12-16'] };
-  payload.approval_fields[id('ERP订单明细')] = [{}];
+  payload.erp_order_list = [{}];
   const result = buildLicenseApprovalForm(regular, payload, identity);
   for (const label of ['选项', '飞书用户', '起止日期', '明细']) assert(result.errors.some(error => error.includes(label)), label);
   assert.throws(() => parseApprovalWidgets('{'), /格式无效/);

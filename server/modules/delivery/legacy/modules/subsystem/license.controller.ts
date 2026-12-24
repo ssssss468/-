@@ -1,3 +1,4 @@
+import { LicenseMaterialsService } from './license-materials.service';
 import {
   Body,
   Controller,
@@ -16,7 +17,7 @@ import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { licenseApply, licenseFlowLog, staff } from '../../database/schema';
 import { LicenseApprovalService } from './license-approval.service';
 import { LicenseParkCodeBackfillService } from './license-parkcode-backfill.service';
-import { licenseSubmissionError } from '@shared/delivery-source/license-validation';
+import { licenseSubmissionError, needsCloudChannels } from '@shared/delivery-source/license-validation';
 import { LICENSE_REG_TYPE_FALLBACK, LICENSE_SOFTWARE_TYPE_KNOWN, isLicenseApprovalStatus, licenseChannelsVisible } from '@shared/delivery-source/license.interface';
 import { licenseAttachmentsError, licenseUploadPrefix } from '@shared/delivery-source/license-attachments';
 import { LicenseSubsystemSourceService } from './license-subsystem-source.service';
@@ -91,6 +92,7 @@ export class LicenseController {
     private readonly applicantDirectory: LicenseApplicantDirectoryService,
     @Optional() private readonly cloudChannels?: LicenseCloudChannelService,
     @Optional() private readonly parkCodes?: LicenseParkCodeBackfillService,
+    @Optional() private readonly materials?: LicenseMaterialsService,
   ) {}
 
   onModuleInit() {
@@ -140,8 +142,30 @@ export class LicenseController {
   }
 
   @CanRole(['aiservice_admin'])
+  @Get('subsystem-context')
+  context(@Query('subsystem_id') id: string) { return this.subsystemSource.context(id); }
+
+  @CanRole(['aiservice_admin'])
+  @Post('open-application')
+  openApplication() {
+    if (!this.materials) throw new ConflictException('开放平台服务尚未就绪');
+    return this.materials.openApplication();
+  }
+
+  @CanRole(['aiservice_admin'])
+  @Post('erp-orders')
+  async orders(@Body() body: Record<string, unknown>) {
+    if (!this.materials || !Array.isArray(body.check_func) || Number(body.software_type) !== 7) throw new BadRequestException('请选择智汇云付费功能');
+    const source = await this.subsystemSource.resolve(body);
+    if (!source.payload.park_code) throw new BadRequestException('获取ERP明细需要正式车场编码');
+    const contract = await this.subsystemSource.contractFields(String(body.subsystem_id), String(body.contract_code ?? ''));
+    return this.materials.orders(contract.contract_code, body.check_func);
+  }
+
+  @CanRole(['aiservice_admin'])
   @Get('cloud-channels')
   async cloudChannelOptions(@Query('subsystem_id') subsystemId: string, @Query('software_type') softwareType: string) {
+    if (![0, 3, 7].includes(Number(softwareType))) throw new BadRequestException('软件类型与云通道适用范围不一致');
     const source = await this.subsystemSource.resolve({
       subsystem_id: subsystemId, subsystem_ref: { source: 'base', id: subsystemId }, software_type: Number(softwareType),
     });
@@ -194,10 +218,12 @@ export class LicenseController {
     const applyType = Number(body?.apply_type);
     if (!Number.isInteger(applyType) || applyType < 0 || applyType > 3)
       throw new BadRequestException('请选择申请类型');
-    const payload = this.applicationPayload(body);
+    const payload = this.applicationPayload(applyType === 1 && await this.inputSource.isDealer(req.userContext.userId)
+      ? { ...body, valid_days: 30 } : body);
     const attachmentError = licenseAttachmentsError(payload.file_list, licenseUploadPrefix(req.userContext.userId));
     if (attachmentError) throw new BadRequestException(attachmentError);
     const verifiedFiles = await this.files.verify(payload.file_list, req.userContext.userId);
+    if (applyType !== 3) payload.service_company = await this.inputSource.resolveServiceCompany(payload.service_company);
     const source = await this.checkedSources({ ...payload, ...(verifiedFiles ? { file_list: verifiedFiles } : {}) });
     const enriched = await this.withApplicantDirectory(source.payload, req.userContext.userId, req.userContext.userName || '');
     return this.approval.preflight(applyType, enriched, {
@@ -216,9 +242,9 @@ export class LicenseController {
   /** 创建下拉字典（9527 get_select_option 本地化；申请类型/软件类型静态枚举）。 */
   @CanRole(['aiservice_admin'])
   @Post('options')
-  async options(@Body() body?: { refresh?: boolean }) {
+  async options(@Body() body?: { refresh?: boolean; dictionaryOnly?: boolean; apply_type?: number }, @Req() req?: OperatorRequest) {
     const [companies, dictionary] = await Promise.all([
-      this.inputSource.companyOptions(body?.refresh === true),
+      body?.dictionaryOnly ? { items: [], source: undefined } : this.inputSource.companyOptions(body?.refresh === true),
       this.inputSource.approvalOptions(),
     ]);
     return {
@@ -230,7 +256,7 @@ export class LicenseController {
         func_list: dictionary.func_list,
         service_company: companies.items,
         service_company_source: companies.source,
-        is_dealer: false,
+        is_dealer: req && body?.apply_type === 1 ? await this.inputSource.isDealer(req.userContext.userId) : false,
       },
     };
   }
@@ -500,9 +526,11 @@ export class LicenseController {
         return { code: 0, data: { id: existing.id, license_code: existing.licenseCode, reused: true } };
       }
     }
-    body = this.applicationPayload(body ?? {});
-    const validationError = licenseSubmissionError({ ...body, extension_projects: [] });
+    body = this.applicationPayload(Number(body?.apply_type) === 1 && await this.inputSource.isDealer(userId)
+      ? { ...body, valid_days: 30 } : body ?? {});
+    const validationError = licenseSubmissionError(body);
     if (validationError) throw new BadRequestException(validationError);
+    if (Number(body.apply_type) !== 3) body.service_company = await this.inputSource.resolveServiceCompany(body.service_company);
     const attachmentError = licenseAttachmentsError(body.file_list, licenseUploadPrefix(userId));
     if (attachmentError) throw new BadRequestException(attachmentError);
     const verifiedFiles = await this.files.verify(body.file_list, userId);
@@ -622,8 +650,10 @@ export class LicenseController {
     const attachmentError = licenseAttachmentsError(payload.file_list, licenseUploadPrefix(userId));
     if (attachmentError) throw new BadRequestException(attachmentError);
     const verifiedFiles = await this.files.verify(payload.file_list, userId);
+    const relaunchPayload = row.applyTypeCode === 1 && await this.inputSource.isDealer(userId)
+      ? this.applicationPayload({ ...payload, apply_type: 1, valid_days: 30 }) : payload;
     const checked = await this.checkedSources({
-      ...payload, ...(verifiedFiles ? { file_list: verifiedFiles } : {}),
+      ...relaunchPayload, ...(verifiedFiles ? { file_list: verifiedFiles } : {}),
       apply_type: row.applyTypeCode, software_type: row.softwareTypeCode,
       subsystem_id: payload.subsystem_id ?? row.subsystemId,
     }, row);
@@ -720,7 +750,8 @@ export class LicenseController {
     const userId = req.userContext.userId;
     const channels: LicenseAuthorizationChannel[] = [];
     let files: Awaited<ReturnType<LicenseFilesService['verify']>> = [];
-    if (licenseChannelsVisible(row.applyTypeCode, row.softwareTypeCode)) {
+    if (licenseChannelsVisible(row.applyTypeCode, row.softwareTypeCode) &&
+      (row.softwareTypeCode !== 11 || (Array.isArray(payload.channel_result) && payload.channel_result.length))) {
       for (const channel of body.channel_result as LicenseAuthorizationChannel[]) {
         channels.push({
           id: channel.id,
@@ -884,7 +915,16 @@ export class LicenseController {
         : await this.subsystemSource.resolve(body);
     }
     let payload: Record<string, unknown> = { ...source.payload };
-    if (Number(body.apply_type) === 0 && Number(body.resign_type) === 1) {
+    if (!historical || payload.subsystem_ref) {
+      if (!devEnvTest) Object.assign(payload, await this.subsystemSource.contractFields(String(body.subsystem_id), String(body.contract_code ?? '').trim()));
+      else for (const key of ['subsystem_id', 'subsystem_ref', 'related_project_id', 'related_project_name',
+        'contract_code', 'contract_customer', 'contract_seller', 'contract_pro_name', 'erp_pro_name']) delete payload[key];
+      if (historical && applyType !== 3) payload.service_company = await this.inputSource.resolveServiceCompany(body.service_company);
+      if (applyType === 3) payload.apply_file_url = body.applyOnlineUrl;
+      const error = licenseSubmissionError(payload);
+      if (error) throw new BadRequestException(error);
+    }
+    if (applyType === 0 && Number(body.resign_type) === 1) {
       const rows = body.extension_projects ?? [];
       if (!Array.isArray(rows)) throw new BadRequestException('请选择正式需延期子系统，不能手填延期项目');
       const seen = new Set<string>();
@@ -909,7 +949,7 @@ export class LicenseController {
       payload.extension_projects = [];
     }
     if (Number(body.apply_type) === 2 && Array.isArray(body.check_func) &&
-      body.check_func.some(value => String(value).includes('云托管服务'))) {
+      needsCloudChannels(Number(body.software_type), payload.park_code, body.check_func)) {
       if (!this.cloudChannels) throw new ConflictException('云车场通道读取服务尚未就绪');
       const channels = await this.cloudChannels.validateSelected(payload.park_code, body.cloud_channel_ids);
       const rows = channels.map(channel => ({
@@ -919,7 +959,12 @@ export class LicenseController {
     } else {
       payload = { ...payload, cloud_channel_ids: [], channel_rows: [], approval_channel_rows: [] };
     }
-    if (licenseChannelsVisible(Number(body.apply_type), Number(body.software_type))) {
+    if (applyType === 2) {
+      if (body.erp_order_list && !this.materials) throw new ConflictException('ERP订单服务尚未就绪');
+      payload.erp_order_list = await this.materials?.verifyOrders(payload) ?? [];
+    }
+    if (licenseChannelsVisible(applyType, Number(body.software_type)) &&
+        (Number(body.software_type) !== 11 || (Array.isArray(body.channel_result) && body.channel_result.length))) {
       if (!this.cloudChannels) throw new ConflictException('申请通道读取服务尚未就绪');
       if (!Array.isArray(body.channel_result) || !body.channel_result.length)
         throw new BadRequestException('请选择申请通道并填写MAC地址');
@@ -929,7 +974,7 @@ export class LicenseController {
         const row = value as Record<string, unknown>;
         const id = String(row.id ?? row.channel_id ?? '').trim();
         const mac = String(row.channel_mac ?? '').trim();
-        if (!id || !mac) throw new BadRequestException('所选通道MAC地址不能为空');
+        if (!id || (Number(body.software_type) === 2 && !mac)) throw new BadRequestException('所选通道MAC地址不能为空');
         return { id, mac };
       });
       if (new Set(requested.map(row => row.id)).size !== requested.length)
@@ -947,7 +992,7 @@ export class LicenseController {
         channel_mac: byId.get(channel.id) ?? '',
         file_list: [],
       }));
-    } else if (Number(body.apply_type) !== 2) {
+    } else {
       payload.channel_result = [];
     }
     return { ...source, payload };
@@ -960,11 +1005,40 @@ export class LicenseController {
     return { ...payload, applicant_name: userName, applicant_phone: applicant.phone, applicant_department_name: applicant.departmentName, applicant_department_ids: applicant.departments };
   }
 
+
   private applicationPayload(value: Record<string, unknown>): Record<string, unknown> {
     const payload = { ...value };
+    if (Number(value.apply_type) !== 2) {
+      for (const key of ['check_func', 'channel_apply_reason', 'channel_adjust_reason', 'customer_private_flag', 'programs_type', 'erp_order_list']) delete payload[key];
+    }
+    if (Number(value.apply_type) !== 3) {
+      for (const key of ['develop_environment', 'apply_file_url', 'applyOnlineUrl', 'applyCode', 'pro_user', 'operator_name', 'project_cooperation_mode']) delete payload[key];
+    }
+    if (Number(value.apply_type) === 3) {
+      delete payload.service_company;
+      delete payload.file_list;
+    }
+    delete payload.resign_type_name;
+    if (Number(value.apply_type) === 1) {
+      payload.resign_type_name = '特殊注册';
+      payload.expire_time = 0;
+      const day = new Date(Date.now() + 8 * 3600_000);
+      payload.time_from = day.toISOString().slice(0, 10);
+      if ([7, 15, 30, 60].includes(Number(value.valid_days))) {
+        day.setUTCDate(day.getUTCDate() + Number(value.valid_days));
+        payload.time_to = day.toISOString().slice(0, 10);
+      }
+    } else if (Number(value.apply_type) === 0 && Number(value.expire_time) === -1) {
+      payload.time_from = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
+      payload.time_to = '2999-01-01';
+      delete payload.time_range;
+    } else if (Array.isArray(value.time_range)) [payload.time_from, payload.time_to] = value.time_range;
     for (const key of [
       'activation_code', 'authorization_result', 'launch_time',
-      'approval_file_codes',
+      'approval_file_codes', 'approval_erp_rows', 'erp_order_rows', 'other_func_name',
+      'applicant_unit_name', 'dealer_name', 'software_type_name', 'project_cooperation_mode_name',
+      'equipment_brand_name', 'mpgs_type_name', 'cloud_access_type_name', 'salesperson_user_ids', 'salesman_contact_ids',
+      'mqtt_device_rows', 'plmp_outbound_rows', 'applicant_organization', 'applicant_dealer_name',
       'parkcode_backfill',
       'apply_status', 'apply_status_code', 'audit_status', 'feishu_status', 'feishu_flow_id',
     ]) delete payload[key];

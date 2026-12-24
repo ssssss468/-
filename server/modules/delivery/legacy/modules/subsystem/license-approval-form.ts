@@ -1,3 +1,4 @@
+import { needsCloudChannels } from '@shared/delivery-source/license-validation';
 import { licenseCoopModeLabel } from '@shared/delivery-source/license.interface';
 
 /** Values are mapped against the live definition. No widget IDs or option indexes are assumed. */
@@ -30,7 +31,7 @@ export interface ApprovalFormItem {
 
 const PROCESS_FIELDS = new Set(['流水号', '授权说明', '授权附件', '授权激活码', '艾服务销售负责人审批意见', '是否确认开通']);
 /** 申请页面已移除的审批控件：审批定义仍标必填时不再因空值拦截提交。 */
-const REMOVED_FORM_FIELDS = new Set(['服务单位', 'ERP订单明细']);
+const REMOVED_FORM_FIELDS = new Set(['ERP订单明细']);
 const blank = (value: unknown): boolean => value === undefined || value === null || value === '' ||
   (Array.isArray(value) && value.length === 0);
 const record = (value: unknown): Record<string, unknown> =>
@@ -139,7 +140,8 @@ function mappedValues(payload: Record<string, unknown>, identity: ApprovalIdenti
     '项目序列号': payload.pro_serial,
     '销售员': payload.contract_seller ?? payload.seller_user,
     '项目信息及车场编码': projectInfoRows,
-    '通道明细': payload.channel_result,
+    '通道明细': Number(payload.software_type) === 11 && Array.isArray(payload.channel_result)
+      ? payload.channel_result.filter(row => row.channel_mac) : payload.channel_result,
     'MQTT设备明细': payload.mqtt_device_rows,
     'PLMP出库信息明细': payload.plmp_outbound_rows,
     'plmp工单号': payload.plmp_work_order,
@@ -167,7 +169,8 @@ function mappedValues(payload: Record<string, unknown>, identity: ApprovalIdenti
     'DateInterval': Array.isArray(payload.time_range) ? {
       start: payload.time_range[0], end: payload.time_range[1],
     } : undefined,
-    '备注': payload.remark,
+    '备注': Array.isArray(payload.check_func) && payload.check_func.some(name => ['非艾支付支付服务', '【付费】支付服务'].includes(name))
+      ? [payload.remark, '客户使用私人账号：' + payload.customer_private_flag].filter(Boolean).join('\n') : payload.remark,
     '申请文件链接': payload.apply_file_url ?? payload.apply_file_link,
     '是否达到10个车场': payload.meets_ten_parks_name ?? payload.meets_ten_parks ?? payload.reached_ten_parks,
     '是否确认开通': payload.confirmed_open_name ?? payload.confirmed_open,
@@ -284,20 +287,34 @@ export function buildLicenseApprovalForm(
       if (!blank(extras[widget.id])) errors.push(`「${widget.name}」由审批或授权办理人填写`);
       continue;
     }
-      if (['云车场通道明细', '项目信息及车场编码'].includes(widget.name) && !blank(extras[widget.id])) {
-        errors.push(`「${widget.name}」必须通过正式来源选择，不能手填审批明细`);
-      }
+    if (['云车场通道明细', '项目信息及车场编码'].includes(widget.name) && !blank(extras[widget.id])) {
+      errors.push(`「${widget.name}」必须通过正式来源选择，不能手填审批明细`);
+    }
     // Established application fields retain the saved request's canonical values.
     const protectedIdentity = [
       '艾服务申请人', '艾服务订单编号', '艾服务单据创建时间日期', '申请文件',
       '申请类型', '软件类型', '注册类型', '项目名称', '车场编码',
       '服务单位', '合同编号', '合同客户名', '合同项目名', '销售负责人',
       '设备品牌', '其他设备品牌名', 'mac地址', 'MPGS类型', '云门禁类型',
-        '授权时间', '有效天数', '项目编号', '项目序列号', '申请功能',
-        '云车场通道明细', '项目信息及车场编码',
+      '授权时间', '有效天数', '项目编号', '项目序列号', '申请功能',
+      '云车场通道明细', '项目信息及车场编码', '通道明细', 'ERP订单明细', '申请文件链接', '备注', '开发环境', 'DateInterval',
+      '艾服务申请人联系方式', '艾服务申请人所属部门/单位信息', '部门', '销售员', '业务员',
     ].includes(widget.name);
     raw[widget.id] = protectedIdentity ? mapped[widget.name] : extras[widget.id] ?? mapped[widget.name];
   }
-  const built = buildWidgets(widgets, raw);
+  // 按创建页的适用范围处理旧模板中的额外标星项，保留已填写的真实值。
+  const software = Number(payload.software_type);
+  const optional = new Set<string>();
+  if ([0, 1].includes(Number(payload.apply_type))) {
+    if ([10, 12, 16].includes(software)) optional.add('mac地址');
+    if (software === 11) optional.add('通道明细');
+    if ([2, 11].includes(software)) {
+      optional.add('MQTT设备明细');
+      optional.add('PLMP出库信息明细');
+    }
+  }
+  if (Number(payload.apply_type) === 2 && !needsCloudChannels(software, payload.park_code,
+    Array.isArray(payload.check_func) ? payload.check_func : [])) optional.add('云车场通道明细');
+  const built = buildWidgets(widgets.map(widget => optional.has(widget.name) ? { ...widget, required: false } : widget), raw);
   return { ...built, errors: [...errors, ...built.errors], fields: approvalFieldDescriptors(widgets) };
 }

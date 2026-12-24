@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Form, Input, Select, Button, DatePicker, Modal, Skeleton, Checkbox, message, Tabs } from 'antd';
+import { Alert, Form, Input, Select, Button, DatePicker, Modal, AutoComplete, Tabs } from 'antd';
 import dayjs from 'dayjs';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { getErrorMessage } from '@client/src/delivery/legacy/utils/api-error';
@@ -7,9 +7,6 @@ import { erpContractStatusLabel, erpContractStatusRejectMessage } from '@shared/
 import {
   type LicenseOptionData,
   LICENSE_APPLY_TYPE_FALLBACK,
-  LICENSE_SOFTWARE_TYPE_FALLBACK,
-  LICENSE_REG_TYPE_FALLBACK,
-  LICENSE_REG_SOURCE_FALLBACK,
   LICENSE_MPGS_OPTIONS,
   LICENSE_CLOUD_OPTIONS,
   LICENSE_EXPIRY_OPTIONS,
@@ -17,27 +14,22 @@ import {
   LICENSE_DAY_OPTIONS,
   LICENSE_DEV_ENV_OPTIONS,
   LICENSE_COOP_MODE_OPTIONS,
-  LICENSE_FUNC_FALLBACK,
   LICENSE_CHANNEL_APPLY_REASONS,
   LICENSE_CHANNEL_ADJUST_REASONS,
   normalizeLicenseSoftwareName,
   licenseVisibility,
 } from '@shared/delivery-source/license.interface';
-import { licenseSubmissionError } from '@shared/delivery-source/license-validation';
+import { licenseSubmissionError, exclusiveFunction, needsCloudChannels, licenseErpAvailable } from '@shared/delivery-source/license-validation';
+import { ApplicationChannels, ApplicationLink, ErpOrders, type OpenMaterials } from './LicenseMaterials';
 import LicenseFileUpload from './LicenseFileUpload';
 import LicenseApprovalFields from './LicenseApprovalFields';
 import {
   licenseApprovalSubmissionFields,
-  licenseApprovalMappedValues,
-  licenseApprovalFieldVisible,
   type LicenseApprovalDefinition,
 } from '@shared/delivery-source/license-approval-fields';
 import type { BusinessRecord, ProjectResourceResult } from '@shared/api.interface';
-import type { Project } from '@shared/delivery-source/api.interface';
 import { normalizeSubsystemRecordCounts, subsystemRecordOptionLabel } from '@shared/subsystem-display';
-import { SOFTWARE_SYSTEM_OPTIONS, SOFTWARE_TYPES_BY_SYSTEM, type SoftwareSystem } from '@shared/subsystem-management';
 import { Plus, Pencil } from 'lucide-react';
-import ProjectFormDialog from '@client/src/delivery/legacy/pages/projects/ProjectFormDialog';
 import SubsystemCreateDialog from '@client/src/delivery/legacy/pages/subsystems/SubsystemCreateDialog';
 
 /** 9527 合同台账搜索项（erp-contracts 接口返回） */
@@ -51,60 +43,15 @@ interface ErpContractOption {
   salesName?: string | null;
 }
 
-const contractOptionsPending = new Map<string, Promise<ErpContractOption[]>>();
-function loadContractOptions(projectId: string, force = false): Promise<ErpContractOption[]> {
-  const key = projectId.trim();
-  if (!force) {
-    const pending = contractOptionsPending.get(key);
-    if (pending) return pending;
-  }
-  const request = http.get<{ items: ErpContractOption[] }>('/api/delivery-migrated/delivery/erp-contracts', {
-    params: { projectId: key, page: 1, pageSize: 50 },
-  }).then(response => response.data.items ?? []);
-  contractOptionsPending.set(key, request);
-  const cleanup = () => {
-    if (contractOptionsPending.get(key) === request) contractOptionsPending.delete(key);
-  };
-  void request.then(cleanup, cleanup);
-  return request;
+const api = '/api/delivery-migrated/software-licenses/';
+interface SourceContext {
+  pro_name: string; software: string; park_code: string; related_project_id?: string; related_project_name?: string;
+  seller_user: string; service_company: string; contracts: ErpContractOption[]; current?: ErpContractOption;
 }
-
 const DROPDOWN_CACHE_MS = 60_000;
-interface ProjectOptionsPage { items: Project[]; total: number }
 interface SubsystemOptionsPage { items: BusinessRecord[]; nextCursor?: string }
-const projectOptionsCache = new Map<string, { expires: number; value: ProjectOptionsPage }>();
-const projectOptionsPending = new Map<string, Promise<ProjectOptionsPage>>();
 const subsystemOptionsCache = new Map<string, { expires: number; value: SubsystemOptionsPage }>();
 const subsystemOptionsPending = new Map<string, Promise<SubsystemOptionsPage>>();
-function clearProjectOptionsCache() {
-  projectOptionsCache.clear();
-}
-function clearSubsystemOptionsCache(projectId: string) {
-  for (const key of [...subsystemOptionsCache.keys()]) {
-    if (key.startsWith(projectId + '|')) subsystemOptionsCache.delete(key);
-  }
-}
-function loadProjectOptions(search: string, page: number): Promise<ProjectOptionsPage> {
-  const keyword = search.trim().slice(0, 100);
-  const key = [keyword, page].join('|');
-  const cached = projectOptionsCache.get(key);
-  if (cached && cached.expires > Date.now()) return Promise.resolve(cached.value);
-  const pending = projectOptionsPending.get(key);
-  if (pending) return pending;
-  const request = http.get<{ items: Project[]; total: number }>('/api/delivery-migrated/projects', {
-    params: { keyword: keyword || undefined, page, pageSize: 50 },
-  }).then(response => {
-    const items = Array.isArray(response.data.items) ? response.data.items : [];
-    const value = { items, total: Number(response.data.total ?? items.length) };
-    if (projectOptionsCache.size >= 100) projectOptionsCache.clear();
-    projectOptionsCache.set(key, { expires: Date.now() + DROPDOWN_CACHE_MS, value });
-    return value;
-  });
-  projectOptionsPending.set(key, request);
-  const cleanup = () => { if (projectOptionsPending.get(key) === request) projectOptionsPending.delete(key); };
-  void request.then(cleanup, cleanup);
-  return request;
-}
 function loadSubsystemOptions(projectId: string, search: string, cursor?: string): Promise<SubsystemOptionsPage> {
   const keyword = search.trim();
   const key = [projectId, keyword, cursor ?? ''].join('|');
@@ -113,7 +60,7 @@ function loadSubsystemOptions(projectId: string, search: string, cursor?: string
   const pending = subsystemOptionsPending.get(key);
   if (pending) return pending;
   const request = http.get<{ items: BusinessRecord[]; nextCursor?: string }>('/api/delivery-migrated/software-licenses/subsystems', {
-    params: { search: keyword, cursor, pageSize: 20, projectId },
+    params: { search: keyword, cursor, pageSize: 20, projectId: projectId || undefined },
   }).then(response => {
     const value = {
       items: Array.isArray(response.data.items) ? response.data.items : [],
@@ -130,7 +77,6 @@ function loadSubsystemOptions(projectId: string, search: string, cursor?: string
 }
 
 interface CloudChannel { id: string; name: string; code: string }
-interface LicenseChannel extends CloudChannel { channel_mac: string }
 interface ExtensionProject {
   subsystem_id: string;
   subsystem_ref: { source: 'base'; id: string };
@@ -165,21 +111,13 @@ function restoredFormValues(saved?: Record<string, unknown>): Record<string, unk
   if (reference && typeof reference === 'object' && 'source' in reference && reference.source === 'base' &&
     'id' in reference && typeof reference.id === 'string' && /^rec[a-zA-Z0-9]+$/.test(reference.id))
     result.subsystem_id = reference.id;
+  if (saved.applyCode && saved.applyOnlineUrl) result.materials = { applyCode: saved.applyCode, applyOnlineUrl: saved.applyOnlineUrl };
   return result;
 }
 
-/** 9527 submitLicenseApply.vue 完整复刻：字段、枚举、显隐、校验全部对照 app.js 原始定义 */
 export default function LicenseCreateForm({ initialValues, onSaved, mobile = false }: LicenseCreateFormProps = {}) {
   const [form] = Form.useForm();
   const restored = useMemo(() => restoredFormValues(initialValues), [initialValues]);
-  const [creatingProject, setCreatingProject] = useState(false);
-  const [projectOptions, setProjectOptions] = useState<Project[]>([]);
-  const [projectLoading, setProjectLoading] = useState(false);
-  const [projectPage, setProjectPage] = useState(1);
-  const [projectTotal, setProjectTotal] = useState(0);
-  const [projectSearch, setProjectSearch] = useState('');
-  const [restoredProjectOption, setRestoredProjectOption] = useState<{ value: string; label: string }>();
-  const projectRequest = useRef(0);
   const [attachmentUploading, setAttachmentUploading] = useState(false);
   const [subsystems, setSubsystems] = useState<BusinessRecord[]>([]);
   const [subsystemLoading, setSubsystemLoading] = useState(false);
@@ -188,7 +126,7 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
   const [selectedSubsystem, setSelectedSubsystem] = useState<{ source: 'base'; id: string; [key: string]: unknown }>();
   const [selectedSubsystemRecord, setSelectedSubsystemRecord] = useState<BusinessRecord>();
   const [editingSubsystem, setEditingSubsystem] = useState<BusinessRecord | null>(null);
-  const [creatingSubsystem, setCreatingSubsystem] = useState<{ id: string; name: string; address?: string } | null>(null);
+  const [creatingSubsystem, setCreatingSubsystem] = useState(false);
   const [subsystemDropdownOpen, setSubsystemDropdownOpen] = useState(false);
   const [restoredSubsystemOption, setRestoredSubsystemOption] = useState<{ value: string; label: string }>();
   const subsystemRequest = useRef(0);
@@ -216,63 +154,47 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
   const [approvalFieldsRevision, setApprovalFieldsRevision] = useState(0);
   const [contractLoading, setContractLoading] = useState(false);
   const [contractError, setContractError] = useState('');
-  const [contractKeyword, setContractKeyword] = useState('');
   const [contractList, setContractList] = useState<ErpContractOption[]>([]);
   const [contractRevision, setContractRevision] = useState(0);
-  const contractRequest = useRef(0);
-  const contractForce = useRef(false);
-  const projectSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [contractsOpen, setContractsOpen] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [results, setResults] = useState<ErpContractOption[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
+  const [companies, setCompanies] = useState<{ name: string }[]>([]);
+  const [companyRevision, setCompanyRevision] = useState(0);
+  const [dictError, setDictError] = useState('');
   const subsystemSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const contractSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (projectSearchTimer.current) clearTimeout(projectSearchTimer.current);
-    if (subsystemSearchTimer.current) clearTimeout(subsystemSearchTimer.current);
-    if (contractSearchTimer.current) clearTimeout(contractSearchTimer.current);
-  }, []);
-  const validContractCode = useRef('');
-  const apply = Form.useWatch('apply_type', form) ?? restored.apply_type ?? 0,
-    software = Form.useWatch('software_type', form) ?? restored.software_type,
-    expiry = Form.useWatch('expire_time', form) ?? restored.expire_time,
-    brand = Form.useWatch('equipment_brand', form) ?? restored.equipment_brand,
-    registration = Form.useWatch('resign_type', form),
-    environment = Form.useWatch('develop_environment', form),
-    checkFunc: string[] = Form.useWatch('check_func', form) ?? [];
-  const devEnvTest = environment === '测试环境';
+  useEffect(() => () => { if (subsystemSearchTimer.current) clearTimeout(subsystemSearchTimer.current); }, []);
+  const apply: number = Form.useWatch('apply_type', form) ?? Number(restored.apply_type ?? 0);
+  const software: number | undefined = Form.useWatch('software_type', form);
+  const expiry = Form.useWatch('expire_time', form);
+  const brand = Form.useWatch('equipment_brand', form);
+  const registration = Form.useWatch('resign_type', form);
+  const environment = Form.useWatch('develop_environment', form);
+  const checkFunc: string[] = Form.useWatch('check_func', form) ?? [];
+  const devEnvTest = apply === 3 && environment === '测试环境';
   const show = licenseVisibility(apply, software, expiry, brand, devEnvTest);
-  const showOpenPlatformSoftware = apply === 3 && devEnvTest;
-  const manualSoftwareSystem = apply === 3 && devEnvTest;
+  const parkCode = Form.useWatch('park_code', form);
+  const contractCode = Form.useWatch('contract_code', form);
+  const seller = Form.useWatch('seller_user', form);
+  const orderRows = Form.useWatch('erp_order_list', form);
+  const erpAvailable = apply === 2 && licenseErpAvailable(Number(software), checkFunc);
+  const intercom = erpAvailable && Array.isArray(orderRows) && orderRows.some(row => String(row?.material_name).includes('移动云对讲'));
+  const cloudRequired = apply === 2 && needsCloudChannels(Number(software), parkCode, checkFunc);
+  const requiresFile = apply === 2 && checkFunc.some(name => ['非艾支付渠道申请','支付渠道调整申请'].includes(name));
   const approvalSoftwareOptions = approvalDefinition?.fields.find(field => field.name === '软件类型')
-    ?.options.map(option => option.text) ?? [];
-  const allowedSoftwareNames = apply === 3 && devEnvTest && approvalSoftwareOptions.length
-    ? approvalSoftwareOptions.map(normalizeLicenseSoftwareName) : null;
-  const watchedProjectId = Form.useWatch('related_project_id', form);
-  const relatedProjectId: string | undefined = devEnvTest ? undefined
-    : typeof watchedProjectId === 'string' && watchedProjectId
-      ? watchedProjectId
-      : typeof restored.related_project_id === 'string' ? restored.related_project_id : undefined;
-  const watchedProjectName = Form.useWatch('related_project_name', form);
-  const relatedProjectName: string | undefined = devEnvTest ? undefined
-    : typeof watchedProjectName === 'string' && watchedProjectName
-      ? watchedProjectName
-      : typeof restored.related_project_name === 'string' ? restored.related_project_name : undefined;
-  const watchedSoftwareSystem = Form.useWatch('software_system', form);
-  const softwareSystem: string | undefined = typeof watchedSoftwareSystem === 'string' && watchedSoftwareSystem
-    ? watchedSoftwareSystem
-    : typeof restored.software_system === 'string' ? restored.software_system : undefined;
-  const watchedValues = Form.useWatch([], form) ?? restored;
-  const extensions = Form.useWatch('extension_projects', form) as ExtensionProject[] | undefined;
+    ?.options.map(option => normalizeLicenseSoftwareName(option.text)) ?? [];
+  const softwareOptions = (dict?.software_type ?? []).filter(item => approvalSoftwareOptions.includes(normalizeLicenseSoftwareName(item.name)))
+    .map(item => ({ label: item.name, value: item.id }));
+  const extensions = Form.useWatch('extension_projects', { form, preserve: true }) as ExtensionProject[] | undefined;
   const selectedCloudIds = Form.useWatch('cloud_channel_ids', form) as string[] | undefined;
-  const selectedLicenseChannels = Form.useWatch('channel_result', form) as LicenseChannel[] | undefined;
-  const cloudField = approvalDefinition?.fields.find(field => field.name === '云车场通道明细');
-  let cloudRequired = false;
-  let cloudConditionError = '';
-  try {
-    cloudRequired = apply === 2 && checkFunc.some(value => String(value).includes('云托管服务')) ||
-      !!cloudField && cloudField.visible !== false &&
-      licenseApprovalFieldVisible(cloudField.displayCondition,
-        licenseApprovalMappedValues(approvalDefinition?.fields ?? [], watchedValues));
-  } catch (failure) { cloudConditionError = (failure as Error).message; }
-
+  useEffect(() => {
+    if (approvalDefinition && dict && software !== undefined && !softwareOptions.some(item => item.value === software)) {
+      form.setFieldValue('software_type', undefined);
+      setError('当前申请类型不支持原软件，请重新选择可用的软件类型');
+    }
+  }, [approvalDefinition, dict, software, form]);
   useEffect(() => {
     let cancelled = false;
     const context = `${selectedSubsystem?.id ?? ''}:${software ?? ''}`;
@@ -303,7 +225,7 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
     let cancelled = false;
     setLicenseChannels([]);
     setLicenseChannelError('');
-    if (!show.channels || !selectedSubsystem?.id) {
+    if ((!show.channels && !intercom) || !selectedSubsystem?.id) {
       setLicenseChannelLoading(false);
       return;
     }
@@ -318,7 +240,7 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
       if (!cancelled) setLicenseChannelError(getErrorMessage(failure, '申请通道读取失败，请重试'));
     }).finally(() => { if (!cancelled) setLicenseChannelLoading(false); });
     return () => { cancelled = true; };
-  }, [show.channels, selectedSubsystem?.id, software]);
+  }, [show.channels, intercom, selectedSubsystem?.id, software, cloudRevision]);
 
   useEffect(() => {
     form.resetFields();
@@ -338,50 +260,48 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
       setSelectedSubsystem(undefined);
       setRestoredSubsystemOption(undefined);
     }
-    if (typeof restored.related_project_id === 'string' && restored.related_project_id) {
-      setRestoredProjectOption({
-        value: restored.related_project_id,
-        label: String(restored.related_project_name ?? restored.pro_name ?? '原关联项目'),
-      });
-    } else {
-      setRestoredProjectOption(undefined);
-    }
     setSelectedSubsystemRecord(undefined);
     setError('');
   }, [form, restored, initialValues?.id]);
 
   useEffect(() => {
-    setSubsystemSearch('');
-    setSubsystems([]);
-    setSubsystemCursor(undefined);
-    setContractKeyword('');
-    if (contractSearchTimer.current) clearTimeout(contractSearchTimer.current);
-    if (relatedProjectId) void searchSubsystems('');
-    else setSubsystemLoading(false);
-  }, [relatedProjectId]);
-
-  useEffect(() => {
-    const request = ++contractRequest.current;
-    setContractList([]);
-    setContractError('');
-    if (!relatedProjectId) {
-      setContractLoading(false);
-      return;
-    }
+    if (!selectedSubsystem || devEnvTest) { setContractLoading(false); return; }
+    let cancelled = false;
     setContractLoading(true);
-    const force = contractForce.current;
-    contractForce.current = false;
-    loadContractOptions(relatedProjectId, force).then(items => {
-      if (request === contractRequest.current) setContractList(items);
-    }).catch(failure => {
-      if (request !== contractRequest.current) return;
-      setContractList([]);
-      setContractError(getErrorMessage(failure, '销售合同读取失败，请重试'));
-    }).finally(() => {
-      if (request === contractRequest.current) setContractLoading(false);
-    });
-  }, [relatedProjectId, contractRevision]);
-
+    setContractError('');
+    http.get<SourceContext>(api + 'subsystem-context', { params: { subsystem_id: selectedSubsystem.id } }).then(({ data }) => {
+      if (cancelled) return;
+      setContractList(data.contracts);
+      form.setFieldsValue({ seller_user: data.seller_user, park_code: data.park_code, pro_name: data.pro_name,
+        related_project_id: data.related_project_id, related_project_name: data.related_project_name || form.getFieldValue('related_project_name'),
+        service_company: form.getFieldValue('service_company') || data.service_company || undefined });
+      if (data.current && !form.getFieldValue('contract_code')) chooseContract(data.current);
+    }).catch(e => { if (!cancelled) setContractError(getErrorMessage(e, '合同读取失败，请重试')); })
+      .finally(() => { if (!cancelled) setContractLoading(false); });
+    return () => { cancelled = true; };
+  }, [selectedSubsystem, contractRevision, devEnvTest, form]);
+  useEffect(() => {
+    let cancelled = false;
+    http.get<{ items: { name: string }[] }>(api + 'service-companies').then(({ data }) => {
+      if (!cancelled) setCompanies(data.items);
+    }).catch(() => { if (!cancelled) setCompanies([]); });
+    return () => { cancelled = true; };
+  }, [companyRevision]);
+  useEffect(() => {
+    let cancelled = false;
+    setSearchError('');
+    if (!contractsOpen || !keyword.trim()) { setResults(contractList); setSearching(false); return; }
+    setSearching(true);
+    setResults([]);
+    const timer = setTimeout(() => {
+      http.get<{ items: ErpContractOption[] }>('/api/delivery-migrated/delivery/erp-contracts', {
+        params: { keyword: keyword.trim(), page: 1, pageSize: 50 },
+      }).then(({ data }) => { if (!cancelled) setResults(data.items); })
+        .catch(e => { if (!cancelled) setSearchError(getErrorMessage(e, '合同查询失败，请重新搜索')); })
+        .finally(() => { if (!cancelled) setSearching(false); });
+    }, 300);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [keyword, contractsOpen, contractList]);
   useEffect(() => {
     let cancelled = false;
     setApprovalDefinition(null);
@@ -403,11 +323,11 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    setLoading(true); setDictError(''); setDict(null);
     setError('');
     http
       .post<{ data: LicenseOptionData }>('/api/delivery-migrated/software-licenses/options', {
-        apply_type: apply, refresh: false,
+        apply_type: apply, dictionaryOnly: true,
       })
       .then((r) => {
         const data = r.data.data;
@@ -425,17 +345,7 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
         }
       })
       .catch(() => {
-        // 9527 行为对齐：字典不可用时用静态兜底表，不阻断表单
-        if (!cancelled)
-          setDict({
-            apply_type: LICENSE_APPLY_TYPE_FALLBACK.map((i) => i.name),
-            resign_source: LICENSE_REG_SOURCE_FALLBACK,
-            software_type: LICENSE_SOFTWARE_TYPE_FALLBACK,
-            resign_type: LICENSE_REG_TYPE_FALLBACK,
-            func_list: LICENSE_FUNC_FALLBACK,
-            is_dealer: false,
-            service_company: [],
-          });
+        if (!cancelled) setDictError('申请选项加载失败，请重新读取');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -443,35 +353,24 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
     return () => {
       cancelled = true;
     };
-  }, [apply, form]);
-
-  /** 切换申请类型：仅清理原类型专属字段，公共字段保留不动 */
+  }, [apply, form, approvalFieldsRevision]);
   function changeApplyType(val: number) {
-    if (val === apply) return;
-    const patch: Record<string, unknown> = { apply_type: val };
-    if (apply === 3) {
-      Object.assign(patch, {
-        develop_environment: undefined,
-        project_cooperation_mode: undefined,
-        operator_name: undefined,
-        pro_user: undefined,
-        pro_name: undefined,
-      });
-    }
-    if (apply === 1) patch.resign_type_name = undefined;
-    if (val === 1) patch.resign_type_name = '特殊注册';
-    if (val === 1 || val === 3) {
-      Object.assign(patch, { time_from: undefined, time_to: undefined });
-    }
-    form.setFieldsValue(patch);
+    if (val === apply || loading) return;
+    if (devEnvTest) resetSource();
+    form.setFieldsValue({ apply_type: val, develop_environment: undefined, pro_user: undefined,
+      time_range: undefined, time_from: undefined, time_to: undefined, valid_days: undefined, expire_time: undefined,
+      check_func: [], extension_projects: [], cloud_channel_ids: [], channel_result: [], erp_order_list: [], materials: undefined });
+    setError('');
   }
-
-  function changeDevelopEnvironment(value: string) {
+  function resetSource() {
+    setContractError('');
     setSelectedSubsystem(undefined);
     setSelectedSubsystemRecord(undefined);
     setRestoredSubsystemOption(undefined);
     setContractList([]);
     form.setFieldsValue({
+      mac_addr: undefined, pro_sno: undefined, pro_serial: undefined, mpgsType: undefined, cloudAccesstype: undefined,
+      service_company: undefined, extension_projects: [], erp_order_list: [], materials: undefined,
       related_project_id: undefined,
       related_project_name: undefined,
       subsystem_id: undefined,
@@ -530,86 +429,16 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
     setExtensionError('');
   }
 
-  async function searchProjects(search: string, page = 1) {
-    const request = ++projectRequest.current;
-    setProjectLoading(true);
-    try {
-      const result = await loadProjectOptions(search, page);
-      if (request !== projectRequest.current) return;
-      setProjectOptions(previous => page > 1 ? [...previous, ...result.items] : result.items);
-      setProjectTotal(result.total);
-      setProjectPage(page);
-    } catch (failure) {
-      if (request === projectRequest.current) setError(getErrorMessage(failure, '项目档案读取失败，请重试'));
-    } finally {
-      if (request === projectRequest.current) setProjectLoading(false);
-    }
-  }
-
-  function chooseProject(projectId: string) {
-    const project = projectOptions.find(item => item.id === projectId);
-    const name = project?.name ?? (restoredProjectOption?.value === projectId ? String(restoredProjectOption.label) : '');
-    setRestoredProjectOption(undefined);
-    setSelectedSubsystem(undefined);
-    setSelectedSubsystemRecord(undefined);
-    setContractList([]);
-    form.setFieldsValue({
-      related_project_id: projectId,
-      related_project_name: name,
-      subsystem_id: undefined,
-      pro_name: undefined,
-      park_code: undefined,
-      contract_code: undefined,
-      contract_pro_name: undefined,
-      contract_customer: undefined,
-      contract_seller: undefined,
-      seller_user: undefined,
-      cloud_channel_ids: [],
-      channel_result: [],
-    });
-  }
-
-  function projectCreated(project?: Project) {
-    setCreatingProject(false);
-    if (!project) return;
-    clearProjectOptionsCache();
-    setProjectOptions(previous => [project, ...previous.filter(item => item.id !== project.id)]);
-    setRestoredProjectOption(undefined);
-    setSelectedSubsystem(undefined);
-    setSelectedSubsystemRecord(undefined);
-    setContractList([]);
-    form.setFieldsValue({
-      related_project_id: project.id,
-      related_project_name: project.name,
-      subsystem_id: undefined,
-      pro_name: undefined,
-      park_code: undefined,
-      contract_code: undefined,
-      contract_pro_name: undefined,
-      contract_customer: undefined,
-      contract_seller: undefined,
-      seller_user: undefined,
-      cloud_channel_ids: [],
-      channel_result: [],
-    });
-  }
-
   async function searchSubsystems(search: string, cursor?: string) {
-    if (!relatedProjectId) {
-      setSubsystems([]);
-      setSubsystemCursor(undefined);
-      setSubsystemLoading(false);
-      return;
-    }
     const request = ++subsystemRequest.current;
     setSubsystemLoading(true);
     try {
-      const result = await loadSubsystemOptions(relatedProjectId, search, cursor);
+      const result = await loadSubsystemOptions('', search, cursor);
       if (request !== subsystemRequest.current) return;
       setSubsystems(previous => cursor ? [...previous, ...result.items] : result.items);
       setSubsystemCursor(result.nextCursor);
     } catch (failure) {
-      if (request === subsystemRequest.current) setError(getErrorMessage(failure, '关联项目的子系统读取失败，请重试'));
+      if (request === subsystemRequest.current) setError(getErrorMessage(failure, '子系统读取失败，请重试'));
     } finally {
       if (request === subsystemRequest.current) setSubsystemLoading(false);
     }
@@ -617,63 +446,23 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
 
   function applySubsystemRecord(record: BusinessRecord) {
     const item = normalizeSubsystemRecordCounts(record);
-    const softwareName = String(item.values['软件类型'] ?? '').trim();
-    const softwareType = dict?.software_type.find(option => normalizeLicenseSoftwareName(option.name) === normalizeLicenseSoftwareName(softwareName));
-    const archiveSystem = String(item.values['软件系统'] ?? '').trim();
-    const archiveSoftwareSystem = (SOFTWARE_SYSTEM_OPTIONS as readonly string[]).includes(archiveSystem) ? archiveSystem : undefined;
-    const allowedForApply = !allowedSoftwareNames ||
-      allowedSoftwareNames.includes(normalizeLicenseSoftwareName(softwareName));
+    const softwareName = normalizeLicenseSoftwareName(String(item.values['软件类型'] ?? ''));
+    const type = softwareOptions.find(option => normalizeLicenseSoftwareName(option.label) === softwareName);
+    resetSource();
     setSelectedSubsystem({ source: 'base', id: item.id });
     setSelectedSubsystemRecord(item);
-    setRestoredSubsystemOption(undefined);
-    form.setFieldsValue({
-      subsystem_id: item.id,
-      pro_name: item.name,
-      related_project_name: (item.labels['所属项目'] ?? []).join('、') || relatedProjectName,
-      park_code: String(item.values['业务系统parkcode'] ?? ''),
-      ...(archiveSoftwareSystem ? { software_system: archiveSoftwareSystem } : {}),
-      software_type: allowedForApply ? softwareType?.id : undefined,
-      extension_projects: (Array.isArray(extensions) ? extensions : []).filter(row => row.subsystem_id !== item.id),
-      cloud_channel_ids: [],
-      channel_result: [],
-    });
-    setError(!softwareType ? '所选子系统的软件类型缺少授权字典映射，请先补齐映射'
-      : !allowedForApply ? '所选子系统的软件类型不在开放平台可申请范围，请重新选择' : '');
+    form.setFieldsValue({ subsystem_id: item.id, pro_name: item.name,
+      related_project_name: (item.labels['所属项目'] ?? []).join('、'),
+      park_code: String(item.values['业务系统parkcode'] ?? ''), software_type: type?.value });
+    setError(type ? '' : '档案软件未匹配当前申请选项，请核对后选择');
   }
-
   function chooseSubsystem(id: string) {
     const item = subsystems.find(record => record.id === id);
-    if (!item) return;
-    applySubsystemRecord(item);
+    if (item) applySubsystemRecord(item);
   }
-  function baseProjectRecordId(project: Project | undefined, fallbackId?: string) {
-    const fromNo = /^BASE-(rec[a-zA-Z0-9]+)$/.exec(project?.projectNo ?? '');
-    if (fromNo) return fromNo[1];
-    return fallbackId && /^rec[a-zA-Z0-9]+$/.test(fallbackId) ? fallbackId : '';
-  }
-  async function openSubsystemCreate() {
-    setSubsystemDropdownOpen(false);
-    if (!relatedProjectId) return;
-    const local = projectOptions.find(item => item.id === relatedProjectId);
-    const name = local?.name || relatedProjectName || '';
-    const localBaseId = baseProjectRecordId(local, relatedProjectId);
-    if (localBaseId) {
-      setCreatingSubsystem({ id: localBaseId, name, address: local?.address });
-      return;
-    }
-    try {
-      const detail = (await http.get<Project>(`/api/delivery-migrated/projects/${relatedProjectId}`)).data;
-      const baseId = baseProjectRecordId(detail, relatedProjectId);
-      if (baseId) {
-        setCreatingSubsystem({ id: baseId, name: detail.name || name, address: detail.address || undefined });
-        return;
-      }
-    } catch { /* fallthrough */ }
-    message.warning('关联项目尚未关联正式项目档案，无法创建子系统');
-  }
-  /** 9527 changeSoftwareType：非 MQTT 清空通道 */
-  function changeSoftwareType(val: number) {
-    if (![2, 11].includes(val)) form.setFieldsValue({ channel_result: [] });
+  function changeSoftwareType() {
+    form.setFieldsValue({ channel_result: [], extension_projects: [], erp_order_list: [], cloud_channel_ids: [],
+      mac_addr: undefined, mpgsType: undefined, cloudAccesstype: undefined, materials: undefined });
   }
   /** 9527 changeDaysFunc */
   function changeDays(days: number) {
@@ -703,9 +492,10 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
     });
   }
 
-  /** 选中销售合同回填合同编号/合同项目名/客户/销售方 + 销售负责人 */
   function chooseContract(item: ErpContractOption) {
-    validContractCode.current = item.docNo;
+    if (erpContractStatusRejectMessage(item.approvalStatus)) return;
+    if (item.docNo !== form.getFieldValue('contract_code')) form.setFieldValue('erp_order_list', []);
+    setContractsOpen(false);
     const salesName = String(item.salesName ?? item.owner ?? '').trim();
     form.setFieldsValue({
       contract_code: item.docNo,
@@ -713,7 +503,6 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
       erp_pro_name: item.title,
       contract_customer: item.customerName ?? '',
       contract_seller: salesName,
-      seller_user: salesName,
     });
   }
 
@@ -724,9 +513,19 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
     }
     let v: Record<string, unknown>;
     try {
-      v = { ...restored, ...await form.validateFields() };
+      v = await form.validateFields();
+      if (show.extensionProjects && registration === 1) v.extension_projects = extensions ?? [];
+      if (!softwareOptions.some(option => option.value === v.software_type)) { setError('请重新选择软件类型'); return; }
+      if (v.materials) Object.assign(v, v.materials as OpenMaterials);
+      delete v.materials;
+      if (Array.isArray(v.time_range)) v.time_range = v.time_range.map(date => dayjs(date).format('YYYY-MM-DD'));
+      if (restored.source_ticket_id) v.source_ticket_id = restored.source_ticket_id;
     } catch {
       setError('请补齐表单中的必填项后再提交');
+      return;
+    }
+    if (apply === 2 && (!Array.isArray(v.check_func) || v.check_func.some(name => !functionNames.includes(name)))) {
+      setError('原功能不在当前可选范围，请重新选择申请功能');
       return;
     }
     const msg = licenseSubmissionError(v);
@@ -734,7 +533,7 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
       setError(msg);
       return;
     }
-    if (apply === 0 && registration === 1 && v.extension_projects !== undefined &&
+    if (show.extensionProjects && registration === 1 && v.extension_projects !== undefined &&
       (!Array.isArray(v.extension_projects) || v.extension_projects.some(row =>
         !row || row.subsystem_ref?.source !== 'base' || row.subsystem_id !== row.subsystem_ref.id ||
         row.subsystem_id === selectedSubsystem?.id) ||
@@ -742,9 +541,9 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
       setError('其他延期子系统必须重新从正式目录选择，不能手填、重复或包含主子系统');
       return;
     }
-    if (cloudConditionError || cloudRequired && (!cloudReady || cloudLoading || cloudError ||
+    if (cloudRequired && (!cloudReady || cloudLoading || cloudError ||
       !selectedCloudIds?.length || selectedCloudIds.some(id => !cloudChannels.some(channel => channel.id === id)))) {
-      setError(cloudConditionError || cloudError || '请读取真实云通道目录并重新选择有效通道');
+      setError(cloudError || '请读取真实云通道目录并重新选择有效通道');
       return;
     }
     setError('');
@@ -754,10 +553,9 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
         title: '提示',
         content:
           '温馨提醒：根据2023年7月28日《关于智汇云新车场上线的通知》，从2023年8月1日开始，云车场新项目默认上线智汇云，如有特定功能场景需求申请智泊云请备注具体原因，经我司专业技术判定后决定是否发放智泊云激活码。',
-        okText: '返回更改为智汇云',
-        cancelText: '继续申请智泊云',
-        onOk: () => undefined,
-        onCancel: () => {
+        cancelText: '返回修改',
+        okText: '继续申请智泊云',
+        onOk: () => {
           if (!v.remark) setError('申请智泊云请备注具体原因');
           else void doSubmit(v);
         },
@@ -774,8 +572,8 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
       const safeValues = { ...v };
       for (const alias of ['approval_channel_rows', 'channel_rows', 'approval_extension_projects']) delete safeValues[alias];
       const payload = {
-        ...safeValues, id: initialValues?.id, subsystem_ref: selectedSubsystem, request_id: submissionRequest.current,
-        extension_projects: apply === 0 && registration === 1 ? (v.extension_projects ?? []) : [],
+        ...safeValues, id: initialValues?.id, subsystem_ref: devEnvTest ? undefined : selectedSubsystem, request_id: submissionRequest.current,
+        extension_projects: apply === 0 && registration === 1 && software === 7 ? (v.extension_projects ?? []) : [],
         cloud_channel_ids: cloudRequired ? v.cloud_channel_ids : [],
         approval_fields: Object.fromEntries(Object.entries(licenseApprovalSubmissionFields(approvalDefinition?.fields ?? [], v))
           .filter(([id]) => !trustedFields.has(id))),
@@ -805,6 +603,7 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
           : '飞书审批已发起，请在飞书待办中查看进度',
       });
       form.resetFields();
+      resetSource();
       submissionRequest.current = crypto.randomUUID();
       onSaved?.();
     } catch (e) {
@@ -842,34 +641,18 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
     </Form.Item>
   );
 
-  const applyTypeOptions =
-    dict?.apply_type
-      .map((label, value) => ({ label, value }))
-      .filter((o) => [0, 1, 2, 3].includes(o.value)) ??
-    LICENSE_APPLY_TYPE_FALLBACK.map((i) => ({ label: i.name, value: i.id }));
-  const softwareOptions = (dict?.software_type ?? LICENSE_SOFTWARE_TYPE_FALLBACK)
-    .filter(item => !allowedSoftwareNames ||
-      allowedSoftwareNames.includes(normalizeLicenseSoftwareName(item.name)))
-    .filter(item => !(show.softwareSystem && softwareSystem) ||
-      (SOFTWARE_TYPES_BY_SYSTEM[softwareSystem as SoftwareSystem] ?? [])
-        .some(name => normalizeLicenseSoftwareName(name) === normalizeLicenseSoftwareName(item.name)))
-    .map((item) => ({
-      label: item.name,
-      value: item.id,
-    }));
-  const editableSubsystem = selectedSubsystemRecord ??
-    subsystems.find(item => item.id === selectedSubsystem?.id);
-  const regTypeOptions = (dict?.resign_type ?? LICENSE_REG_TYPE_FALLBACK).map((label, value) => ({ label, value }));
-  const funcOptions = (dict?.func_list ?? LICENSE_FUNC_FALLBACK).map((value) => ({ label: value, value }));
+  const applyTypeOptions = (dict?.apply_type ?? []).slice(0, 4).map((label, value) => ({ label, value }));
+  const editableSubsystem = selectedSubsystemRecord ?? subsystems.find(item => item.id === selectedSubsystem?.id);
+  const regTypeOptions = (dict?.resign_type ?? []).map((label, value) => ({ label, value }));
+  const functionNames = approvalDefinition?.fields.find(field => field.name === '申请功能')?.options.map(item => item.text) ?? [];
+  const funcOptions = functionNames.map(value => ({ label: value, value,
+    disabled: checkFunc.length > 0 && !checkFunc.includes(value) && (checkFunc.some(exclusiveFunction) || exclusiveFunction(value)) }));
 
   return (
     <Form form={form} layout="vertical" className={mobile ? 'license-create-mobile' : undefined} initialValues={{ ...restored, apply_type: restored.apply_type ?? 0 }} preserve={false}>
       {error && <Alert type="warning" message={error} className="mb-4" closable onClose={() => setError('')} />}
-      {[
-        'contract_customer', 'contract_seller', 'contract_pro_name', 'erp_pro_name',
-        'related_project_name', 'time_from', 'time_to',
-        ...(initialValues?.id ? [] : ['park_code']),
-      ].map(name => (
+      {dictError && <Alert type="error" message={dictError} action={<Button onClick={() => setApprovalFieldsRevision(r => r + 1)}>重试</Button>} />}
+      {['contract_customer', 'contract_seller', 'contract_pro_name', 'related_project_id', 'time_from', 'time_to'].map(name => (
         <Form.Item key={name} name={name} hidden><Input /></Form.Item>
       ))}
       <Form.Item name="apply_type" hidden><Input /></Form.Item>
@@ -897,58 +680,19 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
         {show.devEnv && <Form.Item name="develop_environment" label="开发环境" required
           rules={[{ required: true, message: '请选择开发环境' }]}>
           <Select options={LICENSE_DEV_ENV_OPTIONS} loading={loading} placeholder="请选择"
-            onChange={value => changeDevelopEnvironment(String(value))} />
+            onChange={value => { if (value === '测试环境' || devEnvTest) resetSource(); }} />
         </Form.Item>}
-        {show.relatedProject && (
-          <Form.Item name="related_project_id" label="关联项目" required className="mb-5 min-w-0"
-            rules={[{ required: true, message: '请选择关联项目' }]}>
-            <Select showSearch filterOption={false} loading={projectLoading}
-              placeholder="搜索并选择关联项目"
-              onOpenChange={open => { if (open && !projectOptions.length) void searchProjects(''); }}
-              dropdownRender={menu => (
-                <div className="flex flex-col">
-                  {menu}
-                  <div className="sticky bottom-0 z-10 border-t bg-background p-1.5">
-                    <Button block disabled={loading} className="h-9 justify-center gap-1"
-                      onMouseDown={event => event.preventDefault()}
-                      onClick={() => setCreatingProject(true)}>
-                      <Plus size={14} />新增项目
-                    </Button>
-                  </div>
-                </div>
-              )}
-              onSearch={search => {
-                setProjectSearch(search);
-                if (projectSearchTimer.current) clearTimeout(projectSearchTimer.current);
-                projectSearchTimer.current = setTimeout(() => void searchProjects(search), 300);
-              }}
-              onPopupScroll={event => {
-                const element = event.currentTarget;
-                if (projectOptions.length < projectTotal && !projectLoading &&
-                  element.scrollTop + element.clientHeight >= element.scrollHeight - 12)
-                  void searchProjects(projectSearch, projectPage + 1);
-              }}
-              onChange={projectId => chooseProject(String(projectId))}
-              options={[
-                ...(restoredProjectOption && !projectOptions.some(item => item.id === restoredProjectOption.value)
-                  ? [restoredProjectOption] : []),
-                ...projectOptions.map(item => ({
-                  value: item.id,
-                  label: item.projectNo ? `${item.name} · ${item.projectNo}` : item.name,
-                })),
-              ]} />
-          </Form.Item>
-        )}
         {!devEnvTest && <div className={`flex items-end gap-2${mobile ? ' license-subsystem-row' : ''}`}>
-          <Form.Item name="subsystem_id" label="子系统" required className="mb-5 min-w-0 flex-1" rules={[{ required: true, message: '请选择子系统' }]}>
-            <Select showSearch filterOption={false} loading={subsystemLoading} disabled={!relatedProjectId}
+          <Form.Item name="subsystem_id" label="子系统名称" required className="mb-5 min-w-0 flex-1" rules={[{ required: true, message: '请选择子系统' }]}>
+            <Select showSearch filterOption={false} loading={subsystemLoading} allowClear onClear={resetSource} disabled={loading}
               open={subsystemDropdownOpen}
               onDropdownVisibleChange={open => {
                 setSubsystemDropdownOpen(open);
-                if (open && !subsystems.length && relatedProjectId) void searchSubsystems('');
+                if (open && !subsystems.length) void searchSubsystems('');
               }}
-              placeholder={relatedProjectId ? '搜索并选择关联该项目的子系统' : '请先选择关联项目'}
+              placeholder="输入关键词并选择正式子系统"
               onSearch={search => {
+                if (search && selectedSubsystem) resetSource();
                 setSubsystemSearch(search);
                 if (subsystemSearchTimer.current) clearTimeout(subsystemSearchTimer.current);
                 subsystemSearchTimer.current = setTimeout(() => void searchSubsystems(search), 300);
@@ -962,10 +706,10 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
               dropdownRender={menu => (
                 <div className="flex flex-col">
                   {menu}
-                  {relatedProjectId && <div className="sticky bottom-0 z-10 border-t bg-background p-1.5">
+                  {<div className="sticky bottom-0 z-10 border-t bg-background p-1.5">
                     <Button block disabled={loading} className="h-9 justify-center gap-1"
                       onMouseDown={event => event.preventDefault()}
-                      onClick={() => { void openSubsystemCreate(); }}>
+                      onClick={() => { setSubsystemDropdownOpen(false); setCreatingSubsystem(true); }}>
                       <Plus size={14} />新增子系统
                     </Button>
                   </div>}
@@ -986,24 +730,35 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
         </div>}
         {!devEnvTest && <Form.Item name="pro_name" hidden><Input /></Form.Item>}
         {show.proNameTestEnv && input('pro_name', '子系统名称', false, true)}
-        {show.softwareSystem && <Form.Item name="software_system" label="软件系统" required
-          rules={[{ required: true, message: manualSoftwareSystem ? '请选择软件系统' : '所选子系统缺少软件系统，请先编辑子系统补齐' }]}>
-          <Select options={SOFTWARE_SYSTEM_OPTIONS.map(system => ({ label: system, value: system }))}
-            disabled={!manualSoftwareSystem || loading} loading={loading}
-            placeholder={manualSoftwareSystem ? '请选择' : '由所选子系统带出'}
-            onChange={() => form.setFieldsValue({ software_type: undefined })} />
-        </Form.Item>}
-        {(show.software || showOpenPlatformSoftware) && <Form.Item name="software_type" label="软件类型" required
-          rules={[{ required: true, message: show.software ? '所选子系统缺少软件类型，请先编辑子系统补齐' : '请选择软件类型' }]}>
-          <Select options={softwareOptions} disabled={show.software} loading={loading}
-            placeholder={show.software ? '由所选子系统带出' : '请选择'}
-            onChange={changeSoftwareType} />
-        </Form.Item>}
+        {show.relatedProject && <Form.Item name="related_project_name" label="关联项目"><Input readOnly placeholder={selectedSubsystem ? '未关联项目' : '随子系统带出'} /></Form.Item>}
+        <Form.Item name="software_type" label="软件类型" rules={[{ required: true, message: '请选择软件类型' }]}>
+          <Select options={softwareOptions} disabled={!devEnvTest && !selectedSubsystem} loading={loading || approvalFieldsLoading}
+            placeholder="请选择或核对软件类型" onChange={changeSoftwareType} />
+        </Form.Item>
         {show.mpgs && select('mpgsType', 'MPGS类型', LICENSE_MPGS_OPTIONS)}
         {show.cloud && select('cloudAccesstype', '云门禁类型', LICENSE_CLOUD_OPTIONS)}
-        {show.seller && input('seller_user', '销售负责人', true, true)}
-        {show.sellerTestEnv && input('seller_user', '销售负责人', false, true)}
-        {show.parkCode && initialValues?.id && input('park_code', '车场编码', true)}
+        {show.seller && <Form.Item name="seller_user" label="销售负责人" rules={[{ required: true, message: '请先补齐合同销售负责人' }]}
+          extra={selectedSubsystem && !contractLoading && !seller ? '请在关联项目的合同资料中补齐销售负责人后重试' : null}>
+          <Input readOnly placeholder={contractLoading ? '正在读取合同资料' : '随子系统合同带出'} />
+        </Form.Item>}
+        {show.sellerTestEnv && input('seller_user', '销售负责人')}
+        {apply !== 3 && <Form.Item name="service_company" label="服务单位" rules={[{ required: true, whitespace: true, message: '请选择或填写服务单位' }]}
+          extra={!companies.length && <span>暂无目录，可填真实全称 <Button type="link" size="small" onClick={() => setCompanyRevision(r => r + 1)}>重读目录</Button></span>}>
+          <AutoComplete options={companies.map(company => ({ value: company.name }))} placeholder="选择或输入服务单位全称"
+            filterOption={(query, option) => String(option?.value).includes(query)} />
+        </Form.Item>}
+        <Form.Item name="park_code" label="车场编码"><Input readOnly placeholder="无" /></Form.Item>
+        {show.contractCode && <div>
+          <div className="flex items-end gap-2">
+            <Form.Item name="contract_code" label="合同编号" className="min-w-0 flex-1 mb-5" rules={[{ required: true, message: '请选择销售合同' }]}>
+              <Input readOnly placeholder={contractLoading ? '正在读取合同' : '请选择合同'} />
+            </Form.Item>
+            <Button className="mb-5" disabled={!selectedSubsystem || contractLoading} onClick={() => { setKeyword(''); setContractsOpen(true); }}>选择合同</Button>
+          </div>
+          {(contractError || (selectedSubsystem && !seller && !contractLoading)) && <Alert type="warning" message={contractError || '档案中未找到销售负责人'}
+            action={<Button size="small" onClick={() => setContractRevision(r => r + 1)}>重试</Button>} />}
+        </div>}
+        {show.erpProName && input('erp_pro_name', 'ERP项目名', true)}
         {show.coopMode && select('project_cooperation_mode', '项目合作模式', LICENSE_COOP_MODE_OPTIONS)}
         {show.registration && select('resign_type', '注册类型', regTypeOptions, apply === 0)}
         {show.specialRegistration && (
@@ -1011,74 +766,19 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
             <Input value="特殊注册" disabled />
           </Form.Item>
         )}
-        {(cloudRequired || cloudConditionError) && <div>
-          <Form.Item name="cloud_channel_ids" label="云车场通道明细"
-            rules={[{ required: true, message: '请选择正式云通道' }]}>
-            <Select mode="multiple" loading={cloudLoading} disabled={!cloudReady || cloudLoading}
-              options={cloudChannels.map(channel => ({
-                value: channel.id, label: [channel.name, channel.code, channel.id].filter(Boolean).join(' · '),
-              }))} placeholder="请选择真实云通道" />
+        {show.extensionProjects && registration === 1 && <div>
+          <Form.Item label="其他申请延期子系统">
+            <Select mode="multiple" loading={extensionLoading} showSearch filterOption={false} placeholder="按名称搜索，可多选"
+              value={(extensions ?? []).map(row => row.subsystem_id)} onChange={chooseExtensions}
+              onOpenChange={open => { if (open) void searchExtensions(''); }} onSearch={searchExtensions}
+              options={[...(extensions ?? []).map(row => ({ label: row.pro_name + ' · ' + row.park_code, value: row.subsystem_id })),
+                ...extensionOptions.filter(item => item.id !== selectedSubsystem?.id && !extensions?.some(row => row.subsystem_id === item.id))
+                  .map(item => ({ value: item.id, label: item.name + ' · ' + (item.values['业务系统parkcode'] || '缺车场编码'), disabled: !item.values['业务系统parkcode'] }))]} />
           </Form.Item>
-          {(cloudError || cloudConditionError) && <Alert type="warning" message={cloudError || cloudConditionError} />}
-          {selectedCloudIds?.some(id => !cloudChannels.some(channel => channel.id === id)) && cloudReady &&
-            <Alert type="warning" message="原申请存在已失效通道，请移除后重新选择" />}
-          <Button size="small" loading={cloudLoading} onClick={() => setCloudRevision(value => value + 1)}>重新读取云通道</Button>
+          {extensionError && <Alert type="warning" message={extensionError} />}
         </div>}
-        {show.contractCode && <div>
-          <Form.Item name="contract_code" label="销售合同" required rules={[{ required: true, message: '请选择销售合同' }]}>
-            <Select
-              showSearch
-              filterOption={(_input, option) => {
-                const keyword = contractKeyword.toLowerCase();
-                if (!keyword) return true;
-                return String(option?.label ?? '').toLowerCase().includes(keyword);
-              }}
-              onOpenChange={open => {
-                if (open) return;
-                if (contractSearchTimer.current) clearTimeout(contractSearchTimer.current);
-                setContractKeyword('');
-              }}
-              onSearch={search => {
-                if (contractSearchTimer.current) clearTimeout(contractSearchTimer.current);
-                contractSearchTimer.current = setTimeout(() => setContractKeyword(search.trim()), 300);
-              }}
-              disabled={!relatedProjectId}
-              onSelect={(_, option: { item?: ErpContractOption }) => {
-                const item = option?.item;
-                if (!item) return;
-                const reject = erpContractStatusRejectMessage(item.approvalStatus);
-                if (reject) {
-                  message.warning(reject);
-                  form.setFieldsValue({ contract_code: validContractCode.current || undefined });
-                  return;
-                }
-                chooseContract(item);
-              }}
-              options={contractList.map((item) => ({
-                value: item.docNo,
-                label: `${item.docNo} · ${item.title}${item.customerName ? `（${item.customerName}）` : ''} · ${erpContractStatusLabel(item.approvalStatus)}`,
-                item,
-              }))}
-              labelRender={option => {
-                if (option.value === restored.contract_code && restored.contract_pro_name)
-                  return `${String(option.value)} · ${String(restored.contract_pro_name)}`;
-                return option.label ?? option.value;
-              }}
-              notFoundContent={contractLoading
-                ? <Skeleton.Input active block style={{ width: 220 }} />
-                : contractError || (relatedProjectId ? '该项目暂无关联销售合同' : '请先选择关联项目')}
-              placeholder={relatedProjectId ? '选择关联该项目的销售合同' : '请先选择关联项目'}
-              loading={contractLoading}
-            />
-          </Form.Item>
-          {contractError && <Alert type="warning" className="mb-4" message={contractError}
-            action={<Button type="link" size="small" onClick={() => {
-              contractForce.current = true;
-              setContractRevision(value => value + 1);
-            }}>重试</Button>} />}
-        </div>}
-        {show.brand && select('equipment_brand', '设备品牌', LICENSE_BRAND_OPTIONS)}
-        {show.otherBrand && input('equipment_brand_other', '设备其他品牌', false, true)}
+        {show.brand && <Form.Item name="equipment_brand" label="设备品牌" required><Select allowClear options={LICENSE_BRAND_OPTIONS} placeholder="请选择" /></Form.Item>}
+        {show.otherBrand && <Form.Item name="equipment_brand_other" label="设备其他品牌" required><Input /></Form.Item>}
         {show.openTime && (
           <Form.Item
             name="time_range"
@@ -1101,7 +801,8 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
             <Select options={LICENSE_EXPIRY_OPTIONS} onChange={changeExpire} placeholder="请选择" />
           </Form.Item>
         )}
-        {show.mac && input('mac_addr', 'MAC地址', false, true)}
+        {show.mac && <Form.Item name="mac_addr" label="MAC地址" required
+          rules={[{ required: software === 0 || software === 1, message: '请输入MAC地址' }]}><Input placeholder="00:11:22:33:44:55" /></Form.Item>}
         {show.dateRange && (
           <Form.Item
             name="time_range"
@@ -1127,24 +828,13 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
             <Form.Item
               name="check_func"
               label="申请功能"
-              dependencies={['other_func_name']}
-              rules={[{
-                validator: (_rule, value: unknown) =>
-                  (Array.isArray(value) && value.length > 0) ||
-                  String(form.getFieldValue('other_func_name') ?? '').trim()
-                    ? Promise.resolve()
-                    : Promise.reject(new Error('请选择申请功能或填写其他申请功能')),
-              }]}
-            >
-              <Select mode="multiple" options={funcOptions} placeholder="请选择" />
-            </Form.Item>
-            <Form.Item name="other_func_name" label="其他申请功能">
-              <Input />
+              rules={[{ required: true, message: '请选择申请功能' }]}>
+              <Select mode="multiple" options={funcOptions} placeholder="请选择" onChange={() => form.setFieldsValue({ cloud_channel_ids: [], erp_order_list: [] })} />
             </Form.Item>
             {(checkFunc.includes('非艾支付渠道申请') || checkFunc.includes('非艾支付进件入口申请')) && (
               <Form.Item
                 name="channel_apply_reason"
-                label="非艾支付渠道申请原因"
+                label="非艾支付渠道申请/进件入口申请原因"
                 required
                 rules={[{ required: true, message: '请选择原因' }]}
               >
@@ -1200,43 +890,45 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
         )}
         {show.proUser && input('pro_user', '项目负责人', false, true)}
         {show.operatorName && input('operator_name', '车场运营商名称', false, true)}
-        {show.channels && <Form.Item label="申请通道" required>
+        {cloudRequired && <div>
+          <Form.Item name="cloud_channel_ids" label="云车场通道明细"
+            rules={[{ required: true, message: '请选择正式云通道' }]}>
+            <Select mode="multiple" loading={cloudLoading} disabled={!cloudReady || cloudLoading}
+              options={cloudChannels.map(channel => ({
+                value: channel.id, label: [channel.name, channel.code, channel.id].filter(Boolean).join(' · '),
+              }))} placeholder="请选择真实云通道" />
+          </Form.Item>
+          {(cloudError) && <Alert type="warning" message={cloudError} />}
+          {selectedCloudIds?.some(id => !cloudChannels.some(channel => channel.id === id)) && cloudReady &&
+            <Alert type="warning" message="原申请存在已失效通道，请移除后重新选择" />}
+          <Button size="small" loading={cloudLoading} onClick={() => setCloudRevision(value => value + 1)}>重新读取云通道</Button>
+        </div>}
+        {erpAvailable && <Form.Item name="erp_order_list" label="ERP订单明细">
+          <ErpOrders key={[contractCode, selectedSubsystem?.id, checkFunc.join()].join('-')} channels={licenseChannels}
+            disabled={!contractCode || !parkCode} request={{ contract_code: contractCode, check_func: checkFunc, software_type: software,
+              subsystem_ref: selectedSubsystem, subsystem_id: selectedSubsystem?.id }} />
+        </Form.Item>}
+        {(show.channels || intercom) && <div className="sm:col-span-2">
           {licenseChannelError && <Alert type="warning" message={licenseChannelError}
             action={<Button type="link" size="small" onClick={() => setCloudRevision(value => value + 1)}>重试</Button>} />}
           {licenseChannelLoading && <p className="text-sm text-muted-foreground">正在读取项目通道</p>}
           {!licenseChannelLoading && !licenseChannelError && !licenseChannels.length &&
             <Alert type="warning" message="当前正式车场暂无可申请通道，请先在源系统维护通道" />}
-          <div className="space-y-2">
-            {licenseChannels.map(channel => {
-              const selected = (selectedLicenseChannels ?? []).find(row => row.id === channel.id);
-              return <div key={channel.id} className="flex items-center gap-3 rounded border p-2">
-                <Checkbox checked={Boolean(selected)} disabled={licenseChannelLoading}
-                  onChange={event => {
-                    const current = selectedLicenseChannels ?? [];
-                    const next = event.target.checked
-                      ? [...current.filter(row => row.id !== channel.id), { ...channel, channel_mac: '' }]
-                      : current.filter(row => row.id !== channel.id);
-                    form.setFieldValue('channel_result', next);
-                  }}>
-                  {channel.name || '未命名通道'}{channel.code ? `（${channel.code}）` : ''}
-                </Checkbox>
-                {selected && <Input value={selected.channel_mac} placeholder="填写通道MAC地址"
-                  onChange={event => form.setFieldValue('channel_result',
-                    (selectedLicenseChannels ?? []).map(row => row.id === channel.id
-                      ? { ...row, channel_mac: event.target.value } : row))}
-                  className="max-w-xs" />}
-              </div>;
-            })}
-          </div>
+          {show.channels && <Form.Item name="channel_result" label="申请通道" required extra={software === 11 ? 'TCP 可不选通道' : '请选择通道并逐条填写 MAC 地址'}>
+            <ApplicationChannels options={licenseChannels} />
+          </Form.Item>}
+        </div>}
+        {apply === 3 && <Form.Item name="materials" label="开放平台申请资料" rules={[{ required: true, message: '请先获取申请资料' }]}>
+          <ApplicationLink key={environment + '-' + software + '-' + selectedSubsystem?.id} />
         </Form.Item>}
-        <Form.Item name="remark" label="备注">
-          <Input.TextArea />
+        <Form.Item name="remark" label="备注" required={(apply === 0 && software === 3)}>
+          <Input.TextArea maxLength={200} showCount placeholder="200字以内" />
         </Form.Item>
         {show.file && (
           <Form.Item
             name="file_list"
             label="申请文件"
-            rules={apply === 4 ? [{ required: true, message: '请上传申请文件' }] : []}
+            rules={requiresFile ? [{ required: true, message: '请上传申请文件' }] : []}
           >
             <LicenseFileUpload disabled={loading} onUploadingChange={setAttachmentUploading} />
           </Form.Item>
@@ -1244,18 +936,25 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
       </div>
       <LicenseApprovalFields form={form} definition={approvalDefinition} loading={approvalFieldsLoading}
         error={approvalFieldsError} retry={() => setApprovalFieldsRevision(value => value + 1)} disabled={loading} />
-      <Button type="primary" block={mobile} loading={loading} disabled={attachmentUploading || approvalFieldsLoading || cloudLoading} onClick={submit}>
+      <Button type="primary" block={mobile} loading={loading} disabled={!dict || contractLoading || attachmentUploading || approvalFieldsLoading || cloudLoading} onClick={submit}>
         提交申请（将自动发起飞书审批）
       </Button>
-      {creatingProject && <ProjectFormDialog open onOpenChange={open => setCreatingProject(open)} onSaved={projectCreated} />}
+      <Modal title="选择合同" open={contractsOpen} onCancel={() => setContractsOpen(false)} footer={null}>
+        <Input.Search placeholder="搜索ERP合同编号、项目名" allowClear value={keyword} onChange={e => setKeyword(e.target.value)} loading={searching} />
+        <div className="max-h-80 space-y-2 overflow-auto py-3">
+          {searchError || (!searching && !results.length ? '暂无匹配合同，请输入合同编号或项目名查询' : null)}
+          {results.map(item => <Button block key={item.docNo} disabled={!!erpContractStatusRejectMessage(item.approvalStatus)}
+            onClick={() => chooseContract(item)} className="h-auto whitespace-normal py-2">
+            {item.docNo} · {item.title} · {erpContractStatusLabel(item.approvalStatus)}
+          </Button>)}
+        </div>
+      </Modal>
       {creatingSubsystem && <SubsystemCreateDialog
-        key={`create-${creatingSubsystem.id}`}
         open
-        initialProject={creatingSubsystem}
-        onOpenChange={open => { if (!open) setCreatingSubsystem(null); }}
+        onOpenChange={open => { if (!open) setCreatingSubsystem(false); }}
         onCreated={result => {
           const record = normalizeSubsystemRecordCounts(result.record);
-          clearSubsystemOptionsCache(relatedProjectId);
+          subsystemOptionsCache.clear();
           setSubsystems(previous => [record, ...previous.filter(item => item.id !== record.id)]);
           applySubsystemRecord(record);
         }}
@@ -1269,7 +968,7 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
           setEditingSubsystem(null);
           if (!record) return;
           const normalized = normalizeSubsystemRecordCounts(record);
-          clearSubsystemOptionsCache(relatedProjectId);
+          subsystemOptionsCache.clear();
           setSubsystems(previous => previous.map(item => item.id === normalized.id ? normalized : item));
           applySubsystemRecord(normalized);
         }}

@@ -1,3 +1,5 @@
+import { LicenseMaterialsService } from './license-materials.service';
+import { ErpContractService } from '../../../erp-contract.service';
 import { Module } from '@nestjs/common';
 import { HttpModule } from '@nestjs/axios';
 import { LicenseController } from './license.controller';
@@ -15,8 +17,8 @@ import { DebugReadinessModule } from '../../../debug-readiness.module';
 @Module({
   imports: [HttpModule, ServiceCenterModule, DebugReadinessModule],
   controllers: [SubsystemController, LicenseController],
-  providers: [LicenseApprovalService, LicenseParkCodeBackfillService, LicenseSubsystemSourceService, LicenseFilesService, LicenseInputSourceService, LicenseServiceCompanyService, LicenseCloudChannelService, LicenseApplicantDirectoryService],
-  exports: [LicenseApprovalService],
+  providers: [LicenseMaterialsService, ErpContractService, LicenseApprovalService, LicenseParkCodeBackfillService, LicenseSubsystemSourceService, LicenseFilesService, LicenseInputSourceService, LicenseServiceCompanyService, LicenseCloudChannelService, LicenseApplicantDirectoryService],
+  exports: [LicenseApprovalService, ErpContractService],
 })
 export class SubsystemModule {
 }

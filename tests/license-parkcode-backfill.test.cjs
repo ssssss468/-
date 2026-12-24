@@ -285,7 +285,7 @@ test('requiresAutomaticWork compensates approved failed work and ignores complet
   assert.equal(service.requiresAutomaticWork(source), false);
 });
 
-test('controlled Base write uses the subsystem table, one field and verifies the readback', async () => {
+test('controlled Base write uses the subsystem table, code and business name and verifies the readback', async () => {
   const original = larkModule.callLarkJson;
   let request;
   larkModule.callLarkJson = async (_meta, callback) => {
@@ -308,7 +308,7 @@ test('controlled Base write uses the subsystem table, one field and verifies the
     });
     assert.equal(result.result, 'written');
     assert.match(request.url, /tables\/tbloAMJfYOKuXrxI\/records\/recMain$/);
-    assert.deepEqual(request.data, { fields: { '业务系统parkcode': 'MAIN-A' } });
+    assert.deepEqual(request.data, { fields: { '业务系统parkcode': 'MAIN-A', '业务系统名称': '主子系统' } });
   } finally {
     larkModule.callLarkJson = original;
   }

@@ -1,3 +1,4 @@
+import { licenseDetailRows } from '../m/licenses/license-mobile-utils';
 import LicenseCreateForm from './LicenseCreateForm';
 import LicenseApprovalProgress from './LicenseApprovalProgress';
 import LicenseAuthorizationForm from './LicenseAuthorizationForm';
@@ -25,7 +26,6 @@ import {
   LICENSE_APPROVAL_STATUS_OPTIONS,
   LICENSE_STATUS_LABEL,
   LICENSE_SOFTWARE_TYPE_FALLBACK,
-  licenseCoopModeLabel,
 } from '@shared/delivery-source/license.interface';
 import { LICENSE_PARK_CODE_STATUS_LABELS, type LicenseParkCodeBackfillState, type LicenseParkCodeTargetResult } from '@shared/delivery-source/license-parkcode-backfill';
 
@@ -43,16 +43,6 @@ function savedText(value: unknown): string {
     return label !== undefined ? savedText(label) : JSON.stringify(value);
   }
   return String(value);
-}
-
-function savedDate(value: unknown): string {
-  if (typeof value !== 'string' || /^\d{4}-\d{2}-\d{2}$/.test(value)) return savedText(value);
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return savedText(value);
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(date);
-  return ['year', 'month', 'day'].map(name => parts.find(part => part.type === name)?.value).join('-');
 }
 
 function savedDateTime(value: unknown): string {
@@ -77,7 +67,7 @@ function copiedFormValues(detail: LicenseDetailData): Record<string, unknown> {
     'create_time', 'update_time', 'feishu_flow_id', 'feishu_status', 'handel_license_status',
     'is_applicant', 'audit_status', 'authorization_result', 'activation_code', 'launch_time',
     'parkcode_backfill', 'submitted_park_code', 'examine_opinion_list', 'approval_url',
-    'apply_type_code', 'software_type_code',
+    'apply_type_code', 'software_type_code', 'applyCode', 'applyOnlineUrl', 'apply_file_url', 'materials',
   ]) delete values[key];
   const applyType = detail.apply_type_code ??
     LICENSE_APPLY_TYPE_FILTER.find(option => option.name === detail.apply_type)?.id;
@@ -90,6 +80,7 @@ function copiedFormValues(detail: LicenseDetailData): Record<string, unknown> {
 }
 
 const savedColumnLabels: Record<string, string> = {
+  channel_code: '通道编码', channel_id: '通道ID', remaining: '剩余数量', entry_id: '分录ID', material_id: '物料ID',
   erp_number: 'ERP单号', order_no: 'ERP单号', material_name: '物料名称', material_code: '物料编码',
   channel_name: '通道名称', channel_mac: 'MAC地址', use_count: '使用数量', quantity: '使用数量',
   id: '通道ID', name: '通道名称', code: '通道编码', entranceName: '通道名称', customCode: '通道编码',
@@ -101,7 +92,7 @@ function SavedDetailRows({ label, value }: { label: string; value: unknown }) {
   if (!hasSavedValue(value)) return null;
   const records = Array.isArray(value) && value.every(item => item && typeof item === 'object' && !Array.isArray(item))
     ? value as Record<string, unknown>[] : null;
-  const keys = records ? [...new Set(records.flatMap(record => Object.keys(record)))].filter(key => key !== 'subsystem_ref') : [];
+  const keys = records ? [...new Set(records.flatMap(record => Object.keys(record)))].filter(key => !['subsystem_ref','useQuantity','selectedChannels'].includes(key)) : [];
   return <section className="mt-4 space-y-2">
     <h3 className="text-sm font-medium">{label}</h3>
     {records && keys.length ? <Table size="small" pagination={false} scroll={{ x: 'max-content' }}
@@ -524,23 +515,11 @@ export default function LicensePage() {
                 <p className="text-xs text-muted-foreground">实际授权结果按原办理流程单独记录。</p>
               </section>;
             })()}
-            <Descriptions className="mt-3" bordered column={2} items={[
-              ['check_func', '申请功能'], ['other_func_name', '其他申请功能'],
-              ['applicant_department_name', '申请人部门'], ['applicant_phone', '申请人联系方式'],
-              ['contract_pro_name', 'ERP项目名'], ['contract_customer', '合同客户'],
-              ['pro_sno', '项目编号'], ['pro_serial', '项目序列号'],
-              ['valid_days', '有效天数'], ['develop_environment', '开发环境'],
-              ['project_cooperation_mode', '项目合作模式'], ['operator_name', '车场运营商名称'],
-              ['pro_user', '项目负责人'],
-            ].filter(([key]) => hasSavedValue(detail[key])).map(([key, label]) => ({
-              key, label,
-              children: key === 'project_cooperation_mode'
-                ? licenseCoopModeLabel(detail[key]) ?? savedText(detail[key]) : savedText(detail[key]),
-            })).concat(Array.isArray(detail.time_range) ? [{
-              key: 'time_range', label: '起始时间', children: detail.time_range.map(savedDate).join(' 至 '),
-            }] : detail.time_from || detail.time_to ? [{
-              key: 'time_range', label: '起始时间', children: `${savedDate(detail.time_from)} 至 ${savedDate(detail.time_to)}`,
-            }] : [])} />
+            <Descriptions className="mt-3" bordered column={2} items={licenseDetailRows(detail)
+              .filter(row => !['子系统名称', '关联项目', '申请类型', '注册类型', '销售负责人', '服务单位', '合同编号', 'MAC地址', '备注'].includes(row.label))
+              .map(row => ({ key: row.label, label: row.label, children: row.value }))} />
+            <SavedDetailRows label="申请通道" value={detail.channel_result} />
+            <SavedDetailRows label="ERP订单明细" value={detail.erp_order_list} />
             <SavedDetailRows label="其他申请延期子系统" value={detail.extension_projects} />
             <SavedDetailRows label="云通道明细" value={detail.channel_rows ?? detail.cloud_channel_rows ?? detail.cloud_channel_ids} />
             {Array.isArray(detail.file_list) && !licenseAttachmentsError(detail.file_list) && <section className="mt-3 space-y-2">

@@ -17,7 +17,7 @@ const baseInput = () => ({
   ...reference('recMain'), apply_type: 0, resign_type: 0, equipment_brand: 1, expire_time: -1,
   pro_name: '浏览器名称', park_code: '浏览器编码', related_project_id: 'recProject',
   software_system: '停车收费系统', seller_user: '销售夹具', contract_code: 'FIXTURE-CONTRACT',
-  mac_addr: 'AA:BB:CC:DD:EE:FF',
+  service_company: '测试服务单位', mac_addr: 'AA:BB:CC:DD:EE:FF',
 });
 function sources() {
   const rows = {
@@ -26,6 +26,7 @@ function sources() {
   };
   const source = new LicenseSubsystemSourceService({ get: async (table, id) => table === 'projects'
     ? { record_id: id, fields: { 项目名称: '正式项目夹具' } } : rows[id] }, {});
+  source.contractFields = async () => ({ seller_user: '销售夹具', contract_code: 'FIXTURE-CONTRACT' });
   return { rows, source };
 }
 function controller(options = {}) {
@@ -109,7 +110,7 @@ test('云目录每次重新验证所选ID，过期、外项目、重复与UUID�
 
 test('延期按正式ID解析，允许不同ID同名，覆盖伪造名称编码且检查主项重复缺码', async () => {
   const { api, rows, state } = controller();
-  const payload = { ...baseInput(), resign_type: 1,
+  const payload = { ...baseInput(), software_type: 7, resign_type: 1,
     extension_projects: [{ ...reference('recExtra'), pro_name: '伪造名称', park_code: '伪造编码' }] };
   await api.approvalPreflight(payload, req);
   const actual = state.preflights[0].extension_projects[0];

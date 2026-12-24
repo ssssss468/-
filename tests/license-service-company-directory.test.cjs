@@ -138,7 +138,8 @@ test('手填真实服务单位在目录不可用时仍可提交预检，名称�
   }
   assert.equal(writes, 1);
   for (const value of ['', ' ']) {
-    await assert.rejects(controller.submit({ ...valid, service_company: value }, request), /reached write boundary/);
+    await assert.rejects(controller.submit({ ...valid, service_company: value }, request), /服务单位/);
+    assert.equal(writes, 1);
   }
 });
 
