@@ -251,7 +251,7 @@ export default function ProjectAssociationPage() {
     ]);
   };
   const submitAssociation = async () => {
-    if (!q.data || busy || sending.current || creating !== null || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid) return;
+    if (!q.data || busy || sending.current || creating !== null || subsystemLoading || subsystemCountInvalid) return;
     if (changeMode) {
       await changeProject();
       return;
@@ -372,8 +372,6 @@ export default function ProjectAssociationPage() {
   const subsystemEditable = changeMode
     ? q.data?.canAssociateSubsystems === true
     : q.data?.canComplete === true && q.data?.canAssociateSubsystems === true;
-  const subsystemNeedsPick = subsystemEditable && !sameProject &&
-    subsystemSelection.candidateCount > 0 && subsystemSelection.ids.length === 0;
   const subsystemChanged = !sameProject || subsystemSelection.dirty;
   const subsystemLoading = subsystemEditable && subsystemSelection.loading;
   const subsystemCountInvalid = subsystemEditable && subsystemSelection.ids.length > 0 &&
@@ -382,7 +380,7 @@ export default function ProjectAssociationPage() {
   const operatorInvalid = operatorPending && !operatorValid;
 
   const changeProject = async () => {
-    if (!q.data || busy || sending.current || creating !== null || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid) return;
+    if (!q.data || busy || sending.current || creating !== null || subsystemLoading || subsystemCountInvalid) return;
     if (!sameProject && !choice?.id) return;
     if (operatorPending && !operatorValid) return;
     if (sameProject && (!subsystemSelection.dirty || !subsystemSelection.ids.length) && !operatorPending) return;
@@ -718,10 +716,10 @@ export default function ProjectAssociationPage() {
                 <SectionHeading
                   icon={Wrench}
                   title="关联子系统"
-                  description="将项目档案中的子系统补充到当前交付范围。"
+                  description="选填，可将项目档案中的子系统补充到当前交付范围。"
                 />
                 {!hasProject && !choice?.id ? (
-                  <p className="text-sm text-muted-foreground">请先选择项目档案，再选择关联子系统。</p>
+                  <p className="text-sm text-muted-foreground">请先选择项目档案；选择项目后可关联子系统（选填）。</p>
                 ) : (
                   <SubsystemAssociationPanel
                     key={`${id}-${choice?.id || q.data?.projectRecordId || ''}`}
@@ -740,17 +738,14 @@ export default function ProjectAssociationPage() {
                 <Button
                   className="h-auto min-h-11 whitespace-normal sm:min-h-9"
                   disabled={changeMode
-                    ? !(subsystemChanged || operatorPending) || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid || (!sameProject && !choice?.id) || operatorInvalid || busy || creating !== null
-                    : !choice || (operatorRequired && !operatorValid) || subsystemNeedsPick || subsystemLoading || subsystemCountInvalid || busy || creating !== null}
+                    ? !(subsystemChanged || operatorPending) || subsystemLoading || subsystemCountInvalid || (!sameProject && !choice?.id) || operatorInvalid || busy || creating !== null
+                    : !choice || (operatorRequired && !operatorValid) || subsystemLoading || subsystemCountInvalid || busy || creating !== null}
                   onClick={() => void submitAssociation()}
                 >
                   {busy
                     ? (changeMode ? '正在提交…' : '正在关联…')
                     : changeMode ? '提交' : '确认关联并回填工单'}
                 </Button>
-                {subsystemNeedsPick && (
-                  <p role="alert" className="text-sm text-amber-700">请选择关联子系统。</p>
-                )}
                 {subsystemCountInvalid && (
                   <p role="alert" className="text-sm text-amber-700">请核对所选子系统的车位数（1–1000000）与通道数（1–1000）。</p>
                 )}
