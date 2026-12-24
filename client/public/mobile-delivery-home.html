@@ -210,6 +210,29 @@ textarea.control::placeholder{color:#9aa3b2;font-size:15px;}
   display:flex;align-items:center;justify-content:center;gap:4px;
 }
 .geo-row .pick-btn:active{background:var(--primary-bg);}
+.contact-control{position:relative;}
+.contact-dropdown{
+  position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:40;
+  max-height:280px;overflow-y:auto;padding:6px;
+  background:#fff;border:1px solid var(--border-input);border-radius:10px;
+  box-shadow:0 8px 24px rgba(15,23,42,.14);
+}
+.contact-dropdown[hidden]{display:none;}
+.contact-option{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
+  padding:10px 10px;border:none;border-radius:8px;background:transparent;
+  text-align:left;cursor:pointer;font-family:var(--font-base);color:var(--text-title);
+}
+.contact-option:hover,.contact-option:active{background:#f5f7fa;}
+.contact-option.selected{background:var(--primary-bg);color:var(--primary);}
+.contact-option-main{display:flex;flex-direction:column;min-width:0;gap:2px;}
+.contact-option-name{font-size:15px;line-height:21px;overflow-wrap:anywhere;}
+.contact-option-sub{font-size:12px;line-height:17px;color:var(--text-label);overflow-wrap:anywhere;}
+.contact-option-check{color:var(--primary);font-weight:700;flex-shrink:0;}
+.contact-dropdown-divider{height:1px;background:#eef1f5;margin:4px 2px;}
+.contact-create-option .contact-option-name{color:var(--primary);font-weight:600;}
+.contact-dropdown-message,.contact-dropdown-empty{margin:0;padding:14px 10px;text-align:center;font-size:13px;color:var(--text-muted);line-height:20px;}
+.contact-dropdown-message.error{color:var(--danger);}
 .map-overlay[hidden]{display:none;}
 .map-overlay{position:fixed;inset:0;z-index:150;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:8px;}
 .map-dialog{width:100%;max-width:560px;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;background:#fff;border-radius:12px;padding:12px 12px calc(12px + var(--safe-bottom));overscroll-behavior:contain;}
@@ -436,7 +459,10 @@ body[data-client-create="true"] #createEntryGate:not([hidden]){display:block;}
       <div class="field">
         <div class="lab"><span class="req">*</span> 现场联系人</div>
         <div class="geo-row">
-          <div class="control"><input type="text" id="fContact" placeholder="请选择或输入现场联系人" data-required="1" autocomplete="off" /></div>
+          <div class="control contact-control">
+            <input type="text" id="fContact" placeholder="请选择或输入现场联系人" data-required="1" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="contactDropdown" />
+            <div class="contact-dropdown" id="contactDropdown" role="listbox" hidden></div>
+          </div>
           <button type="button" class="pick-btn" id="btnContactPick">档案选择</button>
         </div>
       </div>
@@ -923,8 +949,6 @@ async function loadSubmittedTickets(){
     }
     submittedList.canManage=context.canManage;
     if(clientCreateEntry){
-      $('btnContactPick').style.display=context.canManage ? '' : 'none';
-      if(!context.canManage) $('fContact').placeholder='请输入现场联系人';
       $('createEntryGate').hidden=true;
       showView('form');
       return;
@@ -1600,7 +1624,6 @@ $('addressMapConfirm').addEventListener('click', function(){
 
 /* ---------- 现场联系人：联系人档案选择 + 新增 ---------- */
 var CONTACT_ARCHIVE_API = MIAODA_APP_BASE + '/api/delivery-migrated/delivery-archives/contacts';
-var contactSearchSeq = 0;
 function contactArchiveRequest(method, url, body){
   return fetch(url, {
     credentials:'include', method: method,
@@ -1617,61 +1640,182 @@ function contactArchiveRequest(method, url, body){
   });
 }
 var pickedContact = null;
+var recentCreatedContact = null;
+var contactArchiveCache = {};
+var CONTACT_ARCHIVE_CACHE_MS = 60000;
+var contactFetchSeq = 0;
+var contactSearchTimer = null;
+var contactDropdownItems = [];
+
 function applyPickedContact(name, phone, meta){
   $('fContact').value = name || '';
   if (phone) $('fContactPhone').value = phone;
-  pickedContact = meta && meta.id ? {id: meta.id, organization: meta.organization || ''} : null;
+  pickedContact = meta && meta.id ? {id: meta.id, name: name || '', organization: meta.organization || ''} : null;
   $('fContact').closest('.control').classList.remove('invalid');
 }
-$('fContact').addEventListener('input', function(){ pickedContact = null; });
-function openContactSheet(){
-  if (!IS_MIAODA_ORIGIN){ showToast('本地文件不能调用档案接口，请打开线上建单入口'); return; }
-  sheet.open({
-    title: '选择现场联系人',
-    searchable: true,
-    items: [{text: '正在加载…', raw: null}],
-    onSelect: function(it){
-      if (!it.raw) return;
-      if (it.raw.create){ openContactCreate(it.raw.name || ''); return; }
-      applyPickedContact(it.raw.name, it.raw.phone, it.raw);
-      showToast('已选择现场联系人');
-    },
-    onSearch: function(kw){ fetchContactOptions(kw); }
-  });
-  fetchContactOptions('');
+function contactIsOpen(){ return !$('contactDropdown').hidden; }
+function setContactDropdown(open){
+  $('contactDropdown').hidden = !open;
+  $('fContact').setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (!open) $('contactDropdown').innerHTML = '';
 }
-var contactArchiveCache = {};
-var CONTACT_ARCHIVE_CACHE_MS = 60000;
-function renderContactOptions(kw, items){
-  var list = items.map(function(item){
-    return { text: item.name, sub: item.phone || '', raw: item };
-  });
-  list.unshift({ text: kw ? '＋ 新建联系人「' + kw + '」' : '＋ 新建联系人', sub: '可创建，创建后回填到后台【联系人】列表，并自动选中', raw: { create: true, name: kw } });
-  sheet.renderSearchResults(list);
+function closeContactDropdown(){ setContactDropdown(false); }
+function contactDropdownMessage(text, cls){
+  var box = $('contactDropdown');
+  box.innerHTML = '';
+  var p = document.createElement('p');
+  p.className = 'contact-dropdown-message' + (cls ? ' ' + cls : '');
+  p.textContent = text;
+  box.appendChild(p);
 }
-function fetchContactOptions(keyword){
-  var seq = ++contactSearchSeq;
+function renderContactDropdown(items, keyword){
+  var box = $('contactDropdown');
+  box.innerHTML = '';
+  if (!items.length){
+    var empty = document.createElement('p');
+    empty.className = 'contact-dropdown-empty';
+    empty.textContent = keyword ? '未找到匹配的联系人' : '暂无联系人';
+    box.appendChild(empty);
+  }
+  items.forEach(function(item){
+    var selected = pickedContact && pickedContact.id === item.id;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'contact-option' + (selected ? ' selected' : '');
+    btn.setAttribute('role', 'option');
+    btn.setAttribute('aria-selected', selected ? 'true' : 'false');
+    var main = document.createElement('span');
+    main.className = 'contact-option-main';
+    var name = document.createElement('span');
+    name.className = 'contact-option-name';
+    name.textContent = item.name || '';
+    main.appendChild(name);
+    if (item.phone){
+      var phone = document.createElement('span');
+      phone.className = 'contact-option-sub';
+      phone.textContent = item.phone;
+      main.appendChild(phone);
+    }
+    btn.appendChild(main);
+    if (selected){
+      var check = document.createElement('span');
+      check.className = 'contact-option-check';
+      check.textContent = '✓';
+      btn.appendChild(check);
+    }
+    btn.addEventListener('click', function(){
+      applyPickedContact(item.name, item.phone, item);
+      closeContactDropdown();
+    });
+    box.appendChild(btn);
+  });
+  var divider = document.createElement('div');
+  divider.className = 'contact-dropdown-divider';
+  box.appendChild(divider);
+  var create = document.createElement('button');
+  create.type = 'button';
+  create.className = 'contact-option contact-create-option';
+  var createMain = document.createElement('span');
+  createMain.className = 'contact-option-main';
+  var createTitle = document.createElement('span');
+  createTitle.className = 'contact-option-name';
+  createTitle.textContent = keyword ? '＋ 新建联系人「' + keyword + '」' : '＋ 新建联系人';
+  var createSub = document.createElement('span');
+  createSub.className = 'contact-option-sub';
+  createSub.textContent = '可创建，创建后同步回后台联系人列表';
+  createMain.appendChild(createTitle);
+  createMain.appendChild(createSub);
+  create.appendChild(createMain);
+  create.addEventListener('click', function(){
+    closeContactDropdown();
+    openContactCreate(keyword || '');
+  });
+  box.appendChild(create);
+}
+function mergeRecentContact(items, keyword){
+  if (!recentCreatedContact || !recentCreatedContact.id) return items;
+  if (items.some(function(item){ return item.id === recentCreatedContact.id; })) return items;
+  var haystack = ((recentCreatedContact.name || '') + ' ' + (recentCreatedContact.phone || '')).toLowerCase();
+  if (keyword && haystack.indexOf(keyword.toLowerCase()) < 0) return items;
+  return [recentCreatedContact].concat(items);
+}
+function loadContactDropdown(keyword){
   var kw = (keyword || '').trim();
   var cached = contactArchiveCache[kw];
   if (cached && Date.now() - cached.at < CONTACT_ARCHIVE_CACHE_MS){
-    renderContactOptions(kw, cached.items);
-    return;
+    var cachedItems = mergeRecentContact(cached.items, kw);
+    contactDropdownItems = cachedItems;
+    renderContactDropdown(cachedItems, kw);
+    return Promise.resolve(cachedItems);
   }
-  sheet.renderSearchResults([{text: '正在查找…', raw: null}]);
-  contactArchiveRequest('GET', CONTACT_ARCHIVE_API + '?search=' + encodeURIComponent(kw)).then(function(data){
-    if (seq !== contactSearchSeq) return;
-    var items = (data && data.items) || [];
-    contactArchiveCache[kw] = { at: Date.now(), items: items };
-    renderContactOptions(kw, items);
+  var seq = ++contactFetchSeq;
+  contactDropdownMessage('正在查找联系人…');
+  return contactArchiveRequest('GET', CONTACT_ARCHIVE_API + '?search=' + encodeURIComponent(kw)).then(function(data){
+    if (seq !== contactFetchSeq) return [];
+    var items = mergeRecentContact((data && data.items) || [], kw);
+    contactDropdownItems = items;
+    contactArchiveCache[kw] = {at: Date.now(), items: items};
+    if (contactIsOpen() && $('fContact').value.trim() === kw) renderContactDropdown(items, kw);
+    return items;
   }).catch(function(e){
-    if (seq !== contactSearchSeq) return;
-    sheet.renderSearchResults([{text: '联系人档案加载失败：' + (e.message || e), raw: null}]);
+    if (seq !== contactFetchSeq) return [];
+    if (contactIsOpen()) contactDropdownMessage('联系人档案加载失败：' + (e.message || e), 'error');
+    return [];
   });
 }
+function openContactDropdown(keyword){
+  if (!IS_MIAODA_ORIGIN){ showToast('本地文件不能调用档案接口，请打开线上建单入口'); return; }
+  setContactDropdown(true);
+  loadContactDropdown(keyword);
+}
+function scheduleContactSearch(keyword){
+  clearTimeout(contactSearchTimer);
+  contactSearchTimer = setTimeout(function(){
+    if (contactIsOpen()) loadContactDropdown(keyword);
+  }, 250);
+}
+function syncContactListAfterCreate(created){
+  recentCreatedContact = created || null;
+  var seq = ++contactFetchSeq;
+  return contactArchiveRequest('GET', CONTACT_ARCHIVE_API).then(function(data){
+    if (seq !== contactFetchSeq) return;
+    var items = mergeRecentContact((data && data.items) || [], '');
+    contactDropdownItems = items;
+    contactArchiveCache[''] = {at: Date.now(), items: items};
+    if (contactIsOpen()) renderContactDropdown(items, '');
+  }).catch(function(){ return [created]; });
+}
+$('fContact').addEventListener('focus', function(){
+  if (contactIsOpen()) return;
+  var keyword = pickedContact && pickedContact.name === $('fContact').value.trim() ? '' : $('fContact').value.trim();
+  openContactDropdown(keyword);
+});
+$('fContact').addEventListener('input', function(){
+  pickedContact = null;
+  if (!contactIsOpen()){
+    if (!IS_MIAODA_ORIGIN) return;
+    setContactDropdown(true);
+  }
+  scheduleContactSearch($('fContact').value.trim());
+});
+$('fContact').addEventListener('keydown', function(e){
+  if (e.key === 'Escape') closeContactDropdown();
+});
+$('btnContactPick').addEventListener('click', function(e){
+  e.preventDefault();
+  if (contactIsOpen()){ closeContactDropdown(); return; }
+  openContactDropdown('');
+  $('fContact').focus();
+});
+document.addEventListener('click', function(e){
+  if (!contactIsOpen()) return;
+  if (e.target.closest && (e.target.closest('.contact-control') || e.target.closest('#btnContactPick'))) return;
+  closeContactDropdown();
+});
 function openContactCreate(prefillName){
   sheet.open({ title: '新建联系人', searchable: false, items: [], onSelect: function(){} });
   sheet.listEl.innerHTML = '<div style="padding:8px 8px 16px;display:flex;flex-direction:column;gap:12px;">' +
-    '<p style="margin:0;color:#64748b;font-size:13px;">可创建，创建后回填到后台【联系人】列表，并自动选中</p>' +
+    '<p style="margin:0;color:#64748b;font-size:13px;">可创建，创建后同步回后台【联系人】列表并自动选中</p>' +
     '<label style="font-size:13px;color:#64748b;">姓名 *<input id="newContactName" type="text" maxlength="50" autocomplete="off" style="margin-top:6px;width:100%;height:42px;border:1px solid #d9dee7;border-radius:8px;padding:0 12px;font-size:15px;color:#0f172a;" /></label>' +
     '<label style="font-size:13px;color:#64748b;">联系电话 *<input id="newContactPhone" type="tel" maxlength="40" autocomplete="off" style="margin-top:6px;width:100%;height:42px;border:1px solid #d9dee7;border-radius:8px;padding:0 12px;font-size:15px;color:#0f172a;" /></label>' +
     '<p id="newContactError" role="alert" style="margin:0;color:#dc2626;font-size:13px;" hidden></p>' +
@@ -1688,16 +1832,17 @@ function openContactCreate(prefillName){
     saveBtn.disabled = true; saveBtn.textContent = '正在保存…';
     contactArchiveRequest('POST', CONTACT_ARCHIVE_API, { name: name, phone: phone }).then(function(created){
       contactArchiveCache = {};
+      recentCreatedContact = created || null;
       applyPickedContact(created.name, created.phone || phone, created);
+      syncContactListAfterCreate(created);
       sheet.close();
-      showToast('已新建联系人并回填');
+      showToast('已新建联系人并同步回列表');
     }).catch(function(e){
       saveBtn.disabled = false; saveBtn.textContent = '保存并选用';
       showError(e.message || '新建联系人失败，请重试');
     });
   });
 }
-$('btnContactPick').addEventListener('click', openContactSheet);
 
 /* ---------- 校验 ---------- */
 function validateForm(){
