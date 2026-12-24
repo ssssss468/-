@@ -119,6 +119,26 @@ export interface LicenseApprovalProgress {
   nodes: LicenseApprovalProgressNode[];
 }
 
+export interface TicketLicenseApplicationSummary {
+  id: string;
+  licenseCode: string;
+  applyType: string;
+  proName: string;
+  applyStatus: string;
+  applyStatusCode: number;
+  feishuStatus: string | null;
+  applicantName: string;
+  createdAt: string;
+}
+
+export interface TicketLicenseApplicationList {
+  items: TicketLicenseApplicationSummary[];
+}
+
+export interface TicketLicenseApplicationProgress extends LicenseApprovalProgress {
+  logs: Array<{ title: string; description: string }>;
+}
+
 export interface LicenseDetailData {
   [key: string]: unknown;
   audit_status?: number;

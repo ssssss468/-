@@ -30,6 +30,7 @@ function formalSubsystem(subsystem: DeliverySubsystem): boolean {
 function buildInitialValues(
   fields: DeliveryFieldDocument,
   softwareTypes: SoftwareTypeOption[],
+  ticketId: string,
   customerName?: string | null,
 ): Record<string, unknown> {
   const subsystems = fields.subsystems.filter(formalSubsystem);
@@ -62,6 +63,7 @@ function buildInitialValues(
     erp_pro_name: fields.contractName ?? undefined,
     seller_user: salesName,
     contract_seller: salesName,
+    source_ticket_id: ticketId,
   };
 }
 
@@ -95,10 +97,11 @@ export default function DeliveryLicenseApplyDialog({
         ? buildInitialValues(
             fields,
             optionsQuery.data?.software_type ?? LICENSE_SOFTWARE_TYPE_FALLBACK,
+            ticketId,
             customerName,
           )
         : undefined,
-    [fields, optionsQuery.data, customerName],
+    [fields, optionsQuery.data, ticketId, customerName],
   );
   const loading = fieldsQuery.isLoading || optionsQuery.isLoading;
   const formalSubsystems = fields?.subsystems.filter(formalSubsystem) ?? [];

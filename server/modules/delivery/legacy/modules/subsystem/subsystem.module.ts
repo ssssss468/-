@@ -16,6 +16,7 @@ import { DebugReadinessModule } from '../../../debug-readiness.module';
   imports: [HttpModule, ServiceCenterModule, DebugReadinessModule],
   controllers: [SubsystemController, LicenseController],
   providers: [LicenseApprovalService, LicenseParkCodeBackfillService, LicenseSubsystemSourceService, LicenseFilesService, LicenseInputSourceService, LicenseServiceCompanyService, LicenseCloudChannelService, LicenseApplicantDirectoryService],
+  exports: [LicenseApprovalService],
 })
 export class SubsystemModule {
 }
