@@ -6,7 +6,8 @@ import { ArrowRight, ChevronLeft, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { PageResponse, TicketItem } from '@shared/delivery-source/api.interface';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type { DeliveryNode, PageResponse, TicketItem } from '@shared/delivery-source/api.interface';
 import { visibleDeliveryNodeStatuses } from '@shared/delivery-source/node-status';
 import { TicketStatusBadge, TicketTypeBadge } from './legacy/components/ticket/badges';
 import { formatDateTime } from './legacy/pages/tickets/format';
@@ -17,6 +18,12 @@ interface CreatedTicketList {
   items: TicketItem[];
   total: number;
 }
+
+const NODE_TABS: { value: DeliveryNode; label: string }[] = [
+  { value: 'construction', label: '施工' },
+  { value: 'debugging', label: '调试' },
+  { value: 'acceptance', label: '验收' },
+];
 
 const nodeStatusTone = (code?: string): string => {
   if (code === 'completed') return 'bg-emerald-100 text-emerald-700';
@@ -132,6 +139,25 @@ export default function MyCreatedTicketsPage() {
         (!address || ticketAddress.includes(address));
     });
   }, [items, contractKeyword, addressKeyword]);
+  const itemsByNode = useMemo<Record<DeliveryNode, TicketItem[]>>(() => {
+    const grouped: Record<DeliveryNode, TicketItem[]> = {
+      construction: [],
+      debugging: [],
+      acceptance: [],
+    };
+    filteredItems.forEach((ticket: TicketItem) => {
+      if (ticket.ticketType !== 'delivery' || ticket.status === 'cancelled') {
+        grouped.construction.push(ticket);
+        grouped.debugging.push(ticket);
+        grouped.acceptance.push(ticket);
+        return;
+      }
+      visibleDeliveryNodeStatuses(ticket.nodeStatuses ?? []).forEach(status => {
+        grouped[status.node].push(ticket);
+      });
+    });
+    return grouped;
+  }, [filteredItems]);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -250,11 +276,25 @@ export default function MyCreatedTicketsPage() {
               <p className="mt-2 text-sm text-muted-foreground">请调整销售合同或服务地址搜索条件。</p>
             </div>
           ) : (
-            <div className="mt-4 space-y-3">
-              {filteredItems.map((ticket: TicketItem) => (
-                <TicketCard key={ticket.id} ticket={ticket} />
+            <Tabs defaultValue="construction" className="mt-4 gap-3">
+              <TabsList aria-label="按节点查看工单" className="grid w-full grid-cols-3">
+                {NODE_TABS.map(tab => (
+                  <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>
+                ))}
+              </TabsList>
+              {NODE_TABS.map(tab => (
+                <TabsContent key={tab.value} value={tab.value} className="mt-3 space-y-3">
+                  {itemsByNode[tab.value].length === 0 ? (
+                    <div className="rounded-2xl border bg-background px-5 py-10 text-center">
+                      <p className="text-base font-medium">暂无{tab.label}工单</p>
+                      <p className="mt-2 text-sm text-muted-foreground">仅在工单需要{tab.label}时展示在这里。</p>
+                    </div>
+                  ) : itemsByNode[tab.value].map((ticket: TicketItem) => (
+                    <TicketCard key={ticket.id} ticket={ticket} />
+                  ))}
+                </TabsContent>
               ))}
-            </div>
+            </Tabs>
           )
         )}
       </div>
