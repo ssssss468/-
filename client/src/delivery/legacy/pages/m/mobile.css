@@ -345,6 +345,10 @@
 
 .delivery-mobile .work-node-tabs button {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   min-height: 44px;
   padding: 8px 4px 12px;
   border: 0;
@@ -355,6 +359,26 @@
   font-weight: 500;
   line-height: 24px;
   box-shadow: none;
+}
+
+.work-node-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.work-node-tabs button.active .work-node-tab-count {
+  background: #ccfbf1;
+  color: #0f766e;
 }
 
 .delivery-mobile .work-node-tabs button.active {

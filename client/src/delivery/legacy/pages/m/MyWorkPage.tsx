@@ -139,10 +139,18 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
    return '/delivery/m/review?'+q.toString();
  };
  const keywordText=keyword.trim().toLowerCase(),projectText=project.trim().toLowerCase(),contractText=contract.trim().toLowerCase(),addressText=address.trim().toLowerCase();
- const filtered=list.filter(w=>{
+ const matchedBaseList=list.filter(w=>{
   const searchable=[w.ticketNo,w.projectName??'',w.serviceAddress??'',w.contractNo??''].join(' ').toLowerCase();
-  return (!keywordText||searchable.includes(keywordText))&&(!projectText||(w.projectName??'').toLowerCase().includes(projectText))&&(!addressText||(w.serviceAddress??'').toLowerCase().includes(addressText))&&(!contractText||(w.contractNo??'').toLowerCase().includes(contractText))&&(!filterType&&!progress||w.tasks.some(t=>(!filterType||belongs(t.id,filterType))&&(!progress||(t.progress||(t.complete?'已完成':'—'))===progress)));
+  return (!keywordText||searchable.includes(keywordText))&&(!projectText||(w.projectName??'').toLowerCase().includes(projectText))&&(!addressText||(w.serviceAddress??'').toLowerCase().includes(addressText))&&(!contractText||(w.contractNo??'').toLowerCase().includes(contractText));
  });
+ const taskMatches=(item:Work['tasks'][number],group?:TaskType)=> (!group||belongs(item.id,group))&&(!progress||(item.progress||(item.complete?'已完成':'—'))===progress);
+ const filtered=matchedBaseList.filter(w=>(!filterType&&!progress)||w.tasks.some(item=>taskMatches(item,filterType||undefined)));
+ const nodeCounts:Record<TaskType|'all',number>={
+  all:matchedBaseList.filter(w=>!progress||w.tasks.some(item=>taskMatches(item))).length,
+  construction:matchedBaseList.filter(w=>w.tasks.some(item=>taskMatches(item,'construction'))).length,
+  debugging:matchedBaseList.filter(w=>w.tasks.some(item=>taskMatches(item,'debugging'))).length,
+  acceptance:matchedBaseList.filter(w=>w.tasks.some(item=>taskMatches(item,'acceptance'))).length,
+ };
  const visibleList=filtered.slice(0,listLimit);
  const activeTabLabel=WORK_TABS.find(tab=>tab.value===(filterType||'all'))?.label??'全部';
  const progressOptions=filterType?mobileTaskProgress(filterType):Array.from(new Set(groups.flatMap(([type])=>mobileTaskProgress(type as TaskType))));
@@ -202,7 +210,7 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
        <Button type="button" variant="outline" className="work-filter-button" onClick={openFilters}><SlidersHorizontal size={18} aria-hidden="true"/>筛选</Button>
      </div>
      <div className="work-node-tabs" role="group" aria-label="按节点筛选">
-       {WORK_TABS.map(tab=><button key={tab.value} type="button" aria-pressed={(filterType||'all')===tab.value} className={(filterType||'all')===tab.value?'active':''} onClick={()=>changeTab(tab.value)}>{tab.label}</button>)}
+       {WORK_TABS.map(tab=>{const count=nodeCounts[tab.value];return <button key={tab.value} type="button" aria-label={`${tab.label}工单 ${count} 条`} aria-pressed={(filterType||'all')===tab.value} className={(filterType||'all')===tab.value?'active':''} onClick={()=>changeTab(tab.value)}><span>{tab.label}</span><span className="work-node-tab-count" aria-hidden="true">{count}</span></button>;})}
      </div>
      {activeFilters.length>0&&<div className="flex items-center justify-between gap-2 text-sm">
        <span>{activeFilters.join(' · ')}</span>

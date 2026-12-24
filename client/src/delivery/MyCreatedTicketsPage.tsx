@@ -176,6 +176,12 @@ export default function MyCreatedTicketsPage() {
     });
     return grouped;
   }, [filteredItems]);
+  const nodeCounts = useMemo<Record<CreatedTab, number>>(() => ({
+    all: filteredItems.length,
+    construction: itemsByNode.construction.length,
+    debugging: itemsByNode.debugging.length,
+    acceptance: itemsByNode.acceptance.length,
+  }), [filteredItems, itemsByNode]);
   const visibleTickets = activeTab === 'all' ? filteredItems : itemsByNode[activeTab];
   const activeTabLabel = WORK_TABS.find(tab => tab.value === activeTab)?.label ?? '全部';
 
@@ -257,11 +263,13 @@ export default function MyCreatedTicketsPage() {
               <button
                 key={tab.value}
                 type="button"
+                aria-label={`${tab.label}工单 ${nodeCounts[tab.value]} 条`}
                 aria-pressed={activeTab === tab.value}
                 className={activeTab === tab.value ? 'active' : ''}
                 onClick={() => setActiveTab(tab.value)}
               >
-                {tab.label}
+                <span>{tab.label}</span>
+                <span className="work-node-tab-count" aria-hidden>{nodeCounts[tab.value]}</span>
               </button>
             ))}
           </div>

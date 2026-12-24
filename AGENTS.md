@@ -176,3 +176,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-24 补充：新增软件授权申请手机端入口 `/delivery/m/license`（`client/src/delivery/legacy/pages/m/licenses/`），支持按编号/子系统搜索、状态筛选、加载更多、查看申请详情（申请信息、车场编码回填、附件、授权结果）与审批进度，复用 `LicenseCreateForm` 的 `mobile` 模式发起/修改申请；PC `/delivery/licenses` 头部「手机端链接」和常用入口「软件授权」「软件授权申请手机端入口」均提供该链接；授权列表接口新增 `keyword` 同时匹配申请编号与子系统名称。
 
 2026-12-24 补充：H5「我的任务」与「我的工单」页头部统一为圆角搜索框（占位「搜索工单号、项目或地址」）+「筛选」按钮，下方为「全部 / 施工 / 调试 / 验收」页签（当前页签绿色文字+短下划线），其余筛选条件收进筛选弹窗；「全部」展示去重后的全部工单并展示各节点状态标签，两页复用 `mobile.css` 的 `.work-search-row` / `.work-node-tabs` 样式。
+
+2026-12-24 补充：H5「我的工单」「我的任务」节点页签展示「全部 / 施工 / 调试 / 验收」工单数量角标，数量随当前搜索与筛选条件联动，角标样式复用 `mobile.css` 的 `.work-node-tab-count`。
