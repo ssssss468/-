@@ -207,6 +207,7 @@
 }
 
 .work-page > :is(article, section),
+.work-page [data-slot="tabs-content"] > article,
 .delivery-review > section {
   background: var(--background);
   padding: 16px;
@@ -482,6 +483,7 @@
 
 @media (width < 360px) {
   .work-page > :is(article, section),
+  .work-page [data-slot="tabs-content"] > article,
   .delivery-review > section {
     padding-inline: 12px;
   }

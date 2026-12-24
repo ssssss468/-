@@ -117,6 +117,35 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const dlyPermissionAuditLog = pgTable("dly_permission_audit_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  action: varchar("action", { length: 32 }).notNull(),
+  actorId: varchar("actor_id", { length: 80 }).notNull(),
+  actorName: varchar("actor_name", { length: 100 }).notNull(),
+  targetUserId: varchar("target_user_id", { length: 80 }),
+  targetUserName: varchar("target_user_name", { length: 100 }),
+  roleId: varchar("role_id", { length: 160 }),
+  roleName: varchar("role_name", { length: 100 }),
+  summary: text("summary").notNull(),
+  /**
+   * @type { addedRoles?: { id: string; label: string }[]; removedRoles?: { id: string; label: string }[]; addedPermissions?: string[]; removedPermissions?: string[]; changedPermissions?: { label: string; before: string; after: string }[] }
+   */
+  detail: jsonb("detail").notNull(),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  index("dly_idx_permission_audit_created").on(table.createdAt),
+  index("dly_idx_permission_audit_action").on(table.action, table.createdAt),
+]);
+
 export const dlyDeliveryRolePermission = pgTable("dly_delivery_role_permission", {
   id: uuid("id").primaryKey().defaultRandom(),
   roleId: uuid("role_id").notNull(),
@@ -781,6 +810,7 @@ export const dlyDirectoryMapTable = dlyDirectoryMap;
 export const dlyLicenseApplyTable = dlyLicenseApply;
 export const dlyLicenseApproverTable = dlyLicenseApprover;
 export const dlyLicenseFlowLogTable = dlyLicenseFlowLog;
+export const dlyPermissionAuditLogTable = dlyPermissionAuditLog;
 export const dlyServiceGridTable = dlyServiceGrid;
 export const dlyServiceProjectTable = dlyServiceProject;
 export const dlyServiceProviderTable = dlyServiceProvider;
