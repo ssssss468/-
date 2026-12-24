@@ -1,5 +1,7 @@
 import {useState} from 'react';
 import TicketEditDialog from './TicketEditDialog';
+import DeliveryLicenseApplyDialog from './DeliveryLicenseApplyDialog';
+import { useDeliveryAccess } from '@client/src/delivery/DeliveryNavEntry';
 import { LifeBuoy } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Table, type TableColumnsType } from '@lark-apaas/client-toolkit/antd-table';
@@ -59,7 +61,11 @@ const columns: TableColumnsType<TicketItem> = [
   },
 ];
 
-const deliveryColumns = (onEdit:(id:string)=>void):TableColumnsType<TicketItem> => [
+const deliveryColumns = (
+  onEdit: (id: string) => void,
+  onLicenseApply: (ticket: TicketItem) => void,
+  showLicenseApply: boolean,
+): TableColumnsType<TicketItem> => [
   columns[0],
   {
     title: '项目名称',
@@ -137,11 +143,17 @@ const deliveryColumns = (onEdit:(id:string)=>void):TableColumnsType<TicketItem> 
   {
     title: '操作',
     key: 'actions',
-    width: 180,
+    width: showLicenseApply ? 300 : 180,
     fixed: 'right',
     align: 'center',
     render: (_value: unknown, record: TicketItem) => (
-      <div className="flex justify-center gap-4"><Link to={`/delivery/tickets/${record.id}`} onClick={event=>event.stopPropagation()} className="text-primary hover:underline">查看详情</Link><button type="button" aria-label={`编辑工单 ${record.ticketNo}`} onClick={event=>{event.stopPropagation();onEdit(record.id)}} className="text-primary hover:underline">编辑</button></div>
+      <div className="flex justify-center gap-4">
+        <Link to={`/delivery/tickets/${record.id}`} onClick={event=>event.stopPropagation()} className="text-primary hover:underline">查看详情</Link>
+        <button type="button" aria-label={`编辑工单 ${record.ticketNo}`} onClick={event=>{event.stopPropagation();onEdit(record.id)}} className="text-primary hover:underline">编辑</button>
+        {showLicenseApply && (
+          <button type="button" aria-label={`为工单 ${record.ticketNo} 创建软件授权申请`} onClick={event=>{event.stopPropagation();onLicenseApply(record)}} className="text-primary hover:underline">软件授权申请</button>
+        )}
+      </div>
     ),
   },
 ];
@@ -164,15 +176,19 @@ export const TicketTable = ({
   page,
   pageSize,
   loading,
+  delivery,
   onPageChange,
 }: TicketTableProps) => {
   const navigate = useNavigate();
+  const access = useDeliveryAccess();
   const [editId,setEditId]=useState<string|null>(null);
+  const [licenseTicket,setLicenseTicket]=useState<TicketItem|null>(null);
+  const showLicenseApply = delivery === true && access.data?.canManageLicenses === true;
 
   return (
     <>
     <Table
-      columns={deliveryColumns(setEditId)}
+      columns={deliveryColumns(setEditId, setLicenseTicket, showLicenseApply)}
       dataSource={items}
       rowKey="id"
       loading={loading}
@@ -193,6 +209,7 @@ export const TicketTable = ({
       }}
     />
     {editId&&<TicketEditDialog ticketId={editId} onClose={()=>setEditId(null)}/>}
+    {licenseTicket&&<DeliveryLicenseApplyDialog ticketId={licenseTicket.id} customerName={licenseTicket.customerName} onClose={()=>setLicenseTicket(null)}/>}
     </>
   );
 };

@@ -166,3 +166,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-23 补充：权限配置页（/permissions）按「角色与权限 → 使用人与角色」组织：先新建角色并配置后台模块和交付工单权限，再搜索飞书账号新增使用人并给单个使用人分配一个或多个角色；使用人权限按所有角色合并生效。服务端 `/api/service-center/permissions/assignments` 聚合各可配置角色成员，`POST /assignments` 按目标角色列表新增/移除成员，`DELETE /assignments/:id` 移除该使用人在可配置角色中的全部成员关系；原 `/roles/:role/members` 接口保留兼容。
 
 2026-12-24 补充：权限配置新增操作日志（应用 PG 表 `dly_permission_audit_log`，记录 actor、操作时间、目标使用人/角色、摘要及结构化 detail），覆盖新建角色、修改角色后台/交付权限、使用人角色分配/移除（含原 `/roles/:role/members` 兼容接口）；`GET /api/service-center/permissions/audit-logs?page=` 分页返回，权限配置页底部展示「操作日志」。
+
+2026-12-24 补充：交付工单列表操作列新增「软件授权申请」入口（仅具备授权申请权限的账号可见），弹窗复用 `LicenseCreateForm` 新建表单，从工单字段自动带入关联项目、正式子系统（含软件系统/软件类型）、销售合同与销售负责人；提交后写入软件授权申请列表并自动发起飞书审批。
