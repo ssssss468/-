@@ -2,11 +2,11 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import { ArrowRight, ChevronLeft, RefreshCw } from 'lucide-react';
+import { ArrowRight, ChevronLeft, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@client/src/delivery/legacy/components/ui/dialog';
 import type { DeliveryNode, MyCreatedTicketsResponse, TicketItem, TicketNodeCounts } from '@shared/delivery-source/api.interface';
 import { visibleDeliveryNodeStatuses } from '@shared/delivery-source/node-status';
 import { TicketStatusBadge, TicketTypeBadge } from './legacy/components/ticket/badges';
@@ -20,7 +20,10 @@ interface CreatedTicketList {
   nodeCounts: TicketNodeCounts | null;
 }
 
-const NODE_TABS: { value: DeliveryNode; label: string }[] = [
+type CreatedTab = 'all' | DeliveryNode;
+
+const WORK_TABS: { value: CreatedTab; label: string }[] = [
+  { value: 'all', label: '全部' },
   { value: 'construction', label: '施工' },
   { value: 'debugging', label: '调试' },
   { value: 'acceptance', label: '验收' },
@@ -117,8 +120,12 @@ function TicketCard({ ticket }: { ticket: TicketItem }) {
 
 export default function MyCreatedTicketsPage() {
   const [refreshing, setRefreshing] = useState(false);
+  const [keyword, setKeyword] = useState('');
   const [contractKeyword, setContractKeyword] = useState('');
   const [addressKeyword, setAddressKeyword] = useState('');
+  const [activeTab, setActiveTab] = useState<CreatedTab>('all');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [draftFilters, setDraftFilters] = useState({ contract: '', address: '' });
   const query = useQuery<CreatedTicketList>({
     queryKey: ['my-created-tickets'],
     queryFn: fetchAllCreatedTickets,
@@ -130,18 +137,26 @@ export default function MyCreatedTicketsPage() {
   const items = query.data?.items ?? [];
   const total = query.data?.total ?? 0;
   const loading = query.isPending || (query.isFetching && !query.data);
-  const hasSearch = contractKeyword.trim().length > 0 || addressKeyword.trim().length > 0;
+  const hasSearch = keyword.trim().length > 0 || contractKeyword.trim().length > 0 || addressKeyword.trim().length > 0;
   const filteredItems = useMemo<TicketItem[]>(() => {
+    const search = keyword.trim().toLowerCase();
     const contract = contractKeyword.trim().toLowerCase();
     const address = addressKeyword.trim().toLowerCase();
-    if (!contract && !address) return items;
+    if (!search && !contract && !address) return items;
     return items.filter((ticket: TicketItem) => {
-      const ticketContract = (ticket.contractNo ?? '').toLowerCase();
-      const ticketAddress = (ticket.serviceAddress ?? '').toLowerCase();
-      return (!contract || ticketContract.includes(contract)) &&
-        (!address || ticketAddress.includes(address));
+      const searchable = [
+        ticket.ticketNo,
+        ticket.title,
+        ticket.projectName ?? '',
+        ticket.customerName ?? '',
+        ticket.serviceAddress ?? '',
+        ticket.contractNo ?? '',
+      ].join(' ').toLowerCase();
+      return (!search || searchable.includes(search)) &&
+        (!contract || (ticket.contractNo ?? '').toLowerCase().includes(contract)) &&
+        (!address || (ticket.serviceAddress ?? '').toLowerCase().includes(address));
     });
-  }, [items, contractKeyword, addressKeyword]);
+  }, [items, keyword, contractKeyword, addressKeyword]);
   const itemsByNode = useMemo<Record<DeliveryNode, TicketItem[]>>(() => {
     const grouped: Record<DeliveryNode, TicketItem[]> = {
       construction: [],
@@ -161,14 +176,8 @@ export default function MyCreatedTicketsPage() {
     });
     return grouped;
   }, [filteredItems]);
-  const nodeCounts = useMemo<TicketNodeCounts>(() => {
-    if (!hasSearch && query.data?.nodeCounts) return query.data.nodeCounts;
-    return {
-      construction: itemsByNode.construction.length,
-      debugging: itemsByNode.debugging.length,
-      acceptance: itemsByNode.acceptance.length,
-    };
-  }, [hasSearch, itemsByNode, query.data?.nodeCounts]);
+  const visibleTickets = activeTab === 'all' ? filteredItems : itemsByNode[activeTab];
+  const activeTabLabel = WORK_TABS.find(tab => tab.value === activeTab)?.label ?? '全部';
 
   const refresh = async () => {
     setRefreshing(true);
@@ -180,8 +189,21 @@ export default function MyCreatedTicketsPage() {
   };
 
   const clearSearch = () => {
+    setKeyword('');
     setContractKeyword('');
     setAddressKeyword('');
+    setFiltersOpen(false);
+  };
+
+  const openFilters = () => {
+    setDraftFilters({ contract: contractKeyword, address: addressKeyword });
+    setFiltersOpen(true);
+  };
+
+  const applyFilters = () => {
+    setContractKeyword(draftFilters.contract.trim());
+    setAddressKeyword(draftFilters.address.trim());
+    setFiltersOpen(false);
   };
 
   return (
@@ -214,33 +236,72 @@ export default function MyCreatedTicketsPage() {
         </header>
         <p className="mt-2 text-sm text-muted-foreground">我创建的全部工单，点击卡片查看工单详情。</p>
 
-        <section aria-label="搜索我的工单" className="mt-4 space-y-3 rounded-2xl border border-border bg-background p-4 shadow-sm">
-          <label className="block space-y-1.5">
-            <span className="text-xs text-muted-foreground">销售合同</span>
+        <section aria-label="搜索我的工单" className="work-search-row mt-4">
+          <label className="work-search-field">
+            <Search size={20} aria-hidden />
             <Input
-              aria-label="搜索销售合同"
-              placeholder="输入合同编号搜索"
-              value={contractKeyword}
-              onChange={event => setContractKeyword(event.target.value)}
+              aria-label="搜索我的工单"
+              type="search"
+              placeholder="搜索工单号、项目或地址"
+              value={keyword}
+              onChange={event => setKeyword(event.target.value)}
             />
           </label>
-          <label className="block space-y-1.5">
-            <span className="text-xs text-muted-foreground">服务地址</span>
-            <Input
-              aria-label="搜索服务地址"
-              placeholder="输入服务地址关键字搜索"
-              value={addressKeyword}
-              onChange={event => setAddressKeyword(event.target.value)}
-            />
-          </label>
-          {hasSearch && (
-            <div className="flex justify-end">
-              <Button variant="ghost" size="sm" className="text-primary" onClick={clearSearch}>
-                清空搜索
-              </Button>
-            </div>
-          )}
+          <Button type="button" variant="outline" className="work-filter-button" onClick={openFilters}>
+            <SlidersHorizontal size={18} aria-hidden />筛选
+          </Button>
         </section>
+        {!loading && !query.isError && items.length > 0 && (
+          <div className="work-node-tabs mt-3" role="group" aria-label="按节点筛选">
+            {WORK_TABS.map(tab => (
+              <button
+                key={tab.value}
+                type="button"
+                aria-pressed={activeTab === tab.value}
+                className={activeTab === tab.value ? 'active' : ''}
+                onClick={() => setActiveTab(tab.value)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {hasSearch && (
+          <div className="mt-2 flex justify-end">
+            <Button variant="ghost" size="sm" className="text-primary" onClick={clearSearch}>
+              清空筛选
+            </Button>
+          </div>
+        )}
+        <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
+          <DialogContent className="delivery-dialog">
+            <DialogHeader><DialogTitle>筛选工单</DialogTitle></DialogHeader>
+            <form className="space-y-4" onSubmit={event => { event.preventDefault(); applyFilters(); }}>
+              <label className="block space-y-2">
+                <span>销售合同</span>
+                <Input
+                  aria-label="销售合同"
+                  placeholder="请输入销售合同"
+                  value={draftFilters.contract}
+                  onChange={event => setDraftFilters({ ...draftFilters, contract: event.target.value })}
+                />
+              </label>
+              <label className="block space-y-2">
+                <span>服务地址</span>
+                <Input
+                  aria-label="服务地址"
+                  placeholder="请输入服务地址"
+                  value={draftFilters.address}
+                  onChange={event => setDraftFilters({ ...draftFilters, address: event.target.value })}
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <Button type="button" variant="outline" onClick={clearSearch}>重置</Button>
+                <Button type="submit">确定</Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
 
         {loading && (
           <div className="mt-5 space-y-3" aria-busy="true">
@@ -281,43 +342,21 @@ export default function MyCreatedTicketsPage() {
         )}
 
         {!loading && !query.isError && items.length > 0 && (
-          filteredItems.length === 0 ? (
-            <div className="mt-5 rounded-2xl border bg-background px-5 py-10 text-center">
-              <p className="text-base font-medium">没有匹配的工单</p>
-              <p className="mt-2 text-sm text-muted-foreground">请调整销售合同或服务地址搜索条件。</p>
-            </div>
-          ) : (
-            <Tabs defaultValue="construction" className="mt-4 gap-3">
-              <TabsList aria-label="按节点查看工单" className="grid w-full grid-cols-3">
-                {NODE_TABS.map(tab => {
-                  const count = nodeCounts[tab.value];
-                  return (
-                    <TabsTrigger key={tab.value} value={tab.value}>
-                      {tab.label}
-                      <span
-                        aria-label={`${tab.label}工单 ${count} 条`}
-                        className="inline-flex min-w-5 items-center justify-center rounded-full bg-slate-200 px-1.5 text-[11px] font-semibold leading-5 text-slate-700"
-                      >
-                        {count}
-                      </span>
-                    </TabsTrigger>
-                  );
-                })}
-              </TabsList>
-              {NODE_TABS.map(tab => (
-                <TabsContent key={tab.value} value={tab.value} className="mt-3 space-y-3">
-                  {itemsByNode[tab.value].length === 0 ? (
-                    <div className="rounded-2xl border bg-background px-5 py-10 text-center">
-                      <p className="text-base font-medium">暂无{tab.label}工单</p>
-                      <p className="mt-2 text-sm text-muted-foreground">仅在工单需要{tab.label}时展示在这里。</p>
-                    </div>
-                  ) : itemsByNode[tab.value].map((ticket: TicketItem) => (
-                    <TicketCard key={ticket.id} ticket={ticket} />
-                  ))}
-                </TabsContent>
-              ))}
-            </Tabs>
-          )
+          <div className="mt-3 space-y-3">
+            {filteredItems.length === 0 ? (
+              <div className="rounded-2xl border bg-background px-5 py-10 text-center">
+                <p className="text-base font-medium">没有匹配的工单</p>
+                <p className="mt-2 text-sm text-muted-foreground">请调整搜索或筛选条件。</p>
+              </div>
+            ) : visibleTickets.length === 0 ? (
+              <div className="rounded-2xl border bg-background px-5 py-10 text-center">
+                <p className="text-base font-medium">暂无{activeTabLabel}工单</p>
+                <p className="mt-2 text-sm text-muted-foreground">仅在工单需要{activeTabLabel}时展示在这里。</p>
+              </div>
+            ) : visibleTickets.map((ticket: TicketItem) => (
+              <TicketCard key={ticket.id} ticket={ticket} />
+            ))}
+          </div>
         )}
       </div>
     </main>
