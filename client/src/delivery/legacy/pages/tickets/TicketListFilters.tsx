@@ -13,12 +13,9 @@ import {
   DELIVERY_NODE_LABELS,
   getTicketStatusLabel,
   type TicketType,
-  type DeliveryNode,
 } from '@shared/delivery-source/api.interface';
 import {
-  deliveryDisplayStatusLabel,
   deliveryNodeStatusFilterOptions,
-  type DeliveryNodeKey,
 } from '@shared/delivery-source/node-status';
 import { TICKET_TYPE_STATUSES } from './format';
 export interface TicketColumnFilters {
@@ -162,47 +159,45 @@ export default function TicketListFilters({
           </Select>
         </div>
       ))}
-      <div className="space-y-1.5">
-        <Label htmlFor="filter-node">当前节点</Label>
-        <Select
-          disabled={ticketType !== 'delivery'}
-          value={value.currentNode}
-          onValueChange={(v) => onChange({ ...value, currentNode: v, status: 'all' })}
-        >
-          <SelectTrigger className="w-full" id="filter-node">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部节点</SelectItem>
-            {Object.entries(DELIVERY_NODE_LABELS).map(([id, name]) => (
-              <SelectItem key={id} value={id}>
-                {name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="filter-status">当前节点状态</Label>
-        <Select value={value.status} onValueChange={(v) => update('status', v)}>
-          <SelectTrigger className="w-full" id="filter-status">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">全部状态</SelectItem>
-            {statuses.map((status) => (
-              <SelectItem key={status} value={status}>
-                {ticketType === 'delivery'
-                  ? deliveryDisplayStatusLabel(
-                      status,
-                      value.currentNode === 'all' ? null : (value.currentNode as DeliveryNodeKey),
-                    )
-                  : getTicketStatusLabel(status, ticketType, null)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+      {ticketType !== 'delivery' && (
+        <>
+          <div className="space-y-1.5">
+            <Label htmlFor="filter-node">当前节点</Label>
+            <Select
+              value={value.currentNode}
+              onValueChange={(v) => onChange({ ...value, currentNode: v, status: 'all' })}
+            >
+              <SelectTrigger className="w-full" id="filter-node">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部节点</SelectItem>
+                {Object.entries(DELIVERY_NODE_LABELS).map(([id, name]) => (
+                  <SelectItem key={id} value={id}>
+                    {name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="filter-status">当前节点状态</Label>
+            <Select value={value.status} onValueChange={(v) => update('status', v)}>
+              <SelectTrigger className="w-full" id="filter-status">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部状态</SelectItem>
+                {statuses.map((status) => (
+                  <SelectItem key={status} value={status}>
+                    {getTicketStatusLabel(status, ticketType, null)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </>
+      )}
 
       <div className="flex gap-2 sm:col-span-2 lg:col-span-4">
         <Button type="submit">查询</Button>

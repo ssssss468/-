@@ -38,11 +38,14 @@ const TicketListSkeleton = () => (
 
 const TicketsPage = ({ ticketType: activeType = 'survey' }: { ticketType?: TicketType }) => {
   const [searchParams] = useSearchParams();
-  const initial={...emptyTicketFilters,status:TICKET_TYPE_STATUSES[activeType].some(v=>v===searchParams.get('status'))?searchParams.get('status')!:'all'};
+  const initialStatus = activeType !== 'delivery' && TICKET_TYPE_STATUSES[activeType].some(v => v === searchParams.get('status'))
+    ? searchParams.get('status')!
+    : 'all';
+  const initial={...emptyTicketFilters,status:initialStatus};
   const [draft,setDraft]=useState<TicketColumnFilters>(initial),[filters,setFilters]=useState<TicketColumnFilters>(initial);
   const [page,setPage]=useState(1);
   const [createType,setCreateType]=useState<TicketType|null>(null);
-  const params=useMemo<TicketListParams>(()=>({ticketType:activeType,page,pageSize:PAGE_SIZE,ticketNo:filters.ticketNo.trim()||undefined,projectName:filters.projectName.trim()||undefined,projectManagerName:filters.projectManagerName.trim()||undefined,salesName:filters.salesName.trim()||undefined,contractNo:filters.contractNo.trim()||undefined,currentNode:filters.currentNode==='all'?undefined:filters.currentNode,status:filters.status==='all'?undefined:filters.status,constructionStatus:activeType==='delivery'&&filters.constructionStatus!=='all'?filters.constructionStatus:undefined,debuggingStatus:activeType==='delivery'&&filters.debuggingStatus!=='all'?filters.debuggingStatus:undefined,acceptanceStatus:activeType==='delivery'&&filters.acceptanceStatus!=='all'?filters.acceptanceStatus:undefined,createdFrom:filters.createdStart?new Date(filters.createdStart+'T00:00:00+08:00').toISOString():undefined,createdTo:filters.createdEnd?new Date(new Date(filters.createdEnd+'T00:00:00+08:00').getTime()+86400000).toISOString():undefined}),[activeType,page,filters]);
+  const params=useMemo<TicketListParams>(()=>({ticketType:activeType,page,pageSize:PAGE_SIZE,ticketNo:filters.ticketNo.trim()||undefined,projectName:filters.projectName.trim()||undefined,projectManagerName:filters.projectManagerName.trim()||undefined,salesName:filters.salesName.trim()||undefined,contractNo:filters.contractNo.trim()||undefined,currentNode:activeType!=='delivery'&&filters.currentNode!=='all'?filters.currentNode:undefined,status:activeType!=='delivery'&&filters.status!=='all'?filters.status:undefined,constructionStatus:activeType==='delivery'&&filters.constructionStatus!=='all'?filters.constructionStatus:undefined,debuggingStatus:activeType==='delivery'&&filters.debuggingStatus!=='all'?filters.debuggingStatus:undefined,acceptanceStatus:activeType==='delivery'&&filters.acceptanceStatus!=='all'?filters.acceptanceStatus:undefined,createdFrom:filters.createdStart?new Date(filters.createdStart+'T00:00:00+08:00').toISOString():undefined,createdTo:filters.createdEnd?new Date(new Date(filters.createdEnd+'T00:00:00+08:00').getTime()+86400000).toISOString():undefined}),[activeType,page,filters]);
   const {data,isLoading,isFetching,isError,error,refetch}=useTicketList(params);
 
   return (
