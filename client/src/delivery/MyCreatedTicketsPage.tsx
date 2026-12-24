@@ -278,9 +278,20 @@ export default function MyCreatedTicketsPage() {
           ) : (
             <Tabs defaultValue="construction" className="mt-4 gap-3">
               <TabsList aria-label="按节点查看工单" className="grid w-full grid-cols-3">
-                {NODE_TABS.map(tab => (
-                  <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>
-                ))}
+                {NODE_TABS.map(tab => {
+                  const count = itemsByNode[tab.value].length;
+                  return (
+                    <TabsTrigger key={tab.value} value={tab.value}>
+                      {tab.label}
+                      <span
+                        aria-label={`${tab.label}工单 ${count} 条`}
+                        className="inline-flex min-w-5 items-center justify-center rounded-full bg-slate-200 px-1.5 text-[11px] font-semibold leading-5 text-slate-700"
+                      >
+                        {count}
+                      </span>
+                    </TabsTrigger>
+                  );
+                })}
               </TabsList>
               {NODE_TABS.map(tab => (
                 <TabsContent key={tab.value} value={tab.value} className="mt-3 space-y-3">

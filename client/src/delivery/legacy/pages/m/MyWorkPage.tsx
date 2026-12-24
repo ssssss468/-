@@ -11,7 +11,7 @@ import type {MobileWorkInfo} from '@shared/delivery-source/mobile-work-info';
 import {mobileTaskProgress} from '@shared/delivery-source/mobile-task-progress';
 import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@client/src/delivery/legacy/components/ui/dialog';
 import AcceptanceExecutionPanel from './components/AcceptanceExecutionPanel';
-import {useEffect,useRef,useState} from 'react';import {Link,useNavigate,useParams,useSearchParams} from 'react-router-dom';import {useQuery,useQueryClient} from '@tanstack/react-query';import {axiosForBackend as http} from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';import type {TicketDetail} from '@shared/delivery-source/api.interface';import type {DeliveryNodeStatus} from '@shared/delivery-source/node-status';import {Button} from '@client/src/delivery/legacy/components/ui/button';import {Input} from '@client/src/delivery/legacy/components/ui/input';import BriefingPanel from './components/BriefingPanel';import ConstructionExecutionPanel from '../ticket-detail/ConstructionExecutionPanel';import DebuggingExecutionPanel from './components/DebuggingExecutionPanel';import {getErrorMessage} from '@client/src/delivery/legacy/utils/api-error';
+import {useEffect,useRef,useState} from 'react';import {Link,useNavigate,useParams,useSearchParams} from 'react-router-dom';import {useQuery,useQueryClient} from '@tanstack/react-query';import {axiosForBackend as http} from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';import type {TicketDetail} from '@shared/delivery-source/api.interface';import {visibleDeliveryNodeStatuses} from '@shared/delivery-source/node-status';import type {DeliveryNodeStatus} from '@shared/delivery-source/node-status';import {Button} from '@client/src/delivery/legacy/components/ui/button';import {Input} from '@client/src/delivery/legacy/components/ui/input';import BriefingPanel from './components/BriefingPanel';import ConstructionExecutionPanel from '../ticket-detail/ConstructionExecutionPanel';import DebuggingExecutionPanel from './components/DebuggingExecutionPanel';import {getErrorMessage} from '@client/src/delivery/legacy/utils/api-error';
 interface Work{ sceneLabel?:string;sceneId?:string;id:string;ticketNo:string;contractNo?:string|null;nodeStatuses?:DeliveryNodeStatus[];projectName:string|null;serviceAddress:string|null;createdAt:string;tasks:{id:string;label:string;complete?:boolean;progress?:string;skipped?:boolean}[];context:TicketDetail;info?:MobileWorkInfo;viewOnly?:boolean;availableActions?:string[];detail?:TicketDetail; }
 interface MobileIdentity {userId:string;staffId:string|null;staffName:string|null;canManage:boolean;canCreate?:boolean;}
 const LIST_PAGE_SIZE=30;
@@ -141,7 +141,8 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
  };
  const contractText=contract.trim().toLowerCase(),addressText=address.trim().toLowerCase();
  const filtered=list.filter(w=>w.ticketNo.includes(keyword)&&(w.projectName??'').includes(project)&&(w.serviceAddress??'').toLowerCase().includes(addressText)&&(!contractText||(w.contractNo??'').toLowerCase().includes(contractText))&&(!filterType&&!progress||w.tasks.some(t=>(!filterType||belongs(t.id,filterType))&&(!progress||(t.progress||(t.complete?'已完成':'—'))===progress))));
- const visibleList=filtered.slice(0,listLimit);
+ const itemsByNode:Record<TaskType,Work[]>={construction:[],debugging:[],acceptance:[]};
+ filtered.forEach(w=>{const statuses=visibleDeliveryNodeStatuses(w.nodeStatuses??[]);if(!statuses.length){itemsByNode.construction.push(w);itemsByNode.debugging.push(w);itemsByNode.acceptance.push(w);return;}statuses.forEach(status=>{itemsByNode[status.node].push(w);});});
  const [draft,setDraft]=useState({keyword:'',project:''});
  const taskTypeLabel=groups.find(([type])=>type===filterType)?.[1]||'';
  const activeFilters=[keyword&&'编号 '+keyword,project&&'项目 '+project,contract&&'合同 '+contract,address&&'地址 '+address,filterType?`任务类型 ${taskTypeLabel}`:'',progress].filter(Boolean);
@@ -234,10 +235,11 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
      </Dialog>
      {identityReady&&!query.isLoading&&!query.isError&&list.length===0&&<p className="py-8 text-center text-sm text-muted-foreground">{review?'当前评审角色暂无适用的样例任务':'暂无分配给你的任务。可以刷新列表核对最新分工。'}</p>}
      {identityReady&&!query.isLoading&&!query.isError&&list.length>0&&<Tabs defaultValue="construction" className="gap-3">
-       <TabsList aria-label="节点进度" className="grid w-full grid-cols-3">{NODE_TABS.map(tab=><TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>)}</TabsList>
-       {NODE_TABS.map(tab=><TabsContent key={tab.value} value={tab.value} className="mt-3 space-y-3">
+       <TabsList aria-label="节点进度" className="grid w-full grid-cols-3">{NODE_TABS.map(tab=><TabsTrigger key={tab.value} value={tab.value}>{tab.label}<span aria-label={`${tab.label}工单 ${itemsByNode[tab.value].length} 条`} className="inline-flex min-w-5 items-center justify-center rounded-full bg-slate-200 px-1.5 text-[11px] font-semibold leading-5 text-slate-700">{itemsByNode[tab.value].length}</span></TabsTrigger>)}</TabsList>
+       {NODE_TABS.map(tab=>{const nodeList=itemsByNode[tab.value],nodeVisible=nodeList.slice(0,listLimit);return <TabsContent key={tab.value} value={tab.value} className="mt-3 space-y-3">
          {filtered.length===0&&<p className="py-8 text-center text-sm text-muted-foreground">没有匹配的工单，请调整或清空筛选条件</p>}
-         {filtered.length>0&&visibleList.map(w=>{const nodeStatus=w.nodeStatuses?.find(status=>status.node===tab.value);return <article className="relative space-y-2" key={w.id}>
+         {filtered.length>0&&nodeList.length===0&&<p className="py-8 text-center text-sm text-muted-foreground">暂无{tab.label}工单</p>}
+         {nodeVisible.map(w=>{const nodeStatus=w.nodeStatuses?.find(status=>status.node===tab.value);return <article className="relative space-y-2" key={w.id}>
        <Link to={workLink(w.id)} aria-label={'查看工单 '+w.ticketNo} className="absolute inset-0 z-10 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"/>
        {summary(w)}
        {w.contractNo&&<p className="text-xs text-muted-foreground">销售合同：{w.contractNo}</p>}
@@ -255,8 +257,8 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
          {!w.viewOnly&&<Button asChild><Link to={workLink(w.id)}>查看任务</Link></Button>}
        </div>
      </article>;})}
-         {filtered.length>visibleList.length&&<Button variant="outline" className="w-full" disabled={query.isFetching} onClick={()=>setListLimit(n=>n+LIST_PAGE_SIZE)}>加载更多（已显示 {visibleList.length} / {filtered.length}）</Button>}
-       </TabsContent>)}
+         {nodeList.length>nodeVisible.length&&<Button variant="outline" className="w-full" disabled={query.isFetching} onClick={()=>setListLimit(n=>n+LIST_PAGE_SIZE)}>加载更多（已显示 {nodeVisible.length} / {nodeList.length}）</Button>}
+       </TabsContent>;})}
      </Tabs>}
    </>}
    {work&&<>{!info&&selected?.label.startsWith('协助调试')?<AssistWorkHoursPanel ticketId={work.id}/>:<>{info?<>{work.info&&!work.info.externalRestricted&&work.detail?<>
