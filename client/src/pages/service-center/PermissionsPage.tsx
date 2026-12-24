@@ -19,6 +19,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { getApiErrorMessage } from '@/lib/api-error';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import UserRoleDialog from './UserRoleDialog';
+import PermissionAuditLogPanel from './PermissionAuditLogPanel';
 import './after-sales.css';
 
 const api = '/api/service-center/permissions';
@@ -104,6 +105,7 @@ export default function PermissionsPage() {
         deliveryPermissions: newDeliveryPermissions,
       });
       await roles.refetch();
+      await queryClient.invalidateQueries({ queryKey: ['access-audit-logs'] });
       setRole(created.id);
       setPage(1);
       setCreating(false);
@@ -131,6 +133,7 @@ export default function PermissionsPage() {
       });
       await roles.refetch();
       await queryClient.invalidateQueries({ queryKey: ['access-assignments'] });
+      await queryClient.invalidateQueries({ queryKey: ['access-audit-logs'] });
       setRole(updated.id);
       setMessage('已保存 ' + updated.label + ' 的权限');
     } catch (failure) {
@@ -158,6 +161,7 @@ export default function PermissionsPage() {
       await request('/assignments', undefined, { id: user.id, roleIds });
       await queryClient.invalidateQueries({ queryKey: ['access-assignments'] });
       await queryClient.invalidateQueries({ queryKey: ['access-search', query] });
+      await queryClient.invalidateQueries({ queryKey: ['access-audit-logs'] });
       setEditingUser(null);
       setMessage('已更新 ' + user.name + ' 的角色');
     } catch (failure) {
@@ -176,6 +180,7 @@ export default function PermissionsPage() {
       await request('/assignments/' + encodeURIComponent(user.id), undefined, undefined, 'DELETE');
       await queryClient.invalidateQueries({ queryKey: ['access-assignments'] });
       await queryClient.invalidateQueries({ queryKey: ['access-search', query] });
+      await queryClient.invalidateQueries({ queryKey: ['access-audit-logs'] });
       setPage(1);
       setMessage('已移除 ' + user.name);
     } catch (failure) {
@@ -340,6 +345,7 @@ export default function PermissionsPage() {
         {members.data?.hasMore && <Button variant="outline" onClick={() => setPage(page + 1)}>下一页</Button>}
       </div>
     </section>
+    <PermissionAuditLogPanel />
     <UserRoleDialog
       user={editingUser}
       roles={roles.data ?? []}

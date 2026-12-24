@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AdminPermissionsController } from './admin-permissions.controller';
+import { PermissionAuditService } from './permission-audit.service';
 import { ServiceCenterController } from './service-center.controller';
 import { ServiceCenterService } from './service-center.service';
 import { BaseRepository } from './base.repository';
@@ -21,6 +22,7 @@ import { SubsystemNumberService } from './subsystem-number.service';
   controllers: [ServiceCenterController, AdminPermissionsController],
   exports: [BaseRepository, PgDirectoryService, SubsystemCatalogService, SubsystemCreateService, SubsystemManageService, SubsystemNumberService, ProjectSetupService],
   providers: [
+    PermissionAuditService,
     ServiceCenterService,
     BaseRepository,
     ProjectResourcesService,

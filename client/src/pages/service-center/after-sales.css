@@ -48,6 +48,8 @@
 .permission-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .permission-section-head h3 { margin: 0; font-size: 15px; }
 .permission-empty { border: 1px dashed var(--service-border); border-radius: 8px; padding: 20px 12px; text-align: center; color: var(--service-muted); }
+.permission-audit-table td:last-child { white-space: normal; min-width: 360px; line-height: 1.6; }
+.permission-audit-changes { margin: 6px 0 0; padding-left: 18px; color: var(--service-muted); font-size: 13px; line-height: 1.6; }
 
 @media (max-width: 1120px) {
   .after-filters { grid-template-columns: repeat(3, minmax(115px, 1fr)); }

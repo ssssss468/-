@@ -16,9 +16,12 @@ import {
   type AdminSection,
   type AdminUserAssignment,
   type ConfigurableRole,
+  type PermissionAuditRoleRef,
 } from '../../../shared/admin-access';
 import { DELIVERY_PERMISSIONS } from '@shared/delivery-source/permissions';
 import { canManageAdminAccess } from './admin-access';
+import { permissionChanges } from './permission-audit';
+import { PermissionAuditService } from './permission-audit.service';
 
 function requireManager(req: Request) {
   if (!canManageAdminAccess(req)) throw new ForbiddenException('只有艾服务后台管理员可以配置权限。');
@@ -41,10 +44,29 @@ function account(user: UserSimpleDTO) {
   return undefined;
 }
 
+function actorOf(req: Request) {
+  const user = req.userContext;
+  const id = user.userId?.trim() || '';
+  const name = user.userName?.trim() || user.userNameI18n?.zh_cn?.trim() ||
+    user.userNameEn?.trim() || id;
+  return { id, name: name || id };
+}
+
+function auditRoleRefs(catalog: ConfigurableRole[], roleIds: string[]): PermissionAuditRoleRef[] {
+  return roleIds.map((roleId) => ({
+    id: roleId,
+    label: catalog.find((role) => role.id === roleId)?.label ?? roleId,
+  }));
+}
+
 @Controller(['api/service-center/permissions', 'openapi/employee/service-center/permissions'])
 @NeedLogin()
 export class AdminPermissionsController {
-  constructor(private readonly platform: AuthorizationSDK, private readonly directory: AuthNPaasService) {}
+  constructor(
+    private readonly platform: AuthorizationSDK,
+    private readonly directory: AuthNPaasService,
+    private readonly audit: PermissionAuditService,
+  ) {}
 
   private async ensureDeliveryRoles() {
     const existing = await this.platform.roles.list();
@@ -195,6 +217,21 @@ export class AdminPermissionsController {
     const permissions = { read: [...new Set([...body.read, ...body.write])], write: [...new Set(body.write)] };
     const id = customRoleId(permissions, randomUUID().replace(/-/g, '').slice(0, 16), deliveryPermissions);
     await this.platform.roles.create({ role: { name, bizID: id } });
+    const actor = actorOf(req);
+    await this.audit.log({
+      action: 'role_create',
+      actorId: actor.id,
+      actorName: actor.name,
+      roleId: id,
+      roleName: name,
+      summary: '新建角色「' + name + '」并配置权限',
+      detail: {
+        changedPermissions: permissionChanges(
+          { read: [], write: [], deliveryPermissions: [] },
+          { read: permissions.read, write: permissions.write, deliveryPermissions },
+        ),
+      },
+    });
     return { id, label: name, ...permissions, deliveryPermissions };
   }
 
@@ -232,9 +269,29 @@ export class AdminPermissionsController {
       ? deliveryRoleId(deliveryKey, permissions, suffix)
       : customRoleId(permissions, suffix, deliveryPermissions);
     if (nextId === id) return { id, label: current.name, ...permissions, deliveryPermissions: finalDeliveryPermissions };
+    const beforePermissions = customRolePermissions(id) ?? {
+      read: [...adminSections],
+      write: [...editableAdminSections],
+    };
+    const changes = permissionChanges(
+      { ...beforePermissions, deliveryPermissions: [...deliveryPermissionsForRole(id)] },
+      { read: permissions.read, write: permissions.write, deliveryPermissions: finalDeliveryPermissions },
+    );
     await this.platform.roles.create({ role: { name: current.name, bizID: nextId } });
     await this.migrateMembers(id, nextId);
     await this.platform.roles.delete(id);
+    if (changes.length) {
+      const actor = actorOf(req);
+      await this.audit.log({
+        action: 'role_update',
+        actorId: actor.id,
+        actorName: actor.name,
+        roleId: nextId,
+        roleName: current.name,
+        summary: '修改角色「' + current.name + '」的权限',
+        detail: { changedPermissions: changes },
+      });
+    }
     return { id: nextId, label: current.name, ...permissions, deliveryPermissions: finalDeliveryPermissions };
   }
 
@@ -286,11 +343,35 @@ export class AdminPermissionsController {
     if (!desired.length) throw new BadRequestException('请至少选择一个角色。');
     if (roleIds.some((roleId) => !selectable.has(roleId))) throw new BadRequestException('包含不可配置的角色。');
     const current = users.find((user) => user.id === id)?.roleIds ?? [];
-    for (const roleId of desired.filter((roleId) => !current.includes(roleId))) {
+    const addedRoleIds = desired.filter((roleId) => !current.includes(roleId));
+    const removedRoleIds = current.filter((roleId) => !desired.includes(roleId));
+    for (const roleId of addedRoleIds) {
       await this.platform.members.add(roleId, { members: { userList: [{ userID: id }] } });
     }
-    for (const roleId of current.filter((roleId) => !desired.includes(roleId))) {
+    for (const roleId of removedRoleIds) {
       await this.platform.members.remove(roleId, { members: { userList: [{ userID: id }] } });
+    }
+    if (addedRoleIds.length || removedRoleIds.length) {
+      const target = users.find((user) => user.id === id);
+      let targetName = target?.name;
+      if (!targetName || targetName === id) {
+        targetName = (await this.memberNames([id])).get(id) || targetName || id;
+      }
+      const addedRoles = auditRoleRefs(catalog, addedRoleIds);
+      const removedRoles = auditRoleRefs(catalog, removedRoleIds);
+      const parts: string[] = [];
+      if (addedRoles.length) parts.push('分配角色：' + addedRoles.map((role) => role.label).join('、'));
+      if (removedRoles.length) parts.push('移除角色：' + removedRoles.map((role) => role.label).join('、'));
+      const actor = actorOf(req);
+      await this.audit.log({
+        action: 'user_roles',
+        actorId: actor.id,
+        actorName: actor.name,
+        targetUserId: id,
+        targetUserName: targetName,
+        summary: '给使用人「' + targetName + '」' + parts.join('；'),
+        detail: { addedRoles, removedRoles },
+      });
     }
     return { id, roleIds: desired };
   }
@@ -299,12 +380,39 @@ export class AdminPermissionsController {
   async removeAssignment(@Req() req: Request, @Param('id') id: string) {
     requireManager(req);
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new BadRequestException('请选择使用人。');
-    const { users } = await this.userAssignments();
+    const { catalog, users } = await this.userAssignments();
     const current = users.find((user) => user.id === id)?.roleIds ?? [];
     for (const roleId of current) {
       await this.platform.members.remove(roleId, { members: { userList: [{ userID: id }] } });
     }
+    if (current.length) {
+      const target = users.find((user) => user.id === id);
+      let targetName = target?.name;
+      if (!targetName || targetName === id) {
+        targetName = (await this.memberNames([id])).get(id) || targetName || id;
+      }
+      const removedRoles = auditRoleRefs(catalog, current);
+      const actor = actorOf(req);
+      await this.audit.log({
+        action: 'user_roles',
+        actorId: actor.id,
+        actorName: actor.name,
+        targetUserId: id,
+        targetUserName: targetName,
+        summary: '移除使用人「' + targetName + '」的角色：' +
+          removedRoles.map((role) => role.label).join('、'),
+        detail: { removedRoles },
+      });
+    }
     return { ok: true };
+  }
+
+  @Get('audit-logs')
+  @Header('Cache-Control', 'private, no-store')
+  async auditLogs(@Req() req: Request, @Query('page') page?: string) {
+    requireManager(req);
+    if (page !== undefined && (typeof page !== 'string' || !/^[1-9]\d{0,4}$/.test(page))) throw new BadRequestException('页码无效。');
+    return this.audit.list(page ? Number(page) : 1, 20);
   }
 
   @Get(':role/members')
@@ -331,6 +439,23 @@ export class AdminPermissionsController {
     const request = { members: { userList: [{ userID: body.id }] } };
     if (body.operation === 'add') await this.platform.members.add(id, request);
     else await this.platform.members.remove(id, request);
+    const catalog = await this.roleCatalog();
+    const roleRef = { id, label: catalog.find((item) => item.id === id)?.label ?? role };
+    const targetName = (await this.memberNames([body.id])).get(body.id) || body.id;
+    const actor = actorOf(req);
+    await this.audit.log({
+      action: 'user_roles',
+      actorId: actor.id,
+      actorName: actor.name,
+      targetUserId: body.id,
+      targetUserName: targetName,
+      summary: body.operation === 'add'
+        ? '给使用人「' + targetName + '」分配角色：' + roleRef.label
+        : '移除使用人「' + targetName + '」的角色：' + roleRef.label,
+      detail: body.operation === 'add'
+        ? { addedRoles: [roleRef] }
+        : { removedRoles: [roleRef] },
+    });
     return { ok: true };
   }
 
