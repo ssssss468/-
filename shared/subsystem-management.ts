@@ -123,7 +123,16 @@ export type ValidUpdateSubsystemRequest = z.output<typeof updateSubsystemSchema>
 
 export const changeSubsystemProjectSchema = z.object({
   projectId: subsystemContent.projectId,
-}).strict();
+  address: z.string().trim().min(1, '请填写服务地址').max(500, '服务地址最多500字').optional(),
+  longitude: z.number().finite().min(-180).max(180).nullable().optional(),
+  latitude: z.number().finite().min(-90).max(90).nullable().optional(),
+}).strict().superRefine((body, context) => {
+  const longitude = body.longitude ?? null;
+  const latitude = body.latitude ?? null;
+  if ((longitude === null) !== (latitude === null)) {
+    context.addIssue({ code: 'custom', path: ['longitude'], message: '经纬度需要同时填写' });
+  }
+});
 export type ChangeSubsystemProjectRequest = z.input<typeof changeSubsystemProjectSchema>;
 
 export interface SubsystemProjectOption {
