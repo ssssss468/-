@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { axiosForBackend as http } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import { ArrowRight, ChevronLeft, Loader2, RefreshCw } from 'lucide-react';
+import { ArrowRight, ChevronLeft, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { PageResponse, TicketItem } from '@shared/delivery-source/api.interface';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type { DeliveryNode, PageResponse, TicketItem } from '@shared/delivery-source/api.interface';
 import { TicketStatusBadge, TicketTypeBadge } from './legacy/components/ticket/badges';
 import { formatDateTime } from './legacy/pages/tickets/format';
 import { getErrorMessage } from './legacy/utils/api-error';
@@ -15,6 +17,20 @@ interface CreatedTicketList {
   items: TicketItem[];
   total: number;
 }
+
+const NODE_TABS: { value: DeliveryNode; label: string }[] = [
+  { value: 'construction', label: '施工' },
+  { value: 'debugging', label: '调试' },
+  { value: 'acceptance', label: '验收' },
+];
+
+const nodeStatusTone = (code?: string): string => {
+  if (code === 'completed') return 'bg-emerald-100 text-emerald-700';
+  if (code === 'in_progress') return 'bg-blue-100 text-blue-700';
+  if (code === 'skipped' || code === 'cancelled') return 'bg-slate-200 text-slate-600';
+  if (code?.startsWith('pending')) return 'bg-amber-100 text-amber-800';
+  return 'bg-slate-100 text-slate-600';
+};
 
 const fetchAllCreatedTickets = async (): Promise<CreatedTicketList> => {
   const merged = new Map<string, TicketItem>();
@@ -34,8 +50,59 @@ const fetchAllCreatedTickets = async (): Promise<CreatedTicketList> => {
   return { items: Array.from(merged.values()), total };
 };
 
+function TicketCard({ ticket, node }: { ticket: TicketItem; node: DeliveryNode }) {
+  const nodeStatus = ticket.nodeStatuses?.find(status => status.node === node);
+  const nodeLabel = NODE_TABS.find(tab => tab.value === node)?.label ?? '';
+  return (
+    <Link
+      to={`/delivery/m/mine/${ticket.id}`}
+      aria-label={`查看工单 ${ticket.ticketNo} 详情`}
+      className="block rounded-2xl border border-border bg-background p-4 text-foreground shadow-sm transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="truncate font-mono text-xs text-muted-foreground">{ticket.ticketNo}</span>
+        <TicketStatusBadge
+          status={ticket.status}
+          ticketType={ticket.ticketType}
+          currentNode={ticket.currentNode}
+          displayStatus={ticket.displayStatus}
+        />
+      </div>
+      <h2 className="mt-2 break-words text-base font-semibold leading-snug">
+        {ticket.title || ticket.projectName || ticket.customerName || '未命名工单'}
+      </h2>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <TicketTypeBadge type={ticket.ticketType} />
+        <span className="text-xs text-muted-foreground">
+          {ticket.projectName || ticket.customerName || '未关联项目'}
+        </span>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2">
+        <span className="text-xs text-muted-foreground">{nodeLabel}节点状态</span>
+        <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${nodeStatusTone(nodeStatus?.statusCode)}`}>
+          {nodeStatus?.statusLabel ?? '暂无节点状态'}
+        </span>
+      </div>
+      {ticket.serviceAddress && (
+        <p className="mt-2 break-words text-sm text-muted-foreground">{ticket.serviceAddress}</p>
+      )}
+      {ticket.contractNo && (
+        <p className="mt-1 break-words text-xs text-muted-foreground">销售合同：{ticket.contractNo}</p>
+      )}
+      <div className="mt-3 flex items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">
+        <span>创建于 {formatDateTime(ticket.createdAt)}</span>
+        <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
+          查看详情 <ArrowRight className="size-4" aria-hidden />
+        </span>
+      </div>
+    </Link>
+  );
+}
+
 export default function MyCreatedTicketsPage() {
   const [refreshing, setRefreshing] = useState(false);
+  const [contractKeyword, setContractKeyword] = useState('');
+  const [addressKeyword, setAddressKeyword] = useState('');
   const query = useQuery<CreatedTicketList>({
     queryKey: ['my-created-tickets'],
     queryFn: fetchAllCreatedTickets,
@@ -47,6 +114,18 @@ export default function MyCreatedTicketsPage() {
   const items = query.data?.items ?? [];
   const total = query.data?.total ?? 0;
   const loading = query.isPending || (query.isFetching && !query.data);
+  const hasSearch = contractKeyword.trim().length > 0 || addressKeyword.trim().length > 0;
+  const filteredItems = useMemo<TicketItem[]>(() => {
+    const contract = contractKeyword.trim().toLowerCase();
+    const address = addressKeyword.trim().toLowerCase();
+    if (!contract && !address) return items;
+    return items.filter((ticket: TicketItem) => {
+      const ticketContract = (ticket.contractNo ?? '').toLowerCase();
+      const ticketAddress = (ticket.serviceAddress ?? '').toLowerCase();
+      return (!contract || ticketContract.includes(contract)) &&
+        (!address || ticketAddress.includes(address));
+    });
+  }, [items, contractKeyword, addressKeyword]);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -55,6 +134,11 @@ export default function MyCreatedTicketsPage() {
     } finally {
       setRefreshing(false);
     }
+  };
+
+  const clearSearch = () => {
+    setContractKeyword('');
+    setAddressKeyword('');
   };
 
   return (
@@ -70,7 +154,9 @@ export default function MyCreatedTicketsPage() {
           </Link>
           <h1 className="flex-1 text-xl font-semibold tracking-tight">我的工单</h1>
           {!loading && !query.isError && (
-            <span role="status" className="text-sm text-muted-foreground">共 {total} 条</span>
+            <span role="status" className="text-sm text-muted-foreground">
+              {hasSearch ? `匹配 ${filteredItems.length} / ${total} 条` : `共 ${total} 条`}
+            </span>
           )}
           <Button
             variant="ghost"
@@ -84,6 +170,34 @@ export default function MyCreatedTicketsPage() {
           </Button>
         </header>
         <p className="mt-2 text-sm text-muted-foreground">我创建的全部工单，点击卡片查看工单详情。</p>
+
+        <section aria-label="搜索我的工单" className="mt-4 space-y-3 rounded-2xl border border-border bg-background p-4 shadow-sm">
+          <label className="block space-y-1.5">
+            <span className="text-xs text-muted-foreground">销售合同</span>
+            <Input
+              aria-label="搜索销售合同"
+              placeholder="输入合同编号搜索"
+              value={contractKeyword}
+              onChange={event => setContractKeyword(event.target.value)}
+            />
+          </label>
+          <label className="block space-y-1.5">
+            <span className="text-xs text-muted-foreground">服务地址</span>
+            <Input
+              aria-label="搜索服务地址"
+              placeholder="输入服务地址关键字搜索"
+              value={addressKeyword}
+              onChange={event => setAddressKeyword(event.target.value)}
+            />
+          </label>
+          {hasSearch && (
+            <div className="flex justify-end">
+              <Button variant="ghost" size="sm" className="text-primary" onClick={clearSearch}>
+                清空搜索
+              </Button>
+            </div>
+          )}
+        </section>
 
         {loading && (
           <div className="mt-5 space-y-3" aria-busy="true">
@@ -124,44 +238,25 @@ export default function MyCreatedTicketsPage() {
         )}
 
         {!loading && !query.isError && items.length > 0 && (
-          <section aria-label="我创建的工单列表" className="mt-4 space-y-3">
-            {items.map((ticket: TicketItem) => (
-              <Link
-                key={ticket.id}
-                to={`/delivery/m/mine/${ticket.id}`}
-                aria-label={`查看工单 ${ticket.ticketNo} 详情`}
-                className="block rounded-2xl border border-border bg-background p-4 text-foreground shadow-sm transition-colors hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate font-mono text-xs text-muted-foreground">{ticket.ticketNo}</span>
-                  <TicketStatusBadge
-                    status={ticket.status}
-                    ticketType={ticket.ticketType}
-                    currentNode={ticket.currentNode}
-                    displayStatus={ticket.displayStatus}
-                  />
-                </div>
-                <h2 className="mt-2 break-words text-base font-semibold leading-snug">
-                  {ticket.title || ticket.projectName || ticket.customerName || '未命名工单'}
-                </h2>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <TicketTypeBadge type={ticket.ticketType} />
-                  <span className="text-xs text-muted-foreground">
-                    {ticket.projectName || ticket.customerName || '未关联项目'}
-                  </span>
-                </div>
-                {ticket.serviceAddress && (
-                  <p className="mt-2 break-words text-sm text-muted-foreground">{ticket.serviceAddress}</p>
-                )}
-                <div className="mt-3 flex items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">
-                  <span>创建于 {formatDateTime(ticket.createdAt)}</span>
-                  <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
-                    查看详情 <ArrowRight className="size-4" aria-hidden />
-                  </span>
-                </div>
-              </Link>
+          <Tabs defaultValue="construction" className="mt-4 gap-3">
+            <TabsList aria-label="节点进度" className="grid w-full grid-cols-3">
+              {NODE_TABS.map(tab => (
+                <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>
+              ))}
+            </TabsList>
+            {NODE_TABS.map(tab => (
+              <TabsContent key={tab.value} value={tab.value} className="mt-3 space-y-3">
+                {filteredItems.length === 0 ? (
+                  <div className="rounded-2xl border bg-background px-5 py-10 text-center">
+                    <p className="text-base font-medium">没有匹配的工单</p>
+                    <p className="mt-2 text-sm text-muted-foreground">请调整销售合同或服务地址搜索条件。</p>
+                  </div>
+                ) : filteredItems.map((ticket: TicketItem) => (
+                  <TicketCard key={ticket.id} ticket={ticket} node={tab.value} />
+                ))}
+              </TabsContent>
             ))}
-          </section>
+          </Tabs>
         )}
       </div>
     </main>
