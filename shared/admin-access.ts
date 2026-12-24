@@ -129,6 +129,23 @@ export interface ConfigurableRole extends RolePermissions {
   deliveryPermissions?: string[];
 }
 
+export interface AdminAccountOption {
+  id: string;
+  name: string;
+  department?: string;
+}
+
+export interface AdminUserAssignment extends AdminAccountOption {
+  roleIds: string[];
+}
+
+export interface AdminUserAssignmentList {
+  users: AdminUserAssignment[];
+  total: number;
+  hasMore: boolean;
+  incomplete?: boolean;
+}
+
 export function customRolePermissions(role: string): RolePermissions | undefined {
   const normalized = role.replace(/^(aiservice_custom_[a-f0-9]{2}_[a-f0-9]{2})_[a-f0-9]{3}(_[a-f0-9]{16})$/, '$1$2');
   const match = /^(?:aiservice_custom|aiservice_delivery_(?:construction|debugging-supervisor|debugging-staff))_([a-f0-9]{2})_([a-f0-9]{2})_[a-f0-9]{16}$/.exec(normalized);

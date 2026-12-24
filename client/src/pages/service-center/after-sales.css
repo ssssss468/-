@@ -42,6 +42,12 @@
 .permission-picker span { display: block; margin-bottom: 6px; }
 .permission-members { list-style: none; padding: 0; }
 .permission-members li { border-top: 1px solid var(--service-border); padding: 8px 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.permission-hint, .permission-summary, .permission-muted, .permission-sub { color: var(--service-muted); }
+.permission-role-tags { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.permission-user-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.permission-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.permission-section-head h3 { margin: 0; font-size: 15px; }
+.permission-empty { border: 1px dashed var(--service-border); border-radius: 8px; padding: 20px 12px; text-align: center; color: var(--service-muted); }
 
 @media (max-width: 1120px) {
   .after-filters { grid-template-columns: repeat(3, minmax(115px, 1fr)); }

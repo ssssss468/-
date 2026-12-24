@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Header, Param, Post, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Header, Param, Post, Query, Req } from '@nestjs/common';
 import { AuthNPaasService, AuthorizationSDK, NeedLogin, type UserSimpleDTO } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import { randomUUID } from 'node:crypto';
@@ -14,6 +14,8 @@ import {
   editableAdminSections,
   isDeliveryBuiltinRole,
   type AdminSection,
+  type AdminUserAssignment,
+  type ConfigurableRole,
 } from '../../../shared/admin-access';
 import { DELIVERY_PERMISSIONS } from '@shared/delivery-source/permissions';
 import { canManageAdminAccess } from './admin-access';
@@ -62,50 +64,118 @@ export class AdminPermissionsController {
     }
   }
 
+  private async roleCatalog(): Promise<ConfigurableRole[]> {
+    await this.ensureDeliveryRoles();
+    const entries = await this.platform.roles.list();
+    return [
+      {
+        id: administratorRole,
+        label: '管理员',
+        read: [...adminSections],
+        write: [...editableAdminSections],
+        deliveryPermissions: [...deliveryPermissionsForRole(administratorRole)],
+      },
+      ...entries.flatMap(({ bizID, name }) => {
+        if (!bizID || bizID === administratorRole) return [];
+        const allowed = customRolePermissions(bizID);
+        const deliveryRole = isDeliveryBuiltinRole(bizID);
+        return name && (allowed || deliveryRole)
+          ? [{
+            id: bizID,
+            label: name,
+            read: [...(allowed?.read ?? adminSections)],
+            write: [...(allowed?.write ?? editableAdminSections)],
+            deliveryPermissions: [...deliveryPermissionsForRole(bizID)],
+          }]
+          : [];
+      }),
+    ];
+  }
+
   private async memberNames(ids: string[]): Promise<Map<string, string>> {
     if (!ids.length) return new Map();
     const openIds = ids.filter((id) => id.startsWith('ou_'));
-    const mapped = openIds.length
-      ? await this.directory.getBatchMiaodaUserIdsByOpenIds(openIds).catch(() => [])
-      : [];
-    const openIdMap = new Map(openIds.map((id, index) => [id, mapped[index]]));
+    const openIdMap = new Map<string, string>();
+    for (let offset = 0; offset < openIds.length; offset += 200) {
+      const batch = openIds.slice(offset, offset + 200);
+      const mapped = await this.directory.getBatchMiaodaUserIdsByOpenIds(batch).catch(() => []);
+      batch.forEach((id, index) => {
+        const userId = mapped[index];
+        if (userId) openIdMap.set(id, userId);
+      });
+    }
     const pairs = ids.flatMap((id) => {
       const userId = id.startsWith('ou_') ? openIdMap.get(id) : id;
       return userId ? [{ id, userId }] : [];
     });
     if (!pairs.length) return new Map();
-    const profiles = await this.directory.listUsersByIds(pairs.map(({ userId }) => userId)).catch(() => []);
     const names = new Map<string, string>();
-    pairs.forEach(({ id }, index) => {
-      const name = displayName(profiles[index]?.name);
-      if (name) names.set(id, name);
-    });
+    for (let offset = 0; offset < pairs.length; offset += 200) {
+      const batch = pairs.slice(offset, offset + 200);
+      const profiles = await this.directory.listUsersByIds(batch.map(({ userId }) => userId)).catch(() => []);
+      batch.forEach(({ id }, index) => {
+        const name = displayName(profiles[index]?.name);
+        if (name) names.set(id, name);
+      });
+    }
     return names;
+  }
+
+  private async roleMembers(roleId: string): Promise<{ members: UserSimpleDTO[]; incomplete: boolean }> {
+    const members: UserSimpleDTO[] = [];
+    let page = 1;
+    for (;;) {
+      const result = await this.platform.members.list(roleId, { type: 'User', page, pageSize: 500 });
+      const batch = result.members.userList ?? [];
+      members.push(...batch);
+      if (!result.hasMore || !batch.length) return { members, incomplete: result.hasMore && !batch.length };
+      page += 1;
+      if (page > 20) return { members, incomplete: true };
+    }
+  }
+
+  private async userAssignments(): Promise<{
+    catalog: ConfigurableRole[];
+    users: AdminUserAssignment[];
+    incomplete: boolean;
+  }> {
+    const catalog = await this.roleCatalog();
+    const roleMembers = await Promise.all(catalog.map(async (role) => ({
+      role,
+      ...(await this.roleMembers(role.id)),
+    })));
+    const users = new Map<string, AdminUserAssignment>();
+    for (const { role, members } of roleMembers) {
+      for (const member of members) {
+        const accountInfo = account(member);
+        if (!accountInfo) continue;
+        const current = users.get(accountInfo.id);
+        if (current) {
+          if (!current.roleIds.includes(role.id)) current.roleIds.push(role.id);
+          if (current.name === current.id && accountInfo.name !== accountInfo.id) current.name = accountInfo.name;
+          if (!current.department && accountInfo.department) current.department = accountInfo.department;
+        } else {
+          users.set(accountInfo.id, { ...accountInfo, roleIds: [role.id] });
+        }
+      }
+    }
+    const unnamed = [...users.values()].filter((user) => user.name === user.id).map((user) => user.id);
+    if (unnamed.length) {
+      const names = await this.memberNames(unnamed);
+      for (const user of users.values()) {
+        if (user.name === user.id) user.name = names.get(user.id) ?? user.name;
+      }
+    }
+    const sorted = [...users.values()].sort((a, b) =>
+      a.name.localeCompare(b.name, 'zh-Hans-CN') || a.id.localeCompare(b.id));
+    return { catalog, users: sorted, incomplete: roleMembers.some((entry) => entry.incomplete) };
   }
 
   @Get('roles')
   @Header('Cache-Control', 'private, no-store')
   async roles(@Req() req: Request) {
     requireManager(req);
-    await this.ensureDeliveryRoles();
-    const entries = await this.platform.roles.list();
-    return [
-      { id: administratorRole, label: '管理员', read: adminSections, write: editableAdminSections, deliveryPermissions: deliveryPermissionsForRole(administratorRole) },
-      ...entries.flatMap(({ bizID, name }) => {
-        if (!bizID || bizID === administratorRole) return [];
-        const allowed = bizID && customRolePermissions(bizID);
-        const deliveryRole = isDeliveryBuiltinRole(bizID);
-        return name && (allowed || deliveryRole)
-          ? [{
-            id: bizID,
-            label: name,
-            read: allowed?.read ?? adminSections,
-            write: allowed?.write ?? editableAdminSections,
-            deliveryPermissions: deliveryPermissionsForRole(bizID),
-          }]
-          : [];
-      }),
-    ];
+    return this.roleCatalog();
   }
 
   @Post('roles')
@@ -177,7 +247,64 @@ export class AdminPermissionsController {
       query: query.trim(), includeExternalUser: false, pageSize: 20,
       filters: { userParam: { commonParam: { searchable: true, pageSize: 20 } } },
     });
-    return (response.result.userResult?.items ?? []).map(account).filter(Boolean);
+    const accounts = (response.result.userResult?.items ?? [])
+      .map(account)
+      .filter((user) => user !== undefined);
+    const { users } = await this.userAssignments();
+    const roleMap = new Map(users.map((user) => [user.id, user.roleIds]));
+    return accounts.map((user) => ({ ...user, roleIds: roleMap.get(user.id) ?? [] }));
+  }
+
+  @Get('assignments')
+  @Header('Cache-Control', 'private, no-store')
+  async assignments(@Req() req: Request, @Query('page') page?: string) {
+    requireManager(req);
+    if (page !== undefined && (typeof page !== 'string' || !/^[1-9]\d{0,4}$/.test(page))) throw new BadRequestException('页码无效。');
+    const { users, incomplete } = await this.userAssignments();
+    const current = page ? Number(page) : 1;
+    const pageSize = 20;
+    const start = (current - 1) * pageSize;
+    return {
+      users: users.slice(start, start + pageSize),
+      total: users.length,
+      hasMore: start + pageSize < users.length,
+      incomplete,
+    };
+  }
+
+  @Post('assignments')
+  async saveAssignment(@Req() req: Request, @Body() body: { id?: string; roleIds?: string[] }) {
+    requireManager(req);
+    if (typeof body?.id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(body.id) || !Array.isArray(body.roleIds)) {
+      throw new BadRequestException('请选择使用人和角色。');
+    }
+    const id = body.id;
+    const roleIds = [...new Set(body.roleIds.filter((role): role is string => typeof role === 'string'))];
+    const { catalog, users } = await this.userAssignments();
+    const selectable = new Set(catalog.map((role) => role.id));
+    const desired = catalog.map((role) => role.id).filter((roleId) => roleIds.includes(roleId));
+    if (!desired.length) throw new BadRequestException('请至少选择一个角色。');
+    if (roleIds.some((roleId) => !selectable.has(roleId))) throw new BadRequestException('包含不可配置的角色。');
+    const current = users.find((user) => user.id === id)?.roleIds ?? [];
+    for (const roleId of desired.filter((roleId) => !current.includes(roleId))) {
+      await this.platform.members.add(roleId, { members: { userList: [{ userID: id }] } });
+    }
+    for (const roleId of current.filter((roleId) => !desired.includes(roleId))) {
+      await this.platform.members.remove(roleId, { members: { userList: [{ userID: id }] } });
+    }
+    return { id, roleIds: desired };
+  }
+
+  @Delete('assignments/:id')
+  async removeAssignment(@Req() req: Request, @Param('id') id: string) {
+    requireManager(req);
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id)) throw new BadRequestException('请选择使用人。');
+    const { users } = await this.userAssignments();
+    const current = users.find((user) => user.id === id)?.roleIds ?? [];
+    for (const roleId of current) {
+      await this.platform.members.remove(roleId, { members: { userList: [{ userID: id }] } });
+    }
+    return { ok: true };
   }
 
   @Get(':role/members')
