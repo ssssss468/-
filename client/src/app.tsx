@@ -9,6 +9,7 @@ import ProviderAssignmentPage from './delivery/ProviderAssignmentPage';
 
 import MobileDeliveryHomePage from './delivery/MobileDeliveryHomePage';
 import MobileClientEntryPage from './delivery/MobileClientEntryPage';
+import MyCreatedTicketsPage from './delivery/MyCreatedTicketsPage';
 
 import ProjectAssociationPage,{AssociationSettings} from './delivery/ProjectAssociationPage';
 import DeliveryOrdersPage from './delivery/DeliveryOrdersPage';
@@ -66,6 +67,8 @@ const RoutesComponent = () => {
       <Route path="delivery/debugging-briefing/:id" element={<DebuggingBriefingPage/>}/>
       <Route path="delivery/m" element={<DeliveryMobile/>}/>
       <Route path="delivery/m/start" element={<MobileClientEntryPage/>}/>
+      <Route path="delivery/m/mine" element={<MyCreatedTicketsPage/>}/>
+      <Route path="delivery/m/mine/:id" element={<DeliveryDetail mobileBackTo="/delivery/m/mine"/>}/>
       <Route path="delivery/m/create" element={<MobileDeliveryHomePage initialCreate/>}/>
       <Route path="delivery/m/home" element={<MobileDeliveryHomePage/>}/>
       <Route path="delivery/m/work/:id" element={<DeliveryMobile/>}/>

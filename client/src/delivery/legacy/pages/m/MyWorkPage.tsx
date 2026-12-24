@@ -159,8 +159,8 @@ export default function MyWorkPage({review:baseReview}:{review?:ReviewPreview}={
  return <main ref={scrollPage} className={'delivery-mobile work-page mx-auto min-h-screen w-full min-w-0 space-y-3 '+(id?'max-w-4xl':'max-w-xl')}>
    <header className="flex flex-wrap items-center justify-between gap-2">
      {!id&&!review&&identityReady&&identity.data?.canCreate===true&&<Link to="/delivery/m/start" aria-label="返回客户端首页" className="inline-flex min-h-11 min-w-11 items-center justify-center text-primary"><ChevronLeft size={20}/></Link>}
-     {id&&<Link onClick={e=>{if(guard){e.preventDefault();requestLeave(()=>navigate(workLink()));}}} to={workLink()} className="inline-flex min-h-11 items-center text-sm text-primary"><ChevronLeft size={18}/>返回我的工单</Link>}
-     <h1 className={id?'text-base font-semibold':'flex-1 text-xl font-semibold'}>{id?(info?'工单详情':'我的任务'):'我的工单'}</h1>
+     {id&&<Link onClick={e=>{if(guard){e.preventDefault();requestLeave(()=>navigate(workLink()));}}} to={workLink()} className="inline-flex min-h-11 items-center text-sm text-primary"><ChevronLeft size={18}/>返回我的任务</Link>}
+     <h1 className={id?'text-base font-semibold':'flex-1 text-xl font-semibold'}>{id?(info?'工单详情':'我的任务'):'我的任务'}</h1>
 
      {!id&&identityReady&&!query.isLoading&&!query.isError&&<span role="status" className="text-sm text-muted-foreground">共 {filtered.length} 条</span>}
      {!id&&identityReady&&!query.isLoading&&(query.isFetching||(!review&&identity.isFetching))&&<span role="status" className="flex items-center gap-1 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" aria-hidden="true"/>正在刷新…</span>}
