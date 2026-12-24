@@ -223,7 +223,9 @@ export class MobileWorkController {
       return {
         id: row.id,
         ticketNo: row.ticketNo,
+        contractNo: item.contractNo ?? null,
         displayStatus: item.displayStatus,
+        nodeStatuses: statusMap.get(row.id) ?? [],
         projectName: item.projectName,
         serviceAddress: values.serviceAddress || row.serviceAddress,
         createdAt: row.createdAt.toISOString(),

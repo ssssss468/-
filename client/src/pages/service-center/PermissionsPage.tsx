@@ -8,22 +8,47 @@ import {
   editableAdminSections,
   isDeliveryBuiltinRole,
   type AdminSection,
+  type AdminUserAssignment,
+  type AdminUserAssignmentList,
   type ConfigurableRole,
 } from '../../../../shared/admin-access';
 import { DELIVERY_PERMISSIONS } from '../../../../shared/delivery-source/permissions';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { getApiErrorMessage } from '@/lib/api-error';
-import './after-sales.css';
 import { showConfirm } from '@lark-apaas/client-toolkit';
-import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+import UserRoleDialog from './UserRoleDialog';
+import PermissionAuditLogPanel from './PermissionAuditLogPanel';
+import './after-sales.css';
 
-interface User { id: string; name: string; department?: string }
 const api = '/api/service-center/permissions';
 
-async function request<T>(path: string, params?: object, data?: object): Promise<T> {
-  const response = await axiosForBackend({ url: api + path, params, data, method: data ? 'POST' : 'GET' });
+async function request<T>(
+  path: string,
+  params?: object,
+  data?: object,
+  method: 'GET' | 'POST' | 'DELETE' = data ? 'POST' : 'GET',
+): Promise<T> {
+  const response = await axiosForBackend({ url: api + path, params, data, method });
   if (response.status >= 400) throw Object.assign(new Error('权限配置暂不可用。'), { response });
   return response.data;
+}
+
+function RoleTags({
+  roleIds,
+  roles,
+}: {
+  roleIds: string[];
+  roles: ConfigurableRole[];
+}) {
+  if (!roleIds.length) return <span className="permission-muted">未分配角色</span>;
+  return <span className="permission-role-tags">
+    {roleIds.map((roleId) => {
+      const label = roles.find((role) => role.id === roleId)?.label ?? roleId;
+      return <span key={roleId} className="after-status">{label}</span>;
+    })}
+  </span>;
 }
 
 export default function PermissionsPage() {
@@ -44,13 +69,17 @@ export default function PermissionsPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [removing, setRemoving] = useState<string>();
+  const [editingUser, setEditingUser] = useState<AdminUserAssignment | null>(null);
   const members = useQuery({
-    queryKey: ['access-members', role, page], queryFn: () => request<{ users: User[]; hasMore: boolean; incomplete?: boolean }>('/' + role + '/members', { page }),
+    queryKey: ['access-assignments', page],
+    queryFn: () => request<AdminUserAssignmentList>('/assignments', { page }),
     retry: false,
   });
   const search = useQuery({
-    queryKey: ['access-search', query], queryFn: () => request<User[]>('/users', { query }), enabled: !!query, retry: false,
+    queryKey: ['access-search', query],
+    queryFn: () => request<AdminUserAssignment[]>('/users', { query }),
+    enabled: !!query,
+    retry: false,
   });
   const selectedRole = roles.data?.find((item) => item.id === role);
   useEffect(() => {
@@ -62,23 +91,6 @@ export default function PermissionsPage() {
     setEditingGrants(next);
     setEditingDeliveryPermissions(selectedRole.deliveryPermissions ?? []);
   }, [selectedRole]);
-
-  async function change(user: User, operation: 'add' | 'remove') {
-    setBusy(true);
-    setError('');
-    setMessage('');
-    try {
-      await request('/' + role + '/members', undefined, { id: user.id, operation });
-      await queryClient.invalidateQueries({ queryKey: ['access-members', role] });
-      setMessage(operation === 'add' ? '已授权 ' + user.name : '已取消 ' + user.name + ' 的授权');
-      setRemoving(undefined);
-      setPage(1);
-    } catch (failure) {
-      setError(getApiErrorMessage(failure));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function createRole(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,6 +105,7 @@ export default function PermissionsPage() {
         deliveryPermissions: newDeliveryPermissions,
       });
       await roles.refetch();
+      await queryClient.invalidateQueries({ queryKey: ['access-audit-logs'] });
       setRole(created.id);
       setPage(1);
       setCreating(false);
@@ -100,8 +113,8 @@ export default function PermissionsPage() {
       setGrants({});
       setNewDeliveryPermissions([]);
       setMessage('已创建 ' + created.label);
-    } catch (error) {
-      setError(getApiErrorMessage(error));
+    } catch (failure) {
+      setError(getApiErrorMessage(failure));
     } finally {
       setBusy(false);
     }
@@ -119,8 +132,57 @@ export default function PermissionsPage() {
         deliveryPermissions: editingDeliveryPermissions,
       });
       await roles.refetch();
+      await queryClient.invalidateQueries({ queryKey: ['access-assignments'] });
+      await queryClient.invalidateQueries({ queryKey: ['access-audit-logs'] });
       setRole(updated.id);
       setMessage('已保存 ' + updated.label + ' 的权限');
+    } catch (failure) {
+      setError(getApiErrorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveUserRoles(roleIds: string[]) {
+    if (!editingUser) return;
+    const user = editingUser;
+    const wasAdmin = user.roleIds.includes(administratorRole);
+    const willAdmin = roleIds.includes(administratorRole);
+    if (wasAdmin !== willAdmin) {
+      const confirmed = await showConfirm(willAdmin
+        ? '确认把管理员角色授予 ' + user.name + '？'
+        : '确认取消 ' + user.name + ' 的管理员角色？');
+      if (!confirmed) return;
+    }
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await request('/assignments', undefined, { id: user.id, roleIds });
+      await queryClient.invalidateQueries({ queryKey: ['access-assignments'] });
+      await queryClient.invalidateQueries({ queryKey: ['access-search', query] });
+      await queryClient.invalidateQueries({ queryKey: ['access-audit-logs'] });
+      setEditingUser(null);
+      setMessage('已更新 ' + user.name + ' 的角色');
+    } catch (failure) {
+      setError(getApiErrorMessage(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeUser(user: AdminUserAssignment) {
+    if (!(await showConfirm('确认移除 ' + user.name + ' 的全部角色？移除后该账号将失去对应权限。'))) return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await request('/assignments/' + encodeURIComponent(user.id), undefined, undefined, 'DELETE');
+      await queryClient.invalidateQueries({ queryKey: ['access-assignments'] });
+      await queryClient.invalidateQueries({ queryKey: ['access-search', query] });
+      await queryClient.invalidateQueries({ queryKey: ['access-audit-logs'] });
+      setPage(1);
+      setMessage('已移除 ' + user.name);
     } catch (failure) {
       setError(getApiErrorMessage(failure));
     } finally {
@@ -136,16 +198,16 @@ export default function PermissionsPage() {
   return <div className="after-sales">
     <header className="page-heading"><h1>权限配置</h1></header>
     <section className="after-panel permission-form">
+      <h2>角色与权限</h2>
       <div className="permission-picker">
-        <label><span>后台角色</span><select disabled={busy} value={role} onChange={(event) => {
-          setRole(event.target.value); setPage(1); setRemoving(undefined); setMessage(''); setError('');
+        <label><span>角色</span><select disabled={busy} value={role} onChange={(event) => {
+          setRole(event.target.value); setPage(1); setMessage(''); setError('');
         }}>{(roles.data ?? [{ id: administratorRole, label: '管理员' }]).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
         <Button variant="outline" disabled={busy} onClick={() => setCreating(!creating)}>{creating ? '取消新建' : '新建自定义角色'}</Button>
-        <UniversalLink className="after-back" to="https://miaoda.feishu.cn/" target="_blank" rel="noreferrer">妙搭应用角色管理</UniversalLink>
       </div>
       {roles.error && <p role="alert">{getApiErrorMessage(roles.error)}</p>}
       <p>{role === administratorRole ? '管理员可访问全部后台模块，并维护支持编辑的数据。' :
-        '当前角色可以直接编辑后台模块权限和交付工单权限。'}</p>
+        '为当前角色配置后台模块和交付工单权限；保存后，所有拥有该角色的使用人都会按新权限生效。'}</p>
       {!creating && selectedRole && (
         <div className="after-table-wrap">
           <table className="after-table">
@@ -229,37 +291,68 @@ export default function PermissionsPage() {
         </div>
         <div><Button type="submit" disabled={busy || !roleName.trim() || (!Object.values(grants).some(Boolean) && !newDeliveryPermissions.length)}>保存角色</Button></div>
       </form>}
+    </section>
+    <section className="after-panel permission-form">
+      <h2>使用人与角色</h2>
+      <p className="permission-hint">先在上方创建角色并配置权限，再在这里新增使用人并分配一个或多个角色；使用人的权限按所有角色合并生效。</p>
       <form className="permission-picker" onSubmit={find}>
-        <label><span>搜索飞书账号</span><input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="姓名或邮箱" /></label>
+        <label><span>搜索飞书账号</span><Input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="姓名或邮箱" /></label>
         <Button type="submit" disabled={!name.trim() || busy}>搜索</Button>
       </form>
       {search.error && <p role="alert">{getApiErrorMessage(search.error)}</p>}
+      {search.isFetching && <p role="status" className="permission-muted">正在搜索账号…</p>}
       {search.data && (search.data.length ? <ul className="permission-members">
-        {search.data.map((user) => <li key={user.id}><span>{user.name}{user.department && ' · ' + user.department}</span>
-          <Button variant="outline" disabled={busy || members.data?.users.some((member) => member.id === user.id)} onClick={async () => {
-            if (role !== administratorRole || await showConfirm('确认把艾服务后台管理员权限授予 ' + user.name + '？')) void change(user, 'add');
-          }}>授权</Button>
+        {search.data.map((user) => <li key={user.id}>
+          <span>{user.name}{user.department && ' · ' + user.department}</span>
+          <div className="permission-user-actions">
+            <RoleTags roleIds={user.roleIds} roles={roles.data ?? []} />
+            <Button variant="outline" disabled={busy || roles.isPending} onClick={() => setEditingUser(user)}>
+              {user.roleIds.length ? '调整角色' : '添加使用人'}
+            </Button>
+          </div>
         </li>)}
       </ul> : <p>未找到匹配的账号。</p>)}
       {message && <p role="status">{message}</p>}
       {error && <p role="alert" className="after-error">{error}</p>}
-    </section>
-    <section className="after-panel">
-      <h2>已授权账号</h2>
-      {members.data?.incomplete && <p role="status">妙搭返回的成员资料不完整，请刷新或在妙搭角色管理中核对。</p>}
-      {members.isPending ? <p role="status">正在读取成员…</p> :
-        members.error ? <p role="alert">{getApiErrorMessage(members.error)}</p> :
-        members.data.users.length ? <ul className="permission-members">{members.data.users.map((user) =>
-          <li key={user.id}><span>{user.name}{user.department && ' · ' + user.department}</span>
-            {removing === user.id ? <div>
-              <Button variant="ghost" disabled={busy} onClick={() => setRemoving(undefined)}>取消</Button>
-              <Button variant="destructive" disabled={busy} onClick={() => change(user, 'remove')}>确认取消授权</Button>
-            </div> : <Button variant="ghost" disabled={busy} onClick={() => setRemoving(user.id)}>取消授权</Button>}
-          </li>)}</ul> : !members.data.incomplete && <p>{page === 1 ? '当前角色暂无直接授权的账号。' : '本页暂无已授权账号。'}</p>}
+      <div className="permission-section-head">
+        <h3>已有使用人</h3>
+        {members.data && <span className="permission-summary">共 {members.data.total} 位</span>}
+      </div>
+      {members.data?.incomplete && <p role="status">部分角色的成员较多，当前使用人列表可能不完整，请在妙搭角色管理中核对。</p>}
+      {members.isPending ? <div className="grid gap-2" aria-label="正在读取使用人">
+        {Array.from({ length: 5 }).map((_, index) => <div key={index} className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+          <Skeleton className="h-4 w-36" />
+          <Skeleton className="h-5 w-48" />
+          <Skeleton className="h-8 w-20" />
+        </div>)}
+      </div> : members.error ? <p role="alert">{getApiErrorMessage(members.error)}</p> : members.data.users.length ? (
+        <div className="after-table-wrap">
+          <table className="after-table">
+            <thead><tr><th>使用人</th><th>所属角色</th><th>操作</th></tr></thead>
+            <tbody>{members.data.users.map((user) => <tr key={user.id}>
+              <td>{user.name}{user.department && <span className="permission-sub"> · {user.department}</span>}</td>
+              <td><RoleTags roleIds={user.roleIds} roles={roles.data ?? []} /></td>
+              <td><div className="permission-user-actions">
+                <Button variant="outline" disabled={busy || roles.isPending} onClick={() => setEditingUser(user)}>调整角色</Button>
+                <Button variant="ghost" disabled={busy} onClick={() => { void removeUser(user); }}>移除</Button>
+              </div></td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      ) : <p className="permission-empty">{page === 1 ? '还没有使用人，请先搜索飞书账号并分配角色。' : '本页暂无使用人。'}</p>}
       <div className="after-pagination">
         {page > 1 && <Button variant="outline" onClick={() => setPage(page - 1)}>上一页</Button>}
         {members.data?.hasMore && <Button variant="outline" onClick={() => setPage(page + 1)}>下一页</Button>}
       </div>
     </section>
+    <PermissionAuditLogPanel />
+    <UserRoleDialog
+      user={editingUser}
+      roles={roles.data ?? []}
+      rolesLoading={roles.isPending}
+      pending={busy}
+      onClose={() => { if (!busy) setEditingUser(null); }}
+      onSave={(roleIds) => { void saveUserRoles(roleIds); }}
+    />
   </div>;
 }

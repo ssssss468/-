@@ -162,3 +162,7 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-23 补充：未发起软件授权申请时不显示调试节点「待审批及编码回填」，保持待关联子系统并提示「请先发起软件授权」；检测到对应软件授权申请后，未审批通过或未完成正式 ParkCode 回填才显示待审批及编码回填。
 
 2026-12-23 补充：客户评价二维码固定指向独立手机入口应用 app_17m3k7g91jy，不指回有平台前置登录的主应用 app_17jva2s4uvj；手机入口 EMPLOYEE_PORTAL_KEYRING 与主应用对应开放接口密钥须授权 8 条客户评价路由（auth/send、auth/login、construction/:id/:token 与 /submitted、debugging/customer/:id/:token 与 /submitted），否则验证码发送 503、已评价查询 403。
+
+2026-12-23 补充：权限配置页（/permissions）按「角色与权限 → 使用人与角色」组织：先新建角色并配置后台模块和交付工单权限，再搜索飞书账号新增使用人并给单个使用人分配一个或多个角色；使用人权限按所有角色合并生效。服务端 `/api/service-center/permissions/assignments` 聚合各可配置角色成员，`POST /assignments` 按目标角色列表新增/移除成员，`DELETE /assignments/:id` 移除该使用人在可配置角色中的全部成员关系；原 `/roles/:role/members` 接口保留兼容。
+
+2026-12-24 补充：权限配置新增操作日志（应用 PG 表 `dly_permission_audit_log`，记录 actor、操作时间、目标使用人/角色、摘要及结构化 detail），覆盖新建角色、修改角色后台/交付权限、使用人角色分配/移除（含原 `/roles/:role/members` 兼容接口）；`GET /api/service-center/permissions/audit-logs?page=` 分页返回，权限配置页底部展示「操作日志」。

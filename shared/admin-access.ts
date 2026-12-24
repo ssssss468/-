@@ -129,6 +129,77 @@ export interface ConfigurableRole extends RolePermissions {
   deliveryPermissions?: string[];
 }
 
+export interface AdminAccountOption {
+  id: string;
+  name: string;
+  department?: string;
+}
+
+export interface AdminUserAssignment extends AdminAccountOption {
+  roleIds: string[];
+}
+
+export interface AdminUserAssignmentList {
+  users: AdminUserAssignment[];
+  total: number;
+  hasMore: boolean;
+  incomplete?: boolean;
+}
+
+export const PERMISSION_AUDIT_ACTIONS = ['user_roles', 'role_create', 'role_update'] as const;
+export type PermissionAuditAction = (typeof PERMISSION_AUDIT_ACTIONS)[number];
+
+export const PERMISSION_AUDIT_ACTION_LABELS: Record<PermissionAuditAction, string> = {
+  user_roles: '使用人角色变更',
+  role_create: '新建角色',
+  role_update: '角色权限变更',
+};
+
+export function isPermissionAuditAction(value: string): value is PermissionAuditAction {
+  return (PERMISSION_AUDIT_ACTIONS as readonly string[]).includes(value);
+}
+
+export function permissionAuditActionLabel(value: string): string {
+  return isPermissionAuditAction(value) ? PERMISSION_AUDIT_ACTION_LABELS[value] : '权限变更';
+}
+
+export interface PermissionAuditRoleRef {
+  id: string;
+  label: string;
+}
+
+export interface PermissionAuditPermissionChange {
+  label: string;
+  before: string;
+  after: string;
+}
+
+export interface PermissionAuditDetail {
+  addedRoles?: PermissionAuditRoleRef[];
+  removedRoles?: PermissionAuditRoleRef[];
+  changedPermissions?: PermissionAuditPermissionChange[];
+}
+
+export interface PermissionAuditLogItem {
+  id: string;
+  action: PermissionAuditAction;
+  actorId: string;
+  actorName: string;
+  targetUserId?: string;
+  targetUserName?: string;
+  roleId?: string;
+  roleName?: string;
+  summary: string;
+  detail: PermissionAuditDetail;
+  createdAt: string;
+}
+
+export interface PermissionAuditLogList {
+  logs: PermissionAuditLogItem[];
+  total: number;
+  hasMore: boolean;
+}
+
 export function customRolePermissions(role: string): RolePermissions | undefined {
   const normalized = role.replace(/^(aiservice_custom_[a-f0-9]{2}_[a-f0-9]{2})_[a-f0-9]{3}(_[a-f0-9]{16})$/, '$1$2');
   const match = /^(?:aiservice_custom|aiservice_delivery_(?:construction|debugging-supervisor|debugging-staff))_([a-f0-9]{2})_([a-f0-9]{2})_[a-f0-9]{16}$/.exec(normalized);
