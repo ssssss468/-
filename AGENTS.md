@@ -168,3 +168,7 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-24 补充：权限配置新增操作日志（应用 PG 表 `dly_permission_audit_log`，记录 actor、操作时间、目标使用人/角色、摘要及结构化 detail），覆盖新建角色、修改角色后台/交付权限、使用人角色分配/移除（含原 `/roles/:role/members` 兼容接口）；`GET /api/service-center/permissions/audit-logs?page=` 分页返回，权限配置页底部展示「操作日志」。
 
 2026-12-24 补充：交付工单列表操作列新增「软件授权申请」入口（仅具备授权申请权限的账号可见），弹窗复用 `LicenseCreateForm` 新建表单，从工单字段自动带入关联项目、正式子系统（含软件系统/软件类型）、销售合同与销售负责人；提交后写入软件授权申请列表并自动发起飞书审批。
+
+2026-12-24 补充：从工单发起软件授权申请时在申请 payload 写入 `source_ticket_id`；交付工单详情「工单信息」页签新增「软件授权申请」卡片，按来源工单展示本单申请列表及审批状态，点击可查看飞书审批节点（无节点时展示申请流转记录）。接口挂载在工单控制器 `/api/delivery-migrated/tickets/:id/license-applications` 与 `/:applyId/progress`，沿用工单阅读权限校验。
+
+2026-12-24 补充：交付工单列表筛选区删除「当前节点」「当前节点状态」字段（仅保留施工状态/调试状态/验收状态三个筛选）；表格列由「当前节点和状态」拆分为「施工状态」「调试状态」「验收状态」三个标签列，直接展示后端 `nodeStatuses` 的 skipped 文案（无需施工/无需调试/无需验收）；非交付工单列表保持原筛选与合并列。

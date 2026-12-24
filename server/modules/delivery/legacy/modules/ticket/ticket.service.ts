@@ -1,8 +1,15 @@
-import {Optional} from '@nestjs/common';
+import {Optional, NotFoundException} from '@nestjs/common';
 import {DeliveryDirectoryService} from '../../../directory.service';
 import { Inject, Injectable } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { and, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import {
+  LICENSE_APPLY_TYPE_FALLBACK,
+  LICENSE_STATUS_LABEL,
+  type TicketLicenseApplicationProgress,
+  type TicketLicenseApplicationSummary,
+} from '@shared/delivery-source/license.interface';
+import { LicenseApprovalService } from '../subsystem/license-approval.service';
 
 import type {
   MyCreatedTicketsResponse,
@@ -14,7 +21,7 @@ import type {
   TicketType,
   WorkbenchStats,
 } from '@shared/delivery-source/api.interface';
-import { contract, staff, ticket } from '../../database/schema';
+import { contract, licenseApply, licenseFlowLog, staff, ticket } from '../../database/schema';
 import { TicketSupportService, type TicketRow } from './ticket-support.service';
 import { ticketColumnConditions } from './ticket-column-filters';
 import { monthStart } from './ticket-utils';
@@ -71,6 +78,7 @@ export class TicketService {
     @Inject(DRIZZLE_DATABASE)
     private readonly db: PostgresJsDatabase,
     private readonly support: TicketSupportService,
+    private readonly licenseApproval: LicenseApprovalService,
     @Optional()private readonly directory?:DeliveryDirectoryService,
   ) {}
 
@@ -272,6 +280,72 @@ export class TicketService {
 
   async getTicketDetail(id: string): Promise<TicketDetail> {
     return this.support.getTicketDetail(id);
+  }
+
+  async listTicketLicenseApplications(ticketId: string): Promise<TicketLicenseApplicationSummary[]> {
+    const rows = await this.db
+      .select()
+      .from(licenseApply)
+      .where(sql`${licenseApply.applyPayload}->>'source_ticket_id' = ${ticketId}`)
+      .orderBy(desc(licenseApply.createdAt));
+    return rows.map(row => {
+      const payload = (row.applyPayload ?? {}) as Record<string, unknown>;
+      const applyTypeName = LICENSE_APPLY_TYPE_FALLBACK.find(option => option.id === row.applyTypeCode)?.name;
+      return {
+        id: row.id,
+        licenseCode: row.licenseCode,
+        applyType: applyTypeName ?? String(row.applyTypeCode),
+        proName: row.proName,
+        applyStatus: row.applyStatus === 1 && row.feishuStatus === 'APPROVED'
+          ? '审批通过，待授权'
+          : LICENSE_STATUS_LABEL[row.applyStatus] ?? String(row.applyStatus),
+        applyStatusCode: row.applyStatus,
+        feishuStatus: row.feishuStatus ?? null,
+        applicantName: String(payload.applicant_name ?? ''),
+        createdAt: row.createdAt.toISOString(),
+      };
+    });
+  }
+
+  async getTicketLicenseApplicationProgress(
+    ticketId: string,
+    applyId: string,
+  ): Promise<TicketLicenseApplicationProgress> {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(applyId)) {
+      throw new NotFoundException('授权申请不存在或不属于当前工单');
+    }
+    const [row] = await this.db
+      .select()
+      .from(licenseApply)
+      .where(and(
+        eq(licenseApply.id, applyId),
+        sql`${licenseApply.applyPayload}->>'source_ticket_id' = ${ticketId}`,
+      ))
+      .limit(1);
+    if (!row) throw new NotFoundException('授权申请不存在或不属于当前工单');
+    const [logs, progress] = await Promise.all([
+      this.db
+        .select()
+        .from(licenseFlowLog)
+        .where(eq(licenseFlowLog.applyId, applyId))
+        .orderBy(asc(licenseFlowLog.occurredAt)),
+      this.licenseApproval.progressNodes(applyId),
+    ]);
+    return {
+      ...progress,
+      logs: [
+        {
+          title: `提交申请（${row.licenseCode}）`,
+          description: row.createdAt ? row.createdAt.toISOString().slice(0, 19).replace('T', ' ') : '',
+        },
+        ...logs.map(log => ({
+          title: `${log.nodeName} · ${log.action}`,
+          description: `${log.operatorName ?? ''} ${log.opinion ?? ''} ${
+            log.occurredAt ? log.occurredAt.toISOString().slice(0, 19).replace('T', ' ') : ''
+          }`.trim(),
+        })),
+      ],
+    };
   }
 
   async canReadTicket(id: string, access: DeliveryTicketAccess, userId?: string): Promise<boolean> {
