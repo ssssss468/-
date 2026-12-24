@@ -197,18 +197,18 @@ test('project manager can prepare subsystems even when debug provider is interna
   const saved = await f.save('assist');
   assert.equal(saved.selected[0].id, 'base:recS');
 });
-test('subsystem completion enqueues a personal execution notification only after preparation is ready', async () => {
-  const f = fixture({ notifications: true });
-  f.row().deliveryFields.operatorInfo = '运营方/管理方';
-  await f.save();
-  assert.equal(f.row().status, 'pending_debugging');
-  const job = f.db.state[getTableName(schema.sysParam)]?.find(item =>
-    item.paramKey.includes(':execution:') && item.paramKey.endsWith(':' + OWNER));
-  assert.ok(job);
-  assert.equal(JSON.parse(job.paramValue).state, 'sent');
-  assert.equal(f.messages.length, 1);
-  assert.equal(f.messages[0][0], 'lark-owner');
-  assert.match(f.messages[0][1].header.title.content, /新的调试任务/);
+test('subsystem completion no longer drives preparation readiness or execution notification', async () => {
+  const missing = fixture({ notifications: true });
+  missing.row().deliveryFields.operatorInfo = '';
+  await missing.save();
+  assert.equal(missing.row().status, 'pending_debugging');
+  assert.equal(missing.messages.length, 0);
+
+  const prepared = fixture({ notifications: true });
+  prepared.row().deliveryFields.operatorInfo = '运营方/管理方';
+  await prepared.save();
+  assert.equal(prepared.row().status, 'pending_debugging');
+  assert.equal(prepared.messages.length, 0);
 });
 test('early grid preparation follows locked task assignee after grid manager changes and still rejects unrelated or terminal tickets', async () => {
   const f = fixture();

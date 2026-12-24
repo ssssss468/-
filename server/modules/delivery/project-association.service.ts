@@ -1196,6 +1196,7 @@ export class ProjectAssociationService implements OnModuleInit, OnModuleDestroy 
       await this.subsystems?.autoAssociateProjectSubsystems(id, user);
     if (operatorRequired && effectiveOperator)
       await this.syncContactParty(pendingValues.parkingContactId, effectiveOperator);
+    await this.readiness?.reconcileTicket(id);
     await this.debugNotifications.deliver(id);
     await this.managerNotifications.deliver(id);
     if (acceptancePlan) await this.acceptance.notify(id);

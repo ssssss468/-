@@ -884,7 +884,7 @@ export class LicenseController {
         : await this.subsystemSource.resolve(body);
     }
     let payload: Record<string, unknown> = { ...source.payload };
-    if (Number(body.apply_type) === 0 && Number(body.software_type) === 7 && Number(body.resign_type) === 1) {
+    if (Number(body.apply_type) === 0 && Number(body.resign_type) === 1) {
       const rows = body.extension_projects ?? [];
       if (!Array.isArray(rows)) throw new BadRequestException('请选择正式需延期子系统，不能手填延期项目');
       const seen = new Set<string>();

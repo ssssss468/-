@@ -32,6 +32,8 @@ async function main() {
   assert.equal(licenseSubmissionError({ ...common, software_type: 11, channel_result: [{ channel_mac: 'device-1' }] }), null);
   assert.match(licenseSubmissionError({ ...common, apply_type: 1, valid_days: 0 }), /有效天数/);
   assert.equal(licenseSubmissionError({ ...common, apply_type: 1, valid_days: 30 }), null);
+  assert.match(licenseSubmissionError({ ...common, resign_type: 1, park_code: '' }), /正式业务车场编码/);
+  assert.equal(licenseSubmissionError({ ...common, resign_type: 1, park_code: '2KM4QOOX' }), null);
   assert.match(licenseSubmissionError({ ...common, expire_time: 0, time_range: [] }), /起始时间/);
   assert.match(licenseSubmissionError({ ...common, expire_time: 0, time_range: ['2026-12-17', '2026-12-16'] }), /结束早于开始/);
   const platform = { ...common, apply_type: 2, service_company: '测试服务单位',

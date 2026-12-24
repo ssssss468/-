@@ -102,7 +102,7 @@ export default function SubsystemCreateDialog({
   const [attempted, setAttempted] = useState(Boolean(restored));
   const [created, setCreated] = useState<SubsystemCreateResult | null>(null);
   const autoFilled = useRef('');
-  const addressTouched = useRef(false);
+  const addressTouched = useRef(Boolean(restored));
   const syncedTicketProject = useRef('');
   const options = useInfiniteQuery({
     queryKey: ['subsystem-create-options', taskContext?.ticketId, taskContext?.projectId, taskContext?.revision, keyword],
@@ -201,7 +201,21 @@ export default function SubsystemCreateDialog({
       onOpenChange(false);
     },
   });
-  const locked = editing ? update.isPending : (attempted || create.isPending);
+  const editDraft = (updater: (previous: CreateSubsystemRequest) => CreateSubsystemRequest): void => {
+    const replacingAttempt = !editing && attempted && !create.isPending;
+    if (replacingAttempt) {
+      setAttempted(false);
+      create.reset();
+      if (taskContext) {
+        try { sessionStorage.removeItem(taskStorageKey(taskContext)); } catch { /* storage unavailable */ }
+      }
+    }
+    setDraft(previous => {
+      const next = updater(previous);
+      return replacingAttempt ? { ...next, requestId: crypto.randomUUID() } : next;
+    });
+  };
+  const locked = editing ? update.isPending : create.isPending;
   const reset = () => {
     setDraft(initial(taskContext?.projectId || initialProject?.id, initialProject?.address));
     setProjectName(initialProject?.name || ''); setValidation('');
@@ -255,7 +269,7 @@ export default function SubsystemCreateDialog({
     const project = projects.find(item => item.id === projectId);
     autoFilled.current = projectId;
     setProjectName(project?.name || '');
-    setDraft(previous => ({
+    editDraft(previous => ({
       ...previous, projectId,
       address: project?.address || '',
       longitude: project?.longitude ?? null,
@@ -267,7 +281,7 @@ export default function SubsystemCreateDialog({
     if (!project) return;
     autoFilled.current = project.id;
     setProjectName(project.name);
-    setDraft(previous => ({
+    editDraft(previous => ({
       ...previous,
       projectId: project.id,
       address: String(project.values['详细地址'] ?? ''),
@@ -330,19 +344,23 @@ export default function SubsystemCreateDialog({
             <div className="min-w-0 space-y-2 sm:col-span-2">
               <Label htmlFor="subsystem-address">服务地址 *</Label>
               <Input id="subsystem-address" className="h-11" maxLength={500} value={draft.address} disabled={locked}
-                onChange={event => { addressTouched.current = true; setDraft({ ...draft, address: event.target.value }); }} placeholder="选择关联项目后自动带出，可修改" />
+                onChange={event => {
+                  addressTouched.current = true;
+                  const value = event.target.value;
+                  editDraft(previous => ({ ...previous, address: value }));
+                }} placeholder="选择关联项目后自动带出，可修改" />
               <p className="text-sm text-muted-foreground">经纬度：经度 {draft.longitude ?? '—'} · 纬度 {draft.latitude ?? '—'}</p>
             </div>
             <div className="min-w-0 space-y-2">
               <Label htmlFor="subsystem-software-system">软件系统 *</Label>
-              <Select value={draft.softwareSystem} disabled={locked} onValueChange={value => setDraft({ ...draft, channelCount: null, parkingSpaceCount: null, softwareSystem: value as SoftwareSystem, softwareType: '' })}>
+              <Select value={draft.softwareSystem} disabled={locked} onValueChange={value => editDraft(previous => ({ ...previous, channelCount: null, parkingSpaceCount: null, softwareSystem: value as SoftwareSystem, softwareType: '' }))}>
                 <SelectTrigger id="subsystem-software-system" className="min-h-11 w-full" aria-label="软件系统"><SelectValue /></SelectTrigger>
                 <SelectContent>{SOFTWARE_SYSTEM_OPTIONS.map(system => <SelectItem key={system} value={system}>{system}</SelectItem>)}</SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
               <Label htmlFor="subsystem-software-type">软件类型 *</Label>
-              <Select value={draft.softwareType} disabled={locked} onValueChange={softwareType => setDraft({ ...draft, softwareType })}>
+              <Select value={draft.softwareType} disabled={locked} onValueChange={softwareType => editDraft(previous => ({ ...previous, softwareType }))}>
                 <SelectTrigger id="subsystem-software-type" className="min-h-11 w-full" aria-label="软件类型"><SelectValue placeholder="请选择软件类型" /></SelectTrigger>
                 <SelectContent>{SOFTWARE_TYPES_BY_SYSTEM[draft.softwareSystem].map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}</SelectContent>
               </Select>
@@ -356,18 +374,18 @@ export default function SubsystemCreateDialog({
             </div>
             {countRules.channelCount && <div className="min-w-0 space-y-2">
               <Label htmlFor="subsystem-channels">通道数 *</Label>
-              <Input id="subsystem-channels" type="number" inputMode="numeric" min={1} step={1} disabled={locked} value={draft.channelCount ?? ''} placeholder="请输入正整数" onChange={event => setDraft({ ...draft, channelCount: numberOrNull(event.target.value) })} />
+              <Input id="subsystem-channels" type="number" inputMode="numeric" min={1} step={1} disabled={locked} value={draft.channelCount ?? ''} placeholder="请输入正整数" onChange={event => editDraft(previous => ({ ...previous, channelCount: numberOrNull(event.target.value) }))} />
             </div>}
             {countRules.parkingSpaceCount && <div className="min-w-0 space-y-2">
               <Label htmlFor="subsystem-parking-spaces">车位数 *</Label>
-              <Input id="subsystem-parking-spaces" type="number" inputMode="numeric" min={1} step={1} disabled={locked} value={draft.parkingSpaceCount ?? ''} placeholder="请输入正整数" onChange={event => setDraft({ ...draft, parkingSpaceCount: numberOrNull(event.target.value) })} />
+              <Input id="subsystem-parking-spaces" type="number" inputMode="numeric" min={1} step={1} disabled={locked} value={draft.parkingSpaceCount ?? ''} placeholder="请输入正整数" onChange={event => editDraft(previous => ({ ...previous, parkingSpaceCount: numberOrNull(event.target.value) }))} />
             </div>}
             {!editing && <p className="text-sm leading-6 text-muted-foreground sm:col-span-2">新档案为待核实。业务系统ParkCode和业务系统名称在软件授权审批通过后自动回填。</p>}
             {validation && <p role="alert" className="text-sm text-destructive sm:col-span-2">{validation}</p>}
             {failure && <div role="alert" className="space-y-1 text-sm text-destructive sm:col-span-2">
               <p>{getApiErrorMessage(failure)}</p>
               {!editing && <p>{attempted
-                ? '已保留本次内容。请重试核对创建结果，避免另建重复档案。'
+                ? '已保留本次内容。可直接修改资料后重新创建；不修改直接重试会核对原创建结果，避免重复档案。'
                 : '本次未创建，可修改资料后重新提交。'}</p>}
             </div>}
           </form>

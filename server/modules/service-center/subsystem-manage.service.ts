@@ -65,11 +65,15 @@ export class SubsystemManageService {
     if (!before || before.record_id !== id || before.fields['演示数据'] === true)
       throw new BadRequestException('正式子系统不存在或不可变更');
     const info = projectAddressInfo(project);
+    const hasCoords = parsed.data.longitude !== undefined && parsed.data.latitude !== undefined;
+    const address = parsed.data.address ?? info.address;
+    const longitude = hasCoords ? parsed.data.longitude : info.longitude;
+    const latitude = hasCoords ? parsed.data.latitude : info.latitude;
     const softwareSystem = text(before.fields['软件系统']);
     const softwareType = text(before.fields['软件类型']);
     const row = await this.base.updateOfficialSubsystem(id, {
       子系统名称: subsystemDisplayName(softwareSystem, softwareType),
-      服务地址: info.address, 经度: info.longitude, 纬度: info.latitude,
+      服务地址: address, 经度: longitude, 纬度: latitude,
       软件系统: softwareSystem, 软件类型: softwareType,
       所属项目: [parsed.data.projectId],
     });

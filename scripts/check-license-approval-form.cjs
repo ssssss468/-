@@ -272,6 +272,15 @@ test('真实限时日期区间、P600/P500编号与延期项目明细保留已�
   assert.deepEqual(extension.missing, []);
   const row = extension.items.find(item => item.id === regularId('项目信息及车场编码')).value[0];
   assert.equal(row.find(item => item.value === 'ISOLATED-PARK').type, 'input');
+  const mainOnly = buildLicenseApprovalForm(regularWidgets, {
+    ...normalInput(), resign_type: 1, related_project_name: '瀚天科技城', pro_name: '瀚天科技城',
+    park_code: '2KM4QOOX', extension_projects: [],
+  }, identity);
+  assert.deepEqual(mainOnly.missing, []);
+  assert.deepEqual(mainOnly.errors, []);
+  const mainRow = mainOnly.items.find(item => item.id === regularId('项目信息及车场编码')).value[0];
+  assert.equal(mainRow.find(item => item.value === '瀚天科技城').type, 'input');
+  assert.equal(mainRow.find(item => item.value === '2KM4QOOX').type, 'input');
 });
 
 test('真实MQTT逐表明细映射，申请通道不预填后续授权附件', () => {

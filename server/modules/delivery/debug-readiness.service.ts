@@ -127,10 +127,6 @@ export class DebugReadinessService implements OnModuleInit, OnModuleDestroy {
       }
       const values = readDeliveryFieldValues(row.deliveryFields ?? {});
       const selected = [...new Set(values.subsystemIds)];
-      if (!selected.length) {
-        views.set(row.id, result(false, 'pending_subsystem', '请先关联子系统', []));
-        continue;
-      }
       if (!values.operatorInfo.trim()) {
         views.set(row.id, result(false, 'pending_subsystem', '请填写' + DEBUG_PREPARATION_LABELS.operatorInfo, []));
         continue;
@@ -260,7 +256,9 @@ export class DebugReadinessService implements OnModuleInit, OnModuleDestroy {
       }).where(and(eq(ticket.id, id), eq(ticket.currentNode, 'debugging'), eq(ticket.status, row.status),
         sql`COALESCE(${ticket.deliveryRevision},0) = ${row.deliveryRevision ?? 0}`)).returning({ id: ticket.id });
       if (!updated.length) return;
-      const readinessText = confirmed.ready ? '软件授权审批通过且正式ParkCode回填成功，进入待调试' : confirmed.reason;
+      const readinessText = confirmed.ready
+        ? (confirmed.targets.length ? '软件授权审批通过且正式ParkCode回填成功，进入待调试' : '调试准备已齐备，进入待调试')
+        : confirmed.reason;
       const readinessTransition = buildTransitionChanges(current, { status: confirmed.status }, 'delivery');
       await transaction.insert(ticketLog).values({
         ticketId: id, action: 'debug_readiness', operator: null,

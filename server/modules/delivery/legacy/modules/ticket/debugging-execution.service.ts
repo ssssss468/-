@@ -232,7 +232,6 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
   if(!DEBUG_PREPARATION_ACTIONS.has(action))return;
   const missing=[
    !fields.projectId?.trim()?'关联项目':'',
-   !fields.values.subsystemIds.length?'关联子系统':'',
    !fields.values.operatorInfo?.trim()?'运营/使用方':'',
   ].filter(Boolean);
   if(missing.length)throw new BadRequestException('请先在 /delivery/associate/'+id+' 补齐'+missing.join('、')+'，再执行调试操作');
@@ -428,7 +427,7 @@ const DEBUG_MANAGER_NOTICES:Partial<Record<keyof typeof DEBUG_ACTION_LABELS,stri
    }
    return this.get(id,userId,manager);
   }
-  let nextStatus:Partial<typeof ticket.$inferInsert>={status:cmd.action==='receipt'?'pending_customer_acceptance':doc.fields.values.subsystemIds.length?'pending_debugging':'pending_subsystem'};
+  let nextStatus:Partial<typeof ticket.$inferInsert>={status:cmd.action==='receipt'?'pending_customer_acceptance':'pending_debugging'};
   if(cmd.action==='receipt'){
    if(state.customerAt)state.done=[...new Set<DebuggingTask>([...state.done,'acceptance'])];
    if(row.currentNode==='debugging')nextStatus=state.reviewRequired?{status:'pending_internal_acceptance'}:state.customerAt?await this.next(doc):{status:'pending_customer_acceptance'};

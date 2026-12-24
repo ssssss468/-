@@ -196,12 +196,13 @@ function fixture({ node = 'debugging', status = 'pending_debugging', acceptanceJ
 
 const changeInput = { projectRecordId: 'recNew', revision: 1, reason: '项目迁移' };
 
-test('项目变更后调试准备状态回退到待关联子系统，门禁重新拦截', async () => {
+test('项目变更后未选择子系统也可进入待调试，就绪门禁放行', async () => {
   const current = fixture();
   await current.service.change(ID, changeInput, MANAGER, ['delivery_manager']);
   const changed = current.db.state[getTableName(schema.ticket)][0];
-  assert.equal(changed.status, 'pending_subsystem');
-  await assert.rejects(() => current.readiness.requireReady(changed), /请先关联子系统/);
+  assert.deepEqual(changed.deliveryFields.subsystemIds, []);
+  assert.equal(changed.status, 'pending_debugging');
+  assert.equal((await current.readiness.requireReady(changed)).ready, true);
 });
 
 test('施工链早期状态在项目变更后保持不动', async () => {
