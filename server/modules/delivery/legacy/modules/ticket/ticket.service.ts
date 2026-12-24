@@ -188,14 +188,60 @@ export class TicketService {
     };
   }
 
+  async listMyCreatedTickets(
+    userId: string,
+    query: TicketListQueryDto,
+  ): Promise<PageResponse<TicketItem>> {
+    const page = query.page ?? DEFAULT_PAGE;
+    const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+    const conditions: SQL[] = [
+      sql`(${ticket.createdBy}).user_id = ${userId}`,
+      ...ticketColumnConditions(query),
+    ];
+    if (query.ticketType) {
+      conditions.push(eq(ticket.ticketType, query.ticketType));
+    }
+    if (query.status) {
+      conditions.push(eq(ticket.status, query.status));
+    }
+    if (query.keyword?.trim()) {
+      const pattern = `%${query.keyword.trim()}%`;
+      const keywordCondition = or(
+        ilike(ticket.ticketNo, pattern),
+        ilike(ticket.title, pattern),
+        ilike(ticket.contactName, pattern),
+      );
+      if (keywordCondition) conditions.push(keywordCondition);
+    }
+    const where = and(...conditions);
+    const [rows, countRows] = await Promise.all([
+      this.db
+        .select()
+        .from(ticket)
+        .where(where)
+        .orderBy(desc(ticket.createdAt))
+        .limit(pageSize)
+        .offset((page - 1) * pageSize),
+      this.db.select({ total: totalCount }).from(ticket).where(where),
+    ]);
+    const items = await this.support.mapTicketItems(rows as TicketRow[]);
+    return {
+      items,
+      total: countRows[0]?.total ?? 0,
+      page,
+      pageSize,
+    };
+  }
+
   async getTicketDetail(id: string): Promise<TicketDetail> {
     return this.support.getTicketDetail(id);
   }
 
-  async canReadTicket(id: string, access: DeliveryTicketAccess): Promise<boolean> {
+  async canReadTicket(id: string, access: DeliveryTicketAccess, userId?: string): Promise<boolean> {
     if (access.all) return true;
     const rows = await this.db
       .select({
+        createdBy: ticket.createdBy,
         ticketType: ticket.ticketType,
         needConstruction: ticket.needConstruction,
         currentNode: ticket.currentNode,
@@ -206,7 +252,9 @@ export class TicketService {
       .where(eq(ticket.id, id))
       .limit(1);
     const row = rows[0];
-    if (!row || row.ticketType !== 'delivery') return false;
+    if (!row) return false;
+    if (userId && row.createdBy === userId) return true;
+    if (row.ticketType !== 'delivery') return false;
     if (access.construction && row.needConstruction) return true;
     const staffIds = ticketDebugStaffIds(row.deliveryFields);
     const providerIds = await providerDebugStaffIds(this.db, staffIds);

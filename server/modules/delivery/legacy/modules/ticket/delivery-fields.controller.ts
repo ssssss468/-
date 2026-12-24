@@ -178,6 +178,7 @@ export class DeliveryFieldsController {
     const manager = !!roles?.some(role => ['aiservice_admin', 'delivery_manager'].includes(role));
     const perms = await this.permission.permissionsForStaff(staffId, roles);
     const [row] = await this.db.select({
+      createdBy: ticket.createdBy,
       ticketType: ticket.ticketType,
       currentNode: ticket.currentNode,
       status: ticket.status,
@@ -202,6 +203,7 @@ export class DeliveryFieldsController {
       perms.has('delivery_debugging:transfer') ||
       isProjectManager ||
       isAssignedDebugger ||
+      row.createdBy === req.userContext.userId ||
       row.handlerStaffId === staffId;
     if (!canRead) throw new ForbiddenException('无权查看本工单服务商信息');
     if (row.ticketType !== 'delivery') return [];

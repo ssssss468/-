@@ -64,11 +64,21 @@ export class TicketController {
     return this.ticketService.getWorkbenchStats();
   }
 
+  /** 我的工单：仅返回当前登录用户创建的工单，不依赖交付角色查看范围。 */
+  @Get('mine')
+  @Header('Cache-Control', 'private, no-store')
+  listMyTickets(
+    @Query() query: TicketListQueryDto,
+    @Req() req: Request,
+  ): Promise<PageResponse<TicketItem>> {
+    return this.ticketService.listMyCreatedTickets(req.userContext.userId, query);
+  }
+
   @Get(':id')
   @Header('Cache-Control', 'private, no-store')
   async getTicket(@Param('id') id: string,@Req() req:Request): Promise<TicketDetail> {
     const access = await this.access(req);
-    if (!await this.ticketService.canReadTicket(id, access)) {
+    if (!await this.ticketService.canReadTicket(id, access, req.userContext.userId)) {
       throw new ForbiddenException('当前角色没有查看此交付工单的权限');
     }
     return this.ticketService.getTicketDetail(id);
