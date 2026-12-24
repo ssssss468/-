@@ -6,8 +6,8 @@ import { ArrowRight, ChevronLeft, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { DeliveryNode, PageResponse, TicketItem } from '@shared/delivery-source/api.interface';
+import type { PageResponse, TicketItem } from '@shared/delivery-source/api.interface';
+import { visibleDeliveryNodeStatuses } from '@shared/delivery-source/node-status';
 import { TicketStatusBadge, TicketTypeBadge } from './legacy/components/ticket/badges';
 import { formatDateTime } from './legacy/pages/tickets/format';
 import { getErrorMessage } from './legacy/utils/api-error';
@@ -17,12 +17,6 @@ interface CreatedTicketList {
   items: TicketItem[];
   total: number;
 }
-
-const NODE_TABS: { value: DeliveryNode; label: string }[] = [
-  { value: 'construction', label: '施工' },
-  { value: 'debugging', label: '调试' },
-  { value: 'acceptance', label: '验收' },
-];
 
 const nodeStatusTone = (code?: string): string => {
   if (code === 'completed') return 'bg-emerald-100 text-emerald-700';
@@ -50,9 +44,11 @@ const fetchAllCreatedTickets = async (): Promise<CreatedTicketList> => {
   return { items: Array.from(merged.values()), total };
 };
 
-function TicketCard({ ticket, node }: { ticket: TicketItem; node: DeliveryNode }) {
-  const nodeStatus = ticket.nodeStatuses?.find(status => status.node === node);
-  const nodeLabel = NODE_TABS.find(tab => tab.value === node)?.label ?? '';
+function TicketCard({ ticket }: { ticket: TicketItem }) {
+  const nodeStatuses = ticket.ticketType === 'delivery' && ticket.status !== 'cancelled'
+    ? visibleDeliveryNodeStatuses(ticket.nodeStatuses ?? [])
+    : [];
+  const showStatusBadge = nodeStatuses.length === 0;
   return (
     <Link
       to={`/delivery/m/mine/${ticket.id}`}
@@ -61,12 +57,14 @@ function TicketCard({ ticket, node }: { ticket: TicketItem; node: DeliveryNode }
     >
       <div className="flex items-center justify-between gap-2">
         <span className="truncate font-mono text-xs text-muted-foreground">{ticket.ticketNo}</span>
-        <TicketStatusBadge
-          status={ticket.status}
-          ticketType={ticket.ticketType}
-          currentNode={ticket.currentNode}
-          displayStatus={ticket.displayStatus}
-        />
+        {showStatusBadge && (
+          <TicketStatusBadge
+            status={ticket.status}
+            ticketType={ticket.ticketType}
+            currentNode={ticket.currentNode}
+            displayStatus={ticket.displayStatus}
+          />
+        )}
       </div>
       <h2 className="mt-2 break-words text-base font-semibold leading-snug">
         {ticket.title || ticket.projectName || ticket.customerName || '未命名工单'}
@@ -77,12 +75,20 @@ function TicketCard({ ticket, node }: { ticket: TicketItem; node: DeliveryNode }
           {ticket.projectName || ticket.customerName || '未关联项目'}
         </span>
       </div>
-      <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2">
-        <span className="text-xs text-muted-foreground">{nodeLabel}节点状态</span>
-        <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${nodeStatusTone(nodeStatus?.statusCode)}`}>
-          {nodeStatus?.statusLabel ?? '暂无节点状态'}
-        </span>
-      </div>
+      {nodeStatuses.length > 0 && (
+        <div aria-label={`${ticket.ticketNo} 节点状态`} className="mt-3 flex flex-wrap gap-2">
+          {nodeStatuses.map(status => (
+            <span
+              key={status.node}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${nodeStatusTone(status.statusCode)}`}
+            >
+              <span>{status.label}</span>
+              <span aria-hidden>·</span>
+              <span>{status.statusLabel}</span>
+            </span>
+          ))}
+        </div>
+      )}
       {ticket.serviceAddress && (
         <p className="mt-2 break-words text-sm text-muted-foreground">{ticket.serviceAddress}</p>
       )}
@@ -238,25 +244,18 @@ export default function MyCreatedTicketsPage() {
         )}
 
         {!loading && !query.isError && items.length > 0 && (
-          <Tabs defaultValue="construction" className="mt-4 gap-3">
-            <TabsList aria-label="节点进度" className="grid w-full grid-cols-3">
-              {NODE_TABS.map(tab => (
-                <TabsTrigger key={tab.value} value={tab.value}>{tab.label}</TabsTrigger>
+          filteredItems.length === 0 ? (
+            <div className="mt-5 rounded-2xl border bg-background px-5 py-10 text-center">
+              <p className="text-base font-medium">没有匹配的工单</p>
+              <p className="mt-2 text-sm text-muted-foreground">请调整销售合同或服务地址搜索条件。</p>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {filteredItems.map((ticket: TicketItem) => (
+                <TicketCard key={ticket.id} ticket={ticket} />
               ))}
-            </TabsList>
-            {NODE_TABS.map(tab => (
-              <TabsContent key={tab.value} value={tab.value} className="mt-3 space-y-3">
-                {filteredItems.length === 0 ? (
-                  <div className="rounded-2xl border bg-background px-5 py-10 text-center">
-                    <p className="text-base font-medium">没有匹配的工单</p>
-                    <p className="mt-2 text-sm text-muted-foreground">请调整销售合同或服务地址搜索条件。</p>
-                  </div>
-                ) : filteredItems.map((ticket: TicketItem) => (
-                  <TicketCard key={ticket.id} ticket={ticket} node={tab.value} />
-                ))}
-              </TabsContent>
-            ))}
-          </Tabs>
+            </div>
+          )
         )}
       </div>
     </main>
