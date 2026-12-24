@@ -55,10 +55,10 @@ async function main() {
     assert.match(licenseSubmissionError(base), /渠道申请原因/);
     assert.match(licenseSubmissionError({ ...base, channel_apply_reason: 99 }), /渠道申请原因/);
     assert.match(licenseSubmissionError({ ...base, channel_apply_reason: 6 }), /填写/);
-    assert.match(licenseSubmissionError({ ...base, channel_apply_reason: 0 }), /上传/);
-    assert.match(licenseSubmissionError({ ...base, check_func: ['ACMS/MPGS/RPMS项目上线一点停(2.0)', '其他功能'] }), /不允许/);
-    assert.match(licenseSubmissionError({ ...base, related_project_id: ' ' }), /关联项目/);
-    assert.match(licenseSubmissionError({ ...base, apply_type: 0, software_system: ' ' }), /软件系统/);
+    assert.equal(licenseSubmissionError({ ...base, channel_apply_reason: 0 }), null);
+    assert.match(licenseSubmissionError({ ...base, check_func: ['ACMS/MPGS/RPMS项目上线一点停(2.0)', '其他功能'] }), /单独申请/);
+    assert.equal(licenseSubmissionError({ ...base, channel_apply_reason: 0, related_project_id: ' ' }), null);
+    assert.equal(licenseSubmissionError({ ...base, channel_apply_reason: 0, software_system: ' ' }), null);
     const directory = { search: { search: async () => ({ result: { departmentResult: { items: [
       { departmentID: 'platform-internal-id', openDepartmentID: 'od-controlled-department', name: { zh_cn: '隔离部门' } },
     ] } } }) } };
@@ -69,7 +69,7 @@ async function main() {
     const { buildLicenseApprovalForm } = require('../server/modules/delivery/legacy/modules/subsystem/license-approval-form.ts');
     const departmentForm = buildLicenseApprovalForm(
       [{ id: 'controlled-department', name: '部门', type: 'department', required: true }],
-      { approval_fields: { 'controlled-department': departments.items.map(item => item.value) } },
+      { applicant_department_ids: departments.items.map(item => item.value), approval_fields: { 'controlled-department': ['forged'] } },
       { applyUserName: '隔离申请人' },
     );
     assert.deepEqual(departmentForm.missing, []);

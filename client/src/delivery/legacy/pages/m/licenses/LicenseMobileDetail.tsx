@@ -53,6 +53,7 @@ interface ProgressPayload {
 type ConfirmAction = 'cancel' | 'relaunch';
 
 const RECORD_LABELS: Record<string, string> = {
+  channel_code: '通道编码', channel_id: '通道ID', remaining: '剩余数量', entry_id: '分录ID', material_id: '物料ID',
   erp_number: 'ERP单号', order_no: 'ERP单号', material_name: '物料名称', material_code: '物料编码',
   channel_name: '通道名称', channel_mac: 'MAC地址', use_count: '使用数量', quantity: '使用数量',
   id: '通道ID', name: '通道名称', code: '通道编码', entranceName: '通道名称', customCode: '通道编码',
@@ -406,10 +407,12 @@ export default function LicenseMobileDetail({
                 )}
               </InfoCard>
 
+              <SavedRecords label="申请通道" value={detail.channel_result} />
+              <SavedRecords label="ERP订单明细" value={detail.erp_order_list} />
               <SavedRecords label="其他申请延期子系统" value={detail.extension_projects} />
               <SavedRecords
                 label="云通道明细"
-                value={detail.channel_rows ?? detail.cloud_channel_rows ?? detail.cloud_channel_ids ?? detail.channel_result}
+                value={detail.channel_rows ?? detail.cloud_channel_rows ?? detail.cloud_channel_ids}
               />
 
               {fileList.length > 0 && (

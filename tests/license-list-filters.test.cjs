@@ -21,6 +21,12 @@ function fixture(rows) {
               const type = query.params[index++];
               filtered = filtered.filter(row => row.applyTypeCode === type);
             }
+            const inTypes = query.sql.match(/"apply_type_code" in \(([^)]+)\)/i);
+            if (inTypes) {
+              const types = query.params.slice(index, index + inTypes[1].split(',').length);
+              index += types.length;
+              filtered = filtered.filter(row => types.includes(row.applyTypeCode));
+            }
             if (query.sql.includes('"apply_status" =')) {
               const status = query.params[index++];
               filtered = filtered.filter(row => row.applyStatus === status);

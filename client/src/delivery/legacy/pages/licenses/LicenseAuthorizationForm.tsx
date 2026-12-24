@@ -26,7 +26,8 @@ export default function LicenseAuthorizationForm({
   const applyType = Number(detail.apply_type_code);
   const softwareType = Number(detail.software_type_code);
   const platform = applyType === 2;
-  const byChannel = licenseChannelsVisible(applyType, softwareType);
+  const byChannel = licenseChannelsVisible(applyType, softwareType) &&
+    (softwareType !== 11 || (Array.isArray(detail.channel_result) && detail.channel_result.length > 0));
   const channels = Array.isArray(detail.channel_result)
     ? detail.channel_result.filter(item => item && typeof item === 'object') as Record<string, unknown>[]
     : [];

@@ -1,6 +1,6 @@
 import type { LicenseItem } from '@shared/delivery-source/license.interface';
 import {
-  LICENSE_BRAND_OPTIONS,
+  LICENSE_BRAND_OPTIONS, LICENSE_CHANNEL_APPLY_REASONS, LICENSE_CHANNEL_ADJUST_REASONS, LICENSE_SOFTWARE_TYPE_KNOWN,
   LICENSE_CLOUD_OPTIONS,
   LICENSE_DAY_OPTIONS,
   LICENSE_EXPIRY_OPTIONS,
@@ -97,7 +97,13 @@ export function licenseDetailRows(detail: Record<string, unknown>): LicenseDetai
     ['关联项目', detail.related_project_name],
     ['申请类型', detail.apply_type],
     ['注册类型', detail.reg_type],
+    ['软件类型', LICENSE_SOFTWARE_TYPE_KNOWN.find(x => x.id === (detail.software_type_code ?? detail.software_type))?.name],
     ['销售负责人', detail.seller_user],
+    ['服务单位', pick(detail, 'service_company', 'pro_service_company')],
+    ['申请码', detail.applyCode], ['申请表链接', detail.applyOnlineUrl],
+    ['非艾支付渠道申请/进件入口申请原因', optionLabel(LICENSE_CHANNEL_APPLY_REASONS, detail.channel_apply_reason)],
+    ['支付渠道调整申请原因', optionLabel(LICENSE_CHANNEL_ADJUST_REASONS, detail.channel_adjust_reason)],
+    ['客户使用私人账号', detail.customer_private_flag], ['关联小程序类型', detail.programs_type],
     ['合同编号', pick(detail, 'contract_no', 'contract_code')],
     ['ERP项目名', pick(detail, 'erp_pro_name', 'contract_pro_name')],
     ['合同客户', detail.contract_customer],
@@ -123,7 +129,7 @@ export function licenseDetailRows(detail: Record<string, unknown>): LicenseDetai
   const range = Array.isArray(detail.time_range)
     ? detail.time_range
     : detail.time_from || detail.time_to ? [detail.time_from, detail.time_to] : null;
-  if (range) rows.splice(23, 0, ['起始时间', range.map(savedDate).join(' 至 ')]);
+  if (range) rows.splice(rows.length - 1, 0, ['起始时间', range.map(savedDate).join(' 至 ')]);
   return rows
     .filter(([, value]) => hasSavedValue(value))
     .map(([label, value]) => ({ label, value: savedText(value) }));

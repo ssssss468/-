@@ -113,7 +113,7 @@ export const LICENSE_APPROVAL_HIDDEN_FIELDS = new Set([
   '验收时间',
   '付款方式',
   '业务员',
-  'ERP订单明细',
+  'ERP订单明细', '申请文件链接', '通道明细', 'MQTT设备明细', 'PLMP出库信息明细', 'plmp工单号',
 ]);
 
 /** 与审批定义AND/OR及is/is_not保持一致，未知条件不猜测为已满足。 */

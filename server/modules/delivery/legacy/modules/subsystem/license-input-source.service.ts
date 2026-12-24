@@ -1,8 +1,9 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { AuthNPaasService, AuthorizationSDK, DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { callLarkJson } from '../../../../../common/lark-openapi';
-import { sysParam } from '../../database/schema';
+import { staffForEmployee } from '../../../../employee-auth/employee-actor';
+import { staff, serviceProvider, sysParam } from '../../database/schema';
 import { LICENSE_FUNC_FALLBACK, LICENSE_SOFTWARE_TYPE_FALLBACK, LICENSE_SOFTWARE_TYPE_KNOWN, normalizeLicenseSoftwareName } from '@shared/delivery-source/license.interface';
 
 interface CompanyDirectory {
@@ -28,6 +29,13 @@ export class LicenseInputSourceService {
     private readonly directory: AuthorizationSDK,
     private readonly auth: AuthNPaasService,
   ) {}
+
+  async isDealer(subject: string) {
+    const [profile] = await this.db.select({ type: staff.staffType, provider: serviceProvider.providerType })
+      .from(staff).leftJoin(serviceProvider, eq(staff.providerId, serviceProvider.id))
+      .where(and(staffForEmployee(subject), eq(staff.status, 'active'))).limit(1);
+    return profile?.type === 'dealer_service' || profile?.provider === 'dealer_service';
+  }
 
   /** 返回审批实际需要的租户内标识，界面只显示业务名称。 */
   async approvalDirectory(kind: unknown, search: unknown) {

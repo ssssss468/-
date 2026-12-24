@@ -7,7 +7,7 @@ const { LicenseController } = require('../server/modules/delivery/legacy/modules
 const { LicenseApprovalService } = require('../server/modules/delivery/legacy/modules/subsystem/license-approval.service.ts');
 
 const common = {
-  apply_type: 0, software_type: 0, seller_user: '测试销售', pro_name: '测试子系统',
+  apply_type: 0, software_type: 0, service_company: '测试服务单位', seller_user: '测试销售', pro_name: '测试子系统',
   related_project_id: 'recProjectFixture', software_system: '停车收费系统',
   subsystem_id: 'cda3cdca-5fca-4213-a1f2-0554941aec9b',
   contract_code: 'DEMO-CONTRACT', resign_type: 0, mac_addr: '00:11:22:33:44:55', expire_time: -1, equipment_brand: 1,
@@ -19,23 +19,23 @@ const common = {
 async function main() {
   assert.equal(licenseSubmissionError(common), null);
   assert.match(licenseSubmissionError({ ...common, subsystem_id: '' }), /子系统/);
-  assert.match(licenseSubmissionError({ ...common, related_project_id: '' }), /关联项目/);
-  assert.match(licenseSubmissionError({ ...common, software_system: '' }), /软件系统/);
+  assert.equal(licenseSubmissionError({ ...common, related_project_id: '' }), null);
+  assert.equal(licenseSubmissionError({ ...common, software_system: '' }), null);
   assert.match(licenseSubmissionError({ ...common, contract_code: '' }), /销售合同/);
-  assert.match(licenseSubmissionError({ ...common, mac_addr: 'one\ttwo' }), /只能输入一个/);
-  assert.match(licenseSubmissionError({ ...common, software_type: 10, mac_addr: '' }), /mac/);
+  assert.match(licenseSubmissionError({ ...common, mac_addr: 'one\ttwo' }), /单个地址/);
+  assert.equal(licenseSubmissionError({ ...common, software_type: 10, mac_addr: '' }), null);
   assert.match(licenseSubmissionError({ ...common, software_type: 8 }), /云门禁/);
-  assert.match(licenseSubmissionError({ ...common, equipment_brand: 3 }), /其他品牌/);
-  assert.match(licenseSubmissionError({ ...common, equipment_brand: '' }), /设备品牌/);
-  assert.match(licenseSubmissionError({ ...common, software_type: 11 }), /申请通道/);
-  assert.match(licenseSubmissionError({ ...common, software_type: 11, channel_result: [{ channel_mac: ' ' }] }), /不能为空/);
+  assert.equal(licenseSubmissionError({ ...common, equipment_brand: 3 }), null);
+  assert.equal(licenseSubmissionError({ ...common, equipment_brand: '' }), null);
+  assert.equal(licenseSubmissionError({ ...common, software_type: 11 }), null);
+  assert.equal(licenseSubmissionError({ ...common, software_type: 11, channel_result: [{ channel_mac: ' ' }] }), null);
   assert.equal(licenseSubmissionError({ ...common, software_type: 11, channel_result: [{ channel_mac: 'device-1' }] }), null);
   assert.match(licenseSubmissionError({ ...common, apply_type: 1, valid_days: 0 }), /有效天数/);
   assert.equal(licenseSubmissionError({ ...common, apply_type: 1, valid_days: 30 }), null);
   assert.match(licenseSubmissionError({ ...common, resign_type: 1, park_code: '' }), /正式业务车场编码/);
   assert.equal(licenseSubmissionError({ ...common, resign_type: 1, park_code: '2KM4QOOX' }), null);
   assert.match(licenseSubmissionError({ ...common, expire_time: 0, time_range: [] }), /起始时间/);
-  assert.match(licenseSubmissionError({ ...common, expire_time: 0, time_range: ['2026-12-17', '2026-12-16'] }), /结束早于开始/);
+  assert.match(licenseSubmissionError({ ...common, expire_time: 0, time_range: ['2026-12-17', '2026-12-16'] }), /晚于开始/);
   const platform = { ...common, apply_type: 2, service_company: '测试服务单位',
     time_range: ['2026-12-16', '2026-12-17'], check_func: ['线上支付'],
     salesman_contact_ids: '123', meets_ten_parks: '否', confirmed_open: '是',
@@ -50,7 +50,7 @@ async function main() {
   assert.equal(licenseSubmissionError({ ...platform, check_func: ['支付渠道调整申请'], channel_adjust_reason: 0,
     file_list: [{ name: '证明.pdf', url: 'https://files.example.test/proof.pdf', filePath: 'software-licenses/test/proof.pdf', size: 4 }] }), null);
   const openPlatform = { ...common, apply_type: 3, develop_environment: '正式环境（包含测试环境）',
-    project_cooperation_mode: 1, operator_name: '受控运营商' };
+    project_cooperation_mode: 1, operator_name: '受控运营商', applyCode: 'QA', applyOnlineUrl: 'https://example.invalid/form' };
   assert.equal(licenseSubmissionError(openPlatform), null);
   assert.equal(licenseSubmissionError({ ...openPlatform, software_system: '' }), null);
   assert.equal(licenseSubmissionError({ ...openPlatform, software_type: 11 }), null);
@@ -60,7 +60,7 @@ async function main() {
   const openPlatformTest = { ...openPlatform, develop_environment: '测试环境', related_project_id: undefined,
     subsystem_id: undefined, contract_code: undefined, software_system: undefined, pro_user: '受控负责人' };
   assert.equal(licenseSubmissionError(openPlatformTest), null);
-  assert.match(licenseSubmissionError({ ...openPlatformTest, seller_user: '' }), /销售负责人/);
+  assert.equal(licenseSubmissionError({ ...openPlatformTest, seller_user: '' }), null);
   assert.match(licenseSubmissionError({ ...openPlatformTest, pro_user: '' }), /项目负责人/);
 
   let writes = 0;

@@ -334,18 +334,15 @@ export function licenseVisibility(
     proNameTestEnv: apply === 3 && devEnvTest,
     /** 关联项目：非测试环境 */
     relatedProject: !devEnvTest,
-    /** 软件系统：常规/特批/平台功能非测试环境；开放平台接口申请（测试环境可选，正式环境由子系统带出） */
-    softwareSystem: apply === 3 || ([0, 1, 2, 4].includes(apply) && !devEnvTest),
-    /** 软件类型：非测试环境（开放平台正式环境由子系统带出；测试环境仍按开放平台定义选择） */
-    software: !devEnvTest,
+    softwareSystem: false,
+    software: true,
     mpgs: [0, 1].includes(apply) && software === 1,
     cloud: [0, 1].includes(apply) && software === 8,
     /** 销售负责人主实例：非测试环境 */
     seller: !devEnvTest,
     /** 销售负责人测试环境实例：apply=3 && 测试环境 */
     sellerTestEnv: apply === 3 && devEnvTest,
-    /** 车场编码：apply != 3 */
-    parkCode: apply !== 3,
+    parkCode: true,
     /** 项目合作模式：apply=3 */
     coopMode: apply === 3,
     /** 注册类型（特批授权固定「特殊注册」，走 resign_type_name） */

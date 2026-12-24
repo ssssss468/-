@@ -86,7 +86,7 @@ function database(seed = []) {
   return db;
 }
 const common = {
-  apply_type: 0, software_type: 0, seller_user: '真实销售夹具', pro_name: '正式子系统夹具',
+  apply_type: 0, software_type: 0, service_company: '测试服务单位', seller_user: '真实销售夹具', pro_name: '正式子系统夹具',
   related_project_id: 'recProjectFixture', software_system: '停车收费系统',
   subsystem_id: 'recSourceFixture', contract_code: 'CONTRACT-FIXTURE',
   resign_type: 0, mac_addr: '00:11:22:33:44:55', expire_time: -1, equipment_brand: 1,
@@ -102,7 +102,7 @@ function controller(db) {
     appendLog: async () => {},
   };
   const files = { verify: async items => items?.map(item => ({ ...item, url: 'https://storage.example.test/verified.lic' })) };
-  const source = { resolve: async payload => ({ legacyId: null, payload }) };
+  const source = { contractFields: async () => ({ seller_user: common.seller_user }), resolve: async payload => ({ legacyId: null, payload }) };
   return new LicenseController(db, approval, source, files, { resolveServiceCompany: async value => value.trim() },
     { searchCurrent: async () => ({ phone: '13800000000', departmentName: '产品部', departments: ['od-fixture'] }) });
 }
