@@ -102,6 +102,11 @@ function conditionMatches(condition: unknown, values: Map<string, unknown>): boo
 function mappedValues(payload: Record<string, unknown>, identity: ApprovalIdentity): Record<string, unknown> {
   const choiceLabel = (value: unknown, choices: Record<number, string>) =>
     value === undefined || value === null || value === '' ? undefined : choices[Number(value)];
+  const extensionRows = Array.isArray(payload.extension_projects) ? payload.extension_projects : [];
+  const mainProjectName = payload.related_project_name ?? payload.pro_name;
+  const projectInfoRows = extensionRows.length ? extensionRows
+    : blank(mainProjectName) && blank(payload.park_code) ? []
+      : [{ pro_name: mainProjectName, park_code: payload.park_code }];
   return {
     '艾服务订单编号': identity.licenseCode,
     '艾服务申请人': identity.applyUserName,
@@ -133,7 +138,7 @@ function mappedValues(payload: Record<string, unknown>, identity: ApprovalIdenti
     '项目编号': payload.pro_sno,
     '项目序列号': payload.pro_serial,
     '销售员': payload.contract_seller ?? payload.seller_user,
-    '项目信息及车场编码': payload.extension_projects,
+    '项目信息及车场编码': projectInfoRows,
     '通道明细': payload.channel_result,
     'MQTT设备明细': payload.mqtt_device_rows,
     'PLMP出库信息明细': payload.plmp_outbound_rows,

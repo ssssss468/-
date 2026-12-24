@@ -734,7 +734,7 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
       setError(msg);
       return;
     }
-    if (apply === 0 && software === 7 && registration === 1 && v.extension_projects !== undefined &&
+    if (apply === 0 && registration === 1 && v.extension_projects !== undefined &&
       (!Array.isArray(v.extension_projects) || v.extension_projects.some(row =>
         !row || row.subsystem_ref?.source !== 'base' || row.subsystem_id !== row.subsystem_ref.id ||
         row.subsystem_id === selectedSubsystem?.id) ||
@@ -775,7 +775,7 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
       for (const alias of ['approval_channel_rows', 'channel_rows', 'approval_extension_projects']) delete safeValues[alias];
       const payload = {
         ...safeValues, id: initialValues?.id, subsystem_ref: selectedSubsystem, request_id: submissionRequest.current,
-        extension_projects: apply === 0 && software === 7 && registration === 1 ? v.extension_projects : [],
+        extension_projects: apply === 0 && registration === 1 ? (v.extension_projects ?? []) : [],
         cloud_channel_ids: cloudRequired ? v.cloud_channel_ids : [],
         approval_fields: Object.fromEntries(Object.entries(licenseApprovalSubmissionFields(approvalDefinition?.fields ?? [], v))
           .filter(([id]) => !trustedFields.has(id))),
@@ -784,8 +784,10 @@ export default function LicenseCreateForm({ initialValues, onSaved, mobile = fal
         '/api/delivery-migrated/software-licenses/approval-preflight', payload,
       );
       if (preflight.data.missing.length || preflight.data.errors.length) {
+        const missingLabel = (name: string) => name === '项目信息及车场编码'
+          ? '项目信息及车场编码（关联项目、子系统、业务系统ParkCode）' : name;
         setError([
-          ...preflight.data.missing.map(name => `请补充${name}`),
+          ...preflight.data.missing.map(name => `请补充${missingLabel(name)}`),
           ...preflight.data.errors,
         ].join('、'));
         return;

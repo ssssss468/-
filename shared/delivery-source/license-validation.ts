@@ -30,6 +30,8 @@ export function licenseSubmissionError(values: Record<string, unknown>): string 
   if (visibility.mpgs && !text('mpgsType')) return '请选择MPGS类型';
   if (visibility.cloud && !text('cloudAccesstype')) return '请选择云门禁类型';
   if (visibility.registration && ![0, 1, 2, 3].includes(number('resign_type') ?? -1)) return '请选择注册类型';
+  if (apply === 0 && number('resign_type') === 1 && !text('park_code'))
+    return '所选子系统缺少正式业务车场编码，请先点击「编辑子系统」补充业务系统ParkCode';
   if (visibility.mac) {
     if (!text('mac_addr')) return '请输入mac地址';
     if (/\s/.test(text('mac_addr'))) return 'MAC地址格式有误，只能输入一个';
@@ -53,7 +55,7 @@ export function licenseSubmissionError(values: Record<string, unknown>): string 
     const end = Date.parse(String(range[1]));
     if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return '起始时间无效或结束早于开始';
   }
-  if (apply === 0 && software === 7 && number('resign_type') === 1) {
+  if (apply === 0 && number('resign_type') === 1) {
     if (Array.isArray(values.extension_projects) && values.extension_projects.some(project =>
       project && typeof project === 'object' && String(project.pro_name ?? '').trim() === text('pro_name')))
       return '其他延期项目不能包含主项目';
