@@ -143,6 +143,7 @@ interface ExtensionProject {
 export interface LicenseCreateFormProps {
   initialValues?: Record<string, unknown>;
   onSaved?: () => void;
+  mobile?: boolean;
 }
 
 function restoredFormValues(saved?: Record<string, unknown>): Record<string, unknown> {
@@ -168,7 +169,7 @@ function restoredFormValues(saved?: Record<string, unknown>): Record<string, unk
 }
 
 /** 9527 submitLicenseApply.vue 完整复刻：字段、枚举、显隐、校验全部对照 app.js 原始定义 */
-export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCreateFormProps = {}) {
+export default function LicenseCreateForm({ initialValues, onSaved, mobile = false }: LicenseCreateFormProps = {}) {
   const [form] = Form.useForm();
   const restored = useMemo(() => restoredFormValues(initialValues), [initialValues]);
   const [creatingProject, setCreatingProject] = useState(false);
@@ -860,7 +861,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
   const funcOptions = (dict?.func_list ?? LICENSE_FUNC_FALLBACK).map((value) => ({ label: value, value }));
 
   return (
-    <Form form={form} layout="vertical" initialValues={{ ...restored, apply_type: restored.apply_type ?? 0 }} preserve={false}>
+    <Form form={form} layout="vertical" className={mobile ? 'license-create-mobile' : undefined} initialValues={{ ...restored, apply_type: restored.apply_type ?? 0 }} preserve={false}>
       {error && <Alert type="warning" message={error} className="mb-4" closable onClose={() => setError('')} />}
       {[
         'contract_customer', 'contract_seller', 'contract_pro_name', 'erp_pro_name',
@@ -870,12 +871,26 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
         <Form.Item key={name} name={name} hidden><Input /></Form.Item>
       ))}
       <Form.Item name="apply_type" hidden><Input /></Form.Item>
-      <Tabs
+      {mobile ? (
+        <fieldset className="mb-4">
+          <legend className="mb-2 text-sm font-medium">申请类型</legend>
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="申请类型">
+            {applyTypeOptions.map(option => {
+              const active = Number(apply ?? 0) === Number(option.value);
+              return <button key={option.value} type="button" role="radio" aria-checked={active}
+                className={`min-h-11 rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors ${active ? 'border-primary bg-primary/5 text-primary' : 'border-border bg-background text-foreground'}`}
+                onClick={() => changeApplyType(Number(option.value))}>
+                {option.label}
+              </button>;
+            })}
+          </div>
+        </fieldset>
+      ) : <Tabs
         className="license-apply-tabs"
         activeKey={String(apply ?? 0)}
         onChange={key => changeApplyType(Number(key))}
         items={applyTypeOptions.map(option => ({ key: String(option.value), label: option.label }))}
-      />
+      />}
       <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
         {show.devEnv && <Form.Item name="develop_environment" label="开发环境" required
           rules={[{ required: true, message: '请选择开发环境' }]}>
@@ -922,7 +937,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
               ]} />
           </Form.Item>
         )}
-        {!devEnvTest && <div className="flex items-end gap-2">
+        {!devEnvTest && <div className={`flex items-end gap-2${mobile ? ' license-subsystem-row' : ''}`}>
           <Form.Item name="subsystem_id" label="子系统" required className="mb-5 min-w-0 flex-1" rules={[{ required: true, message: '请选择子系统' }]}>
             <Select showSearch filterOption={false} loading={subsystemLoading} disabled={!relatedProjectId}
               open={subsystemDropdownOpen}
@@ -1227,7 +1242,7 @@ export default function LicenseCreateForm({ initialValues, onSaved }: LicenseCre
       </div>
       <LicenseApprovalFields form={form} definition={approvalDefinition} loading={approvalFieldsLoading}
         error={approvalFieldsError} retry={() => setApprovalFieldsRevision(value => value + 1)} disabled={loading} />
-      <Button type="primary" loading={loading} disabled={attachmentUploading || approvalFieldsLoading || cloudLoading} onClick={submit}>
+      <Button type="primary" block={mobile} loading={loading} disabled={attachmentUploading || approvalFieldsLoading || cloudLoading} onClick={submit}>
         提交申请（将自动发起飞书审批）
       </Button>
       {creatingProject && <ProjectFormDialog open onOpenChange={open => setCreatingProject(open)} onSaved={projectCreated} />}

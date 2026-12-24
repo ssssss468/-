@@ -1,0 +1,106 @@
+/* Scope mobile-only overrides to the software-license H5 page. */
+.license-mobile .license-create-mobile .ant-form-item {
+  margin-bottom: 16px;
+}
+
+.license-mobile .license-create-mobile .ant-form-item-label > label {
+  font-size: 14px;
+  font-weight: 500;
+  color: #202a3a;
+}
+
+.license-mobile .license-create-mobile .ant-input,
+.license-mobile .license-create-mobile .ant-select-selector,
+.license-mobile .license-create-mobile .ant-picker,
+.license-mobile .license-create-mobile .ant-input-number,
+.license-mobile .license-create-mobile .ant-input-affix-wrapper {
+  min-height: 40px;
+  font-size: 15px;
+}
+
+.license-mobile .license-create-mobile .ant-select-single .ant-select-selector {
+  align-items: center;
+}
+
+.license-mobile .license-create-mobile .ant-btn {
+  min-height: 40px;
+}
+
+.license-mobile .license-create-mobile .ant-btn-primary {
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+}
+
+.license-mobile .license-create-mobile .license-subsystem-row {
+  flex-wrap: wrap;
+}
+
+.license-mobile .license-create-mobile .license-subsystem-row > .ant-form-item {
+  flex: 1 1 220px;
+}
+
+.license-mobile .license-create-mobile .license-subsystem-row > .ant-btn {
+  margin-bottom: 20px;
+}
+
+.license-mobile .license-create-mobile .ticket-attachment-grid {
+  grid-template-columns: 1fr;
+}
+
+.license-mobile .license-mobile-card {
+  border: 1px solid #dfe5ed;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.05);
+}
+
+.license-mobile .license-mobile-scroll-tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.license-mobile .license-mobile-scroll-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.license-mobile .license-mobile-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #eef3f9;
+}
+
+.license-mobile .license-mobile-tabs > button {
+  min-height: 40px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.license-mobile .license-mobile-tabs > button[aria-selected='true'] {
+  background: #fff;
+  color: #1261ce;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.1);
+}
+
+.license-mobile .license-approval-steps {
+  margin: 0;
+}
+
+.license-mobile .license-approval-steps .ant-steps-item {
+  padding-bottom: 4px;
+}
+
+.license-mobile .license-approval-steps .ant-steps-item-description {
+  font-size: 13px;
+}
+
+.license-mobile .license-approval-steps .ant-tag {
+  font-size: 11px;
+}

@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { NeedLogin, CanRole, DRIZZLE_DATABASE } from '@lark-apaas/fullstack-nestjs-core';
 import type { PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { and, asc, desc, eq, ilike, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 import { licenseApply, licenseFlowLog, staff } from '../../database/schema';
 import { LicenseApprovalService } from './license-approval.service';
 import { LicenseParkCodeBackfillService } from './license-parkcode-backfill.service';
@@ -246,6 +246,7 @@ export class LicenseController {
       park_code?: string;
       pro_name?: string;
       license_code?: string;
+      keyword?: string;
       apply_type?: number | number[];
       apply_status?: number;
       feishu_status?: string;
@@ -261,6 +262,11 @@ export class LicenseController {
     if (body?.park_code) conditions.push(ilike(licenseApply.parkCode, `%${body.park_code}%`));
     if (body?.pro_name) conditions.push(ilike(licenseApply.proName, `%${body.pro_name}%`));
     if (body?.license_code) conditions.push(ilike(licenseApply.licenseCode, `%${body.license_code}%`));
+    const keyword = body?.keyword?.trim();
+    if (keyword) conditions.push(or(
+      ilike(licenseApply.proName, `%${keyword}%`),
+      ilike(licenseApply.licenseCode, `%${keyword}%`),
+    )!);
     const rawApplyTypes = Array.isArray(body?.apply_type)
       ? body.apply_type
       : body?.apply_type === undefined || body?.apply_type === null ? [] : [body.apply_type];

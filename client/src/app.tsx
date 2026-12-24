@@ -20,6 +20,7 @@ import DeliveryLegacyMobile from './delivery/legacy/pages/m/MTicketPage';
 import DeliveryReview from './delivery/legacy/pages/m/ReviewScenesPage';
 import DeliveryCustomerAcceptance from './delivery/legacy/pages/m/ConstructionAcceptancePage';
 import DeliveryDebugAcceptance from './delivery/legacy/pages/m/DebuggingAcceptancePage';
+import DeliveryLicenseMobile from './delivery/legacy/pages/m/licenses/LicenseMobilePage';
 import DeliveryArchives from './delivery/legacy/pages/archives/ArchivesPage';
 import DeliverySubsystems from './delivery/legacy/pages/subsystems/SubsystemsPage';
 import DeliveryLicenses from './delivery/legacy/pages/licenses/LicensePage';
@@ -66,6 +67,7 @@ const RoutesComponent = () => {
       <Route path="delivery/debugging-transfer/:id/:requestId" element={<DebuggingTransferPage/>}/>
       <Route path="delivery/debugging-briefing/:id" element={<DebuggingBriefingPage/>}/>
       <Route path="delivery/m" element={<DeliveryMobile/>}/>
+      <Route path="delivery/m/license" element={<DeliveryLicenseMobile/>}/>
       <Route path="delivery/m/start" element={<MobileClientEntryPage/>}/>
       <Route path="delivery/m/mine" element={<MyCreatedTicketsPage/>}/>
       <Route path="delivery/m/mine/:id" element={<DeliveryDetail mobileBackTo="/delivery/m/mine"/>}/>

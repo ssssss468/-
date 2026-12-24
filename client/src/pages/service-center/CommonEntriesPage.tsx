@@ -53,6 +53,17 @@ const sections = [
       },
     ],
   },
+  {
+    title: '软件授权',
+    entries: [
+      {
+        title: '软件授权申请手机端入口',
+        url: main + '/delivery/m/license',
+        login: '从飞书打开，使用已绑定的账号登录；需具备软件授权申请权限。',
+        usage: '在手机上发起软件授权申请，查看申请列表、申请详情和审批进度。',
+      },
+    ],
+  },
 ];
 
 async function copyLink(url: string) {

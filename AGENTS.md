@@ -172,3 +172,5 @@ The application code is app_17jva2s4uvj. Publish only after checking changed cod
 2026-12-24 补充：从工单发起软件授权申请时在申请 payload 写入 `source_ticket_id`；交付工单详情「工单信息」页签新增「软件授权申请」卡片，按来源工单展示本单申请列表及审批状态，点击可查看飞书审批节点（无节点时展示申请流转记录）。接口挂载在工单控制器 `/api/delivery-migrated/tickets/:id/license-applications` 与 `/:applyId/progress`，沿用工单阅读权限校验。
 
 2026-12-24 补充：交付工单列表筛选区删除「当前节点」「当前节点状态」字段（仅保留施工状态/调试状态/验收状态三个筛选）；表格列由「当前节点和状态」拆分为「施工状态」「调试状态」「验收状态」三个标签列，直接展示后端 `nodeStatuses` 的 skipped 文案（无需施工/无需调试/无需验收）；非交付工单列表保持原筛选与合并列。
+
+2026-12-24 补充：新增软件授权申请手机端入口 `/delivery/m/license`（`client/src/delivery/legacy/pages/m/licenses/`），支持按编号/子系统搜索、状态筛选、加载更多、查看申请详情（申请信息、车场编码回填、附件、授权结果）与审批进度，复用 `LicenseCreateForm` 的 `mobile` 模式发起/修改申请；PC `/delivery/licenses` 头部「手机端链接」和常用入口「软件授权」「软件授权申请手机端入口」均提供该链接；授权列表接口新增 `keyword` 同时匹配申请编号与子系统名称。
