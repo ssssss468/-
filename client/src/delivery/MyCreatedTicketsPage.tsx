@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { DeliveryNode, PageResponse, TicketItem } from '@shared/delivery-source/api.interface';
+import type { DeliveryNode, MyCreatedTicketsResponse, TicketItem, TicketNodeCounts } from '@shared/delivery-source/api.interface';
 import { visibleDeliveryNodeStatuses } from '@shared/delivery-source/node-status';
 import { TicketStatusBadge, TicketTypeBadge } from './legacy/components/ticket/badges';
 import { formatDateTime } from './legacy/pages/tickets/format';
@@ -17,6 +17,7 @@ import './legacy/pages/m/mobile.css';
 interface CreatedTicketList {
   items: TicketItem[];
   total: number;
+  nodeCounts: TicketNodeCounts | null;
 }
 
 const NODE_TABS: { value: DeliveryNode; label: string }[] = [
@@ -36,19 +37,21 @@ const nodeStatusTone = (code?: string): string => {
 const fetchAllCreatedTickets = async (): Promise<CreatedTicketList> => {
   const merged = new Map<string, TicketItem>();
   let total = 0;
+  let nodeCounts: TicketNodeCounts | null = null;
   for (let page = 1; page <= 20; page += 1) {
-    const response = await http.get<PageResponse<TicketItem>>('/api/delivery-migrated/tickets/mine', {
+    const response = await http.get<MyCreatedTicketsResponse>('/api/delivery-migrated/tickets/mine', {
       params: { page, pageSize: 100 },
     });
     if (response.status === 403) throw new Error('当前账号无权查看我创建的工单');
     const data = response.data;
     total = data.total;
+    if (data.nodeCounts) nodeCounts = data.nodeCounts;
     data.items.forEach((item: TicketItem) => {
       if (!merged.has(item.id)) merged.set(item.id, item);
     });
     if (merged.size >= total || data.items.length === 0) break;
   }
-  return { items: Array.from(merged.values()), total };
+  return { items: Array.from(merged.values()), total, nodeCounts };
 };
 
 function TicketCard({ ticket }: { ticket: TicketItem }) {
@@ -158,6 +161,14 @@ export default function MyCreatedTicketsPage() {
     });
     return grouped;
   }, [filteredItems]);
+  const nodeCounts = useMemo<TicketNodeCounts>(() => {
+    if (!hasSearch && query.data?.nodeCounts) return query.data.nodeCounts;
+    return {
+      construction: itemsByNode.construction.length,
+      debugging: itemsByNode.debugging.length,
+      acceptance: itemsByNode.acceptance.length,
+    };
+  }, [hasSearch, itemsByNode, query.data?.nodeCounts]);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -279,7 +290,7 @@ export default function MyCreatedTicketsPage() {
             <Tabs defaultValue="construction" className="mt-4 gap-3">
               <TabsList aria-label="按节点查看工单" className="grid w-full grid-cols-3">
                 {NODE_TABS.map(tab => {
-                  const count = itemsByNode[tab.value].length;
+                  const count = nodeCounts[tab.value];
                   return (
                     <TabsTrigger key={tab.value} value={tab.value}>
                       {tab.label}

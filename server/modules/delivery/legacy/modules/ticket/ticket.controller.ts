@@ -1,6 +1,7 @@
 import { Controller, Get, Header, Param, Query,Req,ForbiddenException } from '@nestjs/common';
 
 import type {
+  MyCreatedTicketsResponse,
   PageResponse,
   TicketDetail,
   TicketItem,
@@ -70,7 +71,7 @@ export class TicketController {
   listMyTickets(
     @Query() query: TicketListQueryDto,
     @Req() req: Request,
-  ): Promise<PageResponse<TicketItem>> {
+  ): Promise<MyCreatedTicketsResponse> {
     return this.ticketService.listMyCreatedTickets(req.userContext.userId, query);
   }
 
